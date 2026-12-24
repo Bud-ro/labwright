@@ -16,14 +16,6 @@ void main() {
     }
   });
 
-  test('the embedded description matches the description files', () async {
-    expect(
-      await formatted(generateEmbedded()),
-      File(embedded).readAsStringSync(),
-      reason: 'run dart run tool/gen_tables.dart',
-    );
-  });
-
   test('the native bindings match the functions of the description', () async {
     expect(
       await formatted(generateNative()),

@@ -11,7 +11,6 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'description.g.dart';
 import 'native.dart';
 
 part 'tables.g.dart';
@@ -78,7 +77,7 @@ final class LwRefusal {
   /// The table of the row that breaks the rule.
   final LwTable? table;
 
-  /// The field that breaks it, an index into the fields of the table's description (`lwDescribeTable` of `package:labwright_rsrc/description.dart`).
+  /// The index of the field that breaks it, as the native library numbers the fields of the table's row.
   final int fieldIndex;
 
   /// The row that breaks it.
@@ -286,7 +285,7 @@ final class LwDocument with _LwDocumentTables {
     final element = typeViews.element(c.type(row));
     if (element == lwNone) return null;
     final code = types.code(typeViews.resolved(element));
-    final info = LwCatalog.typeCodes.where((t) => t.code == code).firstOrNull;
+    final info = LwTypeCode.of(code);
     if (info == null) return null;
     final size = info.width, numeric = info.numericKind;
     if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;

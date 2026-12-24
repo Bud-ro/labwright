@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/edit.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_rsrc/testing.dart';
@@ -42,30 +41,6 @@ void main() {
       '${lwFourccText(doc.file.kind(0))} ${lwFourccText(doc.file.creator(0))} ${sectionLine(doc)}',
       'LVIN LBVW STRG:0:textBlocks:"" TITL:0:textBlocks:"" XTXT:3:opaques:"a name"',
     );
-  });
-
-  test('every table is described with its fields as the library states them', () {
-    final sections = lwDescribeTable(LwTable.sections);
-    expect(
-      (sections.tableName, sections.name, sections.layer, sections.rowSize),
-      ('section', 'lw_section', LwLayer.stored, LwSectionRows.rowSize),
-    );
-    expect(sections.fields.map((f) => f.name), [
-      'tag',
-      'id',
-      'name',
-      'data_order',
-      'name_order',
-      'compressed',
-      'body_table',
-      'body',
-    ]);
-    final name = sections.fields.firstWhere((f) => f.name == 'name');
-    expect((name.type, name.refers), (LwFieldType.text, LwTable.utf8Texts));
-    final body = lwDescribeTable(LwTable.opaques).fields.single;
-    expect(body.type, LwFieldType.undecoded);
-    final ends = lwDescribeTable(LwTable.wires).fields.firstWhere((f) => f.name == 'ends');
-    expect((ends.type, ends.refers), (LwFieldType.rows, LwTable.wireEnds));
   });
 
   test('a text that is not ASCII reads as its row of utf8Texts', () {
@@ -176,58 +151,24 @@ void main() {
     received.dispose();
   });
 
-  test('the catalogs are read without a document', () {
-    final tag = LwCatalog.tags[LwTag.lvsr.row];
-    expect('${tag.name} ${tag.bodyTable.name}', 'LVSR saveRecords');
-    expect(lwDescribeTable(LwTable.sections).fields.first.name, 'tag');
+  test('a catalog member carries its row', () {
+    expect('${LwTag.lvsr.name} ${LwTag.lvsr.bodyTable.name}', 'LVSR saveRecords');
+    expect((LwTypeCode.dbl.width, LwTypeCode.dbl.numericKind), (8, LwNumericKind.float));
   });
 
-  test('each identifier names the catalog row of its key, and a key the catalog lacks names none', () {
-    for (final v in LwTag.values) {
-      expect((LwTag.of(v.value), LwCatalog.tags[v.row].tag), (v, v.value));
-    }
-    for (final v in LwDiagramClass.values) {
-      expect(
-        (LwDiagramClass.of(v.value), LwCatalog.classes[v.row].code, LwCatalog.classes[v.row].heap),
-        (v, v.value, LwHeapKind.diagram),
-      );
-    }
-    for (final v in LwPanelClass.values) {
-      expect(
-        (LwPanelClass.of(v.value), LwCatalog.classes[v.row].code, LwCatalog.classes[v.row].heap),
-        (v, v.value, LwHeapKind.panel),
-      );
-    }
-    for (final v in LwAttribute.values) {
-      expect(
-        (LwAttribute.of(v.space, v.value), LwCatalog.attributes[v.row].id, LwCatalog.attributes[v.row].idSpace),
-        (v, v.value, v.space),
-      );
-    }
-    for (final v in LwTypeCode.values) {
-      expect((LwTypeCode.of(v.value), LwCatalog.typeCodes[v.row].code), (v, v.value));
-    }
-    for (final v in LwRefnumKind.values) {
-      expect((LwRefnumKind.of(v.value), LwCatalog.refnumKinds[v.row].code), (v, v.value));
-    }
-    for (final v in LwMeasureFlavor.values) {
-      expect((LwMeasureFlavor.of(v.value), LwCatalog.measureFlavors[v.row].code), (v, v.value));
-    }
-    for (final v in LwPrimitive.values) {
-      expect((LwPrimitive.of(v.value), LwCatalog.primitives[v.row].id), (v, v.value));
-    }
-    expect([LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0)], [null, null, null]);
-  });
-
-  test('the catalog finds each row by its key', () {
-    for (final c in LwCatalog.classes) {
-      expect(LwCatalog.find('classes', c.code, c.heap.value), same(c));
-    }
-    for (final a in LwCatalog.attributes) {
-      expect(LwCatalog.find('attributes', a.id, a.idSpace.value), same(a));
-    }
-    expect(LwCatalog.find('tags', LwTag.lvsr.value)?.fields['body_table'], 'save_record');
-    expect(LwCatalog.find('type_codes', 0x100), isNull);
+  test('each key names its catalog member, and a key the catalog lacks names none', () {
+    expect([for (final v in LwTag.values) LwTag.of(v.value)], LwTag.values);
+    expect([for (final v in LwDiagramClass.values) LwDiagramClass.of(v.value)], LwDiagramClass.values);
+    expect([for (final v in LwPanelClass.values) LwPanelClass.of(v.value)], LwPanelClass.values);
+    expect([for (final v in LwAttribute.values) LwAttribute.of(v.space, v.value)], LwAttribute.values);
+    expect([for (final v in LwTypeCode.values) LwTypeCode.of(v.value)], LwTypeCode.values);
+    expect([for (final v in LwRefnumKind.values) LwRefnumKind.of(v.value)], LwRefnumKind.values);
+    expect([for (final v in LwMeasureFlavor.values) LwMeasureFlavor.of(v.value)], LwMeasureFlavor.values);
+    expect([for (final v in LwPrimitive.values) LwPrimitive.of(v.value)], LwPrimitive.values);
+    expect(
+      [LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0), LwTypeCode.of(0x100)],
+      [null, null, null, null],
+    );
   });
 
   test('flag enumerations combine', () {

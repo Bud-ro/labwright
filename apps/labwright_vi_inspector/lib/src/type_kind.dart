@@ -1,7 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwCarriesBasis, LwCatalog, LwTypeCode, LwTypeFamily;
+    show LwCarriesBasis, LwTypeCode, LwTypeFamily;
 
 import 'diagram_scene.dart';
 
@@ -10,8 +10,8 @@ const int _codeCount = 256;
 
 final List<LwTypeFamily> _families = () {
   final out = List.filled(_codeCount, LwTypeFamily.other);
-  for (final t in LwCatalog.typeCodes) {
-    out[t.code] = t.family;
+  for (final t in LwTypeCode.values) {
+    out[t.value] = t.family;
   }
   return out;
 }();

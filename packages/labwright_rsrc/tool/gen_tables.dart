@@ -1,10 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:labwright_rsrc/src/description_model.dart';
-
 const output = 'lib/src/tables.g.dart';
-const embedded = 'lib/src/description.g.dart';
 const native = 'lib/src/native.dart';
 const barrels = {'lib/labwright_rsrc.dart': 'hide', 'lib/edit.dart': 'show'};
 const _editApi = ['LwDocumentEdit', 'LwEdit', 'LwCommit', 'LwCommitted', 'LwRefused', 'LwRefusal'];
@@ -16,14 +13,7 @@ const _reserved = {
 };
 const _signWords = {'+': 'plus', '-': 'minus'};
 const _enumMembers = {'values', 'index', 'hashCode', 'runtimeType', 'toString', 'noSuchMethod', 'value', 'bits', 'has'};
-final _enumNames = <String>{};
-const _tableMembers = {
-  'length',
-  'rowBytes',
-  'document',
-  'tableId',
-  'rowSize',
-};
+const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'rowSize'};
 const _textTables = {'text', 'derived_text'};
 const _oneRow = {'file', 'summary'};
 
@@ -36,9 +26,10 @@ final class _Field {
     this.type,
     this.refers,
     this.values,
-    this.flags,
-    this.catalog,
-  );
+    this.catalog, {
+    required this.sorted,
+    required this.roleUnknown,
+  });
   final String name;
   final String doc;
   final int offset;
@@ -46,27 +37,24 @@ final class _Field {
   final String type;
   final int refers;
   final String? values;
-  final int flags;
   final String? catalog;
+  final bool sorted;
+  final bool roleUnknown;
   String get dart => _camel(name);
   String get upper => _pascal(name);
 }
 
-String _typeName(LwFieldType t) => t == LwFieldType.tableId ? 'table_id' : t.name;
-
 final class _Table {
-  _Table(this.index, this.base, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
-  final int index;
+  _Table(this.base, this.rowType, this.doc, this.rowSize, this.stored, this.fields);
   final String base;
   final String rowType;
   final String doc;
   final int rowSize;
-  final String layer;
+  final bool stored;
   final List<_Field> fields;
   String get className => 'Lw${_pascal(base)}Rows';
   String get builderName => 'Lw${_pascal(base)}Builder';
   String get member => _camel(_oneRow.contains(base) ? base : _plural(base));
-  bool get stored => layer == 'stored';
 }
 
 final class _CatalogField {
@@ -83,9 +71,7 @@ final class _List {
   final List<String> key;
   final List<_CatalogField> fields;
   final List<Map<String, dynamic>> rows;
-  String get member => _camel(name);
   String get singular => name.substring(0, name.length - (name.endsWith('sses') ? 2 : 1));
-  String get className => 'Lw${_pascal(singular)}Info';
   _CatalogField field(String name) => fields.firstWhere((f) => f.name == name);
 }
 
@@ -244,68 +230,103 @@ String _sentence(String text) {
 const description = '../../native/rsrc/description/labwright_rsrc.json';
 const catalogPath = '../../native/rsrc/description/labwright_rsrc_catalog.json';
 
+typedef _Json = Map<String, dynamic>;
+
+List<_Json> _listed(Object? list) => (list! as List).cast<_Json>();
+
+String _docOf(Object? doc) {
+  final d = doc! as _Json;
+  final summary = d['summary'] as String, body = d['body'] as String;
+  return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
+}
+
 List<_List> _catalogLists() => [
   for (final MapEntry(:key, :value)
-      in ((jsonDecode(File(catalogPath).readAsStringSync()) as Map<String, dynamic>)['lists'] as Map<String, dynamic>)
-          .entries)
-    if (value case final Map<String, dynamic> l)
+      in ((jsonDecode(File(catalogPath).readAsStringSync()) as _Json)['lists'] as _Json).entries)
+    if (value case final _Json l)
       _List(
         key,
         (l['key'] as List).cast<String>(),
-        [
-          for (final f in (l['fields'] as List).cast<Map<String, dynamic>>())
-            _CatalogField(f['name'] as String, f['type'] as Map<String, dynamic>),
-        ],
-        (l['rows'] as List).cast<Map<String, dynamic>>(),
+        [for (final f in _listed(l['fields'])) _CatalogField(f['name'] as String, f['type'] as _Json)],
+        _listed(l['rows']),
       ),
 ];
 
 const _noTable = 0xffff;
-const _open = 2, _sortedFlag = 4, _roleUnknownFlag = 8;
 
-final _synthesized = <_Enum>[
-  _Enum('lw_layer', false)
-    ..values.addAll([
-      _Value('stored', 'what the file says and nothing else can give; emit writes the file from these tables alone', 0),
-      _Value('derived', 'what the stored tables mean, built by the reader when first asked for', 1),
-    ]),
-];
+List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
+  _Field field(_Json f, String name, int element, int size, _Json type) {
+    String integer(int bits, bool signed) => '${signed ? 'i' : 'u'}$bits';
+    final bits = type['bits'] as int? ?? 0;
+    final values = type['kind'] == 'enum' || type['kind'] == 'flags' ? enums[type['name']]! : null;
+    final kind = switch (type['kind'] as String) {
+      'int' => integer(bits, type['signed'] == true),
+      'nullable' || 'reserved' => integer(bits, false),
+      'bool' => 'bool',
+      'float' => bits == 64 ? 'f64' : 'f32',
+      'float_bits' => 'f32',
+      'version_word' || 'type_index' || 'top_position' => 'u32',
+      'fourcc' => 'fourcc',
+      'key' => type['fourcc'] == true ? 'fourcc' : 'code',
+      'table' => 'table',
+      'row' || 'any_row' => 'row',
+      'run' => 'rows',
+      'span' => 'span',
+      'enum' || 'flags' =>
+        (type['c_type'] as String).startsWith('int')
+            ? 'i32'
+            : integer((values!['backing'] as _Json)['bits'] as int, false),
+      final k => throw StateError('a field of kind $k'),
+    };
+    return _Field(
+      name,
+      _docOf(f['doc']),
+      (f['offset'] as int) + element * size,
+      size,
+      kind,
+      ids[type['table']] ?? _noTable,
+      values?['c_name'] as String?,
+      type['catalog'] as String?,
+      sorted: f['sorted'] == true,
+      roleUnknown: f['role_unknown'] == true,
+    );
+  }
 
-String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
-
-({List<_Table> tables, List<_Enum> enums, List<_List> lists}) _describe() {
-  final text = File(description).readAsStringSync();
-  final model = LwDescriptionModel.parse(text);
-  final json = model.json;
-  final tables = [
-    for (final t in model.tables)
-      _Table(t.id, t.tableName, t.name, t.doc, t.rowSize, t.layerName, [
-        for (final f in t.fields)
-          _Field(
-            f.name,
-            f.doc,
-            f.offset,
-            f.size,
-            _typeName(f.type),
-            f.refersId ?? _noTable,
-            f.values,
-            f.flags.bits,
-            f.catalog,
-          ),
-      ]),
+  return [
+    for (final f in _listed(t['fields']))
+      if (f['type'] case final _Json type when type['kind'] == 'array')
+        for (final (i, e) in (type['names'] as List).indexed)
+          field(f, '${f['name']}_$e', i, (f['size'] as int) ~/ (type['names'] as List).length, type['element'] as _Json)
+      else
+        field(f, f['name'] as String, 0, f['size'] as int, f['type'] as _Json),
   ];
-  final enumsJson = (json['enums'] as List).cast<Map<String, dynamic>>();
-  final flagsJson = (json['flags'] as List).cast<Map<String, dynamic>>();
+}
+
+({List<_Table> tables, List<_Enum> enums}) _describe() {
+  final json = jsonDecode(File(description).readAsStringSync()) as _Json;
+  final enumsJson = _listed(json['enums']);
+  final flagsJson = _listed(json['flags']);
+  final ids = {for (final t in _listed(json['tables'])) t['name'] as String: t['id'] as int};
+  final enumsByName = {
+    for (final e in [...enumsJson, ...flagsJson]) e['name'] as String: e,
+  };
+  final tables = [
+    for (final t in _listed(json['tables']))
+      _Table(
+        t['name'] as String,
+        t['row_c_name'] as String,
+        _docOf(t['doc']),
+        t['row_size'] as int,
+        t['layer'] == 'stored',
+        _fields(t, ids, enumsByName),
+      ),
+  ];
   final enums = <_Enum>[
     _Enum(_sentinels, false)
       ..values.addAll([
-        for (final c in (json['constants'] as List).cast<Map<String, dynamic>>())
+        for (final c in _listed(json['constants']))
           if (c['c_name'] == 'LW_NONE' || (c['c_name'] as String).startsWith('LW_NO_'))
-            _Value(
-              (c['c_name'] as String).substring('LW_'.length).toLowerCase(),
-              _docOf(c['doc'] as Map<String, dynamic>),
-              c['value'] as int,
-            ),
+            _Value((c['c_name'] as String).substring('LW_'.length).toLowerCase(), _docOf(c['doc']), c['value'] as int),
       ]),
   ];
   final declared = {
@@ -314,45 +335,31 @@ String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
         e['name'] as String: _Enum(e['c_name'] as String, false)
           ..isOpen = e['open'] == true
           ..values.addAll([
-            for (final v in (e['values'] as List).cast<Map<String, dynamic>>())
+            for (final v in _listed(e['values']))
               _Value(v['name'] as String, _withMark(v), (v['value'] as int).toUnsigned(32)),
           ]),
     for (final e in flagsJson)
       e['name'] as String: _Enum(e['c_name'] as String, true)
         ..values.addAll([
-          for (final v in (e['bits'] as List).cast<Map<String, dynamic>>())
-            _Value(v['name'] as String, _withMark(v), v['mask'] as int),
+          for (final v in _listed(e['bits'])) _Value(v['name'] as String, _withMark(v), v['mask'] as int),
         ]),
   };
-  for (final o in (json['order'] as List).cast<Map<String, dynamic>>()) {
+  for (final o in _listed(json['order'])) {
     if (declared[o['name']] case final e?) enums.add(e);
   }
-  enums.addAll(_synthesized);
   final byName = {for (final e in enums) e.type: e};
-  for (final t in tables) {
-    for (final f in t.fields) {
-      if (f.values != null && f.flags & _open != 0) byName[f.values]!.isOpen = true;
-    }
-  }
-  _sorted = _sortedFlag;
-  _roleUnknown = _roleUnknownFlag;
-  final lists = _catalogLists();
   _idEnums
     ..clear()
     ..addAll({
-      for (final l in lists)
+      for (final l in _catalogLists())
         if (l.key.isNotEmpty) l.name: _identifierEnums(l, byName),
     });
   _nameCSpellings(tables, enums);
-  _enumNames
-    ..clear()
-    ..addAll(enums.map((e) => e.dart))
-    ..addAll(_idEnums.values.expand((e) => e).map((e) => e.dart));
-  return (tables: tables, enums: enums, lists: lists);
+  return (tables: tables, enums: enums);
 }
 
 String generateTables() {
-  final (:tables, :enums, :lists) = _describe();
+  final (:tables, :enums) = _describe();
   final byType = {for (final e in enums) e.type: e};
   final out = StringBuffer()
     ..writeln('// GENERATED by tool/gen_tables.dart from native/rsrc/description. Do not edit.')
@@ -379,19 +386,16 @@ String generateTables() {
       _writeEnum(out, e);
     }
   }
-  _writeTableEnum(out, tables, byType);
+  _writeTableEnum(out, tables);
   _writeDocumentMixin(out, tables);
-  _writeCatalog(out, lists, tables, byType);
   for (final e in _idEnums.values.expand((e) => e)) {
-    _writeIdentifierEnum(out, e, byType);
+    _writeIdentifierEnum(out, e, byType, tables);
   }
   return '$out$rows';
 }
 
 const _sentinels = 'lw_sentinel';
 const _lwPrefix = 'lw_';
-var _sorted = 0;
-var _roleUnknown = 0;
 const _padding = 'reserved';
 String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
 
@@ -448,17 +452,15 @@ void _writeEnum(StringBuffer out, _Enum e) {
     ..writeln();
 }
 
-void _writeTableEnum(StringBuffer out, List<_Table> tables, Map<String, _Enum> byType) {
-  final layer = byType['lw_layer']!;
-  out.writeln('/// Every table of the library, in the order of its table numbers.');
-  out.writeln('enum LwTable {');
+void _writeTableEnum(StringBuffer out, List<_Table> tables) {
+  out
+    ..writeln('/// Every table of the library, in the order of its table numbers.')
+    ..writeln('enum LwTable {');
   for (final t in tables) {
-    final layerName = layer.dartNames[layer.values.indexWhere((v) => v.name == t.layer)];
-    out.writeln('  ${t.member}(LwLayer.$layerName, ${t.rowSize})${t == tables.last ? ';' : ','}');
+    out.writeln('  ${t.member}(${t.rowSize})${t == tables.last ? ';' : ','}');
   }
   out
-    ..writeln('  const LwTable(this.layer, this.rowSize);')
-    ..writeln('  final LwLayer layer;')
+    ..writeln('  const LwTable(this.rowSize);')
     ..writeln('  final int rowSize;')
     ..writeln('}')
     ..writeln();
@@ -476,127 +478,9 @@ void _writeDocumentMixin(StringBuffer out, List<_Table> tables) {
       );
   }
   out
-    ..writeln('  /// The rows of [table].')
-    ..writeln('  LwRows rowsOf(LwTable table) => switch (table) {');
-  for (final t in tables) {
-    out.writeln('    LwTable.${t.member} => ${t.member},');
-  }
-  out
-    ..writeln('  };')
     ..writeln('}')
     ..writeln();
 }
-
-void _writeCatalog(StringBuffer out, List<_List> lists, List<_Table> tables, Map<String, _Enum> byType) {
-  final named = <String>{};
-  String read(_CatalogField f) {
-    final at = "fields['${f.name}']";
-    switch (f.kind) {
-      case 'text':
-        return '$at! as String';
-      case 'bool':
-        return '$at! as bool';
-      case 'array':
-        return 'List<int>.unmodifiable($at! as List<Object?>)';
-      case 'enum' || 'table':
-        final c = f.kind == 'table' ? 'lw_table' : f.type['c_type'] as String;
-        named.add(c);
-        return '${_namedValues(c)}[$at]!';
-      default:
-        return '$at! as int';
-    }
-  }
-
-  String dartType(_CatalogField f) => switch (f.kind) {
-    'text' => 'String',
-    'bool' => 'bool',
-    'array' => 'List<int>',
-    'table' => 'LwTable',
-    'enum' => byType[f.type['c_type']]!.dart,
-    _ => 'int',
-  };
-  out
-    ..write(
-      _docLine('A row of a catalog list: its getters, or [fields], each field by name as the catalog file has it', ''),
-    )
-    ..writeln('sealed class LwCatalogRow {')
-    ..writeln('  LwCatalogRow(this.fields);')
-    ..writeln('  final Map<String, Object?> fields;')
-    ..writeln('}')
-    ..writeln();
-  for (final l in lists) {
-    out
-      ..writeln('/// A row of [LwCatalog.${l.member}].')
-      ..writeln('final class ${l.className} extends LwCatalogRow {')
-      ..writeln('  ${l.className}._(super.fields)')
-      ..writeln('    : ${[for (final f in l.fields) '${f.dart} = ${read(f)}'].join(',\n      ')};');
-    for (final f in l.fields) {
-      out.writeln('  final ${dartType(f)} ${f.dart};');
-    }
-    out
-      ..writeln('}')
-      ..writeln();
-  }
-  for (final c in named) {
-    final values = c == 'lw_table'
-        ? [for (final t in tables) "'${t.base}': LwTable.${t.member}"]
-        : [
-            for (final (i, v) in byType[c]!.values.indexed)
-              "'${v.name}': ${byType[c]!.dart}.${byType[c]!.dartNames[i]}",
-          ];
-    out
-      ..writeln('const Map<String, ${c == 'lw_table' ? 'LwTable' : byType[c]!.dart}> ${_namedValues(c)} = {')
-      ..writeln('  ${values.join(',\n  ')},')
-      ..writeln('};')
-      ..writeln();
-  }
-  out
-    ..writeln('/// What the library knows without a file, read from the catalog file the build tool writes, which the')
-    ..writeln('/// package embeds; parsed on first use.')
-    ..writeln('abstract final class LwCatalog {')
-    ..writeln(
-      "  static final Map<String, Object?> _lists = (jsonDecode(lwCatalogText) as Map<String, Object?>)['lists']! as Map<String, Object?>;",
-    )
-    ..writeln(
-      "  static List<Map<String, Object?>> _rows(String list) => ((_lists[list]! as Map<String, Object?>)['rows']! as List<Object?>).cast();",
-    )
-    ..write(_docLine('The fields of the catalog list [list] that together name one of its rows, part 1 first', '  '))
-    ..writeln(
-      "  static List<String> keyOf(String list) => ((_lists[list]! as Map<String, Object?>)['key']! as List<Object?>).cast();",
-    );
-  for (final l in lists) {
-    out
-      ..writeln('  /// The rows of the catalog list `${l.name}`.')
-      ..writeln(
-        "  static final List<${l.className}> ${l.member} = List.unmodifiable(_rows('${l.name}').map(${l.className}._));",
-      );
-  }
-  out
-    ..write(
-      _docLine(
-        'The row of the catalog list [list] whose key is [key], [next] its second part where it has two; or null',
-        '  ',
-      ),
-    )
-    ..writeln('  static LwCatalogRow? find(String list, int key, [int next = 0]) => switch (list) {');
-  for (final l in lists.where((l) => l.key.isNotEmpty)) {
-    final parts = [
-      for (final (i, k) in l.key.indexed)
-        switch (l.field(k).kind) {
-          'enum' => 'r.${l.field(k).dart}.value == ${i == 0 ? 'key' : 'next'}',
-          _ => 'r.${l.field(k).dart} == ${i == 0 ? 'key' : 'next'}',
-        },
-    ];
-    out.writeln("    '${l.name}' => ${l.member}.where((r) => ${parts.join(' && ')}).firstOrNull,");
-  }
-  out
-    ..writeln('    _ => null,')
-    ..writeln('  };')
-    ..writeln('}')
-    ..writeln();
-}
-
-String _namedValues(String cName) => '_${_camel(cName.substring(_lwPrefix.length))}Named';
 
 const _lists = {
   'u8': ('Uint8List', 'asUint8List', 'getUint8', 'setUint8'),
@@ -662,7 +546,7 @@ String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
   if ((f.type == 'row' || f.type == 'rows') && f.refers < tables.length) {
     parts.add('Rows of [${tables[f.refers].className}].');
   }
-  if (f.catalog case final list?) parts.add('A key of [LwCatalog.${_camel(list)}].');
+  if (_idEnums[f.catalog] case final keys?) parts.add('A key of ${keys.map((e) => '[${e.dart}]').join(' or ')}.');
   if (f.values != null) parts.add('Values: [${byType[f.values]!.dart}].');
   return parts.join(' ');
 }
@@ -679,7 +563,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   final shown = StringBuffer();
   final setters = StringBuffer();
   for (final f in t.fields) {
-    final hidden = f.flags & _roleUnknown != 0 || f.name.contains(_padding);
+    final hidden = f.roleUnknown || f.name.contains(_padding);
     if (hidden && !t.stored) continue;
     final methods = hidden ? StringBuffer() : shown;
     void claim(String name) {
@@ -751,7 +635,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           _Enum(isOpen: true) => '  ${e.dart}? ${f.dart}(int i) => ${e.dart}.of($masked);',
           _ => '  ${e.dart} ${f.dart}(int i) => ${e.dart}.values[$masked];',
         });
-        if (f.flags & _sorted != 0) {
+        if (f.sorted) {
           methods
             ..write(_docLine('The rows whose [${f.dart}] is [value], found by bisection: the rows ascend by it', '  '))
             ..writeln('  ({int first, int count}) rowsBy${f.upper}(int value) => _rowsBy(${f.dart}, value);');
@@ -850,21 +734,10 @@ String generateBarrel(String combinator) {
       "export 'src/rsrc.dart' $combinator ${names.join(', ')};\n";
 }
 
-String _literalLines(String json) => [
-  for (final line in json.split('\n'))
-    if (line.trim() case final t when t.isNotEmpty)
-      "  '${t.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$')}'",
-].join('\n');
-
-String generateEmbedded() =>
-    '// GENERATED by tool/gen_tables.dart from native/rsrc/description. Do not edit.\n\n'
-    'const String lwDescriptionText =\n${_literalLines(File(description).readAsStringSync())};\n\n'
-    'const String lwCatalogText =\n${_literalLines(File(catalogPath).readAsStringSync())};\n';
-
 const _leafFunctions = {'lw_pool', 'lw_edit_table', 'lw_row_size', 'lw_table_count'};
 
 String generateNative() {
-  final json = LwDescriptionModel.parse(File(description).readAsStringSync()).json;
+  final json = jsonDecode(File(description).readAsStringSync()) as _Json;
   List<Map<String, dynamic>> listed(String key) => (json[key] as List).cast<Map<String, dynamic>>();
   final backing = {for (final e in listed('enums')) e['c_name'] as String: e['backing'] as Map<String, dynamic>};
   final structs = {for (final s in listed('structs')) s['c_name'] as String: s};
@@ -931,21 +804,19 @@ String generateNative() {
 
 Future<void> main() async {
   File(output).writeAsStringSync(await formatted(generateTables()));
-  File(embedded).writeAsStringSync(await formatted(generateEmbedded()));
   File(native).writeAsStringSync(await formatted(generateNative()));
   for (final MapEntry(key: path, value: combinator) in barrels.entries) {
     File(path).writeAsStringSync(await formatted(generateBarrel(combinator)));
   }
-  stdout.writeln('wrote $output, $embedded, $native and ${barrels.keys.join(', ')}');
+  stdout.writeln('wrote $output, $native and ${barrels.keys.join(', ')}');
 }
 
 final class _Member {
-  _Member(this.name, this.doc, this.key, this.row, this.space);
+  _Member(this.name, this.key, this.space, this.row);
   final String name;
-  final String doc;
   final int key;
-  final int row;
   final String? space;
+  final _Json row;
 }
 
 final class _IdEnum {
@@ -954,8 +825,6 @@ final class _IdEnum {
   final _List list;
   final String? heap;
   final List<_Member> members;
-  int get firstRow => members.first.row;
-  bool get contiguous => members.indexed.every((m) => m.$2.row == firstRow + m.$1);
 }
 
 const _heapField = 'heap';
@@ -973,21 +842,17 @@ List<_IdEnum> _identifierEnums(_List l, Map<String, _Enum> byType) {
   final split = l.key.contains(_heapField) ? l.field(_heapField) : null;
   final space = l.key.contains(_spaceField) ? l.field(_spaceField) : null;
   final nameField = l.fields.where((f) => f.name == _keyName).firstOrNull ?? l.field('name');
-  final docField = l.fields.where((f) => f.name == 'doc').firstOrNull ?? l.field('name');
   final groups = <String?, List<_Member>>{};
-  String valueName(_CatalogField f, Object? v) {
-    final e = byType[f.type['c_type']]!;
-    return _enumValueName(e, e.values.firstWhere((x) => x.name == v).value);
-  }
+  String valueName(_CatalogField f, Object? v) => _valueNamed(byType[f.type['c_type']]!, v! as String);
 
-  for (final (r, row) in l.rows.indexed) {
+  for (final row in l.rows) {
     final k = row[key.name] as int;
     final text = row[nameField.name] as String;
     if (text.isEmpty) continue;
     final name = key.kind == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
     final heap = split == null ? null : valueName(split, row[split.name]);
     final spaceName = space == null ? null : valueName(space, row[space.name]);
-    (groups[heap] ??= []).add(_Member(name, row[docField.name] as String, k, r, spaceName));
+    (groups[heap] ??= []).add(_Member(name, k, spaceName, row));
   }
   return [
     for (final MapEntry(key: heap, value: members) in groups.entries)
@@ -1000,7 +865,7 @@ List<_Member> _checked(_List l, List<_Member> members) {
   return [
     for (final m in members)
       if (_enumMembers.contains(m.name) || _idMembers.contains(m.name))
-        _named(names, _Member('${m.name}${_pascal(m.space ?? l.singular)}', m.doc, m.key, m.row, m.space))
+        _named(names, _Member('${m.name}${_pascal(m.space ?? l.singular)}', m.key, m.space, m.row))
       else
         _named(names, m),
   ];
@@ -1013,8 +878,6 @@ _Member _named(Set<String> names, _Member m) {
   return m;
 }
 
-String _enumValueName(_Enum e, int value) => e.dartNames[e.values.indexWhere((v) => v.value == value)];
-
 String _identifier(String text) {
   final signed = text.replaceAllMapped(RegExp(r'(?<![A-Za-z0-9])([+-])(?=[A-Za-z])'), (m) => ' ${_signWords[m[1]]} ');
   final words = signed.split(RegExp('[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).toList();
@@ -1023,7 +886,7 @@ String _identifier(String text) {
   return joined.startsWith(RegExp('[0-9]')) || _reserved.contains(joined) ? '' : joined;
 }
 
-void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType) {
+void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType, List<_Table> tables) {
   final l = e.list;
   final spaced = e.members.first.space != null;
   final spaceValues = spaced ? byType[l.field(_spaceField).type['c_type']]! : null;
@@ -1031,28 +894,40 @@ void _writeIdentifierEnum(StringBuffer out, _IdEnum e, Map<String, _Enum> byType
   int spaceValue(String name) => spaceValues!.values[spaceValues.dartNames.indexOf(name)].value;
   final shift = spaced ? l.field(l.key.first).type['bits'] as int : 0;
   int combined(_Member m) => spaced ? spaceValue(m.space!) << shift | m.key : m.key;
+  final fields = l.fields.where((f) => !l.key.contains(f.name)).toList();
+  String dartType(_CatalogField f) => switch (f.kind) {
+    'text' => 'String',
+    'table' => 'LwTable',
+    'enum' => byType[f.type['c_type']]!.dart,
+    _ => 'int',
+  };
+  String literal(_CatalogField f, Object? v) => switch (f.kind) {
+    'text' => _stringLiteral(v! as String),
+    'table' => 'LwTable.${tables.firstWhere((t) => t.base == v).member}',
+    'enum' => '${byType[f.type['c_type']]!.dart}.${_valueNamed(byType[f.type['c_type']]!, v! as String)}',
+    _ => '$v',
+  };
   out
     ..writeln(
-      '/// The keys of [LwCatalog.${l.member}]${e.heap == null ? '' : ' of the ${e.heap} heap'}, '
-      'each the row of that list it names.',
+      '/// The rows of the catalog list `${l.name}`${e.heap == null ? '' : ' of the ${e.heap} heap'}, each named by its key.',
     )
     ..writeln('enum ${e.dart} {');
   for (var i = 0; i < e.members.length; i++) {
     final m = e.members[i];
-    final args = spaced ? '$spaceEnum.${m.space}, ${m.key}' : _key(l, m.key);
-    out
-      ..write(_identifier(m.doc) == m.name ? '' : _docLine(m.doc, '  '))
-      ..writeln('  ${m.name}($args)${i == e.members.length - 1 ? ';' : ','}');
+    final args = [
+      if (spaced) ...['$spaceEnum.${m.space}', '${m.key}'] else _key(l, m.key),
+      for (final f in fields) literal(f, m.row[f.name]),
+    ];
+    out.writeln('  ${m.name}(${args.join(', ')})${i == e.members.length - 1 ? ';' : ','}');
   }
   out
-    ..writeln(spaced ? '  const ${e.dart}(this.space, this.value);' : '  const ${e.dart}(this.value);')
-    ..writeln(spaced ? '  final $spaceEnum space;\n  final int value;' : '  final int value;')
     ..writeln(
-      e.contiguous
-          ? '  int get row => index${e.firstRow == 0 ? '' : ' + ${e.firstRow}'};'
-          : '  int get row => _rows[index];\n'
-                '  static const List<int> _rows = [${e.members.map((m) => m.row).join(', ')}];',
-    );
+      '  const ${e.dart}(${[if (spaced) 'this.space', 'this.value', for (final f in fields) 'this.${f.dart}'].join(', ')});',
+    )
+    ..writeln(spaced ? '  final $spaceEnum space;\n  final int value;' : '  final int value;');
+  for (final f in fields) {
+    out.writeln('  final ${dartType(f)} ${f.dart};');
+  }
   final limit = e.members.map(combined).reduce((a, b) => a > b ? a : b) + 1;
   if (!spaced && limit <= _tableLimit) {
     final byCode = List.filled(limit, 'null');
@@ -1085,6 +960,11 @@ const _hex = 16;
 const _tableLimit = 1 << 12;
 
 String _key(_List l, int key) => l.field(l.key.first).kind == 'fourcc' ? '0x${key.toRadixString(_hex)}' : '$key';
+
+String _valueNamed(_Enum e, String name) => e.dartNames[e.values.indexWhere((v) => v.name == name)];
+
+String _stringLiteral(String text) =>
+    "'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$').replaceAll('\n', '\\n')}'";
 
 String _withMark(Map<String, dynamic> v) {
   final doc = _docOf(v['doc'] as Map<String, dynamic>);

@@ -2,15 +2,10 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-String? tagDoc(int tag) => switch (LwTag.of(tag)) {
-  final t? => LwCatalog.tags[t.row].doc,
-  null => null,
-};
+String? tagDoc(int tag) => LwTag.of(tag)?.doc;
 
-String typeCodeName(int code) => switch (LwTypeCode.of(code)) {
-  final t? => LwCatalog.typeCodes[t.row].name,
-  null => '0x${code.toRadixString(16)}',
-};
+String typeCodeName(int code) =>
+    LwTypeCode.of(code)?.name ?? '0x${code.toRadixString(16)}';
 
 extension RsrcFacts on LwDocument {
   String fileKind() => lwFourccText(file.kind(0));
@@ -163,11 +158,18 @@ String docSummary(String doc) {
 }
 
 extension HeapFacts on LwDocument {
-  LwClassInfo? _class(int object) {
-    final code = objects.classCode(object), heap = objects.heap(object);
-    return LwCatalog.classes
-        .where((c) => c.code == code && c.heap == heap)
-        .firstOrNull;
+  ({String name, LwStanding standing})? _class(int object) {
+    final code = objects.classCode(object);
+    return switch (objects.heap(object)) {
+      LwHeapKind.diagram => switch (LwDiagramClass.of(code)) {
+        final c? => (name: c.name, standing: c.standing),
+        null => null,
+      },
+      LwHeapKind.panel => switch (LwPanelClass.of(code)) {
+        final c? => (name: c.name, standing: c.standing),
+        null => null,
+      },
+    };
   }
 
   String className(int object) =>

@@ -5,7 +5,7 @@ typedef PrimOp = LwPrimitive;
 extension PrimOpNames on PrimOp {
   int get id => value;
 
-  String get opName => LwCatalog.primitives[row].name;
+  String get opName => name;
 
-  LwNameBasis get basis => LwCatalog.primitives[row].nameBasis;
+  LwNameBasis get basis => nameBasis;
 }

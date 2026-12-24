@@ -2217,101 +2217,87 @@ enum LwNameBasis {
   static LwNameBasis? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
-/// The values of `lw_layer`.
-enum LwLayer {
-  /// What the file says and nothing else can give; emit writes the file from these tables alone.
-  stored(0),
-
-  /// What the stored tables mean, built by the reader when first asked for.
-  derived(1);
-
-  const LwLayer(this.value);
-  final int value;
-  static LwLayer? of(int value) => value >= 0 && value < values.length ? values[value] : null;
-}
-
 /// Every table of the library, in the order of its table numbers.
 enum LwTable {
-  file(LwLayer.stored, 16),
-  sections(LwLayer.stored, 32),
-  opaques(LwLayer.stored, 8),
-  deviations(LwLayer.stored, 16),
-  words(LwLayer.stored, 4),
-  texts(LwLayer.stored, 8),
-  heaps(LwLayer.stored, 20),
-  records(LwLayer.stored, 16),
-  items(LwLayer.stored, 8),
-  typePools(LwLayer.stored, 28),
-  types(LwLayer.stored, 56),
-  typeMaps(LwLayer.stored, 24),
-  typeMapEntries(LwLayer.stored, 8),
-  heapTypeLists(LwLayer.stored, 36),
-  dataSpaces(LwLayer.stored, 20),
-  dataSlots(LwLayer.stored, 20),
-  linkLists(LwLayer.stored, 44),
-  links(LwLayer.stored, 12),
-  linkParts(LwLayer.stored, 28),
-  textBlocks(LwLayer.stored, 48),
-  numberBlocks(LwLayer.stored, 36),
-  numberRecords(LwLayer.stored, 12),
-  digests(LwLayer.stored, 44),
-  versions(LwLayer.stored, 36),
-  saveRecords(LwLayer.stored, 136),
-  histories(LwLayer.stored, 44),
-  fontTables(LwLayer.stored, 28),
-  fonts(LwLayer.stored, 24),
-  typeRefs(LwLayer.stored, 24),
-  icons(LwLayer.stored, 16),
-  images(LwLayer.stored, 64),
-  pictures(LwLayer.stored, 64),
-  pictureChunks(LwLayer.stored, 12),
-  codes(LwLayer.stored, 100),
-  codeRegions(LwLayer.stored, 20),
-  codeImports(LwLayer.stored, 12),
-  codeFixups(LwLayer.stored, 12),
-  tagStores(LwLayer.stored, 36),
-  tagEntries(LwLayer.stored, 20),
-  variants(LwLayer.stored, 48),
-  iconEdits(LwLayer.stored, 88),
-  iconLayers(LwLayer.stored, 84),
-  prints(LwLayer.stored, 104),
-  metafiles(LwLayer.stored, 104),
-  metafileRecords(LwLayer.stored, 44),
-  textRecords(LwLayer.stored, 84),
-  cHeaps(LwLayer.stored, 28),
-  directories(LwLayer.stored, 28),
-  directoryEntries(LwLayer.stored, 40),
-  faults(LwLayer.derived, 12),
-  objects(LwLayer.derived, 76),
-  references(LwLayer.derived, 20),
-  extents(LwLayer.derived, 16),
-  nodes(LwLayer.derived, 68),
-  terminals(LwLayer.derived, 80),
-  wires(LwLayer.derived, 60),
-  wireEnds(LwLayer.derived, 76),
-  wireSegments(LwLayer.derived, 20),
-  structures(LwLayer.derived, 32),
-  frames(LwLayer.derived, 24),
-  caseRanges(LwLayer.derived, 32),
-  constants(LwLayer.derived, 104),
-  controls(LwLayer.derived, 56),
-  draws(LwLayer.derived, 56),
-  derivedWords(LwLayer.derived, 4),
-  derivedTexts(LwLayer.derived, 8),
-  linkNames(LwLayer.derived, 8),
-  linkPaths(LwLayer.derived, 24),
-  typeViews(LwLayer.derived, 24),
-  typeMembers(LwLayer.derived, 8),
-  summary(LwLayer.derived, 48),
-  utf8Texts(LwLayer.derived, 16),
-  coverages(LwLayer.derived, 20),
-  objectTexts(LwLayer.derived, 16),
-  labels(LwLayer.derived, 28),
-  textRuns(LwLayer.derived, 12),
-  undecodedRanges(LwLayer.derived, 20);
+  file(16),
+  sections(32),
+  opaques(8),
+  deviations(16),
+  words(4),
+  texts(8),
+  heaps(20),
+  records(16),
+  items(8),
+  typePools(28),
+  types(56),
+  typeMaps(24),
+  typeMapEntries(8),
+  heapTypeLists(36),
+  dataSpaces(20),
+  dataSlots(20),
+  linkLists(44),
+  links(12),
+  linkParts(28),
+  textBlocks(48),
+  numberBlocks(36),
+  numberRecords(12),
+  digests(44),
+  versions(36),
+  saveRecords(136),
+  histories(44),
+  fontTables(28),
+  fonts(24),
+  typeRefs(24),
+  icons(16),
+  images(64),
+  pictures(64),
+  pictureChunks(12),
+  codes(100),
+  codeRegions(20),
+  codeImports(12),
+  codeFixups(12),
+  tagStores(36),
+  tagEntries(20),
+  variants(48),
+  iconEdits(88),
+  iconLayers(84),
+  prints(104),
+  metafiles(104),
+  metafileRecords(44),
+  textRecords(84),
+  cHeaps(28),
+  directories(28),
+  directoryEntries(40),
+  faults(12),
+  objects(76),
+  references(20),
+  extents(16),
+  nodes(68),
+  terminals(80),
+  wires(60),
+  wireEnds(76),
+  wireSegments(20),
+  structures(32),
+  frames(24),
+  caseRanges(32),
+  constants(104),
+  controls(56),
+  draws(56),
+  derivedWords(4),
+  derivedTexts(8),
+  linkNames(8),
+  linkPaths(24),
+  typeViews(24),
+  typeMembers(8),
+  summary(48),
+  utf8Texts(16),
+  coverages(20),
+  objectTexts(16),
+  labels(28),
+  textRuns(12),
+  undecodedRanges(20);
 
-  const LwTable(this.layer, this.rowSize);
-  final LwLayer layer;
+  const LwTable(this.rowSize);
   final int rowSize;
 }
 
@@ -2938,809 +2924,286 @@ mixin _LwDocumentTables {
   /// document's own [LwTable.undecodedRanges] places its bytes.
   LwUndecodedRangeRows get undecodedRanges =>
       _table(LwTable.undecodedRanges, LwUndecodedRangeRows.rowSize, LwUndecodedRangeRows._);
-
-  /// The rows of [table].
-  LwRows rowsOf(LwTable table) => switch (table) {
-    LwTable.file => file,
-    LwTable.sections => sections,
-    LwTable.opaques => opaques,
-    LwTable.deviations => deviations,
-    LwTable.words => words,
-    LwTable.texts => texts,
-    LwTable.heaps => heaps,
-    LwTable.records => records,
-    LwTable.items => items,
-    LwTable.typePools => typePools,
-    LwTable.types => types,
-    LwTable.typeMaps => typeMaps,
-    LwTable.typeMapEntries => typeMapEntries,
-    LwTable.heapTypeLists => heapTypeLists,
-    LwTable.dataSpaces => dataSpaces,
-    LwTable.dataSlots => dataSlots,
-    LwTable.linkLists => linkLists,
-    LwTable.links => links,
-    LwTable.linkParts => linkParts,
-    LwTable.textBlocks => textBlocks,
-    LwTable.numberBlocks => numberBlocks,
-    LwTable.numberRecords => numberRecords,
-    LwTable.digests => digests,
-    LwTable.versions => versions,
-    LwTable.saveRecords => saveRecords,
-    LwTable.histories => histories,
-    LwTable.fontTables => fontTables,
-    LwTable.fonts => fonts,
-    LwTable.typeRefs => typeRefs,
-    LwTable.icons => icons,
-    LwTable.images => images,
-    LwTable.pictures => pictures,
-    LwTable.pictureChunks => pictureChunks,
-    LwTable.codes => codes,
-    LwTable.codeRegions => codeRegions,
-    LwTable.codeImports => codeImports,
-    LwTable.codeFixups => codeFixups,
-    LwTable.tagStores => tagStores,
-    LwTable.tagEntries => tagEntries,
-    LwTable.variants => variants,
-    LwTable.iconEdits => iconEdits,
-    LwTable.iconLayers => iconLayers,
-    LwTable.prints => prints,
-    LwTable.metafiles => metafiles,
-    LwTable.metafileRecords => metafileRecords,
-    LwTable.textRecords => textRecords,
-    LwTable.cHeaps => cHeaps,
-    LwTable.directories => directories,
-    LwTable.directoryEntries => directoryEntries,
-    LwTable.faults => faults,
-    LwTable.objects => objects,
-    LwTable.references => references,
-    LwTable.extents => extents,
-    LwTable.nodes => nodes,
-    LwTable.terminals => terminals,
-    LwTable.wires => wires,
-    LwTable.wireEnds => wireEnds,
-    LwTable.wireSegments => wireSegments,
-    LwTable.structures => structures,
-    LwTable.frames => frames,
-    LwTable.caseRanges => caseRanges,
-    LwTable.constants => constants,
-    LwTable.controls => controls,
-    LwTable.draws => draws,
-    LwTable.derivedWords => derivedWords,
-    LwTable.derivedTexts => derivedTexts,
-    LwTable.linkNames => linkNames,
-    LwTable.linkPaths => linkPaths,
-    LwTable.typeViews => typeViews,
-    LwTable.typeMembers => typeMembers,
-    LwTable.summary => summary,
-    LwTable.utf8Texts => utf8Texts,
-    LwTable.coverages => coverages,
-    LwTable.objectTexts => objectTexts,
-    LwTable.labels => labels,
-    LwTable.textRuns => textRuns,
-    LwTable.undecodedRanges => undecodedRanges,
-  };
 }
 
-/// A row of a catalog list: its getters, or [fields], each field by name as the catalog file has it.
-sealed class LwCatalogRow {
-  LwCatalogRow(this.fields);
-  final Map<String, Object?> fields;
-}
+/// The rows of the catalog list `tags`, each named by its key.
+enum LwTag {
+  adir(
+    0x41446972,
+    LwTable.directories,
+    'ADir',
+    'Library directory: per member, its section id, kind, version and name',
+  ),
+  bdex(
+    0x42444578,
+    LwTable.numberBlocks,
+    'BDEx',
+    'A big-endian u32 count, then one big-endian u32 word per link of the document\'s LIbd list; the role of the words is not known',
+  ),
+  bdhp(0x42444850, LwTable.opaques, 'BDHP', 'Block-diagram heap in the P encoding'),
+  bdht(0x42444854, LwTable.opaques, 'BDHT', 'Listed by the LabVIEW wiki'),
+  bdhx(0x42444858, LwTable.opaques, 'BDHX', 'Listed by the LabVIEW wiki'),
+  bdhb(0x42444862, LwTable.heaps, 'BDHb', 'Block-diagram object heap, a C4 record heap'),
+  bdhc(0x42444863, LwTable.cHeaps, 'BDHc', 'Block-diagram heap in the c encoding'),
+  bdpw(0x42445057, LwTable.digests, 'BDPW', 'Block-diagram password'),
+  bdse(
+    0x42445345,
+    LwTable.numberBlocks,
+    'BDSE',
+    'Block-diagram section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a file of LabVIEW 9 or later',
+  ),
+  bdts(0x42445453, LwTable.tagStores, 'BDTS', 'Block-diagram tag store: per object, an oid and its tags'),
+  bfal(0x4246414c, LwTable.numberBlocks, 'BFAL', 'Align table'),
+  bkmk(0x424b4d4b, LwTable.textBlocks, 'BKMK', 'Bookmarks'),
+  bnid(
+    0x424e4944,
+    LwTable.numberBlocks,
+    'BNID',
+    '(uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); every uid that names an object names a wire of the block diagram. A file holds BNID exactly when it holds SUID',
+  ),
+  ccsg(
+    0x43435347,
+    LwTable.digests,
+    'CCSG',
+    'Compiled-code signature, a 16-byte digest; what it is computed from is not established',
+  ),
+  ccst(0x43435354, LwTable.textBlocks, 'CCST', 'Conditional-compilation symbols and their values at save time'),
+  cgrs(0x43475253, LwTable.opaques, 'CGRS', 'Listed by the LabVIEW wiki'),
+  cnst(
+    0x434e5354,
+    LwTable.numberBlocks,
+    'CNST',
+    'Big-endian u32 oids of the constant-folded objects, each naming an object; the nearest structure enclosing one, if any, is a While Loop',
+  ),
+  conp(0x434f4e50, LwTable.typeRefs, 'CONP', 'The connector pane\'s function type'),
+  cout(0x434f5554, LwTable.numberBlocks, 'COUT', 'Three big-endian u32 words, the first 1; the third is undecoded'),
+  cpc2(0x43504332, LwTable.typeRefs, 'CPC2', 'A second connector type beside CONP\'s; its role is not established'),
+  cpct(0x43504354, LwTable.opaques, 'CPCT', 'Listed by the LabVIEW wiki'),
+  cpd2(
+    0x43504432,
+    LwTable.typeRefs,
+    'CPD2',
+    'A type reference whose index repeats that of the CPC2 section, where the document holds one',
+  ),
+  cpdi(0x43504449, LwTable.opaques, 'CPDI', 'Listed by the LabVIEW wiki'),
+  cpmp(
+    0x43504d70,
+    LwTable.numberBlocks,
+    'CPMp',
+    'Connector pane map: a little-endian u16 count, the number of parameters of the connector pane\'s type (the summary\'s connector), then that many little-endian u16 numbers',
+  ),
+  cprf(0x43505246, LwTable.opaques, 'CPRF', 'Listed by the LabVIEW wiki'),
+  cpsp(
+    0x43505350,
+    LwTable.textBlocks,
+    'CPSP',
+    'Polymorphic VI instance selector names, one Pascal string per instance',
+  ),
+  cpst(0x43505354, LwTable.textBlocks, 'CPST', 'Polymorphic VI instance menu names, one Pascal string per instance'),
+  cptm(0x4350544d, LwTable.opaques, 'CPTM', 'Observed in place of CONP in a file of LabVIEW 7'),
+  curs(0x43555253, LwTable.opaques, 'CURS', 'Mac cursor resource'),
+  dfds(0x44464453, LwTable.dataSpaces, 'DFDS', 'Default data space'),
+  dldr(
+    0x444c4452,
+    LwTable.numberBlocks,
+    'DLDR',
+    'Seven big-endian u32 words, in a file of LabVIEW 8 or later 1 and six zeros; present exactly in the standard and facade VIs that hold DFDS',
+  ),
+  dlg3(0x444c4733, LwTable.opaques, 'DLG3', 'Listed by the LabVIEW wiki'),
+  dlgh(0x444c4748, LwTable.opaques, 'DLGH', 'Listed by the LabVIEW wiki'),
+  dllp(0x444c4c50, LwTable.textBlocks, 'DLLP', 'Path of a linked DLL (PTH0)'),
+  dnmList(0x444e6d23, LwTable.opaques, 'DNm#', 'Listed by the LabVIEW wiki'),
+  dsim(0x4453494d, LwTable.images, 'DSIM', 'Data-space image'),
+  dstm(0x4453544d, LwTable.opaques, 'DSTM', 'Observed in place of TM80 in a file of LabVIEW 7'),
+  dthp(
+    0x44544850,
+    LwTable.heapTypeLists,
+    'DTHP',
+    'Locates the heap type-descriptor index range within the vctp top-level list',
+  ),
+  errh(0x45525248, LwTable.opaques, 'ERRH', 'Listed by the LabVIEW wiki'),
+  fdfl(0x4644464c, LwTable.opaques, 'FDFL', 'Listed by the LabVIEW wiki'),
+  flag(0x464c4147, LwTable.numberBlocks, 'FLAG', 'LabVIEW 4.0 and older'),
+  fpex(
+    0x46504578,
+    LwTable.numberBlocks,
+    'FPEx',
+    'A big-endian u32 count, then one big-endian u32 word per link of the document\'s LIfp list; the role of the words is not known',
+  ),
+  fphp(0x46504850, LwTable.opaques, 'FPHP', 'Front-panel heap in the P encoding'),
+  fpht(0x46504854, LwTable.opaques, 'FPHT', 'Listed by the LabVIEW wiki'),
+  fphx(0x46504858, LwTable.opaques, 'FPHX', 'Listed by the LabVIEW wiki'),
+  fphb(0x46504862, LwTable.heaps, 'FPHb', 'Front-panel object heap, a C4 record heap'),
+  fphc(0x46504863, LwTable.cHeaps, 'FPHc', 'Front-panel heap in the c encoding'),
+  fprt(
+    0x46505254,
+    LwTable.numberBlocks,
+    'FPRT',
+    'Six u16 values: 0x0800, 0 and a rectangle, top, left, bottom and right; in the facade VIs of XControls',
+  ),
+  fpse(
+    0x46505345,
+    LwTable.numberBlocks,
+    'FPSE',
+    'Front-panel section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a file of LabVIEW 9 or later',
+  ),
+  fptd(0x46505444, LwTable.typeRefs, 'FPTD', 'The front panel\'s datalog record type'),
+  fpts(0x46505453, LwTable.tagStores, 'FPTS', 'Front-panel tag store: per object, an oid and its tags'),
+  ftab(0x46544142, LwTable.fontTables, 'FTAB', 'Font table'),
+  gcdi(0x47434449, LwTable.numberBlocks, 'GCDI', 'Generated-code debug info'),
+  gcpr(0x47435052, LwTable.numberBlocks, 'GCPR', 'Generated-code property record'),
+  gtmi(
+    0x47544d49,
+    LwTable.numberBlocks,
+    'GTMI',
+    'Big-endian u32 values: a count and that many pairs, the first of each pair rising',
+  ),
+  hbin(
+    0x4842494e,
+    LwTable.numberBlocks,
+    'HBIN',
+    'Big-endian u32 values: 1, a count and that many entries of five values; beside HBUF',
+  ),
+  hbuf(
+    0x48425546,
+    LwTable.textBlocks,
+    'HBUF',
+    'A list of texts, each a u32 length and its bytes, to the end of the section',
+  ),
+  hdbList(0x48446223, LwTable.opaques, 'HDb#', 'Listed by the LabVIEW wiki'),
+  hist(0x48495354, LwTable.histories, 'HIST', 'Revision history record'),
+  hlpp(
+    0x484c5050,
+    LwTable.textBlocks,
+    'HLPP',
+    'Context-help document path (PTH0): a path whose first part is <helpdir>, or the one part <Not A Path>',
+  ),
+  hlpt(
+    0x484c5054,
+    LwTable.textBlocks,
+    'HLPT',
+    'The help tag, the topic key into the help file hlpp names, in the strg layout',
+  ),
+  hlpu(0x484c5055, LwTable.numberBlocks, 'HLPU', 'Help-related'),
+  hlpw(0x484c5057, LwTable.textBlocks, 'HLPW', 'Help-related'),
+  hlpx(0x484c5058, LwTable.numberBlocks, 'HLPX', 'Help-related'),
+  icnList(0x49434e23, LwTable.opaques, 'ICN#', 'Mac icon-list resource'),
+  icon(0x49434f4e, LwTable.icons, 'ICON', '32x32 icon at 1 bit per pixel in the Mac ICON layout'),
+  ipsr(
+    0x49505352,
+    LwTable.numberBlocks,
+    'IPSR',
+    'Strictly rising big-endian u32 byte offsets, each less than the length of the VICD section\'s body; observed only in files of LabVIEW 9 to 13',
+  ),
+  libn(0x4c49424e, LwTable.textBlocks, 'LIBN', 'Names of the libraries owning the VI'),
+  libd(0x4c496264, LwTable.linkLists, 'LIbd', 'Link info for the block diagram'),
+  lids(0x4c496473, LwTable.linkLists, 'LIds', 'Link info for the data space'),
+  lifp(0x4c496670, LwTable.linkLists, 'LIfp', 'Link info for the front panel'),
+  livi(0x4c497669, LwTable.linkLists, 'LIvi', 'Link info for the VI'),
+  lpin(
+    0x4c50494e,
+    LwTable.numberBlocks,
+    'LPIN',
+    'Big-endian u32 oids of the loop-invariant objects, each naming an object',
+  ),
+  lpth(0x4c505448, LwTable.textBlocks, 'LPTH', 'Listed by the LabVIEW wiki'),
+  lstList(0x4c535423, LwTable.opaques, 'LST#', 'Listed by the LabVIEW wiki'),
+  lvin(0x4c56494e, LwTable.opaques, 'LVIN', 'LabVIEW 4.0 and older'),
+  lvsr(0x4c565352, LwTable.saveRecords, 'LVSR', 'LabVIEW save record'),
+  lvzp(0x4c567a70, LwTable.opaques, 'LVzp', 'Listed by the LabVIEW wiki'),
+  mitm(0x4d49746d, LwTable.opaques, 'MItm', 'Listed by the LabVIEW wiki'),
+  mngi(0x4d4e4749, LwTable.pictures, 'MNGI', 'A picture as a PNG stream, or occasionally an MNG stream'),
+  muid(
+    0x4d554944,
+    LwTable.numberBlocks,
+    'MUID',
+    'One big-endian u32 word: the largest object id over the front-panel and block-diagram heaps',
+  ),
+  nodh(0x4e4f4448, LwTable.opaques, 'NODH', 'Listed by the LabVIEW wiki'),
+  noeg(0x4e4f4547, LwTable.opaques, 'NOEG', 'Listed by the LabVIEW wiki'),
+  nuid(
+    0x4e554944,
+    LwTable.numberBlocks,
+    'NUID',
+    'Object ids after a big-endian u32 count: 0, the oid of a wire, then oids observed to name objects, some naming none',
+  ),
+  obsg(0x4f425347, LwTable.digests, 'OBSG', 'Object signature, a 16-byte digest'),
+  omid(0x4f4d4964, LwTable.opaques, 'OMId', 'Not decoded'),
+  palm(0x50414c4d, LwTable.numberBlocks, 'PALM', 'One little-endian u32 word, 0'),
+  path(0x50415448, LwTable.textBlocks, 'PATH', 'A PTH0 path, in the menu files of a palette'),
+  picc(
+    0x50494343,
+    LwTable.numberBlocks,
+    'PICC',
+    'Twelve-byte records of a kind, flags and a rectangle inside the panels',
+  ),
+  pict(0x50494354, LwTable.opaques, 'PICT', 'QuickDraw PICT v2 picture'),
+  plm2(0x504c4d32, LwTable.opaques, 'PLM2', 'Not decoded'),
+  pngi(0x504e4749, LwTable.opaques, 'PNGI', 'Listed by the LabVIEW wiki'),
+  prt(0x50525420, LwTable.prints, 'PRT ', 'Print settings record'),
+  rsid(0x52534944, LwTable.opaques, 'RSID', 'Not decoded'),
+  rtmp(0x52544d50, LwTable.textBlocks, 'RTMP', 'A PTH0 path, observed to name a run-time menu file (.rtm)'),
+  rtsg(0x52545347, LwTable.digests, 'RTSG', 'Run-time signature, a 16-byte digest'),
+  scsr(0x53435352, LwTable.digests, 'SCSR', 'Source signature'),
+  str(
+    0x53545220,
+    LwTable.variants,
+    'STR ',
+    'A flattened variant; in a VI library, one Pascal string read as a text block',
+  ),
+  strList(0x53545223, LwTable.textBlocks, 'STR#', 'Mac string-list resource: a u16 count and that many Pascal strings'),
+  strg(
+    0x53545247,
+    LwTable.textBlocks,
+    'STRG',
+    'VI description text; its line breaks are observed as CR, LF or CR LF, mixed within one text',
+  ),
+  suid(
+    0x53554944,
+    LwTable.numberBlocks,
+    'SUID',
+    '(uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); the uids are observed to name terminal holders (class 0x15) and front-panel terminals (class 0x16), with exceptions. A file holds SUID exactly when it holds BNID',
+  ),
+  titl(0x5449544c, LwTable.textBlocks, 'TITL', 'The custom front-panel window title, a Pascal string'),
+  tm80(0x544d3830, LwTable.typeMaps, 'TM80', 'Data-space type map (LabVIEW 8.0 and later)'),
+  trec(0x54526563, LwTable.textRecords, 'TRec', 'Text record'),
+  ucrf(0x55435246, LwTable.file, 'UCRF', 'A member of a VI library: a whole RSRC file'),
+  vctp(0x56435450, LwTable.typePools, 'VCTP', 'Type-descriptor pool'),
+  vicd(
+    0x56494344,
+    LwTable.codes,
+    'VICD',
+    'Compiled code for one target architecture: regions of machine code and data, a fixup table and a trailer',
+  ),
+  vims(
+    0x56494d53,
+    LwTable.numberBlocks,
+    'VIMS',
+    'Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff',
+  ),
+  vimv(0x56494d56, LwTable.opaques, 'VIMV', 'Not decoded'),
+  vins(
+    0x56494e53,
+    LwTable.file,
+    'VINS',
+    'The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text block of form slots',
+  ),
+  vits(0x56495453, LwTable.tagStores, 'VITS', 'VI tag store'),
+  vpdp(0x56504450, LwTable.numberBlocks, 'VPDP', 'VI property data record'),
+  wemf(0x57454d46, LwTable.metafiles, 'WEMF', 'Windows enhanced metafile'),
+  zcrf(0x5a435246, LwTable.opaques, 'ZCRF', 'Listed by the LabVIEW wiki'),
+  icl4(0x69636c34, LwTable.icons, 'icl4', '32x32 icon at 4 bits per pixel in the Mac icl4 layout'),
+  icl8(0x69636c38, LwTable.icons, 'icl8', '32x32 icon at 8 bits per pixel in the Mac icl8 layout'),
+  icsList(0x69637323, LwTable.opaques, 'ics#', 'Mac small icon-list resource'),
+  ics4(0x69637334, LwTable.opaques, 'ics4', 'Mac small icon resource'),
+  ics8(0x69637338, LwTable.opaques, 'ics8', 'Mac small icon resource'),
+  vers(0x76657273, LwTable.versions, 'vers', 'Version record in the Mac vers layout');
 
-/// A row of [LwCatalog.tags].
-final class LwTagInfo extends LwCatalogRow {
-  LwTagInfo._(super.fields)
-    : tag = fields['tag']! as int,
-      bodyTable = _tableNamed[fields['body_table']]!,
-      name = fields['name']! as String,
-      doc = fields['doc']! as String;
-  final int tag;
+  const LwTag(this.value, this.bodyTable, this.name, this.doc);
+  final int value;
   final LwTable bodyTable;
   final String name;
   final String doc;
-}
-
-/// A row of [LwCatalog.classes].
-final class LwClassInfo extends LwCatalogRow {
-  LwClassInfo._(super.fields)
-    : code = fields['code']! as int,
-      heap = _heapKindNamed[fields['heap']]!,
-      role = _classRoleNamed[fields['role']]!,
-      standing = _standingNamed[fields['standing']]!,
-      name = fields['name']! as String,
-      key = fields['key']! as String;
-  final int code;
-  final LwHeapKind heap;
-  final LwClassRole role;
-  final LwStanding standing;
-  final String name;
-  final String key;
-}
-
-/// A row of [LwCatalog.attributes].
-final class LwAttributeInfo extends LwCatalogRow {
-  LwAttributeInfo._(super.fields)
-    : id = fields['id']! as int,
-      idSpace = _idSpaceNamed[fields['id_space']]!,
-      valueKind = _valueKindNamed[fields['value_kind']]!,
-      standing = _standingNamed[fields['standing']]!,
-      name = fields['name']! as String;
-  final int id;
-  final LwIdSpace idSpace;
-  final LwValueKind valueKind;
-  final LwStanding standing;
-  final String name;
-}
-
-/// A row of [LwCatalog.typeCodes].
-final class LwTypeCodeInfo extends LwCatalogRow {
-  LwTypeCodeInfo._(super.fields)
-    : code = fields['code']! as int,
-      width = fields['width']! as int,
-      numericKind = _numericKindNamed[fields['numeric_kind']]!,
-      family = _typeFamilyNamed[fields['family']]!,
-      name = fields['name']! as String;
-  final int code;
-  final int width;
-  final LwNumericKind numericKind;
-  final LwTypeFamily family;
-  final String name;
-}
-
-/// A row of [LwCatalog.refnumKinds].
-final class LwRefnumKindInfo extends LwCatalogRow {
-  LwRefnumKindInfo._(super.fields) : code = fields['code']! as int, name = fields['name']! as String;
-  final int code;
-  final String name;
-}
-
-/// A row of [LwCatalog.measureFlavors].
-final class LwMeasureFlavorInfo extends LwCatalogRow {
-  LwMeasureFlavorInfo._(super.fields) : code = fields['code']! as int, name = fields['name']! as String;
-  final int code;
-  final String name;
-}
-
-/// A row of [LwCatalog.primitives].
-final class LwPrimitiveInfo extends LwCatalogRow {
-  LwPrimitiveInfo._(super.fields)
-    : id = fields['id']! as int,
-      name = fields['name']! as String,
-      nameBasis = _nameBasisNamed[fields['name_basis']]!;
-  final int id;
-  final String name;
-  final LwNameBasis nameBasis;
-}
-
-/// A row of [LwCatalog.primitiveTerminals].
-final class LwPrimitiveTerminalInfo extends LwCatalogRow {
-  LwPrimitiveTerminalInfo._(super.fields)
-    : id = fields['id']! as int,
-      terminalIndex = fields['terminal_index']! as int,
-      byClass = fields['by_class']! as bool,
-      size = List<int>.unmodifiable(fields['size']! as List<Object?>),
-      offset = List<int>.unmodifiable(fields['offset']! as List<Object?>);
-  final int id;
-  final int terminalIndex;
-  final bool byClass;
-  final List<int> size;
-  final List<int> offset;
-}
-
-const Map<String, LwTable> _tableNamed = {
-  'file': LwTable.file,
-  'section': LwTable.sections,
-  'opaque': LwTable.opaques,
-  'deviation': LwTable.deviations,
-  'word': LwTable.words,
-  'text': LwTable.texts,
-  'heap': LwTable.heaps,
-  'record': LwTable.records,
-  'item': LwTable.items,
-  'type_pool': LwTable.typePools,
-  'type': LwTable.types,
-  'type_map': LwTable.typeMaps,
-  'type_map_entry': LwTable.typeMapEntries,
-  'heap_type_list': LwTable.heapTypeLists,
-  'data_space': LwTable.dataSpaces,
-  'data_slot': LwTable.dataSlots,
-  'link_list': LwTable.linkLists,
-  'link': LwTable.links,
-  'link_part': LwTable.linkParts,
-  'text_block': LwTable.textBlocks,
-  'number_block': LwTable.numberBlocks,
-  'number_record': LwTable.numberRecords,
-  'digest': LwTable.digests,
-  'version': LwTable.versions,
-  'save_record': LwTable.saveRecords,
-  'history': LwTable.histories,
-  'font_table': LwTable.fontTables,
-  'font': LwTable.fonts,
-  'type_ref': LwTable.typeRefs,
-  'icon': LwTable.icons,
-  'image': LwTable.images,
-  'picture': LwTable.pictures,
-  'picture_chunk': LwTable.pictureChunks,
-  'code': LwTable.codes,
-  'code_region': LwTable.codeRegions,
-  'code_import': LwTable.codeImports,
-  'code_fixup': LwTable.codeFixups,
-  'tag_store': LwTable.tagStores,
-  'tag_entry': LwTable.tagEntries,
-  'variant': LwTable.variants,
-  'icon_edit': LwTable.iconEdits,
-  'icon_layer': LwTable.iconLayers,
-  'print': LwTable.prints,
-  'metafile': LwTable.metafiles,
-  'metafile_record': LwTable.metafileRecords,
-  'text_record': LwTable.textRecords,
-  'c_heap': LwTable.cHeaps,
-  'directory': LwTable.directories,
-  'directory_entry': LwTable.directoryEntries,
-  'fault': LwTable.faults,
-  'object': LwTable.objects,
-  'reference': LwTable.references,
-  'extent': LwTable.extents,
-  'node': LwTable.nodes,
-  'terminal': LwTable.terminals,
-  'wire': LwTable.wires,
-  'wire_end': LwTable.wireEnds,
-  'wire_segment': LwTable.wireSegments,
-  'structure': LwTable.structures,
-  'frame': LwTable.frames,
-  'case_range': LwTable.caseRanges,
-  'constant': LwTable.constants,
-  'control': LwTable.controls,
-  'draw': LwTable.draws,
-  'derived_word': LwTable.derivedWords,
-  'derived_text': LwTable.derivedTexts,
-  'link_name': LwTable.linkNames,
-  'link_path': LwTable.linkPaths,
-  'type_view': LwTable.typeViews,
-  'type_member': LwTable.typeMembers,
-  'summary': LwTable.summary,
-  'utf8_text': LwTable.utf8Texts,
-  'coverage': LwTable.coverages,
-  'object_text': LwTable.objectTexts,
-  'label': LwTable.labels,
-  'text_run': LwTable.textRuns,
-  'undecoded_range': LwTable.undecodedRanges,
-};
-
-const Map<String, LwHeapKind> _heapKindNamed = {
-  'diagram': LwHeapKind.diagram,
-  'panel': LwHeapKind.panel,
-};
-
-const Map<String, LwClassRole> _classRoleNamed = {
-  'unknown': LwClassRole.unknown,
-  'root': LwClassRole.root,
-  'structure': LwClassRole.structure,
-  'frame': LwClassRole.frame,
-  'node': LwClassRole.node,
-  'terminal': LwClassRole.terminal,
-  'terminal_cluster': LwClassRole.terminalCluster,
-  'wire': LwClassRole.wire,
-  'decoration': LwClassRole.decoration,
-  'pane': LwClassRole.pane,
-  'container': LwClassRole.container,
-  'control': LwClassRole.control,
-  'part': LwClassRole.part,
-};
-
-const Map<String, LwStanding> _standingNamed = {
-  'unnamed': LwStanding.unnamed,
-  'shape_only': LwStanding.shapeOnly,
-  'inferred': LwStanding.inferred,
-  'confirmed': LwStanding.confirmed,
-};
-
-const Map<String, LwIdSpace> _idSpaceNamed = {
-  'attribute': LwIdSpace.attribute,
-  'opcode': LwIdSpace.opcode,
-  'reference': LwIdSpace.reference,
-  'list': LwIdSpace.list,
-  'token': LwIdSpace.token,
-};
-
-const Map<String, LwValueKind> _valueKindNamed = {
-  'unknown': LwValueKind.unknown,
-  'number': LwValueKind.number,
-  'flag': LwValueKind.flag,
-  'color': LwValueKind.color,
-  'enum': LwValueKind.enum$,
-  'ordinal': LwValueKind.ordinal,
-  'coordinate': LwValueKind.coordinate,
-  'size': LwValueKind.size,
-  'point': LwValueKind.point,
-  'packed_text': LwValueKind.packedText,
-  'rect': LwValueKind.rect,
-  'f64': LwValueKind.f64,
-  'oid': LwValueKind.oid,
-  'text': LwValueKind.text,
-  'string_table': LwValueKind.stringTable,
-  'path': LwValueKind.path,
-  'flattened': LwValueKind.flattened,
-  'wire_table': LwValueKind.wireTable,
-};
-
-const Map<String, LwNumericKind> _numericKindNamed = {
-  'none': LwNumericKind.none,
-  'signed': LwNumericKind.signed,
-  'unsigned': LwNumericKind.unsigned,
-  'float': LwNumericKind.float,
-  'complex': LwNumericKind.complex,
-};
-
-const Map<String, LwTypeFamily> _typeFamilyNamed = {
-  'other': LwTypeFamily.other,
-  'void': LwTypeFamily.void$,
-  'integer': LwTypeFamily.integer,
-  'float': LwTypeFamily.float,
-  'complex': LwTypeFamily.complex,
-  'fixed_point': LwTypeFamily.fixedPoint,
-  'enum': LwTypeFamily.enum$,
-  'boolean': LwTypeFamily.boolean,
-  'string': LwTypeFamily.string,
-  'path': LwTypeFamily.path,
-  'picture': LwTypeFamily.picture,
-  'timestamp': LwTypeFamily.timestamp,
-  'array': LwTypeFamily.array,
-  'cluster': LwTypeFamily.cluster,
-  'variant': LwTypeFamily.variant,
-  'waveform': LwTypeFamily.waveform,
-  'refnum': LwTypeFamily.refnum,
-  'class': LwTypeFamily.class$,
-  'function': LwTypeFamily.function,
-  'typedef': LwTypeFamily.typedef,
-  'tag': LwTypeFamily.tag,
-};
-
-const Map<String, LwNameBasis> _nameBasisNamed = {
-  'none': LwNameBasis.none,
-  'corpus_label': LwNameBasis.corpusLabel,
-  'adjacency': LwNameBasis.adjacency,
-  'review': LwNameBasis.review,
-  'terminal_names': LwNameBasis.terminalNames,
-};
-
-/// What the library knows without a file, read from the catalog file the build tool writes, which the
-/// package embeds; parsed on first use.
-abstract final class LwCatalog {
-  static final Map<String, Object?> _lists =
-      (jsonDecode(lwCatalogText) as Map<String, Object?>)['lists']! as Map<String, Object?>;
-  static List<Map<String, Object?>> _rows(String list) =>
-      ((_lists[list]! as Map<String, Object?>)['rows']! as List<Object?>).cast();
-
-  /// The fields of the catalog list [list] that together name one of its rows, part 1 first.
-  static List<String> keyOf(String list) => ((_lists[list]! as Map<String, Object?>)['key']! as List<Object?>).cast();
-
-  /// The rows of the catalog list `tags`.
-  static final List<LwTagInfo> tags = List.unmodifiable(_rows('tags').map(LwTagInfo._));
-
-  /// The rows of the catalog list `classes`.
-  static final List<LwClassInfo> classes = List.unmodifiable(_rows('classes').map(LwClassInfo._));
-
-  /// The rows of the catalog list `attributes`.
-  static final List<LwAttributeInfo> attributes = List.unmodifiable(_rows('attributes').map(LwAttributeInfo._));
-
-  /// The rows of the catalog list `type_codes`.
-  static final List<LwTypeCodeInfo> typeCodes = List.unmodifiable(_rows('type_codes').map(LwTypeCodeInfo._));
-
-  /// The rows of the catalog list `refnum_kinds`.
-  static final List<LwRefnumKindInfo> refnumKinds = List.unmodifiable(_rows('refnum_kinds').map(LwRefnumKindInfo._));
-
-  /// The rows of the catalog list `measure_flavors`.
-  static final List<LwMeasureFlavorInfo> measureFlavors = List.unmodifiable(
-    _rows('measure_flavors').map(LwMeasureFlavorInfo._),
-  );
-
-  /// The rows of the catalog list `primitives`.
-  static final List<LwPrimitiveInfo> primitives = List.unmodifiable(_rows('primitives').map(LwPrimitiveInfo._));
-
-  /// The rows of the catalog list `primitive_terminals`.
-  static final List<LwPrimitiveTerminalInfo> primitiveTerminals = List.unmodifiable(
-    _rows('primitive_terminals').map(LwPrimitiveTerminalInfo._),
-  );
-
-  /// The row of the catalog list [list] whose key is [key], [next] its second part where it has two; or
-  /// null.
-  static LwCatalogRow? find(String list, int key, [int next = 0]) => switch (list) {
-    'tags' => tags.where((r) => r.tag == key).firstOrNull,
-    'classes' => classes.where((r) => r.code == key && r.heap.value == next).firstOrNull,
-    'attributes' => attributes.where((r) => r.id == key && r.idSpace.value == next).firstOrNull,
-    'type_codes' => typeCodes.where((r) => r.code == key).firstOrNull,
-    'refnum_kinds' => refnumKinds.where((r) => r.code == key).firstOrNull,
-    'measure_flavors' => measureFlavors.where((r) => r.code == key).firstOrNull,
-    'primitives' => primitives.where((r) => r.id == key).firstOrNull,
-    _ => null,
-  };
-}
-
-/// The keys of [LwCatalog.tags], each the row of that list it names.
-enum LwTag {
-  /// Library directory: per member, its section id, kind, version and name.
-  adir(0x41446972),
-
-  /// A big-endian u32 count, then one big-endian u32 word per link of the document's LIbd list; the role
-  /// of the words is not known.
-  bdex(0x42444578),
-
-  /// Block-diagram heap in the P encoding.
-  bdhp(0x42444850),
-
-  /// Listed by the LabVIEW wiki.
-  bdht(0x42444854),
-
-  /// Listed by the LabVIEW wiki.
-  bdhx(0x42444858),
-
-  /// Block-diagram object heap, a C4 record heap.
-  bdhb(0x42444862),
-
-  /// Block-diagram heap in the c encoding.
-  bdhc(0x42444863),
-
-  /// Block-diagram password.
-  bdpw(0x42445057),
-
-  /// Block-diagram section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a
-  /// file of LabVIEW 9 or later.
-  bdse(0x42445345),
-
-  /// Block-diagram tag store: per object, an oid and its tags.
-  bdts(0x42445453),
-
-  /// Align table.
-  bfal(0x4246414c),
-
-  /// Bookmarks.
-  bkmk(0x424b4d4b),
-
-  /// (uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); every uid that names an
-  /// object names a wire of the block diagram.
-  ///
-  /// A file holds BNID exactly when it holds SUID.
-  bnid(0x424e4944),
-
-  /// Compiled-code signature, a 16-byte digest; what it is computed from is not established.
-  ccsg(0x43435347),
-
-  /// Conditional-compilation symbols and their values at save time.
-  ccst(0x43435354),
-
-  /// Listed by the LabVIEW wiki.
-  cgrs(0x43475253),
-
-  /// Big-endian u32 oids of the constant-folded objects, each naming an object; the nearest structure
-  /// enclosing one, if any, is a While Loop.
-  cnst(0x434e5354),
-
-  /// The connector pane's function type.
-  conp(0x434f4e50),
-
-  /// Three big-endian u32 words, the first 1; the third is undecoded.
-  cout(0x434f5554),
-
-  /// A second connector type beside CONP's; its role is not established.
-  cpc2(0x43504332),
-
-  /// Listed by the LabVIEW wiki.
-  cpct(0x43504354),
-
-  /// A type reference whose index repeats that of the CPC2 section, where the document holds one.
-  cpd2(0x43504432),
-
-  /// Listed by the LabVIEW wiki.
-  cpdi(0x43504449),
-
-  /// Connector pane map: a little-endian u16 count, the number of parameters of the connector pane's type
-  /// (the summary's connector), then that many little-endian u16 numbers.
-  cpmp(0x43504d70),
-
-  /// Listed by the LabVIEW wiki.
-  cprf(0x43505246),
-
-  /// Polymorphic VI instance selector names, one Pascal string per instance.
-  cpsp(0x43505350),
-
-  /// Polymorphic VI instance menu names, one Pascal string per instance.
-  cpst(0x43505354),
-
-  /// Observed in place of CONP in a file of LabVIEW 7.
-  cptm(0x4350544d),
-
-  /// Mac cursor resource.
-  curs(0x43555253),
-
-  /// Default data space.
-  dfds(0x44464453),
-
-  /// Seven big-endian u32 words, in a file of LabVIEW 8 or later 1 and six zeros; present exactly in the
-  /// standard and facade VIs that hold DFDS.
-  dldr(0x444c4452),
-
-  /// Listed by the LabVIEW wiki.
-  dlg3(0x444c4733),
-
-  /// Listed by the LabVIEW wiki.
-  dlgh(0x444c4748),
-
-  /// Path of a linked DLL (PTH0).
-  dllp(0x444c4c50),
-
-  /// Listed by the LabVIEW wiki.
-  dnmList(0x444e6d23),
-
-  /// Data-space image.
-  dsim(0x4453494d),
-
-  /// Observed in place of TM80 in a file of LabVIEW 7.
-  dstm(0x4453544d),
-
-  /// Locates the heap type-descriptor index range within the vctp top-level list.
-  dthp(0x44544850),
-
-  /// Listed by the LabVIEW wiki.
-  errh(0x45525248),
-
-  /// Listed by the LabVIEW wiki.
-  fdfl(0x4644464c),
-
-  /// LabVIEW 4.0 and older.
-  flag(0x464c4147),
-
-  /// A big-endian u32 count, then one big-endian u32 word per link of the document's LIfp list; the role
-  /// of the words is not known.
-  fpex(0x46504578),
-
-  /// Front-panel heap in the P encoding.
-  fphp(0x46504850),
-
-  /// Listed by the LabVIEW wiki.
-  fpht(0x46504854),
-
-  /// Listed by the LabVIEW wiki.
-  fphx(0x46504858),
-
-  /// Front-panel object heap, a C4 record heap.
-  fphb(0x46504862),
-
-  /// Front-panel heap in the c encoding.
-  fphc(0x46504863),
-
-  /// Six u16 values: 0x0800, 0 and a rectangle, top, left, bottom and right; in the facade VIs of
-  /// XControls.
-  fprt(0x46505254),
-
-  /// Front-panel section entry: big-endian u32 words, two in a file of LabVIEW 8 and one, never 0, in a
-  /// file of LabVIEW 9 or later.
-  fpse(0x46505345),
-
-  /// The front panel's datalog record type.
-  fptd(0x46505444),
-
-  /// Front-panel tag store: per object, an oid and its tags.
-  fpts(0x46505453),
-
-  /// Font table.
-  ftab(0x46544142),
-
-  /// Generated-code debug info.
-  gcdi(0x47434449),
-
-  /// Generated-code property record.
-  gcpr(0x47435052),
-
-  /// Big-endian u32 values: a count and that many pairs, the first of each pair rising.
-  gtmi(0x47544d49),
-
-  /// Big-endian u32 values: 1, a count and that many entries of five values; beside HBUF.
-  hbin(0x4842494e),
-
-  /// A list of texts, each a u32 length and its bytes, to the end of the section.
-  hbuf(0x48425546),
-
-  /// Listed by the LabVIEW wiki.
-  hdbList(0x48446223),
-
-  /// Revision history record.
-  hist(0x48495354),
-
-  /// Context-help document path (PTH0): a path whose first part is &lt;helpdir&gt;, or the one part
-  /// &lt;Not A Path&gt;.
-  hlpp(0x484c5050),
-
-  /// The help tag, the topic key into the help file hlpp names, in the strg layout.
-  hlpt(0x484c5054),
-
-  /// Help-related.
-  hlpu(0x484c5055),
-
-  /// Help-related.
-  hlpw(0x484c5057),
-
-  /// Help-related.
-  hlpx(0x484c5058),
-
-  /// Mac icon-list resource.
-  icnList(0x49434e23),
-
-  /// 32x32 icon at 1 bit per pixel in the Mac ICON layout.
-  icon(0x49434f4e),
-
-  /// Strictly rising big-endian u32 byte offsets, each less than the length of the VICD section's body;
-  /// observed only in files of LabVIEW 9 to 13.
-  ipsr(0x49505352),
-
-  /// Names of the libraries owning the VI.
-  libn(0x4c49424e),
-
-  /// Link info for the block diagram.
-  libd(0x4c496264),
-
-  /// Link info for the data space.
-  lids(0x4c496473),
-
-  /// Link info for the front panel.
-  lifp(0x4c496670),
-
-  /// Link info for the VI.
-  livi(0x4c497669),
-
-  /// Big-endian u32 oids of the loop-invariant objects, each naming an object.
-  lpin(0x4c50494e),
-
-  /// Listed by the LabVIEW wiki.
-  lpth(0x4c505448),
-
-  /// Listed by the LabVIEW wiki.
-  lstList(0x4c535423),
-
-  /// LabVIEW 4.0 and older.
-  lvin(0x4c56494e),
-
-  /// LabVIEW save record.
-  lvsr(0x4c565352),
-
-  /// Listed by the LabVIEW wiki.
-  lvzp(0x4c567a70),
-
-  /// Listed by the LabVIEW wiki.
-  mitm(0x4d49746d),
-
-  /// A picture as a PNG stream, or occasionally an MNG stream.
-  mngi(0x4d4e4749),
-
-  /// One big-endian u32 word: the largest object id over the front-panel and block-diagram heaps.
-  muid(0x4d554944),
-
-  /// Listed by the LabVIEW wiki.
-  nodh(0x4e4f4448),
-
-  /// Listed by the LabVIEW wiki.
-  noeg(0x4e4f4547),
-
-  /// Object ids after a big-endian u32 count: 0, the oid of a wire, then oids observed to name objects,
-  /// some naming none.
-  nuid(0x4e554944),
-
-  /// Object signature, a 16-byte digest.
-  obsg(0x4f425347),
-
-  /// Not decoded.
-  omid(0x4f4d4964),
-
-  /// One little-endian u32 word, 0.
-  palm(0x50414c4d),
-
-  /// A PTH0 path, in the menu files of a palette.
-  path(0x50415448),
-
-  /// Twelve-byte records of a kind, flags and a rectangle inside the panels.
-  picc(0x50494343),
-
-  /// QuickDraw PICT v2 picture.
-  pict(0x50494354),
-
-  /// Not decoded.
-  plm2(0x504c4d32),
-
-  /// Listed by the LabVIEW wiki.
-  pngi(0x504e4749),
-
-  /// Print settings record.
-  prt(0x50525420),
-
-  /// Not decoded.
-  rsid(0x52534944),
-
-  /// A PTH0 path, observed to name a run-time menu file (.rtm).
-  rtmp(0x52544d50),
-
-  /// Run-time signature, a 16-byte digest.
-  rtsg(0x52545347),
-
-  /// Source signature.
-  scsr(0x53435352),
-
-  /// A flattened variant; in a VI library, one Pascal string read as a text block.
-  str(0x53545220),
-
-  /// Mac string-list resource: a u16 count and that many Pascal strings.
-  strList(0x53545223),
-
-  /// VI description text; its line breaks are observed as CR, LF or CR LF, mixed within one text.
-  strg(0x53545247),
-
-  /// (uid, value) pairs after a big-endian u32 count, led by the pair (0, 0); the uids are observed to
-  /// name terminal holders (class 0x15) and front-panel terminals (class 0x16), with exceptions.
-  ///
-  /// A file holds SUID exactly when it holds BNID.
-  suid(0x53554944),
-
-  /// The custom front-panel window title, a Pascal string.
-  titl(0x5449544c),
-
-  /// Data-space type map (LabVIEW 8.0 and later).
-  tm80(0x544d3830),
-
-  /// Text record.
-  trec(0x54526563),
-
-  /// A member of a VI library: a whole RSRC file.
-  ucrf(0x55435246),
-
-  /// Type-descriptor pool.
-  vctp(0x56435450),
-
-  /// Compiled code for one target architecture: regions of machine code and data, a fixup table and a
-  /// trailer.
-  vicd(0x56494344),
-
-  /// Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff.
-  vims(0x56494d53),
-
-  /// Not decoded.
-  vimv(0x56494d56),
-
-  /// The instance VIs of Express VIs, each a whole RSRC file; the section of the lowest id is a text
-  /// block of form slots.
-  vins(0x56494e53),
-
-  /// VI tag store.
-  vits(0x56495453),
-
-  /// VI property data record.
-  vpdp(0x56504450),
-
-  /// Windows enhanced metafile.
-  wemf(0x57454d46),
-
-  /// Listed by the LabVIEW wiki.
-  zcrf(0x5a435246),
-
-  /// 32x32 icon at 4 bits per pixel in the Mac icl4 layout.
-  icl4(0x69636c34),
-
-  /// 32x32 icon at 8 bits per pixel in the Mac icl8 layout.
-  icl8(0x69636c38),
-
-  /// Mac small icon-list resource.
-  icsList(0x69637323),
-
-  /// Mac small icon resource.
-  ics4(0x69637334),
-
-  /// Mac small icon resource.
-  ics8(0x69637338),
-
-  /// Version record in the Mac vers layout.
-  vers(0x76657273);
-
-  const LwTag(this.value);
-  final int value;
-  int get row => index;
   static LwTag? of(int code) => switch (code) {
     0x41446972 => adir,
     0x42444578 => bdex,
@@ -3866,368 +3329,549 @@ enum LwTag {
   };
 }
 
-/// The keys of [LwCatalog.classes] of the diagram heap, each the row of that list it names.
+/// The rows of the catalog list `classes` of the diagram heap, each named by its key.
 enum LwDiagramClass {
-  chrome(9),
-
-  /// Label.
-  textLabel(10),
-  controlPart(11),
-  terminalCluster(12),
-
-  /// Enum/ring item list.
-  itemList(13),
-  constant(19),
-  expressionNodeTerminal(20),
-  terminalHolder(21),
-
-  /// Front-panel terminal.
-  panelTerminal(22),
-  signal(23),
-
-  /// Structure frame.
-  frame(27),
-  wire(29),
-  forLoop(32),
-  whileLoop(33),
-  loopTunnel(34),
-  tunnelIndexer(35),
-  iterationTerminal(36),
-  conditionalTerminal(37),
-  countTerminal(38),
-  leftShiftRegister(39),
-  rightShiftRegister(40),
-
-  /// Stacked Sequence structure.
-  stackedSequence(41),
-  sequenceTunnel(42),
-  sequenceLocal(43),
-  caseStructure(44),
-  caseTunnel(45),
-  caseSelectorTerminal(46),
-  primitive(47),
-  primitiveTerminal(48),
-
-  /// Sub-VI call.
-  subViCall(49),
-
-  /// Local or Global Variable.
-  variable(50),
-
-  /// Sub-VI call terminal.
-  subViTerminal(51),
-  bundle(52),
-  bundleTerminal(53),
-  unbundle(54),
-  unbundleTerminal(55),
-  buildArray(58),
-  buildArrayTerminal(59),
-  indexBundleClusterArray(60),
-
-  /// Index & Bundle terminal.
-  indexBundleClusterArrayTerminal(61),
-  concatenateStrings(62),
-  concatenateStringsTerminal(63),
-
-  /// Decimate 1D Array.
-  decimateArray(64),
-
-  /// Decimate 1D Array terminal.
-  decimateArrayTerminal(65),
-
-  /// Array node (0x0042).
-  node0042(66),
-
-  /// Array node (0x0042) terminal.
-  terminal0043(67),
-  indexArray(68),
-  indexArrayTerminal(69),
-  arraySubset(72),
-  arraySubsetTerminal(73),
-  formulaNode(74),
-  formulaNodeTerminal(75),
-
-  /// Iconic constant (Empty String, Not A Path…).
-  iconConstant(78),
-  boolean(79),
-  numeric(80),
-  string(81),
-  array(82),
-  cluster(83),
-
-  /// Refnum (queue, event, DVR).
-  refnum(85),
-  colorBox(86),
-  enumRing(87),
-  path(91),
-  picture(95),
-
-  /// Bundle/Unbundle By Name terminal.
-  byNameTerminal(98),
-
-  /// Bundle/Unbundle By Name.
-  bundleByName(99),
-
-  /// Type definition instance.
-  typeDefinition(100),
-  convertUnit(102),
-
-  /// Local or Global Variable terminal.
-  variableTerminal(103),
-  connectorTerminal(104),
-
-  /// Call Library Function Node.
-  callLibrary(106),
-
-  /// Call Library parameter terminal.
-  callLibraryTerminal(107),
-  compoundArithmetic(108),
-  compoundArithmeticTerminal(109),
-
-  /// Diagram root.
-  root(126),
-  propertyNode(140),
-  propertyTerminal(141),
-
-  /// Reference and error terminal.
-  refErrorTerminal(142),
-  scanFromStringTerminal(144),
-  formatIntoStringTerminal(145),
-  scanFromString(146),
-  formatIntoString(147),
-
-  /// I/O name (channel, tag).
-  ioName(148),
-  caseSelectorLabel(149),
-  invokeNode(169),
-
-  /// Invoke Node parameter terminal.
-  invokeTerminal(170),
-
-  /// Call By Reference / asynchronous call.
-  callByReference(174),
-
-  /// MATLAB script node terminal.
-  matlabScriptTerminal(179),
-
-  /// MATLAB script node.
-  matlabScriptNode(180),
-  comboBox(181),
-  localVariable(182),
-  localVariableTerminal(183),
-  waveform(184),
-  replaceArraySubset(185),
-  replaceArraySubsetTerminal(186),
-  insertIntoArray(187),
-  insertIntoArrayTerminal(188),
-  deleteFromArray(189),
-  deleteFromArrayTerminal(190),
-  expressionNode(192),
-  tipStrip(193),
-  variant(194),
-
-  /// Polymorphic VI call.
-  polymorphicViCall(197),
-
-  /// Polymorphic VI call terminal.
-  polymorphicViTerminal(198),
-
-  /// Flat Sequence structure.
-  flatSequence(202),
-  sequenceFrameTunnel(203),
-
-  /// Express VI call part.
-  expressViPart(204),
-  disableStructure(205),
-
-  /// Disable structure tunnel.
-  disableTunnel(206),
-  waveformNode(208),
-  waveformNodeTerminal(209),
-
-  /// Listbox/legend item.
-  listItem(210),
-  eventStructure(213),
-  eventDataNode(214),
-
-  /// Event Data Node terminal.
-  eventDataTerminal(215),
-
-  /// Event structure timeout terminal.
-  eventTimeoutTerminal(216),
-  timeStamp(223),
-  numericDisplay(224),
-
-  /// Waveform (0x00e2).
-  waveform00e2(226),
-
-  /// Polymorphic instance selector.
-  polymorphicSelector(229),
-  listbox(230),
-  registerForEvents(235),
-  registerForEventsTerminal(236),
-
-  /// .NET Constructor Node.
-  constructorNode(237),
-  eventRefnumNode(244),
-
-  /// Event refnum node terminal.
-  eventRefnumTerminal(245),
-  timedLoopTerminal(249),
-  timedLoop(251),
-
-  /// Static VI Reference (strictly typed).
-  strictStaticViReference(259),
-  classMethodCall(260),
-
-  /// XNode.
-  xnode(261),
-
-  /// XNode terminal.
-  xnodeTerminal(262),
-  classMethodCallPart(267),
-
-  /// Refnum (VI Server, LabVIEW object).
-  objectRefnum(268),
-  propertyItem(272),
-
-  /// Invoke parameter item (0x0111).
-  invokeParameter0111(273),
-
-  /// Invoke parameter item (0x0112).
-  invokeParameter0112(274),
-
-  /// Property item (class accessor).
-  propertyAccessorItem(275),
-  initializeArray(276),
-  initializeArrayTerminal(277),
-  reshapeArray(278),
-  reshapeArrayTerminal(279),
-
-  /// Array element viewport.
-  pane(284),
-  timedLoopNode(288),
-  sequenceFrame(289),
-
-  /// Class method call (0x0124).
-  classMethodCall0124(292),
-  mathScriptNode(298),
-
-  /// MathScript Node terminal.
-  mathScriptTerminal(299),
-
-  /// MathScript Node frame.
-  mathScriptFrame(311),
-
-  /// Feedback Node terminal (0x0144).
-  feedbackTerminal0144(324),
-
-  /// Feedback Node init terminal.
-  feedbackInitializerTerminal(325),
-
-  /// Feedback Node terminal (0x0146).
-  feedbackTerminal0146(326),
-
-  /// Shared variable node.
-  sharedVariable(328),
-
-  /// Shared variable node terminal.
-  sharedVariableTerminal(329),
-  feedbackNode(330),
-
-  /// Cluster arithmetic terminal.
-  primitiveClusterTerminal(331),
-  inPlaceElementStructure(333),
-
-  /// In Place Element border terminal.
-  inPlaceBorderTerminal(334),
-
-  /// In Place Element border node (0x014f).
-  inPlaceNode014f(335),
-
-  /// In Place Element border node (0x0150).
-  inPlaceNode0150(336),
-
-  /// In Place Element border node (0x0152).
-  inPlaceNode0152(338),
-
-  /// In Place Element node (0x0153).
-  inPlaceNode0153(339),
-
-  /// In Place Element part (0x0154).
-  inPlacePart0154(340),
-
-  /// In Place node (0x0153) terminal.
-  inPlaceTerminal0155(341),
-
-  /// In Place node (0x0150) terminal.
-  inPlaceTerminal0156(342),
-
-  /// In Place Element part (0x0158).
-  inPlacePart0158(344),
-
-  /// In Place Element part (0x0159).
-  inPlacePart0159(345),
-
-  /// In Place Element part (0x015b).
-  inPlacePart015b(347),
-
-  /// MathScript Node part.
-  mathScriptPart(351),
-
-  /// In Place node (0x014f) terminal.
-  inPlaceTerminal0163(355),
-
-  /// MathScript generated sub-VI.
-  mathScriptSubVi(359),
-  parallelInstancesTerminal(361),
-  openVariableConnection(362),
-  writeVariable(364),
-  variableConnectionTerminal(365),
-
-  /// Feedback Node initializer part.
-  feedbackInitializerPart(366),
-
-  /// Feedback Node initializer.
-  feedbackInitializer(368),
-  mergeErrors(370),
-  mergeErrorsTerminal(371),
-  forLoopConditionalTerminal(374),
-
-  /// Comment attachment arrow.
-  attachmentArrow(375),
-  pythonNode(387),
-
-  /// Python Node terminal.
-  pythonTerminal(388),
-  set(389),
-  map(390),
-
-  /// Node (0x0189).
-  node0189(393),
-
-  /// Node (0x018b).
-  node018b(395),
-
-  /// Node (0x018b) terminal.
-  terminal018c(396),
-  mapSetNode(397),
-
-  /// Map/set node terminal.
-  mapSetTerminal(398),
-
-  /// In Place Element part (0x018f).
-  inPlacePart018f(399),
-
-  /// Call MATLAB Function.
-  matlabNode(403),
-
-  /// Call MATLAB Function terminal.
-  matlabTerminal(404);
-
-  const LwDiagramClass(this.value);
+  chrome(9, LwClassRole.decoration, LwStanding.inferred, 'Chrome', 'chrome'),
+  textLabel(10, LwClassRole.part, LwStanding.confirmed, 'Label', 'text_label'),
+  controlPart(11, LwClassRole.terminal, LwStanding.inferred, 'Control part', 'control_part'),
+  terminalCluster(12, LwClassRole.terminalCluster, LwStanding.confirmed, 'Terminal cluster', 'terminal_cluster'),
+  itemList(13, LwClassRole.terminal, LwStanding.confirmed, 'Enum/ring item list', 'item_list'),
+  constant(19, LwClassRole.unknown, LwStanding.inferred, 'Constant', 'constant'),
+  expressionNodeTerminal(
+    20,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Expression Node terminal',
+    'expression_node_terminal',
+  ),
+  terminalHolder(21, LwClassRole.terminal, LwStanding.inferred, 'Terminal holder', 'terminal_holder'),
+  panelTerminal(22, LwClassRole.terminal, LwStanding.inferred, 'Front-panel terminal', 'panel_terminal'),
+  signal(23, LwClassRole.wire, LwStanding.inferred, 'Signal', 'signal'),
+  frame(27, LwClassRole.frame, LwStanding.inferred, 'Structure frame', 'frame'),
+  wire(29, LwClassRole.wire, LwStanding.inferred, 'Wire', 'wire'),
+  forLoop(32, LwClassRole.structure, LwStanding.inferred, 'For Loop', 'for_loop'),
+  whileLoop(33, LwClassRole.structure, LwStanding.inferred, 'While Loop', 'while_loop'),
+  loopTunnel(34, LwClassRole.terminal, LwStanding.inferred, 'Loop tunnel', 'loop_tunnel'),
+  tunnelIndexer(35, LwClassRole.terminal, LwStanding.inferred, 'Tunnel indexer', 'tunnel_indexer'),
+  iterationTerminal(36, LwClassRole.terminal, LwStanding.inferred, 'Iteration terminal', 'iteration_terminal'),
+  conditionalTerminal(37, LwClassRole.terminal, LwStanding.inferred, 'Conditional terminal', 'conditional_terminal'),
+  countTerminal(38, LwClassRole.terminal, LwStanding.inferred, 'Count terminal', 'count_terminal'),
+  leftShiftRegister(39, LwClassRole.terminal, LwStanding.inferred, 'Left shift register', 'left_shift_register'),
+  rightShiftRegister(40, LwClassRole.terminal, LwStanding.inferred, 'Right shift register', 'right_shift_register'),
+  stackedSequence(41, LwClassRole.structure, LwStanding.inferred, 'Stacked Sequence structure', 'stacked_sequence'),
+  sequenceTunnel(42, LwClassRole.terminal, LwStanding.inferred, 'Sequence tunnel', 'sequence_tunnel'),
+  sequenceLocal(43, LwClassRole.terminal, LwStanding.inferred, 'Sequence local', 'sequence_local'),
+  caseStructure(44, LwClassRole.structure, LwStanding.inferred, 'Case structure', 'case_structure'),
+  caseTunnel(45, LwClassRole.terminal, LwStanding.inferred, 'Case tunnel', 'case_tunnel'),
+  caseSelectorTerminal(
+    46,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Case selector terminal',
+    'case_selector_terminal',
+  ),
+  primitive(47, LwClassRole.node, LwStanding.inferred, 'Primitive', 'primitive'),
+  primitiveTerminal(48, LwClassRole.terminal, LwStanding.inferred, 'Primitive terminal', 'primitive_terminal'),
+  subViCall(49, LwClassRole.node, LwStanding.inferred, 'Sub-VI call', 'sub_vi_call'),
+  variable(50, LwClassRole.node, LwStanding.inferred, 'Local or Global Variable', 'variable'),
+  subViTerminal(51, LwClassRole.terminal, LwStanding.inferred, 'Sub-VI call terminal', 'sub_vi_terminal'),
+  bundle(52, LwClassRole.node, LwStanding.inferred, 'Bundle', 'bundle'),
+  bundleTerminal(53, LwClassRole.terminal, LwStanding.inferred, 'Bundle terminal', 'bundle_terminal'),
+  unbundle(54, LwClassRole.node, LwStanding.inferred, 'Unbundle', 'unbundle'),
+  unbundleTerminal(55, LwClassRole.terminal, LwStanding.inferred, 'Unbundle terminal', 'unbundle_terminal'),
+  buildArray(58, LwClassRole.node, LwStanding.inferred, 'Build Array', 'build_array'),
+  buildArrayTerminal(59, LwClassRole.terminal, LwStanding.inferred, 'Build Array terminal', 'build_array_terminal'),
+  indexBundleClusterArray(
+    60,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'Index & Bundle Cluster Array',
+    'index_bundle_cluster_array',
+  ),
+  indexBundleClusterArrayTerminal(
+    61,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Index & Bundle terminal',
+    'index_bundle_cluster_array_terminal',
+  ),
+  concatenateStrings(62, LwClassRole.node, LwStanding.inferred, 'Concatenate Strings', 'concatenate_strings'),
+  concatenateStringsTerminal(
+    63,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Concatenate Strings terminal',
+    'concatenate_strings_terminal',
+  ),
+  decimateArray(64, LwClassRole.node, LwStanding.inferred, 'Decimate 1D Array', 'decimate_array'),
+  decimateArrayTerminal(
+    65,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Decimate 1D Array terminal',
+    'decimate_array_terminal',
+  ),
+  node0042(66, LwClassRole.node, LwStanding.shapeOnly, 'Array node (0x0042)', 'node0042'),
+  terminal0043(67, LwClassRole.terminal, LwStanding.shapeOnly, 'Array node (0x0042) terminal', 'terminal0043'),
+  indexArray(68, LwClassRole.node, LwStanding.inferred, 'Index Array', 'index_array'),
+  indexArrayTerminal(69, LwClassRole.terminal, LwStanding.inferred, 'Index Array terminal', 'index_array_terminal'),
+  arraySubset(72, LwClassRole.node, LwStanding.inferred, 'Array Subset', 'array_subset'),
+  arraySubsetTerminal(73, LwClassRole.terminal, LwStanding.inferred, 'Array Subset terminal', 'array_subset_terminal'),
+  formulaNode(74, LwClassRole.node, LwStanding.inferred, 'Formula Node', 'formula_node'),
+  formulaNodeTerminal(75, LwClassRole.terminal, LwStanding.inferred, 'Formula Node terminal', 'formula_node_terminal'),
+  iconConstant(
+    78,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Iconic constant (Empty String, Not A Path…)',
+    'icon_constant',
+  ),
+  boolean(79, LwClassRole.terminal, LwStanding.inferred, 'Boolean', 'boolean'),
+  numeric(80, LwClassRole.terminal, LwStanding.confirmed, 'Numeric', 'numeric'),
+  string(81, LwClassRole.terminal, LwStanding.inferred, 'String', 'string'),
+  array(82, LwClassRole.structure, LwStanding.inferred, 'Array', 'array'),
+  cluster(83, LwClassRole.structure, LwStanding.inferred, 'Cluster', 'cluster'),
+  refnum(85, LwClassRole.terminal, LwStanding.inferred, 'Refnum (queue, event, DVR)', 'refnum'),
+  colorBox(86, LwClassRole.terminal, LwStanding.inferred, 'Color box', 'color_box'),
+  enumRing(87, LwClassRole.terminal, LwStanding.confirmed, 'Enum/ring', 'enum_ring'),
+  path(91, LwClassRole.terminal, LwStanding.inferred, 'Path', 'path'),
+  picture(95, LwClassRole.terminal, LwStanding.inferred, 'Picture', 'picture'),
+  byNameTerminal(98, LwClassRole.terminal, LwStanding.inferred, 'Bundle/Unbundle By Name terminal', 'by_name_terminal'),
+  bundleByName(99, LwClassRole.node, LwStanding.inferred, 'Bundle/Unbundle By Name', 'bundle_by_name'),
+  typeDefinition(100, LwClassRole.structure, LwStanding.inferred, 'Type definition instance', 'type_definition'),
+  convertUnit(102, LwClassRole.node, LwStanding.inferred, 'Convert Unit', 'convert_unit'),
+  variableTerminal(
+    103,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Local or Global Variable terminal',
+    'variable_terminal',
+  ),
+  connectorTerminal(104, LwClassRole.terminal, LwStanding.confirmed, 'Connector terminal', 'connector_terminal'),
+  callLibrary(106, LwClassRole.node, LwStanding.confirmed, 'Call Library Function Node', 'call_library'),
+  callLibraryTerminal(
+    107,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Call Library parameter terminal',
+    'call_library_terminal',
+  ),
+  compoundArithmetic(108, LwClassRole.node, LwStanding.inferred, 'Compound Arithmetic', 'compound_arithmetic'),
+  compoundArithmeticTerminal(
+    109,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Compound Arithmetic terminal',
+    'compound_arithmetic_terminal',
+  ),
+  root(126, LwClassRole.structure, LwStanding.confirmed, 'Diagram root', 'root'),
+  propertyNode(140, LwClassRole.node, LwStanding.inferred, 'Property Node', 'property_node'),
+  propertyTerminal(141, LwClassRole.terminal, LwStanding.inferred, 'Property terminal', 'property_terminal'),
+  refErrorTerminal(
+    142,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Reference and error terminal',
+    'ref_error_terminal',
+  ),
+  scanFromStringTerminal(
+    144,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Scan From String terminal',
+    'scan_from_string_terminal',
+  ),
+  formatIntoStringTerminal(
+    145,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Format Into String terminal',
+    'format_into_string_terminal',
+  ),
+  scanFromString(146, LwClassRole.node, LwStanding.inferred, 'Scan From String', 'scan_from_string'),
+  formatIntoString(147, LwClassRole.node, LwStanding.inferred, 'Format Into String', 'format_into_string'),
+  ioName(148, LwClassRole.terminal, LwStanding.inferred, 'I/O name (channel, tag)', 'io_name'),
+  caseSelectorLabel(149, LwClassRole.terminal, LwStanding.inferred, 'Case selector label', 'case_selector_label'),
+  invokeNode(169, LwClassRole.node, LwStanding.inferred, 'Invoke Node', 'invoke_node'),
+  invokeTerminal(170, LwClassRole.terminal, LwStanding.inferred, 'Invoke Node parameter terminal', 'invoke_terminal'),
+  callByReference(
+    174,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'Call By Reference / asynchronous call',
+    'call_by_reference',
+  ),
+  matlabScriptTerminal(
+    179,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'MATLAB script node terminal',
+    'matlab_script_terminal',
+  ),
+  matlabScriptNode(180, LwClassRole.node, LwStanding.inferred, 'MATLAB script node', 'matlab_script_node'),
+  comboBox(181, LwClassRole.terminal, LwStanding.inferred, 'Combo box', 'combo_box'),
+  localVariable(182, LwClassRole.node, LwStanding.inferred, 'Local variable', 'local_variable'),
+  localVariableTerminal(
+    183,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Local variable terminal',
+    'local_variable_terminal',
+  ),
+  waveform(184, LwClassRole.terminal, LwStanding.inferred, 'Waveform', 'waveform'),
+  replaceArraySubset(185, LwClassRole.node, LwStanding.inferred, 'Replace Array Subset', 'replace_array_subset'),
+  replaceArraySubsetTerminal(
+    186,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Replace Array Subset terminal',
+    'replace_array_subset_terminal',
+  ),
+  insertIntoArray(187, LwClassRole.node, LwStanding.inferred, 'Insert Into Array', 'insert_into_array'),
+  insertIntoArrayTerminal(
+    188,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Insert Into Array terminal',
+    'insert_into_array_terminal',
+  ),
+  deleteFromArray(189, LwClassRole.node, LwStanding.inferred, 'Delete From Array', 'delete_from_array'),
+  deleteFromArrayTerminal(
+    190,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Delete From Array terminal',
+    'delete_from_array_terminal',
+  ),
+  expressionNode(192, LwClassRole.node, LwStanding.inferred, 'Expression Node', 'expression_node'),
+  tipStrip(193, LwClassRole.terminal, LwStanding.confirmed, 'Tip strip', 'tip_strip'),
+  variant(194, LwClassRole.terminal, LwStanding.inferred, 'Variant', 'variant'),
+  polymorphicViCall(197, LwClassRole.node, LwStanding.inferred, 'Polymorphic VI call', 'polymorphic_vi_call'),
+  polymorphicViTerminal(
+    198,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Polymorphic VI call terminal',
+    'polymorphic_vi_terminal',
+  ),
+  flatSequence(202, LwClassRole.structure, LwStanding.inferred, 'Flat Sequence structure', 'flat_sequence'),
+  sequenceFrameTunnel(203, LwClassRole.terminal, LwStanding.inferred, 'Sequence frame tunnel', 'sequence_frame_tunnel'),
+  expressViPart(204, LwClassRole.terminal, LwStanding.inferred, 'Express VI call part', 'express_vi_part'),
+  disableStructure(205, LwClassRole.structure, LwStanding.inferred, 'Disable structure', 'disable_structure'),
+  disableTunnel(206, LwClassRole.terminal, LwStanding.inferred, 'Disable structure tunnel', 'disable_tunnel'),
+  waveformNode(208, LwClassRole.node, LwStanding.inferred, 'Waveform node', 'waveform_node'),
+  waveformNodeTerminal(
+    209,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Waveform node terminal',
+    'waveform_node_terminal',
+  ),
+  listItem(210, LwClassRole.decoration, LwStanding.inferred, 'Listbox/legend item', 'list_item'),
+  eventStructure(213, LwClassRole.structure, LwStanding.inferred, 'Event structure', 'event_structure'),
+  eventDataNode(214, LwClassRole.node, LwStanding.inferred, 'Event Data Node', 'event_data_node'),
+  eventDataTerminal(215, LwClassRole.terminal, LwStanding.inferred, 'Event Data Node terminal', 'event_data_terminal'),
+  eventTimeoutTerminal(
+    216,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Event structure timeout terminal',
+    'event_timeout_terminal',
+  ),
+  timeStamp(223, LwClassRole.terminal, LwStanding.inferred, 'Time stamp', 'time_stamp'),
+  numericDisplay(224, LwClassRole.terminal, LwStanding.confirmed, 'Numeric display', 'numeric_display'),
+  waveform00e2(226, LwClassRole.terminal, LwStanding.inferred, 'Waveform (0x00e2)', 'waveform00e2'),
+  polymorphicSelector(
+    229,
+    LwClassRole.unknown,
+    LwStanding.inferred,
+    'Polymorphic instance selector',
+    'polymorphic_selector',
+  ),
+  listbox(230, LwClassRole.terminal, LwStanding.inferred, 'Listbox', 'listbox'),
+  registerForEvents(235, LwClassRole.node, LwStanding.inferred, 'Register For Events', 'register_for_events'),
+  registerForEventsTerminal(
+    236,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Register For Events terminal',
+    'register_for_events_terminal',
+  ),
+  constructorNode(237, LwClassRole.node, LwStanding.inferred, '.NET Constructor Node', 'constructor_node'),
+  eventRefnumNode(244, LwClassRole.node, LwStanding.inferred, 'Event refnum node', 'event_refnum_node'),
+  eventRefnumTerminal(
+    245,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Event refnum node terminal',
+    'event_refnum_terminal',
+  ),
+  timedLoopTerminal(249, LwClassRole.terminal, LwStanding.inferred, 'Timed Loop terminal', 'timed_loop_terminal'),
+  timedLoop(251, LwClassRole.structure, LwStanding.inferred, 'Timed Loop', 'timed_loop'),
+  strictStaticViReference(
+    259,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'Static VI Reference (strictly typed)',
+    'strict_static_vi_reference',
+  ),
+  classMethodCall(260, LwClassRole.node, LwStanding.inferred, 'Class method call', 'class_method_call'),
+  xnode(261, LwClassRole.node, LwStanding.inferred, 'XNode', 'xnode'),
+  xnodeTerminal(262, LwClassRole.terminal, LwStanding.inferred, 'XNode terminal', 'xnode_terminal'),
+  classMethodCallPart(
+    267,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Class method call part',
+    'class_method_call_part',
+  ),
+  objectRefnum(268, LwClassRole.terminal, LwStanding.inferred, 'Refnum (VI Server, LabVIEW object)', 'object_refnum'),
+  propertyItem(272, LwClassRole.terminal, LwStanding.inferred, 'Property item', 'property_item'),
+  invokeParameter0111(
+    273,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Invoke parameter item (0x0111)',
+    'invoke_parameter0111',
+  ),
+  invokeParameter0112(
+    274,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Invoke parameter item (0x0112)',
+    'invoke_parameter0112',
+  ),
+  propertyAccessorItem(
+    275,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Property item (class accessor)',
+    'property_accessor_item',
+  ),
+  initializeArray(276, LwClassRole.node, LwStanding.inferred, 'Initialize Array', 'initialize_array'),
+  initializeArrayTerminal(
+    277,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Initialize Array terminal',
+    'initialize_array_terminal',
+  ),
+  reshapeArray(278, LwClassRole.node, LwStanding.inferred, 'Reshape Array', 'reshape_array'),
+  reshapeArrayTerminal(
+    279,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Reshape Array terminal',
+    'reshape_array_terminal',
+  ),
+  pane(284, LwClassRole.structure, LwStanding.confirmed, 'Array element viewport', 'pane'),
+  timedLoopNode(288, LwClassRole.node, LwStanding.inferred, 'Timed Loop node', 'timed_loop_node'),
+  sequenceFrame(289, LwClassRole.structure, LwStanding.inferred, 'Sequence frame', 'sequence_frame'),
+  classMethodCall0124(
+    292,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'Class method call (0x0124)',
+    'class_method_call0124',
+  ),
+  mathScriptNode(298, LwClassRole.structure, LwStanding.inferred, 'MathScript Node', 'math_script_node'),
+  mathScriptTerminal(
+    299,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'MathScript Node terminal',
+    'math_script_terminal',
+  ),
+  mathScriptFrame(311, LwClassRole.frame, LwStanding.inferred, 'MathScript Node frame', 'math_script_frame'),
+  feedbackTerminal0144(
+    324,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Feedback Node terminal (0x0144)',
+    'feedback_terminal0144',
+  ),
+  feedbackInitializerTerminal(
+    325,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Feedback Node init terminal',
+    'feedback_initializer_terminal',
+  ),
+  feedbackTerminal0146(
+    326,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Feedback Node terminal (0x0146)',
+    'feedback_terminal0146',
+  ),
+  sharedVariable(328, LwClassRole.node, LwStanding.inferred, 'Shared variable node', 'shared_variable'),
+  sharedVariableTerminal(
+    329,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Shared variable node terminal',
+    'shared_variable_terminal',
+  ),
+  feedbackNode(330, LwClassRole.node, LwStanding.inferred, 'Feedback Node', 'feedback_node'),
+  primitiveClusterTerminal(
+    331,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Cluster arithmetic terminal',
+    'primitive_cluster_terminal',
+  ),
+  inPlaceElementStructure(
+    333,
+    LwClassRole.structure,
+    LwStanding.inferred,
+    'In Place Element structure',
+    'in_place_element_structure',
+  ),
+  inPlaceBorderTerminal(
+    334,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element border terminal',
+    'in_place_border_terminal',
+  ),
+  inPlaceNode014f(
+    335,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'In Place Element border node (0x014f)',
+    'in_place_node014f',
+  ),
+  inPlaceNode0150(
+    336,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'In Place Element border node (0x0150)',
+    'in_place_node0150',
+  ),
+  inPlaceNode0152(
+    338,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'In Place Element border node (0x0152)',
+    'in_place_node0152',
+  ),
+  inPlaceNode0153(339, LwClassRole.node, LwStanding.inferred, 'In Place Element node (0x0153)', 'in_place_node0153'),
+  inPlacePart0154(
+    340,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element part (0x0154)',
+    'in_place_part0154',
+  ),
+  inPlaceTerminal0155(
+    341,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place node (0x0153) terminal',
+    'in_place_terminal0155',
+  ),
+  inPlaceTerminal0156(
+    342,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place node (0x0150) terminal',
+    'in_place_terminal0156',
+  ),
+  inPlacePart0158(
+    344,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element part (0x0158)',
+    'in_place_part0158',
+  ),
+  inPlacePart0159(
+    345,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element part (0x0159)',
+    'in_place_part0159',
+  ),
+  inPlacePart015b(
+    347,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element part (0x015b)',
+    'in_place_part015b',
+  ),
+  mathScriptPart(351, LwClassRole.terminal, LwStanding.inferred, 'MathScript Node part', 'math_script_part'),
+  inPlaceTerminal0163(
+    355,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place node (0x014f) terminal',
+    'in_place_terminal0163',
+  ),
+  mathScriptSubVi(359, LwClassRole.node, LwStanding.inferred, 'MathScript generated sub-VI', 'math_script_sub_vi'),
+  parallelInstancesTerminal(
+    361,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Parallel instances terminal',
+    'parallel_instances_terminal',
+  ),
+  openVariableConnection(
+    362,
+    LwClassRole.node,
+    LwStanding.inferred,
+    'Open Variable Connection',
+    'open_variable_connection',
+  ),
+  writeVariable(364, LwClassRole.node, LwStanding.inferred, 'Write Variable', 'write_variable'),
+  variableConnectionTerminal(
+    365,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Variable connection terminal',
+    'variable_connection_terminal',
+  ),
+  feedbackInitializerPart(
+    366,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'Feedback Node initializer part',
+    'feedback_initializer_part',
+  ),
+  feedbackInitializer(368, LwClassRole.node, LwStanding.inferred, 'Feedback Node initializer', 'feedback_initializer'),
+  mergeErrors(370, LwClassRole.node, LwStanding.inferred, 'Merge Errors', 'merge_errors'),
+  mergeErrorsTerminal(371, LwClassRole.terminal, LwStanding.inferred, 'Merge Errors terminal', 'merge_errors_terminal'),
+  forLoopConditionalTerminal(
+    374,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'For Loop conditional terminal',
+    'for_loop_conditional_terminal',
+  ),
+  attachmentArrow(375, LwClassRole.decoration, LwStanding.inferred, 'Comment attachment arrow', 'attachment_arrow'),
+  pythonNode(387, LwClassRole.node, LwStanding.inferred, 'Python Node', 'python_node'),
+  pythonTerminal(388, LwClassRole.terminal, LwStanding.inferred, 'Python Node terminal', 'python_terminal'),
+  set(389, LwClassRole.terminal, LwStanding.inferred, 'Set', 'set'),
+  map(390, LwClassRole.terminal, LwStanding.inferred, 'Map', 'map'),
+  node0189(393, LwClassRole.node, LwStanding.shapeOnly, 'Node (0x0189)', 'node0189'),
+  node018b(395, LwClassRole.node, LwStanding.shapeOnly, 'Node (0x018b)', 'node018b'),
+  terminal018c(396, LwClassRole.terminal, LwStanding.shapeOnly, 'Node (0x018b) terminal', 'terminal018c'),
+  mapSetNode(397, LwClassRole.node, LwStanding.inferred, 'Map/set node', 'map_set_node'),
+  mapSetTerminal(398, LwClassRole.terminal, LwStanding.inferred, 'Map/set node terminal', 'map_set_terminal'),
+  inPlacePart018f(
+    399,
+    LwClassRole.terminal,
+    LwStanding.inferred,
+    'In Place Element part (0x018f)',
+    'in_place_part018f',
+  ),
+  matlabNode(403, LwClassRole.node, LwStanding.inferred, 'Call MATLAB Function', 'matlab_node'),
+  matlabTerminal(404, LwClassRole.terminal, LwStanding.inferred, 'Call MATLAB Function terminal', 'matlab_terminal');
+
+  const LwDiagramClass(this.value, this.role, this.standing, this.name, this.key);
   final int value;
-  int get row => index;
+  final LwClassRole role;
+  final LwStanding standing;
+  final String name;
+  final String key;
   static LwDiagramClass? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwDiagramClass?> _byCode = [
     null,
@@ -4638,113 +4282,76 @@ enum LwDiagramClass {
   ];
 }
 
-/// The keys of [LwCatalog.classes] of the panel heap, each the row of that list it names.
+/// The rows of the catalog list `classes` of the panel heap, each named by its key.
 enum LwPanelClass {
-  chrome(9),
+  chrome(9, LwClassRole.part, LwStanding.inferred, 'Chrome', 'chrome'),
+  textLabel(10, LwClassRole.part, LwStanding.confirmed, 'Label', 'text_label'),
+  controlPart(11, LwClassRole.part, LwStanding.inferred, 'Control part', 'control_part'),
+  terminalCluster(12, LwClassRole.terminalCluster, LwStanding.confirmed, 'Terminal cluster', 'terminal_cluster'),
+  itemList(13, LwClassRole.part, LwStanding.confirmed, 'Enum/ring/boolean item list', 'item_list'),
+  dco(18, LwClassRole.control, LwStanding.confirmed, 'Control data object', 'dco'),
+  panelRoot(76, LwClassRole.root, LwStanding.confirmed, 'Panel root frame', 'panel_root'),
+  boolean(79, LwClassRole.control, LwStanding.inferred, 'Boolean', 'boolean'),
+  numeric(80, LwClassRole.control, LwStanding.confirmed, 'Numeric', 'numeric'),
+  string(81, LwClassRole.control, LwStanding.inferred, 'String', 'string'),
+  array(82, LwClassRole.container, LwStanding.inferred, 'Array', 'array'),
+  cluster(83, LwClassRole.container, LwStanding.inferred, 'Cluster', 'cluster'),
+  refnum(85, LwClassRole.control, LwStanding.inferred, 'Refnum (queue, event, DVR)', 'refnum'),
+  colorBox(86, LwClassRole.control, LwStanding.inferred, 'Color box', 'color_box'),
+  enumRing(87, LwClassRole.control, LwStanding.confirmed, 'Enum/ring', 'enum_ring'),
+  slide(88, LwClassRole.control, LwStanding.inferred, 'Slide', 'slide'),
+  gauge(89, LwClassRole.control, LwStanding.inferred, 'Meter/gauge', 'gauge'),
+  path(91, LwClassRole.control, LwStanding.inferred, 'Path', 'path'),
+  graph(94, LwClassRole.control, LwStanding.inferred, 'Graph/chart', 'graph'),
+  picture(95, LwClassRole.control, LwStanding.inferred, 'Picture', 'picture'),
+  typeDefinition(100, LwClassRole.container, LwStanding.inferred, 'Type definition instance', 'type_definition'),
+  connectorTerminal(104, LwClassRole.part, LwStanding.confirmed, 'Connector terminal', 'connector_terminal'),
+  root(126, LwClassRole.root, LwStanding.confirmed, 'Panel root', 'root'),
+  panelProperties(127, LwClassRole.root, LwStanding.inferred, 'Panel properties', 'panel_properties'),
+  scale(143, LwClassRole.part, LwStanding.inferred, 'Scale', 'scale'),
+  ioName(148, LwClassRole.control, LwStanding.inferred, 'I/O name (channel, tag)', 'io_name'),
+  ringText(149, LwClassRole.part, LwStanding.inferred, 'Combo box / I/O name text', 'ring_text'),
+  controlGroup(172, LwClassRole.container, LwStanding.inferred, 'Grouped controls', 'control_group'),
+  automationRefnum(175, LwClassRole.control, LwStanding.inferred, '.NET/ActiveX refnum', 'automation_refnum'),
+  comboBox(181, LwClassRole.control, LwStanding.inferred, 'Combo box', 'combo_box'),
+  waveform(184, LwClassRole.control, LwStanding.inferred, 'Waveform', 'waveform'),
+  tipStrip(193, LwClassRole.part, LwStanding.confirmed, 'Tip strip', 'tip_strip'),
+  variant(194, LwClassRole.control, LwStanding.inferred, 'Variant', 'variant'),
+  tabControl(195, LwClassRole.container, LwStanding.inferred, 'Tab control', 'tab_control'),
+  tabPages(199, LwClassRole.container, LwStanding.inferred, 'Tab control pages', 'tab_pages'),
+  tabPage(200, LwClassRole.container, LwStanding.inferred, 'Tab page', 'tab_page'),
+  subPanel(207, LwClassRole.control, LwStanding.inferred, 'Sub panel', 'sub_panel'),
+  legendItem(210, LwClassRole.part, LwStanding.inferred, 'Legend/list item', 'legend_item'),
+  timeStamp(223, LwClassRole.control, LwStanding.inferred, 'Time stamp', 'time_stamp'),
+  numericDisplay(224, LwClassRole.part, LwStanding.confirmed, 'Numeric display', 'numeric_display'),
+  table(225, LwClassRole.control, LwStanding.inferred, 'Table', 'table'),
+  waveform00e2(226, LwClassRole.control, LwStanding.inferred, 'Waveform (0x00e2)', 'waveform00e2'),
+  listbox(230, LwClassRole.control, LwStanding.inferred, 'Listbox', 'listbox'),
+  graphLegend(231, LwClassRole.part, LwStanding.inferred, 'Graph legend', 'graph_legend'),
+  image(238, LwClassRole.control, LwStanding.inferred, 'IMAQ image', 'image'),
+  radioButtons(239, LwClassRole.container, LwStanding.inferred, 'Radio buttons', 'radio_buttons'),
+  mixedSignalPlotArea(
+    242,
+    LwClassRole.part,
+    LwStanding.inferred,
+    'Mixed signal graph plot area',
+    'mixed_signal_plot_area',
+  ),
+  panelRecord0101(257, LwClassRole.root, LwStanding.shapeOnly, 'Panel record (0x0101)', 'panel_record0101'),
+  xcontrol(258, LwClassRole.control, LwStanding.inferred, 'XControl', 'xcontrol'),
+  objectRefnum(268, LwClassRole.control, LwStanding.inferred, 'Refnum (VI Server, LabVIEW object)', 'object_refnum'),
+  pane(284, LwClassRole.pane, LwStanding.confirmed, 'Pane', 'pane'),
+  splitter(285, LwClassRole.pane, LwStanding.inferred, 'Splitter bar', 'splitter'),
+  enum014c(332, LwClassRole.control, LwStanding.inferred, 'Enum (0x014c)', 'enum014c'),
+  set(389, LwClassRole.control, LwStanding.inferred, 'Set', 'set'),
+  map(390, LwClassRole.control, LwStanding.inferred, 'Map', 'map');
 
-  /// Label.
-  textLabel(10),
-  controlPart(11),
-  terminalCluster(12),
-
-  /// Enum/ring/boolean item list.
-  itemList(13),
-
-  /// Control data object.
-  dco(18),
-
-  /// Panel root frame.
-  panelRoot(76),
-  boolean(79),
-  numeric(80),
-  string(81),
-  array(82),
-  cluster(83),
-
-  /// Refnum (queue, event, DVR).
-  refnum(85),
-  colorBox(86),
-  enumRing(87),
-  slide(88),
-
-  /// Meter/gauge.
-  gauge(89),
-  path(91),
-
-  /// Graph/chart.
-  graph(94),
-  picture(95),
-
-  /// Type definition instance.
-  typeDefinition(100),
-  connectorTerminal(104),
-
-  /// Panel root.
-  root(126),
-  panelProperties(127),
-  scale(143),
-
-  /// I/O name (channel, tag).
-  ioName(148),
-
-  /// Combo box / I/O name text.
-  ringText(149),
-
-  /// Grouped controls.
-  controlGroup(172),
-
-  /// .NET/ActiveX refnum.
-  automationRefnum(175),
-  comboBox(181),
-  waveform(184),
-  tipStrip(193),
-  variant(194),
-  tabControl(195),
-
-  /// Tab control pages.
-  tabPages(199),
-  tabPage(200),
-  subPanel(207),
-
-  /// Legend/list item.
-  legendItem(210),
-  timeStamp(223),
-  numericDisplay(224),
-  table(225),
-
-  /// Waveform (0x00e2).
-  waveform00e2(226),
-  listbox(230),
-  graphLegend(231),
-
-  /// IMAQ image.
-  image(238),
-  radioButtons(239),
-
-  /// Mixed signal graph plot area.
-  mixedSignalPlotArea(242),
-
-  /// Panel record (0x0101).
-  panelRecord0101(257),
-
-  /// XControl.
-  xcontrol(258),
-
-  /// Refnum (VI Server, LabVIEW object).
-  objectRefnum(268),
-  pane(284),
-
-  /// Splitter bar.
-  splitter(285),
-
-  /// Enum (0x014c).
-  enum014c(332),
-  set(389),
-  map(390);
-
-  const LwPanelClass(this.value);
+  const LwPanelClass(this.value, this.role, this.standing, this.name, this.key);
   final int value;
-  int get row => index + 192;
+  final LwClassRole role;
+  final LwStanding standing;
+  final String name;
+  final String key;
   static LwPanelClass? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwPanelClass?> _byCode = [
     null,
@@ -5141,197 +4748,203 @@ enum LwPanelClass {
   ];
 }
 
-/// The keys of [LwCatalog.attributes], each the row of that list it names.
+/// The rows of the catalog list `attributes`, each named by its key.
 enum LwAttribute {
-  coordX(LwIdSpace.attribute, 0),
-  coordY(LwIdSpace.attribute, 1),
-  arrayElementValue(LwIdSpace.attribute, 25),
-  relativeOffset(LwIdSpace.attribute, 31),
-  cosmFgColor(LwIdSpace.attribute, 32),
-  cosmColorB(LwIdSpace.attribute, 33),
-  shortText(LwIdSpace.attribute, 34),
-  field23(LwIdSpace.attribute, 35),
-  contentColor(LwIdSpace.attribute, 36),
-  fontRunStart(LwIdSpace.attribute, 39),
-  backgroundColor(LwIdSpace.attribute, 40),
-  textColor(LwIdSpace.attribute, 41),
-  plotColor(LwIdSpace.attribute, 42),
-  borderColor(LwIdSpace.attribute, 43),
-  bufValue(LwIdSpace.attribute, 46),
-  clumpNum(LwIdSpace.attribute, 58),
-  conId(LwIdSpace.attribute, 67),
-  conNum(LwIdSpace.attribute, 68),
-  connectorTM(LwIdSpace.attribute, 72),
-  dIdx(LwIdSpace.attribute, 77),
-  dcoFiller(LwIdSpace.attribute, 81),
-  reservedFlag(LwIdSpace.attribute, 89),
-  flag5A(LwIdSpace.attribute, 90),
-  packedPairOrId(LwIdSpace.attribute, 94),
-  dsw(LwIdSpace.attribute, 97),
-  fgColor(LwIdSpace.attribute, 111),
-  firstNodeIdx(LwIdSpace.attribute, 114),
-  formatStyle(LwIdSpace.attribute, 116),
-  howGrow(LwIdSpace.attribute, 137),
-  i(LwIdSpace.attribute, 138),
-  imageResID(LwIdSpace.attribute, 141),
+  coordX(LwIdSpace.attribute, 0, LwValueKind.coordinate, LwStanding.inferred, 'coordX'),
+  coordY(LwIdSpace.attribute, 1, LwValueKind.coordinate, LwStanding.inferred, 'coordY'),
+  arrayElementValue(LwIdSpace.attribute, 25, LwValueKind.number, LwStanding.confirmed, 'arrayElementValue'),
+  relativeOffset(LwIdSpace.attribute, 31, LwValueKind.coordinate, LwStanding.inferred, 'relativeOffset'),
+  cosmFgColor(LwIdSpace.attribute, 32, LwValueKind.color, LwStanding.inferred, 'cosmFgColor'),
+  cosmColorB(LwIdSpace.attribute, 33, LwValueKind.color, LwStanding.inferred, 'cosmColorB'),
+  shortText(LwIdSpace.attribute, 34, LwValueKind.packedText, LwStanding.inferred, 'shortText'),
+  field23(LwIdSpace.attribute, 35, LwValueKind.number, LwStanding.shapeOnly, 'field23'),
+  contentColor(LwIdSpace.attribute, 36, LwValueKind.color, LwStanding.confirmed, 'contentColor'),
+  fontRunStart(LwIdSpace.attribute, 39, LwValueKind.number, LwStanding.inferred, 'fontRunStart'),
+  backgroundColor(LwIdSpace.attribute, 40, LwValueKind.color, LwStanding.confirmed, 'backgroundColor'),
+  textColor(LwIdSpace.attribute, 41, LwValueKind.number, LwStanding.inferred, 'textColor'),
+  plotColor(LwIdSpace.attribute, 42, LwValueKind.color, LwStanding.inferred, 'plotColor'),
+  borderColor(LwIdSpace.attribute, 43, LwValueKind.color, LwStanding.inferred, 'borderColor'),
+  bufValue(LwIdSpace.attribute, 46, LwValueKind.number, LwStanding.shapeOnly, 'bufValue'),
+  clumpNum(LwIdSpace.attribute, 58, LwValueKind.ordinal, LwStanding.inferred, 'clumpNum'),
+  conId(LwIdSpace.attribute, 67, LwValueKind.number, LwStanding.inferred, 'conId'),
+  conNum(LwIdSpace.attribute, 68, LwValueKind.ordinal, LwStanding.confirmed, 'conNum'),
+  connectorTM(LwIdSpace.attribute, 72, LwValueKind.number, LwStanding.inferred, 'connectorTM'),
+  dIdx(LwIdSpace.attribute, 77, LwValueKind.ordinal, LwStanding.inferred, 'dIdx'),
+  dcoFiller(LwIdSpace.attribute, 81, LwValueKind.number, LwStanding.shapeOnly, 'dcoFiller'),
+  reservedFlag(LwIdSpace.attribute, 89, LwValueKind.flag, LwStanding.inferred, 'reservedFlag'),
+  flag5A(LwIdSpace.attribute, 90, LwValueKind.flag, LwStanding.inferred, 'flag5A'),
+  packedPairOrId(LwIdSpace.attribute, 94, LwValueKind.number, LwStanding.inferred, 'packedPairOrId'),
+  dsw(LwIdSpace.attribute, 97, LwValueKind.number, LwStanding.inferred, 'dsw'),
+  fgColor(LwIdSpace.attribute, 111, LwValueKind.color, LwStanding.confirmed, 'fgColor'),
+  firstNodeIdx(LwIdSpace.attribute, 114, LwValueKind.ordinal, LwStanding.inferred, 'firstNodeIdx'),
+  formatStyle(LwIdSpace.attribute, 116, LwValueKind.packedText, LwStanding.inferred, 'formatStyle'),
+  howGrow(LwIdSpace.attribute, 137, LwValueKind.number, LwStanding.inferred, 'howGrow'),
+  i(LwIdSpace.attribute, 138, LwValueKind.ordinal, LwStanding.inferred, 'i'),
+  imageResID(LwIdSpace.attribute, 141, LwValueKind.number, LwStanding.inferred, 'imageResID'),
+  indexAttribute(LwIdSpace.attribute, 144, LwValueKind.ordinal, LwStanding.inferred, 'index'),
+  inplace(LwIdSpace.attribute, 151, LwValueKind.number, LwStanding.inferred, 'inplace'),
+  instrStyle(LwIdSpace.attribute, 154, LwValueKind.number, LwStanding.inferred, 'instrStyle'),
+  lastSignalKind(LwIdSpace.attribute, 159, LwValueKind.number, LwStanding.inferred, 'lastSignalKind'),
+  masterPart(LwIdSpace.attribute, 175, LwValueKind.enum$, LwStanding.inferred, 'masterPart'),
+  minPaneSize(LwIdSpace.attribute, 183, LwValueKind.point, LwStanding.inferred, 'minPaneSize'),
+  nRC(LwIdSpace.attribute, 191, LwValueKind.point, LwStanding.inferred, 'nRC'),
+  nVisItems(LwIdSpace.attribute, 192, LwValueKind.number, LwStanding.inferred, 'nVisItems'),
+  nodeName(LwIdSpace.attribute, 196, LwValueKind.packedText, LwStanding.inferred, 'nodeName'),
+  oMId(LwIdSpace.attribute, 201, LwValueKind.number, LwStanding.inferred, 'oMId'),
+  oRC(LwIdSpace.attribute, 202, LwValueKind.point, LwStanding.inferred, 'oRC'),
+  objFlags(LwIdSpace.attribute, 203, LwValueKind.number, LwStanding.inferred, 'objFlags'),
+  omidTypeDesc(LwIdSpace.attribute, 206, LwValueKind.ordinal, LwStanding.inferred, 'omidTypeDesc'),
+  origin(LwIdSpace.attribute, 208, LwValueKind.point, LwStanding.inferred, 'origin'),
+  paneFlags(LwIdSpace.attribute, 218, LwValueKind.number, LwStanding.inferred, 'paneFlags'),
+  paramIdx(LwIdSpace.attribute, 220, LwValueKind.ordinal, LwStanding.confirmed, 'paramIdx'),
+  paramTableOffset(LwIdSpace.attribute, 221, LwValueKind.number, LwStanding.inferred, 'paramTableOffset'),
+  parmIndex(LwIdSpace.attribute, 222, LwValueKind.ordinal, LwStanding.inferred, 'parmIndex'),
+  partRole(LwIdSpace.attribute, 223, LwValueKind.enum$, LwStanding.inferred, 'partRole'),
+  partOrder(LwIdSpace.attribute, 224, LwValueKind.ordinal, LwStanding.inferred, 'partOrder'),
+  preferredInstIndex(LwIdSpace.attribute, 232, LwValueKind.ordinal, LwStanding.inferred, 'preferredInstIndex'),
+  primIndex(LwIdSpace.attribute, 233, LwValueKind.number, LwStanding.inferred, 'primIndex'),
+  primResID(LwIdSpace.attribute, 234, LwValueKind.number, LwStanding.inferred, 'primResID'),
+  sizeExtent(LwIdSpace.attribute, 248, LwValueKind.size, LwStanding.inferred, 'sizeExtent'),
+  shortCount(LwIdSpace.attribute, 262, LwValueKind.number, LwStanding.inferred, 'shortCount'),
+  stamp(LwIdSpace.attribute, 276, LwValueKind.number, LwStanding.confirmed, 'stamp'),
+  signalState(LwIdSpace.attribute, 277, LwValueKind.number, LwStanding.inferred, 'signalState'),
+  oleCompoundFile(LwIdSpace.attribute, 279, LwValueKind.unknown, LwStanding.shapeOnly, 'oleCompoundFile'),
+  structColor(LwIdSpace.attribute, 281, LwValueKind.color, LwStanding.inferred, 'structColor'),
+  tableFlags(LwIdSpace.attribute, 288, LwValueKind.number, LwStanding.inferred, 'tableFlags'),
+  tdOffset(LwIdSpace.attribute, 295, LwValueKind.number, LwStanding.shapeOnly, 'tdOffset'),
+  termBMPs(LwIdSpace.attribute, 296, LwValueKind.enum$, LwStanding.inferred, 'termBMPs'),
+  termBounds(LwIdSpace.attribute, 297, LwValueKind.rect, LwStanding.inferred, 'termBounds'),
+  termHotPoint(LwIdSpace.attribute, 298, LwValueKind.point, LwStanding.inferred, 'termHotPoint'),
+  textRecField(LwIdSpace.attribute, 301, LwValueKind.number, LwStanding.inferred, 'textRecField'),
+  typeDescIndex(LwIdSpace.attribute, 314, LwValueKind.ordinal, LwStanding.inferred, 'typeDescIndex'),
+  winFlags(LwIdSpace.attribute, 324, LwValueKind.number, LwStanding.inferred, 'winFlags'),
+  termListLength(LwIdSpace.attribute, 344, LwValueKind.ordinal, LwStanding.confirmed, 'termListLength'),
+  refListLength(LwIdSpace.attribute, 345, LwValueKind.ordinal, LwStanding.inferred, 'refListLength'),
+  hGrowNodeListLength(LwIdSpace.attribute, 346, LwValueKind.ordinal, LwStanding.inferred, 'hGrowNodeListLength'),
+  dataTypeDesc(LwIdSpace.attribute, 347, LwValueKind.ordinal, LwStanding.inferred, 'dataTypeDesc'),
+  totalBounds(LwIdSpace.attribute, 355, LwValueKind.rect, LwStanding.inferred, 'totalBounds'),
+  srcRect(LwIdSpace.attribute, 356, LwValueKind.rect, LwStanding.inferred, 'srcRect'),
+  annexDDOFlag(LwIdSpace.attribute, 379, LwValueKind.number, LwStanding.inferred, 'annexDDOFlag'),
+  xcontrolVariant(LwIdSpace.attribute, 380, LwValueKind.unknown, LwStanding.shapeOnly, 'xcontrolVariant'),
+  cellPosRow(LwIdSpace.attribute, 434, LwValueKind.ordinal, LwStanding.inferred, 'cellPosRow'),
+  cellPosCol(LwIdSpace.attribute, 435, LwValueKind.ordinal, LwStanding.inferred, 'cellPosCol'),
+  flags(LwIdSpace.attribute, 440, LwValueKind.number, LwStanding.inferred, 'flags'),
+  maxWordLength(LwIdSpace.attribute, 448, LwValueKind.number, LwStanding.inferred, 'maxWordLength'),
+  override(LwIdSpace.attribute, 449, LwValueKind.number, LwStanding.inferred, 'override'),
+  overflow(LwIdSpace.attribute, 450, LwValueKind.number, LwStanding.inferred, 'overflow'),
+  quantize(LwIdSpace.attribute, 451, LwValueKind.number, LwStanding.inferred, 'quantize'),
+  compressedWireTable(LwIdSpace.attribute, 487, LwValueKind.wireTable, LwStanding.inferred, 'compressedWireTable'),
+  scaleDMin(LwIdSpace.attribute, 501, LwValueKind.f64, LwStanding.inferred, 'scaleDMin'),
+  scaleDMax(LwIdSpace.attribute, 502, LwValueKind.f64, LwStanding.inferred, 'scaleDMax'),
+  scaleDStart(LwIdSpace.attribute, 503, LwValueKind.f64, LwStanding.inferred, 'scaleDStart'),
+  scaleDIncr(LwIdSpace.attribute, 504, LwValueKind.f64, LwStanding.inferred, 'scaleDIncr'),
+  scaleDMinInc(LwIdSpace.attribute, 505, LwValueKind.f64, LwStanding.confirmed, 'scaleDMinInc'),
+  scaleDMultiplier(LwIdSpace.attribute, 506, LwValueKind.f64, LwStanding.confirmed, 'scaleDMultiplier'),
+  stdNumMin(LwIdSpace.attribute, 544, LwValueKind.f64, LwStanding.inferred, 'stdNumMin'),
+  stdNumMax(LwIdSpace.attribute, 545, LwValueKind.f64, LwStanding.inferred, 'stdNumMax'),
+  stdNumInc(LwIdSpace.attribute, 546, LwValueKind.f64, LwStanding.inferred, 'stdNumInc'),
+  propItemName(LwIdSpace.attribute, 561, LwValueKind.flattened, LwStanding.confirmed, 'propItemName'),
+  propItemCode(LwIdSpace.attribute, 562, LwValueKind.number, LwStanding.inferred, 'propItemCode'),
+  dotNetTypeName(LwIdSpace.attribute, 570, LwValueKind.unknown, LwStanding.inferred, 'dotNetTypeName'),
+  selectDefaultCase(LwIdSpace.attribute, 596, LwValueKind.enum$, LwStanding.inferred, 'selectDefaultCase'),
+  selectNRightType(LwIdSpace.attribute, 597, LwValueKind.enum$, LwStanding.inferred, 'selectNRightType'),
+  defaultData(LwIdSpace.attribute, 602, LwValueKind.flattened, LwStanding.inferred, 'defaultData'),
+  parForIndexDistribution(LwIdSpace.attribute, 604, LwValueKind.number, LwStanding.inferred, 'parForIndexDistribution'),
+  stateData(LwIdSpace.attribute, 605, LwValueKind.number, LwStanding.inferred, 'stateData'),
+  minButSize(LwIdSpace.attribute, 606, LwValueKind.point, LwStanding.inferred, 'minButSize'),
+  parForNumStaticWorkers(LwIdSpace.attribute, 611, LwValueKind.number, LwStanding.inferred, 'parForNumStaticWorkers'),
+  selectSelLabFlags(LwIdSpace.attribute, 614, LwValueKind.number, LwStanding.inferred, 'selectSelLabFlags'),
+  constValue(LwIdSpace.attribute, 620, LwValueKind.flattened, LwStanding.inferred, 'constValue'),
+  debuggingEnabled(LwIdSpace.attribute, 625, LwValueKind.flag, LwStanding.inferred, 'debuggingEnabled'),
+  savedSize(LwIdSpace.attribute, 629, LwValueKind.rect, LwStanding.inferred, 'savedSize'),
+  outputInstanceNumberFromP(
+    LwIdSpace.attribute,
+    631,
+    LwValueKind.flag,
+    LwStanding.inferred,
+    'outputInstanceNumberFromP',
+  ),
+  tunnelType(LwIdSpace.attribute, 638, LwValueKind.enum$, LwStanding.inferred, 'tunnelType'),
+  defaultTunnelType(LwIdSpace.attribute, 639, LwValueKind.enum$, LwStanding.inferred, 'defaultTunnelType'),
+  fpgaImplementation(LwIdSpace.attribute, 640, LwValueKind.flag, LwStanding.inferred, 'fpgaImplementation'),
+  mouseWheelSupport(LwIdSpace.attribute, 646, LwValueKind.enum$, LwStanding.inferred, 'mouseWheelSupport'),
+  defaultValueMatchesCtlVI(LwIdSpace.attribute, 655, LwValueKind.flag, LwStanding.inferred, 'defaultValueMatchesCtlVI'),
+  fpgaEnableBoundsMux(LwIdSpace.attribute, 657, LwValueKind.flag, LwStanding.inferred, 'fpgaEnableBoundsMux'),
+  description(LwIdSpace.opcode, 25, LwValueKind.text, LwStanding.inferred, 'description'),
+  size(LwIdSpace.opcode, 31, LwValueKind.rect, LwStanding.inferred, 'size'),
+  itemLabel(LwIdSpace.opcode, 32, LwValueKind.text, LwStanding.inferred, 'item_label'),
+  caption(LwIdSpace.opcode, 34, LwValueKind.text, LwStanding.inferred, 'caption'),
+  rect23(LwIdSpace.opcode, 35, LwValueKind.rect, LwStanding.inferred, 'rect23'),
+  container24(LwIdSpace.opcode, 36, LwValueKind.unknown, LwStanding.inferred, 'container24'),
+  rect26(LwIdSpace.opcode, 38, LwValueKind.rect, LwStanding.inferred, 'rect26'),
+  plotName(LwIdSpace.opcode, 39, LwValueKind.text, LwStanding.inferred, 'plot_name'),
+  bounds(LwIdSpace.opcode, 45, LwValueKind.rect, LwStanding.inferred, 'bounds'),
+  stringTable(LwIdSpace.opcode, 46, LwValueKind.stringTable, LwStanding.inferred, 'string_table'),
+  container44(LwIdSpace.opcode, 68, LwValueKind.unknown, LwStanding.inferred, 'container44'),
+  typeBounds(LwIdSpace.opcode, 74, LwValueKind.rect, LwStanding.inferred, 'type_bounds'),
+  dBounds(LwIdSpace.opcode, 76, LwValueKind.rect, LwStanding.inferred, 'd_bounds'),
+  docBounds(LwIdSpace.opcode, 95, LwValueKind.rect, LwStanding.inferred, 'doc_bounds'),
+  dynBounds(LwIdSpace.opcode, 98, LwValueKind.rect, LwStanding.inferred, 'dyn_bounds'),
+  container64(LwIdSpace.opcode, 100, LwValueKind.unknown, LwStanding.inferred, 'container64'),
+  formatString(LwIdSpace.opcode, 116, LwValueKind.text, LwStanding.inferred, 'format_string'),
+  xnodeTerminalText(LwIdSpace.opcode, 140, LwValueKind.text, LwStanding.inferred, 'xnode_terminal_text'),
+  path(LwIdSpace.opcode, 164, LwValueKind.path, LwStanding.inferred, 'path'),
+  methodName(LwIdSpace.opcode, 182, LwValueKind.text, LwStanding.inferred, 'method_name'),
+  symbolName(LwIdSpace.opcode, 196, LwValueKind.text, LwStanding.inferred, 'symbol_name'),
+  pBounds(LwIdSpace.opcode, 214, LwValueKind.rect, LwStanding.inferred, 'p_bounds'),
+  menu(LwIdSpace.opcode, 250, LwValueKind.unknown, LwStanding.inferred, 'menu'),
+  childRef(LwIdSpace.reference, 25, LwValueKind.oid, LwStanding.confirmed, 'childRef'),
+  ownerRef(LwIdSpace.reference, 31, LwValueKind.oid, LwStanding.confirmed, 'ownerRef'),
+  dcoRef(LwIdSpace.reference, 79, LwValueKind.oid, LwStanding.inferred, 'dcoRef'),
+  dcoAggRef(LwIdSpace.reference, 80, LwValueKind.oid, LwStanding.inferred, 'dcoAggRef'),
+  ddoRef(LwIdSpace.reference, 83, LwValueKind.oid, LwStanding.inferred, 'ddoRef'),
+  srcDCORef(LwIdSpace.reference, 275, LwValueKind.oid, LwStanding.inferred, 'srcDCORef'),
+  loopLimitDCORef(LwIdSpace.reference, 445, LwValueKind.oid, LwStanding.inferred, 'loopLimitDCORef'),
+  poserRef(LwIdSpace.reference, 463, LwValueKind.oid, LwStanding.inferred, 'poserRef'),
+  dataValRefDCORef(LwIdSpace.reference, 464, LwValueKind.oid, LwStanding.inferred, 'dataValRefDCORef'),
+  tunnelLinkRef(LwIdSpace.reference, 482, LwValueKind.oid, LwStanding.inferred, 'tunnelLinkRef'),
+  attachedObjectRef(LwIdSpace.reference, 649, LwValueKind.oid, LwStanding.inferred, 'attachedObjectRef'),
+  attachmentRef(LwIdSpace.reference, 650, LwValueKind.oid, LwStanding.inferred, 'attachmentRef'),
+  arrayIndex(LwIdSpace.list, 21, LwValueKind.unknown, LwStanding.inferred, 'array_index'),
+  entry(LwIdSpace.list, 25, LwValueKind.unknown, LwStanding.inferred, 'entry'),
+  fontRunList(LwIdSpace.list, 37, LwValueKind.unknown, LwStanding.inferred, 'font_run_list'),
+  memberList(LwIdSpace.list, 85, LwValueKind.unknown, LwStanding.inferred, 'member_list'),
+  selectorRangeList(LwIdSpace.list, 86, LwValueKind.unknown, LwStanding.inferred, 'selector_range_list'),
+  selectorRangeListAlt(LwIdSpace.list, 87, LwValueKind.unknown, LwStanding.inferred, 'selector_range_list_alt'),
+  selectorStringPool(LwIdSpace.list, 88, LwValueKind.unknown, LwStanding.inferred, 'selector_string_pool'),
+  paneMembers(LwIdSpace.list, 334, LwValueKind.unknown, LwStanding.inferred, 'pane_members'),
+  ringValues(LwIdSpace.list, 490, LwValueKind.number, LwStanding.inferred, 'ring_values'),
+  stdNumMinList(LwIdSpace.list, 544, LwValueKind.unknown, LwStanding.inferred, 'std_num_min_list'),
+  stdNumIncList(LwIdSpace.list, 546, LwValueKind.unknown, LwStanding.inferred, 'std_num_inc_list'),
+  plotImageList(LwIdSpace.list, 578, LwValueKind.unknown, LwStanding.inferred, 'plot_image_list'),
+  graphValueList(LwIdSpace.list, 653, LwValueKind.unknown, LwStanding.inferred, 'graph_value_list'),
+  smallValueProperty(LwIdSpace.token, 4121, LwValueKind.unknown, LwStanding.shapeOnly, 'smallValueProperty'),
+  terminalClusterRole(LwIdSpace.token, 4130, LwValueKind.unknown, LwStanding.inferred, 'terminalClusterRole'),
+  textStyleRuns(LwIdSpace.token, 4133, LwValueKind.unknown, LwStanding.confirmed, 'textStyleRuns'),
+  diagramProperty(LwIdSpace.token, 4169, LwValueKind.unknown, LwStanding.shapeOnly, 'diagramProperty'),
+  structureChildReflist(LwIdSpace.token, 4181, LwValueKind.unknown, LwStanding.confirmed, 'structureChildReflist'),
+  textAppearanceFlag(LwIdSpace.token, 4237, LwValueKind.unknown, LwStanding.inferred, 'textAppearanceFlag'),
+  controlStyleCount(LwIdSpace.token, 4321, LwValueKind.unknown, LwStanding.inferred, 'controlStyleCount'),
+  viewportSlot1(LwIdSpace.token, 4368, LwValueKind.unknown, LwStanding.confirmed, 'viewportSlot1'),
+  viewportSlot2(LwIdSpace.token, 4372, LwValueKind.unknown, LwStanding.inferred, 'viewportSlot2'),
+  tipStripEnabled(LwIdSpace.token, 4376, LwValueKind.unknown, LwStanding.inferred, 'tipStripEnabled'),
+  subPartShapeCount(LwIdSpace.token, 4383, LwValueKind.unknown, LwStanding.inferred, 'subPartShapeCount'),
+  textElementPresent(LwIdSpace.token, 4397, LwValueKind.unknown, LwStanding.inferred, 'textElementPresent'),
+  diagramFrameStyle(LwIdSpace.token, 4430, LwValueKind.unknown, LwStanding.shapeOnly, 'diagramFrameStyle'),
+  enumRingCount(LwIdSpace.token, 4586, LwValueKind.unknown, LwStanding.inferred, 'enumRingCount'),
+  enumRingProperty(LwIdSpace.token, 4587, LwValueKind.unknown, LwStanding.inferred, 'enumRingProperty'),
+  decorationProperty(LwIdSpace.token, 4613, LwValueKind.unknown, LwStanding.shapeOnly, 'decorationProperty'),
+  caseSeqParamA(LwIdSpace.token, 4629, LwValueKind.unknown, LwStanding.inferred, 'caseSeqParamA'),
+  caseSeqParamB(LwIdSpace.token, 4630, LwValueKind.unknown, LwStanding.inferred, 'caseSeqParamB'),
+  caseSeqParamC(LwIdSpace.token, 4631, LwValueKind.unknown, LwStanding.inferred, 'caseSeqParamC'),
+  wizID(LwIdSpace.token, 5451, LwValueKind.unknown, LwStanding.inferred, 'wizID');
 
-  /// Index.
-  indexAttribute(LwIdSpace.attribute, 144),
-  inplace(LwIdSpace.attribute, 151),
-  instrStyle(LwIdSpace.attribute, 154),
-  lastSignalKind(LwIdSpace.attribute, 159),
-  masterPart(LwIdSpace.attribute, 175),
-  minPaneSize(LwIdSpace.attribute, 183),
-  nRC(LwIdSpace.attribute, 191),
-  nVisItems(LwIdSpace.attribute, 192),
-  nodeName(LwIdSpace.attribute, 196),
-  oMId(LwIdSpace.attribute, 201),
-  oRC(LwIdSpace.attribute, 202),
-  objFlags(LwIdSpace.attribute, 203),
-  omidTypeDesc(LwIdSpace.attribute, 206),
-  origin(LwIdSpace.attribute, 208),
-  paneFlags(LwIdSpace.attribute, 218),
-  paramIdx(LwIdSpace.attribute, 220),
-  paramTableOffset(LwIdSpace.attribute, 221),
-  parmIndex(LwIdSpace.attribute, 222),
-  partRole(LwIdSpace.attribute, 223),
-  partOrder(LwIdSpace.attribute, 224),
-  preferredInstIndex(LwIdSpace.attribute, 232),
-  primIndex(LwIdSpace.attribute, 233),
-  primResID(LwIdSpace.attribute, 234),
-  sizeExtent(LwIdSpace.attribute, 248),
-  shortCount(LwIdSpace.attribute, 262),
-  stamp(LwIdSpace.attribute, 276),
-  signalState(LwIdSpace.attribute, 277),
-  oleCompoundFile(LwIdSpace.attribute, 279),
-  structColor(LwIdSpace.attribute, 281),
-  tableFlags(LwIdSpace.attribute, 288),
-  tdOffset(LwIdSpace.attribute, 295),
-  termBMPs(LwIdSpace.attribute, 296),
-  termBounds(LwIdSpace.attribute, 297),
-  termHotPoint(LwIdSpace.attribute, 298),
-  textRecField(LwIdSpace.attribute, 301),
-  typeDescIndex(LwIdSpace.attribute, 314),
-  winFlags(LwIdSpace.attribute, 324),
-  termListLength(LwIdSpace.attribute, 344),
-  refListLength(LwIdSpace.attribute, 345),
-  hGrowNodeListLength(LwIdSpace.attribute, 346),
-  dataTypeDesc(LwIdSpace.attribute, 347),
-  totalBounds(LwIdSpace.attribute, 355),
-  srcRect(LwIdSpace.attribute, 356),
-  annexDDOFlag(LwIdSpace.attribute, 379),
-  xcontrolVariant(LwIdSpace.attribute, 380),
-  cellPosRow(LwIdSpace.attribute, 434),
-  cellPosCol(LwIdSpace.attribute, 435),
-  flags(LwIdSpace.attribute, 440),
-  maxWordLength(LwIdSpace.attribute, 448),
-  override(LwIdSpace.attribute, 449),
-  overflow(LwIdSpace.attribute, 450),
-  quantize(LwIdSpace.attribute, 451),
-  compressedWireTable(LwIdSpace.attribute, 487),
-  scaleDMin(LwIdSpace.attribute, 501),
-  scaleDMax(LwIdSpace.attribute, 502),
-  scaleDStart(LwIdSpace.attribute, 503),
-  scaleDIncr(LwIdSpace.attribute, 504),
-  scaleDMinInc(LwIdSpace.attribute, 505),
-  scaleDMultiplier(LwIdSpace.attribute, 506),
-  stdNumMin(LwIdSpace.attribute, 544),
-  stdNumMax(LwIdSpace.attribute, 545),
-  stdNumInc(LwIdSpace.attribute, 546),
-  propItemName(LwIdSpace.attribute, 561),
-  propItemCode(LwIdSpace.attribute, 562),
-  dotNetTypeName(LwIdSpace.attribute, 570),
-  selectDefaultCase(LwIdSpace.attribute, 596),
-  selectNRightType(LwIdSpace.attribute, 597),
-  defaultData(LwIdSpace.attribute, 602),
-  parForIndexDistribution(LwIdSpace.attribute, 604),
-  stateData(LwIdSpace.attribute, 605),
-  minButSize(LwIdSpace.attribute, 606),
-  parForNumStaticWorkers(LwIdSpace.attribute, 611),
-  selectSelLabFlags(LwIdSpace.attribute, 614),
-  constValue(LwIdSpace.attribute, 620),
-  debuggingEnabled(LwIdSpace.attribute, 625),
-  savedSize(LwIdSpace.attribute, 629),
-  outputInstanceNumberFromP(LwIdSpace.attribute, 631),
-  tunnelType(LwIdSpace.attribute, 638),
-  defaultTunnelType(LwIdSpace.attribute, 639),
-  fpgaImplementation(LwIdSpace.attribute, 640),
-  mouseWheelSupport(LwIdSpace.attribute, 646),
-  defaultValueMatchesCtlVI(LwIdSpace.attribute, 655),
-  fpgaEnableBoundsMux(LwIdSpace.attribute, 657),
-  description(LwIdSpace.opcode, 25),
-  size(LwIdSpace.opcode, 31),
-  itemLabel(LwIdSpace.opcode, 32),
-  caption(LwIdSpace.opcode, 34),
-  rect23(LwIdSpace.opcode, 35),
-  container24(LwIdSpace.opcode, 36),
-  rect26(LwIdSpace.opcode, 38),
-  plotName(LwIdSpace.opcode, 39),
-  bounds(LwIdSpace.opcode, 45),
-  stringTable(LwIdSpace.opcode, 46),
-  container44(LwIdSpace.opcode, 68),
-  typeBounds(LwIdSpace.opcode, 74),
-  dBounds(LwIdSpace.opcode, 76),
-  docBounds(LwIdSpace.opcode, 95),
-  dynBounds(LwIdSpace.opcode, 98),
-  container64(LwIdSpace.opcode, 100),
-  formatString(LwIdSpace.opcode, 116),
-  xnodeTerminalText(LwIdSpace.opcode, 140),
-  path(LwIdSpace.opcode, 164),
-  methodName(LwIdSpace.opcode, 182),
-  symbolName(LwIdSpace.opcode, 196),
-  pBounds(LwIdSpace.opcode, 214),
-  menu(LwIdSpace.opcode, 250),
-  childRef(LwIdSpace.reference, 25),
-  ownerRef(LwIdSpace.reference, 31),
-  dcoRef(LwIdSpace.reference, 79),
-  dcoAggRef(LwIdSpace.reference, 80),
-  ddoRef(LwIdSpace.reference, 83),
-  srcDCORef(LwIdSpace.reference, 275),
-  loopLimitDCORef(LwIdSpace.reference, 445),
-  poserRef(LwIdSpace.reference, 463),
-  dataValRefDCORef(LwIdSpace.reference, 464),
-  tunnelLinkRef(LwIdSpace.reference, 482),
-  attachedObjectRef(LwIdSpace.reference, 649),
-  attachmentRef(LwIdSpace.reference, 650),
-  arrayIndex(LwIdSpace.list, 21),
-  entry(LwIdSpace.list, 25),
-  fontRunList(LwIdSpace.list, 37),
-  memberList(LwIdSpace.list, 85),
-  selectorRangeList(LwIdSpace.list, 86),
-  selectorRangeListAlt(LwIdSpace.list, 87),
-  selectorStringPool(LwIdSpace.list, 88),
-  paneMembers(LwIdSpace.list, 334),
-  ringValues(LwIdSpace.list, 490),
-  stdNumMinList(LwIdSpace.list, 544),
-  stdNumIncList(LwIdSpace.list, 546),
-  plotImageList(LwIdSpace.list, 578),
-  graphValueList(LwIdSpace.list, 653),
-  smallValueProperty(LwIdSpace.token, 4121),
-  terminalClusterRole(LwIdSpace.token, 4130),
-  textStyleRuns(LwIdSpace.token, 4133),
-  diagramProperty(LwIdSpace.token, 4169),
-  structureChildReflist(LwIdSpace.token, 4181),
-  textAppearanceFlag(LwIdSpace.token, 4237),
-  controlStyleCount(LwIdSpace.token, 4321),
-  viewportSlot1(LwIdSpace.token, 4368),
-  viewportSlot2(LwIdSpace.token, 4372),
-  tipStripEnabled(LwIdSpace.token, 4376),
-  subPartShapeCount(LwIdSpace.token, 4383),
-  textElementPresent(LwIdSpace.token, 4397),
-  diagramFrameStyle(LwIdSpace.token, 4430),
-  enumRingCount(LwIdSpace.token, 4586),
-  enumRingProperty(LwIdSpace.token, 4587),
-  decorationProperty(LwIdSpace.token, 4613),
-  caseSeqParamA(LwIdSpace.token, 4629),
-  caseSeqParamB(LwIdSpace.token, 4630),
-  caseSeqParamC(LwIdSpace.token, 4631),
-  wizID(LwIdSpace.token, 5451);
-
-  const LwAttribute(this.space, this.value);
+  const LwAttribute(this.space, this.value, this.valueKind, this.standing, this.name);
   final LwIdSpace space;
   final int value;
-  int get row => index;
+  final LwValueKind valueKind;
+  final LwStanding standing;
+  final String name;
   static LwAttribute? of(LwIdSpace space, int id) => switch (space.value << 16 | id) {
     0 => coordX,
     1 => coordY,
@@ -5519,70 +5132,73 @@ enum LwAttribute {
   };
 }
 
-/// The keys of [LwCatalog.typeCodes], each the row of that list it names.
+/// The rows of the catalog list `type_codes`, each named by its key.
 enum LwTypeCode {
-  voidType(0),
-  i8(1),
-  i16(2),
-  i32(3),
-  i64(4),
-  u8(5),
-  u16(6),
-  u32(7),
-  u64(8),
-  sgl(9),
-  dbl(10),
-  ext(11),
-  complexSgl(12),
-  complexDbl(13),
-  complexExt(14),
-  enumU8(21),
-  enumU16(22),
-  enumU32(23),
-  unitSgl(25),
-  unitDbl(26),
-  unitExt(27),
-  unitComplexSgl(28),
-  unitComplexDbl(29),
-  unitComplexExt(30),
-  booleanU16(32),
-  boolean(33),
-  string(48),
-  path(50),
-  picture(51),
-  cString(52),
-  pascalString(53),
-  tag(55),
-  subString(63),
-  array(64),
-  arrayDataPointer(65),
-  subArray(79),
-  cluster(80),
-  clusterVariant(81),
-  variant(83),
-  measureData(84),
-  complexFixedPoint(94),
-  fixedPoint(95),
-  block(96),
-  typeBlock(97),
-  voidBlock(98),
-  alignedBlock(99),
-  repeatedBlock(100),
-  alignmentMarker(101),
-  refnum(112),
-  typedRefnum(113),
-  set(115),
-  map(116),
-  ptr(128),
-  ptrTo(131),
-  function(240),
-  typedef(241),
-  polyVi(242),
-  untyped(255);
+  voidType(0, 0, LwNumericKind.none, LwTypeFamily.void$, 'void_type'),
+  i8(1, 1, LwNumericKind.signed, LwTypeFamily.integer, 'i8'),
+  i16(2, 2, LwNumericKind.signed, LwTypeFamily.integer, 'i16'),
+  i32(3, 4, LwNumericKind.signed, LwTypeFamily.integer, 'i32'),
+  i64(4, 8, LwNumericKind.signed, LwTypeFamily.integer, 'i64'),
+  u8(5, 1, LwNumericKind.unsigned, LwTypeFamily.integer, 'u8'),
+  u16(6, 2, LwNumericKind.unsigned, LwTypeFamily.integer, 'u16'),
+  u32(7, 4, LwNumericKind.unsigned, LwTypeFamily.integer, 'u32'),
+  u64(8, 8, LwNumericKind.unsigned, LwTypeFamily.integer, 'u64'),
+  sgl(9, 4, LwNumericKind.float, LwTypeFamily.float, 'sgl'),
+  dbl(10, 8, LwNumericKind.float, LwTypeFamily.float, 'dbl'),
+  ext(11, 16, LwNumericKind.float, LwTypeFamily.float, 'ext'),
+  complexSgl(12, 8, LwNumericKind.complex, LwTypeFamily.complex, 'complex_sgl'),
+  complexDbl(13, 16, LwNumericKind.complex, LwTypeFamily.complex, 'complex_dbl'),
+  complexExt(14, 32, LwNumericKind.complex, LwTypeFamily.complex, 'complex_ext'),
+  enumU8(21, 1, LwNumericKind.unsigned, LwTypeFamily.enum$, 'enum_u8'),
+  enumU16(22, 2, LwNumericKind.unsigned, LwTypeFamily.enum$, 'enum_u16'),
+  enumU32(23, 4, LwNumericKind.unsigned, LwTypeFamily.enum$, 'enum_u32'),
+  unitSgl(25, 4, LwNumericKind.float, LwTypeFamily.float, 'unit_sgl'),
+  unitDbl(26, 8, LwNumericKind.float, LwTypeFamily.float, 'unit_dbl'),
+  unitExt(27, 16, LwNumericKind.float, LwTypeFamily.float, 'unit_ext'),
+  unitComplexSgl(28, 8, LwNumericKind.complex, LwTypeFamily.complex, 'unit_complex_sgl'),
+  unitComplexDbl(29, 16, LwNumericKind.complex, LwTypeFamily.complex, 'unit_complex_dbl'),
+  unitComplexExt(30, 32, LwNumericKind.complex, LwTypeFamily.complex, 'unit_complex_ext'),
+  booleanU16(32, 2, LwNumericKind.none, LwTypeFamily.boolean, 'boolean_u16'),
+  boolean(33, 1, LwNumericKind.none, LwTypeFamily.boolean, 'boolean'),
+  string(48, 0, LwNumericKind.none, LwTypeFamily.string, 'string'),
+  path(50, 0, LwNumericKind.none, LwTypeFamily.path, 'path'),
+  picture(51, 0, LwNumericKind.none, LwTypeFamily.picture, 'picture'),
+  cString(52, 0, LwNumericKind.none, LwTypeFamily.string, 'c_string'),
+  pascalString(53, 0, LwNumericKind.none, LwTypeFamily.string, 'pascal_string'),
+  tag(55, 0, LwNumericKind.none, LwTypeFamily.tag, 'tag'),
+  subString(63, 0, LwNumericKind.none, LwTypeFamily.string, 'sub_string'),
+  array(64, 0, LwNumericKind.none, LwTypeFamily.array, 'array'),
+  arrayDataPointer(65, 0, LwNumericKind.none, LwTypeFamily.array, 'array_data_pointer'),
+  subArray(79, 0, LwNumericKind.none, LwTypeFamily.array, 'sub_array'),
+  cluster(80, 0, LwNumericKind.none, LwTypeFamily.cluster, 'cluster'),
+  clusterVariant(81, 0, LwNumericKind.none, LwTypeFamily.other, 'cluster_variant'),
+  variant(83, 0, LwNumericKind.none, LwTypeFamily.variant, 'variant'),
+  measureData(84, 0, LwNumericKind.none, LwTypeFamily.other, 'measure_data'),
+  complexFixedPoint(94, 0, LwNumericKind.none, LwTypeFamily.other, 'complex_fixed_point'),
+  fixedPoint(95, 0, LwNumericKind.none, LwTypeFamily.fixedPoint, 'fixed_point'),
+  block(96, 0, LwNumericKind.none, LwTypeFamily.other, 'block'),
+  typeBlock(97, 0, LwNumericKind.none, LwTypeFamily.other, 'type_block'),
+  voidBlock(98, 0, LwNumericKind.none, LwTypeFamily.other, 'void_block'),
+  alignedBlock(99, 0, LwNumericKind.none, LwTypeFamily.other, 'aligned_block'),
+  repeatedBlock(100, 0, LwNumericKind.none, LwTypeFamily.other, 'repeated_block'),
+  alignmentMarker(101, 0, LwNumericKind.none, LwTypeFamily.other, 'alignment_marker'),
+  refnum(112, 0, LwNumericKind.none, LwTypeFamily.refnum, 'refnum'),
+  typedRefnum(113, 0, LwNumericKind.none, LwTypeFamily.refnum, 'typed_refnum'),
+  set(115, 0, LwNumericKind.none, LwTypeFamily.other, 'set'),
+  map(116, 0, LwNumericKind.none, LwTypeFamily.other, 'map'),
+  ptr(128, 0, LwNumericKind.none, LwTypeFamily.other, 'ptr'),
+  ptrTo(131, 0, LwNumericKind.none, LwTypeFamily.other, 'ptr_to'),
+  function(240, 0, LwNumericKind.none, LwTypeFamily.function, 'function'),
+  typedef(241, 0, LwNumericKind.none, LwTypeFamily.typedef, 'typedef'),
+  polyVi(242, 0, LwNumericKind.none, LwTypeFamily.other, 'poly_vi'),
+  untyped(255, 0, LwNumericKind.none, LwTypeFamily.other, 'untyped');
 
-  const LwTypeCode(this.value);
+  const LwTypeCode(this.value, this.width, this.numericKind, this.family, this.name);
   final int value;
-  int get row => index;
+  final int width;
+  final LwNumericKind numericKind;
+  final LwTypeFamily family;
+  final String name;
   static LwTypeCode? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwTypeCode?> _byCode = [
     voidType,
@@ -5844,41 +5460,41 @@ enum LwTypeCode {
   ];
 }
 
-/// The keys of [LwCatalog.refnumKinds], each the row of that list it names.
+/// The rows of the catalog list `refnum_kinds`, each named by its key.
 enum LwRefnumKind {
-  generic(0),
-  dataLog(1),
-  byteStream(2),
-  device(3),
-  occurrence(4),
-  tcpConnection(5),
-  autoRef(7),
-  lvObjectControl(8),
-  menu(9),
-  imaq(11),
-  dataSocket(13),
-  visa(14),
-  ivi(15),
-  udpConnection(16),
-  notifier(17),
-  queue(18),
-  irdaConnection(19),
-  userDefined(20),
-  userDefinedTag(21),
-  eventRegistration(23),
-  dotNet(24),
-  userEvent(25),
-  callback(27),
-  userDefinedTagFlattened(29),
-  classInstance(30),
-  bluetoothConnection(31),
-  dataValueReference(32),
-  fifo(33),
-  tdmsFile(34);
+  generic(0, 'generic'),
+  dataLog(1, 'data_log'),
+  byteStream(2, 'byte_stream'),
+  device(3, 'device'),
+  occurrence(4, 'occurrence'),
+  tcpConnection(5, 'tcp_connection'),
+  autoRef(7, 'auto_ref'),
+  lvObjectControl(8, 'lv_object_control'),
+  menu(9, 'menu'),
+  imaq(11, 'imaq'),
+  dataSocket(13, 'data_socket'),
+  visa(14, 'visa'),
+  ivi(15, 'ivi'),
+  udpConnection(16, 'udp_connection'),
+  notifier(17, 'notifier'),
+  queue(18, 'queue'),
+  irdaConnection(19, 'irda_connection'),
+  userDefined(20, 'user_defined'),
+  userDefinedTag(21, 'user_defined_tag'),
+  eventRegistration(23, 'event_registration'),
+  dotNet(24, 'dot_net'),
+  userEvent(25, 'user_event'),
+  callback(27, 'callback'),
+  userDefinedTagFlattened(29, 'user_defined_tag_flattened'),
+  classInstance(30, 'class_instance'),
+  bluetoothConnection(31, 'bluetooth_connection'),
+  dataValueReference(32, 'data_value_reference'),
+  fifo(33, 'fifo'),
+  tdmsFile(34, 'tdms_file');
 
-  const LwRefnumKind(this.value);
+  const LwRefnumKind(this.value, this.name);
   final int value;
-  int get row => index;
+  final String name;
   static LwRefnumKind? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwRefnumKind?> _byCode = [
     generic,
@@ -5919,31 +5535,31 @@ enum LwRefnumKind {
   ];
 }
 
-/// The keys of [LwCatalog.measureFlavors], each the row of that list it names.
+/// The rows of the catalog list `measure_flavors`, each named by its key.
 enum LwMeasureFlavor {
-  oldFloat64Waveform(1),
-  int16Waveform(2),
-  float64Waveform(3),
-  float32Waveform(5),
-  timeStamp(6),
-  digitalData(7),
-  digitalWaveform(8),
-  dynamicData(9),
-  floatExtWaveform(10),
-  uint8Waveform(11),
-  uint16Waveform(12),
-  uint32Waveform(13),
-  int8Waveform(14),
-  int32Waveform(15),
-  complex64Waveform(16),
-  complex128Waveform(17),
-  complexExtWaveform(18),
-  int64Waveform(19),
-  uint64Waveform(20);
+  oldFloat64Waveform(1, 'old_float64_waveform'),
+  int16Waveform(2, 'int16_waveform'),
+  float64Waveform(3, 'float64_waveform'),
+  float32Waveform(5, 'float32_waveform'),
+  timeStamp(6, 'time_stamp'),
+  digitalData(7, 'digital_data'),
+  digitalWaveform(8, 'digital_waveform'),
+  dynamicData(9, 'dynamic_data'),
+  floatExtWaveform(10, 'float_ext_waveform'),
+  uint8Waveform(11, 'uint8_waveform'),
+  uint16Waveform(12, 'uint16_waveform'),
+  uint32Waveform(13, 'uint32_waveform'),
+  int8Waveform(14, 'int8_waveform'),
+  int32Waveform(15, 'int32_waveform'),
+  complex64Waveform(16, 'complex64_waveform'),
+  complex128Waveform(17, 'complex128_waveform'),
+  complexExtWaveform(18, 'complex_ext_waveform'),
+  int64Waveform(19, 'int64_waveform'),
+  uint64Waveform(20, 'uint64_waveform');
 
-  const LwMeasureFlavor(this.value);
+  const LwMeasureFlavor(this.value, this.name);
   final int value;
-  int get row => index;
+  final String name;
   static LwMeasureFlavor? of(int code) => code >= 0 && code < _byCode.length ? _byCode[code] : null;
   static const List<LwMeasureFlavor?> _byCode = [
     null,
@@ -5970,512 +5586,262 @@ enum LwMeasureFlavor {
   ];
 }
 
-/// The keys of [LwCatalog.primitives], each the row of that list it names.
+/// The rows of the catalog list `primitives`, each named by its key.
 enum LwPrimitive {
-  complexToPolar(1045),
-  reImToComplex(1046),
-  add(1050),
-  subtract(1051),
-  multiply(1052),
-  divide(1053),
-  roundToNearest(1055),
-  quotientRemainder(1056),
-  increment(1057),
-  decrement(1058),
-  reciprocal(1059),
-  squareRoot(1060),
-  and(1061),
-  or(1062),
-  exclusiveOr(1063),
-  not(1064),
-  negate(1069),
-  randomNumber01(1070),
-  roundTowardMinusInfinity(1075),
-  roundTowardPlusInfinity(1076),
-  pathToString(1077),
-  stringToPath(1078),
-  logicalShift(1081),
-  rotate(1082),
-  firstCall(1083),
-  dataSocketRead(1086),
-  equal(1102),
-  greaterOrEqual(1103),
-  lessOrEqual(1104),
-  notEqual(1105),
-  maxMin(1108),
-  greater(1110),
-  less(1111),
-  emptyStringPath(1112),
-  equalTo0(1113),
-  greaterOrEqualTo0(1114),
-  lessOrEqualTo0(1115),
-  notEqualTo0(1116),
-  greaterThan0(1117),
-  lessThan0(1118),
-  sort1DArray(1120),
-  inRangeAndCoerce(1127),
-  notANumberPathRefnum(1128),
-  toByteInteger(1140),
-  toWordInteger(1141),
-  toLongInteger(1142),
-  toUnsignedByteInteger(1143),
-  toUnsignedWordInteger(1144),
-  toUnsignedLongInteger(1145),
-  toSinglePrecisionFloat(1146),
-  toDoublePrecisionFloat(1147),
-  mantissaExponent(1150),
-  toQuadInteger(1155),
-  toUnsignedQuadInteger(1156),
-  swapBytes(1162),
-  swapWords(1163),
-  flattenToString(1164),
-  unflattenFromString(1165),
-  typeCast(1166),
-  booleanTo01(1167),
-  arrayToCluster(1168),
-  clusterToArray(1169),
-  splitNumber(1170),
-  joinNumbers(1171),
-  numberToDecimalString(1180),
-  numberToHexadecimalString(1181),
-  decimalStringToNumber(1184),
-  hexadecimalStringToNumber(1185),
-  fractExpStringToNumber(1187),
-  toUpperCase(1188),
-  toLowerCase(1189),
-  sine(1200),
-  cosine(1201),
-  naturalLogarithm(1209),
-  logarithmBase10(1210),
-  powerOf10(1212),
-  powerOfX(1213),
-  tickCountMs(1300),
-  waitMs(1302),
-  getDateTimeInSeconds(1303),
-  dateTimeToSeconds(1308),
-  secondsToDateTime(1309),
-  waitUntilNextMsMultiple(1327),
-  waitForFrontPanelActivity(1328),
-  oneButtonDialog(1340),
-  twoButtonDialog(1341),
-  stop(1350),
-  quitLabVIEW(1352),
-  controlOnlineHelp(1355),
-  buildPath(1419),
-  stripPath(1420),
-  isPathAndNotEmpty(1421),
-  arrayOfStringsToPath(1422),
-  pathToArrayOfStrings(1423),
-  vILibrary(1425),
-  currentVISPath(1426),
-  stringLength(1502),
-  stringSubset(1503),
-  numberToFractionalString(1506),
-  pickLine(1510),
-  appendTrueFalseString(1511),
-  formatValue(1512),
-  select(1516),
-  matchTrueFalseString(1533),
-  scanValue(1534),
-  matchPattern(1535),
-  reverseString(1537),
-  searchSplitString(1538),
-  spreadsheetStringToArray(1539),
-  arrayToSpreadsheetString(1540),
-  getDateTimeString(1600),
-  rotateLeftWithCarry(1606),
-  rotateRightWithCarry(1607),
-  stringToByteArray(1608),
-  byteArrayToString(1609),
-  requestDeallocation(1610),
-  waitOnOccurrence(1701),
-  iPToString(1710),
-  stringToIP(1711),
-  tCPWaitOnListener(1712),
-  tCPCloseConnection(1713),
-  tCPWrite(1714),
-  tCPOpenConnection(1715),
-  tCPRead(1716),
-  tCPCreateListener(1717),
-  uDPOpen(1723),
-  uDPRead(1724),
-  uDPWrite(1725),
-  uDPClose(1726),
-  arraySize(1809),
-  numberToBooleanArray(1814),
-  booleanArrayToNumber(1815),
-  reverse1DArray(1900),
-  search1DArray(1901),
-  transpose2DArray(1902),
-  addArrayElements(1903),
-  multiplyArrayElements(1904),
-  interpolate1DArray(1905),
-  rotate1DArray(1906),
-  arrayMaxMin(1907),
-  split1DArray(1908),
-  threshold1DArray(1909),
-  orArrayElements(1910),
-  andArrayElements(1911),
-  vISAClose(1922),
-  vISARead(1925),
-  vISAWrite(1926),
-  vISAClear(1927),
-  vISAEnableEvent(1942),
-  vISALock(1993),
-  callChain(1999),
-  tDMSWrite(2010),
-  tDMSRead(2011),
-  tDMSOpen(2012),
-  tDMSClose(2013),
-  tDMSSetProperties(2014),
-  tDMSListContents(2016),
-  createUserEvent(2073),
-  generateUserEvent(2074),
-  destroyUserEvent(2075),
-  unregisterForEvents(2076),
-  vISAFlushIOBuffer(2302),
-  swapValues(2401),
-  coerceToType(2402),
-  newDataValueReference(2408),
-  deleteDataValueReference(2409),
-  assertStructuralTypeMatch(2416),
-  emptyCollection(2451),
-  insertIntoSet(2452),
-  insertIntoMap(2456),
-  removeFromMap(2457),
-  lookInMap(2458),
-  replaceSubstring(3913),
-  searchAndReplaceString(3914),
-  toTimeStamp(5560),
-  toFixedPoint(5561),
-  fixedPointToIntegerCast(5566),
-  integerToFixedPointCast(5567),
-  automationOpen(8000),
-  variantToData(8003),
-  openVIReference(8010),
-  closeReference(8011),
-  openApplicationReference(8012),
-  openVIObjectReference(8013),
-  newVIObject(8015),
-  toMoreSpecificClass(8016),
-  toMoreGenericClass(8017),
-  preserveRunTimeClass(8018),
-  openCreateReplaceFile(8050),
-  readFromBinaryFile(8051),
-  closeFile(8052),
-  copy(8053),
-  createFolder(8055),
-  delete(8056),
-  fileDialog(8058),
-  getFilePosition(8062),
-  getFileSize(8063),
-  getPermissions(8065),
-  move(8068),
-  readFromTextFile(8070),
-  setFilePosition(8073),
-  setFileSize(8074),
-  setPermissions(8076),
-  writeToBinaryFile(8078),
-  writeToTextFile(8080),
-  fileDirectoryInfo(8082),
-  listFolder(8083),
-  formatDateTimeString(8100),
-  scanStringForTokens(8101),
-  toVariant(8201),
-  flattenedStringToVariant(8202),
-  variantToFlattenedString(8203),
-  setVariantAttribute(8204),
-  getVariantAttribute(8205),
-  deleteVariantAttribute(8206),
-  unflattenFromXML(8401),
-  flattenToXML(8402),
-  matrixSize(8507),
-  transposeMatrix(8509),
-  currentVISMenubar(9000),
-  insertMenuItems(9003),
-  deleteMenuItems(9004),
-  getMenuItemInfo(9005),
-  setMenuItemInfo(9006),
-  obtainNotifier(9101),
-  releaseNotifier(9102),
-  getNotifierStatus(9103),
-  sendNotification(9104),
-  waitOnNotification(9105),
-  obtainQueue(9108),
-  releaseQueue(9109),
-  getQueueStatus(9110),
-  enqueueElement(9111),
-  dequeueElement(9113),
-  flushQueue(9114),
-  enqueueElementAtOppositeEnd(9129),
-  lossyEnqueueElement(9130),
-  square(23059),
-  emptyArray(23063),
-  closeVariableConnection(23783),
-  rTFIFORead(24001),
-  rTFIFOWrite(24002),
-  cPUInformation(24130),
-  flattenToJSON(24201),
-  unflattenFromJSON(24202),
-  openPythonSession(24206),
-  closePythonSession(24207),
-  openMATLABSession(24208),
-  closeMATLABSession(24209);
+  complexToPolar(1045, 'Complex To Polar', LwNameBasis.review),
+  reImToComplex(1046, 'Re/Im To Complex', LwNameBasis.review),
+  add(1050, 'Add', LwNameBasis.adjacency),
+  subtract(1051, 'Subtract', LwNameBasis.corpusLabel),
+  multiply(1052, 'Multiply', LwNameBasis.corpusLabel),
+  divide(1053, 'Divide', LwNameBasis.corpusLabel),
+  roundToNearest(1055, 'Round To Nearest', LwNameBasis.corpusLabel),
+  quotientRemainder(1056, 'Quotient & Remainder', LwNameBasis.review),
+  increment(1057, 'Increment', LwNameBasis.corpusLabel),
+  decrement(1058, 'Decrement', LwNameBasis.corpusLabel),
+  reciprocal(1059, 'Reciprocal', LwNameBasis.corpusLabel),
+  squareRoot(1060, 'Square Root', LwNameBasis.corpusLabel),
+  and(1061, 'And', LwNameBasis.adjacency),
+  or(1062, 'Or', LwNameBasis.adjacency),
+  exclusiveOr(1063, 'Exclusive Or', LwNameBasis.corpusLabel),
+  not(1064, 'Not', LwNameBasis.adjacency),
+  negate(1069, 'Negate', LwNameBasis.corpusLabel),
+  randomNumber01(1070, 'Random Number (0-1)', LwNameBasis.corpusLabel),
+  roundTowardMinusInfinity(1075, 'Round Toward -Infinity', LwNameBasis.corpusLabel),
+  roundTowardPlusInfinity(1076, 'Round Toward +Infinity', LwNameBasis.corpusLabel),
+  pathToString(1077, 'Path To String', LwNameBasis.corpusLabel),
+  stringToPath(1078, 'String To Path', LwNameBasis.corpusLabel),
+  logicalShift(1081, 'Logical Shift', LwNameBasis.corpusLabel),
+  rotate(1082, 'Rotate', LwNameBasis.review),
+  firstCall(1083, 'First Call?', LwNameBasis.corpusLabel),
+  dataSocketRead(1086, 'DataSocket Read', LwNameBasis.terminalNames),
+  equal(1102, 'Equal?', LwNameBasis.corpusLabel),
+  greaterOrEqual(1103, 'Greater Or Equal?', LwNameBasis.review),
+  lessOrEqual(1104, 'Less Or Equal?', LwNameBasis.review),
+  notEqual(1105, 'Not Equal?', LwNameBasis.corpusLabel),
+  maxMin(1108, 'Max & Min', LwNameBasis.corpusLabel),
+  greater(1110, 'Greater?', LwNameBasis.corpusLabel),
+  less(1111, 'Less?', LwNameBasis.corpusLabel),
+  emptyStringPath(1112, 'Empty String/Path?', LwNameBasis.corpusLabel),
+  equalTo0(1113, 'Equal To 0?', LwNameBasis.corpusLabel),
+  greaterOrEqualTo0(1114, 'Greater Or Equal To 0?', LwNameBasis.corpusLabel),
+  lessOrEqualTo0(1115, 'Less Or Equal To 0?', LwNameBasis.corpusLabel),
+  notEqualTo0(1116, 'Not Equal To 0?', LwNameBasis.corpusLabel),
+  greaterThan0(1117, 'Greater Than 0?', LwNameBasis.corpusLabel),
+  lessThan0(1118, 'Less Than 0?', LwNameBasis.corpusLabel),
+  sort1DArray(1120, 'Sort 1D Array', LwNameBasis.corpusLabel),
+  inRangeAndCoerce(1127, 'In Range and Coerce', LwNameBasis.corpusLabel),
+  notANumberPathRefnum(1128, 'Not A Number/Path/Refnum?', LwNameBasis.corpusLabel),
+  toByteInteger(1140, 'To Byte Integer', LwNameBasis.corpusLabel),
+  toWordInteger(1141, 'To Word Integer', LwNameBasis.adjacency),
+  toLongInteger(1142, 'To Long Integer', LwNameBasis.corpusLabel),
+  toUnsignedByteInteger(1143, 'To Unsigned Byte Integer', LwNameBasis.adjacency),
+  toUnsignedWordInteger(1144, 'To Unsigned Word Integer', LwNameBasis.corpusLabel),
+  toUnsignedLongInteger(1145, 'To Unsigned Long Integer', LwNameBasis.corpusLabel),
+  toSinglePrecisionFloat(1146, 'To Single Precision Float', LwNameBasis.adjacency),
+  toDoublePrecisionFloat(1147, 'To Double Precision Float', LwNameBasis.corpusLabel),
+  mantissaExponent(1150, 'Mantissa & Exponent', LwNameBasis.review),
+  toQuadInteger(1155, 'To Quad Integer', LwNameBasis.review),
+  toUnsignedQuadInteger(1156, 'To Unsigned Quad Integer', LwNameBasis.review),
+  swapBytes(1162, 'Swap Bytes', LwNameBasis.review),
+  swapWords(1163, 'Swap Words', LwNameBasis.review),
+  flattenToString(1164, 'Flatten To String', LwNameBasis.corpusLabel),
+  unflattenFromString(1165, 'Unflatten From String', LwNameBasis.review),
+  typeCast(1166, 'Type Cast', LwNameBasis.corpusLabel),
+  booleanTo01(1167, 'Boolean To (0,1)', LwNameBasis.corpusLabel),
+  arrayToCluster(1168, 'Array To Cluster', LwNameBasis.review),
+  clusterToArray(1169, 'Cluster To Array', LwNameBasis.corpusLabel),
+  splitNumber(1170, 'Split Number', LwNameBasis.review),
+  joinNumbers(1171, 'Join Numbers', LwNameBasis.corpusLabel),
+  numberToDecimalString(1180, 'Number To Decimal String', LwNameBasis.corpusLabel),
+  numberToHexadecimalString(1181, 'Number To Hexadecimal String', LwNameBasis.review),
+  decimalStringToNumber(1184, 'Decimal String To Number', LwNameBasis.corpusLabel),
+  hexadecimalStringToNumber(1185, 'Hexadecimal String To Number', LwNameBasis.review),
+  fractExpStringToNumber(1187, 'Fract/Exp String To Number', LwNameBasis.review),
+  toUpperCase(1188, 'To Upper Case', LwNameBasis.review),
+  toLowerCase(1189, 'To Lower Case', LwNameBasis.corpusLabel),
+  sine(1200, 'Sine', LwNameBasis.review),
+  cosine(1201, 'Cosine', LwNameBasis.review),
+  naturalLogarithm(1209, 'Natural Logarithm', LwNameBasis.corpusLabel),
+  logarithmBase10(1210, 'Logarithm Base 10', LwNameBasis.review),
+  powerOf10(1212, 'Power Of 10', LwNameBasis.review),
+  powerOfX(1213, 'Power Of X', LwNameBasis.review),
+  tickCountMs(1300, 'Tick Count (ms)', LwNameBasis.corpusLabel),
+  waitMs(1302, 'Wait (ms)', LwNameBasis.corpusLabel),
+  getDateTimeInSeconds(1303, 'Get Date/Time In Seconds', LwNameBasis.corpusLabel),
+  dateTimeToSeconds(1308, 'Date/Time To Seconds', LwNameBasis.review),
+  secondsToDateTime(1309, 'Seconds To Date/Time', LwNameBasis.review),
+  waitUntilNextMsMultiple(1327, 'Wait Until Next ms Multiple', LwNameBasis.corpusLabel),
+  waitForFrontPanelActivity(1328, 'Wait For Front Panel Activity', LwNameBasis.terminalNames),
+  oneButtonDialog(1340, 'One Button Dialog', LwNameBasis.corpusLabel),
+  twoButtonDialog(1341, 'Two Button Dialog', LwNameBasis.corpusLabel),
+  stop(1350, 'Stop', LwNameBasis.review),
+  quitLabVIEW(1352, 'Quit LabVIEW', LwNameBasis.review),
+  controlOnlineHelp(1355, 'Control Online Help', LwNameBasis.terminalNames),
+  buildPath(1419, 'Build Path', LwNameBasis.corpusLabel),
+  stripPath(1420, 'Strip Path', LwNameBasis.corpusLabel),
+  isPathAndNotEmpty(1421, 'Is Path And Not Empty?', LwNameBasis.review),
+  arrayOfStringsToPath(1422, 'Array Of Strings To Path', LwNameBasis.review),
+  pathToArrayOfStrings(1423, 'Path To Array Of Strings', LwNameBasis.review),
+  vILibrary(1425, 'VI Library', LwNameBasis.corpusLabel),
+  currentVISPath(1426, 'Current VI\'s Path', LwNameBasis.corpusLabel),
+  stringLength(1502, 'String Length', LwNameBasis.corpusLabel),
+  stringSubset(1503, 'String Subset', LwNameBasis.corpusLabel),
+  numberToFractionalString(1506, 'Number To Fractional String', LwNameBasis.review),
+  pickLine(1510, 'Pick Line', LwNameBasis.corpusLabel),
+  appendTrueFalseString(1511, 'Append True/False String', LwNameBasis.terminalNames),
+  formatValue(1512, 'Format Value', LwNameBasis.terminalNames),
+  select(1516, 'Select', LwNameBasis.corpusLabel),
+  matchTrueFalseString(1533, 'Match True/False String', LwNameBasis.terminalNames),
+  scanValue(1534, 'Scan Value', LwNameBasis.review),
+  matchPattern(1535, 'Match Pattern', LwNameBasis.corpusLabel),
+  reverseString(1537, 'Reverse String', LwNameBasis.review),
+  searchSplitString(1538, 'Search/Split String', LwNameBasis.corpusLabel),
+  spreadsheetStringToArray(1539, 'Spreadsheet String To Array', LwNameBasis.corpusLabel),
+  arrayToSpreadsheetString(1540, 'Array To Spreadsheet String', LwNameBasis.corpusLabel),
+  getDateTimeString(1600, 'Get Date/Time String', LwNameBasis.terminalNames),
+  rotateLeftWithCarry(1606, 'Rotate Left With Carry', LwNameBasis.adjacency),
+  rotateRightWithCarry(1607, 'Rotate Right With Carry', LwNameBasis.corpusLabel),
+  stringToByteArray(1608, 'String To Byte Array', LwNameBasis.corpusLabel),
+  byteArrayToString(1609, 'Byte Array To String', LwNameBasis.corpusLabel),
+  requestDeallocation(1610, 'Request Deallocation', LwNameBasis.terminalNames),
+  waitOnOccurrence(1701, 'Wait on Occurrence', LwNameBasis.terminalNames),
+  iPToString(1710, 'IP To String', LwNameBasis.review),
+  stringToIP(1711, 'String To IP', LwNameBasis.review),
+  tCPWaitOnListener(1712, 'TCP Wait On Listener', LwNameBasis.terminalNames),
+  tCPCloseConnection(1713, 'TCP Close Connection', LwNameBasis.review),
+  tCPWrite(1714, 'TCP Write', LwNameBasis.review),
+  tCPOpenConnection(1715, 'TCP Open Connection', LwNameBasis.review),
+  tCPRead(1716, 'TCP Read', LwNameBasis.review),
+  tCPCreateListener(1717, 'TCP Create Listener', LwNameBasis.terminalNames),
+  uDPOpen(1723, 'UDP Open', LwNameBasis.review),
+  uDPRead(1724, 'UDP Read', LwNameBasis.review),
+  uDPWrite(1725, 'UDP Write', LwNameBasis.review),
+  uDPClose(1726, 'UDP Close', LwNameBasis.review),
+  arraySize(1809, 'Array Size', LwNameBasis.corpusLabel),
+  numberToBooleanArray(1814, 'Number To Boolean Array', LwNameBasis.adjacency),
+  booleanArrayToNumber(1815, 'Boolean Array To Number', LwNameBasis.corpusLabel),
+  reverse1DArray(1900, 'Reverse 1D Array', LwNameBasis.corpusLabel),
+  search1DArray(1901, 'Search 1D Array', LwNameBasis.corpusLabel),
+  transpose2DArray(1902, 'Transpose 2D Array', LwNameBasis.corpusLabel),
+  addArrayElements(1903, 'Add Array Elements', LwNameBasis.corpusLabel),
+  multiplyArrayElements(1904, 'Multiply Array Elements', LwNameBasis.review),
+  interpolate1DArray(1905, 'Interpolate 1D Array', LwNameBasis.corpusLabel),
+  rotate1DArray(1906, 'Rotate 1D Array', LwNameBasis.corpusLabel),
+  arrayMaxMin(1907, 'Array Max & Min', LwNameBasis.corpusLabel),
+  split1DArray(1908, 'Split 1D Array', LwNameBasis.review),
+  threshold1DArray(1909, 'Threshold 1D Array', LwNameBasis.review),
+  orArrayElements(1910, 'Or Array Elements', LwNameBasis.corpusLabel),
+  andArrayElements(1911, 'And Array Elements', LwNameBasis.corpusLabel),
+  vISAClose(1922, 'VISA Close', LwNameBasis.review),
+  vISARead(1925, 'VISA Read', LwNameBasis.corpusLabel),
+  vISAWrite(1926, 'VISA Write', LwNameBasis.terminalNames),
+  vISAClear(1927, 'VISA Clear', LwNameBasis.review),
+  vISAEnableEvent(1942, 'VISA Enable Event', LwNameBasis.terminalNames),
+  vISALock(1993, 'VISA Lock', LwNameBasis.corpusLabel),
+  callChain(1999, 'Call Chain', LwNameBasis.corpusLabel),
+  tDMSWrite(2010, 'TDMS Write', LwNameBasis.review),
+  tDMSRead(2011, 'TDMS Read', LwNameBasis.review),
+  tDMSOpen(2012, 'TDMS Open', LwNameBasis.review),
+  tDMSClose(2013, 'TDMS Close', LwNameBasis.review),
+  tDMSSetProperties(2014, 'TDMS Set Properties', LwNameBasis.review),
+  tDMSListContents(2016, 'TDMS List Contents', LwNameBasis.review),
+  createUserEvent(2073, 'Create User Event', LwNameBasis.corpusLabel),
+  generateUserEvent(2074, 'Generate User Event', LwNameBasis.corpusLabel),
+  destroyUserEvent(2075, 'Destroy User Event', LwNameBasis.corpusLabel),
+  unregisterForEvents(2076, 'Unregister For Events', LwNameBasis.corpusLabel),
+  vISAFlushIOBuffer(2302, 'VISA Flush I/O Buffer', LwNameBasis.terminalNames),
+  swapValues(2401, 'Swap Values', LwNameBasis.terminalNames),
+  coerceToType(2402, 'Coerce To Type', LwNameBasis.corpusLabel),
+  newDataValueReference(2408, 'New Data Value Reference', LwNameBasis.corpusLabel),
+  deleteDataValueReference(2409, 'Delete Data Value Reference', LwNameBasis.corpusLabel),
+  assertStructuralTypeMatch(2416, 'Assert Structural Type Match', LwNameBasis.corpusLabel),
+  emptyCollection(2451, 'Empty Collection?', LwNameBasis.corpusLabel),
+  insertIntoSet(2452, 'Insert Into Set', LwNameBasis.corpusLabel),
+  insertIntoMap(2456, 'Insert Into Map', LwNameBasis.terminalNames),
+  removeFromMap(2457, 'Remove From Map', LwNameBasis.terminalNames),
+  lookInMap(2458, 'Look In Map', LwNameBasis.terminalNames),
+  replaceSubstring(3913, 'Replace Substring', LwNameBasis.terminalNames),
+  searchAndReplaceString(3914, 'Search and Replace String', LwNameBasis.corpusLabel),
+  toTimeStamp(5560, 'To Time Stamp', LwNameBasis.review),
+  toFixedPoint(5561, 'To Fixed-Point', LwNameBasis.corpusLabel),
+  fixedPointToIntegerCast(5566, 'Fixed-Point To Integer Cast', LwNameBasis.review),
+  integerToFixedPointCast(5567, 'Integer To Fixed-Point Cast', LwNameBasis.review),
+  automationOpen(8000, 'Automation Open', LwNameBasis.corpusLabel),
+  variantToData(8003, 'Variant To Data', LwNameBasis.corpusLabel),
+  openVIReference(8010, 'Open VI Reference', LwNameBasis.corpusLabel),
+  closeReference(8011, 'Close Reference', LwNameBasis.corpusLabel),
+  openApplicationReference(8012, 'Open Application Reference', LwNameBasis.terminalNames),
+  openVIObjectReference(8013, 'Open VI Object Reference', LwNameBasis.terminalNames),
+  newVIObject(8015, 'New VI Object', LwNameBasis.corpusLabel),
+  toMoreSpecificClass(8016, 'To More Specific Class', LwNameBasis.corpusLabel),
+  toMoreGenericClass(8017, 'To More Generic Class', LwNameBasis.review),
+  preserveRunTimeClass(8018, 'Preserve Run-Time Class', LwNameBasis.review),
+  openCreateReplaceFile(8050, 'Open/Create/Replace File', LwNameBasis.corpusLabel),
+  readFromBinaryFile(8051, 'Read From Binary File', LwNameBasis.review),
+  closeFile(8052, 'Close File', LwNameBasis.corpusLabel),
+  copy(8053, 'Copy', LwNameBasis.review),
+  createFolder(8055, 'Create Folder', LwNameBasis.corpusLabel),
+  delete(8056, 'Delete', LwNameBasis.corpusLabel),
+  fileDialog(8058, 'File Dialog', LwNameBasis.corpusLabel),
+  getFilePosition(8062, 'Get File Position', LwNameBasis.review),
+  getFileSize(8063, 'Get File Size', LwNameBasis.corpusLabel),
+  getPermissions(8065, 'Get Permissions', LwNameBasis.review),
+  move(8068, 'Move', LwNameBasis.review),
+  readFromTextFile(8070, 'Read from Text File', LwNameBasis.corpusLabel),
+  setFilePosition(8073, 'Set File Position', LwNameBasis.corpusLabel),
+  setFileSize(8074, 'Set File Size', LwNameBasis.review),
+  setPermissions(8076, 'Set Permissions', LwNameBasis.review),
+  writeToBinaryFile(8078, 'Write To Binary File', LwNameBasis.review),
+  writeToTextFile(8080, 'Write to Text File', LwNameBasis.corpusLabel),
+  fileDirectoryInfo(8082, 'File/Directory Info', LwNameBasis.corpusLabel),
+  listFolder(8083, 'List Folder', LwNameBasis.review),
+  formatDateTimeString(8100, 'Format Date/Time String', LwNameBasis.corpusLabel),
+  scanStringForTokens(8101, 'Scan String For Tokens', LwNameBasis.terminalNames),
+  toVariant(8201, 'To Variant', LwNameBasis.corpusLabel),
+  flattenedStringToVariant(8202, 'Flattened String To Variant', LwNameBasis.review),
+  variantToFlattenedString(8203, 'Variant To Flattened String', LwNameBasis.corpusLabel),
+  setVariantAttribute(8204, 'Set Variant Attribute', LwNameBasis.corpusLabel),
+  getVariantAttribute(8205, 'Get Variant Attribute', LwNameBasis.corpusLabel),
+  deleteVariantAttribute(8206, 'Delete Variant Attribute', LwNameBasis.terminalNames),
+  unflattenFromXML(8401, 'Unflatten From XML', LwNameBasis.corpusLabel),
+  flattenToXML(8402, 'Flatten To XML', LwNameBasis.corpusLabel),
+  matrixSize(8507, 'Matrix Size', LwNameBasis.review),
+  transposeMatrix(8509, 'Transpose Matrix', LwNameBasis.corpusLabel),
+  currentVISMenubar(9000, 'Current VI\'s Menubar', LwNameBasis.corpusLabel),
+  insertMenuItems(9003, 'Insert Menu Items', LwNameBasis.corpusLabel),
+  deleteMenuItems(9004, 'Delete Menu Items', LwNameBasis.terminalNames),
+  getMenuItemInfo(9005, 'Get Menu Item Info', LwNameBasis.terminalNames),
+  setMenuItemInfo(9006, 'Set Menu Item Info', LwNameBasis.terminalNames),
+  obtainNotifier(9101, 'Obtain Notifier', LwNameBasis.corpusLabel),
+  releaseNotifier(9102, 'Release Notifier', LwNameBasis.corpusLabel),
+  getNotifierStatus(9103, 'Get Notifier Status', LwNameBasis.terminalNames),
+  sendNotification(9104, 'Send Notification', LwNameBasis.corpusLabel),
+  waitOnNotification(9105, 'Wait on Notification', LwNameBasis.corpusLabel),
+  obtainQueue(9108, 'Obtain Queue', LwNameBasis.corpusLabel),
+  releaseQueue(9109, 'Release Queue', LwNameBasis.corpusLabel),
+  getQueueStatus(9110, 'Get Queue Status', LwNameBasis.corpusLabel),
+  enqueueElement(9111, 'Enqueue Element', LwNameBasis.corpusLabel),
+  dequeueElement(9113, 'Dequeue Element', LwNameBasis.corpusLabel),
+  flushQueue(9114, 'Flush Queue', LwNameBasis.terminalNames),
+  enqueueElementAtOppositeEnd(9129, 'Enqueue Element At Opposite End', LwNameBasis.corpusLabel),
+  lossyEnqueueElement(9130, 'Lossy Enqueue Element', LwNameBasis.terminalNames),
+  square(23059, 'Square', LwNameBasis.review),
+  emptyArray(23063, 'Empty Array?', LwNameBasis.corpusLabel),
+  closeVariableConnection(23783, 'Close Variable Connection', LwNameBasis.corpusLabel),
+  rTFIFORead(24001, 'RT FIFO Read', LwNameBasis.corpusLabel),
+  rTFIFOWrite(24002, 'RT FIFO Write', LwNameBasis.corpusLabel),
+  cPUInformation(24130, 'CPU Information', LwNameBasis.terminalNames),
+  flattenToJSON(24201, 'Flatten To JSON', LwNameBasis.corpusLabel),
+  unflattenFromJSON(24202, 'Unflatten From JSON', LwNameBasis.review),
+  openPythonSession(24206, 'Open Python Session', LwNameBasis.review),
+  closePythonSession(24207, 'Close Python Session', LwNameBasis.review),
+  openMATLABSession(24208, 'Open MATLAB Session', LwNameBasis.corpusLabel),
+  closeMATLABSession(24209, 'Close MATLAB Session', LwNameBasis.corpusLabel);
 
-  const LwPrimitive(this.value);
+  const LwPrimitive(this.value, this.name, this.nameBasis);
   final int value;
-  int get row => _rows[index];
-  static const List<int> _rows = [
-    1,
-    2,
-    4,
-    5,
-    6,
-    7,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20,
-    22,
-    23,
-    24,
-    25,
-    26,
-    27,
-    28,
-    29,
-    30,
-    31,
-    32,
-    33,
-    34,
-    35,
-    36,
-    37,
-    38,
-    39,
-    40,
-    41,
-    42,
-    43,
-    44,
-    45,
-    46,
-    47,
-    48,
-    49,
-    50,
-    51,
-    52,
-    53,
-    54,
-    55,
-    56,
-    57,
-    58,
-    59,
-    60,
-    61,
-    62,
-    63,
-    64,
-    65,
-    66,
-    67,
-    68,
-    69,
-    70,
-    71,
-    72,
-    73,
-    74,
-    75,
-    76,
-    77,
-    78,
-    79,
-    80,
-    81,
-    82,
-    83,
-    84,
-    85,
-    86,
-    87,
-    88,
-    89,
-    90,
-    91,
-    92,
-    93,
-    94,
-    95,
-    96,
-    97,
-    98,
-    99,
-    100,
-    101,
-    102,
-    103,
-    104,
-    105,
-    106,
-    107,
-    108,
-    109,
-    110,
-    111,
-    112,
-    113,
-    114,
-    115,
-    116,
-    117,
-    118,
-    119,
-    120,
-    121,
-    122,
-    123,
-    124,
-    125,
-    126,
-    127,
-    128,
-    129,
-    130,
-    131,
-    132,
-    133,
-    134,
-    135,
-    136,
-    137,
-    138,
-    139,
-    140,
-    141,
-    142,
-    143,
-    144,
-    145,
-    146,
-    147,
-    148,
-    149,
-    150,
-    151,
-    152,
-    153,
-    154,
-    155,
-    156,
-    157,
-    158,
-    159,
-    160,
-    161,
-    162,
-    163,
-    164,
-    165,
-    166,
-    167,
-    168,
-    169,
-    170,
-    171,
-    172,
-    173,
-    174,
-    175,
-    176,
-    177,
-    178,
-    179,
-    180,
-    181,
-    182,
-    183,
-    184,
-    185,
-    186,
-    187,
-    189,
-    190,
-    191,
-    192,
-    193,
-    194,
-    195,
-    196,
-    197,
-    198,
-    199,
-    200,
-    201,
-    202,
-    203,
-    204,
-    205,
-    206,
-    207,
-    208,
-    209,
-    210,
-    211,
-    212,
-    213,
-    214,
-    215,
-    216,
-    217,
-    218,
-    219,
-    220,
-    221,
-    222,
-    223,
-    224,
-    225,
-    226,
-    227,
-    228,
-    229,
-    230,
-    231,
-    232,
-    233,
-    234,
-    235,
-    236,
-    237,
-    239,
-    240,
-    241,
-    242,
-    243,
-    245,
-    247,
-    248,
-    249,
-    250,
-    251,
-    252,
-    253,
-    254,
-    255,
-    256,
-  ];
+  final String name;
+  final LwNameBasis nameBasis;
   static LwPrimitive? of(int code) => switch (code) {
     1045 => complexToPolar,
     1046 => reImToComplex,
@@ -6836,7 +6202,7 @@ final class LwSectionRows extends LwRows {
 
   /// The section tag, which its block shares.
   ///
-  /// A key of [LwCatalog.tags].
+  /// A key of [LwTag].
   int tag(int i) => _u32[i * 8];
 
   /// The section's id within its block.
@@ -7392,7 +6758,7 @@ final class LwTypeRows extends LwRows {
   @override
   LwTable get tableId => LwTable.types;
 
-  /// A key of [LwCatalog.typeCodes].
+  /// A key of [LwTypeCode].
   int code(int i) => _u8[i * 56];
 
   /// The flag byte, without the has-label bit, which hasLabel holds.
@@ -11155,7 +10521,7 @@ final class LwObjectRows extends LwRows {
 
   /// Its class code, which with `heap` is the key of its row of the catalog's classes.
   ///
-  /// A key of [LwCatalog.classes].
+  /// A key of [LwDiagramClass] or [LwPanelClass].
   int classCode(int i) => _u16[i * 38 + 8];
 
   /// Values: [LwHeapKind].
@@ -11320,7 +10686,7 @@ final class LwObjectRows extends LwRows {
 
   /// The kind of data it holds or shows when carriesBasis is not [LwCarriesBasis.unknown]; otherwise 0.
   ///
-  /// A key of [LwCatalog.typeCodes].
+  /// A key of [LwTypeCode].
   int carries(int i) => _u8[i * 76 + 42];
 
   /// Values: [LwCarriesBasis].
@@ -11699,8 +11065,7 @@ final class LwWireRows extends LwRows {
 
   /// The type code the wire records.
   ///
-  /// For a scalar code, typeCode and `dimensions` describe the whole type. A key of
-  /// [LwCatalog.typeCodes].
+  /// For a scalar code, typeCode and `dimensions` describe the whole type. A key of [LwTypeCode].
   int typeCode(int i) => _u8[i * 60 + 4];
 
   /// How many array dimensions surround that type.
@@ -11748,7 +11113,7 @@ final class LwWireRows extends LwRows {
   /// The kind of data in the net, as [LwObjectRows.carries] of the terminal that drives it; 0 when not
   /// known, which is also the key of the void type code.
   ///
-  /// A key of [LwCatalog.typeCodes].
+  /// A key of [LwTypeCode].
   int netCarries(int i) => _u8[i * 60 + 32];
 
   /// Values: [LwNetFlags].
