@@ -202,30 +202,6 @@ final class FourCc extends Field {
   String get typeName => '4cc';
 }
 
-/// A Pascal string: a length byte and that many bytes.
-final class PStr extends Field {
-  const PStr(super.offset, {super.optional});
-
-  @override
-  int? get size => null;
-
-  static int endAt(ByteData view, int offset) => offset + 1 + view.getUint8(offset);
-
-  @override
-  bool isIn(ByteData view) => offset < view.lengthInBytes;
-
-  @override
-  int endIn(ByteData view) => endAt(view, offset);
-
-  static String readAt(ByteData view, int offset) =>
-      String.fromCharCodes(Uint8List.sublistView(view, offset + 1, endAt(view, offset)));
-
-  String read(ByteData view) => readAt(view, offset);
-
-  @override
-  String get typeName => 'pstr';
-}
-
 /// A run of bytes: [size] of them, or as many as [count] holds, or to the end of the payload.
 final class Bytes extends Field {
   const Bytes(super.offset, {this.size, this.count, super.optional});
@@ -323,85 +299,6 @@ final class U32List extends WordList {
 
   @override
   String get _wordName => endian == Endian.big ? 'u32' : 'u32le';
-}
-
-/// A run of [PackedWord]s: [length] of them, or as many as [count] holds, or to the end of the
-/// payload.
-final class PackedWordList extends Field {
-  const PackedWordList(super.offset, {this.length, this.count, super.optional});
-
-  final int? length;
-
-  final Scalar? count;
-
-  @override
-  int? get size => null;
-
-  @override
-  String get typeName => 'packed[${length ?? ''}]';
-}
-
-/// Packed Pascal strings: [length] of them, or as many as [count] holds, or to the end of the
-/// payload.
-final class PStrList extends Field {
-  const PStrList(super.offset, {this.length, this.count, super.optional});
-
-  final int? length;
-
-  final Scalar? count;
-
-  @override
-  int? get size => null;
-
-  List<String> read(ByteData view) {
-    final out = <String>[];
-    final limit = length ?? count?.read(view);
-    var at = offset;
-    while (limit == null ? at < view.lengthInBytes : out.length < limit) {
-      out.add(PStr.readAt(view, at));
-      at = PStr.endAt(view, at);
-    }
-    return out;
-  }
-
-  @override
-  String get typeName => 'pstr[${length ?? ''}]';
-}
-
-/// Repeated records in the [entry] layout, offsets relative to each entry: [length] of them,
-/// or as many as [count] holds, or to the end of the payload.
-final class Entries extends Field {
-  const Entries(super.offset, this.entry, {this.length, this.count, super.optional});
-
-  final ByteLayout entry;
-
-  final int? length;
-
-  final Scalar? count;
-
-  @override
-  int? get size => length == null
-      ? null
-      : switch (entry.size) {
-          final int entrySize => length! * entrySize,
-          null => null,
-        };
-
-  @override
-  String get typeName => 'entry[${length ?? ''}]';
-}
-
-/// One record in the [entry] layout, offsets relative to the record.
-final class Struct extends Field {
-  const Struct(super.offset, this.entry, {super.optional});
-
-  final ByteLayout entry;
-
-  @override
-  int? get size => entry.size;
-
-  @override
-  String get typeName => 'struct';
 }
 
 /// The fields of one record shape in offset order.

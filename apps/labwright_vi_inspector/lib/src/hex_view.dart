@@ -952,7 +952,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           ),
         ],
         ..._heapContext(p),
-        ..._sectionExtras(context, p, views),
+        ..._sectionExtras(context, p),
         const SizedBox(height: 10),
         for (final v in views) _fieldTile(p, v, v == selectedField),
         if (selectedField != null) _fieldDetail(p, selectedField),
@@ -1021,11 +1021,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     ];
   }
 
-  List<Widget> _sectionExtras(
-    BuildContext context,
-    RowPlace p,
-    List<FieldView> views,
-  ) {
+  List<Widget> _sectionExtras(BuildContext context, RowPlace p) {
     final doc = _doc;
     final int section;
     if (p.table == LwTable.sections) {

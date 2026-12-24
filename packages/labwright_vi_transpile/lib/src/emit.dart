@@ -376,7 +376,7 @@ class _FunctionEmitter {
 
   void _emitRegion(LvRegion region, Set<int> exitPorts) {
     final byOid = {for (final unit in region.units) unit.oid: unit};
-    final live = _liveUnits(region, exitPorts, byOid);
+    final live = _liveUnits(exitPorts, byOid);
     for (final unit in _ordered(region, byOid, live)) {
       switch (unit) {
         case LvInterfaceUnit():
@@ -393,7 +393,7 @@ class _FunctionEmitter {
     }
   }
 
-  Set<int> _liveUnits(LvRegion region, Set<int> exitPorts, Map<int, LvUnit> byOid) {
+  Set<int> _liveUnits(Set<int> exitPorts, Map<int, LvUnit> byOid) {
     final live = <int>{};
     final pending = <int>[...exitPorts];
     while (pending.isNotEmpty) {
@@ -1005,7 +1005,7 @@ class _FunctionEmitter {
           lvRefuse(LvRefusalKind.unwiredTerminal, 'a $kind loop input tunnel receives no wire', oid: tunnel.oid);
         }
         if (!tunnel.autoIndexing) {
-          _checkTunnelDims(tunnel, unit.oid, drop: 0);
+          _checkTunnelDims(tunnel, drop: 0);
           valueOf[inner] = outer;
           continue;
         }
@@ -1017,7 +1017,7 @@ class _FunctionEmitter {
             oid: tunnel.oid,
           );
         }
-        _checkTunnelDims(tunnel, unit.oid, drop: 1);
+        _checkTunnelDims(tunnel, drop: 1);
         _checkIndexedRank(tunnel, inner);
         final outerType = _typeAt(tunnel.outerPort!)!;
         final array = lvIsAtomic(outer) ? outer : names.wire(outerType);
@@ -1037,7 +1037,7 @@ class _FunctionEmitter {
             oid: tunnel.oid,
           );
         }
-        _checkTunnelDims(tunnel, unit.oid, drop: 0);
+        _checkTunnelDims(tunnel, drop: 0);
         final type = _typeAt(tunnel.outerPort!)!;
         final fallback = _defaultValueOf(type);
         if (fallback == null) {
@@ -1055,7 +1055,7 @@ class _FunctionEmitter {
         lastOutputs.add((terminal: tunnel, name: name));
         continue;
       }
-      _checkTunnelDims(tunnel, unit.oid, drop: 1);
+      _checkTunnelDims(tunnel, drop: 1);
       _checkIndexedRank(tunnel, inner);
       final type = _typeAt(tunnel.outerPort!)!;
       final builder = names.role(LvNameRole.builder);
@@ -1224,7 +1224,7 @@ class _FunctionEmitter {
     );
   }
 
-  void _checkTunnelDims(LvStructTerminal tunnel, int structureOid, {required int drop}) {
+  void _checkTunnelDims(LvStructTerminal tunnel, {required int drop}) {
     final outer = tunnel.outerPort == null ? null : _typeAt(tunnel.outerPort!);
     final innerPorts = tunnel.innerPorts.values.map(_typeAt).whereType<LvWireType>();
     for (final inner in innerPorts) {

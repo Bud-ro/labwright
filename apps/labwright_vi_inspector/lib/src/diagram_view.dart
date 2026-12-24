@@ -1029,10 +1029,6 @@ class BdScene {
 
   SceneLabel? labelOf(int oid) => table.byOid[oid]?.label;
 
-  bool labelHidden(int oid) => labelOf(oid)?.hidden ?? false;
-
-  bool labelNoBacking(int oid) => labelOf(oid)?.noBacking ?? false;
-
   bool labelBold(int oid) => labelOf(oid)?.bold ?? false;
 
   bool labelCentred(int oid) => labelOf(oid)?.centred ?? false;

@@ -4,64 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'vi_icon.dart';
 
-class SpanInfo {
-  SpanInfo({
-    required this.offset,
-    required this.length,
-    required this.color,
-    required this.title,
-    required this.detail,
-    this.depth = 0,
-    this.swatch,
-    this.display,
-    this.inlinePreview,
-  });
-  final int offset;
-  final int length;
-  final Color color;
-  final String title;
-  final String detail;
-  final int depth;
-  final Color? swatch;
-  final Widget? display;
-  final String? inlinePreview;
-}
-
-const spanColorHeader = Color(0xFFD08BB0);
-const spanColorUnframed = Color(0xFFE57373);
 const spanColorObject = Color(0xFF9E7BE0);
-const spanColorGroup = Color(0xFF8A8A8A);
-const spanColorRect = Color(0xFF5C9BD6);
-const spanColorString = Color(0xFF6FCF6F);
-const spanColorContainer = Color(0xFF2BB8A8);
-const spanColorAttr = Color(0xFFE8A33A);
-const spanColorRef = Color(0xFF49C4D8);
-const spanColorOther = Color(0xFFB0B0B0);
-
-class ColorPreview extends StatelessWidget {
-  const ColorPreview(this.color, this.rgb);
-  final Color color;
-  final int rgb;
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 40,
-        height: 24,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(3),
-          border: Border.all(color: Colors.black26),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Text(
-        '#${rgb.toRadixString(16).padLeft(6, '0')}',
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-      ),
-    ],
-  );
-}
 
 class StringPreview extends StatelessWidget {
   const StringPreview(this.text);

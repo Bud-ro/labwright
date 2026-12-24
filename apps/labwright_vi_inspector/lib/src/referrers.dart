@@ -19,9 +19,6 @@ final class ReferrerIndex {
   final Int32List sources;
   final Int32List rows;
 
-  int count(int row) =>
-      row + 1 < offsets.length ? offsets[row + 1] - offsets[row] : 0;
-
   List<Referrer> of(int row) => [
     if (row + 1 < offsets.length)
       for (var k = offsets[row]; k < offsets[row + 1]; k++)

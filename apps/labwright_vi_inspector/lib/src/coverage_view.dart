@@ -48,7 +48,6 @@ class ViCoverageView extends StatelessWidget {
           children: [
             Expanded(
               child: _headline(
-                context,
                 label: 'Content decoded',
                 value: _pct(decoded, total),
                 caption: '${_fmt(decoded)} of ${_fmt(total)} section bytes',
@@ -58,7 +57,6 @@ class ViCoverageView extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _headline(
-                context,
                 label: 'Faults',
                 value: '${doc.faults.length}',
                 caption: 'places decoding stopped',
@@ -68,7 +66,6 @@ class ViCoverageView extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _headline(
-                context,
                 label: 'Deviations',
                 value: '${doc.deviations.length}',
                 caption: 'places the file breaks a writer rule',
@@ -100,8 +97,7 @@ class ViCoverageView extends StatelessWidget {
     );
   }
 
-  Widget _headline(
-    BuildContext context, {
+  Widget _headline({
     required String label,
     required String value,
     required String caption,

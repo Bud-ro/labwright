@@ -54,23 +54,6 @@ extension RsrcFacts on LwDocument {
 
   Uint8List inflatedImage() => _inflated[this] ??= emit(LwEmitForm.inflated);
 
-  Uint8List sectionBody(int section) {
-    final table = sections.bodyTable(section);
-    if (table == LwTable.file) return inner(section).inflatedImage();
-    final extent = extentOf(table, sections.body(section));
-    if (extent == lwNone) return Uint8List(0);
-    final at = extents.at(extent);
-    return Uint8List.sublistView(inflatedImage(), at, at + extents.len(extent));
-  }
-
-  int bodyStart(int section) {
-    final extent = extentOf(
-      sections.bodyTable(section),
-      sections.body(section),
-    );
-    return extent == lwNone ? 0 : extents.at(extent);
-  }
-
   String typeLabel(int type) =>
       types.hasLabel(type) ? text(types.label(type)) : '';
 

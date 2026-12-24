@@ -727,13 +727,12 @@ bool _isSinkPort(LvViUnit unit, int oid) {
 
 Future<({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign})> corpusSweep(
   Directory corpus,
-) => _corpusSweep ??= _runCorpusSweep(corpus);
+) => _corpusSweep ??= _runCorpusSweep();
 
 Future<({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign})>? _corpusSweep;
 
-Future<({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign})> _runCorpusSweep(
-  Directory corpus,
-) async {
+Future<({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign})>
+_runCorpusSweep() async {
   final paths = corpusViPaths();
   final index = <String, String>{};
   for (final path in paths) {

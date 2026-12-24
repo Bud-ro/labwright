@@ -132,10 +132,8 @@ List<int> bounds(int t, int l, int b, int r) => [
   r & 0xff,
 ];
 List<int> caption(String s) => [0xc4, 0x22, s.length, ...s.codeUnits];
-List<int> helpRecord(String s) => [0xc4, 0x19, s.length, ...s.codeUnits];
 
 List<int> childRef(int oid) => [0x14, 0x19, 0x01, 0xfd, oid >> 8, oid & 0xff];
-List<int> memberRef(int oid) => [0x14, 0x4f, 0x01, 0xfd, oid >> 8, oid & 0xff];
 
 DiagramScene sceneFromRecords(List<int> records) {
   final doc = documentFromRecords(records);

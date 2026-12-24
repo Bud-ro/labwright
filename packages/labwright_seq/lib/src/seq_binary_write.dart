@@ -118,7 +118,6 @@ final class _Tof1BodyWriter {
   final out = BytesBuilder();
   final _word = Uint8List(8);
   late final _view = ByteData.sublistView(_word);
-  void u8(int value) => out.addByte(value);
   void flag(bool value) => out.addByte(value ? 1 : 0);
 
   void u32(int value) {

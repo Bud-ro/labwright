@@ -18,8 +18,6 @@ dependencies:
   labwright_lv_runtime: ^0.0.1
   # The native RSRC library owns the decode; this package reads its tables.
   labwright_rsrc: ^0.0.1
-  # `DartFormatter` takes the language version as a `Version`.
-  pub_semver: ^2.1.0
 
 dev_dependencies:
   labwright_project: ^0.0.1

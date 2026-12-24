@@ -17,7 +17,6 @@ final class SceneLabel {
 
   bool get hidden => flags.has(LwLabelFlags.hidden);
   bool get centred => flags.has(LwLabelFlags.centered);
-  bool get noBacking => flags.has(LwLabelFlags.noBacking);
   bool get bold => flags.has(LwLabelFlags.bold);
   int get inset =>
       flags.has(LwLabelFlags.inset) ? _wideLabelInset : scenePlainLabelInset;
@@ -322,11 +321,6 @@ final class DiagramScene {
     const {},
     const {},
   );
-
-  factory DiagramScene.assemble({
-    required List<SceneObject> objects,
-    required List<SceneObject> drawn,
-  }) => DiagramScene._(objects, drawn, const [], const [], const {}, const {});
 
   factory DiagramScene.of(LwDocument doc) {
     if (doc.summary.length == 0) return empty;

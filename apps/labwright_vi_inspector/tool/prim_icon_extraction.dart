@@ -43,7 +43,7 @@ const int kErasedRgb = 0xFEFEFE;
 /// Specific Class draws its 32x16 art at the top of the box instead.
 const int kPrimitiveArtMaxOffCentre = 2;
 
-/// Whitens every ink of [rgba] ([w] by [h], node box inset by [pad]) that is not the icon.
+/// Whitens every ink of [rgba] ([w] by [h]) that is not the icon.
 /// Components form over [componentInk]: the icon is the component whose bounds hold the
 /// box's centre (the largest when several do, or when none does) together with the
 /// components inside its bounds and the non-wire-like components within two pixels of it
@@ -54,7 +54,6 @@ void _keepMainCluster(
   Uint8List rgba,
   int w,
   int h,
-  int pad,
   bool Function(Uint8List rgba, int w, int x, int y) componentInk,
   bool Function(Uint8List rgba, int w, int x, int y) anyInk,
 ) {
@@ -260,7 +259,7 @@ const int kPrimIconCropPad = 5;
       rgba[(y * w + x) * 4] < 240 ||
       rgba[(y * w + x) * 4 + 1] < 240 ||
       rgba[(y * w + x) * 4 + 2] < 240;
-  _keepMainCluster(pixels, w, h, pad, inky, inky);
+  _keepMainCluster(pixels, w, h, inky, inky);
   final background = List<bool>.filled(w * h, false);
   bool nearWhite(int idx) =>
       pixels[idx * 4] >= 240 &&
@@ -1252,7 +1251,6 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
         rgba,
         w0,
         h0,
-        boxPad,
         primitive ? paletteInk : iconInk,
         inky,
       );
