@@ -64,107 +64,30 @@ String _breadcrumb(WidgetTester tester) => [
     if (t.data case final d? when d.trim() != '›' && d.trim() != '›  …  ›') d,
 ].join(' > ');
 
-Finder _inTree(Finder f) =>
-    find.descendant(of: find.byKey(const Key('tree')), matching: f);
-
 void main() {
-  testWidgets('a section opens at its head row, field by field', (
-    tester,
-  ) async {
+  testWidgets('a section opens at its head row', (tester) async {
     await _show(tester, _vi, 'vers');
-    expect(find.text('version #0 · "8.5"'), findsWidgets);
-    expect(find.text('"8.5" · 3 bytes'), findsOneWidget);
-    expect(find.text('8.5 release build 2'), findsOneWidget);
+    expect(
+      _breadcrumb(tester),
+      'file \'LVIN\' > section \'vers\' 0 > versions #0',
+    );
   });
 
   testWidgets(
-    'a byte shows the chain from the file to the field that holds it, and back returns',
+    'a byte shows the chain from the file to the row that holds it, and back returns',
     (tester) async {
       await _show(tester, _vi, 'vers');
       await _tapByte(tester, 8);
-      expect(_breadcrumb(tester), contains('file \'LVIN\' > section \'vers\''));
       expect(
         _breadcrumb(tester),
-        contains('version #0 · "8.5" > version_text'),
+        contains('file \'LVIN\' > section \'vers\' 0 > versions #0'),
       );
       expect(_breadcrumb(tester), contains('byte 0x8 of the section body'));
-      expect(find.byKey(const Key('field-detail')), findsOneWidget);
       await tester.tap(find.byKey(const Key('back')));
       await tester.pump();
-      expect(find.byKey(const Key('field-detail')), findsNothing);
+      expect(_breadcrumb(tester), isNot(contains('@ 0x')));
     },
   );
-
-  testWidgets(
-    'a heap record shows where it sits in the object tree, and its run lists the records',
-    (tester) async {
-      await _show(tester, _vi, 'BDHb');
-      await tester.tap(find.byKey(const Key('link-records')));
-      await tester.pump();
-      expect(find.byKey(const Key('run')), findsOneWidget);
-      await tester.tap(find.textContaining('· bytes 0x22 ').first);
-      await tester.pump();
-      expect(find.byKey(const Key('heap-context')), findsOneWidget);
-      expect(find.textContaining('oid 1'), findsWidgets);
-      expect(_breadcrumb(tester), contains('heap #0 > record #2 · bytes 0x22'));
-    },
-  );
-
-  testWidgets(
-    'the tree nests a heap\'s records by scope, and its lines expand and collapse',
-    (tester) async {
-      await _show(tester, _vi, 'BDHb');
-      expect(_inTree(find.text('heap #0')), findsOneWidget);
-      final run = _inTree(find.textContaining('records: record #0'));
-      expect(run, findsOneWidget);
-      expect(_inTree(find.textContaining('oid 1')), findsNothing);
-      await tester.tap(run);
-      await tester.pump();
-      await pumpUntilFound(tester, _inTree(find.textContaining('oid 1')));
-      expect(_inTree(find.textContaining('caption')), findsNothing);
-      await tester.tap(
-        _inTree(
-          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
-        ).last,
-      );
-      await tester.pump();
-      expect(_inTree(find.textContaining('caption')), findsOneWidget);
-      await tester.tap(
-        _inTree(
-          find.byWidgetPredicate((w) => '${w.key}'.contains('toggle-')),
-        ).at(2),
-      );
-      await tester.pump();
-      expect(_inTree(find.textContaining('caption')), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'a tree line selects its row and bytes, and a selected row reveals its line',
-    (tester) async {
-      await _show(tester, _vi, 'BDHb');
-      await tester.enterText(find.byKey(const Key('go-to')), 'record #2');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      await pumpUntilFound(tester, _inTree(find.textContaining('caption')));
-      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
-      await tester.tap(_inTree(find.textContaining('oid 1')));
-      await tester.pump();
-      expect(_breadcrumb(tester), endsWith('record #0 · object Numeric'));
-      expect(find.byKey(const Key('heap-context')), findsOneWidget);
-      await _tapByte(tester, 4);
-      await tester.pump();
-      expect(_inTree(find.textContaining('oid 1')), findsOneWidget);
-    },
-  );
-
-  testWidgets('what points here lists the referring rows as links', (
-    tester,
-  ) async {
-    await _show(tester, _vi, 'BDHb');
-    await pumpUntilFound(tester, find.byKey(const Key('referrers')));
-    expect(find.text('section #0 · \'BDHb\' 0'), findsWidgets);
-  });
 
   testWidgets(
     'an opaque section is undecoded in the tally, and next undecoded jumps to it',
@@ -172,12 +95,11 @@ void main() {
       await _show(tester, _vi, 'vers');
       await tester.tap(find.byKey(const Key('next-undecoded')));
       await tester.pump();
-      expect(_breadcrumb(tester), contains('opaque #0'));
+      expect(_breadcrumb(tester), contains('opaques #0'));
       expect(
         find.textContaining('undecoded $_opaqueBytes B · 100.0%'),
         findsOneWidget,
       );
-      expect(find.text('undecoded'), findsWidgets);
     },
   );
 
@@ -201,7 +123,7 @@ void main() {
   });
 
   testWidgets(
-    'go to finds an object by oid, a row by table and number, and a text',
+    'go to finds a record by oid, a byte by offset and a section by tag',
     (tester) async {
       await _show(tester, _vi, 'vers');
       Future<void> goTo(String q) async {
@@ -211,14 +133,12 @@ void main() {
       }
 
       await goTo('oid 1');
-      expect(find.byKey(const Key('heap-context')), findsOneWidget);
-      await goTo('section #2');
-      expect(_breadcrumb(tester), endsWith('section \'XOPQ\' 0'));
-      await goTo('8.5');
-      expect(
-        _breadcrumb(tester),
-        contains('version #0 · "8.5" > version_text > @ 0x'),
-      );
+      expect(_breadcrumb(tester), contains('records #'));
+      await goTo('XOPQ');
+      expect(_breadcrumb(tester), endsWith('section \'XOPQ\' 0 > opaques #0'));
+      await goTo('vers');
+      await goTo('0x8');
+      expect(_breadcrumb(tester), contains('versions #0 > @ 0x'));
     },
   );
 

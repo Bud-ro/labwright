@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -380,8 +379,6 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
 
   Widget _detail(_TypeSpan type) {
     final index = _types.indexOf(type);
-    final doc = widget.document;
-    final info = lwDescribeTable(LwTable.types);
     final label = _label(type);
     return Container(
       width: double.infinity,
@@ -411,12 +408,6 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
               style: const TextStyle(fontSize: 12),
             ),
           ],
-          const SizedBox(height: 6),
-          for (final field in info.fields)
-            Text(
-              '${field.name}: ${fieldValueText(doc, doc.types, type.row, field)}${field.doc.isEmpty ? '' : '  — ${docSummary(field.doc)}'}',
-              style: const TextStyle(fontSize: 11),
-            ),
         ],
       ),
     );

@@ -6,24 +6,6 @@ import 'vi_icon.dart';
 
 const spanColorObject = Color(0xFF9E7BE0);
 
-class StringPreview extends StatelessWidget {
-  const StringPreview(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.25),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: SelectableText(
-      text,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
-    ),
-  );
-}
-
 class LegacyIconPainter extends CustomPainter {
   LegacyIconPainter(this.icon);
   final ViIcon icon;

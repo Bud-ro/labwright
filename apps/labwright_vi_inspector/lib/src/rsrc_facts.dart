@@ -1,9 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
-
-import 'row_values.dart';
 
 String? tagDoc(int tag) => switch (LwTag.of(tag)) {
   final t? => LwCatalog.tags[t.row].doc,
@@ -163,20 +160,6 @@ const int _hexRadix = 16;
 String docSummary(String doc) {
   final paragraph = doc.indexOf('\n\n');
   return paragraph < 0 ? doc : doc.substring(0, paragraph);
-}
-
-/// The value of [field] in [row] of [rows], read as the description says, with its grade when it is not
-/// decoded.
-String fieldValueText(LwDocument doc, LwRows rows, int row, LwFieldInfo field) {
-  final view = fieldView(
-    doc,
-    rows,
-    row,
-    lwDescribeTable(rows.tableId).fields.indexOf(field),
-  );
-  return view.grade == Grade.decoded
-      ? view.text
-      : '${view.text} · ${view.grade.label}';
 }
 
 extension HeapFacts on LwDocument {

@@ -1,44 +1,13 @@
 import 'package:flutter/services.dart';
-import 'package:labwright_rsrc/description.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'byte_map.dart';
-import 'heap_context.dart';
-import 'referrers.dart';
-import 'row_values.dart';
-import 'row_tree.dart';
 import 'rsrc_facts.dart';
-import 'section_tree.dart';
 import 'span_annotations.dart';
 import 'vi_icon.dart';
 
-sealed class InspectPlace {
-  const InspectPlace();
-}
-
-final class RowPlace extends InspectPlace {
-  const RowPlace(
-    this.table,
-    this.row, {
-    this.field = lwNoField,
-    this.byte = -1,
-  });
-  final LwTable table;
-  final int row;
-  final int field;
-  final int byte;
-  RowPlace withField(int f) => RowPlace(table, row, field: f, byte: byte);
-}
-
-final class RunPlace extends InspectPlace {
-  const RunPlace(this.table, this.first, this.count);
-  final LwTable table;
-  final int first;
-  final int count;
-}
-
-typedef _Step = ({String label, InspectPlace place});
+typedef HexPlace = ({int extent, int byte});
 
 enum SectionOrder {
   file('file order'),
@@ -50,15 +19,7 @@ enum SectionOrder {
   final String label;
 }
 
-Color gradeColor(Grade grade) => switch (grade) {
-  Grade.decoded => const Color(0xFF81C784),
-  Grade.classed => const Color(0xFFE8A33A),
-  Grade.undecoded => const Color(0xFFE57373),
-  Grade.roleUnknown => const Color(0xFFB39DDB),
-  Grade.notObserved => const Color(0xFF64B5F6),
-  Grade.notInCatalog => const Color(0xFFFF8A65),
-};
-
+const Color _undecoded = Color(0xFFE57373);
 const List<Color> _tablePalette = [
   Color(0xFF5C9BD6),
   Color(0xFF2BB8A8),
@@ -75,28 +36,7 @@ const int _crumbHead = 2;
 const int _crumbTail = 3;
 const double _sideWidth = 300;
 const double _iconPreviewSize = 128;
-const int _referrerCap = 200;
 const double _rowHeight = 20;
-const double _listRowHeight = 26;
-
-class GradeChip extends StatelessWidget {
-  const GradeChip(this.grade, {super.key});
-  final Grade grade;
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(left: 6),
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-    decoration: BoxDecoration(
-      color: gradeColor(grade).withValues(alpha: 0.18),
-      border: Border.all(color: gradeColor(grade)),
-      borderRadius: BorderRadius.circular(3),
-    ),
-    child: Text(
-      grade.label,
-      style: TextStyle(fontSize: 10.5, color: gradeColor(grade)),
-    ),
-  );
-}
 
 String sizeText(int n) =>
     n >= 1024 ? '${(n / 1024).toStringAsFixed(1)} KB' : '$n B';
@@ -105,16 +45,10 @@ String shareText(int part, int total) =>
     total == 0 ? '0%' : '${(100 * part / total).toStringAsFixed(1)}%';
 
 class BlockHexView extends StatefulWidget {
-  BlockHexView({
-    super.key,
-    required this.document,
-    this.section = 0,
-    this.place,
-  });
+  BlockHexView({super.key, required this.document, this.section = 0});
 
   final LwDocument document;
   final int section;
-  final InspectPlace? place;
 
   @override
   State<BlockHexView> createState() => _BlockHexViewState();
@@ -122,18 +56,15 @@ class BlockHexView extends StatefulWidget {
 
 class _BlockHexViewState extends State<BlockHexView> {
   final _hexScroll = ScrollController();
-  final _back = <InspectPlace>[];
-  final _forward = <InspectPlace>[];
+  final _back = <HexPlace>[];
+  final _forward = <HexPlace>[];
   late DocumentMap _map;
-  late Map<int, Grade> _gradeOfExtent;
+  late Set<int> _undecodedExtents;
   late int _section;
-  late InspectPlace _place;
+  late HexPlace _place;
   Color _accent = Colors.blue;
   Color _secondary = Colors.grey;
   SectionOrder _order = SectionOrder.file;
-  bool _showAllReferrers = false;
-  bool _tableDocOpen = false;
-  String _filter = '';
 
   LwDocument get _doc => widget.document;
 
@@ -156,18 +87,18 @@ class _BlockHexViewState extends State<BlockHexView> {
 
   void _open() {
     _map = DocumentMap.of(_doc);
-    _gradeOfExtent = {for (final r in _map.ranges) r.extent: r.grade};
+    _undecodedExtents = {for (final r in _map.ranges) r.extent};
     _section = widget.section;
-    _place = widget.place ?? _headPlace(widget.section);
-    _sectionOf(_place);
+    _place = _headPlace(widget.section);
   }
 
-  InspectPlace _headPlace(int section) {
+  HexPlace _headPlace(int section) {
     final table = _doc.sections.bodyTable(section);
-    if (table == null || table == LwTable.file) {
-      return RowPlace(LwTable.sections, section);
-    }
-    return RowPlace(table, _doc.sections.body(section));
+    final body = table == null || table == LwTable.file
+        ? lwNone
+        : _doc.extentOf(table, _doc.sections.body(section));
+    final e = body == lwNone ? _doc.extentOf(LwTable.sections, section) : body;
+    return (extent: e == lwNone ? -1 : e, byte: -1);
   }
 
   @override
@@ -176,31 +107,13 @@ class _BlockHexViewState extends State<BlockHexView> {
     super.dispose();
   }
 
-  int _extentOfPlace(InspectPlace place) => switch (place) {
-    RowPlace(:final table, :final row, :final field, :final byte) =>
-      byte >= 0
-          ? _map.innermost(byte)
-          : switch (_map.extentOf(table, row, field)) {
-              -1 when field != lwNoField => _map.extentOf(table, row),
-              final e => e,
-            },
-    RunPlace() => -1,
-  };
+  int _at(HexPlace place) => place.byte >= 0
+      ? place.byte
+      : place.extent < 0
+      ? -1
+      : _map.starts[place.extent];
 
-  void _sectionOf(InspectPlace place) {
-    final at = switch (place) {
-      RowPlace(:final byte) when byte >= 0 => byte,
-      _ => switch (_extentOfPlace(place)) {
-        -1 => -1,
-        final e => _map.starts[e],
-      },
-    };
-    if (at < 0) return;
-    final s = _map.sectionAt(at);
-    if (s >= 0) _section = s;
-  }
-
-  void go(InspectPlace place) {
+  void go(HexPlace place) {
     setState(() {
       _back.add(_place);
       _forward.clear();
@@ -208,18 +121,13 @@ class _BlockHexViewState extends State<BlockHexView> {
     });
   }
 
-  void _show(InspectPlace place) {
+  void _show(HexPlace place) {
     _place = place;
-    _showAllReferrers = false;
-    _filter = '';
     final before = _section;
-    _sectionOf(place);
-    final e = _extentOfPlace(place);
-    final at = switch (place) {
-      RowPlace(:final byte) when byte >= 0 => byte,
-      _ => e < 0 ? -1 : _map.starts[e],
-    };
+    final at = _at(place);
     if (at < 0) return;
+    final s = _map.sectionAt(at);
+    if (s >= 0) _section = s;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_hexScroll.hasClients) return;
       final line = (at - _map.bodies[_section].start) ~/ _bytesPerRow;
@@ -242,7 +150,6 @@ class _BlockHexViewState extends State<BlockHexView> {
 
   static final _oid = RegExp(r'^oid\s+(\d+)$');
   static final _offset = RegExp(r'^(0x[0-9a-fA-F]+|\d+)$');
-  static final _row = RegExp(r'^([a-z_]+)\s*#(\d+)$');
 
   void _goTo(BuildContext context, String q) {
     if (q.isEmpty) return;
@@ -259,12 +166,14 @@ class _BlockHexViewState extends State<BlockHexView> {
     go(place);
   }
 
-  InspectPlace? _find(String q) {
+  HexPlace? _find(String q) {
     final doc = _doc;
     if (_oid.firstMatch(q) case final m?) {
       final oid = int.parse(m[1]!);
       for (var o = 0; o < doc.objects.length; o++) {
-        if (doc.objects.oid(o) == oid) return RowPlace(LwTable.objects, o);
+        if (doc.objects.oid(o) != oid) continue;
+        final record = doc.extentOf(LwTable.records, doc.objects.record(o));
+        return record == lwNone ? null : (extent: record, byte: -1);
       }
       return null;
     }
@@ -276,40 +185,17 @@ class _BlockHexViewState extends State<BlockHexView> {
               ? int.parse(q.substring(2), radix: 16)
               : int.parse(q));
       final e = at < body.end ? _map.innermost(at) : -1;
-      return e < 0 ? null : _placeOfExtent(e, at);
-    }
-    if (_row.firstMatch(q) case final m?) {
-      final row = int.parse(m[2]!);
-      for (final t in lwDescription.tables) {
-        if (t.tableName == m[1] && row < doc.rowsOf(t.table).length) {
-          return RowPlace(t.table, row);
-        }
-      }
-      return null;
+      return e < 0 ? null : (extent: e, byte: at);
     }
     for (var s = 0; s < doc.sections.length; s++) {
       if (doc.sectionTag(s) == q) return _headPlace(s);
     }
-    final e = _map.findText(q, _cursor());
-    return e < 0 ? null : _placeOfExtent(e, _map.starts[e]);
+    return null;
   }
 
-  RowPlace _placeOfExtent(int e, int at) {
-    final extents = _doc.extents;
-    return RowPlace(
-      extents.table(e)!,
-      extents.row(e),
-      field: extents.fieldIndex(e),
-      byte: at,
-    );
-  }
-
-  int _cursor() => switch (_place) {
-    RowPlace(:final byte) when byte >= 0 => byte,
-    _ => switch (_extentOfPlace(_place)) {
-      -1 => _map.bodies[_section].start - 1,
-      final e => _map.starts[e],
-    },
+  int _cursor() => switch (_at(_place)) {
+    -1 => _map.bodies[_section].start - 1,
+    final at => at,
   };
 
   void _goBack() => setState(() {
@@ -322,24 +208,16 @@ class _BlockHexViewState extends State<BlockHexView> {
     _show(_forward.removeLast());
   });
 
-  void _nextRange(Grade grade) {
-    final i = _map.nextRange(_cursor(), grade);
+  void _nextUndecoded() {
+    final i = _map.nextRange(_cursor());
     if (i < 0) return;
     final r = _map.ranges[i];
-    go(_placeOfExtent(r.extent, r.start));
+    go((extent: r.extent, byte: r.start));
   }
 
   ({int start, int end}) _selection() {
-    final e = _extentOfPlace(_place);
+    final e = _place.extent;
     if (e < 0) return (start: -1, end: -1);
-    if (_place case RowPlace(
-      :final byte,
-      :final field,
-    ) when byte >= 0 && field == lwNoField) {
-      final extents = _doc.extents;
-      final row = _map.extentOf(extents.table(e)!, extents.row(e));
-      if (row >= 0) return (start: _map.starts[row], end: _map.ends[row]);
-    }
     return (start: _map.starts[e], end: _map.ends[e]);
   }
 
@@ -359,26 +237,11 @@ class _BlockHexViewState extends State<BlockHexView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: _sideWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 2, child: _sectionList()),
-                    const Divider(height: 1),
-                    Expanded(flex: 3, child: _tree()),
-                  ],
-                ),
-              ),
+              SizedBox(width: _sideWidth, child: _sectionList()),
               const VerticalDivider(width: 1),
               _hexPane(),
               const VerticalDivider(width: 1),
-              Expanded(
-                child: switch (_place) {
-                  final RowPlace p => _rowDetail(context, p),
-                  final RunPlace p => _runList(p),
-                },
-              ),
+              Expanded(child: _rowDetail(context)),
             ],
           ),
         ),
@@ -386,28 +249,9 @@ class _BlockHexViewState extends State<BlockHexView> {
     );
   }
 
-  RowNode get _treeRoot => switch (_headPlace(_section)) {
-    RowPlace(:final table, :final row) => RowNode(table, row),
-    RunPlace(:final table, :final first) => RowNode(table, first),
-  };
-
-  RowNode? get _treeSelection => switch (_place) {
-    RowPlace(:final table, :final row) => RowNode(table, row),
-    RunPlace() => null,
-  };
-
-  Widget _tree() => SectionTree(
-    document: _doc,
-    root: _treeRoot,
-    selected: _treeSelection,
-    onSelect: (n) => go(RowPlace(n.table, n.row)),
-  );
-
   Widget _topBar(BuildContext context) {
     final undecoded = _map.tallies.fold(0, (s, t) => s + t.undecoded);
     final bytes = _map.tallies.fold(0, (s, t) => s + t.bytes);
-    final classed = _map.tallies.fold(0, (s, t) => s + t.classed);
-    final section = _section;
     return Row(
       children: [
         IconButton(
@@ -429,7 +273,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           child: Tooltip(
             message:
                 '${sizeText(bytes)} of section bodies, ${sizeText(undecoded)} undecoded, '
-                '${sizeText(classed)} classed, ${_doc.faults.length} faults',
+                '${_doc.faults.length} faults',
             child: Text(
               '${sizeText(bytes)} · ${shareText(undecoded, bytes)} undecoded'
               '${_doc.faults.length == 0 ? '' : ' · ${_doc.faults.length} faults'}',
@@ -439,114 +283,54 @@ class _BlockHexViewState extends State<BlockHexView> {
             ),
           ),
         ),
-        for (final g in [Grade.undecoded, Grade.classed, Grade.roleUnknown])
-          IconButton(
-            key: Key('next-${g.name}'),
-            tooltip: 'Next ${g.label}',
-            visualDensity: VisualDensity.compact,
-            onPressed: _map.ranges.any((r) => r.grade == g)
-                ? () => _nextRange(g)
-                : null,
-            icon: Icon(Icons.skip_next, size: 18, color: gradeColor(g)),
-          ),
+        IconButton(
+          key: const Key('next-undecoded'),
+          tooltip: 'Next undecoded',
+          visualDensity: VisualDensity.compact,
+          onPressed: _map.ranges.isEmpty ? null : _nextUndecoded,
+          icon: const Icon(Icons.skip_next, size: 18, color: _undecoded),
+        ),
         SizedBox(
           width: 220,
           child: TextField(
             key: const Key('go-to'),
             decoration: const InputDecoration(
               isDense: true,
-              hintText: 'go to: oid 12, 0x1f0, node #3, BDHb, text',
+              hintText: 'go to: oid 12, 0x1f0, BDHb',
             ),
             style: const TextStyle(fontSize: 12),
             onSubmitted: (q) => _goTo(context, q.trim()),
           ),
         ),
-        _copyMenu(context, section),
+        _copyMenu(context, _section),
       ],
     );
   }
 
-  List<_Step> _steps() {
-    final doc = _doc;
-    final place = _place;
-    if (place is RunPlace) {
-      return [
-        (
-          label:
-              '${tableName(place.table)} #${place.first} … #${place.first + place.count - 1}',
-          place: place,
-        ),
-      ];
-    }
-    final p = place as RowPlace;
-    final e = _extentOfPlace(p);
-    final steps = <_Step>[];
-    if (e < 0) {
-      steps.add((
-        label: titleOf(doc, p.table, p.row),
-        place: RowPlace(p.table, p.row),
-      ));
-    } else {
-      final extents = doc.extents;
-      for (final x in _map.chain(e)) {
-        final table = extents.table(x)!;
-        final row = extents.row(x);
-        final field = extents.fieldIndex(x);
-        if (field != lwNoField) {
-          steps.add((
-            label: lwDescribeTable(table).fields[field].name,
-            place: RowPlace(table, row, field: field),
-          ));
-          continue;
-        }
-        steps.add((
-          label: switch (table) {
-            LwTable.file => 'file \'${doc.fileKind()}\'',
-            LwTable.sections => _sectionStep(row),
-            _ => titleOf(doc, table, row),
-          },
-          place: RowPlace(table, row),
-        ));
-      }
-    }
-    if (p.field != lwNoField &&
-        (steps.isEmpty ||
-            steps.last.label !=
-                lwDescribeTable(p.table).fields[p.field].name)) {
-      steps.add((
-        label: lwDescribeTable(p.table).fields[p.field].name,
-        place: p,
-      ));
-    }
-    return steps;
-  }
-
-  String _sectionStep(int section) => 'section ${_map.sectionLabel(section)}';
-
   Widget _breadcrumb() {
-    final all = _steps();
+    final all = [
+      for (final x in _map.chain(_place.extent))
+        if (_doc.extents.fieldIndex(x) == lwNoField) x,
+    ];
     final cut = all.length > _crumbHead + _crumbTail + 1;
     final steps = cut
         ? [...all.take(_crumbHead), ...all.skip(all.length - _crumbTail)]
         : all;
-    final at = switch (_place) {
-      RowPlace(:final byte) when byte >= 0 => byte,
-      _ => -1,
-    };
+    final at = _place.byte;
     return Wrap(
       key: const Key('breadcrumb'),
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        for (final (i, s) in steps.indexed) ...[
+        for (final (i, x) in steps.indexed) ...[
           if (i > 0)
             Text(
               cut && i == _crumbHead ? '  ›  …  ›  ' : '  ›  ',
               style: TextStyle(fontSize: 12, color: _secondary),
             ),
           InkWell(
-            onTap: () => go(s.place),
+            onTap: () => go((extent: x, byte: -1)),
             child: Text(
-              s.label,
+              _map.rowLabel(x),
               style: TextStyle(
                 fontSize: 12,
                 color: i == steps.length - 1 ? null : _accent,
@@ -688,8 +472,8 @@ class _BlockHexViewState extends State<BlockHexView> {
                       width: 6,
                       height: 6,
                       margin: const EdgeInsets.only(right: 6),
-                      decoration: BoxDecoration(
-                        color: gradeColor(Grade.undecoded),
+                      decoration: const BoxDecoration(
+                        color: _undecoded,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -726,10 +510,6 @@ class _BlockHexViewState extends State<BlockHexView> {
     final body = _map.bodies[_section];
     final lines = (body.end - body.start + _bytesPerRow - 1) ~/ _bytesPerRow;
     final sel = _selection();
-    final cursor = switch (_place) {
-      RowPlace(:final byte) => byte,
-      _ => -1,
-    };
     return Container(
       width: _rowWidth + 12,
       color: const Color(0xFF1E1E1E),
@@ -741,12 +521,7 @@ class _BlockHexViewState extends State<BlockHexView> {
             child: Wrap(
               spacing: 10,
               children: [
-                for (final g in [
-                  Grade.undecoded,
-                  Grade.classed,
-                  Grade.roleUnknown,
-                ])
-                  _legend(gradeColor(g), g.label),
+                _legend(_undecoded, 'undecoded'),
                 _legend(_tablePalette.first, 'decoded'),
                 _legend(_outside, 'framing'),
               ],
@@ -762,7 +537,7 @@ class _BlockHexViewState extends State<BlockHexView> {
                 itemCount: lines,
                 itemExtent: _rowHeight,
                 itemBuilder: (context, line) =>
-                    _hexLine(body.start, body.end, line, sel, cursor),
+                    _hexLine(body.start, body.end, line, sel, _place.byte),
               ),
             ),
           ),
@@ -785,8 +560,7 @@ class _BlockHexViewState extends State<BlockHexView> {
 
   Color _byteColor(int e) {
     if (e < 0) return _outside;
-    final grade = _gradeOfExtent[e];
-    if (grade != null) return gradeColor(grade);
+    if (_undecodedExtents.contains(e)) return _undecoded;
     final table = _doc.extents.table(e);
     final base = _tablePalette[(table?.index ?? 0) % _tablePalette.length];
     return e.isEven ? base : Color.lerp(base, Colors.white, 0.35)!;
@@ -884,7 +658,7 @@ class _BlockHexViewState extends State<BlockHexView> {
 
   void _tapByte(int at) {
     final e = _map.innermost(at);
-    if (e >= 0) go(_placeOfExtent(e, at));
+    if (e >= 0) go((extent: e, byte: at));
   }
 
   Widget _linkText(String text, VoidCallback onTap, {Key? key}) => InkWell(
@@ -893,58 +667,25 @@ class _BlockHexViewState extends State<BlockHexView> {
     child: Text(text, style: TextStyle(color: _accent, fontSize: 12.5)),
   );
 
-  Widget _rowDetail(BuildContext context, RowPlace p) {
+  Widget _rowDetail(BuildContext context) {
     final doc = _doc;
-    final rows = doc.rowsOf(p.table);
-    if (p.row >= rows.length) {
-      return Center(child: Text('${tableName(p.table)} has no row ${p.row}'));
-    }
-    final info = lwDescribeTable(p.table);
-    final views = rowView(doc, p.table, p.row);
-    final e = _map.extentOf(p.table, p.row);
-    final icon = p.table == LwTable.icons ? iconAt(doc, p.row) : null;
-    final selectedField = p.field == lwNoField || p.field >= views.length
-        ? null
-        : views[p.field];
+    final e = _map.rowExtent(_place.extent);
+    if (e < 0) return const SizedBox.shrink();
+    final table = doc.extents.table(e)!;
+    final row = doc.extents.row(e);
+    final icon = table == LwTable.icons ? iconAt(doc, row) : null;
     return ListView(
       key: const Key('detail'),
       padding: const EdgeInsets.all(12),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                titleOf(doc, p.table, p.row),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            _linkText(
-              'all ${rows.length} rows',
-              () => go(RunPlace(p.table, 0, rows.length)),
-              key: const Key('all-rows'),
-            ),
-          ],
+        Text(
+          _map.rowLabel(e),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         Text(
-          [
-            '${info.name} · ${info.layerName} table',
-            if (e >= 0)
-              'bytes 0x${_map.starts[e].toRadixString(16)} … 0x${_map.ends[e].toRadixString(16)} · ${byteCount(_map.ends[e] - _map.starts[e])}'
-            else if (info.layerName == 'derived')
-              'derived: no bytes of its own',
-          ].join(' · '),
+          'bytes 0x${_map.starts[e].toRadixString(16)} … 0x${_map.ends[e].toRadixString(16)} · ${sizeText(_map.ends[e] - _map.starts[e])}',
           style: TextStyle(fontSize: 11, color: _secondary),
         ),
-        if (info.doc.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          InkWell(
-            onTap: () => setState(() => _tableDocOpen = !_tableDocOpen),
-            child: Text(
-              _tableDocOpen ? info.doc : docSummary(info.doc),
-              style: TextStyle(fontSize: 12, color: _secondary),
-            ),
-          ),
-        ],
         if (icon != null) ...[
           const SizedBox(height: 8),
           CustomPaint(
@@ -952,154 +693,53 @@ class _BlockHexViewState extends State<BlockHexView> {
             painter: LegacyIconPainter(icon),
           ),
         ],
-        ..._heapContext(p),
-        ..._sectionExtras(context, p),
-        const SizedBox(height: 10),
-        for (final v in views) _fieldTile(p, v, v == selectedField),
-        if (selectedField != null) _fieldDetail(p, selectedField),
-        const SizedBox(height: 10),
-        _referrers(p),
+        ..._sectionExtras(context, table, row),
       ],
     );
   }
 
-  List<Widget> _heapContext(RowPlace p) {
-    final doc = _doc;
-    final int record;
-    if (p.table == LwTable.records) {
-      record = p.row;
-    } else if (p.table == LwTable.objects) {
-      record = doc.objects.record(p.row);
-    } else {
-      return const [];
-    }
-    final attribute = recordCatalogRow(doc, record);
-    final why = _map.undecodedWhy(LwTable.records, record);
-    final small = TextStyle(fontSize: 12, color: _secondary);
-    return [
-      const SizedBox(height: 6),
-      Wrap(
-        key: const Key('heap-context'),
-        spacing: 12,
-        runSpacing: 2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (p.table == LwTable.records) ...[
-            if (attribute != null)
-              Text(
-                '${attribute.fields['name']}: ${catalogNote('attributes', attribute)}',
-                style: small,
-              )
-            else if (doc.records.shape(record) != LwRecordShape.object)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('id', style: small),
-                  const GradeChip(Grade.notInCatalog),
-                ],
-              ),
-            if (why != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('its bytes count as', style: small),
-                  const GradeChip(Grade.undecoded),
-                  Text(' ${why.name}', style: small),
-                ],
-              ),
-            if (_map.objectOfRecord[record] case final o?)
-              _linkText(
-                'object #$o · ${objectName(doc, o)}',
-                () => go(RowPlace(LwTable.objects, o)),
-              ),
-          ] else
-            _linkText(
-              'its record #$record',
-              () => go(RowPlace(LwTable.records, record)),
-            ),
-        ],
-      ),
-    ];
-  }
-
-  List<Widget> _sectionExtras(BuildContext context, RowPlace p) {
+  List<Widget> _sectionExtras(BuildContext context, LwTable table, int row) {
     final doc = _doc;
     final int section;
-    if (p.table == LwTable.sections) {
-      section = p.row;
-    } else if (doc.sections.bodyTable(_section) == p.table &&
-        doc.sections.body(_section) == p.row) {
+    if (table == LwTable.sections) {
+      section = row;
+    } else if (doc.sections.bodyTable(_section) == table &&
+        doc.sections.body(_section) == row) {
       section = _section;
     } else {
       return const [];
     }
-    final faults = [
-      for (var f = 0; f < doc.faults.length; f++)
-        if (doc.faults.section(f) == section) f,
-    ];
-    final reasons = lwDescribeTable(
-      LwTable.faults,
-    ).fields.firstWhere((f) => f.name == 'reason');
     return [
       if (doc.sections.bodyTable(section) == LwTable.opaques)
         const Padding(
           padding: EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              Text(
-                'The reader does not read this section:',
-                style: TextStyle(fontSize: 12),
-              ),
-              GradeChip(Grade.undecoded),
-            ],
+          child: Text(
+            'The reader does not read this section: undecoded',
+            style: TextStyle(fontSize: 12),
           ),
         ),
-      for (final f in faults)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'Fault: ${fieldView(doc, doc.faults, f, lwDescribeTable(LwTable.faults).fields.indexOf(reasons)).text}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: gradeColor(Grade.undecoded),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _linkText(
-                    'at body byte 0x${doc.faults.at(f).toRadixString(16)}',
-                    () {
-                      final at = _map.bodies[section].start + doc.faults.at(f);
-                      final e = _map.innermost(at);
-                      go(
-                        e < 0
-                            ? RowPlace(LwTable.faults, f)
-                            : RowPlace(
-                                doc.extents.table(e)!,
-                                doc.extents.row(e),
-                                field: doc.extents.fieldIndex(e),
-                                byte: at,
-                              ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              if (fieldView(
-                    doc,
-                    doc.faults,
-                    f,
-                    lwDescribeTable(LwTable.faults).fields.indexOf(reasons),
-                  ).note
-                  case final note?)
-                Text(note, style: TextStyle(fontSize: 11.5, color: _secondary)),
-            ],
+      for (var f = 0; f < doc.faults.length; f++)
+        if (doc.faults.section(f) == section)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Text(
+                  'Fault: ${doc.faults.reason(f).name}',
+                  style: const TextStyle(fontSize: 12, color: _undecoded),
+                ),
+                const SizedBox(width: 8),
+                _linkText(
+                  'at body byte 0x${doc.faults.at(f).toRadixString(16)}',
+                  () {
+                    final at = _map.bodies[section].start + doc.faults.at(f);
+                    final e = _map.innermost(at);
+                    if (e >= 0) go((extent: e, byte: at));
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
       if (doc.sections.bodyTable(section) == LwTable.file)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1124,292 +764,6 @@ class _BlockHexViewState extends State<BlockHexView> {
           child: BlockHexView(document: inner),
         ),
       ),
-    );
-  }
-
-  Widget _fieldTile(RowPlace p, FieldView v, bool selected) {
-    final f = v.field;
-    final valueStyle = const TextStyle(fontSize: 12.5, fontFamily: 'monospace');
-    final Widget value;
-    if (v.links) {
-      value = _linkText(
-        v.text,
-        () => go(
-          v.count == 1
-              ? RowPlace(v.table!, v.first)
-              : RunPlace(v.table!, v.first, v.count),
-        ),
-        key: Key('link-${f.name}'),
-      );
-    } else if (v.span case final span? when _spanTarget(span) != null) {
-      value = _linkText(
-        v.text,
-        () => go(_spanTarget(span)!),
-        key: Key('link-${f.name}'),
-      );
-    } else {
-      value = Text(v.text, style: valueStyle);
-    }
-    return InkWell(
-      key: Key('field-${f.name}'),
-      onTap: () => go(p.withField(v.index)),
-      child: Container(
-        color: selected ? _accent.withValues(alpha: 0.16) : null,
-        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 150,
-                  child: Tooltip(
-                    message: f.doc.isEmpty ? f.name : docSummary(f.doc),
-                    waitDuration: const Duration(milliseconds: 400),
-                    child: Text(
-                      f.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _secondary,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(child: value),
-                if (v.grade != Grade.decoded) GradeChip(v.grade),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  InspectPlace? _spanTarget(LwSpan span) {
-    final e = _map.extentOfSpan(span);
-    if (e < 0) return null;
-    final extents = _doc.extents;
-    return RowPlace(
-      extents.table(e)!,
-      extents.row(e),
-      field: extents.fieldIndex(e),
-      byte: _map.starts[e],
-    );
-  }
-
-  Widget _fieldDetail(RowPlace p, FieldView v) {
-    final f = v.field;
-    final e = _map.extentOf(p.table, p.row, v.index);
-    return Container(
-      key: const Key('field-detail'),
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0x33FFFFFF)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                f.name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                ),
-              ),
-              GradeChip(v.grade),
-            ],
-          ),
-          if (f.doc.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            SelectableText(f.doc, style: const TextStyle(fontSize: 12)),
-          ],
-          if (v.note case final note?) ...[
-            const SizedBox(height: 4),
-            SelectableText(
-              note,
-              style: TextStyle(fontSize: 12, color: _secondary),
-            ),
-          ],
-          const SizedBox(height: 4),
-          Text(
-            [
-              'in the row: offset ${f.offset}, ${byteCount(f.size)}, raw 0x${v.raw.toRadixString(16)}',
-              if (e >= 0)
-                'in the file: 0x${_map.starts[e].toRadixString(16)}, ${byteCount(_map.ends[e] - _map.starts[e])}'
-              else
-                'no extent of its own',
-            ].join(' · '),
-            style: TextStyle(fontSize: 11, color: _secondary),
-          ),
-          if (f.cases.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Cases, by ${f.selector}:',
-              style: const TextStyle(fontSize: 12),
-            ),
-            for (final c in f.cases)
-              Text(
-                '${identical(c, v.chosen) ? '▶' : '  '} ${c.when ?? '0x${c.value.toRadixString(16)}'}: '
-                '${c.type.name}${c.refers != null
-                    ? ' of ${tableName(c.refers!)}'
-                    : c.catalog != null
-                    ? ' of ${c.catalog}'
-                    : ''}',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontFamily: 'monospace',
-                  color: identical(c, v.chosen) ? null : _secondary,
-                ),
-              ),
-            if (f.otherwise case final o?)
-              Text(
-                '   otherwise: $o',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontFamily: 'monospace',
-                  color: _secondary,
-                ),
-              ),
-          ],
-          if (v.span case final span?) ...[
-            const SizedBox(height: 4),
-            StringPreview(
-              hexPreview(
-                _doc.bytes(span).length > 256
-                    ? _doc.bytes(span).sublist(0, 256)
-                    : _doc.bytes(span),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _referrers(RowPlace p) => FutureBuilder<ReferrerIndex>(
-    key: ValueKey('referrers-${p.table.index}-${p.row}'),
-    future: referrersOf(_doc, p.table),
-    builder: (context, snapshot) {
-      final index = snapshot.data;
-      if (index == null) {
-        return Text(
-          snapshot.hasError
-              ? 'What points here: ${snapshot.error}'
-              : 'What points here: finding…',
-          style: TextStyle(fontSize: 12, color: _secondary),
-        );
-      }
-      final refs = index.of(p.row);
-      final shown = _showAllReferrers ? refs : refs.take(_referrerCap).toList();
-      return Column(
-        key: const Key('referrers'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            refs.isEmpty
-                ? 'Nothing points here'
-                : 'What points here (${refs.length})',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          for (final r in shown)
-            Row(
-              children: [
-                Flexible(
-                  child: _linkText(
-                    titleOf(_doc, r.table, r.row),
-                    () => go(RowPlace(r.table, r.row, field: r.field)),
-                  ),
-                ),
-                Text(
-                  '  .${lwDescribeTable(r.table).fields[r.field].name}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: _secondary,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ],
-            ),
-          if (shown.length < refs.length)
-            TextButton(
-              onPressed: () => setState(() => _showAllReferrers = true),
-              child: Text('show all ${refs.length}'),
-            ),
-        ],
-      );
-    },
-  );
-
-  Widget _runList(RunPlace p) {
-    final doc = _doc;
-    final rows = [
-      for (var r = p.first; r < p.first + p.count; r++)
-        if (_filter.isEmpty ||
-            titleOf(doc, p.table, r).toLowerCase().contains(_filter))
-          r,
-    ];
-    final info = lwDescribeTable(p.table);
-    return Column(
-      key: const Key('run'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${info.tableName}: rows #${p.first} … #${p.first + p.count - 1}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              if (info.doc.isNotEmpty)
-                Text(
-                  docSummary(info.doc),
-                  style: TextStyle(fontSize: 12, color: _secondary),
-                ),
-              TextField(
-                key: const Key('run-filter'),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'filter rows by their title',
-                ),
-                style: const TextStyle(fontSize: 12.5),
-                onSubmitted: (t) => setState(() => _filter = t.toLowerCase()),
-              ),
-              Text(
-                _filter.isEmpty
-                    ? '${rows.length} rows'
-                    : '${rows.length} rows match "$_filter"',
-                style: TextStyle(fontSize: 11, color: _secondary),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: rows.length,
-            itemExtent: _listRowHeight,
-            itemBuilder: (context, i) => InkWell(
-              onTap: () => go(RowPlace(p.table, rows[i])),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  titleOf(doc, p.table, rows[i]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

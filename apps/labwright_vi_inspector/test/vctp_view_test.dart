@@ -32,9 +32,7 @@ int _highlightedCells(WidgetTester tester) => tester
     .length;
 
 void main() {
-  testWidgets('selecting a type highlights its byte span and names the field', (
-    tester,
-  ) async {
+  testWidgets('selecting a type highlights its byte span', (tester) async {
     await _pump(tester, VctpCorrelationView(document: _doc(_body)));
     expect(_highlightedCells(tester), 0);
 
@@ -44,7 +42,6 @@ void main() {
     expect(_highlightedCells(tester), greaterThanOrEqualTo(12));
     expect(find.textContaining('Descriptor #1'), findsOneWidget);
     expect(find.textContaining('boolean'), findsWidgets);
-    expect(find.textContaining('label: "abc"'), findsOneWidget);
   });
 
   testWidgets('a body that does not frame shows an honest empty state', (

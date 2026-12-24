@@ -43,11 +43,6 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
-Finder _treeLine(LwTable table, int row) => find.descendant(
-  of: find.byKey(const Key('tree')),
-  matching: find.byKey(ValueKey('tree-${table.index << 32 | row}')),
-);
-
 Future<void> _goTo(WidgetTester tester, String q) async {
   await tester.enterText(find.byKey(const Key('go-to')), q);
   await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -132,23 +127,15 @@ void main() {
       theme: ThemeData.dark(useMaterial3: true),
     );
     await _goTo(tester, '0x3a0');
-    await pumpUntilFound(tester, find.byKey(const Key('tree')));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 500)),
-    );
-    await _shot(tester, 'a_diagram_heap_record');
-    await _goTo(tester, 'type #12');
-    await _shot(tester, 'b_type_row');
-    await _goTo(tester, 'link #0');
-    await _shot(tester, 'c_link_row');
+    await _shot(tester, 'a_diagram_heap_byte');
     await tester.tap(find.byKey(const Key('next-undecoded')));
     await tester.pump();
-    await _shot(tester, 'd_undecoded_range');
+    await _shot(tester, 'b_undecoded_range');
   }, tags: 'corpus');
 
   for (final path in _largest) {
     testWidgets(
-      'the inspector opens, follows a run to a record and finds what points at it in $path',
+      'the inspector opens, places a tapped byte and steps to the next undecoded range in $path',
       (tester) async {
         final doc = LwDocument.parse(
           File('${corpusVi.path}/$path').readAsBytesSync(),
@@ -160,95 +147,19 @@ void main() {
           view: const Size(1800, 1200),
         );
         final open = watch.elapsedMilliseconds;
-        watch.reset();
-        await tester.tap(find.byKey(const Key('link-records')));
+        await tester.tap(find.byKey(const Key('hex-line-0')));
         await tester.pump();
-        await tester.tap(
-          find
-              .descendant(
-                of: find.byKey(const Key('run')),
-                matching: find.textContaining('record #'),
-              )
-              .at(3),
-        );
-        await tester.pump();
-        final click = watch.elapsedMilliseconds;
-        expect(find.byKey(const Key('heap-context')), findsOneWidget);
+        expect(find.textContaining('@ 0x'), findsOneWidget);
         watch.reset();
-        await pumpUntilFound(tester, find.byKey(const Key('referrers')));
-        printOnFailure(
-          'open $open ms, click $click ms, what points here ${watch.elapsedMilliseconds} ms',
-        );
-        stdout.writeln(
-          '$path: open $open ms, click $click ms, what points here ${watch.elapsedMilliseconds} ms',
-        );
         await tester.tap(
           find.byKey(const Key('next-undecoded')).hitTestable().first,
           warnIfMissed: false,
         );
         await tester.pump();
-        expect(find.byKey(const Key('breadcrumb')), findsOneWidget);
-      },
-      tags: 'corpus',
-    );
-    testWidgets(
-      'the tree reveals the deepest record of the largest heap and expands its run in $path',
-      (tester) async {
-        final doc = LwDocument.parse(
-          File('${corpusVi.path}/$path').readAsBytesSync(),
-        );
-        final section =
-            [
-              for (var s = 0; s < doc.sections.length; s++)
-                if (doc.sections.bodyTable(s) == LwTable.heaps) s,
-            ].reduce(
-              (a, b) =>
-                  doc.heaps.recordsCount(doc.sections.body(a)) >=
-                      doc.heaps.recordsCount(doc.sections.body(b))
-                  ? a
-                  : b,
-            );
-        final heap = doc.sections.body(section);
-        final first = doc.heaps.recordsFirst(heap);
-        final count = doc.heaps.recordsCount(heap);
-        var deepest = first, depth = 0;
-        final open = <int>[];
-        for (var r = first; r < first + count; r++) {
-          while (open.isNotEmpty && doc.records.end(open.last) <= r) {
-            open.removeLast();
-          }
-          if (open.length > depth) (deepest, depth) = (r, open.length);
-          if (doc.records.end(r) > r + 1) open.add(r);
-        }
-        await pumpBody(
-          tester,
-          BlockHexView(document: doc, section: section),
-          view: const Size(1800, 1200),
-        );
-        final watch = Stopwatch()..start();
-        await _goTo(tester, 'record #$deepest');
-        await pumpUntilFound(tester, _treeLine(LwTable.records, deepest));
-        final reveal = watch.elapsedMilliseconds;
-        watch.reset();
-        final run = find.descendant(
-          of: find.byKey(const Key('tree')),
-          matching: find.textContaining('records: record #'),
-        );
-        await tester.drag(find.byKey(const Key('tree')), const Offset(0, 1e7));
-        await tester.pump();
-        watch.reset();
-        await tester.tap(run);
-        await tester.pump();
-        await tester.tap(run);
-        await tester.pump();
-        final toggle = watch.elapsedMilliseconds;
         stdout.writeln(
-          '$path: $count records, depth $depth, reveal $reveal ms, collapse and expand $toggle ms',
+          '$path: open $open ms, next undecoded ${watch.elapsedMilliseconds} ms',
         );
-        await _goTo(tester, 'record #$first');
-        await tester.pump();
-        await _goTo(tester, 'record #$deepest');
-        await pumpUntilFound(tester, _treeLine(LwTable.records, deepest));
+        expect(find.byKey(const Key('breadcrumb')), findsOneWidget);
       },
       tags: 'corpus',
     );
