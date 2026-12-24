@@ -111,7 +111,6 @@ final class LwFieldInfo {
     this.offset,
     this.size,
     this.type,
-    this.keyPart,
     this.refersId,
     this.values,
     this.flags,
@@ -126,10 +125,6 @@ final class LwFieldInfo {
   final int offset;
   final int size;
   final LwFieldType type;
-
-  /// 0, or the part of the key `find` matches that this field is, from 1.
-  final int keyPart;
-  bool get isKey => keyPart != 0;
 
   /// The number of the table the field refers to, or null.
   final int? refersId;
@@ -152,14 +147,6 @@ final class LwFieldInfo {
   final String? catalog;
 }
 
-/// One part of a table's key: the value of [field], [bits] wide, at bit [shift] of the key.
-final class LwKeyPart {
-  const LwKeyPart(this.field, this.shift, this.bits);
-  final String field;
-  final int shift;
-  final int bits;
-}
-
 /// One table and the fields of its row.
 final class LwTableInfo {
   const LwTableInfo(
@@ -171,7 +158,6 @@ final class LwTableInfo {
     this.layerName,
     this.placedFields,
     this.fields, [
-    this.keyPacking = const [],
     this.typesIn = 'none',
   ]);
   final int id;
@@ -188,9 +174,6 @@ final class LwTableInfo {
   /// Whether the extent table places single fields of this table's rows, not only whole rows.
   final bool placedFields;
   final List<LwFieldInfo> fields;
-
-  /// How the parts of the key `find` matches pack into one integer; empty for a table without a key.
-  final List<LwKeyPart> keyPacking;
 
   /// Which pool the type indices and top-level positions of the rows count in: none; owner, the pool
   /// whose types hold the row; pool_field, the pool the row's field `pool` names; or document, the
@@ -342,7 +325,6 @@ final class LwDescriptionModel {
               (f['offset'] as int) + i * size,
               size,
               shape.type,
-              0,
               shape.refers,
               shape.values,
               LwFieldFlags(flags | shape.flags),
@@ -403,7 +385,6 @@ final class LwDescriptionModel {
           f['offset'] as int,
           f['size'] as int,
           shape.type,
-          f['key_part'] as int,
           shape.refers,
           shape.values,
           LwFieldFlags(flags | shape.flags),
@@ -424,10 +405,6 @@ final class LwDescriptionModel {
       t['layer'] as String,
       t['placed_fields'] == true,
       fields,
-      [
-        for (final k in ((t['key_packing'] as List?) ?? const []).cast<Map<String, dynamic>>())
-          LwKeyPart(k['field'] as String, k['shift'] as int, k['bits'] as int),
-      ],
       t['types_in'] as String? ?? 'none',
     );
   }

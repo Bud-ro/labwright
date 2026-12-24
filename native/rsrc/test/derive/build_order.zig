@@ -26,7 +26,7 @@ test "parse builds objects, references and extents" {
     try testing.expectEqual(2, objects[0].end);
     try testing.expect(objects[1].parent.is(0));
     try testing.expectEqual(1, objects[1].depth);
-    try testing.expectEqual(1, internal.c.lw_find(d, .object, 0xb));
+    try testing.expectEqual(0xb, objects[1].oid);
     const refs = d.derived.references;
     try testing.expectEqual(3, refs.len);
     try testing.expect(refs[0].owner.is(0));

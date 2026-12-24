@@ -57,12 +57,9 @@
 //!     with each element of an array counted as one, which lw_refusal.field_index and
 //!     lw_extent.field_index hold; an array gives "indices", one per element.
 //!   - A table: "id" its lw_table value, "c_enum" its LW_T_ name, "layer" (stored or derived), "row"
-//!     the name of its row struct, "row_c_name", "row_size", "key" the fields of
-//!     its key in part order (lw_find takes
-//!     part 1 in the lowest bits, each later part directly above the one before, each as wide as its
-//!     field; a span part is its offset above its length), "sorted" the fields its rows ascend by,
+//!     the name of its row struct, "row_c_name", "row_size", "sorted" the fields its rows ascend by,
 //!     "placed_fields" whether LW_T_EXTENT places single fields, and "fields". A field of a table
-//!     also gives "key_part" (from 1, or 0), "sorted", "role_unknown" and, when its meaning depends
+//!     also gives "sorted", "role_unknown" and, when its meaning depends
 //!     on another field, "selector": {"field", "cases", "otherwise"}, each case {"value", "mask",
 //!     "when" (the selector's value name, or null), "is"}, where "is" is {"kind": "int" | "fourcc" |
 //!     "span" | "text"}, {"kind": "row" | "rows", "table"} or {"kind": "code", "catalog"}, with

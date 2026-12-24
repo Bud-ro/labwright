@@ -20,7 +20,6 @@ pub const Entry = struct {
     /// DRAFT: The field of `lw.Stored` or `lw.Derived` that holds the table's rows.
     field: [:0]const u8,
     stored: bool,
-    key: []const [:0]const u8,
     sorted: []const [:0]const u8,
     role_unknown: []const [:0]const u8,
     placed_fields: bool,
@@ -41,7 +40,7 @@ fn entries(Tables: type, stored: bool) []const Entry {
     for (s.field_names, s.field_types, &out) |name, F, *o| {
         const R = @typeInfo(F).pointer.child;
         const m = R.meta;
-        o.* = .{ .row = R, .table = m.table, .field = name, .stored = stored, .key = fieldNames(m.key), .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
+        o.* = .{ .row = R, .table = m.table, .field = name, .stored = stored, .sorted = fieldNames(m.sorted), .role_unknown = fieldNames(m.role_unknown), .placed_fields = m.placed_fields, .select = m.select, .types_in = m.types_in };
     }
     const final = out;
     return &final;

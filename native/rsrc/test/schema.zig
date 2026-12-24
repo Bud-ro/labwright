@@ -20,7 +20,7 @@ test "every row type has the size and fields its description states" {
     try testing.expectEqual(0, internal.c.lw_row_size(@fromBackingInt(internal.c.lw_table_count())));
 }
 
-test "the description gives each field's selector, cases, key part and flags" {
+test "the description gives each field's selector, cases and flags" {
     const field = struct {
         fn of(t: lw.Table, name: []const u8) lw.schema.Description.Field {
             const info = lw.schema.describe(t);
@@ -44,10 +44,7 @@ test "the description gives each field's selector, cases, key part and flags" {
     const code = field(.object, "class_code");
     try testing.expect(code.type == .code and code.catalog == .classes);
     try testing.expectEqualStrings("heap", code.selector.?);
-    try testing.expectEqual(1, field(.section, "id").is_key);
-    try testing.expectEqual(2, field(.section, "tag").is_key);
     try testing.expectEqual(lw.catalog.List.tags, field(.section, "tag").catalog.?);
     try testing.expectEqual(Table.utf8_text, field(.section, "name").refers);
     try testing.expectEqual(null, field(.utf8_text, "utf8").refers);
-    try testing.expectEqual(lw.schema.none, internal.c.lw_find(null, .section, 0));
 }

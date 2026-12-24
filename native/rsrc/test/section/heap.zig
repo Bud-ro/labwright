@@ -56,8 +56,6 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.stored.sections[1];
     try testing.expectEqualStrings("a name", d.bytes(s.name));
-    try testing.expectEqual(1, internal.c.lw_find(d, .section, @as(u64, @backingInt(lw.fields.Fourcc.of("XTXT"))) << 32 | 3));
-    try testing.expectEqual(lw.schema.none, internal.c.lw_find(d, .section, 0));
 }
 
 const c_stream = [_]u8{

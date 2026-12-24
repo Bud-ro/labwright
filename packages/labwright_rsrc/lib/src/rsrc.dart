@@ -1,7 +1,7 @@
 /// The Dart binding of the native RSRC reader, whose C header documents every table and field.
 ///
-/// Absent values follow one convention. A row is an int, numbered from 0, and a field or an [LwRows] `find`
-/// that names no row gives [lwNone], as the native reader does. A getter of a Dart type, an [LwTable] or an
+/// Absent values follow one convention. A row is an int, numbered from 0, and a field that names no row
+/// gives [lwNone], as the native reader does. A getter of a Dart type, an [LwTable] or an
 /// open enumeration, gives null when the native field holds a value the type does not name.
 library;
 
@@ -151,8 +151,6 @@ abstract base class LwRows {
     final span = table == LwTable.texts ? doc.texts.text : doc.derivedTexts.text;
     return [for (var k = first; k < first + count; k++) doc.text(span(k))];
   }
-
-  int _find(int key) => lwFind(document?._live ?? nullptr, tableId.index, key);
 
   ({int first, int count}) _rowsBy(int Function(int) at, int value) {
     int bound(bool Function(int) below) {

@@ -157,11 +157,6 @@ fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?decl
                 for (&ix, 0..) |*x, k| x.* = index + k;
                 try c.field("indices", ix);
             }
-            var part: usize = 0;
-            for (m.key, 1..) |k, p| if (std.mem.eql(u8, k, f)) {
-                part = p;
-            };
-            try c.field("key_part", part);
             try c.field("sorted", contains(m.sorted, f));
             try c.field("role_unknown", contains(m.role_unknown, f));
             inline for (m.select) |sel| {
@@ -331,26 +326,9 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("row", comptime gen.jsonName(row_name));
     try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));
-    try c.field("key", m.key);
     try c.field("sorted", m.sorted);
     try c.field("placed_fields", m.placed_fields);
     try c.field("types_in", @tagName(m.types_in));
-    try j.objectField("key_packing");
-    try j.beginArray();
-    comptime var shift: u16 = 0;
-    inline for (m.key) |k| {
-        const F = @FieldType(m.row, k);
-        const span = comptime gen.formOf(F) == .span;
-        const bits: u16 = if (span) 64 else @bitSizeOf(F);
-        try j.beginObject();
-        try c.field("field", k);
-        try c.field("shift", shift);
-        try c.field("bits", bits);
-        try c.field("as", if (span) "span: offset in the high 32 bits, length in the low" else "integer");
-        try j.endObject();
-        shift += bits;
-    }
-    try j.endArray();
     try writeFields(c, row_name, m.row, m);
     try j.endObject();
 }

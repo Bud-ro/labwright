@@ -108,11 +108,6 @@ void main() {
     expect(doc.textBlocks.rowBytes.lengthInBytes, doc.textBlocks.length * LwTextBlockRows.rowSize);
   });
 
-  test('find returns the row whose key matches', () {
-    expect(doc.sections.find(tag: lwFourccOf('XTXT'), id: 3), 2);
-    expect(doc.sections.find(tag: 0, id: 0), lwNone);
-  });
-
   test('the inflated emission is the file, and the stored one parses to it', () {
     expect(doc.emit(LwEmitForm.inflated), bytes);
     final again = LwDocument.parse(doc.emit());

@@ -167,11 +167,11 @@ extern "C" {
  * default values), LW_T_TYPE_VIEW, LW_T_LINK_NAME, LW_T_LINK_PATH, LW_T_LABEL, and LW_T_DRAW (what to
  * paint, in order). Each of their rows names its object, a row of LW_T_OBJECT. Text. A text span of a
  * document's rows holds the bytes the file holds, in the code page lw_summary.text_encoding names. To
- * read it as UTF-8, call lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row
- * found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 is UTF-8.
- * Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the file.
- * LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form.
- * lw_coverage.stored_at places a section in the bytes given to lw_parse or lw_parse_png. Not
+ * read it as UTF-8, find the row of LW_T_UTF8_TEXT whose source is the span; the rows ascend by source.
+ * The row found holds the text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 is
+ * UTF-8. Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in
+ * the file. LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED
+ * form. lw_coverage.stored_at places a section in the bytes given to lw_parse or lw_parse_png. Not
  * understood. From the largest to the smallest grain: a section with its head row in LW_T_OPAQUE
  * (LW_T_FAULT says why when a reading failed); an undecoded span; a classed span; a field whose role is
  * not known. LW_T_COVERAGE counts the undecoded bytes of each section, and LW_T_UNDECODED_RANGE places
@@ -194,7 +194,7 @@ extern "C" {
 /* a field index that has no value */
 #define LW_NO_FIELD UINT16_MAX
 
-/* A parsed file, read through lw_rows, lw_pool and lw_find. */
+/* A parsed file, read through lw_rows, lw_pool and lw_inner. */
 typedef struct lw_doc lw_doc;
 
 /* An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort. */
@@ -287,12 +287,11 @@ typedef uint16_t lw_class_code_key;
  * time.
  *
  * Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when
- * memory runs out. lw_rows, lw_pool, lw_find and lw_inner allocate nothing.
+ * memory runs out. lw_rows, lw_pool and lw_inner allocate nothing.
  *
  * Cost. lw_parse and lw_parse_png read every stored table and build every derived table, of the
  * document and of each document inside it, before they return; lw_edit_commit does the same for the new
- * document. lw_rows, lw_pool and lw_inner only look up what is built. lw_find scans the table row by
- * row. */
+ * document. lw_rows, lw_pool and lw_inner only look up what is built. */
 
 /* ---- Writing -------------------------------------------------------------------------- */
 
@@ -371,7 +370,7 @@ typedef struct lw_refusal {
 /* ---- Tables --------------------------------------------------------------------------- */
 
 /* Every table, by number. The rows of every table are structs without padding, laid out the same on
- * every platform, whatever the table's layer. */
+ * every platform, stored and derived alike. */
 typedef enum lw_table : uint16_t {
   /* STORED: the container */
   LW_T_FILE,                /* lw_file */
@@ -618,8 +617,8 @@ typedef enum lw_object_flags : uint32_t {
   LW_OBJECT_FLAG_READ_LINES = 0x4000000
 } lw_object_flags;
 
-/* One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. The key is the
- * oid, which is unique across both heaps of a file.
+/* One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. Its oid is unique
+ * across both heaps of a file.
  *
  * Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it up
  * to `end`, and its children are found by starting at the row after it and stepping to each child's
@@ -1340,8 +1339,7 @@ typedef struct lw_reference {
 
 /* One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text
  * that is not valid in that code page is read as Windows-1252. One row per distinct span, ascending by
- * `source.at`, then `source.len`. The key is `source`. A text with no row is ASCII, and is its own
- * UTF-8. */
+ * `source.at`, then `source.len`. A text with no row is ASCII, and is its own UTF-8. */
 typedef struct lw_utf8_text {
   lw_span source;   /* the text as the file holds it */
   lw_span utf8;     /* text: the same text in UTF-8 */
@@ -1518,8 +1516,8 @@ typedef struct lw_file {
                            lw_inner */
 } lw_file;
 
-/* One section. The rows are in the order the file lists the sections, block by block. The key is the
- * tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id. */
+/* One section. The rows are in the order the file lists the sections, block by block. No two sections
+ * of a document share both a tag and an id. */
 typedef struct lw_section {
   lw_fourcc tag;         /* the section tag, which its block shares */
   int32_t id;            /* the section's id within its block */
@@ -2975,14 +2973,6 @@ LW_API const void *lw_rows(const lw_doc *doc, lw_table table, uint32_t *count);
 /* The byte pool that the spans of the document's rows point into, and its length in *len (`len` may be
  * null). An empty pool, and a null document, give a null pointer and a length of 0. */
 LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
-
-/* The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
- * description lists as the table's key: part 1 in the lowest bits and each later part directly above
- * the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables with
- * a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid) and
- * LW_T_UTF8_TEXT (the source span). A null document, a value that is not a table and a table without a
- * key also give LW_NONE. */
-LW_API uint32_t lw_find(const lw_doc *doc, lw_table table, uint64_t key);
 
 /* The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI
  * instance or a library member. `section` is a row of LW_T_SECTION. Returns LW_STATUS_BAD_ARGUMENT for

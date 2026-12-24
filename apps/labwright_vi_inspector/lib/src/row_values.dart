@@ -468,7 +468,7 @@ String? rowHint(LwDocument doc, LwTable table, int row) {
           when f.catalog != null || f.type == LwFieldType.fourcc:
         final v = fieldView(doc, rows, row, i);
         if (v.grade != Grade.notInCatalog) return v.text.split(' · ').first;
-      case _ when f.values != null && enumHint == null && !f.isKey:
+      case _ when f.values != null && enumHint == null:
         final v = fieldView(doc, rows, row, i);
         enumHint = '${f.name} ${v.text}';
       case _:

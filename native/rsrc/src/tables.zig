@@ -1,7 +1,7 @@
 const lw = @import("labwright_rsrc.zig");
 
 /// DRAFT: Every table, by number. The rows of every table are structs without padding, laid out the same on
-/// every platform, whatever the table's layer.
+/// every platform, stored and derived alike.
 pub const Table = enum(u16) {
     file,
     section,

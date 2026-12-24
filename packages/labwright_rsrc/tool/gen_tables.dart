@@ -23,7 +23,6 @@ const _tableMembers = {
   'document',
   'tableId',
   'rowSize',
-  'find',
 };
 const _textTables = {'text', 'derived_text'};
 const _oneRow = {'file', 'summary'};
@@ -35,7 +34,6 @@ final class _Field {
     this.offset,
     this.size,
     this.type,
-    this.keyPart,
     this.refers,
     this.values,
     this.flags,
@@ -46,12 +44,10 @@ final class _Field {
   final int offset;
   final int size;
   final String type;
-  final int keyPart;
   final int refers;
   final String? values;
   final int flags;
   final String? catalog;
-  bool get isKey => keyPart != 0;
   String get dart => _camel(name);
   String get upper => _pascal(name);
 }
@@ -143,7 +139,6 @@ const _cFunctions = {
   'lw_emit': '[LwDocument.emit]',
   'lw_pool': '[LwDocument.pool]',
   'lw_rows': 'the table getters of [LwDocument]',
-  'lw_find': '`find`',
   'lw_table_count': '[LwTable.values]',
   'lw_row_size': '[LwTable.rowSize]',
   'lw_free': '[LwDocument.dispose]',
@@ -292,7 +287,6 @@ String _docOf(Map<String, dynamic> doc) => LwDescriptionModel.docText(doc);
             f.offset,
             f.size,
             _typeName(f.type),
-            f.keyPart,
             f.refersId ?? _noTable,
             f.values,
             f.flags.bits,
@@ -399,22 +393,6 @@ const _lwPrefix = 'lw_';
 var _sorted = 0;
 var _roleUnknown = 0;
 const _padding = 'reserved';
-String _find(_Table t, Map<String, _Enum> byType) {
-  final parts = t.fields.where((f) => f.isKey).toList()..sort((a, b) => a.keyPart - b.keyPart);
-  if (parts.isEmpty) return '';
-  final params = <String>[], packed = <String>[];
-  var shift = 0;
-  for (final f in parts) {
-    final span = f.type == 'span' || f.type == 'text', e = f.values == null ? null : byType[f.values]!.dart;
-    params.add('${span ? 'LwSpan' : e ?? 'int'} ${f.dart}');
-    final read = span ? '.bits' : (e == null ? ' & ${_bitsMask(f)}' : '.value');
-    packed.add('(${f.dart}$read) << $shift');
-    shift += f.size * _bitsPerByte;
-  }
-  final list = parts.length == 1 ? params.single : '{${params.map((p) => 'required $p').join(', ')}}';
-  return '  /// The row of this key, or [lwNone].\n  int find($list) => _find(${packed.join(' | ')});\n';
-}
-
 String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
 
 void _writeSentinels(StringBuffer out, _Enum e) {
@@ -807,7 +785,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
     ..writeln('  @override')
     ..writeln('  LwTable get tableId => LwTable.${t.member};')
     ..write(shown)
-    ..write(_find(t, byType))
     ..writeln('}')
     ..writeln();
   if (!t.stored) return layout.lists;

@@ -14,6 +14,18 @@ fn sectionIdsAscend(ctx: *Ctx) void {
     }
 }
 
+fn sectionsUnique(ctx: *Ctx) void {
+    const s = ctx.rows(lw.Section);
+    if (s.len < 2) return;
+    const keys = ctx.worker.gpa.alloc(u64, s.len) catch law.oom();
+    defer ctx.worker.gpa.free(keys);
+    for (keys, s) |*k, x| k.* = @as(u64, @backingInt(x.tag)) << 32 | @as(u32, @bitCast(x.id));
+    std.mem.sort(u64, keys, {}, std.sort.asc(u64));
+    for (1..keys.len) |i| {
+        if (keys[i] == keys[i - 1]) ctx.fail(.section, lw.schema.none, "two sections share tag 0x{x:0>8} and id {d}", .{ keys[i] >> 32, @as(i32, @bitCast(@as(u32, @truncate(keys[i])))) });
+    }
+}
+
 fn heapSectionsAreHeaps(ctx: *Ctx) void {
     for (ctx.rows(lw.Section), 0..) |s, i| {
         if ((s.tag == tag_bdhb or s.tag == tag_fphb) and s.body_table != .heap) ctx.fail(.section, i, "a heap section held in table {t}", .{s.body_table});
@@ -329,6 +341,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "coverage_of_files_emitted", .statement = "the bytes of the coverage of a section that holds a file are the length of that file's inflated emission", .needs = &.{ .coverage, .section }, .check = coverageOfFilesEmitted },
     .{ .name = "number_values_end_their_rows", .statement = "the value of a number record holding bytes is the last `extent` bytes of its row's extent, big-endian", .needs = &.{ .extent, .record }, .check = numberValuesEndTheirRows },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
+    .{ .name = "sections_unique", .statement = "no two sections of a document share both a tag and an id", .needs = &.{.section}, .check = sectionsUnique },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "stored_bytes_reproduce", .statement = "for every section of a document lw_parse or lw_parse_png gave, the input bytes at its stored_at, after a length word that says stored_len, are its body, or, compressed, its inflated length and a zlib stream of it, or, holding a file, that file", .needs = &.{ .section, .coverage, .extent }, .check = storedBytesReproduce },
     .{ .name = "sections_as_cataloged", .statement = "a section is held in the table its tag's row of the catalog's tags names, or as opaque; the sections of each tag held otherwise equal the pinned table", .needs = &.{.section}, .check = sectionsAsCataloged, .key = .fourcc, .pins = &.{

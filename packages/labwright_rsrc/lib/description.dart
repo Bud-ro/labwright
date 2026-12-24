@@ -20,8 +20,7 @@ export 'src/description_model.dart'
         LwFieldType,
         LwTableInfo,
         LwValueInfo,
-        LwDescriptionModel,
-        LwKeyPart;
+        LwDescriptionModel;
 
 /// The description of the library this package binds, parsed on first use from the copy of its description
 /// file that the package's sources embed.

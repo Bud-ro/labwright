@@ -1,5 +1,5 @@
 //! DRAFT: How a table is declared, and what the declarations say of it. A table's row struct carries a
-//! `meta` declaration (`Meta`) that names its table, its key fields, its sorted fields,
+//! `meta` declaration (`Meta`) that names its table, its sorted fields,
 //! its fields whose role is not known and the fields whose meaning depends on another (`select`).
 //! Every name such a declaration holds is a field enumeration of the row, so a misspelled or removed
 //! field fails to compile. At compile time a row struct's `meta` says it; at run time `describe(t)` gives
@@ -43,8 +43,6 @@ pub fn Meta(R: type) type {
     return struct {
         /// DRAFT: The table whose rows these are.
         table: Table,
-        /// DRAFT: The fields that make the key `lw_find` matches, part 1 first.
-        key: []const F = &.{},
         /// DRAFT: The fields the rows are in non-decreasing order of.
         sorted: []const F = &.{},
         /// DRAFT: The fields whose role is not known.
@@ -174,7 +172,6 @@ pub const Description = struct {
         offset: u16,
         size: u16,
         type: Type,
-        is_key: u8,
         refers: ?Table,
         catalog: ?lw.catalog.List,
         nullable: bool,
@@ -251,10 +248,6 @@ fn fieldCount(R: type) usize {
     };
     return n;
 }
-fn keyPart(m: Entry, name: []const u8) u8 {
-    for (m.key, 1..) |k, i| if (std.mem.eql(u8, k, name)) return i;
-    return 0;
-}
 
 fn caseOf(c: Selection.Case, comptime base: Description.Field.Type) Description.Field.Case {
     const shape: Shape = switch (c.is) {
@@ -284,13 +277,13 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
             const a = formOf(F).array;
             for (a.names) |e| {
                 const s = shapeOf(R, e, a.element);
-                out[k] = .{ .name = name ++ "_" ++ e, .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(a.element), .type = s.type, .is_key = 0, .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
+                out[k] = .{ .name = name ++ "_" ++ e, .offset = @offsetOf(R, name) + @offsetOf(F, e), .size = @sizeOf(a.element), .type = s.type, .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
                 k += 1;
             }
             continue;
         }
         const s = shapeOf(R, name, F);
-        out[k] = .{ .name = name, .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .is_key = keyPart(m, name), .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
+        out[k] = .{ .name = name, .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
         for (m.select) |sel| if (std.mem.eql(u8, sel.field, name)) {
             var cases: [sel.cases.len]Description.Field.Case = undefined;
             for (sel.cases, &cases) |c, *o| o.* = caseOf(c, s.type);

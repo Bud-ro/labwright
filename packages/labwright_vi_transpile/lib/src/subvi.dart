@@ -144,10 +144,9 @@ class LvViUnit {
     return type == lwNone || doc.types.code(type) == LwTypeCode.voidType.value ? null : LvType.at(doc, type);
   }
 
-  int? rowOf(int oid) => switch (doc.objects.find(oid)) {
-    lwNone => null,
-    final row => row,
-  };
+  late final Map<int, int> _objectRows = {for (var row = 0; row < doc.objects.length; row++) doc.objects.oid(row): row};
+
+  int? rowOf(int oid) => _objectRows[oid];
 }
 
 /// The number of slots on [doc]'s connector pane: the parameters of its connector when that is a function.

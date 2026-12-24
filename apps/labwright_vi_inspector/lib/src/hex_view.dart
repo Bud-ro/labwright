@@ -262,8 +262,11 @@ class _BlockHexViewState extends State<BlockHexView> {
   InspectPlace? _find(String q) {
     final doc = _doc;
     if (_oid.firstMatch(q) case final m?) {
-      final o = doc.objects.find(int.parse(m[1]!));
-      return o == lwNone ? null : RowPlace(LwTable.objects, o);
+      final oid = int.parse(m[1]!);
+      for (var o = 0; o < doc.objects.length; o++) {
+        if (doc.objects.oid(o) == oid) return RowPlace(LwTable.objects, o);
+      }
+      return null;
     }
     if (_offset.hasMatch(q)) {
       final body = _map.bodies[_section];
@@ -1241,7 +1244,6 @@ class _BlockHexViewState extends State<BlockHexView> {
                 'in the file: 0x${_map.starts[e].toRadixString(16)}, ${byteCount(_map.ends[e] - _map.starts[e])}'
               else
                 'no extent of its own',
-              if (f.isKey) 'key part ${f.keyPart}',
             ].join(' · '),
             style: TextStyle(fontSize: 11, color: _secondary),
           ),

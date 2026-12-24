@@ -2343,8 +2343,8 @@ mixin _LwDocumentTables {
 
   /// One section.
   ///
-  /// The rows are in the order the file lists the sections, block by block. The key is the tag and the id
-  /// together: ((uint64_t)tag << 32) | (uint32_t)id.
+  /// The rows are in the order the file lists the sections, block by block. No two sections of a document
+  /// share both a tag and an id.
   LwSectionRows get sections => _table(LwTable.sections, LwSectionRows.rowSize, LwSectionRows._);
 
   /// The body of a section the reader does not read.
@@ -2744,7 +2744,7 @@ mixin _LwDocumentTables {
 
   /// One object of a diagram or a panel: a node, a wire, a terminal, a control, a label.
   ///
-  /// The key is the oid, which is unique across both heaps of a file.
+  /// Its oid is unique across both heaps of a file.
   ///
   /// Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it
   /// up to `end`, and its children are found by starting at the row after it and stepping to each child's
@@ -2908,8 +2908,8 @@ mixin _LwDocumentTables {
   /// One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text
   /// that is not valid in that code page is read as Windows-1252.
   ///
-  /// One row per distinct span, ascending by `source.at`, then `source.len`. The key is `source`. A text
-  /// with no row is ASCII, and is its own UTF-8.
+  /// One row per distinct span, ascending by `source.at`, then `source.len`. A text with no row is ASCII,
+  /// and is its own UTF-8.
   LwUtf8TextRows get utf8Texts => _table(LwTable.utf8Texts, LwUtf8TextRows.rowSize, LwUtf8TextRows._);
 
   /// How much of one section the reader decodes.
@@ -6819,8 +6819,8 @@ final class LwFileBuilder extends LwFileRows {
 
 /// One section.
 ///
-/// The rows are in the order the file lists the sections, block by block. The key is the tag and the id
-/// together: ((uint64_t)tag << 32) | (uint32_t)id.
+/// The rows are in the order the file lists the sections, block by block. No two sections of a document
+/// share both a tag and an id.
 final class LwSectionRows extends LwRows {
   LwSectionRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -6867,9 +6867,6 @@ final class LwSectionRows extends LwRows {
   /// For [LwTable.file], the section's place among the sections of this document that hold a file, in
   /// section order; [LwDocument.inner] gives that file.
   int body(int i) => _u32[i * 8 + 7];
-
-  /// The row of this key, or [lwNone].
-  int find({required int id, required int tag}) => _find((id & 0xffffffff) << 0 | (tag & 0xffffffff) << 32);
 }
 
 /// Rows of [LwSectionRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -11122,7 +11119,7 @@ final class LwFaultRows extends LwRows {
 
 /// One object of a diagram or a panel: a node, a wire, a terminal, a control, a label.
 ///
-/// The key is the oid, which is unique across both heaps of a file.
+/// Its oid is unique across both heaps of a file.
 ///
 /// Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it
 /// up to `end`, and its children are found by starting at the row after it and stepping to each child's
@@ -11374,9 +11371,6 @@ final class LwObjectRows extends LwRows {
   /// Foreground is the fgColor attribute (0x6f), not the color of a label's text, which is
   /// [LwTextRunRows.color].
   int colorsChrome(int i) => _u32[i * 19 + 18];
-
-  /// The row of this key, or [lwNone].
-  int find(int oid) => _find((oid & 0xffffffff) << 0);
 }
 
 /// One reference from one object to another.
@@ -12522,8 +12516,8 @@ final class LwSummaryRows extends LwRows {
 /// One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text
 /// that is not valid in that code page is read as Windows-1252.
 ///
-/// One row per distinct span, ascending by `source.at`, then `source.len`. The key is `source`. A text
-/// with no row is ASCII, and is its own UTF-8.
+/// One row per distinct span, ascending by `source.at`, then `source.len`. A text with no row is ASCII,
+/// and is its own UTF-8.
 final class LwUtf8TextRows extends LwRows {
   LwUtf8TextRows._(LwDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -12538,9 +12532,6 @@ final class LwUtf8TextRows extends LwRows {
 
   /// The same text in UTF-8.
   LwSpan utf8(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
-
-  /// The row of this key, or [lwNone].
-  int find(LwSpan source) => _find((source.bits) << 0);
 }
 
 /// How much of one section the reader decodes.

@@ -17,8 +17,6 @@ static void expect(int ok, const char *what, int line) {
 #define EXPECT(x) expect((x), #x, __LINE__)
 #define ROWS(doc, table, type, n) ((const type *)rows_of((doc), (table), sizeof(type), (n), __LINE__))
 
-enum { TAG_STRG = 0x53545247u };
-
 typedef struct bytes {
   uint8_t *p;
   size_t len;
@@ -76,7 +74,6 @@ static void minimal(bytes file) {
   uint32_t n = 0;
   const lw_section *s = ROWS(d, LW_T_SECTION, lw_section, &n);
   EXPECT(n == 2 && s[0].body_table == LW_T_VERSION && s[1].body_table == LW_T_TEXT_BLOCK && is_text(d, s[1].name, "a name"));
-  EXPECT(lw_find(d, LW_T_SECTION, (uint64_t)TAG_STRG << 32) == 1 && lw_find(d, LW_T_SECTION, 0) == LW_NONE);
   const lw_version *v = ROWS(d, LW_T_VERSION, lw_version, &n);
   EXPECT(n == 1 && is_text(d, v[0].version_text, "8.6"));
   const lw_text_block *t = ROWS(d, LW_T_TEXT_BLOCK, lw_text_block, &n);
@@ -121,7 +118,6 @@ static void heap(bytes file) {
   EXPECT(n == 1 && h[0].records_first == 0 && h[0].records_count == 3);
   const lw_object *o = ROWS(d, LW_T_OBJECT, lw_object, &n);
   EXPECT(n == 1 && o[0].oid == 5 && o[0].class_code == 0x123 && o[0].parent == LW_NONE);
-  EXPECT(lw_find(d, LW_T_OBJECT, 5) == 0);
   emits(d, LW_EMIT_FORM_INFLATED, file);
   lw_free(d);
 }
@@ -162,7 +158,6 @@ static void no_document(void) {
   EXPECT(lw_table_count() == LW_T_COUNT_ && lw_row_size(LW_T_COUNT_) == 0);
   uint32_t n = 1;
   EXPECT(lw_rows(NULL, LW_T_SECTION, &n) == NULL && n == 0);
-  EXPECT(lw_find(NULL, LW_T_SECTION, 0) == LW_NONE);
   size_t len = 1;
   EXPECT(lw_pool(NULL, &len) == NULL && len == 0);
 }

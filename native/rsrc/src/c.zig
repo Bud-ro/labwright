@@ -145,8 +145,8 @@
 //!   LW_T_LINK_NAME, LW_T_LINK_PATH, LW_T_LABEL, and LW_T_DRAW (what to paint, in order). Each of
 //!   their rows names its object, a row of LW_T_OBJECT.
 //! Text. A text span of a document's rows holds the bytes the file holds,
-//!   in the code page lw_summary.text_encoding names. To read it as UTF-8, call
-//!   lw_find(doc, LW_T_UTF8_TEXT, ((uint64_t)span.at << 32) | span.len). The row found holds the
+//!   in the code page lw_summary.text_encoding names. To read it as UTF-8, find the row of
+//!   LW_T_UTF8_TEXT whose source is the span; the rows ascend by source. The row found holds the
 //!   text in UTF-8. When no row is found, the text is ASCII. lw_utf8_text.utf8 is UTF-8.
 //! Pools and offsets. A span's `at` is an offset in the document's byte pool (lw_pool), not in the
 //!   file. LW_T_EXTENT places stored rows in the file lw_emit writes in the LW_EMIT_FORM_INFLATED
@@ -167,7 +167,6 @@
 
 const declarations = @import("declarations.zig");
 const emit_file = @import("container/emit.zig");
-const keys = @import("keys.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
@@ -253,7 +252,7 @@ const Note = enum {
 pub const lw_none = names(schema.none);
 pub const lw_no_table = names(schema.no_table);
 pub const lw_no_field = names(schema.no_field);
-/// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_find.
+/// DRAFT: A parsed file, read through lw_rows, lw_pool and lw_inner.
 pub const lw_doc = names(lw.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
 pub const lw_edit = names(EditHandle);
@@ -303,12 +302,11 @@ pub const lw_class_code_key = names(lw.catalog.Class.Code);
 /// thread at a time.
 ///
 /// Memory. lw_parse, lw_parse_png, lw_emit and the edit functions return LW_STATUS_OUT_OF_MEMORY when
-/// memory runs out. lw_rows, lw_pool, lw_find and lw_inner allocate nothing.
+/// memory runs out. lw_rows, lw_pool and lw_inner allocate nothing.
 ///
 /// Cost. lw_parse and lw_parse_png read every stored table and build every derived table, of the
 /// document and of each document inside it, before they return; lw_edit_commit does the same for the
-/// new document. lw_rows, lw_pool and lw_inner only look up what is built. lw_find scans the table row
-/// by row.
+/// new document. lw_rows, lw_pool and lw_inner only look up what is built.
 pub const contracts: Note = .heading;
 
 /// DRAFT: Writing
@@ -511,7 +509,6 @@ pub const signatures: Signatures(@This()) = .{
     .lw_parse_png = .{ .exposes = exposes("Doc.parsePng"), .roles = .{ .in, .{ .length_of = 0 }, .out }, .statuses = &.{ .not_rsrc, .no_file_inside, .truncated, .damaged, .too_large, .out_of_memory, .bad_argument } },
     .lw_rows = .{ .exposes = exposes("Doc.rowBytes"), .roles = .{ .in, .in, .optional_out } },
     .lw_pool = .{ .exposes = exposes("Doc.pool"), .roles = .{ .in, .optional_out } },
-    .lw_find = .{ .roles = .{ .in, .in, .in } },
     .lw_inner = .{ .exposes = exposes("Doc.inner"), .roles = .{ .in, .in, .out }, .statuses = &.{.bad_argument} },
     .lw_free = .{ .exposes = exposes("Doc.deinit"), .roles = .{.in} },
     .lw_table_count = .{},
@@ -579,17 +576,6 @@ pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 
     const pool: []const u8 = if (doc) |d| d.pool() else &.{};
     if (len) |l| l.* = pool.len;
     return if (pool.len == 0) null else pool.ptr;
-}
-
-/// DRAFT: The first row of `table` whose key equals `key`, or LW_NONE. The key is made of the fields the
-/// description lists as the table's key: part 1 in the lowest bits and each later part directly above
-/// the one before, each as wide as its field; a span part is ((uint64_t)at << 32) | len. The tables
-/// with a key are LW_T_SECTION (((uint64_t)tag << 32) | (uint32_t)id), LW_T_OBJECT (the oid) and
-/// LW_T_UTF8_TEXT (the source span). A null document, a value that is not a table and a table without a
-/// key also give LW_NONE.
-pub export fn lw_find(doc: ?*const Doc, table: OpenTable, key: u64) callconv(.c) u32 {
-    const t = std.enums.fromInt(Table, @backingInt(table)) orelse return none;
-    return keys.find(t, (doc orelse return none).rowBytes(t), key) orelse none;
 }
 
 /// DRAFT: The document held in a section whose lw_section.body_table is LW_T_FILE, such as an Express VI

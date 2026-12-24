@@ -16,6 +16,10 @@ FieldView _view(LwDocument doc, LwTable table, int row, String name) {
   return fieldView(doc, doc.rowsOf(table), row, index);
 }
 
+int _objectOf(LwDocument doc, int oid) => Iterable<int>.generate(
+  doc.objects.length,
+).firstWhere((o) => doc.objects.oid(o) == oid);
+
 String _field(LwDocument doc, LwTable table, int row, String name) =>
     _view(doc, table, row, name).text;
 
@@ -110,7 +114,7 @@ void main() {
   test(
     'a catalog key names its catalog row, the selector giving the next key part',
     () {
-      final object = doc.objects.find(1);
+      final object = _objectOf(doc, 1);
       final code = _view(doc, LwTable.objects, object, 'class_code');
       expect(code.text, startsWith('${doc.className(object)} · '));
       expect(code.note, contains('role: '));
@@ -281,7 +285,7 @@ void main() {
     final outline = buildHeapOutline(doc, 0);
     expect(
       (outline.parentOf(captionRecord), outline.objectOf(objectRecord)),
-      (objectRecord, doc.objects.find(1)),
+      (objectRecord, _objectOf(doc, 1)),
     );
     expect(recordName(doc, captionRecord), startsWith('bytes 0x22 '));
     expect(recordName(doc, unknownRecord), endsWith('not in catalog'));
@@ -298,7 +302,7 @@ void main() {
         buildReferrers(
           doc,
           LwTable.objects,
-        ).of(doc.objects.find(1)).map(_referrer),
+        ).of(_objectOf(doc, 1)).map(_referrer),
         isNot(contains('extent.row')),
       );
       expect(

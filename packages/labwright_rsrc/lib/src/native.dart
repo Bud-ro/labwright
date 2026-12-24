@@ -41,9 +41,6 @@ external Pointer<Void> lwRows(Pointer<LwDocHandle> doc, int table, Pointer<Uint3
 @Native<Pointer<Uint8> Function(Pointer<LwDocHandle>, Pointer<Size>)>(symbol: 'lw_pool', isLeaf: true)
 external Pointer<Uint8> lwPool(Pointer<LwDocHandle> doc, Pointer<Size> len);
 
-@Native<Uint32 Function(Pointer<LwDocHandle>, Uint16, Uint64)>(symbol: 'lw_find')
-external int lwFind(Pointer<LwDocHandle> doc, int table, int key);
-
 @Native<Int32 Function(Pointer<LwDocHandle>, Uint32, Pointer<Pointer<LwDocHandle>>)>(symbol: 'lw_inner')
 external int lwInner(Pointer<LwDocHandle> doc, int section, Pointer<Pointer<LwDocHandle>> inner);
 

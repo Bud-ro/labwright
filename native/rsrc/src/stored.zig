@@ -68,8 +68,8 @@ pub const File = extern struct {
     };
 };
 
-/// DRAFT: One section. The rows are in the order the file lists the sections, block by block. The key is the
-/// tag and the id together: ((uint64_t)tag << 32) | (uint32_t)id.
+/// DRAFT: One section. The rows are in the order the file lists the sections, block by block. No two sections
+/// of a document share both a tag and an id.
 pub const Section = extern struct {
     /// DRAFT: the section tag, which its block shares
     tag: lw.fields.Key(.tags, Fourcc),
@@ -93,7 +93,6 @@ pub const Section = extern struct {
 
     pub const meta: Meta(Section) = .{
         .table = .section,
-        .key = &.{ .id, .tag },
         .placed_fields = true,
         .select = &.{
             select(Section, .body, .body_table, &.{.{ .when = .file, .is = .int }}, .selected_table_row),

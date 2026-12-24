@@ -87,8 +87,8 @@ pub const Fault = extern struct {
     };
 };
 
-/// DRAFT: One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. The key is the
-/// oid, which is unique across both heaps of a file.
+/// DRAFT: One object of a diagram or a panel: a node, a wire, a terminal, a control, a label. Its oid is
+/// unique across both heaps of a file.
 ///
 /// Rows are in the order the heaps hold the objects. So an object's descendants are the rows after it
 /// up to `end`, and its children are found by starting at the row after it and stepping to each
@@ -161,7 +161,6 @@ pub const Object = extern struct {
 
     pub const meta: Meta(Object) = .{
         .table = .object,
-        .key = &.{.oid},
         .select = &.{
             select(Object, .class_code, .heap, &.{}, .next_key_part),
             select(Object, .carries, .carries_basis, &.{ .{ .when = .type, .is = .{ .code = .type_codes } }, .{ .when = .evidence, .is = .{ .code = .type_codes } }, .{ .when = .catalog, .is = .{ .code = .type_codes } } }, .nothing),
@@ -1201,8 +1200,7 @@ pub const Summary = extern struct {
 
 /// DRAFT: One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text
 /// that is not valid in that code page is read as Windows-1252. One row per distinct span, ascending by
-/// `source.at`, then `source.len`. The key is `source`. A text with no row is ASCII, and is its own
-/// UTF-8.
+/// `source.at`, then `source.len`. A text with no row is ASCII, and is its own UTF-8.
 pub const Utf8Text = extern struct {
     /// DRAFT: the text as the file holds it
     source: BytesSpan,
@@ -1211,7 +1209,6 @@ pub const Utf8Text = extern struct {
 
     pub const meta: Meta(Utf8Text) = .{
         .table = .utf8_text,
-        .key = &.{.source},
         .sorted = &.{.source},
     };
 };
