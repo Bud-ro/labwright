@@ -1,10 +1,11 @@
 //! DRAFT: What the library reads from the row declarations at compile time: the entry of every table,
 //! the form of each declared type, rows built with blank defaults and enumerations opened to every value.
 
+const fields = @import("fields.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const AnyRef = lw.AnyRef;
-const Colors = lw.Colors;
+const AnyRef = fields.AnyRef;
+const Colors = fields.Colors;
 const Fourcc = lw.Fourcc;
 const Point = lw.Point;
 const Rect = lw.Rect;
@@ -101,11 +102,11 @@ pub const Form = union(enum) {
     int,
     /// DRAFT: `f32` or `f64`.
     float,
-    /// DRAFT: A boolean held in this integer (`lw.Bool`).
+    /// DRAFT: A boolean held in this integer (`fields.Bool`).
     boolean: type,
     /// DRAFT: An unsigned integer with all ones for none.
     nullable: type,
-    /// DRAFT: Padding of this integer that is zero (`lw.Reserved`).
+    /// DRAFT: Padding of this integer that is zero (`fields.Reserved`).
     reserved: type,
     /// DRAFT: `Fourcc`.
     fourcc,
@@ -119,15 +120,15 @@ pub const Form = union(enum) {
     any_row,
     /// DRAFT: A table: `Table`, or `Open(Table)`.
     table,
-    /// DRAFT: A key of a catalog list (`lw.Key`).
+    /// DRAFT: A key of a catalog list (`fields.Key`).
     key: struct { list: lw.catalog.List, int: type, fourcc: bool },
     /// DRAFT: A row of a table (`lw.Ref`, or its `Optional`).
     ref: struct { table: Table, nullable: bool },
     /// DRAFT: Rows of a table (`lw.Run`).
     run: Table,
     /// DRAFT: Bytes of a pool (`lw.Span`).
-    span: lw.SpanKind,
-    /// DRAFT: One element per name (`lw.Rect`, `lw.Point`, `lw.Colors`).
+    span: fields.SpanKind,
+    /// DRAFT: One element per name (`lw.Rect`, `lw.Point`, `Colors`).
     array: struct { element: type, names: []const [:0]const u8 },
     /// DRAFT: An enumeration that names values.
     enumeration,
@@ -175,7 +176,7 @@ pub fn formOf(T: type) Form {
         else if (e.field_names.len == 0) .scalar else .enumeration,
         .@"struct" => |s| if (@hasDecl(T, "boolean_in"))
             .{ .boolean = T.boolean_in }
-        else if (@hasDecl(T, "kind") and @TypeOf(T.kind) == lw.SpanKind)
+        else if (@hasDecl(T, "kind") and @TypeOf(T.kind) == fields.SpanKind)
             .{ .span = T.kind }
         else switch (s.layout) {
             .@"packed" => .flags,

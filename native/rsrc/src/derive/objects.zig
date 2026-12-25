@@ -8,6 +8,7 @@ const cat = @import("../catalog/classes.zig");
 const codes = @import("../catalog/codes.zig");
 const declarations = @import("../declarations.zig");
 const encoding = @import("../text/encoding.zig");
+const fields = @import("../fields.zig");
 const Graph = @import("ObjectGraph.zig");
 const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
@@ -32,7 +33,7 @@ const transparent = struct {
 const rect_len = 8;
 const first_heap_type = 2;
 
-const no_colors: lw.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
+const no_colors: fields.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
 const LabelState = enum(u8) { none, caption, short };
 
@@ -53,7 +54,7 @@ const Work = struct {
     dco: ?u32 = null,
     label: LabelState = .none,
     span: BytesSpan = .empty,
-    colors: lw.Colors = no_colors,
+    colors: fields.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
     pre86_text_record: ?u32 = null,
@@ -317,7 +318,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?*lw.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
+                    const which: ?*fields.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
                         if (c.* == .none) c.* = .wrap(rgb(value));
                     }

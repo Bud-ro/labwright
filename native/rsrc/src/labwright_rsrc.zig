@@ -30,17 +30,10 @@ pub const Table = @import("tables.zig").Table;
 
 // Field types
 pub const Ref = fields.Ref;
-pub const AnyRef = fields.AnyRef;
 pub const Run = fields.Run;
-pub const Optional = fields.Optional;
-pub const Key = fields.Key;
 pub const Span = fields.Span;
-pub const SpanKind = fields.SpanKind;
-pub const Bool = fields.Bool;
-pub const Reserved = fields.Reserved;
 pub const Rect = fields.Rect;
 pub const Point = fields.Point;
-pub const Colors = fields.Colors;
 pub const Fourcc = fields.Fourcc;
 pub const VersionWord = fields.VersionWord;
 

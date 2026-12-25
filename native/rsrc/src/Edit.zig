@@ -5,6 +5,7 @@
 const adopt = @import("section/adopt.zig");
 const build_order = @import("derive/build_order.zig");
 const declarations = @import("declarations.zig");
+const fields = @import("fields.zig");
 const heap = @import("section/heap.zig");
 const lw = @import("labwright_rsrc.zig");
 const rules = @import("rules.zig");
@@ -15,7 +16,7 @@ const Doc = lw.Doc;
 const Edit = @This();
 const Table = lw.Table;
 const BytesSpan = lw.Span(.bytes);
-const Reserved = lw.Reserved;
+const Reserved = fields.Reserved;
 const Rule = lw.Stored.Deviation.Rule;
 const RecordFlags = lw.Stored.Record.Flags;
 

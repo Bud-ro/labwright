@@ -326,15 +326,6 @@ fn writeFlags(g: *gen.Gen, comptime name: []const u8) !void {
     try out.print("}} {s};\n", .{name});
 }
 
-fn spanPrefix(kind: lw.SpanKind) []const u8 {
-    return switch (kind) {
-        .text, .utf8 => "text: ",
-        .undecoded => "undecoded: ",
-        .classed => "classed: ",
-        .bytes => "",
-    };
-}
-
 fn writeStruct(g: *gen.Gen, comptime name: []const u8) !void {
     const out = g.out;
     const S: type = gen.declared(name);
@@ -361,7 +352,12 @@ fn writeStruct(g: *gen.Gen, comptime name: []const u8) !void {
             },
             else => |form| {
                 const prefix = comptime switch (form) {
-                    .span => |kind| spanPrefix(kind),
+                    .span => |kind| switch (kind) {
+                        .text, .utf8 => "text: ",
+                        .undecoded => "undecoded: ",
+                        .classed => "classed: ",
+                        .bytes => "",
+                    },
                     else => "",
                 };
                 try members.append(g.arena, .{ .decl = try g.arena.print("  {s} {s};", .{ try gen.cType(g.arena, F), gen.unquote(f) }), .doc = try withSuffix(g.arena, raw, prefix, "") });

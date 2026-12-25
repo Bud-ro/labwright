@@ -2,6 +2,7 @@
 //! length of each section body.
 const adopt = @import("../section/adopt.zig");
 const emit = @import("emit.zig");
+const fields = @import("../fields.zig");
 const heap = @import("../section/heap.zig");
 const lw = @import("../labwright_rsrc.zig");
 const parse = @import("parse.zig");
@@ -19,7 +20,7 @@ const plan = emit.plan;
 const word = parse.word;
 const info_head = parse.info.entries;
 
-fn fieldRank(field: lw.Optional(u16)) u32 {
+fn fieldRank(field: fields.Optional(u16)) u32 {
     return if (field.unwrap()) |f| @as(u32, f) + 1 else 0;
 }
 

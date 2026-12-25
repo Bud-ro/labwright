@@ -1,22 +1,23 @@
 //! DRAFT: The stored tables of a document, one field per table in table order, and the row struct of each:
 //! what the file says and nothing else can give. `lw.Doc.emit` writes the file from these tables alone.
 
+const fields = @import("fields.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
 const Ref = lw.Ref;
-const Optional = lw.Optional;
+const Optional = fields.Optional;
 const Run = lw.Run;
 const Meta = schema.Meta;
 const select = schema.select;
 const TextSpan = lw.Span(.text);
 const BytesSpan = lw.Span(.bytes);
-const AnyRef = lw.AnyRef;
+const AnyRef = fields.AnyRef;
 const Undecoded = lw.Span(.undecoded);
 const Classed = lw.Span(.classed);
-const Bool = lw.Bool;
-const Reserved = lw.Reserved;
+const Bool = fields.Bool;
+const Reserved = fields.Reserved;
 const Fourcc = lw.Fourcc;
 const VersionWord = lw.VersionWord;
 
@@ -122,7 +123,7 @@ pub const File = extern struct {
 /// of a document share both a tag and an id.
 pub const Section = extern struct {
     /// DRAFT: the section tag, which its block shares
-    tag: lw.Key(.tags, Fourcc),
+    tag: fields.Key(.tags, Fourcc),
     /// DRAFT: the section's id within its block
     id: i32,
     /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed

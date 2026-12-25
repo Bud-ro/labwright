@@ -2,6 +2,7 @@
 //! section tag with the table its body is read into, and the name of each type code, refnum kind and
 //! measure flavor.
 
+const fields = @import("../fields.zig");
 const lw = @import("../labwright_rsrc.zig");
 const types = @import("../section/types.zig");
 const Table = lw.Table;
@@ -133,7 +134,7 @@ pub const TagName = enum {
 // zlinter-enable field_naming
 
 /// DRAFT: A section tag, as a section's `tag` holds it.
-pub const Tag = lw.Key(.tags, lw.Fourcc);
+pub const Tag = fields.Key(.tags, lw.Fourcc);
 
 /// DRAFT: The tag named `name`.
 pub fn tagOf(comptime name: TagName) Tag {

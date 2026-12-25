@@ -6,10 +6,10 @@
 //! the fields of table `t` with their offsets, sizes, types, the tables they refer to, and the cases of a
 //! field whose meaning depends on another.
 
+const AnyRef = @import("fields.zig").AnyRef;
 const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const AnyRef = lw.AnyRef;
 const Entry = declarations.Entry;
 const Table = lw.Table;
 const all = declarations.all;
@@ -83,7 +83,7 @@ pub const Selection = struct {
         nothing,
         /// DRAFT: A row of the table its selector, a `Table` field, names; the field is an `AnyRef`.
         selected_table_row,
-        /// DRAFT: The first part of a key of its catalog list, whose next part its selector holds; the field is a `lw.Key`.
+        /// DRAFT: The first part of a key of its catalog list, whose next part its selector holds; the field is a `Key` of `fields.zig`.
         next_key_part,
     };
 

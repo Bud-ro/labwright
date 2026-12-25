@@ -2,24 +2,25 @@
 //! what the stored tables mean, built before a parse or an edit gives the document. `lw.Doc.emit` never
 //! reads them.
 
+const fields = @import("fields.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
 const Ref = lw.Ref;
-const Optional = lw.Optional;
+const Optional = fields.Optional;
 const Run = lw.Run;
 const Meta = schema.Meta;
 const select = schema.select;
 const TextSpan = lw.Span(.text);
 const Utf8Span = lw.Span(.utf8);
 const BytesSpan = lw.Span(.bytes);
-const AnyRef = lw.AnyRef;
-const Bool = lw.Bool;
-const Reserved = lw.Reserved;
+const AnyRef = fields.AnyRef;
+const Bool = fields.Bool;
+const Reserved = fields.Reserved;
 const Rect = lw.Rect;
 const Point = lw.Point;
-const Colors = lw.Colors;
+const Colors = fields.Colors;
 
 faults: []const Fault = &.{},
 objects: []const Object = &.{},
