@@ -264,7 +264,7 @@ fn referenced() std.EnumSet(Table) {
             .run => |t| out.insert(t),
             else => {},
         };
-        for (m.select) |sel| for (sel.cases) |case| switch (case.is) {
+        for (m.row.meta.select) |sel| for (sel.cases) |case| switch (case.is) {
             .row, .rows => |t| out.insert(t),
             else => {},
         };

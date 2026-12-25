@@ -106,13 +106,16 @@ pub fn inner(doc: *const Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
     return if (s.body.index() < doc.inners.len) doc.inners[s.body.index()] else null;
 }
 
+/// DRAFT: The rows of table `t`, stored or derived.
+pub fn rows(doc: *const Doc, comptime t: Table) []const declarations.of(t).row {
+    const e = comptime declarations.of(t);
+    return if (e.stored) @field(doc.stored, e.field) else @field(doc.derived, e.field);
+}
+
 /// DRAFT: The rows of table `t`, stored or derived, as bytes.
 pub fn rowBytes(doc: *const Doc, t: Table) []const u8 {
     return switch (t) {
-        inline else => |known| {
-            const e = comptime declarations.of(known);
-            return std.mem.sliceAsBytes(if (e.stored) @field(doc.stored, e.field) else @field(doc.derived, e.field));
-        },
+        inline else => |known| std.mem.sliceAsBytes(doc.rows(known)),
     };
 }
 

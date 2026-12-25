@@ -254,9 +254,10 @@ fn readPayload(space: lw.catalog.Attribute.IdSpace, id: u16) bool {
 
 fn sortedFieldsSorted(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime declarations.of(t).sorted.len != 0) {
+        if (comptime declarations.of(t).row.meta.sorted.len != 0) {
             const all = ctx.rows(declarations.of(t).row);
-            inline for (comptime declarations.of(t).sorted) |name| {
+            inline for (comptime declarations.of(t).row.meta.sorted) |f| {
+                const name = @tagName(f);
                 for (1..@max(all.len, 1)) |i| {
                     if (sortValue(@field(all[i], name)) < sortValue(@field(all[i - 1], name))) {
                         ctx.fail(t, i, "{s} {d} follows {d}", .{ name, sortValue(@field(all[i], name)), sortValue(@field(all[i - 1], name)) });

@@ -193,7 +193,7 @@ fn intType(T: type) Description.Field.Type {
 const Shape = struct { type: Description.Field.Type, refers: ?Table = null, catalog: ?lw.catalog.List = null, nullable: bool = false };
 
 fn selects(R: type, comptime name: []const u8) bool {
-    for (all) |m| if (m.row == R) for (m.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
+    for (R.meta.select) |s| if (std.mem.eql(u8, s.by, name) and s.otherwise == .selected_table_row) return true;
     return false;
 }
 
@@ -255,8 +255,8 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
     var out: [fieldCount(m.row)]Description.Field = undefined;
     var k = 0;
     for (@typeInfo(R).@"struct".field_names, @typeInfo(R).@"struct".field_types) |name, F| {
-        const role_unknown = for (m.role_unknown) |x| {
-            if (std.mem.eql(u8, x, name)) break true;
+        const role_unknown = for (R.meta.role_unknown) |x| {
+            if (std.mem.eql(u8, @tagName(x), name)) break true;
         } else false;
         if (formOf(F) == .array) {
             const a = formOf(F).array;
@@ -269,7 +269,7 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
         }
         const s = shapeOf(R, name, F);
         out[k] = .{ .name = name, .offset = @offsetOf(R, name), .size = @sizeOf(F), .type = s.type, .refers = s.refers, .catalog = s.catalog, .nullable = s.nullable, .role_unknown = role_unknown, .selector = null, .cases = &.{} };
-        for (m.select) |sel| if (std.mem.eql(u8, sel.field, name)) {
+        for (R.meta.select) |sel| if (std.mem.eql(u8, sel.field, name)) {
             var cases: [sel.cases.len]Description.Field.Case = undefined;
             for (sel.cases, &cases) |c, *o| o.* = caseOf(c, s.type);
             const final = cases;
@@ -284,9 +284,9 @@ fn fieldsOf(comptime m: Entry) [fieldCount(m.row)]Description.Field {
 const infos = blk: {
     @setEvalBranchQuota(10_000_000);
     var out: std.EnumArray(Table, Description) = undefined;
-    for (all) |m| {
+    for (all, std.enums.values(Table)) |m, t| {
         const fields = fieldsOf(m);
-        out.set(m.table, .{ .table = @tagName(m.table), .fields = &fields, .row_size = @sizeOf(m.row), .stored = m.stored, .placed_fields = m.placed_fields });
+        out.set(t, .{ .table = @tagName(t), .fields = &fields, .row_size = @sizeOf(m.row), .stored = m.stored, .placed_fields = m.row.meta.placed_fields });
     }
     break :blk out;
 };

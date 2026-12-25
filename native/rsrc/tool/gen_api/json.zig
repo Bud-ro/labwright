@@ -120,8 +120,8 @@ pub fn writeType(c: Ctx, T: type) !void {
     try c.end(was);
 }
 
-fn contains(list: []const [:0]const u8, name: []const u8) bool {
-    for (list) |x| if (std.mem.eql(u8, x, name)) return true;
+fn contains(list: anytype, name: []const u8) bool {
+    for (list) |x| if (std.mem.eql(u8, @tagName(x), name)) return true;
     return false;
 }
 
@@ -140,8 +140,8 @@ pub fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?
         try writeType(c, F);
         if (meta) |m| {
             try c.doc(owner ++ "." ++ f);
-            if (contains(m.sorted, f)) try c.field("sorted", true);
-            if (contains(m.role_unknown, f)) try c.field("role_unknown", true);
+            if (contains(m.row.meta.sorted, f)) try c.field("sorted", true);
+            if (contains(m.row.meta.role_unknown, f)) try c.field("role_unknown", true);
         }
         try c.end(was);
     }

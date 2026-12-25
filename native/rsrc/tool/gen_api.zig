@@ -24,9 +24,9 @@ pub const entries = @typeInfo(c).@"struct".decl_names;
 
 comptime {
     @setEvalBranchQuota(1_000_000);
-    for (declarations.all) |m| {
-        const row = c.nameOf(m.row) orelse @compileError("no entry of c.zig names the row of table " ++ @tagName(m.table));
-        if (!std.mem.eql(u8, row, "lw_" ++ @tagName(m.table))) @compileError("the entry of the row of table " ++ @tagName(m.table) ++ " is lw_" ++ @tagName(m.table) ++ ", not " ++ row);
+    for (declarations.all, std.enums.values(internal.lw.Table)) |m, t| {
+        const row = c.nameOf(m.row) orelse @compileError("no entry of c.zig names the row of table " ++ @tagName(t));
+        if (!std.mem.eql(u8, row, "lw_" ++ @tagName(t))) @compileError("the entry of the row of table " ++ @tagName(t) ++ " is lw_" ++ @tagName(t) ++ ", not " ++ row);
     }
 }
 

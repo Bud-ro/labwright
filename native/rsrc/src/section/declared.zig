@@ -1498,7 +1498,7 @@ const Encoder = struct {
                 .counted => word,
                 else => null,
             };
-            if (comptime prefix != null and f.extent and declarations.of(t).placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(declarations.of(t).row), f.name), at + prefix.?);
+            if (comptime prefix != null and f.extent and declarations.of(t).row.meta.placed_fields) try w.out.markField(t, index, @field(std.meta.FieldEnum(declarations.of(t).row), f.name), at + prefix.?);
         }
         if (length_at) |at| std.mem.writeInt(u32, w.out.list.items[at..][0..word], @intCast(w.out.list.items.len - at - word), .big);
     }

@@ -146,7 +146,7 @@ pub fn layerOf(t: Table) Layer {
 pub fn rowsOf(w: *Worker, doc: ?*Doc, R: type) []const R {
     const t: Table = comptime R.meta.table;
     const d = doc orelse return &.{};
-    const items = docRows(d, R);
+    const items = d.rows(t);
     if (!w.queried.contains(t)) {
         w.table_rows.getPtr(t).* += items.len;
         w.queried.insert(t);
@@ -376,11 +376,6 @@ pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
         .list => .list,
         .object, .token => .token,
     };
-}
-
-fn docRows(doc: *Doc, R: type) []const R {
-    const e = comptime declarations.of(R.meta.table);
-    return if (e.stored) @field(doc.stored, e.field) else @field(doc.derived, e.field);
 }
 
 pub fn open(doc: *Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
