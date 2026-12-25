@@ -215,14 +215,14 @@ final class DocumentMap {
     final r = doc.records;
     final space = switch (r.shape(record)) {
       LwRecordShape.object => null,
-      LwRecordShape.number => LwIdSpace.attribute,
+      LwRecordShape.number => LwAttributeIdSpace.attribute,
       LwRecordShape.bytes =>
         r.flags(record).has(LwRecordFlags.opcode)
-            ? LwIdSpace.opcode
-            : LwIdSpace.attribute,
-      LwRecordShape.reference => LwIdSpace.reference,
-      LwRecordShape.list => LwIdSpace.list,
-      LwRecordShape.token => LwIdSpace.token,
+            ? LwAttributeIdSpace.opcode
+            : LwAttributeIdSpace.attribute,
+      LwRecordShape.reference => LwAttributeIdSpace.reference,
+      LwRecordShape.list => LwAttributeIdSpace.list,
+      LwRecordShape.token => LwAttributeIdSpace.token,
     };
     return space == null ? null : LwAttribute.of(space, r.id(record));
   }

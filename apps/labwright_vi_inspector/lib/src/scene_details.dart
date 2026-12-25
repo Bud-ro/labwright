@@ -1,5 +1,10 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwDiagramClass, LwNameBasis, LwPrimitive, LwStanding;
+    show
+        LwClassRole,
+        LwDiagramClass,
+        LwPrimitiveNameBasis,
+        LwPrimitive,
+        LwStanding;
 
 import 'diagram_scene.dart';
 
@@ -14,7 +19,7 @@ LwStanding diagramClassStanding(int classCode) =>
 
 String? primitiveName(int primResId) => LwPrimitive.of(primResId)?.name;
 
-LwNameBasis? primitiveBasis(int primResId) =>
+LwPrimitiveNameBasis? primitiveBasis(int primResId) =>
     LwPrimitive.of(primResId)?.nameBasis;
 
 String primitiveSlug(String name) => name

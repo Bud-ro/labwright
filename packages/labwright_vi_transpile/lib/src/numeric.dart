@@ -67,9 +67,9 @@ enum LvNumericKind {
 
   int get bits => code.width * _bitsPerByte;
 
-  bool get isFloat => code.numericKind == LwNumericKind.float;
+  bool get isFloat => code.numericKind == LwTypeCodeNumericKind.float;
 
-  bool get signed => code.numericKind != LwNumericKind.unsigned;
+  bool get signed => code.numericKind != LwTypeCodeNumericKind.unsigned;
 
   bool get needsWrap => wrap('x') != 'x';
 

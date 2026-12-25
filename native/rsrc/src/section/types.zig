@@ -218,7 +218,7 @@ pub fn shapeOf(code: Code) Shape {
     };
 }
 
-pub fn familyOf(code: Code) lw.catalog.TypeCode.TypeFamily {
+pub fn familyOf(code: Code) lw.catalog.TypeCode.Family {
     return switch (code) {
         .void_type => .void,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,

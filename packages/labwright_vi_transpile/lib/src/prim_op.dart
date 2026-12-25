@@ -7,5 +7,5 @@ extension PrimOpNames on PrimOp {
 
   String get opName => name;
 
-  LwNameBasis get basis => nameBasis;
+  LwPrimitiveNameBasis get basis => nameBasis;
 }

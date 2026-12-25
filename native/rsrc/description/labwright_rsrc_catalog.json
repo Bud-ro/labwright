@@ -11,7 +11,7 @@
    ]
   },
   {
-   "c_name": "lw_id_space",
+   "c_name": "lw_attribute_id_space",
    "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
     {"name":"attribute","value":0,"doc":"LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE"},
@@ -22,7 +22,7 @@
    ]
   },
   {
-   "c_name": "lw_value_kind",
+   "c_name": "lw_attribute_value_kind",
    "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
     {"name":"unknown","value":0,"doc":""},
@@ -46,7 +46,7 @@
    ]
   },
   {
-   "c_name": "lw_numeric_kind",
+   "c_name": "lw_type_code_numeric_kind",
    "backing": {"kind":"int","bits":8,"signed":false},
    "values": [
     {"name":"none","value":0,"doc":"not a number: a boolean, or a code whose values have no fixed width"},
@@ -57,7 +57,7 @@
    ]
   },
   {
-   "c_name": "lw_type_family",
+   "c_name": "lw_type_code_family",
    "backing": {"kind":"int","bits":8,"signed":false},
    "values": [
     {"name":"other","value":0,"doc":""},
@@ -84,7 +84,7 @@
    ]
   },
   {
-   "c_name": "lw_name_basis",
+   "c_name": "lw_primitive_name_basis",
    "backing": {"kind":"int","bits":32,"signed":false},
    "values": [
     {"name":"none","value":0,"doc":"the id has no name"},
@@ -499,8 +499,8 @@
    ],
    "fields": [
     {"name":"id","type":{"kind":"int","bits":16,"signed":false}},
-    {"name":"id_space","type":{"kind":"enum","c_type":"lw_id_space"}},
-    {"name":"value_kind","type":{"kind":"enum","c_type":"lw_value_kind"}},
+    {"name":"id_space","type":{"kind":"enum","c_type":"lw_attribute_id_space"}},
+    {"name":"value_kind","type":{"kind":"enum","c_type":"lw_attribute_value_kind"}},
     {"name":"standing","type":{"kind":"enum","c_type":"lw_standing"}},
     {"name":"name","type":{"kind":"text"}}
    ],
@@ -696,8 +696,8 @@
    "fields": [
     {"name":"code","type":{"kind":"key","catalog":"type_codes","fourcc":false}},
     {"name":"width","type":{"kind":"int","bits":8,"signed":false}},
-    {"name":"numeric_kind","type":{"kind":"enum","c_type":"lw_numeric_kind"}},
-    {"name":"family","type":{"kind":"enum","c_type":"lw_type_family"}},
+    {"name":"numeric_kind","type":{"kind":"enum","c_type":"lw_type_code_numeric_kind"}},
+    {"name":"family","type":{"kind":"enum","c_type":"lw_type_code_family"}},
     {"name":"name","type":{"kind":"text"}}
    ],
    "rows": [
@@ -838,7 +838,7 @@
    "fields": [
     {"name":"id","type":{"kind":"int","bits":32,"signed":false}},
     {"name":"name","type":{"kind":"text"}},
-    {"name":"name_basis","type":{"kind":"enum","c_type":"lw_name_basis"}}
+    {"name":"name_basis","type":{"kind":"enum","c_type":"lw_primitive_name_basis"}}
    ],
    "rows": [
     {"id":1044,"name":"","name_basis":"none"},

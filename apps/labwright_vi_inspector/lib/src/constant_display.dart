@@ -1,5 +1,5 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwConstantKind, LwTypeCode, LwTypeFamily;
+    show LwConstantKind, LwTypeCode, LwTypeCodeFamily;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -86,25 +86,27 @@ String? typeCodeGlyph(int code) => switch (LwTypeCode.of(code)) {
 };
 
 bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
-  LwTypeFamily.integer || LwTypeFamily.enum$ || LwTypeFamily.float => true,
-  LwTypeFamily.other ||
-  LwTypeFamily.void$ ||
-  LwTypeFamily.complex ||
-  LwTypeFamily.fixedPoint ||
-  LwTypeFamily.boolean ||
-  LwTypeFamily.string ||
-  LwTypeFamily.path ||
-  LwTypeFamily.picture ||
-  LwTypeFamily.timestamp ||
-  LwTypeFamily.array ||
-  LwTypeFamily.cluster ||
-  LwTypeFamily.variant ||
-  LwTypeFamily.waveform ||
-  LwTypeFamily.refnum ||
-  LwTypeFamily.class$ ||
-  LwTypeFamily.function ||
-  LwTypeFamily.typedef ||
-  LwTypeFamily.tag => false,
+  LwTypeCodeFamily.integer ||
+  LwTypeCodeFamily.enum$ ||
+  LwTypeCodeFamily.float => true,
+  LwTypeCodeFamily.other ||
+  LwTypeCodeFamily.void$ ||
+  LwTypeCodeFamily.complex ||
+  LwTypeCodeFamily.fixedPoint ||
+  LwTypeCodeFamily.boolean ||
+  LwTypeCodeFamily.string ||
+  LwTypeCodeFamily.path ||
+  LwTypeCodeFamily.picture ||
+  LwTypeCodeFamily.timestamp ||
+  LwTypeCodeFamily.array ||
+  LwTypeCodeFamily.cluster ||
+  LwTypeCodeFamily.variant ||
+  LwTypeCodeFamily.waveform ||
+  LwTypeCodeFamily.refnum ||
+  LwTypeCodeFamily.class$ ||
+  LwTypeCodeFamily.function ||
+  LwTypeCodeFamily.typedef ||
+  LwTypeCodeFamily.tag => false,
 };
 
 List<int>? sceneArrayDims(SceneConstant? constant) =>

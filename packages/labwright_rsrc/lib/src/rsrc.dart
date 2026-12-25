@@ -288,17 +288,19 @@ final class LwDocument with _LwDocumentTables {
     final info = LwTypeCode.of(code);
     if (info == null) return null;
     final size = info.width, numeric = info.numericKind;
-    if (size > _widestNumber || numeric == LwNumericKind.none || numeric == LwNumericKind.complex) return null;
+    if (size > _widestNumber || numeric == LwTypeCodeNumericKind.none || numeric == LwTypeCodeNumericKind.complex) {
+      return null;
+    }
     final raw = c.raw(row);
     final data = ByteData.sublistView(pool, raw.at + _dimensionBytes * c.dimensionsCount(row), raw.at + raw.len);
     return [
       for (var i = 0; i < c.integer(row); i++)
         switch ((numeric, size)) {
-          (LwNumericKind.float, 4) => data.getFloat32(i * size),
-          (LwNumericKind.float, _) => data.getFloat64(i * size),
-          (LwNumericKind.signed, 1) => data.getInt8(i * size),
-          (LwNumericKind.signed, 2) => data.getInt16(i * size),
-          (LwNumericKind.signed, 4) => data.getInt32(i * size),
+          (LwTypeCodeNumericKind.float, 4) => data.getFloat32(i * size),
+          (LwTypeCodeNumericKind.float, _) => data.getFloat64(i * size),
+          (LwTypeCodeNumericKind.signed, 1) => data.getInt8(i * size),
+          (LwTypeCodeNumericKind.signed, 2) => data.getInt16(i * size),
+          (LwTypeCodeNumericKind.signed, 4) => data.getInt32(i * size),
           (_, 8) => data.getInt64(i * size),
           (_, 2) => data.getUint16(i * size),
           (_, 4) => data.getUint32(i * size),

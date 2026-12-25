@@ -153,7 +153,7 @@ void main() {
 
   test('a catalog member carries its row', () {
     expect('${LwTag.lvsr.name} ${LwTag.lvsr.bodyTable.name}', 'LVSR saveRecords');
-    expect((LwTypeCode.dbl.width, LwTypeCode.dbl.numericKind), (8, LwNumericKind.float));
+    expect((LwTypeCode.dbl.width, LwTypeCode.dbl.numericKind), (8, LwTypeCodeNumericKind.float));
   });
 
   test('each key names its catalog member, and a key the catalog lacks names none', () {
@@ -166,7 +166,12 @@ void main() {
     expect([for (final v in LwMeasureFlavor.values) LwMeasureFlavor.of(v.value)], LwMeasureFlavor.values);
     expect([for (final v in LwPrimitive.values) LwPrimitive.of(v.value)], LwPrimitive.values);
     expect(
-      [LwTag.of(lwFourccOf('XTXT')), LwPrimitive.of(0), LwAttribute.of(LwIdSpace.token, 0), LwTypeCode.of(0x100)],
+      [
+        LwTag.of(lwFourccOf('XTXT')),
+        LwPrimitive.of(0),
+        LwAttribute.of(LwAttributeIdSpace.token, 0),
+        LwTypeCode.of(0x100),
+      ],
       [null, null, null, null],
     );
   });

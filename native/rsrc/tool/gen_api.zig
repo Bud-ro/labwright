@@ -31,7 +31,7 @@ comptime {
 }
 
 /// DRAFT: The enumerations that fields of the catalog's keyed lists hold and no entry of `c.zig` names.
-/// The catalog writes them, each named `lw_` and its Zig name in snake case.
+/// The catalog writes them, each named `lw_` and its path below `catalog` in snake case.
 pub const catalog_enums = blk: {
     // zlinter-disable-next-line declaration_naming - a list of types, not a type
     var out: []const type = &.{};
@@ -49,7 +49,7 @@ pub fn CatalogRow(comptime l: internal.lw.catalog.List) type {
 pub fn nameOf(T: type) ?[:0]const u8 {
     if (c.nameOf(T) != null or std.mem.findScalar(type, catalog_enums, T) == null) return c.nameOf(T);
     var out: [:0]const u8 = "lw";
-    for (@typeName(T)[std.mem.findScalarLast(u8, @typeName(T), '.').? + 1 ..]) |ch| out = out ++ if (std.ascii.isUpper(ch)) .{ '_', std.ascii.toLower(ch) } else .{ch};
+    for (@typeName(T)["catalog.".len..]) |ch| out = out ++ if (std.ascii.isUpper(ch)) .{ '_', std.ascii.toLower(ch) } else if (ch == '.') "" else .{ch};
     return out;
 }
 
