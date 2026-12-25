@@ -66,7 +66,7 @@ fn treeNests(ctx: *Ctx) void {
             if (x.depth != 0) ctx.fail(.object, i, "a root at depth {d}", .{x.depth});
             continue;
         }
-        const p = x.parent.at(o);
+        const p = x.parent.unwrap().?.at(o);
         if (@backingInt(x.parent) >= i or x.end > p.end) ctx.fail(.object, i, "outside its parent {d}", .{x.parent});
         if (x.depth != p.depth + 1) ctx.fail(.object, i, "depth {d} under a parent at depth {d}", .{ x.depth, p.depth });
         if (x.heap != p.heap) ctx.fail(.object, i, "in heap {d} under a parent in heap {d}", .{ x.heap, p.heap });
@@ -74,7 +74,7 @@ fn treeNests(ctx: *Ctx) void {
     for (0..o.len) |i| {
         var it = law.children(lw.Derived.Object, o, @intCast(i));
         while (it.next()) |k| {
-            if (!o[k].parent.is(i)) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
+            if (@backingInt(o[k].parent) != i) ctx.fail(.object, k, "a child of {d} whose parent is {d}", .{ i, o[k].parent });
         }
     }
 }
@@ -124,8 +124,8 @@ fn referencesResolve(ctx: *Ctx) void {
     for (ctx.rows(lw.Derived.Reference), 0..) |r, i| {
         if (r.target == .none) {
             ctx.count(r.record_id, 1);
-        } else if (r.target.at(o).oid != r.target_oid) {
-            ctx.fail(.reference, i, "target {d} has oid {d}, not {d}", .{ r.target, r.target.at(o).oid, r.target_oid });
+        } else if (r.target.unwrap().?.at(o).oid != r.target_oid) {
+            ctx.fail(.reference, i, "target {d} has oid {d}, not {d}", .{ r.target, r.target.unwrap().?.at(o).oid, r.target_oid });
         }
     }
 }
@@ -160,8 +160,8 @@ fn summaryNamesRoots(ctx: *Ctx) void {
     const s = ctx.rows(lw.Derived.Summary);
     const o = ctx.rows(lw.Derived.Object);
     if (s.len != 1) return ctx.fail(.summary, lw.schema.none, "{d} rows", .{s.len});
-    if (s[0].diagram.get(o)) |d| if (d.parent != .none or d.heap != .diagram) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
-    if (s[0].panel.get(o)) |p| if (p.parent != .none or p.heap != .panel) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
+    if (s[0].diagram.unwrap()) |r| if (r.get(o)) |d| if (d.parent != .none or d.heap != .diagram) ctx.fail(.summary, 0, "diagram {d} is not a diagram root", .{s[0].diagram});
+    if (s[0].panel.unwrap()) |r| if (r.get(o)) |p| if (p.parent != .none or p.heap != .panel) ctx.fail(.summary, 0, "panel {d} is not a panel root", .{s[0].panel});
 }
 
 fn librarySummariesUnnamed(ctx: *Ctx) void {
@@ -259,7 +259,7 @@ fn constantObjectsUnbounded(ctx: *Ctx) void {
     for (constants) |k| @memset(member[law.num(k.elements.first)..][0..k.elements.count], true);
     for (constants, member, 0..) |k, nested, i| {
         if (nested) continue;
-        const o = k.object.index() orelse continue;
+        const o = (k.object.unwrap() orelse continue).index();
         var bounded: u32 = 0;
         var ch = o + 1;
         while (ch < objects[o].end) : (ch = objects[ch].end) bounded += @intFromBool(objects[ch].has_bounds.set);

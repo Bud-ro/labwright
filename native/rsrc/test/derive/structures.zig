@@ -27,7 +27,7 @@ test "a case structure has its frames, the frame shown, no default and its selec
     try testing.expectEqual(1, ss.len);
     try testing.expectEqual(lw.Derived.Structure.Kind.case, ss[0].kind);
     try testing.expectEqual(2, ss[0].frames.count);
-    try testing.expect(ss[0].shown.is(1));
+    try testing.expect(ss[0].shown.unwrap().?.is(1));
     try testing.expect(ss[0].default_frame == .none);
     try testing.expectEqual(2, rs.len);
     try testing.expectEqual(1, fs[0].ranges.count);
@@ -37,7 +37,7 @@ test "a case structure has its frames, the frame shown, no default and its selec
     try testing.expectEqual(lw.Derived.CaseRange.Bound.inclusive, rs[1].high_bound);
     try testing.expectEqual(1, fs[1].index);
     try testing.expectEqual(lw.Derived.Node.Kind.structure, ns[0].kind);
-    try testing.expect(ns[0].what.is(0));
+    try testing.expectEqual(0, ns[0].what.unwrap());
     try testing.expect(ns[2].frame.is(1));
 }
 
@@ -101,7 +101,7 @@ test "the shown frame of a disable structure whose selector reads Disabled does 
             continue;
         }
         glyphs += 1;
-        try testing.expect(row.glyph.is(iteration_picture));
+        try testing.expectEqual(iteration_picture, row.glyph.unwrap());
     }
     try testing.expectEqual(1, glyphs);
 }

@@ -260,7 +260,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
                 try o.ranges.append(gpa, row);
             }
             o.frame_of[fr] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, .{ .object = .of(fr), .structure = .of(srow), .index = @intCast(k), .ranges = .{ .first = .of(ranges_first), .count = @as(u32, @intCast(o.ranges.items.len)) - ranges_first }, .flags = .{} });
+            try o.frames.append(gpa, .{ .object = .of(fr), .structure = .wrap(.of(srow)), .index = @intCast(k), .ranges = .{ .first = .of(ranges_first), .count = @as(u32, @intCast(o.ranges.items.len)) - ranges_first }, .flags = .{} });
         }
         const n: u32 = @intCast(frames.items.len);
         const selector = selectorLabel(c, r);
@@ -277,7 +277,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
             const d = f.select_default orelse first_frame_default;
             if (d != no_default_frame and d < n) default_frame = first + d;
         }
-        try o.structures.append(gpa, .{ .object = .of(r), .kind = kind, .frames = .{ .first = .of(first), .count = n }, .shown = .of(shown), .default_frame = .of(default_frame), .label = selector });
+        try o.structures.append(gpa, .{ .object = .of(r), .kind = kind, .frames = .{ .first = .of(first), .count = n }, .shown = .wrap(.of(shown)), .default_frame = .wrap(.of(default_frame)), .label = selector });
     }
     for (c.objects, 0..) |obj, ri| {
         if (!c.isDiagram(@intCast(ri)) or obj.parent != .none) continue;

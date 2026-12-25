@@ -27,7 +27,7 @@ test "a bare tag store holds its entry's flattened variant, and one whose varian
     try testing.expectEqual(0, te[0].value.len);
     const v = d.stored.variants;
     try testing.expectEqual(1, v.len);
-    try testing.expect(te[0].variant.is(0));
+    try testing.expect(te[0].variant.unwrap().?.is(0));
     try testing.expectEqual(0x08608000, @as(u32, @bitCast(v[0].version)));
     try testing.expectEqual(4, v[0].data.len);
     try testing.expectEqual(0, v[0].attributes.count);

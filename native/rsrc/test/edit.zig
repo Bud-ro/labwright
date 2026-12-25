@@ -62,7 +62,7 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const name = try rename.bytes("renamed");
     sections[1].data_order = 1;
     sections[1].name = .of(name);
-    sections[1].name_order = .of(0);
+    sections[1].name_order = .wrap(0);
     try rename.replace(.sections, sections);
     const renamed_doc = try rename.commit(&refusal);
     defer renamed_doc.deinit();

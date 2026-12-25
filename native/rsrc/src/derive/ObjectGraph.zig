@@ -151,7 +151,7 @@ pub fn isDiagram(c: *const ObjectGraph, r: u32) bool {
 }
 
 pub fn parent(c: *const ObjectGraph, r: u32) ?u32 {
-    return c.objects[r].parent.index();
+    return if (c.objects[r].parent.unwrap()) |p| p.index() else null;
 }
 
 /// DRAFT: The parent of `r`, its parent, and so on to the root, nearest first.
@@ -164,7 +164,7 @@ pub fn children(c: *const ObjectGraph, r: u32) Children {
 }
 
 pub fn typeOf(c: *const ObjectGraph, r: u32) u32 {
-    return c.objects[r].type.index() orelse none;
+    return if (c.objects[r].type.unwrap()) |t| t.index() else none;
 }
 
 pub fn endType(c: *const ObjectGraph, r: u32) u32 {

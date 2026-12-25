@@ -12,8 +12,8 @@ const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
 
-fn says(tv: *const carrier.Types, t: lw.Optional(lw.Ref(lw.Stored.Type))) bool {
-    return if (t.index()) |r| tv.says(r) else false;
+fn says(tv: *const carrier.Types, t: lw.Ref(lw.Stored.Type).Optional) bool {
+    return if (t.unwrap()) |r| tv.says(r.index()) else false;
 }
 
 const Meeting = enum(u8) { point, box };
@@ -88,8 +88,8 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
     defer indexing.deinit(gpa);
     for (w.wires.items, visible) |wire, shown| {
         for (wire.ends.slice(w.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
-            if (e.terminal == .none or !e.terminal.at(terminals).flags.auto_index) continue;
+            const object = (e.object.unwrap() orelse continue).index();
+            if (!(e.terminal.unwrap() orelse continue).at(terminals).flags.auto_index) continue;
             if (x.attachRect(object)) |box| try indexing.append(gpa, .{ .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .box = box });
         }
     }
@@ -97,8 +97,8 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
         const j: Joiner = .{ .gpa = gpa, .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object.index()] else wire.frame.index(), .hidden = !shown, .wire = @intCast(i), .indexing = indexing.items };
         try routeMeetings(&j, path, w.nodes.items);
         for (wire.ends.slice(w.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
-            if (e.terminal != .none and e.terminal.at(terminals).flags.auto_index) continue;
+            const object = (e.object.unwrap() orelse continue).index();
+            if (e.terminal.unwrap()) |t| if (t.at(terminals).flags.auto_index) continue;
             const box = x.attachRect(object) orelse continue;
             if (box.positive()) try j.meet(.box, .{ box.left, box.top, box.right, box.bottom });
         }
@@ -115,16 +115,16 @@ pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visi
         const head = &w.wires.items[wire.net];
         if (head.net_type == .none and says(&tv, wire.type)) head.net_type = wire.type;
         for (wire.ends.slice(w.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             if (tv.errorCluster(c.typeOf(object))) head.net_flags.@"error" = true;
         }
     }
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
         if (head.net_type != .none) continue;
-        const drivers = if (wire.source.index()) |source| w.ends.items[source..][0..1] else wire.ends.slice(w.ends.items);
+        const drivers = if (wire.source.unwrap()) |source| w.ends.items[source.index()..][0..1] else wire.ends.slice(w.ends.items);
         for (drivers) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             const o = c.objects[object];
             if (says(&tv, o.type)) {
                 head.net_type = o.type;

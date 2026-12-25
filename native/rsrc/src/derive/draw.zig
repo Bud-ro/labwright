@@ -183,7 +183,7 @@ fn reanchor(s: *const State, e: u32) ?Rect {
 fn patchAnchors(s: *const State, w: *wires.Built) void {
     for (w.wires.items, w.paths.items) |wire, *path| {
         for (w.ends.items[wire.ends.first.index()..][0..wire.ends.count], 0..) |*e, i| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             const anchor = s.attach.anchor(object);
             if (anchor != null and anchor.?.positive()) continue;
             const meets = s.attach.attachRect(object);
@@ -207,15 +207,14 @@ fn visibleWire(s: *const State, w: lw.Derived.Wire) bool {
     var count: u32 = 0;
     var distinct = false;
     for (w.ends.slice(s.wires.ends.items)) |e| {
+        const object = (e.object.unwrap() orelse continue).index();
         var box: ?Rect = null;
-        if (e.object.index()) |object| {
-            const anchor = s.attach.anchor(object);
-            if (anchor != null and anchor.?.positive()) {
-                box = anchor;
-            } else {
-                const a = s.attach.attachRect(object);
-                box = if (a != null and a.?.positive()) a else reanchor(s, object);
-            }
+        const anchor = s.attach.anchor(object);
+        if (anchor != null and anchor.?.positive()) {
+            box = anchor;
+        } else {
+            const a = s.attach.attachRect(object);
+            box = if (a != null and a.?.positive()) a else reanchor(s, object);
         }
         const b = box orelse continue;
         if (first) |f| {
@@ -362,7 +361,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
         const sk = c.facts[w.object.index()].signal_kind orelse continue;
         const d = wires.arrayDims(sk) orelse continue;
         for (w.ends.slice(s.wires.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             if (s.attach.attachRect(object) == null) continue;
             const t = s.attach.endpointTerminal(object);
             if (t == none) continue;
@@ -376,7 +375,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
     for (s.wires.wires.items, visible) |w, vis| {
         if (!vis) continue;
         for (w.ends.slice(s.wires.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             if (s.attach.attachRect(object) == null) continue;
             const t = s.attach.endpointTerminal(object);
             if (t == none or !borderClass(c.class(t))) continue;
@@ -589,7 +588,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (s.wires.wires.items, visible) |w, v| {
         if (!v) continue;
         for (w.ends.slice(s.wires.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             const t = s.attach.endpointTerminal(object);
             if (t == none or !s.flags[t].wire_terminal) continue;
             const entry = try appearance.getOrPut(gpa, t);
@@ -602,7 +601,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| if (phaseOf(s, visible, r) == .decoration) out.appendAssumeCapacity(rowOf(s, r));
     for (s.wires.wires.items, visible, 0..) |w, v, i| if (v) {
         var row = rowOf(s, w.object.index());
-        row.wire = .of(i);
+        row.wire = .wrap(.of(i));
         try out.append(gpa, row);
     };
     for (depth_order) |r| {
@@ -617,7 +616,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
             flags.glyph = true;
             flags.disabled = flags.disabled or s.flags[r].disabled;
             var row = make(g, flags, box.shift(frame.top, frame.left));
-            row.glyph = .of(c.facts[g].term_bmp.?);
+            row.glyph = .wrap(c.facts[g].term_bmp.?);
             try out.append(gpa, row);
         };
     }
@@ -661,7 +660,7 @@ fn backed(s: *const State, r: u32) bool {
     const c = s.graph;
     const o = c.objects[r];
     if (o.flags.label_hidden or o.colors.background == .none) return false;
-    const holder = o.parent.index() orelse return false;
+    const holder = (o.parent.unwrap() orelse return false).index();
     return switch (c.class(holder)) {
         .frame => true,
         .array => !o.flags.label_no_backing,
@@ -681,7 +680,7 @@ fn annotate(s: *const State, visible: []const bool, out: []lw.Derived.Draw) erro
     for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;
         for (w.ends.slice(s.wires.ends.items)) |e| {
-            const object = e.object.index() orelse continue;
+            const object = (e.object.unwrap() orelse continue).index();
             if (!e.flags.has_anchor) continue;
             if (e.anchor.right -% e.anchor.left <= 0 and e.anchor.bottom -% e.anchor.top <= 0) continue;
             const at = s.attach.attachRect(object) orelse continue;
@@ -691,10 +690,10 @@ fn annotate(s: *const State, visible: []const bool, out: []lw.Derived.Draw) erro
     for (out) |*row| {
         switch (row.part) {
             .whole => if (row.flags.wire_terminal) {
-                row.wire = .from(square.get(row.rect));
+                row.wire = .wrap(square.get(row.rect));
             },
             .arrow => if (arrowTarget(c, row.object.index())) |target| {
-                row.target = .of(target);
+                row.target = .wrap(.of(target));
                 row.target_rect = rectOf(targetRect(c, target));
             },
             else => {},

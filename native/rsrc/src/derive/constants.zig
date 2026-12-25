@@ -14,7 +14,6 @@ const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
 const BytesSpan = lw.Span(.bytes);
 const Ref = lw.Ref;
-const Optional = lw.Optional;
 const Code = types.Code;
 const none = schema.none;
 
@@ -260,13 +259,13 @@ const Builder = struct {
                 if (b.rowless) {
                     for (0..@intCast(count)) |_| {
                         const m = b.marks();
-                        var e = blank(.none, .of(element));
+                        var e = blank(.none, .wrap(.of(element)));
                         if (!try b.value(&e, f, end, at, element, depth + 1)) return false;
                         b.restore(m);
                     }
                     return true;
                 }
-                const first = try b.reserve(.of(element), @intCast(count));
+                const first = try b.reserve(.wrap(.of(element)), @intCast(count));
                 for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
                 row.elements = .{ .first = .of(first), .count = @intCast(count) };
                 return true;
@@ -278,7 +277,7 @@ const Builder = struct {
                 for (members, 0..) |w, k| {
                     const member = b.pools.indexed(r, w.value);
                     if (member == none) return false;
-                    b.elements.items[first + k].type = .of(member);
+                    b.elements.items[first + k].type = .wrap(.of(member));
                     if (!try b.part(f, end, at, member, first + k, depth)) return false;
                 }
                 row.kind = .cluster;
@@ -306,7 +305,7 @@ const Builder = struct {
         }
     }
 
-    fn reserve(b: *Builder, ty: Optional(Ref(lw.Stored.Type)), count: usize) error{OutOfMemory}!usize {
+    fn reserve(b: *Builder, ty: Ref(lw.Stored.Type).Optional, count: usize) error{OutOfMemory}!usize {
         const gpa = b.graph.doc.gpa;
         const first = b.elements.items.len;
         try b.elements.appendNTimes(gpa, blank(.none, ty), count);
@@ -315,7 +314,7 @@ const Builder = struct {
 
     fn part(b: *Builder, f: Flat, end: usize, at: *usize, type_row: u32, slot: usize, depth: u32) error{OutOfMemory}!bool {
         var e = b.elements.items[slot];
-        e.type = .of(type_row);
+        e.type = .wrap(.of(type_row));
         const from = at.*;
         if (!try b.value(&e, f, end, at, type_row, depth + 1)) return false;
         e.raw = .of(sub(f, from, at.* - from));
@@ -361,7 +360,7 @@ fn componentsFill(body: []const u8) bool {
     return at == body.len;
 }
 
-fn blank(object: Optional(Ref(lw.Derived.Object)), ty: Optional(Ref(lw.Stored.Type))) lw.Derived.Constant {
+fn blank(object: Ref(lw.Derived.Object).Optional, ty: Ref(lw.Stored.Type).Optional) lw.Derived.Constant {
     return declarations.row(lw.Derived.Constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
@@ -443,12 +442,12 @@ fn stored(b: *Builder, row: *lw.Derived.Constant, rec_row: u32) error{OutOfMemor
         f.bytes = c.pool[rec.value..][0..rec.extent];
         row.raw = .of(f.span);
     } else return;
-    if (row.type.index()) |ty| _ = try b.typed(row, f, ty);
+    if (row.type.unwrap()) |ty| _ = try b.typed(row, f, ty.index());
 }
 
 fn slotted(b: *Builder, row: *lw.Derived.Constant, span: BytesSpan) error{OutOfMemory}!void {
     row.raw = .of(span);
-    if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
+    if (row.type.unwrap()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty.index());
 }
 
 pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
@@ -465,7 +464,7 @@ pub fn readDefaults(c: *const ObjectGraph) error{OutOfMemory}![]u32 {
         const rec = c.records[c.facts[r].default_data];
         if (rec.shape != .bytes) continue;
         const m = b.marks();
-        var row = blank(.of(r), obj.type);
+        var row = blank(.wrap(.of(r)), obj.type);
         try stored(&b, &row, c.facts[r].default_data);
         b.restore(m);
         if (row.kind != .undecoded) try out.append(gpa, rec.value);
@@ -494,7 +493,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (c.class(r) != .constant or !c.isDiagram(r)) continue;
-        var row = blank(.of(r), obj.type);
+        var row = blank(.wrap(.of(r)), obj.type);
         row.label = shownLabel(c, r);
         row.format = .of(c.packedText(formatOf(c, r)));
         row.first_shown = firstShown(c, r);
@@ -512,7 +511,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     for (c.objects, 0..) |obj, ri| {
         const r: u32 = @intCast(ri);
         if (!isControl(c, r)) continue;
-        var row = blank(.of(r), obj.type);
+        var row = blank(.wrap(.of(r)), obj.type);
         const rec_row = c.facts[r].default_data;
         if (rec_row != none) {
             try stored(&b, &row, rec_row);
@@ -550,7 +549,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
             const first = list.items.len;
             try list.appendSlice(gpa, row.elements.slice(b.elements.items));
             row.elements.first = .of(first);
-            if (row.kind == .cluster) if (row.object.index()) |object| if (c.isDiagram(object)) memberObjects(c, object, list.items[first..]);
+            if (row.kind == .cluster) if (row.object.unwrap()) |object| if (c.isDiagram(object.index())) memberObjects(c, object.index(), list.items[first..]);
         }
         list.items[i] = row;
     }
@@ -581,7 +580,7 @@ fn memberObjects(c: *const ObjectGraph, object: u32, members: []lw.Derived.Const
         if (n != members.len) return;
         n = 0;
         for (c.records[k + 1 .. rec.end]) |x| if (x.shape == .reference) {
-            members[n].object = .of(c.findNear(@intCast(display), x.value));
+            members[n].object = .wrap(.of(c.findNear(@intCast(display), x.value)));
             n += 1;
         };
         return;

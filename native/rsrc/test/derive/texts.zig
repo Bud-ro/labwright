@@ -159,7 +159,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
         try testing.expectEqualStrings(w.text, d.bytes(t.text));
     }
     const summary = d.derived.summary;
-    try testing.expect(summary[0].panel.is(row.of(objects, 100)));
+    try testing.expect(summary[0].panel.unwrap().?.is(row.of(objects, 100)));
     try testing.expect(summary[0].diagram == .none);
     const ds = d.derived.draws;
     var seen_control = false;

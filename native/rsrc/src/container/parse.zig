@@ -227,7 +227,7 @@ fn layNames(b: *Builder, names: []const u8, descs: []Descriptor) Error!void {
         const len = names[at];
         if (at + 1 + len > names.len) return error.Damaged;
         b.tables.sections.items[r].name = .of(try b.bytes(names[at + 1 ..][0..len]));
-        b.tables.sections.items[r].name_order = .of(k);
+        b.tables.sections.items[r].name_order = .wrap(@intCast(k));
         at += 1 + len;
     }
     if (at != names.len) return error.Damaged;

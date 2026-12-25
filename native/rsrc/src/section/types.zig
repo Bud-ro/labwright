@@ -953,7 +953,7 @@ pub const Marks = struct {
     }
 
     pub fn field(m: Marks, comptime table: lw.Table, r: u32, comptime f: std.meta.FieldEnum(declarations.of(table).row), at: u64, len: u64) error{OutOfMemory}!void {
-        try m.list.append(m.gpa, .{ .table = table, .field_index = .of(schema.field(declarations.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
+        try m.list.append(m.gpa, .{ .table = table, .field_index = .wrap(schema.field(declarations.of(table).row, f)), .row = .of(r), .at = @intCast(m.base + at), .len = @intCast(len) });
     }
 };
 

@@ -781,10 +781,10 @@ fn typeRef(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context) Error!
         const v = ctx.version orelse return error.Fault;
         const grammar: lw.Stored.TypePool.Grammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
         t.form = .pool;
-        t.pool = .of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
+        t.pool = .wrap(.of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Fault => return error.Fault,
-        });
+        }));
     }
     return .{ .table = .type_ref, .row = try push(gpa, &b.tables.type_refs, t) };
 }
@@ -802,7 +802,7 @@ fn imageDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     if (png_here or png_padded) {
         m.form = if (png_here) .png else .padded_png;
         if (png_here) try read(layouts.image_gap, r, b, &m) else try read(layouts.image_padded_gap, r, b, &m);
-        m.picture = .of(try pictureDecode(b, r, section));
+        m.picture = .wrap(.of(try pictureDecode(b, r, section)));
     } else {
         m.form = .raster;
         try read(layouts.image_gap, r, b, &m);
@@ -912,7 +912,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
                     if (diagram) {
                         e.value = .of(try r.span(len));
                     } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, icon, ctx.steps)) |f| {
-                        e.variant = .of(f.row);
+                        e.variant = .wrap(.of(f.row));
                         r.at = end;
                     } else {
                         e.value = .of(try r.span(len));
@@ -927,7 +927,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
                     const end = (try data_space.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = .of(try r.span(end - r.at));
                 } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
-                    e.variant = .of(f.row);
+                    e.variant = .wrap(.of(f.row));
                     r.at = f.end;
                 } else {
                     const end = (try data_space.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
@@ -973,20 +973,20 @@ fn tagEntry(w: Encoder, x: lw.Stored.TagEntry, framing: lw.Stored.TagStore.Value
     const at = w.out.at();
     try w.counted(x.name);
     try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
-    if (x.variant.index()) |v| {
+    if (x.variant.unwrap()) |v| {
         if (x.value.len != 0) return error.Invalid;
         const tables: variant.Rows = .{ .view = &w.tb.view, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
         switch (framing) {
             .bare => {
                 const v_at = w.out.at();
-                try variant.encode(tables, v, w.out);
-                try w.out.mark(.variant, v, v_at);
+                try variant.encode(tables, v.index(), w.out);
+                try w.out.mark(.variant, v.index(), v_at);
             },
             .length => {
                 const length_at = w.out.at();
                 try w.int(.be32, 0);
-                try variant.encode(tables, v, w.out);
-                try w.out.mark(.variant, v, length_at + word);
+                try variant.encode(tables, v.index(), w.out);
+                try w.out.mark(.variant, v.index(), length_at + word);
                 std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
             },
             .self_length => return error.Invalid,
@@ -1553,7 +1553,7 @@ fn encodeRow(w: Encoder, comptime t: Table, row: declarations.of(t).row, at: u32
                 try w.write(t, &.{rest("rest")}, row, at);
             },
             .pool => {
-                const pool = row.pool.index() orelse return error.Invalid;
+                const pool = (row.pool.unwrap() orelse return error.Invalid).index();
                 const pool_at = w.out.at();
                 try types.encodePool(&w.tb.view, try w.tb.one(.type_pool, pool), w.out);
                 try w.out.mark(.type_pool, pool, pool_at);
@@ -1566,7 +1566,7 @@ fn encodeRow(w: Encoder, comptime t: Table, row: declarations.of(t).row, at: u32
             if (row.form == .raster) {
                 try w.write(t, &.{rest("pixels")}, row, at);
             } else {
-                const picture_row = row.picture.index() orelse return error.Invalid;
+                const picture_row = (row.picture.unwrap() orelse return error.Invalid).index();
                 const pic = try w.tb.one(.picture, picture_row);
                 const pic_at = w.out.at();
                 try pictureEncode(w, pic, picture_row);

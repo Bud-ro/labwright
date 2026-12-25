@@ -95,7 +95,7 @@ pub fn heapBody(records: []const u8) ![]u8 {
 }
 
 pub fn fieldOf(t: Table, name: []const u8) lw.Optional(u16) {
-    return .from(lw.schema.fieldIndex(t, name));
+    return .wrap(lw.schema.fieldIndex(t, name));
 }
 
 pub fn parseBytes(bytes: []const u8) !*Doc {

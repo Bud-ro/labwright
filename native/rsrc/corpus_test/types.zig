@@ -90,7 +90,7 @@ fn mapPositions(ctx: *Ctx) void {
             ctx.fail(.type_map, i, "names no pool", .{});
             continue;
         }
-        const p = m.pool.at(pools);
+        const p = m.pool.unwrap().?.at(pools);
         for (m.entries.slice(entries), 0..) |e, k| {
             const at: u32 = law.num(m.entries.first) + @as(u32, @intCast(k));
             if (m.form == .indexed) {
@@ -155,9 +155,9 @@ fn viewRowsInPool(ctx: *Ctx) void {
         const r = v.resolved.at(types);
         const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?lw.Stored.TypePool, index: u32) lw.Optional(lw.Ref(lw.Stored.Type)) {
+            fn row(p: ?lw.Stored.TypePool, index: u32) lw.Ref(lw.Stored.Type).Optional {
                 const q = p orelse return .none;
-                return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
+                return if (index < q.types.count) .wrap(.of(law.num(q.types.first) + index)) else .none;
             }
         }.row;
         if (r.shape == .array) {
@@ -175,7 +175,7 @@ fn viewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: []const lw.Stored.Type, views: []const lw.Derived.TypeView, row: lw.Optional(lw.Ref(lw.Stored.Type))) ?u8 {
+fn resolvedCode(types: []const lw.Stored.Type, views: []const lw.Derived.TypeView, row: lw.Ref(lw.Stored.Type).Optional) ?u8 {
     if (row == .none) return null;
     return @backingInt(views[law.num(row)].resolved.at(types).code);
 }
@@ -281,8 +281,7 @@ fn refnumKindsCataloged(ctx: *Ctx) void {
 fn viewsNameTheirPool(ctx: *Ctx) void {
     const pools = ctx.rows(lw.Stored.TypePool);
     for (ctx.rows(lw.Derived.TypeView), 0..) |v, i| {
-        if (v.pool == .none) continue;
-        const p = v.pool.get(pools);
+        const p = (v.pool.unwrap() orelse continue).get(pools);
         if (p == null or !law.inRun(i, p.?.types.first, p.?.types.count + p.?.nested_count)) ctx.fail(.type_view, i, "pool {d} does not hold the type", .{v.pool});
     }
 }
@@ -302,7 +301,7 @@ fn connectorPatterns(ctx: *Ctx) void {
     }
     const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
-    const pane = summary[0].connector.get(types) orelse return;
+    const pane = (summary[0].connector.unwrap() orelse return).get(types) orelse return;
     if (pane.shape == .function and std.mem.findScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
 }
 
@@ -397,7 +396,7 @@ fn connectorFunctionByKind(ctx: *Ctx) void {
     if (saves.len == 0 or summary.len == 0) return;
     const types = ctx.rows(lw.Stored.Type);
     const row = summary[0].connector;
-    const pane = row.get(types) orelse return;
+    const pane = (row.unwrap() orelse return).get(types) orelse return;
     const resolved = law.viewOf(ctx.rows(lw.Derived.TypeView), row).resolved.at(types);
     const paneless = switch (saves[0].kind) {
         .control, .global, .polymorphic => true,

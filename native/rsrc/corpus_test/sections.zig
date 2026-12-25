@@ -47,7 +47,7 @@ fn numbers(ctx: *Ctx, s: lw.Stored.Section) ?struct { block: lw.Stored.NumberBlo
 fn savedMajor(ctx: *Ctx) ?u8 {
     const s = ctx.rows(lw.Derived.Summary);
     if (s.len == 0) return null;
-    const v = s[0].version_row.get(ctx.rows(lw.Stored.Version)) orelse return null;
+    const v = (s[0].version_row.unwrap() orelse return null).get(ctx.rows(lw.Stored.Version)) orelse return null;
     return v.version.major();
 }
 
@@ -190,7 +190,8 @@ fn uidLists(ctx: *Ctx) void {
 
 fn nearestStructure(objects: []const lw.Derived.Object, o: lw.Derived.Object) ?u16 {
     var p = o.parent;
-    while (p.get(objects)) |x| {
+    while (p.unwrap()) |r| {
+        const x = r.get(objects) orelse break;
         if (x.role == .structure and x.parent != .none) return @backingInt(x.class_code);
         p = x.parent;
     }
@@ -222,7 +223,7 @@ fn foldedObjects(ctx: *Ctx) void {
 fn cpmpParameters(ctx: *Ctx) void {
     const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
-    const connector = summary[0].connector.get(ctx.rows(lw.Stored.Type)) orelse return;
+    const connector = (summary[0].connector.unwrap() orelse return).get(ctx.rows(lw.Stored.Type)) orelse return;
     for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_cpmp) continue;
         const n = numbers(ctx, s) orelse continue;

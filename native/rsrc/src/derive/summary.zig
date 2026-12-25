@@ -8,7 +8,6 @@ const std = @import("std");
 const Doc = lw.Doc;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const TypeRow = lw.Optional(lw.Ref(lw.Stored.Type));
 
 fn firstSection(doc: *const Doc, tag: Tag) ?lw.Stored.Section {
     for (doc.stored.sections) |s| {
@@ -17,13 +16,13 @@ fn firstSection(doc: *const Doc, tag: Tag) ?lw.Stored.Section {
     return null;
 }
 
-fn topType(doc: *const Doc, pool: lw.Stored.TypePool, position: u32) TypeRow {
+fn topType(doc: *const Doc, pool: lw.Stored.TypePool, position: u32) lw.Ref(lw.Stored.Type).Optional {
     if (position >= pool.top_types.count) return .none;
     const index = doc.stored.words[pool.top_types.first.index() + position].value;
-    return if (index < pool.types.count) .of(pool.types.first.index() + index) else .none;
+    return if (index < pool.types.count) .wrap(.of(pool.types.first.index() + index)) else .none;
 }
 
-fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
+fn typeRef(doc: *const Doc, tag: Tag) lw.Ref(lw.Stored.Type).Optional {
     const s = firstSection(doc, tag) orelse return .none;
     if (s.body_table != .type_ref) return .none;
     const t = s.body.at(doc.stored.type_refs);
@@ -34,12 +33,12 @@ fn typeRef(doc: *const Doc, tag: Tag) TypeRow {
             if (pools.body_table != .type_pool or index == 0) return .none;
             return topType(doc, pools.body.at(doc.stored.type_pools), index - 1);
         },
-        .pool => return if (t.pool.value()) |p| topType(doc, p.at(doc.stored.type_pools), 0) else .none,
+        .pool => return if (t.pool.unwrap()) |p| topType(doc, p.at(doc.stored.type_pools), 0) else .none,
         .prefixed => return .none,
     }
 }
 
-pub fn connector(doc: *const Doc) TypeRow {
+pub fn connector(doc: *const Doc) lw.Ref(lw.Stored.Type).Optional {
     if (doc.stored.file[0].kind == adopt.library) return .none;
     return typeRef(doc, codes.tagOf(.CONP));
 }
@@ -53,10 +52,10 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.Stored.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const lw.Derived.Object, kind: lw.Stored.Heap.Kind) lw.Optional(lw.Ref(lw.Derived.Object)) {
+fn mainRoot(doc: *const Doc, objects: []const lw.Derived.Object, kind: lw.Stored.Heap.Kind) lw.Ref(lw.Derived.Object).Optional {
     const records = doc.stored.records;
     const heaps = doc.stored.heaps;
-    var best: lw.Optional(lw.Ref(lw.Derived.Object)) = .none;
+    var best: lw.Ref(lw.Derived.Object).Optional = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
     for (codes.heap_tags, 0..) |tag, k| {
@@ -70,7 +69,7 @@ fn mainRoot(doc: *const Doc, objects: []const lw.Derived.Object, kind: lw.Stored
                 var count: u32 = 0;
                 for (objects[first..end]) |o| count += @intFromBool(o.has_bounds.set);
                 if (count > best_count) {
-                    best = .of(first);
+                    best = .wrap(.of(first));
                     best_count = count;
                 }
             }
@@ -86,8 +85,8 @@ pub fn build(doc: *const Doc, objects: []const lw.Derived.Object, texts: *std.Ar
     const sections = doc.stored.sections;
     const library = doc.stored.file[0].kind == adopt.library;
     for (sections) |s| {
-        if (s.name_order.is(0) and !library) out.name = s.name;
-        if (s.tag == codes.tagOf(.vers) and s.id == adopt.saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .of(s.body.index());
+        if (s.name_order.unwrap() == 0 and !library) out.name = s.name;
+        if (s.tag == codes.tagOf(.vers) and s.id == adopt.saving_version_id and s.body_table == .version and out.version_row == .none) out.version_row = .wrap(.of(s.body.index()));
     }
     const stored = doc.stored.texts;
     if (if (library) null else textBlockOf(doc, codes.tagOf(.TITL))) |t| {

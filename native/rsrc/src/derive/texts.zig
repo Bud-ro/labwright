@@ -204,10 +204,10 @@ fn fontTable(doc: *const lw.Doc) ?lw.Stored.FontTable {
     return null;
 }
 
-fn fontRow(table: ?lw.Stored.FontTable, font_id: u32) lw.Optional(lw.Ref(lw.Stored.Font)) {
+fn fontRow(table: ?lw.Stored.FontTable, font_id: u32) lw.Ref(lw.Stored.Font).Optional {
     const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
-    return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;
+    return if (index < t.fonts.count) .wrap(.of(t.fonts.first.index() + @as(u32, @intCast(index)))) else .none;
 }
 
 fn byObject(_: void, a: Found, b: Found) bool {
@@ -324,10 +324,10 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         }
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
-        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
-        const font: lw.Optional(lw.Ref(lw.Stored.Font)) = if (own.count != 0) runs.items[first].font else .none;
-        if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
-        try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
+        for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .wrap(run.color) });
+        const font: lw.Ref(lw.Stored.Font).Optional = if (own.count != 0) runs.items[first].font else .none;
+        if (font.unwrap()) |f| flags.bold = f.at(fonts).weight == bold_weight;
+        try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .wrap(role_of[r]) });
     }
     const t = try texts.toOwnedSlice(gpa);
     errdefer gpa.free(t);

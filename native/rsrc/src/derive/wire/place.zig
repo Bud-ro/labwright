@@ -112,7 +112,7 @@ const Placer = struct {
     }
 
     fn objectAt(p: *const Placer, wire: lw.Derived.Wire, i: usize) u32 {
-        return p.end(wire, i).object.index() orelse none;
+        return if (p.end(wire, i).object.unwrap()) |o| o.index() else none;
     }
 
     fn anchorOf(p: *const Placer, wire: lw.Derived.Wire, i: usize) ?Rect {
@@ -454,7 +454,7 @@ const Placer = struct {
     fn recordTree(p: *Placer, wire: lw.Derived.Wire, nodes: []const wires.PathNode) void {
         const ends = p.wires.ends.items[wire.ends.first.index()..][0..wire.ends.count];
         ends[0].placement = .route;
-        ends[0].segment = .from(wire.segments.first);
+        ends[0].segment = .wrap(wire.segments.first);
         if (nodes.len >= 2 and !nodes[1].starts_run) ends[0].heading = pointOf(travel(nodes[1].p, nodes[0].p));
         var seg = wire.segments.first.index();
         for (nodes, 0..) |n, j| {
@@ -465,7 +465,7 @@ const Placer = struct {
             if (!last or n.leaf_end == 0 or n.leaf_end >= ends.len) continue;
             const e = &ends[n.leaf_end];
             e.placement = .route;
-            e.segment = .of(seg - 1);
+            e.segment = .wrap(.of(seg - 1));
             e.segment_point = 1;
             e.heading = pointOf(travel(from, n.p));
         }
@@ -481,7 +481,7 @@ const Placer = struct {
             if (t.end >= ends.len) continue;
             const e = &ends[t.end];
             e.placement = t.placed;
-            e.segment = .from(wire.segments.nth(if (k == 0) 0 else wire.segments.count - 1));
+            e.segment = .wrap(wire.segments.nth(if (k == 0) 0 else wire.segments.count - 1));
             e.segment_point = @intCast(k);
             if (t.behind) e.flags.behind = true;
             const at = if (k == 0) run[0] else run[run.len - 1];

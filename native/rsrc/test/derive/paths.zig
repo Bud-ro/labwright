@@ -34,11 +34,11 @@ test "a link's path is read into components, and the connector pane is the funct
     const texts = d.derived.derived_texts;
     try testing.expectEqualStrings("x.lvlib", d.bytes(paths[0].components.nth(1).at(texts).text));
     const summary = d.derived.summary[0];
-    try testing.expect(summary.connector.is(2));
-    const pane = d.derived.type_views[summary.connector.index().?];
+    try testing.expect(summary.connector.unwrap().?.is(2));
+    const pane = d.derived.type_views[summary.connector.unwrap().?.index()];
     const members = pane.members.slice(d.derived.type_members);
     try testing.expectEqual(2, members.len);
-    try testing.expect(members[0].type.is(0));
-    try testing.expect(members[1].type.is(1));
+    try testing.expect(members[0].type.unwrap().?.is(0));
+    try testing.expect(members[1].type.unwrap().?.is(1));
     try testing.expectEqual(lw.Derived.TypeMember.Flags{}, members[0].flags);
 }

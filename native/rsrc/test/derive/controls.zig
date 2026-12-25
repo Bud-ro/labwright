@@ -39,15 +39,15 @@ test "a control has its display, range and indicator bit, and the diagram node t
     const ns = d.derived.nodes;
     const objects = d.derived.objects;
     try testing.expectEqual(1, cs.len);
-    try testing.expectEqual(101, cs[0].display.get(objects).?.oid);
+    try testing.expectEqual(101, cs[0].display.unwrap().?.at(objects).oid);
     try testing.expect(cs[0].indicator);
     try testing.expectEqual(lw.Derived.Control.Flags{ .has_minimum = true, .has_maximum = true }, cs[0].flags);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
     try testing.expect(cs[0].pane_index == .none);
-    try testing.expect(cs[0].terminal_node.is(0));
+    try testing.expect(cs[0].terminal_node.unwrap().?.is(0));
     try testing.expectEqual(lw.Derived.Node.Kind.panel_terminal, ns[0].kind);
-    try testing.expect(ns[0].what.is(0));
+    try testing.expectEqual(0, ns[0].what.unwrap());
 }
 
 test "an enum or ring lists its items among its object's texts, one row per item in order, an empty item kept" {

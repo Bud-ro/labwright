@@ -231,7 +231,7 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
     const o = ctx.rows(lw.Derived.Object);
     var out: std.ArrayList(u32) = .empty;
     for (ctx.rows(lw.Derived.Constant)) |k| {
-        const object = k.object.get(o) orelse continue;
+        const object = (k.object.unwrap() orelse continue).get(o) orelse continue;
         if (object.heap != .diagram and k.kind != .undecoded and k.raw.len != 0) out.append(ctx.worker.gpa, k.raw.at) catch law.oom();
     }
     std.mem.sort(u32, out.items, {}, std.sort.asc(u32));

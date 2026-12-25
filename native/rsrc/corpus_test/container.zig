@@ -286,7 +286,7 @@ fn extentsNest(ctx: *Ctx) void {
         if (p.len == 0) p.* = gpa.alloc(Place, doc.rowBytes(e.table).len / info.row_size) catch law.oom();
         if (end > image.len or row >= p.len) return ctx.fail(.extent, i, "{t} row {d} at {d}+{d}, past its {d} rows or the {d} bytes of the image", .{ e.table, row, e.at, e.len, p.len, image.len });
         const place = &p.*[row];
-        if (e.field_index.value()) |field| {
+        if (e.field_index.unwrap()) |field| {
             const outside = if (e.table == .section) e.at < place.end else e.at < place.at or end > place.end;
             if (field >= info.fields.len or outside or e.at < place.fields_end or e.len == 0) {
                 ctx.fail(.extent, i, "field {d} of {t} row {d} at {d}+{d}, outside its row at {d}+{d} or before the end {d} of the field before it", .{ field, e.table, row, e.at, e.len, place.at, place.end - place.at, place.fields_end });

@@ -103,7 +103,7 @@ pub const Form = union(enum) {
     float,
     /// DRAFT: A boolean held in this integer (`lw.Bool`).
     boolean: type,
-    /// DRAFT: An unsigned integer with all ones for none (`lw.Optional` of an integer).
+    /// DRAFT: An unsigned integer with all ones for none.
     nullable: type,
     /// DRAFT: Padding of this integer that is zero (`lw.Reserved`).
     reserved: type,
@@ -121,7 +121,7 @@ pub const Form = union(enum) {
     table,
     /// DRAFT: A key of a catalog list (`lw.Key`).
     key: struct { list: lw.catalog.List, int: type, fourcc: bool },
-    /// DRAFT: A row of a table (`lw.Ref`, or `lw.Optional` of one).
+    /// DRAFT: A row of a table (`lw.Ref`, or its `Optional`).
     ref: struct { table: Table, nullable: bool },
     /// DRAFT: Rows of a table (`lw.Run`).
     run: Table,
@@ -164,8 +164,10 @@ pub fn formOf(T: type) Form {
             .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = true } },
             else => @compileError("an optional that is not a pointer: " ++ @typeName(T)),
         },
-        .@"enum" => |e| if (@hasDecl(T, "nullable"))
-            (if (@TypeOf(T.table) == void) .{ .nullable = e.tag_type } else .{ .ref = .{ .table = T.table, .nullable = T.nullable } })
+        .@"enum" => |e| if (@hasDecl(T, "table"))
+            .{ .ref = .{ .table = T.table, .nullable = @hasField(T, "none") } }
+        else if (@hasDecl(T, "unwrap"))
+            .{ .nullable = e.tag_type }
         else if (@hasDecl(T, "fourcc") and @hasDecl(T, "list"))
             .{ .key = .{ .list = T.list, .int = e.tag_type, .fourcc = T.fourcc } }
         else if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"))

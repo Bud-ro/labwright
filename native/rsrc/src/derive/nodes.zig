@@ -175,7 +175,7 @@ fn subViMatch(c: *const ObjectGraph, uses: Uses, r: u32, code: cat.DiagramClass)
 
 fn ownName(c: *const ObjectGraph) []const u8 {
     for (c.doc.stored.sections) |s| {
-        if (s.name_order.is(0)) return c.pool[s.name.at..][0..s.name.len];
+        if (s.name_order.unwrap() == 0) return c.pool[s.name.at..][0..s.name.len];
     }
     return "";
 }
@@ -220,13 +220,13 @@ pub fn frameOf(c: *const ObjectGraph, s: *const structures.Built, r: u32) u32 {
 fn inPlaceFrame(c: *const ObjectGraph, s: *const structures.Built, r: u32) bool {
     const p = c.parent(r) orelse return false;
     if (s.frame_of[p] == none) return false;
-    const st = s.frames.items[s.frame_of[p]].structure.get(s.structures.items) orelse return false;
+    const st = (s.frames.items[s.frame_of[p]].structure.unwrap() orelse return false).get(s.structures.items) orelse return false;
     return st.kind == .in_place;
 }
 
 fn rootOf(c: *const ObjectGraph, r: u32) u32 {
     var at = r;
-    while (c.objects[at].parent.index()) |p| at = p;
+    while (c.objects[at].parent.unwrap()) |p| at = p.index();
     return at;
 }
 
@@ -304,10 +304,10 @@ const Builder = struct {
         try b.out.nodes.append(gpa, declarations.row(lw.Derived.Node, .{
             .object = .of(r),
             .kind = kind,
-            .what = .of(what),
+            .what = .wrap(what),
             .border = .other,
             .frame = .of(frame),
-            .inside = .of(insideOf(b.graph, b.structures, b.out.node_of, r)),
+            .inside = .wrap(.of(insideOf(b.graph, b.structures, b.out.node_of, r))),
             .path_base = .none,
             .diagram = .of(rootOf(b.graph, r)),
         }));
@@ -334,7 +334,7 @@ const Builder = struct {
         while (it.next()) |p| {
             if (c.class(p) != .frame) continue;
             const f = b.structures.frame_of[p];
-            return f != none and b.structures.frames.items[f].structure.is(b.structures.structure_of[structure]);
+            return f != none and @backingInt(b.structures.frames.items[f].structure) == b.structures.structure_of[structure];
         }
         return false;
     }
@@ -381,7 +381,7 @@ const Builder = struct {
     fn facing(b: *const Builder, n: lw.Derived.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.graph, b.structures, e);
-        return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
+        return if (f != none and @backingInt(b.structures.frames.items[f].structure) == @backingInt(n.what)) f else n.frame.index();
     }
 
     fn rightOf(b: *Builder, rec: u32) u32 {
@@ -389,7 +389,7 @@ const Builder = struct {
         var it = c.children(rec);
         while (it.next()) |k| if (c.class(k) == .right_shift_register) return k;
         for (c.refs(rec)) |k| {
-            const t = c.references[k].target.index() orelse continue;
+            const t = (c.references[k].target.unwrap() orelse continue).index();
             if (c.range_of[t] == c.range_of[rec] and c.class(t) == .right_shift_register) return t;
         }
         return none;
@@ -525,7 +525,7 @@ const Builder = struct {
         const c = b.graph;
         for (c.references) |ref| {
             if (cat.referenceId(ref.record_id) != .childRef or ref.owner.is(none)) continue;
-            const h = ref.target.index() orelse continue;
+            const h = (ref.target.unwrap() orelse continue).index();
             const owner = ref.owner.index();
             if (b.owner[h] != none or c.class(h) != .terminal_holder or c.class(owner) == .signal) continue;
             if (c.range_of[h] != c.range_of[owner]) continue;
@@ -557,23 +557,23 @@ const Builder = struct {
                 .object = .of(e),
                 .node = .of(p.node),
                 .index = row - n.terminals.first.index(),
-                .type = .of(c.endType(e)),
+                .type = .wrap(.of(c.endType(e))),
                 .direction = directionOf(c, e, n.kind == .constant),
                 .role = p.role,
                 .flags = p.flags,
                 .frame = .of(b.facing(n, e)),
-                .border = .of(b.border_of[e]),
-                .glyph = .from(c.facts[e].term_bmp),
+                .border = .wrap(.of(b.border_of[e])),
+                .glyph = .wrap(c.facts[e].term_bmp),
             });
-            if (c.firstRef(e, .dcoRef)) |oid| t.stands_for = .of(c.find(oid));
+            if (c.firstRef(e, .dcoRef)) |oid| t.stands_for = .wrap(.of(c.find(oid)));
             var parts = c.children(e);
             if (parts.next()) |part| {
                 t.part_flags = c.objects[part].flags;
-                if (t.glyph == .none) t.glyph = .from(c.facts[part].term_bmp);
+                if (t.glyph == .none) t.glyph = .wrap(c.facts[part].term_bmp);
                 t.name = typeName(c, c.typeOf(part));
             }
             if (t.glyph == .none) {
-                if (t.border.index()) |border| t.glyph = .from(c.facts[border].term_bmp);
+                if (t.border.unwrap()) |border| t.glyph = .wrap(c.facts[border.index()].term_bmp);
             }
             const child = b.attach.dcoChild(e);
             const attach_rect = b.attach.attachRect(e);
@@ -594,13 +594,13 @@ const Builder = struct {
             const ta = b.out.terminal_of[p.a];
             const tb = b.out.terminal_of[p.b];
             if (ta == none or tb == none) continue;
-            if (b.out.terminals.items[ta].pair == .none) b.out.terminals.items[ta].pair = .of(tb);
-            if (b.out.terminals.items[tb].pair == .none) b.out.terminals.items[tb].pair = .of(ta);
+            if (b.out.terminals.items[ta].pair == .none) b.out.terminals.items[ta].pair = .wrap(.of(tb));
+            if (b.out.terminals.items[tb].pair == .none) b.out.terminals.items[tb].pair = .wrap(.of(ta));
         }
         for (b.out.nodes.items) |*n| {
             if (n.kind != .border) continue;
             const anchor = b.anchor_of[n.object.index()];
-            if (anchor != none) n.what = .of(b.out.terminal_of[anchor]);
+            if (anchor != none) n.what = .wrap(b.out.terminal_of[anchor]);
         }
     }
 };

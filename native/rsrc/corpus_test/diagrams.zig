@@ -27,14 +27,14 @@ fn wireEndsOwned(ctx: *Ctx) void {
     const t = ctx.rows(lw.Derived.Terminal);
     const o = ctx.rows(lw.Derived.Object);
     for (ctx.rows(lw.Derived.Wire), 0..) |w, i| {
-        if (w.source.value()) |source| if (!w.ends.has(source)) ctx.fail(.wire, i, "source {d} is not one of its ends", .{w.source});
+        if (w.source.unwrap()) |source| if (!w.ends.has(source)) ctx.fail(.wire, i, "source {d} is not one of its ends", .{w.source});
         for (w.ends.slice(e), 0..) |x, k| {
             const at = w.ends.nth(k);
             if (!x.wire.is(i)) ctx.fail(.wire_end, at, "names wire {d} in the run of wire {d}", .{ x.wire, i });
-            if (x.object != .none and x.object.at(o).oid != x.object_oid) ctx.fail(.wire_end, at, "object {d} has oid {d}, not {d}", .{ x.object, x.object.at(o).oid, x.object_oid });
+            if (x.object != .none and x.object.unwrap().?.at(o).oid != x.object_oid) ctx.fail(.wire_end, at, "object {d} has oid {d}, not {d}", .{ x.object, x.object.unwrap().?.at(o).oid, x.object_oid });
             if (x.terminal == .none) continue;
-            if (law.num(x.terminal.at(t).node) == lw.schema.none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
-            if (law.num(x.terminal.at(t).object) != law.num(x.object)) ctx.fail(.wire_end, at, "terminal {d} is object {d}, the end names {d}", .{ x.terminal, x.terminal.at(t).object, x.object });
+            if (law.num(x.terminal.unwrap().?.at(t).node) == lw.schema.none) ctx.fail(.wire_end, at, "terminal {d} belongs to no node", .{x.terminal});
+            if (law.num(x.terminal.unwrap().?.at(t).object) != law.num(x.object)) ctx.fail(.wire_end, at, "terminal {d} is object {d}, the end names {d}", .{ x.terminal, x.terminal.unwrap().?.at(t).object, x.object });
         }
     }
 }
@@ -134,15 +134,15 @@ fn attachmentArrowsFromLabels(ctx: *Ctx) void {
     for (refs) |r| {
         if (r.record_id != attachment_ref or r.target == .none) continue;
         const label = r.owner.at(objects);
-        const arrow = r.target.at(objects);
+        const arrow = r.target.unwrap().?.at(objects);
         if (label.heap != .diagram or arrow.class_code != attachment_arrow_class or !label.has_bounds.set) continue;
         const target = for (refs) |x| {
             if (x.record_id == attached_object_ref and law.num(x.owner) == law.num(r.target)) break x.target;
         } else continue;
-        if (target == .none or !target.at(objects).has_bounds.set) continue;
+        if (target == .none or !target.unwrap().?.at(objects).has_bounds.set) continue;
         const stored = storedBounds(ctx, records, arrow) orelse continue;
         const at: [4]i32 = .{ label.bounds.left + stored[1], label.bounds.top + stored[0], label.bounds.left + stored[3], label.bounds.top + stored[2] };
-        if (!touches(at, label) or !touches(at, target.at(objects))) ctx.fail(.object, r.target, "at {d},{d},{d},{d} from its label {d} touches not both it and {d}", .{ at[0], at[1], at[2], at[3], r.owner, target });
+        if (!touches(at, label) or !touches(at, target.unwrap().?.at(objects))) ctx.fail(.object, r.target, "at {d},{d},{d},{d} from its label {d} touches not both it and {d}", .{ at[0], at[1], at[2], at[3], r.owner, target });
     }
 }
 
@@ -158,7 +158,7 @@ fn indexingSplitsNets(ctx: *Ctx) void {
         if (b.border == .none or b.wire == .none) continue;
         const i = indexing.get(law.num(b.border)) orelse continue;
         const a = t[i];
-        if (b.wire != a.wire and a.wire.at(w).net == b.wire.at(w).net) ctx.fail(.terminal, k, "on the border of indexing terminal {d}, in the net of its wire", .{i});
+        if (b.wire != a.wire and a.wire.unwrap().?.at(w).net == b.wire.unwrap().?.at(w).net) ctx.fail(.terminal, k, "on the border of indexing terminal {d}, in the net of its wire", .{i});
     }
 }
 
@@ -190,10 +190,10 @@ fn structureFramesOwned(ctx: *Ctx) void {
     for (ctx.rows(lw.Derived.Structure), 0..) |s, i| {
         owned += s.frames.count;
         for (s.frames.slice(f), 0..) |x, k| {
-            if (!x.structure.is(i) or x.index != k) ctx.fail(.frame, s.frames.nth(k), "structure {d} index {d} in the run of structure {d} at {d}", .{ x.structure, x.index, i, k });
+            if (!x.structure.unwrap().?.is(i) or x.index != k) ctx.fail(.frame, s.frames.nth(k), "structure {d} index {d} in the run of structure {d} at {d}", .{ x.structure, x.index, i, k });
         }
-        if (s.shown.value()) |shown| if (!s.frames.has(shown)) ctx.fail(.structure, i, "shows frame {d}, not one of its own", .{s.shown});
-        if (s.default_frame.value()) |frame| if (!s.frames.has(frame)) ctx.fail(.structure, i, "defaults to frame {d}, not one of its own", .{s.default_frame});
+        if (s.shown.unwrap()) |shown| if (!s.frames.has(shown)) ctx.fail(.structure, i, "shows frame {d}, not one of its own", .{s.shown});
+        if (s.default_frame.unwrap()) |frame| if (!s.frames.has(frame)) ctx.fail(.structure, i, "defaults to frame {d}, not one of its own", .{s.default_frame});
     }
     var top: usize = 0;
     for (f) |x| top += @intFromBool(x.structure == .none);
@@ -211,7 +211,7 @@ fn topFrames(ctx: *Ctx) void {
         tops += 1;
         const obj = x.object.at(o);
         const p = obj.parent;
-        if (obj.role != .frame or p == .none or p.at(o).parent != .none or p.at(o).heap != .diagram) ctx.fail(.frame, i, "a top frame on object {d}, not a frame whose parent is a diagram root", .{x.object});
+        if (obj.role != .frame or p == .none or p.unwrap().?.at(o).parent != .none or p.unwrap().?.at(o).heap != .diagram) ctx.fail(.frame, i, "a top frame on object {d}, not a frame whose parent is a diagram root", .{x.object});
     }
     if (tops != roots) ctx.fail(.frame, lw.schema.none, "{d} top frames for {d} diagram roots", .{ tops, roots });
 }
@@ -261,7 +261,7 @@ fn nodeKindsLink(ctx: *Ctx) void {
         switch (d.kind) {
             .structure => if (w >= s.len or law.num(s[w].object) != law.num(d.object)) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
             .constant => if (w >= k.len or law.num(k[w].object) != law.num(d.object)) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
-            .panel_terminal => if (w != lw.schema.none and (w >= controls.len or !controls[w].terminal_node.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
+            .panel_terminal => if (w != lw.schema.none and (w >= controls.len or !controls[w].terminal_node.unwrap().?.is(i))) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
             .border => if (w == lw.schema.none) {
                 for (t, 0..) |x, ti| if (law.num(x.border) == law.num(d.object)) {
                     ctx.fail(.node, at, "a border node that names no terminal, though terminal {d} lies on it", .{ti});
@@ -273,7 +273,7 @@ fn nodeKindsLink(ctx: *Ctx) void {
     }
     for (controls, 0..) |x, i| {
         const n = x.terminal_node;
-        if (n != .none and (n.at(nodes).kind != .panel_terminal or law.num(n.at(nodes).what) != i)) ctx.fail(.control, i, "node {d} does not name it back", .{n});
+        if (n != .none and (n.unwrap().?.at(nodes).kind != .panel_terminal or law.num(n.unwrap().?.at(nodes).what) != i)) ctx.fail(.control, i, "node {d} does not name it back", .{n});
     }
 }
 
@@ -337,7 +337,7 @@ fn leafEndsPlaced(ctx: *Ctx) void {
         const own = w.ends.slice(ends);
         for (own) |e| {
             if (e.segment == .none) continue;
-            const g = e.segment.at(segs);
+            const g = e.segment.unwrap().?.at(segs);
             if (leaves.getPtr(points(g)[if (e.segment_point == 0) 0 else 1])) |n| n.* = 0;
         }
         for (own, law.num(w.ends.first)..) |e, i| {
@@ -405,12 +405,12 @@ fn sourcesOfWires(ctx: *Ctx) void {
     for (ctx.rows(lw.Derived.Wire), 0..) |w, i| {
         var sources: u32 = 0;
         for (w.ends.slice(ends)) |e| {
-            const t = e.terminal.get(terminals) orelse continue;
+            const t = (e.terminal.unwrap() orelse continue).get(terminals) orelse continue;
             sources += @intFromBool(t.direction == .source);
         }
-        const source = w.source.get(ends);
-        if (sources > 1 or (source == null) != (sources == 0)) ctx.fail(.wire, i, "{d} source ends, source end {?d}", .{ sources, w.source.index() });
-        if (source) |e| if (e.terminal.get(terminals)) |t| if (t.direction != .source) ctx.fail(.wire, i, "its source end is not a source", .{});
+        const source = if (w.source.unwrap()) |r| r.get(ends) else null;
+        if (sources > 1 or (source == null) != (sources == 0)) ctx.fail(.wire, i, "{d} source ends, source end {?d}", .{ sources, w.source.unwrap() });
+        if (source) |e| if (e.terminal.unwrap()) |r| if (r.get(terminals)) |t| if (t.direction != .source) ctx.fail(.wire, i, "its source end is not a source", .{});
     }
 }
 
@@ -450,7 +450,7 @@ fn markDefault(k: []const lw.Derived.Constant, in_default: *std.bit_set.Dynamic,
 fn controlDefaultRows(ctx: *Ctx) std.bit_set.Dynamic {
     const k = ctx.rows(lw.Derived.Constant);
     var in_default = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, k.len) catch law.oom();
-    for (ctx.rows(lw.Derived.Control)) |control| if (control.default_value.index()) |r| markDefault(k, &in_default, r);
+    for (ctx.rows(lw.Derived.Control)) |control| if (control.default_value.unwrap()) |r| markDefault(k, &in_default, r.index());
     return in_default;
 }
 
@@ -471,7 +471,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
                 const rowless = in_default.isSet(i) or (product > lw.Derived.Constant.element_rows_max and elementSize(ctx, x.type) != null);
                 if (x.elements.count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements.count, product });
-                const element: lw.Optional(lw.Ref(lw.Stored.Type)) = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
+                const element: lw.Ref(lw.Stored.Type).Optional = if (law.num(x.type) < views.len) law.viewOf(views, x.type).element else .none;
                 for (x.elements.slice(k), 0..) |e, j| {
                     if (e.type != element) ctx.fail(.constant, x.elements.nth(j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
                 }
@@ -490,7 +490,7 @@ fn constantElementsOwned(ctx: *Ctx) void {
                 for (x.elements.slice(k), v.members.slice(members), 0..) |e, m, j| {
                     if (e.type != m.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
                     if (e.object == .none) continue;
-                    if (x.object == .none or e.object.at(objects).type != e.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} stands for object {d}, of type {d}", .{ j, i, e.object, e.object.at(objects).type });
+                    if (x.object == .none or e.object.unwrap().?.at(objects).type != e.type) ctx.fail(.constant, x.elements.nth(j), "member {d} of {d} stands for object {d}, of type {d}", .{ j, i, e.object, e.object.unwrap().?.at(objects).type });
                 }
             },
             .complex => {
@@ -538,7 +538,7 @@ fn numberSize(key: anytype) ?u64 {
 
 const boolean_code = 0x21;
 
-fn elementSize(ctx: *Ctx, array_type: lw.Optional(lw.Ref(lw.Stored.Type))) ?u64 {
+fn elementSize(ctx: *Ctx, array_type: lw.Ref(lw.Stored.Type).Optional) ?u64 {
     const types = ctx.rows(lw.Stored.Type);
     const views = ctx.rows(lw.Derived.TypeView);
     if (law.num(array_type) >= views.len) return null;
@@ -647,7 +647,7 @@ fn constantRawIsValue(ctx: *Ctx) void {
             continue;
         };
         if (n != x.raw.len) ctx.fail(.constant, i, "{d} bytes hold a value of {d}", .{ x.raw.len, n });
-        const object = x.object.at(o);
+        const object = x.object.unwrap().?.at(o);
         if (object.heap == .diagram and object.class_code != law.named.constant_class) continue;
         const stored = storedLen(ctx, records, object, x.raw.at) orelse {
             ctx.fail(.constant, i, "its raw bytes lie in no record or data slot of its object", .{});
@@ -677,7 +677,7 @@ fn pre100UnstoredConstantsZero(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     const o = ctx.rows(lw.Derived.Object);
     for (ctx.rows(lw.Derived.Constant), 0..) |k, i| {
-        const object = k.object.get(o) orelse continue;
+        const object = (k.object.unwrap() orelse continue).get(o) orelse continue;
         if (object.heap != .diagram) continue;
         var value: ?lw.Stored.Record = null;
         var offset: ?u32 = null;
@@ -751,7 +751,7 @@ fn drawRowsGrouped(ctx: *Ctx) void {
     const done = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
     defer ctx.worker.gpa.free(done);
     @memset(done, false);
-    var root: lw.Optional(lw.Ref(lw.Derived.Object)) = .none;
+    var root: lw.Ref(lw.Derived.Object).Optional = .none;
     var panels = false;
     for (ctx.rows(lw.Derived.Draw), 0..) |d, i| {
         var r = d.object;
@@ -761,7 +761,7 @@ fn drawRowsGrouped(ctx: *Ctx) void {
         if (done[law.num(r)]) ctx.fail(.draw, i, "the diagram or panel of root {d} resumes", .{r});
         if (r.at(o).heap == .panel) panels = true;
         if (panels and r.at(o).heap == .diagram) ctx.fail(.draw, i, "a diagram after a panel", .{});
-        root = .of(law.num(r));
+        root = .wrap(.of(law.num(r)));
     }
 }
 
@@ -769,7 +769,8 @@ fn drawRowsSayWhat(ctx: *Ctx) void {
     const wires = ctx.rows(lw.Derived.Wire);
     for (ctx.rows(lw.Derived.Draw), 0..) |d, i| {
         const at: u32 = @intCast(i);
-        const signal = if (d.wire.get(wires)) |w| w.object == d.object else false;
+        const wire = if (d.wire.unwrap()) |r| r.get(wires) else null;
+        const signal = if (wire) |w| w.object == d.object else false;
         if (signal and (d.rect.left | d.rect.top | d.rect.right | d.rect.bottom) != 0) ctx.fail(.draw, at, "the signal of wire {d} drawn with a rect", .{d.wire});
         if ((d.wire != .none) != (d.flags.wire_terminal or signal)) ctx.fail(.draw, at, "flags 0x{x} and wire {d}", .{ law.tallyKey(d.flags), d.wire });
         if (d.glyph != .none and !d.flags.glyph) ctx.fail(.draw, at, "flags 0x{x} and glyph {d}", .{ law.tallyKey(d.flags), d.glyph });
@@ -782,7 +783,7 @@ fn selectorStripsOnStructures(ctx: *Ctx) void {
     for (ctx.rows(lw.Derived.Draw), 0..) |d, i| {
         if (d.part != .strip) continue;
         const p = d.object.at(o).parent;
-        if (p == .none or p.at(o).role != .structure) ctx.fail(.draw, i, "a strip of object {d}, which no structure holds", .{d.object});
+        if (p == .none or p.unwrap().?.at(o).role != .structure) ctx.fail(.draw, i, "a strip of object {d}, which no structure holds", .{d.object});
     }
 }
 
@@ -852,7 +853,7 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
-fn shownLabel(ctx: *Ctx, o: []const lw.Derived.Object, hidden: []const bool, r: lw.Optional(lw.Ref(lw.Derived.Object))) ?u32 {
+fn shownLabel(ctx: *Ctx, o: []const lw.Derived.Object, hidden: []const bool, r: lw.Ref(lw.Derived.Object).Optional) ?u32 {
     var it = law.children(lw.Derived.Object, o, law.num(r));
     while (it.next()) |k| {
         if (o[k].heap != .diagram or o[k].class_code != law.named.text_label_class) continue;
@@ -864,8 +865,8 @@ fn shownLabel(ctx: *Ctx, o: []const lw.Derived.Object, hidden: []const bool, r: 
 
 fn underConstant(o: []const lw.Derived.Object, r: anytype) bool {
     var p = r.at(o).parent;
-    while (p != .none) : (p = p.at(o).parent) {
-        if (p.at(o).heap == .diagram and p.at(o).class_code == law.named.constant_class) return true;
+    while (p != .none) : (p = p.unwrap().?.at(o).parent) {
+        if (p.unwrap().?.at(o).heap == .diagram and p.unwrap().?.at(o).class_code == law.named.constant_class) return true;
     }
     return false;
 }
@@ -885,7 +886,7 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
     for (ctx.rows(lw.Derived.Draw), 0..) |d, i| {
         if (d.part != .whole or d.flags.shell_wrap or d.flags.glyph or d.flags.wire_terminal or !d.object.at(o).has_bounds.set or !underConstant(o, d.object)) continue;
         const b = bounds(d.object.at(o));
-        const l = bounds(o[shownLabel(ctx, o, hidden, .of(law.num(d.object))) orelse continue]);
+        const l = bounds(o[shownLabel(ctx, o, hidden, .wrap(.of(law.num(d.object)))) orelse continue]);
         if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;
         const r = [4]i32{ d.rect.left, d.rect.top, d.rect.right, d.rect.bottom };
         const hull = [4]i32{ @min(r[0], l[0]), @min(r[1], l[1]), @max(r[2], l[2]), @max(r[3], l[3]) };
@@ -911,7 +912,7 @@ fn wireEndTypesRead(ctx: *Ctx) void {
         for (w.ends.slice(ends), 0..) |e, k| {
             if (e.type != .none and (!w.flags.has_type_code or e.object == .none)) ctx.fail(.wire_end, w.ends.nth(k), "reads type {d}, while its wire records no type code or it names no object", .{e.type});
         }
-        const source = w.source.value() orelse continue;
+        const source = w.source.unwrap() orelse continue;
         if (w.type_code == refnum_code or w.type_code == typed_refnum_code) continue;
         const own = source.at(ends).type;
         if (own != .none and own != w.type) ctx.fail(.wire, i, "its source reads type {d}, the wire {d}", .{ own, w.type });
@@ -926,7 +927,7 @@ fn shiftRegistersPaired(ctx: *Ctx) void {
             .shift_right => .shift_left,
             else => continue,
         };
-        const p = t.pair.get(terminals) orelse {
+        const p = (if (t.pair.unwrap()) |r| r.get(terminals) else null) orelse {
             ctx.fail(.terminal, i, "a {t} terminal of node {d} with no pair", .{ t.role, t.node });
             continue;
         };

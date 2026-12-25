@@ -106,7 +106,7 @@ test "an arrow names the object it points at and the element frame of an array i
             continue;
         }
         arrows += 1;
-        try testing.expectEqual(10, row.target.get(objects).?.oid);
+        try testing.expectEqual(10, row.target.unwrap().?.at(objects).oid);
         try testing.expectEqual(Rect{ .left = 10, .top = 4, .right = 60, .bottom = 40 }, row.target_rect);
     }
     try testing.expectEqual(1, arrows);

@@ -435,7 +435,7 @@ fn directoryMembers(ctx: *Ctx) void {
             const summary = inner.derived.summary;
             const versions = inner.stored.versions;
             if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, k, "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
-            const version = if (summary.len == 0) null else summary[0].version_row.get(versions);
+            const version = if (summary.len == 0) null else if (summary[0].version_row.unwrap()) |r| r.get(versions) else null;
             if (version == null) {
                 ctx.fail(.directory_entry, k, "a member without a version", .{});
             } else if (version.?.version.major() != e.version.major()) {
@@ -545,7 +545,7 @@ fn iconEditsFramed(ctx: *Ctx) void {
                 if (icon) ctx.fail(.tag_entry, i, "an icon editor value that is not a variant", .{});
                 continue;
             }
-            const v = e.variant.at(variants);
+            const v = e.variant.unwrap().?.at(variants);
             if (!icon) {
                 if (v.icon_edit != .none) ctx.fail(.tag_entry, i, "an icon edit under another tag", .{});
                 continue;

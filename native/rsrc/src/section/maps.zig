@@ -53,7 +53,7 @@ fn isInline(data: []const u8) bool {
 pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: ?u32) types.Error!u32 {
     const gpa = b.gpa;
     const entries = b.begin(.type_map_entry);
-    var row: lw.Stored.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .of(p) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
+    var row: lw.Stored.TypeMap = .{ .section = .of(section), .form = .indexed, .pool = if (file_pool) |p| .wrap(.of(p)) else .none, .first_position = @fromBackingInt(0), .entries = .empty };
     if (!isInline(data)) {
         const count = canonicalWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
@@ -75,7 +75,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, file_pool:
         try d.bases();
         const pool = try types.addPool(b, section, pool_types, n, .{ .first = .of(b.tables.words.items.len), .count = 0 }, types.pre86_inline);
         row.form = .@"inline";
-        row.pool = .of(pool);
+        row.pool = .wrap(.of(pool));
         const count = canonicalWord(data, end) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
         var at = count.end;
@@ -107,13 +107,13 @@ pub fn encode(v: *const types.View, pools: []const lw.Stored.TypePool, entries: 
             }
         },
         .@"inline" => {
-            const pool = m.pool.index() orelse return error.Invalid;
-            const p = m.pool.get(pools) orelse return error.Invalid;
+            const pool = m.pool.unwrap() orelse return error.Invalid;
+            const p = pool.get(pools) orelse return error.Invalid;
             const pool_at = out.at();
             try types.put16(out, 0);
             try types.put16(out, p.types.count);
             try types.encodeRun(v, out, p.types.first.index(), p.types.count, types.pre86_inline);
-            try out.mark(.type_pool, pool, pool_at);
+            try out.mark(.type_pool, pool.index(), pool_at);
             try putPacked(out, m.entries.count);
             for (run, 0..) |e, i| {
                 const at = out.at();
@@ -144,7 +144,7 @@ pub fn decodeHeapTypes(b: *Builder, data: []const u8, base: u32, section: u32) t
         const top = try d.topList(end);
         if (top.end != data.len) return error.Fault;
         try d.bases();
-        row.pool = .of(try types.addPool(b, section, pool_types, n, .{ .first = .of(top.first), .count = 0 }, types.pre86_inline));
+        row.pool = .wrap(.of(try types.addPool(b, section, pool_types, n, .{ .first = .of(top.first), .count = 0 }, types.pre86_inline)));
         row.form = pre86_inline_heap_types;
         row.words = .{ .first = .of(top.first), .count = top.count };
     } else {
@@ -163,12 +163,12 @@ pub fn encodeHeapTypes(v: *const types.View, pools: []const lw.Stored.TypePool, 
             try types.put16(out, h.b);
         },
         .@"inline" => {
-            const pool = h.pool.index() orelse return error.Invalid;
-            const p = h.pool.get(pools) orelse return error.Invalid;
+            const pool = h.pool.unwrap() orelse return error.Invalid;
+            const p = pool.get(pools) orelse return error.Invalid;
             const pool_at = out.at();
             try types.put32(out, p.types.count);
             try types.encodeRun(v, out, p.types.first.index(), p.types.count, types.pre86_inline);
-            try out.mark(.type_pool, pool, pool_at);
+            try out.mark(.type_pool, pool.index(), pool_at);
             try types.encodeWords16(v, out, h.words.first.index(), h.words.count);
         },
         .other => {},

@@ -37,7 +37,7 @@ test "a constant without a type is undecoded" {
     try testing.expectEqual(lw.Derived.Constant.Kind.undecoded, ks[0].kind);
     try testing.expectEqual(0, ks[0].integer);
     try testing.expectEqual(lw.Derived.Node.Kind.constant, ns[0].kind);
-    try testing.expect(ns[0].what.is(0));
+    try testing.expectEqual(0, ns[0].what.unwrap());
     try testing.expectEqual(1, ts.len);
 }
 

@@ -12,8 +12,6 @@ pub fn Ref(R: type) type {
 
         const Self = @This();
         pub const table: Table = R.meta.table;
-        pub const Row: type = R;
-        pub const nullable = false;
 
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(u32, @intCast(i)));
@@ -36,6 +34,22 @@ pub fn Ref(R: type) type {
             if (@backingInt(r) >= rows.len) return null;
             return rows[@backingInt(r)];
         }
+
+        /// DRAFT: A row of the table whose row struct is `R`, or none: all ones.
+        pub const Optional = enum(u32) {
+            none = std.math.maxInt(u32),
+            _,
+
+            pub const table = Self.table;
+
+            pub fn unwrap(o: @This()) ?Self {
+                return if (o == .none) null else @fromBackingInt(@backingInt(o));
+            }
+
+            pub fn wrap(r: ?Self) @This() {
+                return if (r) |x| @fromBackingInt(@backingInt(x)) else .none;
+            }
+        };
     };
 }
 
@@ -93,56 +107,21 @@ pub fn Run(R: type) type {
     };
 }
 
-/// DRAFT: A `T` or none, held as `T` is with all ones for none: the form an `extern struct` can hold of
-/// `?T`, since Zig gives a non-pointer optional no guaranteed layout. `T` is a row reference (`Ref`)
-/// or an unsigned integer. `o.value()` is the `?T`, `Optional(T).from(v)` the field holding `v`.
+/// DRAFT: An unsigned integer of `T` or none: all ones. Zig gives `?T` no layout an `extern struct` can hold.
 pub fn Optional(T: type) type {
-    const is_ref = @typeInfo(T) == .@"enum" and @hasDecl(T, "nullable");
-    const B: type = if (is_ref) u32 else T;
-    const Row: type = if (is_ref) T.Row else void;
-    if (@typeInfo(B) != .int or @typeInfo(B).int.signedness != .unsigned) @compileError("Optional holds a Ref or an unsigned integer, not " ++ @typeName(T));
-    return enum(B) {
-        none = std.math.maxInt(B),
+    if (@typeInfo(T).int.signedness != .unsigned) @compileError("Optional holds an unsigned integer, not " ++ @typeName(T));
+    return enum(T) {
+        none = std.math.maxInt(T),
         _,
 
         const Self = @This();
-        pub const nullable = true;
-        /// DRAFT: The table the row belongs to, for an optional row reference.
-        pub const table = if (is_ref) T.table else @as(void, {});
 
-        pub fn value(o: Self) ?T {
-            if (o == .none) return null;
-            return if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
+        pub fn unwrap(o: Self) ?T {
+            return if (o == .none) null else @backingInt(o);
         }
 
-        pub fn from(v: ?T) Self {
-            const x = v orelse return .none;
-            return @fromBackingInt(if (is_ref) @backingInt(x) else x);
-        }
-
-        pub fn of(i: usize) Self {
-            return @fromBackingInt(@as(B, @intCast(i)));
-        }
-
-        pub fn is(r: Self, i: usize) bool {
-            return @backingInt(r) == i;
-        }
-
-        pub fn index(r: Self) ?B {
-            if (r == .none) return null;
-            return @backingInt(r);
-        }
-
-        /// DRAFT: The row it names among `rows`; `r` is not none.
-        pub fn at(r: Self, rows: []const Row) Row {
-            std.debug.assert(r != .none);
-            return rows[@backingInt(r)];
-        }
-
-        /// DRAFT: The row it names among `rows`, or null when it is none or lies past them.
-        pub fn get(r: Self, rows: []const Row) ?Row {
-            if (@backingInt(r) >= rows.len) return null;
-            return rows[@backingInt(r)];
+        pub fn wrap(v: ?T) Self {
+            return if (v) |x| @fromBackingInt(x) else .none;
         }
     };
 }

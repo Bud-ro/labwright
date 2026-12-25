@@ -73,9 +73,9 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(3, ws[0].type_depth);
     try testing.expectEqual(0, ws[0].dimensions);
-    try testing.expectEqual(ws[0].ends.nth(1), ws[0].source.value());
-    try testing.expectEqual(0x50, @backingInt(ws[0].type.get(types).?.code));
-    try testing.expectEqualStrings("pt", d.bytes(ws[0].type.get(types).?.label));
+    try testing.expectEqual(ws[0].ends.nth(1), ws[0].source.unwrap());
+    try testing.expectEqual(0x50, @backingInt(ws[0].type.unwrap().?.at(types).code));
+    try testing.expectEqualStrings("pt", d.bytes(ws[0].type.unwrap().?.at(types).label));
 }
 
 test "a cluster wire whose ends carry different clusters says its ends disagree and gives each end its own cluster" {
@@ -123,9 +123,9 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     const types = d.stored.types;
     const es = d.derived.wire_ends;
     try testing.expect(ws[0].flags.ends_disagree);
-    try testing.expectEqualStrings("pt", d.bytes(ws[0].type.get(types).?.label));
-    try testing.expectEqualStrings("pt", d.bytes(es[0].type.get(types).?.label));
-    try testing.expectEqualStrings("qt", d.bytes(es[1].type.get(types).?.label));
+    try testing.expectEqualStrings("pt", d.bytes(ws[0].type.unwrap().?.at(types).label));
+    try testing.expectEqualStrings("pt", d.bytes(es[0].type.unwrap().?.at(types).label));
+    try testing.expectEqualStrings("qt", d.bytes(es[1].type.unwrap().?.at(types).label));
 }
 
 const path_evidence = 0xa4;

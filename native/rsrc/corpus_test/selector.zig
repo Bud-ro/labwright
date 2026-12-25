@@ -154,7 +154,7 @@ fn labelsMatch(ctx: *Ctx) void {
     const all = ctx.rows(lw.Derived.CaseRange);
     for (ctx.rows(lw.Derived.Structure), 0..) |s, i| {
         if (s.kind != .case or s.shown == .none) continue;
-        const shown = s.shown.at(frames);
+        const shown = s.shown.unwrap().?.at(frames);
         if (shown.ranges.count == 0 or shown.ranges.count > max_ranges) continue;
         var raw: Buffer = .{};
         if (s.label.len == 0) continue;

@@ -26,7 +26,7 @@ pub const Built = struct {
 };
 
 fn paneTerminals(c: *const ObjectGraph, controls: []const u32, out: []u32) void {
-    const connector = summary.connector(c.doc).value() orelse return;
+    const connector = summary.connector(c.doc).unwrap() orelse return;
     const pane = connector.at(c.doc.stored.types);
     if (pane.shape != .function) return;
     const count = pane.words.count;
@@ -85,7 +85,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
             }
         }
         const items_first: u32 = @intCast(items.items.len);
-        var row = declarations.row(lw.Derived.Control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = obj.flags.indicator });
+        var row = declarations.row(lw.Derived.Control, .{ .object = .of(r), .display = if (display == none) .none else .wrap(.of(display)), .type = obj.type, .indicator = obj.flags.indicator });
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {
@@ -110,7 +110,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     defer gpa.free(panes);
     @memset(panes, none);
     paneTerminals(c, typed.items, panes);
-    for (panes, typed_rows.items) |p, row| list.items[row].pane_index = .of(p);
+    for (panes, typed_rows.items) |p, row| list.items[row].pane_index = .wrap(p);
     const texts = try items.toOwnedSlice(gpa);
     errdefer gpa.free(texts);
     return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of, .items = texts };
@@ -181,15 +181,15 @@ fn partRole(c: *const ObjectGraph, r: u32) ?u32 {
 
 pub fn labelAll(c: *const ObjectGraph, list: []lw.Derived.Control, labels: []const lw.Derived.Label) error{OutOfMemory}!void {
     const gpa = c.doc.gpa;
-    const of_owner = try gpa.alloc(lw.Optional(lw.Ref(lw.Derived.Label)), c.objects.len);
+    const of_owner = try gpa.alloc(lw.Ref(lw.Derived.Label).Optional, c.objects.len);
     defer gpa.free(of_owner);
     @memset(of_owner, .none);
     for (labels, 0..) |l, k| {
         const owner = l.owner.index();
-        if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == ObjectGraph.part_role.label) of_owner[owner] = .of(k);
+        if (owner != none and of_owner[owner] == .none and partRole(c, l.object.index()) == ObjectGraph.part_role.label) of_owner[owner] = .wrap(.of(k));
     }
     for (list) |*row| {
-        const shown: lw.Optional(lw.Ref(lw.Derived.Label)) = if (row.display.index()) |d| of_owner[d] else .none;
+        const shown: lw.Ref(lw.Derived.Label).Optional = if (row.display.unwrap()) |d| of_owner[d.index()] else .none;
         if (shown != .none) {
             row.label_row = shown;
             continue;

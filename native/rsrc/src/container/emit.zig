@@ -132,7 +132,7 @@ pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     defer gpa.free(by_name);
     for (sections, 0..) |s, r| {
         name_offsets[r] = parse.unnamed;
-        if (s.name_order.value()) |order| by_name[order] = @intCast(r);
+        if (s.name_order.unwrap()) |order| by_name[order] = @intCast(r);
     }
     var names_len: u64 = 0;
     for (by_name) |r| {

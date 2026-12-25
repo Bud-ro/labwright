@@ -32,7 +32,7 @@ pub fn compute(doc: *Doc, graph: *const ObjectGraph) error{OutOfMemory}!void {
     defer constants.deinit(gpa);
     var controls = try controls_file.build(graph);
     defer controls.deinit(gpa);
-    for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .of(v);
+    for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .wrap(.of(v));
     var nodes = try nodes_file.build(graph, &attach, &structures, &constants);
     defer nodes.deinit(gpa);
     var derived_texts: std.ArrayList(lw.Derived.Text) = .empty;
@@ -89,17 +89,17 @@ fn wireUp(doc: *Doc, graph: *const ObjectGraph, attach: *const attach_file.Index
     var wires = try wires_file.build(graph, attach, structures);
     defer wires.deinit(gpa);
     for (wires.ends.items) |*e| {
-        const object = e.object.index() orelse continue;
-        e.terminal = .of(nodes.terminal_of[object]);
-        const t = e.terminal.index() orelse continue;
-        if (nodes.terminals.items[t].wire == .none) nodes.terminals.items[t].wire = .from(e.wire);
+        const object = (e.object.unwrap() orelse continue).index();
+        e.terminal = .wrap(.of(nodes.terminal_of[object]));
+        const t = (e.terminal.unwrap() orelse continue).index();
+        if (nodes.terminals.items[t].wire == .none) nodes.terminals.items[t].wire = .wrap(e.wire);
     }
     for (wires.wires.items) |*wire| {
         var open: [2]u32 = .{ lw.schema.none, lw.schema.none };
         var opens: [2]u32 = .{ 0, 0 };
         for (wire.ends.slice(wires.ends.items), wire.ends.first.index()..) |e, i| {
-            const object = e.object.index() orelse continue;
-            const d: lw.Derived.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
+            const object = (e.object.unwrap() orelse continue).index();
+            const d: lw.Derived.Terminal.Direction = if (e.terminal.unwrap()) |t| nodes.terminals.items[t.index()].direction else nodes_file.directionOf(graph, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -109,30 +109,30 @@ fn wireUp(doc: *Doc, graph: *const ObjectGraph, attach: *const attach_file.Index
         }
         const pick: ?u32 = if (opens[0] == 1) open[0] else if (opens[1] == 1) open[1] else null;
         const at = pick orelse continue;
-        wire.source = .of(at);
-        if (wires.ends.items[at].terminal.index()) |t| nodes.terminals.items[t].direction = .source;
+        wire.source = .wrap(.of(at));
+        if (wires.ends.items[at].terminal.unwrap()) |t| nodes.terminals.items[t.index()].direction = .source;
     }
     const tv = carrier.Types.of(graph);
     for (wires.wires.items) |*wire| {
         const ends = wires.ends.items[wire.ends.first.index()..][0..wire.ends.count];
         const reading = carrier.wireType(graph, &tv, wire.*, ends);
-        wire.type = .of(reading.type);
+        wire.type = .wrap(.of(reading.type));
         if (reading.disagree) wire.flags.ends_disagree = true;
-        for (ends) |*e| e.type = .of(carrier.endType(graph, &tv, wire.*, e.*));
-        wire.inside = .of(nodes_file.insideOf(graph, structures, nodes.node_of, wire.object.index()));
+        for (ends) |*e| e.type = .wrap(.of(carrier.endType(graph, &tv, wire.*, e.*)));
+        wire.inside = .wrap(.of(nodes_file.insideOf(graph, structures, nodes.node_of, wire.object.index())));
     }
     for (nodes.nodes.items, 0..) |*node, row| {
         if (node.kind != .panel_terminal) continue;
         const r = node.object.index();
         if (graph.firstRef(r, .dcoRef)) |oid| {
             const d = graph.find(oid);
-            if (d != lw.schema.none) node.what = .of(controls.control_of[d]);
+            if (d != lw.schema.none) node.what = .wrap(controls.control_of[d]);
         }
         var it = graph.refsOf(r, .dcoRef);
         while (it.next()) |oid| {
             const d = graph.find(oid);
             if (d == lw.schema.none or controls.control_of[d] == lw.schema.none) continue;
-            controls.rows[controls.control_of[d]].terminal_node = .of(row);
+            controls.rows[controls.control_of[d]].terminal_node = .wrap(.of(row));
         }
     }
     doc.derived.draws = try draw.build(graph, attach, constants, &wires, nodes.terminals.items);

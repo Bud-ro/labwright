@@ -11,7 +11,7 @@ const text_label = law.class(0x000a);
 
 fn paneMembers(ctx: *Ctx) []const lw.Derived.TypeMember {
     const connector = ctx.rows(lw.Derived.Summary)[0].connector;
-    if (connector == .none or connector.at(ctx.rows(lw.Stored.Type)).shape != .function) return &.{};
+    if (connector == .none or connector.unwrap().?.at(ctx.rows(lw.Stored.Type)).shape != .function) return &.{};
     return law.viewOf(ctx.rows(lw.Derived.TypeView), connector).members.slice(ctx.rows(lw.Derived.TypeMember));
 }
 
@@ -22,7 +22,7 @@ fn controlsArePanelObjects(ctx: *Ctx) void {
     for (controls, 0..) |k, i| {
         const at: u32 = @intCast(i);
         if (k.object.at(o).heap != .panel) ctx.fail(.control, at, "object {d} is not on a panel", .{k.object});
-        if (k.display != .none and k.display.at(o).heap != .panel) ctx.fail(.control, at, "display {d} is not on a panel", .{k.display});
+        if (k.display != .none and k.display.unwrap().?.at(o).heap != .panel) ctx.fail(.control, at, "display {d} is not on a panel", .{k.display});
         if (k.pane_index == .none) continue;
         if (law.num(k.pane_index) >= members.len) ctx.fail(.control, at, "pane index {d} of {d} members", .{ k.pane_index, members.len });
         for (controls[0..i]) |other| if (other.pane_index == k.pane_index) ctx.fail(.control, at, "pane index {d} shared", .{k.pane_index});
@@ -68,7 +68,7 @@ fn paneSlotsBound(ctx: *Ctx) void {
     const types = ctx.rows(lw.Stored.Type);
     const controls = ctx.rows(lw.Derived.Control);
     for (paneMembers(ctx), 0..) |m, i| {
-        if (m.type != .none and m.type.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, lw.schema.none, "slot {d} of type {d} and no control", .{ i, m.type });
+        if (m.type != .none and m.type.unwrap().?.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, lw.schema.none, "slot {d} of type {d} and no control", .{ i, m.type });
     }
 }
 
@@ -90,14 +90,14 @@ fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
     const controls = ctx.rows(lw.Derived.Control);
     const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
-        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        if (m.type == .none or m.type.unwrap().?.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
         if (k.type == .none) {
             ctx.fail(.type_member, lw.schema.none, "slot {d}: its control has no type", .{i});
             continue;
         }
-        const a = m.type.at(types);
-        const b = k.type.at(types);
+        const a = m.type.unwrap().?.at(types);
+        const b = k.type.unwrap().?.at(types);
         if (a.code != b.code or !std.mem.eql(u8, ctx.bytes(a.label), ctx.bytes(b.label))) ctx.fail(.type_member, lw.schema.none, "slot {d}: type {d} of code {d}, its control's {d} of code {d}", .{ i, m.type, a.code, k.type, b.code });
     }
 }
@@ -108,9 +108,9 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
     const objects = ctx.rows(lw.Derived.Object);
     const labels = ctx.rows(lw.Derived.Label);
     for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
-        if (k.label_row == .none or k.type == .none or !k.type.at(types).has_label) continue;
-        const text = ctx.bytes(k.label_row.at(labels).object.at(objects).label);
-        const name = ctx.bytes(k.type.at(types).label);
+        if (k.label_row == .none or k.type == .none or !k.type.unwrap().?.at(types).has_label) continue;
+        const text = ctx.bytes(k.label_row.unwrap().?.at(labels).object.at(objects).label);
+        const name = ctx.bytes(k.type.unwrap().?.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
         if (text.len != 0 and !std.mem.eql(u8, text, name)) ctx.fail(.control, i, "labeled \"{s}\", its type \"{s}\"", .{ law.quote(&x, text), law.quote(&y, name) });
@@ -122,7 +122,7 @@ fn paneSlotTypesAgree(ctx: *Ctx) void {
     const controls = ctx.rows(lw.Derived.Control);
     const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
-        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        if (m.type == .none or m.type.unwrap().?.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
         if (k.type != m.type) ctx.fail(.type_member, lw.schema.none, "slot {d}: type {d}, its control's type {d}", .{ i, m.type, k.type });
     }
@@ -132,11 +132,11 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
     const controls = ctx.rows(lw.Derived.Control);
     const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
-        if (m.type == .none or m.type.at(types).code == code_void) continue;
+        if (m.type == .none or m.type.unwrap().?.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
         if (k.type == .none) continue;
-        const a = ctx.bytes(m.type.at(types).label);
-        const b = ctx.bytes(k.type.at(types).label);
+        const a = ctx.bytes(m.type.unwrap().?.at(types).label);
+        const b = ctx.bytes(k.type.unwrap().?.at(types).label);
         var x: [64]u8 = undefined;
         var y: [64]u8 = undefined;
         if (!std.mem.eql(u8, a, b)) ctx.fail(.type_member, lw.schema.none, "slot {d} labeled \"{s}\", its control's type \"{s}\"", .{ i, law.quote(&x, a), law.quote(&y, b) });
@@ -167,7 +167,7 @@ fn sameValue(a: []const u8, b: []const u8) bool {
 fn controlDefaultsOwned(ctx: *Ctx) void {
     const constants = ctx.rows(lw.Derived.Constant);
     for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
-        const v = k.default_value.get(constants) orelse continue;
+        const v = (k.default_value.unwrap() orelse continue).get(constants) orelse continue;
         if (law.num(v.object) != law.num(k.object) or v.type != k.type) ctx.fail(.control, i, "default value {d} of object {d} and type {d}", .{ k.default_value, v.object, v.type });
     }
 }

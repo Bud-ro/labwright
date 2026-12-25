@@ -27,8 +27,8 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try testing.expectEqual(2, ws[0].ends.count);
     try testing.expectEqual(13, es[0].object_oid);
     try testing.expectEqual(31, es[1].object_oid);
-    try testing.expect(es[0].terminal.is(1));
-    try testing.expectEqual(ws[0].ends.first, ws[0].source.value());
+    try testing.expect(es[0].terminal.unwrap().?.is(1));
+    try testing.expectEqual(ws[0].ends.first, ws[0].source.unwrap());
     try testing.expectEqual(ws[0].type, es[0].type);
     try testing.expectEqual(ws[0].type, es[1].type);
     try testing.expectEqual(lw.Derived.WireEnd.Flags{ .has_anchor = true, .has_meets = true }, es[0].flags);

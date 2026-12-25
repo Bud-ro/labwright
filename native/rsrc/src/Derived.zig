@@ -130,7 +130,7 @@ pub const Object = extern struct {
     /// DRAFT: the record that opens it
     record: Ref(lw.Stored.Record),
     /// DRAFT: its parent, or `schema.none` at the root
-    parent: Optional(Ref(Object)),
+    parent: Ref(Object).Optional,
     /// DRAFT: one past its last descendant
     end: u32,
     /// DRAFT: its class code, which with `heap` is the key of its row of the catalog's classes
@@ -185,7 +185,7 @@ pub const Object = extern struct {
     /// bytes
     label: TextSpan,
     /// DRAFT: its type: its own, else that of the object it stands for; `schema.none` when it has none
-    type: Optional(Ref(lw.Stored.Type)),
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: 0x00RRGGBB; `schema.none` when absent or transparent. Foreground is the fgColor attribute (0x6f),
     /// not the color of a label's text, which is `TextRun.color`
     colors: Colors,
@@ -261,7 +261,7 @@ pub const Reference = extern struct {
     record: Ref(lw.Stored.Record),
     target_oid: u32,
     /// DRAFT: the object with that oid, or `schema.none` when no object has it
-    target: Optional(Ref(Object)),
+    target: Ref(Object).Optional,
     /// DRAFT: the record's id, as `lw.Stored.Record.id`; the catalog's attributes document it
     record_id: u32,
 
@@ -336,7 +336,7 @@ pub const Node = extern struct {
     frame: Ref(Frame),
     /// DRAFT: the node whose own inner diagram it is part of; `schema.none` for a node of the main diagram.
     /// Being inside such a node does not hide a node
-    inside: Optional(Ref(Node)),
+    inside: Ref(Node).Optional,
     /// DRAFT: its terminals, in the order it holds them
     terminals: Run(Terminal),
     /// DRAFT: `Kind.foreign_call`: the symbol it calls
@@ -415,13 +415,13 @@ pub const Terminal = extern struct {
     /// callee's connector pane it stands for. A terminal for a slot the callee leaves unused is
     /// observed to have an empty name and the void type
     index: u32,
-    wire: Optional(Ref(Wire)),
+    wire: Ref(Wire).Optional,
     /// DRAFT: the object its dcoRef attribute names, or `schema.none`
-    stands_for: Optional(Ref(Object)),
+    stands_for: Ref(Object).Optional,
     /// DRAFT: its object's type, else the type of the part that draws it (its first child); `schema.none` when
     /// neither has one. On a call's terminal of a LabVIEW class type: the class on the caller's
     /// wire, which may differ from the class the callee's slot declares
-    type: Optional(Ref(lw.Stored.Type)),
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: whether it gives or takes the wire's value. The first rule that applies decides:
     /// 1. it stands for an indicator, or its objFlags has `Object.Flags.sink`: a sink;
     /// 2. it stands for a control, or part_flags has `Object.Flags.indicator`: a source;
@@ -437,13 +437,13 @@ pub const Terminal = extern struct {
     reserved: Reserved(u8),
     /// DRAFT: the terminal it works with: the other side of a shift register or in-place pair, or the
     /// tunnel a condition decides; `schema.none` when it has none
-    pair: Optional(Ref(Terminal)),
+    pair: Ref(Terminal).Optional,
     /// DRAFT: the frame it faces: for a terminal on a structure's border, the frame its inner side is in;
     /// otherwise its node's frame
     frame: Ref(Frame),
     /// DRAFT: the tunnel, shift register or other border object of a structure that this terminal is one
     /// side of; `schema.none` when it is not on a border
-    border: Optional(Ref(Object)),
+    border: Ref(Object).Optional,
     /// DRAFT: the objFlags of the part that draws it, 0 when it has none
     part_flags: Object.Flags,
     /// DRAFT: the code of the picture drawn for it: its termBMPs attribute, else that of the part that
@@ -533,18 +533,18 @@ pub const Wire = extern struct {
     reserved_2: Reserved(u16),
     /// DRAFT: its type, taken from its ends, the source first, each end's object typed as `Terminal.type`
     /// is; `schema.none` when no end has a type that fits the wire
-    type: Optional(Ref(lw.Stored.Type)),
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: the frame that most closely encloses it
     frame: Ref(Frame),
     /// DRAFT: the node whose own inner diagram it is part of, or `schema.none`
-    inside: Optional(Ref(Node)),
+    inside: Ref(Node).Optional,
     /// DRAFT: a number shared by the wires that carry one value. Wires joined through tunnels, or that
     /// meet at a point or on a terminal, share a net, but not through a terminal with
     /// `Terminal.Flags.auto_index`, nor at a point on such a terminal
     net: u32,
     /// DRAFT: the net's type: from any wire of it that has a `type`, else from the end that drives one of
     /// its wires, else from any end; `schema.none` when nothing says
-    net_type: Optional(Ref(lw.Stored.Type)),
+    net_type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: the kind of data in the net, as `Object.carries` of the terminal that drives it; 0 when not
     /// known, which is also the key of the void type code
     net_carries: lw.catalog.TypeCode.Key,
@@ -553,7 +553,7 @@ pub const Wire = extern struct {
     net_flags: NetFlags,
     /// DRAFT: the end that gives the wire's value: its only end that is not a sink; else its only end that
     /// is a source; `schema.none` when it has neither
-    source: Optional(Ref(WireEnd)),
+    source: Ref(WireEnd).Optional,
     /// DRAFT: its ends, in record order
     ends: Run(WireEnd),
     segments: Run(WireSegment),
@@ -603,13 +603,13 @@ pub const Wire = extern struct {
 /// DRAFT: One end of a wire.
 pub const WireEnd = extern struct {
     wire: Ref(Wire),
-    terminal: Optional(Ref(Terminal)),
+    terminal: Ref(Terminal).Optional,
     /// DRAFT: the object it names, or `schema.none` when no object has that oid
-    object: Optional(Ref(Object)),
+    object: Ref(Object).Optional,
     object_oid: u32,
     /// DRAFT: the type this end says flows, read as `Wire.type` is; `schema.none` when it says nothing that
     /// fits the wire
-    type: Optional(Ref(lw.Stored.Type)),
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: which of `anchor` and `meets` hold rectangles, and whether the face the wire heads for lies
     /// behind its last turn
     flags: Flags,
@@ -618,7 +618,7 @@ pub const WireEnd = extern struct {
     /// DRAFT: the small box on it where the wire arrives
     meets: Rect,
     /// DRAFT: the wire segment whose point is this end's drawn end, or `schema.none`
-    segment: Optional(Ref(WireSegment)),
+    segment: Ref(WireSegment).Optional,
     /// DRAFT: 0 when that point is `WireSegment.from` of the segment, 1 when it is `WireSegment.to`
     segment_point: u32,
     placement: Placement,
@@ -701,9 +701,9 @@ pub const Structure = extern struct {
     frames: Run(Frame),
     /// DRAFT: the frame the diagram shows, or `schema.none`. A flat sequence shows all its frames, whatever this
     /// names. Whether an object is drawn, its `Draw` rows alone say
-    shown: Optional(Ref(Frame)),
+    shown: Ref(Frame).Optional,
     /// DRAFT: the frame taken when no case matches, or `schema.none`
-    default_frame: Optional(Ref(Frame)),
+    default_frame: Ref(Frame).Optional,
     /// DRAFT: what its selector label shows; empty when it has none. The case frames of files saved by
     /// LabVIEW 8 and 9 hold no selector values in the form the reader reads; for them this label,
     /// the shown frame's selector, is all that is decoded
@@ -736,7 +736,7 @@ pub const Frame = extern struct {
     object: Ref(Object),
     /// DRAFT: the structure it is a frame of; `schema.none` for the top frame of a diagram, which every diagram
     /// has
-    structure: Optional(Ref(Structure)),
+    structure: Ref(Structure).Optional,
     /// DRAFT: its place among the structure's frames, counted from 0
     index: u32,
     /// DRAFT: the selector values that choose it
@@ -806,8 +806,8 @@ pub const Constant = extern struct {
     /// 3. the k-th member of a cluster that has an object: the object named by the k-th reference
     /// of the member list (0x55) of the cluster's first cluster display (class 0x53);
     /// 4. an element of an array, or a member of a cluster that has no object: `schema.none`
-    object: Optional(Ref(Object)),
-    type: Optional(Ref(lw.Stored.Type)),
+    object: Ref(Object).Optional,
+    type: Ref(lw.Stored.Type).Optional,
     kind: Kind,
     reserved_1: Reserved(u8),
     reserved_2: Reserved(u16),
@@ -904,8 +904,8 @@ pub const Control = extern struct {
     /// DRAFT: the object that draws it, or `schema.none`. Its description and tip strip
     /// (`ObjectText.Kind.help`, `ObjectText.Kind.tip`) are rows of this object, never of
     /// `object`
-    display: Optional(Ref(Object)),
-    type: Optional(Ref(lw.Stored.Type)),
+    display: Ref(Object).Optional,
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: its slot on the connector pane, counted from 0: the index of a member of the view of
     /// `Summary.connector`, taken from the control's conNum attribute (0x044). 0 when it has no
     /// conNum and is the only such control of the panel. `schema.none` when:
@@ -922,20 +922,20 @@ pub const Control = extern struct {
     /// ring without that list has its item indices as values, and an enum never has one
     items: Run(Text),
     /// DRAFT: the node that stands for it on the diagram, or `schema.none`
-    terminal_node: Optional(Ref(Node)),
+    terminal_node: Ref(Node).Optional,
     /// DRAFT: its minimum, when flags has `Flags.has_minimum`
     minimum: f64 align(4),
     /// DRAFT: its maximum, when flags has `Flags.has_maximum`
     maximum: f64 align(4),
     /// DRAFT: its label: the label of `display` whose partRole attribute is 16, else that of a child of
     /// `object`; `schema.none` when it has none. The text is the label object's `Object.label`
-    label_row: Optional(Ref(Label)),
+    label_row: Ref(Label).Optional,
     /// DRAFT: its default value, a row of `lw.Table.constant` whose object is `object`, read by `type`; `schema.none`
     /// when the file stores none, and the value is then the default value of its type. It comes
     /// from the defaultData attribute (0x25a) of `object`; in a file saved before LabVIEW 10.0
     /// without one, from the data slot that its tdOffset attribute (0x127) names (see
     /// `lw.Stored.DataSlot`). An array within it has no element rows: its elements are in its raw
-    default_value: Optional(Ref(Constant)),
+    default_value: Ref(Constant).Optional,
 
     pub const meta: Meta(Control) = .{
         .table = .control,
@@ -969,11 +969,11 @@ pub const Draw = extern struct {
     rect: Rect,
     /// DRAFT: for a wire-terminal square: the wire whose color it takes; for a wire's signal object: that
     /// wire; otherwise `schema.none`
-    wire: Optional(Ref(Wire)),
+    wire: Ref(Wire).Optional,
     /// DRAFT: for a glyph: the code of the picture drawn, as `Terminal.glyph`; otherwise `schema.none`
     glyph: Optional(u32),
     /// DRAFT: for an arrow: the object it points at; otherwise `schema.none`
-    target: Optional(Ref(Object)),
+    target: Ref(Object).Optional,
     /// DRAFT: for an arrow, what it points at
     target_rect: Rect,
 
@@ -1109,11 +1109,11 @@ pub const TypeView = extern struct {
     /// DRAFT: this type with every typedef around it removed; its own row when it is no typedef
     resolved: Ref(lw.Stored.Type),
     /// DRAFT: for an array (after `resolved`): its element type; otherwise `schema.none`
-    element: Optional(Ref(lw.Stored.Type)),
+    element: Ref(lw.Stored.Type).Optional,
     /// DRAFT: for a cluster or a function (after `resolved`): its members or parameters, in order
     members: Run(TypeMember),
     flags: Flags,
-    pool: Optional(Ref(lw.Stored.TypePool)),
+    pool: Ref(lw.Stored.TypePool).Optional,
 
     pub const meta: Meta(TypeView) = .{
         .table = .type_view,
@@ -1131,7 +1131,7 @@ pub const TypeView = extern struct {
 /// `Summary.connector`, when that is a function type, are the slots of the connector pane.
 pub const TypeMember = extern struct {
     /// DRAFT: its type, or `schema.none` when the index the file holds names no type
-    type: Optional(Ref(lw.Stored.Type)),
+    type: Ref(lw.Stored.Type).Optional,
     /// DRAFT: for a parameter of a function: its flag word as the function's trailer holds it; 0 for a
     /// member of a cluster, and when the trailer is not read
     flags: Flags,
@@ -1171,14 +1171,14 @@ pub const Summary = extern struct {
     /// DRAFT: its window title; empty when it has none, and for a library
     title: TextSpan,
     /// DRAFT: the version of LabVIEW that saved the file, or `schema.none`
-    version_row: Optional(Ref(lw.Stored.Version)),
+    version_row: Ref(lw.Stored.Version).Optional,
     /// DRAFT: the LabVIEW libraries that own the file, outermost first. For a document nested in a VI: the
     /// VI's libraries, then the VI's name, then the text "Instance"
     libraries: Run(Text),
     /// DRAFT: the root of its main block diagram, or `schema.none`
-    diagram: Optional(Ref(Object)),
+    diagram: Ref(Object).Optional,
     /// DRAFT: the root of its main front panel, or `schema.none`
-    panel: Optional(Ref(Object)),
+    panel: Ref(Object).Optional,
     /// DRAFT: the code page its texts are taken to be in
     text_encoding: TextEncoding,
     /// DRAFT: why the reader takes that code page
@@ -1190,7 +1190,7 @@ pub const Summary = extern struct {
     /// cluster for `lw.Stored.SaveRecord.Kind.global` and a polymorphic VI type (code 0xf2) for
     /// `lw.Stored.SaveRecord.Kind.polymorphic`. `schema.none` when the file has no CONP section that names a type, and for
     /// a library
-    connector: Optional(Ref(lw.Stored.Type)),
+    connector: Ref(lw.Stored.Type).Optional,
 
     pub const meta: Meta(Summary) = .{
         .table = .summary,
@@ -1314,7 +1314,7 @@ pub const Label = extern struct {
     owner: Ref(Object),
     flags: Flags,
     /// DRAFT: the font of its first run, or `schema.none`
-    font: Optional(Ref(lw.Stored.Font)),
+    font: Ref(lw.Stored.Font).Optional,
     runs: Run(TextRun),
     /// DRAFT: its partRole attribute (0x0df); `schema.none` when it has none, which is observed mostly on free
     /// labels, those a diagram frame or a pane holds. 16: its owner's label. 82: its caption, which
@@ -1344,7 +1344,7 @@ pub const TextRun = extern struct {
     start: u32,
     /// DRAFT: its font, or `schema.none` when the run names a font the table lacks. A run addresses fonts by its
     /// font id + 3, past the three leading slots of the font table
-    font: Optional(Ref(lw.Stored.Font)),
+    font: Ref(lw.Stored.Font).Optional,
     /// DRAFT: its textColor attribute (0x29) as 0x00RRGGBB; `schema.none` when absent. A value whose high byte
     /// is 0x01 is held as the file holds it, and its meaning is not established
     color: Optional(u32),

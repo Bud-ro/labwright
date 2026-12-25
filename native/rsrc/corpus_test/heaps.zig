@@ -182,9 +182,9 @@ fn ringValuesMatchItems(ctx: *Ctx) void {
             }
             if (values != items.count) ctx.fail(.object, i, "{d} values for {d} items", .{ values, items.count });
         }
-        if (o.heap != .diagram or o.parent == .none or o.parent.at(objects).class_code != law.named.constant_class) continue;
+        if (o.heap != .diagram or o.parent == .none or o.parent.unwrap().?.at(objects).class_code != law.named.constant_class) continue;
         const shown = items.shown orelse continue;
-        var p = law.ownRecords(records, o.parent.at(objects));
+        var p = law.ownRecords(records, o.parent.unwrap().?.at(objects));
         while (p.next()) |k| {
             const r = records[k];
             if (r.id != const_value or r.shape != .number) continue;

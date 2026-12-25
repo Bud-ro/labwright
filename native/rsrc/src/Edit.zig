@@ -302,7 +302,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
         }
         if (s.data_order >= all.len or data_seen[s.data_order]) return refuse(.section, .data_order, r, .data_order);
         data_seen[s.data_order] = true;
-        if (s.name_order.value()) |order| {
+        if (s.name_order.unwrap()) |order| {
             if (order >= named or name_seen[order]) return refuse(.section, .name_order, r, .name_order);
             if (s.name.len > std.math.maxInt(u8)) return refuse(.section, .name, r, .name_order);
             name_seen[order] = true;

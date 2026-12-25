@@ -94,11 +94,11 @@ const Frame = struct {
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.tables.variants.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
-        var edit: lw.Optional(lw.Ref(lw.Stored.IconEdit)) = .none;
+        var edit: lw.Ref(lw.Stored.IconEdit).Optional = .none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
             const next = b.tables.icon_edits.items.len;
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
-                edit = .of(next);
+                edit = .wrap(.of(next));
                 value.classed = .empty;
             }
         }
@@ -160,9 +160,9 @@ fn encodeBody(tb: Rows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMe
     const data_at = out.at();
     try out.appendSlice(tb.view.bytesOf(x.data));
     try out.markField(.variant, row, .data, data_at);
-    if (x.icon_edit.index()) |edit| {
-        if (edit >= tb.edits.len) return error.Invalid;
-        try icon_edit.encode(.{ .view = tb.view, .edits = tb.edits, .layers = tb.layers }, edit, out);
+    if (x.icon_edit.unwrap()) |edit| {
+        if (edit.index() >= tb.edits.len) return error.Invalid;
+        try icon_edit.encode(.{ .view = tb.view, .edits = tb.edits, .layers = tb.layers }, edit.index(), out);
     }
     const classed_at = out.at();
     try out.appendSlice(tb.view.bytesOf(x.classed));

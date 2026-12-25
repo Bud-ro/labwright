@@ -124,7 +124,7 @@ fn undecoded(doc: *Doc, read: []const u32) Error!void {
     var section: ?lw.Ref(lw.Stored.Section) = null;
     for (doc.derived.extents) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
-        const field = e.field_index.value() orelse continue;
+        const field = e.field_index.unwrap() orelse continue;
         if (e.len == 0) continue;
         const why: lw.Derived.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
             .field

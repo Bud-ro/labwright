@@ -184,7 +184,7 @@ fn readPass(c: *Adopter, comptime pass: Pass, row: u32, found: *Found) error{Out
             }
             const version = found.own orelse return c.fault(row, 0, .data_space_no_context);
             const map_row = map orelse return c.fault(row, 0, .data_space_no_context);
-            const pool = b.tables.type_maps.items[map_row].pool.index() orelse return c.fault(row, 0, .data_space_no_context);
+            const pool = (b.tables.type_maps.items[map_row].pool.unwrap() orelse return c.fault(row, 0, .data_space_no_context)).index();
             const m = b.mark();
             const d = (try data_space.decode(b, bytes, span.at, row, .{ .map = map_row, .pool = pool, .version = version }, &c.steps)) orelse {
                 b.restore(m);

@@ -108,8 +108,8 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     try testing.expectEqual(Point{ .x = 1, .y = 0 }, es[1].heading);
     for (es) |e| try testing.expect(!e.flags.behind);
     const w = d.derived.wires[0];
-    try testing.expectEqual(w.segments.first, es[0].segment.value());
+    try testing.expectEqual(w.segments.first, es[0].segment.unwrap());
     try testing.expectEqual(0, es[0].segment_point);
-    try testing.expectEqual(w.segments.nth(w.segments.count - 1), es[1].segment.value());
+    try testing.expectEqual(w.segments.nth(w.segments.count - 1), es[1].segment.unwrap());
     try testing.expectEqual(1, es[1].segment_point);
 }

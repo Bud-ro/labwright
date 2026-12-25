@@ -83,7 +83,7 @@ fn informative(o: lw.Derived.Object) bool {
 }
 
 fn carries(doc: *const Doc, o: *lw.Derived.Object, evidence: u8) void {
-    const type_code = if (o.type.value()) |t| t.at(doc.stored.types).code else null;
+    const type_code = if (o.type.unwrap()) |t| t.at(doc.stored.types).code else null;
     if (type_code) |code| {
         if (kindOfData(code)) {
             o.carries = code;
@@ -191,7 +191,7 @@ const Builder = struct {
     }
 
     fn parentPanelClass(b: *const Builder, r: u32) ?cat.PanelClass {
-        const p = b.objects.items[r].parent.value() orelse return null;
+        const p = b.objects.items[r].parent.unwrap() orelse return null;
         return cat.panelClass(classCode(p.at(b.objects.items)));
     }
 };
@@ -268,7 +268,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                 try b.objects.append(gpa, declarations.row(lw.Derived.Object, .{
                     .oid = rec.value,
                     .record = .of(i),
-                    .parent = if (item.owner) |owner| .of(owner) else .none,
+                    .parent = if (item.owner) |owner| .wrap(.of(owner)) else .none,
                     .end = row + 1,
                     .class_code = @fromBackingInt(@as(u16, @intCast(rec.extent))),
                     .heap = b.kind,
@@ -319,7 +319,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                 } else {
                     const which: ?*lw.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
-                        if (c.* == .none) c.* = .from(rgb(value));
+                        if (c.* == .none) c.* = .wrap(rgb(value));
                     }
                 }
             },
@@ -335,8 +335,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                     for (&local, 0..) |*e, k| e.* = std.mem.readInt(i16, payload[k * 2 ..][0..2], .big);
                     w.local = local;
                     w.bounded = true;
-                    const p = b.objects.items[owner].parent.index();
-                    const parent: Work = if (p) |x| b.work.items[x] else .{};
+                    const parent: Work = if (b.objects.items[owner].parent.unwrap()) |x| b.work.items[x.index()] else .{};
                     w.stored_top = local[top] +% if (parent.bounded) parent.stored_top else 0;
                     w.stored_left = local[left] +% if (parent.bounded) parent.stored_left else 0;
                     const window = b.kind == .panel and isClass(b.objects.items[owner], .pane) and b.parentPanelClass(owner) == .panel_root;
@@ -380,7 +379,7 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     const w = b.work.items;
     for (first..end) |r| {
         if (!isClass(o[r], .text_label) or !w[r].bounded or (b.kind == .panel and w[r].pane_member)) continue;
-        const parent = o[r].parent.index() orelse continue;
+        const parent = (o[r].parent.unwrap() orelse continue).index();
         if (!w[parent].bounded) continue;
         const t = w[parent].abs[top];
         const l = w[parent].abs[left];
@@ -556,14 +555,14 @@ pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
         }
     }
     for (o) |*obj| {
-        const parent = obj.parent.index() orelse continue;
+        const parent = (obj.parent.unwrap() orelse continue).index();
         if (informative(obj.*) or obj.role != .terminal or obj.flags.sink or obj.flags.input) continue;
         const id = w[parent].primitive orelse continue;
         const produced = primitives.producedBy(id) orelse continue;
         obj.carries = types.keyOf(produced);
         obj.carries_basis = .catalog;
     }
-    for (b.refs.items) |*ref| ref.target = if (by_oid.get(ref.target_oid)) |t| .of(t) else .none;
+    for (b.refs.items) |*ref| ref.target = if (by_oid.get(ref.target_oid)) |t| .wrap(.of(t)) else .none;
     const objects = try b.objects.toOwnedSlice(gpa);
     errdefer gpa.free(objects);
     const references = try b.refs.toOwnedSlice(gpa);
@@ -577,11 +576,11 @@ const Join = struct {
     top_types_count: u32 = 0,
     pool: lw.Stored.TypePool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(lw.Stored.Type)) {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Ref(lw.Stored.Type).Optional {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.stored.words[j.top_types_first + @as(u32, @intCast(ti))].value;
-        return if (pi < j.pool.types.count) .of(j.pool.types.first.index() + pi) else .none;
+        return if (pi < j.pool.types.count) .wrap(.of(j.pool.types.first.index() + pi)) else .none;
     }
 };
 
@@ -600,7 +599,7 @@ fn typeJoin(doc: *const Doc) Join {
         }
     }
     const d = dthp orelse return j;
-    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.value()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.stored.type_pools) } else j;
+    if (d.form == maps.pre86_inline_heap_types) return if (d.pool.unwrap()) |dp| .{ .resolvable = true, .base = -1, .top_types_first = d.words.first.index(), .top_types_count = d.words.count, .pool = dp.at(doc.stored.type_pools) } else j;
     const p = pool orelse return j;
     if (d.form != .compact or p.types.count == 0 or p.top_types.count == 0) return j;
     return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types.first.index(), .top_types_count = p.top_types.count, .pool = p };

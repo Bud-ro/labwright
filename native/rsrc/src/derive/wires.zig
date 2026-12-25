@@ -335,7 +335,7 @@ fn corners(r: Rect) lw.Rect {
 }
 
 fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) lw.Derived.WireEnd {
-    var row = declarations.row(lw.Derived.WireEnd, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
+    var row = declarations.row(lw.Derived.WireEnd, .{ .wire = .of(w), .object = .wrap(.of(e)), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {
         row.flags.has_anchor = true;

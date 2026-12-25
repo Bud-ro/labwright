@@ -612,7 +612,7 @@ pub const TypeMap = extern struct {
     form: Form,
     /// DRAFT: the pool its entries index: the file's pool, or in the inline form the section's own;
     /// `schema.none` in the indexed form when the document holds no VCTP pool
-    pool: Optional(Ref(TypePool)),
+    pool: Ref(TypePool).Optional,
     /// DRAFT: indexed form: the top-level position its first entry describes
     first_position: Type.TopPosition,
     entries: Run(TypeMapEntry),
@@ -683,7 +683,7 @@ pub const HeapTypeList = extern struct {
     /// DRAFT: by form
     b: u32,
     /// DRAFT: the section's own pool, or `schema.none`
-    pool: Optional(Ref(TypePool)),
+    pool: Ref(TypePool).Optional,
     /// DRAFT: by form
     words: Run(Word),
     /// DRAFT: the part of the body the reader does not read
@@ -1495,7 +1495,7 @@ pub const TypeRef = extern struct {
     /// DRAFT: `Form.index`: the top-level position in the document's one VCTP pool
     index: Type.TopPosition,
     /// DRAFT: `Form.pool`: the section's own pool; otherwise `schema.none`
-    pool: Optional(Ref(TypePool)),
+    pool: Ref(TypePool).Optional,
     /// DRAFT: `Form.prefixed`: the bytes after the length
     rest: Undecoded,
 
@@ -1548,7 +1548,7 @@ pub const Image = extern struct {
     /// DRAFT: the raster's size in bytes; a negative value before a PNG image
     pixel_bytes: i32,
     /// DRAFT: the PNG forms: the PNG image; otherwise `schema.none`
-    picture: Optional(Ref(Picture)),
+    picture: Ref(Picture).Optional,
     /// DRAFT: not `Form.header`: the word at offset 12, the number of bytes after it
     length_12: u32,
     /// DRAFT: not `Form.header`: the word at offset 18, the number of bytes after it
@@ -1830,7 +1830,7 @@ pub const TagStore = extern struct {
 pub const TagEntry = extern struct {
     name: TextSpan,
     /// DRAFT: the value, when the reader frames it; otherwise `schema.none`
-    variant: Optional(Ref(Variant)),
+    variant: Ref(Variant).Optional,
     /// DRAFT: the value, framed as its store says, when the reader does not frame it
     value: Undecoded,
 
@@ -1858,7 +1858,7 @@ pub const Variant = extern struct {
     classed: Classed,
     /// DRAFT: the icon edit that frames the string's bytes after its length word, for a value of the tag
     /// NI_IconEditor that the reader frames; otherwise `schema.none`
-    icon_edit: Optional(Ref(IconEdit)),
+    icon_edit: Ref(IconEdit).Optional,
     /// DRAFT: its attributes, none of which has attributes of its own
     attributes: Run(Variant),
 

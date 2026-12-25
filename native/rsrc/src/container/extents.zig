@@ -20,7 +20,7 @@ const word = parse.word;
 const info_head = parse.info.entries;
 
 fn fieldRank(field: lw.Optional(u16)) u32 {
-    return if (field.value()) |f| @as(u32, f) + 1 else 0;
+    return if (field.unwrap()) |f| @as(u32, f) + 1 else 0;
 }
 
 const Depths = std.EnumArray(Table, u8);

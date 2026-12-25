@@ -29,7 +29,7 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     const objects = d.derived.objects;
     try testing.expectEqual(2, ns.len);
     try testing.expectEqual(lw.Derived.Node.Kind.primitive, ns[0].kind);
-    try testing.expect(ns[0].what.is(add_id));
+    try testing.expectEqual(add_id, ns[0].what.unwrap());
     const fs = d.derived.frames;
     try testing.expectEqual(1, fs.len);
     try testing.expect(fs[0].structure == .none);
@@ -44,12 +44,12 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try testing.expectEqual(lw.Derived.Terminal.Direction.sink, ts[0].direction);
     try testing.expectEqual(lw.Derived.Terminal.Direction.source, ts[1].direction);
     try testing.expectEqual(1, ts[1].index);
-    try testing.expectEqual(14, ts[1].stands_for.get(objects).?.oid);
+    try testing.expectEqual(14, ts[1].stands_for.unwrap().?.at(objects).oid);
     try testing.expect(ts[1].flags.has_attach);
     try testing.expectEqual(Point{ .x = 28, .y = 6 }, ts[1].attach);
     try testing.expectEqual(Rect{ .left = 24, .top = 2, .right = 32, .bottom = 10 }, ts[1].rect);
     try testing.expectEqual(Point{ .x = 104, .y = 6 }, ts[2].attach);
-    try testing.expect(ts[1].wire.is(0));
+    try testing.expect(ts[1].wire.unwrap().?.is(0));
     try testing.expect(ts[0].wire == .none);
 }
 
@@ -96,8 +96,8 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     for (ts, 0..) |t, i| by_oid[t.object.at(objects).oid] = @intCast(i);
     try testing.expectEqual(lw.Derived.Terminal.Role.shift_left, ts[by_oid[72]].role);
     try testing.expectEqual(lw.Derived.Terminal.Role.shift_right, ts[by_oid[75]].role);
-    try testing.expect(ts[by_oid[72]].pair.is(by_oid[75]));
-    try testing.expect(ts[by_oid[73]].pair.is(by_oid[74]));
+    try testing.expect(ts[by_oid[72]].pair.unwrap().?.is(by_oid[75]));
+    try testing.expect(ts[by_oid[73]].pair.unwrap().?.is(by_oid[74]));
     try testing.expectEqual(lw.Derived.Terminal.Role.loop_condition, ts[by_oid[79]].role);
     try testing.expect(ts[by_oid[79]].flags.inverted);
 }
@@ -149,10 +149,10 @@ test "a shift register finds the left side its right side names, and each side n
     const left_outer = terminalByOid(ts, objects, 72);
     const left_inner = terminalByOid(ts, objects, 73);
     try testing.expectEqual(lw.Derived.Terminal.Role.shift_left, ts[left_outer].role);
-    try testing.expect(ts[left_outer].pair.is(terminalByOid(ts, objects, 75)));
-    try testing.expect(ts[left_inner].pair.is(terminalByOid(ts, objects, 74)));
-    try testing.expectEqual(76, ts[left_outer].border.get(objects).?.oid);
-    try testing.expectEqual(77, ts[terminalByOid(ts, objects, 74)].border.get(objects).?.oid);
+    try testing.expect(ts[left_outer].pair.unwrap().?.is(terminalByOid(ts, objects, 75)));
+    try testing.expect(ts[left_inner].pair.unwrap().?.is(terminalByOid(ts, objects, 74)));
+    try testing.expectEqual(76, ts[left_outer].border.unwrap().?.at(objects).oid);
+    try testing.expectEqual(77, ts[terminalByOid(ts, objects, 74)].border.unwrap().?.at(objects).oid);
     const fs = d.derived.frames;
     try testing.expectEqual(71, ts[left_inner].frame.at(fs).object.at(objects).oid);
     try testing.expectEqual(2, ts[left_outer].frame.at(fs).object.at(objects).oid);
@@ -212,7 +212,7 @@ test "a node inside a node's own frame lies in the frame around that node; label
     for (ns) |n| {
         if (n.object.at(objects).oid == 62) {
             try testing.expect(n.frame.is(0));
-            try testing.expect(n.inside.is(xnode_row));
+            try testing.expect(n.inside.unwrap().?.is(xnode_row));
         }
         if (n.object.at(objects).oid == 60) try testing.expect(n.inside == .none);
     }
@@ -269,16 +269,16 @@ test "an in-place element border node stands for the array terminal it works on"
         borders += 1;
         try testing.expectEqual(lw.Derived.Node.BorderKind.array_element, n.border);
         const anchor: u32 = if (n.object.at(objects).oid == 90) 81 else 82;
-        try testing.expect(n.what.is(terminalByOid(ts, objects, anchor)));
+        try testing.expectEqual(terminalByOid(ts, objects, anchor), n.what.unwrap());
     }
     try testing.expectEqual(2, borders);
     const left = terminalByOid(ts, objects, 81);
     try testing.expectEqual(lw.Derived.Terminal.Role.in_place_array, ts[left].role);
-    try testing.expectEqual(92, ts[left].border.get(objects).?.oid);
-    try testing.expectEqual(92, ts[terminalByOid(ts, objects, 91)].border.get(objects).?.oid);
-    try testing.expect(ts[left].pair.is(terminalByOid(ts, objects, 82)));
+    try testing.expectEqual(92, ts[left].border.unwrap().?.at(objects).oid);
+    try testing.expectEqual(92, ts[terminalByOid(ts, objects, 91)].border.unwrap().?.at(objects).oid);
+    try testing.expect(ts[left].pair.unwrap().?.is(terminalByOid(ts, objects, 82)));
     const element = terminalByOid(ts, objects, 93);
     try testing.expectEqual(lw.Derived.Terminal.Role.in_place_element, ts[element].role);
-    try testing.expectEqual(94, ts[element].border.get(objects).?.oid);
-    try testing.expect(ts[element].pair.is(terminalByOid(ts, objects, 103)));
+    try testing.expectEqual(94, ts[element].border.unwrap().?.at(objects).oid);
+    try testing.expect(ts[element].pair.unwrap().?.is(terminalByOid(ts, objects, 103)));
 }
