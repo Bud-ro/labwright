@@ -40,7 +40,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     const objects = d.derived.objects;
     try testing.expectEqual(1, cs.len);
     try testing.expectEqual(101, cs[0].display.get(objects).?.oid);
-    try testing.expect(cs[0].indicator.set);
+    try testing.expect(cs[0].indicator);
     try testing.expectEqual(lw.Control.Flags{ .has_minimum = true, .has_maximum = true }, cs[0].flags);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);

@@ -231,9 +231,6 @@ typedef struct lw_span {
 /* Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E. */
 typedef uint32_t lw_fourcc;
 
-/* The bits of an IEEE single-precision float. Read it in C by copying the bits into a float. */
-typedef uint32_t lw_float_bits;
-
 /* A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in bits
  * 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the build
  * byte in bits 0 to 7. 0x08608001 is 8.6 release build 1. */
@@ -2683,12 +2680,12 @@ typedef struct lw_print {
   uint32_t unknown_4;       /* a word: 1 or 0x01000000 */
   uint32_t zero_16;
   uint32_t zero_24;
-  lw_float_bits pixels_per_point; /* how many pixels make a point */
-  lw_float_bits margin_top; /* the top margin in inches */
-  lw_float_bits margin_left; /* the left margin in inches */
-  lw_float_bits margin_bottom; /* the bottom margin in inches */
-  lw_float_bits margin_right; /* the right margin in inches */
-  lw_float_bits unknown_116; /* a float: one half */
+  float pixels_per_point;   /* how many pixels make a point */
+  float margin_top;         /* the top margin in inches */
+  float margin_left;        /* the left margin in inches */
+  float margin_bottom;      /* the bottom margin in inches */
+  float margin_right;       /* the right margin in inches */
+  float unknown_116;        /* a float: one half */
   uint16_t printable_height_pixels;
   uint16_t printable_width_pixels;
   uint16_t printable_height_points;

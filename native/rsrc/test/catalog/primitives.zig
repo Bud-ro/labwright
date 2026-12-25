@@ -18,8 +18,8 @@ test "the primitive terminals ascend by id, by_class, terminal_index, width and 
     for (ts, 0..) |t, i| {
         if (i > 0) {
             const p = ts[i - 1];
-            const a = [_]i64{ p.id, @intFromBool(p.by_class), p.terminal_index, p.size.width, p.size.height };
-            const b = [_]i64{ t.id, @intFromBool(t.by_class), t.terminal_index, t.size.width, t.size.height };
+            const a = [_]i64{ p.id, @intFromBool(p.by_class), p.terminal_index, p.width, p.height };
+            const b = [_]i64{ t.id, @intFromBool(t.by_class), t.terminal_index, t.width, t.height };
             try testing.expect(std.mem.order(i64, &a, &b) != .gt);
         }
         if (t.by_class) {

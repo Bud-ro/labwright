@@ -99,14 +99,14 @@ pub fn also(R: type, comptime by: std.meta.FieldEnum(R), comptime when: AlsoWhen
 
 fn AlsoWhen(R: type, comptime by: std.meta.FieldEnum(R)) type {
     const S = @FieldType(R, @tagName(by));
-    return if (@hasDecl(S, "boolean_in")) bool else S;
+    return if (formOf(S) == .boolean) bool else S;
 }
 
 /// DRAFT: One case of a selection as it is written: `when` is a value of the selector's type, a set of
 /// flags whose set bits are the mask, or a boolean.
 pub fn When(R: type, comptime by: std.meta.FieldEnum(R)) type {
     const S = @FieldType(R, @tagName(by));
-    const W = if (@hasDecl(S, "boolean_in")) bool else S;
+    const W = if (formOf(S) == .boolean) bool else S;
     return struct { when: W, also: ?Selection.Also = null, is: Selection.Meaning };
 }
 
@@ -201,7 +201,6 @@ fn shapeOf(R: type, comptime name: []const u8, F: type) Shape {
     return switch (formOf(F)) {
         .table => .{ .type = if (selects(R, name)) .table else .table_id },
         .float => .{ .type = if (F == f64) .f64 else .f32 },
-        .float_bits => .{ .type = .f32 },
         .fourcc => .{ .type = .fourcc },
         .version_word, .type_index, .top_position => .{ .type = .u32 },
         .any_row => .{ .type = .row },

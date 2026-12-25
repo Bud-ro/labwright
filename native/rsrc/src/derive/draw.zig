@@ -17,7 +17,7 @@ const Rect = ObjectGraph.Rect;
 const Role = lw.catalog.Class.Role;
 const Flags = lw.Draw.Flags;
 const Part = lw.Draw.Part;
-const RowRect = lw.fields.Rect(i32);
+const RowRect = lw.fields.Rect;
 const none = schema.none;
 
 const max_extent = 8000;

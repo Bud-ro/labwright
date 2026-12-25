@@ -86,7 +86,7 @@ pub fn kindOf(comptime name: []const u8) Kind {
     if (@TypeOf(v.zig) != type) @compileError("c.zig names " ++ name ++ ", which is neither a type nor an integer");
     return switch (declarations.formOf(v.zig)) {
         .handle => .handle,
-        .enumeration, .scalar, .table, .ref, .key, .nullable, .reserved, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row => if (@typeInfo(v.zig).@"enum".field_names.len == 0) .scalar else .@"enum",
+        .enumeration, .scalar, .table, .ref, .key, .nullable, .reserved, .fourcc, .version_word, .type_index, .top_position, .any_row => if (@typeInfo(v.zig).@"enum".field_names.len == 0) .scalar else .@"enum",
         .flags, .boolean => .flags,
         .@"struct", .span, .run, .array => if (@hasDecl(v.zig, "meta")) .table else .@"struct",
         .void, .untyped, .int, .float, .pointer => @compileError("c.zig names " ++ name ++ ", which the header holds no declaration of"),
@@ -116,7 +116,7 @@ pub fn cType(arena: std.mem.Allocator, T: type) ![]const u8 {
         .ref => |r| arena.print("lw_{s}_row", .{@tagName(r.table)}),
         .fourcc => "lw_fourcc",
         .key => |k| if (comptime c.nameOf(T)) |n| n else if (k.fourcc) "lw_fourcc" else @compileError("gen_api has no C type for " ++ @typeName(T)),
-        .float_bits, .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => comptime c.nameOf(T) orelse @compileError("no entry of c.zig names " ++ @typeName(T)),
+        .version_word, .type_index, .top_position, .enumeration, .scalar, .flags, .@"struct", .handle => comptime c.nameOf(T) orelse @compileError("no entry of c.zig names " ++ @typeName(T)),
         .boolean => |B| if (B == u8) "bool" else intC(B),
         .any_row => intC(u32),
         .nullable, .reserved => |B| intC(B),

@@ -85,7 +85,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
             }
         }
         const items_first: u32 = @intCast(items.items.len);
-        var row = declarations.row(lw.Control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = .{ .set = obj.flags.indicator } });
+        var row = declarations.row(lw.Control, .{ .object = .of(r), .display = if (display == none) .none else .of(display), .type = obj.type, .indicator = obj.flags.indicator });
         if (display != none) {
             const f = c.facts[display];
             if (f.std_min) |v| {

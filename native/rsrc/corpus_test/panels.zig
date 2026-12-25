@@ -76,7 +76,7 @@ fn paneOutputsAreIndicators(ctx: *Ctx) void {
     const controls = ctx.rows(lw.Control);
     for (paneMembers(ctx), 0..) |m, i| {
         const k = controlAt(controls, i) orelse continue;
-        if (m.flags.output != k.indicator.set) ctx.fail(.type_member, lw.schema.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator.set });
+        if (m.flags.output != k.indicator) ctx.fail(.type_member, lw.schema.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator });
     }
 }
 
@@ -108,7 +108,7 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
     const objects = ctx.rows(lw.Object);
     const labels = ctx.rows(lw.Label);
     for (ctx.rows(lw.Control), 0..) |k, i| {
-        if (k.label_row == .none or k.type == .none or !k.type.at(types).has_label.set) continue;
+        if (k.label_row == .none or k.type == .none or !k.type.at(types).has_label) continue;
         const text = ctx.bytes(k.label_row.at(labels).object.at(objects).label);
         const name = ctx.bytes(k.type.at(types).label);
         var x: [64]u8 = undefined;

@@ -359,40 +359,11 @@ pub fn Reserved(T: type) type {
     };
 }
 
-/// DRAFT: A rectangle as an array: left, top, right, bottom.
-pub fn Rect(T: type) type {
-    return extern struct {
-        left: T,
-        top: T,
-        right: T,
-        bottom: T,
+/// DRAFT: A rectangle: left, top, right, bottom.
+pub const Rect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
-
-/// DRAFT: A point as an array: x, y.
-pub fn Point(T: type) type {
-    return extern struct {
-        x: T,
-        y: T,
-
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
-
-/// DRAFT: A size as an array: width, height.
-pub fn Size(T: type) type {
-    return extern struct {
-        width: T,
-        height: T,
-
-        /// DRAFT: The C header holds it as an array of its fields.
-        pub const CArray: type = T;
-    };
-}
+/// DRAFT: A point: x, y.
+pub const Point = extern struct { x: i32, y: i32 };
 
 /// DRAFT: The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
 /// or none.
@@ -401,22 +372,4 @@ pub const Colors = extern struct {
     foreground: Optional(u32),
     content: Optional(u32),
     chrome: Optional(u32),
-
-    /// DRAFT: The C header holds it as an array of its fields.
-    pub const CArray = Optional(u32);
-};
-
-/// DRAFT: The bits of an IEEE single-precision float.
-pub const FloatBits = enum(u32) {
-    _,
-
-    /// DRAFT: The float.
-    pub fn value(f: FloatBits) f32 {
-        return @bitCast(@backingInt(f));
-    }
-
-    test value {
-        const f: FloatBits = @fromBackingInt(0x3fc0_0000);
-        try std.testing.expectEqual(1.5, f.value());
-    }
 };

@@ -4,8 +4,10 @@
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
 const AnyRef = lw.fields.AnyRef;
-const FloatBits = lw.fields.FloatBits;
+const Colors = lw.fields.Colors;
 const Fourcc = lw.fields.Fourcc;
+const Point = lw.fields.Point;
+const Rect = lw.fields.Rect;
 const Span = lw.fields.Span;
 const Table = lw.Table;
 const VersionWord = lw.fields.VersionWord;
@@ -55,7 +57,7 @@ fn blankOf(F: type) ?F {
         .ref => |r| if (r.nullable) .none else null,
         .reserved => .zero,
         .run, .span => .empty,
-        .boolean => .{ .set = false },
+        .boolean => if (F == bool) false else .{ .set = false },
         .flags, .array => std.mem.zeroes(F),
         .enumeration => for (@typeInfo(F).@"enum".field_values) |v| {
             if (v == 0) break @fromBackingInt(0);
@@ -108,8 +110,6 @@ pub const Form = union(enum) {
     reserved: type,
     /// DRAFT: `Fourcc`.
     fourcc,
-    /// DRAFT: `FloatBits`.
-    float_bits,
     /// DRAFT: `VersionWord`.
     version_word,
     /// DRAFT: `TypeIndex`.
@@ -128,7 +128,7 @@ pub const Form = union(enum) {
     run: Table,
     /// DRAFT: Bytes of a pool (`Span`).
     span: Span.Kind,
-    /// DRAFT: One element per name (`lw.fields.Rect`, `lw.fields.Point`, `lw.fields.Size`, `lw.fields.Colors`).
+    /// DRAFT: One element per name (`lw.fields.Rect`, `lw.fields.Point`, `lw.fields.Colors`).
     array: struct { element: type, names: []const [:0]const u8 },
     /// DRAFT: An enumeration that names values.
     enumeration,
@@ -149,14 +149,15 @@ pub fn formOf(T: type) Form {
     @setEvalBranchQuota(10_000_000);
     if (T == Table or T == Open(Table)) return .table;
     if (T == Fourcc) return .fourcc;
-    if (T == FloatBits) return .float_bits;
     if (T == VersionWord) return .version_word;
     if (T == lw.Type.Index) return .type_index;
     if (T == lw.Type.TopPosition) return .top_position;
     if (T == AnyRef) return .any_row;
+    if (T == Rect or T == Point or T == Colors) return .{ .array = .{ .element = @typeInfo(T).@"struct".field_types[0], .names = @typeInfo(T).@"struct".field_names } };
     return switch (@typeInfo(T)) {
         .void => .void,
         .@"opaque" => if (T == anyopaque) .untyped else .handle,
+        .bool => .{ .boolean = u8 },
         .int => .int,
         .float => .float,
         .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = false } },
@@ -175,8 +176,6 @@ pub fn formOf(T: type) Form {
             .{ .boolean = T.boolean_in }
         else if (@hasDecl(T, "span_kind"))
             .{ .span = T.span_kind }
-        else if (@hasDecl(T, "CArray"))
-            .{ .array = .{ .element = T.CArray, .names = s.field_names } }
         else switch (s.layout) {
             .@"packed" => .flags,
             .@"extern" => if (@hasDecl(T, "table")) .{ .run = T.table } else .@"struct",

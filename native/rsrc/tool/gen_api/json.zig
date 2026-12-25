@@ -4,8 +4,8 @@
 //!     string, where "\n\n" parts paragraphs and "\n" starts an item of a list.
 //!   - A type is an object whose "kind" is one of: "int" (bits, signed); "size" (a size_t); "float"
 //!     (bits); "bool"; "nullable" (bits: all ones is no value); "reserved" (bits: zero); "fourcc";
-//!     "float_bits" (a float's bits in a u32); "version_word"; "type_index"; "top_position"; "key"
-//!     (catalog, fourcc: a key of the catalog list of that name); "enum" and "flags" (c_type); "table"
+//!     "version_word"; "type_index"; "top_position"; "key" (catalog, fourcc: a key of the catalog
+//!     list of that name); "enum" and "flags" (c_type); "table"
 //!     (bits: the number of a table); "row" (table); "any_row" (a u32 row of the table that another
 //!     field names); "run" (table: a u32 first row and a u32 count); "span" (a u32 offset and a u32
 //!     length in the document's pool); "array" (element, names: one element per name); "struct" and
@@ -67,7 +67,7 @@ pub fn writeType(c: Ctx, T: type) !void {
     const form = comptime declarations.formOf(T);
     const was = try c.begin(true);
     switch (form) {
-        .void, .fourcc, .float_bits, .version_word, .type_index, .top_position, .any_row, .span => try c.field("kind", @tagName(form)),
+        .void, .fourcc, .version_word, .type_index, .top_position, .any_row, .span => try c.field("kind", @tagName(form)),
         .untyped => try c.field("kind", "rows"),
         .boolean => try c.field("kind", "bool"),
         .table => {

@@ -247,7 +247,7 @@ fn typeName(c: *const ObjectGraph, type_row: u32) Span {
     for (0..typedef_depth) |_| {
         if (row == none or row >= types.len) return .empty;
         const t = types[row];
-        if (t.has_label.set) return ObjectGraph.trimmedSpan(c, t.label);
+        if (t.has_label) return ObjectGraph.trimmedSpan(c, t.label);
         if (t.shape != .typedef) return .empty;
         row = t.b;
     }

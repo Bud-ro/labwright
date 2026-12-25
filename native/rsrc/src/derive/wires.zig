@@ -330,7 +330,7 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *route.Tree) 
     return true;
 }
 
-fn corners(r: Rect) lw.fields.Rect(i32) {
+fn corners(r: Rect) lw.fields.Rect {
     return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 

@@ -512,11 +512,11 @@ const Placer = struct {
     }
 };
 
-fn rectOf(v: lw.fields.Rect(i32)) Rect {
+fn rectOf(v: lw.fields.Rect) Rect {
     return .{ .left = v.left, .top = v.top, .right = v.right, .bottom = v.bottom };
 }
 
-fn pointOf(q: Point) lw.fields.Point(i32) {
+fn pointOf(q: Point) lw.fields.Point {
     return .{ .x = q.x, .y = q.y };
 }
 

@@ -290,15 +290,15 @@ pub const terminals = blk: {
     var rows: [offsets.len]lw.catalog.PrimitiveTerminal = undefined;
     for (offsets, &rows) |o, *t| {
         const by_class = o.key < 0;
-        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = by_class, .size = .{ .width = o.width, .height = o.height }, .offset = .{ .x = o.dx, .y = o.dy } };
+        t.* = .{ .id = @intCast(if (by_class) -o.key else o.key), .terminal_index = o.terminal, .by_class = by_class, .width = o.width, .height = o.height, .offset_x = o.dx, .offset_y = o.dy };
     }
     std.mem.sort(lw.catalog.PrimitiveTerminal, &rows, {}, terminalBefore);
     break :blk rows;
 };
 
 fn terminalBefore(_: void, a: lw.catalog.PrimitiveTerminal, b: lw.catalog.PrimitiveTerminal) bool {
-    const ka = .{ a.id, @intFromBool(a.by_class), a.terminal_index, a.size.width, a.size.height };
-    const kb = .{ b.id, @intFromBool(b.by_class), b.terminal_index, b.size.width, b.size.height };
+    const ka = .{ a.id, @intFromBool(a.by_class), a.terminal_index, a.width, a.height };
+    const kb = .{ b.id, @intFromBool(b.by_class), b.terminal_index, b.width, b.height };
     inline for (ka, kb) |x, y| if (x != y) return x < y;
     return false;
 }

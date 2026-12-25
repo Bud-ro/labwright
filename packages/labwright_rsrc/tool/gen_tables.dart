@@ -245,7 +245,6 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
       'nullable' || 'reserved' => integer(bits, false),
       'bool' => 'bool',
       'float' => bits == 64 ? 'f64' : 'f32',
-      'float_bits' => 'f32',
       'version_word' || 'type_index' || 'top_position' => 'u32',
       'fourcc' => 'fourcc',
       'key' => type['fourcc'] == true ? 'fourcc' : 'code',

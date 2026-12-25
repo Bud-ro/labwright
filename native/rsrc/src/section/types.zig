@@ -372,7 +372,7 @@ pub const Decoder = struct {
             .code = keyOf(code),
             .flags = flags & ~@as(u8, label_flag),
             .shape = shape,
-            .has_label = .{ .set = labeled },
+            .has_label = labeled,
             .label = .empty,
             .a = 0,
             .b = 0,
@@ -1032,7 +1032,7 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
     const t = v.types[row];
     const start = out.list.items.len;
     try out.appendNTimes(0, head.flags);
-    try out.append(t.flags | if (t.has_label.set) @as(u8, label_flag) else 0);
+    try out.append(t.flags | if (t.has_label) @as(u8, label_flag) else 0);
     try out.append(@backingInt(t.code));
     const body = out.list.items.len;
     const words = t.words.slice(v.words);
@@ -1104,7 +1104,7 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
     const rest_at = out.at();
     try out.appendSlice(v.bytesOf(t.rest));
     try out.markField(.type, row, .rest, rest_at);
-    if (t.has_label.set) {
+    if (t.has_label) {
         const label = v.bytesOf(t.label);
         try putPascal(out, label);
         try out.markField(.type, row, .label, out.at() - label.len);

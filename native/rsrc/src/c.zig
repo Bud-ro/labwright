@@ -260,8 +260,6 @@ pub const lw_status = names(Status);
 pub const lw_span = names(lw.fields.Span);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
 pub const lw_fourcc = names(lw.fields.Fourcc);
-/// DRAFT: The bits of an IEEE single-precision float. Read it in C by copying the bits into a float.
-pub const lw_float_bits = names(lw.fields.FloatBits);
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.

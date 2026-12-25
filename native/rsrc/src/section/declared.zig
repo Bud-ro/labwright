@@ -311,6 +311,7 @@ fn store(F: type, v: u32) Fault!F {
             return @fromBackingInt(tag);
         },
         .@"struct" => |info| return @bitCast(@as(info.backing_integer.?, @intCast(v))),
+        .float => return @bitCast(v),
         else => @compileError("a layout reads no field of " ++ @typeName(F)),
     }
 }
@@ -319,6 +320,7 @@ fn raw(v: anytype) u64 {
     const x: i128 = switch (@typeInfo(@TypeOf(v))) {
         .@"enum" => @backingInt(v),
         .@"struct" => |info| @as(info.backing_integer.?, @bitCast(v)),
+        .float => @as(u32, @bitCast(v)),
         else => v,
     };
     return @truncate(@as(u128, @bitCast(x)));

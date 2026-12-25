@@ -135,7 +135,7 @@ pub const Object = extern struct {
     /// whose attachment reference (0x28a) names it, and these bounds do not apply that. The arrow
     /// has no `Draw` row of its own: the label's `Draw.Part.arrow` row draws it. Document bounds
     /// (opcode 0x5f) are not applied
-    bounds: Rect(i32),
+    bounds: Rect,
     /// DRAFT: 1 when the file records bounds for it; they may be empty, as a wire's are
     has_bounds: Bool(u16),
     /// DRAFT: the kind of data it holds or shows when carries_basis is not `CarriesBasis.unknown`;
@@ -424,9 +424,9 @@ pub const Terminal = extern struct {
     /// moved 4 toward the inside of its loop for a shift register; for a terminal of a built-in
     /// function with no rect, the point the catalog's primitive terminals give on its icon. A wire need not
     /// be drawn to it: the drawn end is in the wire's `WireEnd`
-    attach: Point(i32),
+    attach: Point,
     /// DRAFT: the terminal itself, when flags has `Flags.has_rect`
-    rect: Rect(i32),
+    rect: Rect,
 
     pub const meta: Meta(Terminal) = .{
         .table = .terminal,
@@ -583,16 +583,16 @@ pub const WireEnd = extern struct {
     /// behind its last turn
     flags: Flags,
     /// DRAFT: the thing the end is on: the node's icon, the structure's border piece, the constant
-    anchor: Rect(i32),
+    anchor: Rect,
     /// DRAFT: the small box on it where the wire arrives
-    meets: Rect(i32),
+    meets: Rect,
     /// DRAFT: the wire segment whose point is this end's drawn end, or `schema.none`
     segment: Optional(Ref(WireSegment)),
     /// DRAFT: 0 when that point is `WireSegment.from` of the segment, 1 when it is `WireSegment.to`
     segment_point: u32,
     placement: Placement,
     /// DRAFT: steps of -1, 0 or 1, the direction the wire travels as it arrives here
-    heading: Point(i32),
+    heading: Point,
 
     pub const meta: Meta(WireEnd) = .{
         .table = .wire_end,
@@ -634,9 +634,9 @@ pub const WireEnd = extern struct {
 /// ends are equal.
 pub const WireSegment = extern struct {
     /// DRAFT: in diagram coordinates
-    from: Point(i32),
+    from: Point,
     /// DRAFT: in diagram coordinates
-    to: Point(i32),
+    to: Point,
     from_junction: Junction,
     to_junction: Junction,
 
@@ -882,7 +882,7 @@ pub const Control = extern struct {
     /// 2. it has no typeDesc attribute (0x13a);
     /// 3. the connector is not a function type
     pane_index: Optional(u32),
-    indicator: Bool(u8),
+    indicator: bool,
     flags: Flags,
     reserved: Reserved(u16),
     /// DRAFT: the items of an enum or ring; of a boolean, the texts of its button (1, 2 or 4 of them). The
@@ -935,7 +935,7 @@ pub const Draw = extern struct {
     /// DRAFT: what is drawn. The object's bounds, except where the flags say the row draws something else
     /// of the object. For an object under a constant whose shown label lies inside its bounds: the
     /// box or parts beside that label
-    rect: Rect(i32),
+    rect: Rect,
     /// DRAFT: for a wire-terminal square: the wire whose color it takes; for a wire's signal object: that
     /// wire; otherwise `schema.none`
     wire: Optional(Ref(Wire)),
@@ -944,7 +944,7 @@ pub const Draw = extern struct {
     /// DRAFT: for an arrow: the object it points at; otherwise `schema.none`
     target: Optional(Ref(Object)),
     /// DRAFT: for an arrow, what it points at
-    target_rect: Rect(i32),
+    target_rect: Rect,
 
     pub const meta: Meta(Draw) = .{
         .table = .draw,

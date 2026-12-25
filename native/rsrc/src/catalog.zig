@@ -6,8 +6,6 @@ const lw = @import("labwright_rsrc.zig");
 const primitive_file = @import("catalog/primitives.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Point = lw.fields.Point;
-const Size = lw.fields.Size;
 const Fourcc = lw.fields.Fourcc;
 
 /// DRAFT: Every section tag the reader knows, with the table its sections are read into.
@@ -288,12 +286,16 @@ pub const PrimitiveTerminal = struct {
     /// DRAFT: true when id is a class code
     by_class: bool,
     /// DRAFT: of the icon
-    size: Size(i16),
-    /// DRAFT: from the icon's left top; `not_measured` on an axis that was not measured
-    offset: Point(i16),
+    width: i16,
+    /// DRAFT: of the icon
+    height: i16,
+    /// DRAFT: from the icon's left; `not_measured` when it was not measured
+    offset_x: i16,
+    /// DRAFT: from the icon's top; `not_measured` when it was not measured
+    offset_y: i16,
 
     pub const key_fields: []const std.meta.FieldEnum(PrimitiveTerminal) = &.{};
 
-    /// DRAFT: An axis of `PrimitiveTerminal.offset` that was not measured.
+    /// DRAFT: An offset of a `PrimitiveTerminal` that was not measured.
     pub const not_measured: i16 = std.math.minInt(i16);
 };

@@ -16,7 +16,6 @@ const Undecoded = lw.fields.Span.Undecoded;
 const Classed = lw.fields.Span.Classed;
 const Bool = lw.fields.Bool;
 const Reserved = lw.fields.Reserved;
-const FloatBits = lw.fields.FloatBits;
 const Fourcc = lw.fields.Fourcc;
 const VersionWord = lw.fields.VersionWord;
 
@@ -423,7 +422,7 @@ pub const Type = extern struct {
     shape: Shape,
     /// DRAFT: 1 when the type carries a label, which may be empty; the flag byte says so apart from the
     /// label's length
-    has_label: Bool(u8),
+    has_label: bool,
     /// DRAFT: the label the type carries, which may be empty
     label: TextSpan,
     /// DRAFT: by shape
@@ -1937,17 +1936,17 @@ pub const Print = extern struct {
     zero_16: u32,
     zero_24: u32,
     /// DRAFT: how many pixels make a point
-    pixels_per_point: FloatBits,
+    pixels_per_point: f32,
     /// DRAFT: the top margin in inches
-    margin_top: FloatBits,
+    margin_top: f32,
     /// DRAFT: the left margin in inches
-    margin_left: FloatBits,
+    margin_left: f32,
     /// DRAFT: the bottom margin in inches
-    margin_bottom: FloatBits,
+    margin_bottom: f32,
     /// DRAFT: the right margin in inches
-    margin_right: FloatBits,
+    margin_right: f32,
     /// DRAFT: a float: one half
-    unknown_116: FloatBits,
+    unknown_116: f32,
     printable_height_pixels: u16,
     printable_width_pixels: u16,
     printable_height_points: u16,

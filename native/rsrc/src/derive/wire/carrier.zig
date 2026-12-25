@@ -33,7 +33,7 @@ pub const Types = struct {
         var row = start;
         for (0..typedef_depth) |_| {
             if (!t.valid(row)) return &.{};
-            if (t.types[row].has_label.set) return t.bytes(t.types[row].label);
+            if (t.types[row].has_label) return t.bytes(t.types[row].label);
             if (!t.isTypedef(row)) return &.{};
             row = t.types[row].b;
         }
