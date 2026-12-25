@@ -40,6 +40,29 @@ comptime {
     }
 }
 
+/// DRAFT: The enumerations that fields of the catalog's keyed lists hold and no entry of `c.zig` names.
+/// The catalog writes them, each named `lw_` and its Zig name in snake case.
+pub const catalog_enums = blk: {
+    // zlinter-disable-next-line declaration_naming - a list of types, not a type
+    var out: []const type = &.{};
+    for (std.enums.values(internal.lw.catalog.List)) |l| for (@typeInfo(CatalogRow(l)).@"struct".field_types) |F| {
+        if (CatalogRow(l).key_fields.len != 0 and declarations.formOf(F) == .enumeration and c.nameOf(F) == null and std.mem.findScalar(type, out, F) == null) out = out ++ .{F};
+    };
+    break :blk out;
+};
+
+pub fn CatalogRow(comptime l: internal.lw.catalog.List) type {
+    return std.meta.Elem(@TypeOf(@field(internal.lw.catalog, @tagName(l))));
+}
+
+/// DRAFT: The C name of `T`: the entry of `c.zig` that names it, or the name of a catalog enumeration.
+pub fn nameOf(T: type) ?[:0]const u8 {
+    if (c.nameOf(T) != null or std.mem.findScalar(type, catalog_enums, T) == null) return c.nameOf(T);
+    var out: [:0]const u8 = "lw";
+    for (@typeName(T)[std.mem.findScalarLast(u8, @typeName(T), '.').? + 1 ..]) |ch| out = out ++ if (std.ascii.isUpper(ch)) .{ '_', std.ascii.toLower(ch) } else .{ch};
+    return out;
+}
+
 /// DRAFT: The doc comments the writers give: by entry and by `entry.member`, the parameter names of
 /// each function, and the doc comment of `c.zig`.
 pub const Docs = struct {
@@ -169,7 +192,7 @@ pub fn roleUnknown(T: type, comptime member: []const u8) bool {
     return false;
 }
 
-pub fn enumPrefix(arena: std.mem.Allocator, comptime name: []const u8) ![]const u8 {
+pub fn enumPrefix(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "lw_table")) return "LW_T_";
     return arena.print("{s}_", .{try upper(arena, name)});
 }

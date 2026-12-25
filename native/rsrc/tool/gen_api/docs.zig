@@ -188,13 +188,17 @@ const Resolver = struct {
     /// span: the first part a declaration looked up from `scope` outward, each later part a member of
     /// what the part before names. Null when it names nothing.
     fn named(r: *Resolver, scope: Scope, p: []const u8) ?Target {
+        return r.target(r.declOf(scope, p) orelse return null) catch null;
+    }
+
+    fn declOf(r: *Resolver, scope: Scope, p: []const u8) ?Decl {
         var it = std.mem.splitScalar(u8, p, '.');
         var d = lookup(scope, gen.unquote(it.first())) orelse return null;
         while (it.next()) |name| {
             const s = (r.members(r.final(d) catch return null) catch return null) orelse return null;
             d = child(s, gen.unquote(name), true) orelse return null;
         }
-        return r.target(d) catch null;
+        return d;
     }
 
     fn doc(r: *Resolver, d: Decl) ![]const u8 {
@@ -440,6 +444,10 @@ pub fn read(io: std.Io, arena: std.mem.Allocator, path: []const u8) !gen.Docs {
         var it = proto.iterate(tree);
         while (it.next()) |param| try params.append(arena, tree.tokenSlice(param.name_token orelse return error.NoParameterNames));
         try d.params.put(arena, name, params.items);
+    }
+    inline for (gen.catalog_enums) |T| {
+        const scope = (try r.members(r.declOf(top, "lw." ++ @typeName(T)).?)).?;
+        inline for (@typeInfo(T).@"enum".field_names) |f| try d.map.put(arena, comptime gen.nameOf(T).? ++ "." ++ f, try t.translate(scope, try r.doc(Resolver.child(scope, f, true).?)));
     }
     if (failed) return error.DocNamesZig;
     return d;

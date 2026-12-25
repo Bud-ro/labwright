@@ -70,20 +70,13 @@
   {"name":"CodeForm"},
   {"name":"TagStoreForm"},
   {"name":"TagValueFraming"},
-  {"name":"IconPictureForm"},
-  {"name":"Standing"},
-  {"name":"IdSpace"},
-  {"name":"ValueKind"},
-  {"name":"TypeFamily"},
-  {"name":"NumericKind"},
-  {"name":"NameBasis"}
+  {"name":"IconPictureForm"}
  ],
  "constants": [
   {"c_name":"LW_NONE","doc":{"summary":"a row, or a uint32_t that has no value","body":""},"value":4294967295},
   {"c_name":"LW_NO_TABLE","doc":{"summary":"a table, or a uint16_t that has no value","body":""},"value":65535},
   {"c_name":"LW_NO_FIELD","doc":{"summary":"a field index that has no value","body":""},"value":65535},
-  {"c_name":"LW_CONSTANT_ELEMENT_ROWS_MAX","doc":{"summary":"The most elements of a fixed-size type for which an array constant is given rows of LW_T_CONSTANT.","body":""},"value":4096},
-  {"c_name":"LW_NOT_MEASURED","doc":{"summary":"An axis of a primitive terminal's offset that was not measured.","body":""},"value":-32768}
+  {"c_name":"LW_CONSTANT_ELEMENT_ROWS_MAX","doc":{"summary":"The most elements of a fixed-size type for which an array constant is given rows of LW_T_CONSTANT.","body":""},"value":4096}
  ],
  "handles": [
   {"name":"Doc"},
@@ -569,7 +562,7 @@
    "open": false,
    "values": [
     {"name":"field","value":0,"doc":{"summary":"they are an undecoded field of the row, whose field extent (LW_T_EXTENT) has the same at and len","body":""},"role_unknown":false},
-    {"name":"attribute_not_read","value":1,"doc":{"summary":"they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no row of the catalog's attributes, or one of value kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER: the reader reads nothing of them","body":""},"role_unknown":false},
+    {"name":"attribute_not_read","value":1,"doc":{"summary":"they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no row of the catalog's attributes, or one of value kind unknown or number: the reader reads nothing of them","body":""},"role_unknown":false},
     {"name":"default_not_read","value":2,"doc":{"summary":"they are the value of a defaultData record (attribute 0x25a) from which no control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED was read.","body":"A value is read only when the walk of its type takes all of its bytes, the one 0x00 after an all-zero value included. A value read only in part, such as a cluster with a member the reader cannot read, is LW_CONSTANT_KIND_UNDECODED, and all its bytes count"},"role_unknown":false}
    ]
   },
@@ -935,112 +928,6 @@
     {"name":"other","value":0,"doc":{"summary":"picture: the whole picture, not read","body":""},"role_unknown":false},
     {"name":"pixmap","value":1,"doc":{"summary":"one drawing instruction of opcode 0x1d: the pixel head and the pixels","body":""},"role_unknown":false},
     {"name":"masked","value":2,"doc":{"summary":"one drawing instruction of opcode 0x28: the pixel head, the pixels and a mask","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "Standing",
-   "c_name": "lw_standing",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
-   "values": [
-    {"name":"unnamed","value":0,"doc":{"summary":"the reader gives no name","body":""},"role_unknown":false},
-    {"name":"shape_only","value":1,"doc":{"summary":"the name says only what part the thing plays, with its code: \"Node (0x0189)\"","body":""},"role_unknown":false},
-    {"name":"inferred","value":2,"doc":{"summary":"the name is a reading that is not established","body":""},"role_unknown":false},
-    {"name":"confirmed","value":3,"doc":{"summary":"the name is established","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "IdSpace",
-   "c_name": "lw_id_space",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
-   "values": [
-    {"name":"attribute","value":0,"doc":{"summary":"LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE","body":""},"role_unknown":false},
-    {"name":"opcode","value":1,"doc":{"summary":"LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE","body":""},"role_unknown":false},
-    {"name":"reference","value":2,"doc":{"summary":"LW_RECORD_SHAPE_REFERENCE","body":""},"role_unknown":false},
-    {"name":"list","value":3,"doc":{"summary":"LW_RECORD_SHAPE_LIST","body":""},"role_unknown":false},
-    {"name":"token","value":4,"doc":{"summary":"LW_RECORD_SHAPE_TOKEN","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "ValueKind",
-   "c_name": "lw_value_kind",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
-   "values": [
-    {"name":"unknown","value":0,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"number","value":1,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"flag","value":2,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"color","value":3,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"enum","value":4,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"ordinal","value":5,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"coordinate","value":6,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"size","value":7,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"point","value":8,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"packed_text","value":9,"doc":{"summary":"up to four characters packed in a number, the first in the highest byte","body":""},"role_unknown":false},
-    {"name":"rect","value":10,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"f64","value":11,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"oid","value":12,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"text","value":13,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"string_table","value":14,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"path","value":15,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"flattened","value":16,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"wire_table","value":17,"doc":{"summary":"a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "TypeFamily",
-   "c_name": "lw_type_family",
-   "backing": {"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},
-   "open": false,
-   "values": [
-    {"name":"other","value":0,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"void","value":1,"doc":{"summary":"no data","body":""},"role_unknown":false},
-    {"name":"integer","value":2,"doc":{"summary":"signed and unsigned integers of every width","body":""},"role_unknown":false},
-    {"name":"float","value":3,"doc":{"summary":"real floating-point numbers of every width","body":""},"role_unknown":false},
-    {"name":"complex","value":4,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"fixed_point","value":5,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"enum","value":6,"doc":{"summary":"an integer with named values","body":""},"role_unknown":false},
-    {"name":"boolean","value":7,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"string","value":8,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"path","value":9,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"picture","value":10,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"timestamp","value":11,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"array","value":12,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"cluster","value":13,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"variant","value":14,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"waveform","value":15,"doc":{"summary":"waveforms and digital data","body":""},"role_unknown":false},
-    {"name":"refnum","value":16,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"class","value":17,"doc":{"summary":"an object of a LabVIEW class","body":""},"role_unknown":false},
-    {"name":"function","value":18,"doc":{"summary":"a connector pane","body":""},"role_unknown":false},
-    {"name":"typedef","value":19,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"tag","value":20,"doc":{"summary":"names of channels, tasks, resources and the like","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "NumericKind",
-   "c_name": "lw_numeric_kind",
-   "backing": {"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},
-   "open": false,
-   "values": [
-    {"name":"none","value":0,"doc":{"summary":"not a number: a boolean, or a code whose values have no fixed width","body":""},"role_unknown":false},
-    {"name":"signed","value":1,"doc":{"summary":"a two's-complement integer","body":""},"role_unknown":false},
-    {"name":"unsigned","value":2,"doc":{"summary":"an unsigned integer, the value of an enum among them","body":""},"role_unknown":false},
-    {"name":"float","value":3,"doc":{"summary":"a binary floating-point number; of 16 bytes, extended precision","body":""},"role_unknown":false},
-    {"name":"complex","value":4,"doc":{"summary":"two floating-point numbers of half the width each, the real part and then the imaginary part","body":""},"role_unknown":false}
-   ]
-  },
-  {
-   "name": "NameBasis",
-   "c_name": "lw_name_basis",
-   "backing": {"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},
-   "open": false,
-   "values": [
-    {"name":"none","value":0,"doc":{"summary":"the id has no name","body":""},"role_unknown":false},
-    {"name":"corpus_label","value":1,"doc":{"summary":"a label that files give nodes with the id","body":""},"role_unknown":false},
-    {"name":"adjacency","value":2,"doc":{"summary":"the position of the id among neighboring ids whose names are known","body":""},"role_unknown":false},
-    {"name":"review","value":3,"doc":{"summary":"the icon drawn for the id, matched by eye to a documented function","body":""},"role_unknown":false},
-    {"name":"terminal_names","value":4,"doc":{"summary":"the names that files give the id's terminals, matched to the terminal list of one documented function","body":""},"role_unknown":false}
    ]
   }
  ],
@@ -1455,7 +1342,7 @@
    "row_size": 16,
    "fields": [
     {"name":"end","offset":0,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"one past the last row inside its scope; its own row + 1 when it opens none","body":""},"sorted":false,"role_unknown":false},
-    {"name":"id","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"its id: 10 bits, the page in bits 8 and 9.","body":"The row of the catalog's attributes that documents it has this id and, as its id_space, the lw_id_space of the record's shape and flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none"},"sorted":false,"role_unknown":false},
+    {"name":"id","offset":4,"size":2,"type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},"doc":{"summary":"its id: 10 bits, the page in bits 8 and 9.","body":"The row of the catalog's attributes that documents it has this id and, as its id_space, the id space of the record's shape and flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none"},"sorted":false,"role_unknown":false},
     {"name":"shape","offset":6,"size":1,"type":{"kind":"enum","name":"RecordShape","c_type":"lw_record_shape"},"doc":{"summary":"","body":""},"sorted":false,"role_unknown":false},
     {"name":"flags","offset":7,"size":1,"type":{"kind":"flags","name":"RecordFlags"},"doc":{"summary":"","body":""},"sorted":false,"role_unknown":false},
     {"name":"value","offset":8,"size":4,"type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},"doc":{"summary":"by shape.","body":"Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded, LW_T_UNDECODED_RANGE says"},"sorted":false,"role_unknown":false},

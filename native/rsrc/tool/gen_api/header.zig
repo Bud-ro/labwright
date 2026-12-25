@@ -222,7 +222,7 @@ pub fn write(g: *gen.Gen) !void {
             .constant => {
                 const v = gen.declared(name);
                 const T = @TypeOf(v);
-                const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else if (@typeInfo(T).int.signedness == .signed and v == std.math.minInt(T)) try g.arena.print("INT{d}_MIN", .{@typeInfo(T).int.bits}) else try g.arena.print("{d}", .{v});
+                const value: []const u8 = if (v == std.math.maxInt(T) and T == u32) "UINT32_MAX" else if (v == std.math.maxInt(T) and T == u16) "UINT16_MAX" else try g.arena.print("{d}", .{v});
                 try out.writeByte('\n');
                 try blockComment(out, g.doc(name));
                 try out.print("#define {s} {s}\n", .{ try gen.upper(g.arena, name), value });

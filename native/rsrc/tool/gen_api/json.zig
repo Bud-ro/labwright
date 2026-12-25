@@ -12,7 +12,8 @@
 //!     u16 number of a table); "row" (table); "any_row" (a u32 row of the table that another field
 //!     names); "run" (table: a u32 first row and a u32 count); "span" (a u32 offset and a u32 length in
 //!     the document's pool); "array" (element, names: one element per name); "struct" (c_type); "handle"
-//!     (name); "pointer" (to); "rows" (the rows of a table a function hands out); "void".
+//!     (name); "text" (a string of a catalog row); "pointer" (to); "rows" (the rows of a table a
+//!     function hands out); "void".
 //!   - An enum: "name", "c_name", "backing" an int type, "open" when a field may hold values it does not
 //!     name, and "values", each with "name", "value", "doc" and "role_unknown".
 //!   - A set of flags: "name", "c_name", "backing" and "bits", each with "name", "mask", "doc" and
@@ -127,14 +128,14 @@ pub fn writeType(c: Ctx, T: type) !void {
             try c.field("signed", @typeInfo(T).int.signedness == .signed);
             try c.field("c_type", try gen.cType(c.g.arena, T));
         },
-        .pointer => |p| {
+        .pointer => |p| if (T == []const u8) try c.field("kind", "text") else {
             try c.field("kind", "pointer");
             try j.objectField("to");
             try writeType(c, p.child);
         },
         .enumeration, .scalar, .flags, .@"struct", .handle => {
-            const n = comptime c_api.nameOf(T) orelse @compileError("gen_api/json.zig has no type for " ++ @typeName(T));
-            switch (comptime gen.kindOf(n)) {
+            const n = comptime gen.nameOf(T) orelse @compileError("gen_api/json.zig has no type for " ++ @typeName(T));
+            switch (comptime if (@hasDecl(c_api, n)) gen.kindOf(n) else .@"enum") {
                 .@"enum" => {
                     try c.field("kind", "enum");
                     try c.field("name", comptime gen.jsonName(n));
@@ -164,7 +165,7 @@ fn contains(list: []const [:0]const u8, name: []const u8) bool {
     return false;
 }
 
-fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?declarations.Entry) !void {
+pub fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?declarations.Entry) !void {
     const info = @typeInfo(S).@"struct";
     try c.j.objectField("fields");
     try c.j.beginArray();
@@ -187,8 +188,7 @@ fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?decl
     try c.j.endArray();
 }
 
-fn writeEnum(c: Ctx, comptime name: []const u8) !void {
-    const T: type = gen.declared(name);
+pub fn writeEnum(c: Ctx, comptime name: []const u8, T: type) !void {
     const info = @typeInfo(T).@"enum";
     const was = try c.begin(false);
     try c.field("name", comptime gen.jsonName(name));
@@ -309,7 +309,7 @@ pub fn write(g: *gen.Gen) !void {
                 try c.field("name", comptime gen.jsonName(name));
                 try c.end(was);
             },
-            .@"enum" => try writeEnum(c, name),
+            .@"enum" => try writeEnum(c, name, gen.declared(name)),
             .flags => try writeFlags(c, name),
             .@"struct" => {
                 const was = try c.begin(false);

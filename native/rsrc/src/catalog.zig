@@ -178,7 +178,7 @@ pub const TypeCode = struct {
     /// DRAFT: the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
     width: u8,
     numeric_kind: NumericKind,
-    family: Family,
+    family: TypeFamily,
     name: []const u8,
 
     pub const key_fields: []const std.meta.FieldEnum(TypeCode) = &.{.code};
@@ -187,7 +187,7 @@ pub const TypeCode = struct {
     pub const Key = lw.fields.Key(.type_codes, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
-    pub const Family = enum(u8) {
+    pub const TypeFamily = enum(u8) {
         other,
         /// DRAFT: no data
         void,

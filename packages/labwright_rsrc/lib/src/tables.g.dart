@@ -1011,8 +1011,7 @@ enum LwUndecodedWhy {
   field(0),
 
   /// They are the value of an [LwRecordShape.bytes] record whose id has no row of the catalog's
-  /// attributes, or one of value kind [LwValueKind.unknown] or [LwValueKind.number]: the reader reads
-  /// nothing of them.
+  /// attributes, or one of value kind unknown or number: the reader reads nothing of them.
   attributeNotRead(1),
 
   /// They are the value of a defaultData record (attribute 0x25a) from which no control's default value
@@ -2127,6 +2126,28 @@ enum LwValueKind {
   static LwValueKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
+/// The values of `lw_numeric_kind`.
+enum LwNumericKind {
+  /// Not a number: a boolean, or a code whose values have no fixed width.
+  none(0),
+
+  /// A two's-complement integer.
+  signed(1),
+
+  /// An unsigned integer, the value of an enum among them.
+  unsigned(2),
+
+  /// A binary floating-point number; of 16 bytes, extended precision.
+  float(3),
+
+  /// Two floating-point numbers of half the width each, the real part and then the imaginary part.
+  complex(4);
+
+  const LwNumericKind(this.value);
+  final int value;
+  static LwNumericKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
+}
+
 /// The values of `lw_type_family`.
 enum LwTypeFamily {
   other(0),
@@ -2170,28 +2191,6 @@ enum LwTypeFamily {
   const LwTypeFamily(this.value);
   final int value;
   static LwTypeFamily? of(int value) => value >= 0 && value < values.length ? values[value] : null;
-}
-
-/// The values of `lw_numeric_kind`.
-enum LwNumericKind {
-  /// Not a number: a boolean, or a code whose values have no fixed width.
-  none(0),
-
-  /// A two's-complement integer.
-  signed(1),
-
-  /// An unsigned integer, the value of an enum among them.
-  unsigned(2),
-
-  /// A binary floating-point number; of 16 bytes, extended precision.
-  float(3),
-
-  /// Two floating-point numbers of half the width each, the real part and then the imaginary part.
-  complex(4);
-
-  const LwNumericKind(this.value);
-  final int value;
-  static LwNumericKind? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_name_basis`.
@@ -6570,9 +6569,8 @@ final class LwRecordRows extends LwRows {
 
   /// Its id: 10 bits, the page in bits 8 and 9.
   ///
-  /// The row of the catalog's attributes that documents it has this id and, as its id_space, the
-  /// [LwIdSpace] of the record's shape and flags; an [LwRecordShape.object] record's id is documented in
-  /// none.
+  /// The row of the catalog's attributes that documents it has this id and, as its id_space, the id space
+  /// of the record's shape and flags; an [LwRecordShape.object] record's id is documented in none.
   int id(int i) => _u16[i * 8 + 2];
 
   /// Values: [LwRecordShape].

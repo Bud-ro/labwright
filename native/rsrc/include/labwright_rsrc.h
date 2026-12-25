@@ -1448,9 +1448,8 @@ typedef enum lw_undecoded_why : uint16_t {
   LW_UNDECODED_WHY_FIELD = 0, /* they are an undecoded field of the row, whose field extent (LW_T_EXTENT) has the
                                  same at and len */
   LW_UNDECODED_WHY_ATTRIBUTE_NOT_READ = 1, /* they are the value of an LW_RECORD_SHAPE_BYTES record whose id has no
-                                              row of the catalog's attributes, or one of value kind
-                                              LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER: the reader reads nothing
-                                              of them */
+                                              row of the catalog's attributes, or one of value kind unknown or
+                                              number: the reader reads nothing of them */
   LW_UNDECODED_WHY_DEFAULT_NOT_READ = 2 /* they are the value of a defaultData record (attribute 0x25a) from which no
                                            control's default value of a kind other than LW_CONSTANT_KIND_UNDECODED
                                            was read. A value is read only when the walk of its type takes all of its
@@ -1620,8 +1619,8 @@ typedef enum lw_record_flags : uint8_t {
 typedef struct lw_record {
   uint32_t end;            /* one past the last row inside its scope; its own row + 1 when it opens none */
   uint16_t id;             /* its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that
-                              documents it has this id and, as its id_space, the lw_id_space of the record's shape
-                              and flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none */
+                              documents it has this id and, as its id_space, the id space of the record's shape and
+                              flags; an LW_RECORD_SHAPE_OBJECT record's id is documented in none */
   lw_record_shape shape;
   lw_record_flags flags;
   uint32_t value;          /* by shape. Which bytes of LW_RECORD_SHAPE_BYTES records are undecoded,
@@ -2852,97 +2851,8 @@ typedef struct lw_directory_entry {
 
 /* What the reader knows of the format without a file is not in tables.
  * description/labwright_rsrc_catalog.json lists the section tags, object classes, record ids, type
- * codes, refnum kinds, measure flavors and built-in functions it knows, each value of these
- * enumerations by its name. */
-
-/* How sure the reader is of a name it gives. */
-typedef enum lw_standing : uint16_t {
-  LW_STANDING_UNNAMED = 0,  /* the reader gives no name */
-  LW_STANDING_SHAPE_ONLY = 1, /* the name says only what part the thing plays, with its code: "Node (0x0189)" */
-  LW_STANDING_INFERRED = 2, /* the name is a reading that is not established */
-  LW_STANDING_CONFIRMED = 3 /* the name is established */
-} lw_standing;
-
-/* Which records share one space of ids: the space of a record's shape and flags. */
-typedef enum lw_id_space : uint16_t {
-  LW_ID_SPACE_ATTRIBUTE = 0, /* LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE */
-  LW_ID_SPACE_OPCODE = 1,   /* LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE */
-  LW_ID_SPACE_REFERENCE = 2, /* LW_RECORD_SHAPE_REFERENCE */
-  LW_ID_SPACE_LIST = 3,     /* LW_RECORD_SHAPE_LIST */
-  LW_ID_SPACE_TOKEN = 4     /* LW_RECORD_SHAPE_TOKEN */
-} lw_id_space;
-
-/* How a record's value is read. The reader reads nothing of the bytes of an LW_RECORD_SHAPE_BYTES
- * record whose attribute is of kind LW_VALUE_KIND_UNKNOWN or LW_VALUE_KIND_NUMBER. */
-typedef enum lw_value_kind : uint16_t {
-  LW_VALUE_KIND_UNKNOWN = 0,
-  LW_VALUE_KIND_NUMBER = 1,
-  LW_VALUE_KIND_FLAG = 2,
-  LW_VALUE_KIND_COLOR = 3,
-  LW_VALUE_KIND_ENUM = 4,
-  LW_VALUE_KIND_ORDINAL = 5,
-  LW_VALUE_KIND_COORDINATE = 6,
-  LW_VALUE_KIND_SIZE = 7,
-  LW_VALUE_KIND_POINT = 8,
-  LW_VALUE_KIND_PACKED_TEXT = 9, /* up to four characters packed in a number, the first in the highest byte */
-  LW_VALUE_KIND_RECT = 10,
-  LW_VALUE_KIND_F64 = 11,
-  LW_VALUE_KIND_OID = 12,
-  LW_VALUE_KIND_TEXT = 13,
-  LW_VALUE_KIND_STRING_TABLE = 14,
-  LW_VALUE_KIND_PATH = 15,
-  LW_VALUE_KIND_FLATTENED = 16,
-  LW_VALUE_KIND_WIRE_TABLE = 17 /* a number, or bytes: the compressed table of a wire's segments, which the wire
-                                   derivation reads */
-} lw_value_kind;
-
-/* What kind of data a type code stands for, as a viewer or a code generator sorts types. */
-typedef enum lw_type_family : uint8_t {
-  LW_TYPE_FAMILY_OTHER = 0,
-  LW_TYPE_FAMILY_VOID = 1,  /* no data */
-  LW_TYPE_FAMILY_INTEGER = 2, /* signed and unsigned integers of every width */
-  LW_TYPE_FAMILY_FLOAT = 3, /* real floating-point numbers of every width */
-  LW_TYPE_FAMILY_COMPLEX = 4,
-  LW_TYPE_FAMILY_FIXED_POINT = 5,
-  LW_TYPE_FAMILY_ENUM = 6,  /* an integer with named values */
-  LW_TYPE_FAMILY_BOOLEAN = 7,
-  LW_TYPE_FAMILY_STRING = 8,
-  LW_TYPE_FAMILY_PATH = 9,
-  LW_TYPE_FAMILY_PICTURE = 10,
-  LW_TYPE_FAMILY_TIMESTAMP = 11,
-  LW_TYPE_FAMILY_ARRAY = 12,
-  LW_TYPE_FAMILY_CLUSTER = 13,
-  LW_TYPE_FAMILY_VARIANT = 14,
-  LW_TYPE_FAMILY_WAVEFORM = 15, /* waveforms and digital data */
-  LW_TYPE_FAMILY_REFNUM = 16,
-  LW_TYPE_FAMILY_CLASS = 17, /* an object of a LabVIEW class */
-  LW_TYPE_FAMILY_FUNCTION = 18, /* a connector pane */
-  LW_TYPE_FAMILY_TYPEDEF = 19,
-  LW_TYPE_FAMILY_TAG = 20   /* names of channels, tasks, resources and the like */
-} lw_type_family;
-
-/* What kind of number a type code's values are. */
-typedef enum lw_numeric_kind : uint8_t {
-  LW_NUMERIC_KIND_NONE = 0, /* not a number: a boolean, or a code whose values have no fixed width */
-  LW_NUMERIC_KIND_SIGNED = 1, /* a two's-complement integer */
-  LW_NUMERIC_KIND_UNSIGNED = 2, /* an unsigned integer, the value of an enum among them */
-  LW_NUMERIC_KIND_FLOAT = 3, /* a binary floating-point number; of 16 bytes, extended precision */
-  LW_NUMERIC_KIND_COMPLEX = 4 /* two floating-point numbers of half the width each, the real part and then the
-                                 imaginary part */
-} lw_numeric_kind;
-
-/* How the name of a built-in function is known. */
-typedef enum lw_name_basis : uint32_t {
-  LW_NAME_BASIS_NONE = 0,   /* the id has no name */
-  LW_NAME_BASIS_CORPUS_LABEL = 1, /* a label that files give nodes with the id */
-  LW_NAME_BASIS_ADJACENCY = 2, /* the position of the id among neighboring ids whose names are known */
-  LW_NAME_BASIS_REVIEW = 3, /* the icon drawn for the id, matched by eye to a documented function */
-  LW_NAME_BASIS_TERMINAL_NAMES = 4 /* the names that files give the id's terminals, matched to the terminal list of
-                                      one documented function */
-} lw_name_basis;
-
-/* An axis of a primitive terminal's offset that was not measured. */
-#define LW_NOT_MEASURED INT16_MIN
+ * codes, refnum kinds, measure flavors and built-in functions it knows, and the enumerations their
+ * fields hold. */
 
 /* ---- Functions ------------------------------------------------------------------------ */
 

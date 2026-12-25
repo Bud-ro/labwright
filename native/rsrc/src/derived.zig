@@ -1354,7 +1354,7 @@ pub const UndecodedRange = extern struct {
         /// len
         field,
         /// DRAFT: they are the value of an `lw.Record.Shape.bytes` record whose id has no row of the catalog's attributes,
-        /// or one of value kind `lw.catalog.Attribute.ValueKind.unknown` or `lw.catalog.Attribute.ValueKind.number`: the reader reads nothing
+        /// or one of value kind unknown or number: the reader reads nothing
         /// of them
         attribute_not_read,
         /// DRAFT: they are the value of a defaultData record (attribute 0x25a) from which no control's default

@@ -225,9 +225,10 @@ String _docOf(Object? doc) {
   return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
 }
 
+final _catalog = jsonDecode(File(catalogPath).readAsStringSync()) as _Json;
+
 List<_List> _catalogLists() => [
-  for (final MapEntry(:key, value: _Json l)
-      in ((jsonDecode(File(catalogPath).readAsStringSync()) as _Json)['lists'] as _Json).entries)
+  for (final MapEntry(:key, value: _Json l) in (_catalog['lists'] as _Json).entries)
     _List(
       key,
       (l['key'] as List).cast<String>(),
@@ -285,7 +286,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
 
 ({List<_Table> tables, List<_Enum> enums}) _describe() {
   final json = jsonDecode(File(description).readAsStringSync()) as _Json;
-  final enumsJson = _listed(json['enums']);
+  final enumsJson = [..._listed(json['enums']), ..._listed(_catalog['enums'])];
   final flagsJson = _listed(json['flags']);
   final ids = {for (final t in _listed(json['tables'])) t['name'] as String: t['id'] as int};
   final enumsByName = {
@@ -325,7 +326,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
           for (final v in _listed(e['bits'])) _Value(v['name'] as String, _withMark(v), v['mask'] as int),
         ]),
   };
-  for (final o in _listed(json['order'])) {
+  for (final o in [..._listed(json['order']), ..._listed(_catalog['enums'])]) {
     if (declared[o['name']] case final e?) enums.add(e);
   }
   final byName = {for (final e in enums) e.type: e};

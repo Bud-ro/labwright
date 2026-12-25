@@ -492,16 +492,8 @@ pub const lw_directory_entry = names(lw.DirectoryEntry);
 ///
 /// What the reader knows of the format without a file is not in tables. description/labwright_rsrc_catalog.json
 /// lists the section tags, object classes, record ids, type codes, refnum kinds, measure flavors and
-/// built-in functions it knows, each value of these enumerations by its name.
+/// built-in functions it knows, and the enumerations their fields hold.
 pub const catalog: Note = .heading;
-pub const lw_standing = names(lw.catalog.Standing);
-pub const lw_id_space = names(lw.catalog.Attribute.IdSpace);
-pub const lw_value_kind = names(lw.catalog.Attribute.ValueKind);
-pub const lw_type_family = names(lw.catalog.TypeCode.Family);
-pub const lw_numeric_kind = names(lw.catalog.TypeCode.NumericKind);
-pub const lw_name_basis = names(lw.catalog.Primitive.NameBasis);
-/// DRAFT: An axis of a primitive terminal's offset that was not measured.
-pub const lw_not_measured = names(lw.catalog.PrimitiveTerminal.not_measured);
 
 /// DRAFT: Functions
 pub const functions: Note = .heading;

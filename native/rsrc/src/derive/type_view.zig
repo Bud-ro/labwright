@@ -6,7 +6,7 @@ const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Code = types.Code;
-const Family = lw.catalog.TypeCode.Family;
+const Family = lw.catalog.TypeCode.TypeFamily;
 const none = lw.schema.none;
 
 const error_shape = [_]struct { family: ?Family, code: ?Code }{

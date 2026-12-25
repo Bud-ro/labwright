@@ -298,7 +298,7 @@ pub const Record = extern struct {
     /// DRAFT: one past the last row inside its scope; its own row + 1 when it opens none
     end: u32,
     /// DRAFT: its id: 10 bits, the page in bits 8 and 9. The row of the catalog's attributes that documents it
-    /// has this id and, as its id_space, the `lw.catalog.Attribute.IdSpace` of the record's shape and flags;
+    /// has this id and, as its id_space, the id space of the record's shape and flags;
     /// a `Shape.object` record's id is documented in none
     id: u16,
     shape: Shape,
