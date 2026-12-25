@@ -22,9 +22,9 @@ const Table = lw.Table;
 const BytesSpan = lw.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
-const TextForm = lw.TextBlock.Form;
-const NumberForm = lw.NumberBlock.Form;
-const SaveTailForm = lw.SaveRecord.TailForm;
+const TextForm = lw.Stored.TextBlock.Form;
+const NumberForm = lw.Stored.NumberBlock.Form;
+const SaveTailForm = lw.Stored.SaveRecord.TailForm;
 
 const word = 4;
 const half = 2;
@@ -119,8 +119,8 @@ const emf = struct {
     const alignment = 4;
 };
 
-const pre80_prefixed = lw.TypeRef.Form.prefixed;
-const pre80_self_length = lw.TagStore.ValueFraming.self_length;
+const pre80_prefixed = lw.Stored.TypeRef.Form.prefixed;
+const pre80_self_length = lw.Stored.TagStore.ValueFraming.self_length;
 const pre90_c_heap = Table.c_heap;
 const pre86_text_record = Table.text_record;
 
@@ -222,13 +222,13 @@ const cout_layout: Layout = &.{ many(.word, "words", .{ .counter = .{ .fixed = c
 
 const digests = [_]Field{ bytes("digest", digest_len), maybe("second", digest_len), maybe("third", digest_len), rest("rest") };
 
-fn digest(b: *Builder, r: *Cursor, section: u32, comptime f: lw.Digest.Form) Error!Head {
+fn digest(b: *Builder, r: *Cursor, section: u32, comptime f: lw.Stored.Digest.Form) Error!Head {
     var row = blank(.digest, section);
     row.form = f;
     return head(b, r, .digest, row, digestLayout(f));
 }
 
-fn digestLayout(comptime f: lw.Digest.Form) Layout {
+fn digestLayout(comptime f: lw.Stored.Digest.Form) Layout {
     return switch (f) {
         .plain => &digests,
         .versioned => &([_]Field{int(.le32, "version")} ++ digests),
@@ -434,7 +434,7 @@ fn numbers(comptime f: NumberForm, comptime layout: Layout) Read {
     }.read;
 }
 
-fn digestOf(comptime f: lw.Digest.Form) Read {
+fn digestOf(comptime f: lw.Stored.Digest.Form) Read {
     return struct {
         fn read(b: *Builder, r: *Cursor, section: u32, _: Tag, _: Context) Error!Head {
             return digest(b, r, section, f);
@@ -578,7 +578,7 @@ fn pre90CHeapDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .c_heap, .row = try push(gpa, &b.tables.c_heaps, row) };
 }
 
-fn pre90CHeapEncode(w: Encoder, row: lw.CHeap, at: u32) error{ OutOfMemory, Invalid }!void {
+fn pre90CHeapEncode(w: Encoder, row: lw.Stored.CHeap, at: u32) error{ OutOfMemory, Invalid }!void {
     const gpa = w.out.gpa;
     const vs = try w.slice(.word, row.values);
     const records = try w.slice(.record, row.records);
@@ -611,7 +611,7 @@ fn directoryDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     if (n > r.d.len) return error.Fault;
     row.entries = .{ .first = .of(b.tables.directory_entries.items.len), .count = n };
     for (0..n) |_| {
-        var e = std.mem.zeroes(lw.DirectoryEntry);
+        var e = std.mem.zeroes(lw.Stored.DirectoryEntry);
         try read(layouts.directory_entry, r, b, &e);
         try r.zeros(code.padding(r.at));
         try b.tables.directory_entries.append(gpa, e);
@@ -629,7 +629,7 @@ fn scopesDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     if (n > r.d.len) return error.Fault;
     row.records = .{ .first = .of(b.tables.number_records.items.len), .count = n };
     for (0..n) |_| {
-        const scope = std.enums.fromInt(lw.NumberRecord.Scope, try r.int(.u8)) orelse return error.Fault;
+        const scope = std.enums.fromInt(lw.Stored.NumberRecord.Scope, try r.int(.u8)) orelse return error.Fault;
         const value: u32 = switch (scope) {
             .item, .open => try r.int(.be32),
             .close => 0,
@@ -641,7 +641,7 @@ fn scopesDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .number_block, .row = try push(gpa, &b.tables.number_blocks, row) };
 }
 
-fn scopesEncode(w: Encoder, n: lw.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+fn scopesEncode(w: Encoder, n: lw.Stored.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
     const all = try w.slice(.number_record, n.records);
     try w.int(.be32, all.len);
     for (all, n.records.first.index()..) |x, i| {
@@ -679,7 +679,7 @@ fn pathsDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .text_block, .row = try push(gpa, &b.tables.text_blocks, t) };
 }
 
-fn pathsEncode(w: Encoder, t: lw.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+fn pathsEncode(w: Encoder, t: lw.Stored.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
     const ts = try w.slice(.text, t.texts);
     const ws = try w.slice(.word, t.words);
     const words_first = t.words.first.index();
@@ -729,7 +729,7 @@ fn bookmarksDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .text_block, .row = try push(gpa, &b.tables.text_blocks, t) };
 }
 
-fn bookmarksEncode(w: Encoder, t: lw.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+fn bookmarksEncode(w: Encoder, t: lw.Stored.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
     if (t.value > t.texts.count) return error.Invalid;
     const ts = try w.slice(.text, t.texts);
     const ws = try w.slice(.word, t.words);
@@ -779,7 +779,7 @@ fn typeRef(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context) Error!
     } else {
         if (tag == codes.tagOf(.CPD2)) return error.Fault;
         const v = ctx.version orelse return error.Fault;
-        const grammar: lw.TypePool.Grammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
+        const grammar: lw.Stored.TypePool.Grammar = if (!v.atLeast(.v8_6)) types.pre86_inline else .pool;
         t.form = .pool;
         t.pool = .of(types.decodePoolIn(b, data, r.base, section, grammar) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -854,7 +854,7 @@ fn pictureDecode(b: *Builder, r: *Cursor, section: u32) Error!u32 {
     return push(gpa, &b.tables.pictures, p);
 }
 
-fn pictureEncode(w: Encoder, p: lw.Picture, row: u32) error{ OutOfMemory, Invalid }!void {
+fn pictureEncode(w: Encoder, p: lw.Stored.Picture, row: u32) error{ OutOfMemory, Invalid }!void {
     const out = w.out;
     const png = p.form == .png;
     try w.bytes(if (png) png_signature else mng_signature);
@@ -885,7 +885,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
     const gpa = b.gpa;
     const diagram = tag != codes.tagOf(.VITS);
     const v = ctx.version orelse return error.Fault;
-    const framing: lw.TagStore.ValueFraming = if (v.atLeast(.v15_0)) .length else if (v.atLeast(.v8_0)) .bare else pre80_self_length;
+    const framing: lw.Stored.TagStore.ValueFraming = if (v.atLeast(.v15_0)) .length else if (v.atLeast(.v8_0)) .bare else pre80_self_length;
     var s = blank(.tag_store, section);
     s.form = if (diagram) .diagram else .vi;
     s.value_framing = framing;
@@ -902,7 +902,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
             try b.tables.words.append(gpa, .{ .value = tags });
         }
         for (0..tags) |_| {
-            var e: lw.TagEntry = .{ .name = .of(try r.counted()), .variant = .none, .value = .empty };
+            var e: lw.Stored.TagEntry = .{ .name = .of(try r.counted()), .variant = .none, .value = .empty };
             const icon = !diagram and std.mem.eql(u8, r.d[e.name.at - r.base ..][0..e.name.len], icon_edit.tag_name);
             switch (framing) {
                 .length => {
@@ -943,7 +943,7 @@ fn tagStoreDecode(b: *Builder, r: *Cursor, section: u32, tag: Tag, ctx: Context)
     return .{ .table = .tag_store, .row = try push(gpa, &b.tables.tag_stores, s) };
 }
 
-fn tagStoreEncode(w: Encoder, s: lw.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
+fn tagStoreEncode(w: Encoder, s: lw.Stored.TagStore, at: u32) error{ OutOfMemory, Invalid }!void {
     const entries = try w.slice(.tag_entry, s.entries);
     const framing = s.value_framing;
     const objects_first = s.objects.first.index();
@@ -969,7 +969,7 @@ fn tagStoreEncode(w: Encoder, s: lw.TagStore, at: u32) error{ OutOfMemory, Inval
     try w.write(.tag_store, &.{rest("rest")}, s, at);
 }
 
-fn tagEntry(w: Encoder, x: lw.TagEntry, framing: lw.TagStore.ValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
+fn tagEntry(w: Encoder, x: lw.Stored.TagEntry, framing: lw.Stored.TagStore.ValueFraming, row: usize) error{ OutOfMemory, Invalid }!void {
     const at = w.out.at();
     try w.counted(x.name);
     try w.out.markField(.tag_entry, @intCast(row), .name, w.out.at() - x.name.len);
@@ -1044,7 +1044,7 @@ const emf_comment = struct {
     const data_head = 24;
 };
 
-fn metafileComment(b: *Builder, r: *const Cursor, x: *lw.MetafileRecord, params: BytesSpan) Error!void {
+fn metafileComment(b: *Builder, r: *const Cursor, x: *lw.Stored.MetafileRecord, params: BytesSpan) Error!void {
     const gpa = b.gpa;
     const d = r.d[params.at - r.base ..][0..params.len];
     if (d.len < emf_comment.words * word) return;
@@ -1107,9 +1107,9 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
     };
 }
 
-fn metafileRecord(b: *Builder, r: *const Cursor, kind: u32, params: BytesSpan) Error!lw.MetafileRecord {
+fn metafileRecord(b: *Builder, r: *const Cursor, kind: u32, params: BytesSpan) Error!lw.Stored.MetafileRecord {
     const gpa = b.gpa;
-    var x = declarations.row(lw.MetafileRecord, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.words.items.len), .count = 0 } });
+    var x = declarations.row(lw.Stored.MetafileRecord, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.words.items.len), .count = 0 } });
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
@@ -1161,7 +1161,7 @@ fn metafileDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .metafile, .row = try push(gpa, &b.tables.metafiles, m) };
 }
 
-fn metafileEncode(w: Encoder, row: lw.Metafile, at: u32) error{ OutOfMemory, Invalid }!void {
+fn metafileEncode(w: Encoder, row: lw.Stored.Metafile, at: u32) error{ OutOfMemory, Invalid }!void {
     try w.int(.le32, emf.header_type);
     try w.int(.le32, emf.fixed_head + row.header_rest.len);
     try w.write(.metafile, layouts.metafile, row, at);
@@ -1207,7 +1207,7 @@ fn codeDecode(b: *Builder, r: *Cursor, section: u32) Error!Head {
     return .{ .table = .code, .row = try push(gpa, &b.tables.codes, k) };
 }
 
-fn codeEncode(w: Encoder, k: lw.Code, at: u32) error{ OutOfMemory, Invalid }!void {
+fn codeEncode(w: Encoder, k: lw.Stored.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     const start = w.out.at();
     try w.write(.code, layouts.code_head, k, at);
     switch (k.form) {
@@ -1257,24 +1257,24 @@ fn codeEncode(w: Encoder, k: lw.Code, at: u32) error{ OutOfMemory, Invalid }!voi
     try textsEncode(w, k);
 }
 
-fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.Run(lw.CodeFixup)) Error!void {
+fn fixupsDecode(b: *Builder, t: *Cursor, fixups: *lw.Run(lw.Stored.CodeFixup)) Error!void {
     const gpa = b.gpa;
     const n = try t.int(.le32);
     if (n > t.left() / code.fixup_len) return error.Fault;
     fixups.* = .{ .first = .of(b.tables.code_fixups.items.len), .count = n };
     for (0..n) |_| {
-        var x = std.mem.zeroes(lw.CodeFixup);
+        var x = std.mem.zeroes(lw.Stored.CodeFixup);
         try read(layouts.code_fixup, t, b, &x);
         try b.tables.code_fixups.append(gpa, x);
     }
 }
 
-fn fixupsEncode(w: Encoder, fixups: lw.Run(lw.CodeFixup)) error{ OutOfMemory, Invalid }!void {
+fn fixupsEncode(w: Encoder, fixups: lw.Run(lw.Stored.CodeFixup)) error{ OutOfMemory, Invalid }!void {
     try w.int(.le32, fixups.count);
     for (try w.slice(.code_fixup, fixups), fixups.first.index()..) |x, i| try w.element(.code_fixup, layouts.code_fixup, x, i);
 }
 
-fn regionsDecode(b: *Builder, r: *Cursor, k: *lw.Code, width: usize) Error!void {
+fn regionsDecode(b: *Builder, r: *Cursor, k: *lw.Stored.Code, width: usize) Error!void {
     const gpa = b.gpa;
     const d = r.d;
     try read(layouts.code_words, r, b, k);
@@ -1305,7 +1305,7 @@ fn regionsDecode(b: *Builder, r: *Cursor, k: *lw.Code, width: usize) Error!void 
     std.debug.assert(t.at == offsets_at + regions * word);
     k.imports = .{ .first = .of(b.tables.code_imports.items.len), .count = imports };
     for (0..imports) |_| {
-        var x = std.mem.zeroes(lw.CodeImport);
+        var x = std.mem.zeroes(lw.Stored.CodeImport);
         try read(layouts.code_import, &t, b, &x);
         try fixupsDecode(b, &t, &x.fixups);
         try b.tables.code_imports.append(gpa, x);
@@ -1324,7 +1324,7 @@ fn regionsDecode(b: *Builder, r: *Cursor, k: *lw.Code, width: usize) Error!void 
     r.at = d.len;
 }
 
-fn textsDecode(b: *Builder, t: *Cursor, k: *lw.Code) Error!void {
+fn textsDecode(b: *Builder, t: *Cursor, k: *lw.Stored.Code) Error!void {
     const gpa = b.gpa;
     const texts = try t.int(.le32);
     if (texts > t.left() / word) return error.Fault;
@@ -1337,7 +1337,7 @@ fn textsDecode(b: *Builder, t: *Cursor, k: *lw.Code) Error!void {
     if (t.at != t.d.len) return error.Fault;
 }
 
-fn textsEncode(w: Encoder, k: lw.Code) error{ OutOfMemory, Invalid }!void {
+fn textsEncode(w: Encoder, k: lw.Stored.Code) error{ OutOfMemory, Invalid }!void {
     const texts = try w.slice(.text, k.texts);
     try w.int(.le32, texts.len);
     for (texts, k.texts.first.index()..) |x, i| {
@@ -1349,7 +1349,7 @@ fn textsEncode(w: Encoder, k: lw.Code) error{ OutOfMemory, Invalid }!void {
     }
 }
 
-fn listsDecode(b: *Builder, r: *Cursor, k: *lw.Code, width: usize) Error!void {
+fn listsDecode(b: *Builder, r: *Cursor, k: *lw.Stored.Code, width: usize) Error!void {
     const gpa = b.gpa;
     const d = r.d;
     if (k.unknown_12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
@@ -1387,7 +1387,7 @@ fn listsDecode(b: *Builder, r: *Cursor, k: *lw.Code, width: usize) Error!void {
     r.at = d.len;
 }
 
-fn listsEncode(w: Encoder, k: lw.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
+fn listsEncode(w: Encoder, k: lw.Stored.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
     const width = code.addressWidth(k.architecture) orelse return error.Invalid;
     const regions = try w.slice(.code_region, k.regions);
     if (regions.len != 1 or k.trailer_fill % word != 0 or k.counted > code.counted) return error.Invalid;

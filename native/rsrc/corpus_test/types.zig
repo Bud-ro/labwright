@@ -16,12 +16,12 @@ fn codeIs(key: anytype, want: Code) bool {
 const error_cluster_members = 3;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
-    for (ctx.rows(lw.HeapTypeList), 0..) |h, i| {
+    for (ctx.rows(lw.Stored.HeapTypeList), 0..) |h, i| {
         if (h.form == .other) ctx.fail(.heap_type_list, i, "{d} bytes in no known form", .{h.rest.len});
     }
 }
 
-fn filePool(pools: []const lw.TypePool) ?lw.TypePool {
+fn filePool(pools: []const lw.Stored.TypePool) ?lw.Stored.TypePool {
     for (pools) |p| {
         if (p.grammar == .pool) return p;
     }
@@ -29,17 +29,17 @@ fn filePool(pools: []const lw.TypePool) ?lw.TypePool {
 }
 
 fn heapTypesAtTail(ctx: *Ctx) void {
-    const pool = filePool(ctx.rows(lw.TypePool)) orelse return;
-    for (ctx.rows(lw.HeapTypeList), 0..) |h, i| {
+    const pool = filePool(ctx.rows(lw.Stored.TypePool)) orelse return;
+    for (ctx.rows(lw.Stored.HeapTypeList), 0..) |h, i| {
         if (h.form != .compact or pool.top_types.count == 0) continue;
         if (@as(u64, h.b) + h.a - 1 != pool.top_types.count) ctx.fail(.heap_type_list, i, "the run of {d} from position {d} ends short of the {d} top-level types", .{ h.a, h.b, pool.top_types.count });
     }
 }
 
 fn indicesInPool(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const words = ctx.rows(lw.Word);
-    for (ctx.rows(lw.TypePool), 0..) |p, pi| {
+    const types = ctx.rows(lw.Stored.Type);
+    const words = ctx.rows(lw.Stored.Word);
+    for (ctx.rows(lw.Stored.TypePool), 0..) |p, pi| {
         const size = p.types.count;
         for (p.top_types.slice(words), 0..) |w, k| {
             if (w.value >= size) ctx.fail(.type_pool, pi, "top-level entry {d} names type {d} of {d}", .{ k, w.value, size });
@@ -57,7 +57,7 @@ fn indicesInPool(ctx: *Ctx) void {
     }
 }
 
-fn poolOf(pools: []const lw.TypePool, row: usize) ?lw.TypePool {
+fn poolOf(pools: []const lw.Stored.TypePool, row: usize) ?lw.Stored.TypePool {
     for (pools) |p| {
         if (law.inRun(row, p.types.first, p.types.count + p.nested_count)) return p;
     }
@@ -65,8 +65,8 @@ fn poolOf(pools: []const lw.TypePool, row: usize) ?lw.TypePool {
 }
 
 fn typedefBasesNested(ctx: *Ctx) void {
-    const pools = ctx.rows(lw.TypePool);
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    const pools = ctx.rows(lw.Stored.TypePool);
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (t.shape != .typedef) continue;
         const p = poolOf(pools, i) orelse {
             ctx.fail(.type, i, "a typedef in no pool", .{});
@@ -77,15 +77,15 @@ fn typedefBasesNested(ctx: *Ctx) void {
 }
 
 fn enumTypesHaveItems(ctx: *Ctx) void {
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (t.shape == .@"enum" and t.texts.count == 0) ctx.fail(.type, i, "an enum type with no items", .{});
     }
 }
 
 fn mapPositions(ctx: *Ctx) void {
-    const entries = ctx.rows(lw.TypeMapEntry);
-    const pools = ctx.rows(lw.TypePool);
-    for (ctx.rows(lw.TypeMap), 0..) |m, i| {
+    const entries = ctx.rows(lw.Stored.TypeMapEntry);
+    const pools = ctx.rows(lw.Stored.TypePool);
+    for (ctx.rows(lw.Stored.TypeMap), 0..) |m, i| {
         if (m.pool == .none) {
             ctx.fail(.type_map, i, "names no pool", .{});
             continue;
@@ -105,8 +105,8 @@ fn mapPositions(ctx: *Ctx) void {
 
 fn codesCataloged(ctx: *Ctx) void {
     const codes = lw.catalog.type_codes;
-    var shapes: [256]?lw.Type.Shape = @splat(null);
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    var shapes: [256]?lw.Stored.Type.Shape = @splat(null);
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (shapes[@backingInt(t.code)]) |shape| {
             if (shape != t.shape) ctx.fail(.type, i, "code 0x{x} has shape {d}, another of its rows {d}", .{ t.code, t.shape, shape });
         } else shapes[@backingInt(t.code)] = t.shape;
@@ -122,9 +122,9 @@ fn cataloged(named: anytype, code: u32) bool {
 }
 
 fn viewsResolve(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const views = ctx.rows(lw.TypeView);
-    const members = ctx.rows(lw.TypeMember);
+    const types = ctx.rows(lw.Stored.Type);
+    const views = ctx.rows(lw.Derived.TypeView);
+    const members = ctx.rows(lw.Derived.TypeMember);
     if (views.len != types.len) ctx.fail(.type_view, lw.schema.none, "{d} views of {d} types", .{ views.len, types.len });
     var next: u32 = 0;
     for (views[0..@min(views.len, types.len)], 0..) |v, i| {
@@ -145,17 +145,17 @@ fn viewsResolve(ctx: *Ctx) void {
 }
 
 fn viewRowsInPool(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const views = ctx.rows(lw.TypeView);
-    const members = ctx.rows(lw.TypeMember);
-    const words = ctx.rows(lw.Word);
-    const pools = ctx.rows(lw.TypePool);
+    const types = ctx.rows(lw.Stored.Type);
+    const views = ctx.rows(lw.Derived.TypeView);
+    const members = ctx.rows(lw.Derived.TypeMember);
+    const words = ctx.rows(lw.Stored.Word);
+    const pools = ctx.rows(lw.Stored.TypePool);
     if (views.len != types.len) return;
     for (views, 0..) |v, i| {
         const r = v.resolved.at(types);
         const pool = poolOf(pools, law.num(v.resolved));
         const expect = struct {
-            fn row(p: ?lw.TypePool, index: u32) lw.Optional(lw.Ref(lw.Type)) {
+            fn row(p: ?lw.Stored.TypePool, index: u32) lw.Optional(lw.Ref(lw.Stored.Type)) {
                 const q = p orelse return .none;
                 return if (index < q.types.count) .of(law.num(q.types.first) + index) else .none;
             }
@@ -175,15 +175,15 @@ fn viewRowsInPool(ctx: *Ctx) void {
     }
 }
 
-fn resolvedCode(types: []const lw.Type, views: []const lw.TypeView, row: lw.Optional(lw.Ref(lw.Type))) ?u8 {
+fn resolvedCode(types: []const lw.Stored.Type, views: []const lw.Derived.TypeView, row: lw.Optional(lw.Ref(lw.Stored.Type))) ?u8 {
     if (row == .none) return null;
     return @backingInt(views[law.num(row)].resolved.at(types).code);
 }
 
 fn errorClustersFlagged(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const views = ctx.rows(lw.TypeView);
-    const members = ctx.rows(lw.TypeMember);
+    const types = ctx.rows(lw.Stored.Type);
+    const views = ctx.rows(lw.Derived.TypeView);
+    const members = ctx.rows(lw.Derived.TypeMember);
     if (views.len != types.len) return;
     for (views, 0..) |v, i| {
         const m = v.members.slice(members);
@@ -197,7 +197,7 @@ fn errorClustersFlagged(ctx: *Ctx) void {
 }
 
 fn indexCounts(ctx: *Ctx) void {
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         switch (t.shape) {
             .unit => {
                 if (t.words.count % 2 != 0) ctx.fail(.type, i, "a unit type of {d} words", .{t.words.count});
@@ -208,7 +208,7 @@ fn indexCounts(ctx: *Ctx) void {
 }
 
 fn functionTrailers(ctx: *Ctx) void {
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (t.shape != .function) continue;
         if (t.c == 0) ctx.fail(.type, i, "a trailer of {d} bytes not read", .{t.rest.len});
     }
@@ -221,7 +221,7 @@ const auto_ref_entry_words = 5;
 const auto_ref_ids = [_][]const u32{ &.{ 1, 4 }, &.{ 1, 2, 4 } };
 const assembly_version = ", Version=";
 
-fn autoRefIdsKnown(extra: []const lw.Word, n: usize) bool {
+fn autoRefIdsKnown(extra: []const lw.Stored.Word, n: usize) bool {
     for (auto_ref_ids) |ids| {
         if (ids.len != n) continue;
         for (ids, 0..) |id, k| {
@@ -232,9 +232,9 @@ fn autoRefIdsKnown(extra: []const lw.Word, n: usize) bool {
 }
 
 fn dotNetAutoRefTails(ctx: *Ctx) void {
-    const words = ctx.rows(lw.Word);
-    const texts = ctx.rows(lw.Text);
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    const words = ctx.rows(lw.Stored.Word);
+    const texts = ctx.rows(lw.Stored.Text);
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (t.shape != .refnum or (t.a != dot_net_kind and t.a != auto_ref_kind)) continue;
         const extra = t.extra_words.slice(words);
         if (t.rest.len != 0 or extra.len == 0 or extra[0].value != 1) {
@@ -254,9 +254,9 @@ const tag_refnum_kinds = [_]u32{ 0x0e, 0x0f, 0x14, 0x15, 0x1d };
 const visa_kind = 0x0e;
 
 fn tagVersions(ctx: *Ctx) void {
-    const words = ctx.rows(lw.Word);
-    const saves = ctx.rows(lw.SaveRecord);
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    const words = ctx.rows(lw.Stored.Word);
+    const saves = ctx.rows(lw.Stored.SaveRecord);
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         const refnum = t.shape == .refnum and std.mem.findScalar(u32, &tag_refnum_kinds, t.a) != null;
         if (!refnum and t.shape != .tag) continue;
         const texts: u32 = if (!refnum) 0 else if (t.a == visa_kind) 1 else 2;
@@ -272,15 +272,15 @@ fn tagVersions(ctx: *Ctx) void {
 fn refnumKindsCataloged(ctx: *Ctx) void {
     const kinds = lw.catalog.refnum_kinds;
     const flavors = lw.catalog.measure_flavors;
-    for (ctx.rows(lw.Type)) |t| {
+    for (ctx.rows(lw.Stored.Type)) |t| {
         if (t.shape == .refnum and !cataloged(kinds, t.a)) ctx.count(t.a, 1);
         if (t.shape == .measure and !cataloged(flavors, t.a)) ctx.count(flavor_key | @as(u64, t.a), 1);
     }
 }
 
 fn viewsNameTheirPool(ctx: *Ctx) void {
-    const pools = ctx.rows(lw.TypePool);
-    for (ctx.rows(lw.TypeView), 0..) |v, i| {
+    const pools = ctx.rows(lw.Stored.TypePool);
+    for (ctx.rows(lw.Derived.TypeView), 0..) |v, i| {
         if (v.pool == .none) continue;
         const p = v.pool.get(pools);
         if (p == null or !law.inRun(i, p.?.types.first, p.?.types.count + p.?.nested_count)) ctx.fail(.type_view, i, "pool {d} does not hold the type", .{v.pool});
@@ -294,13 +294,13 @@ const function_turns = [_]u32{ 0, 1, 2, 3, 6 };
 const pane_turns = [_]u32{ 0, 1, 2 };
 
 fn connectorPatterns(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
+    const types = ctx.rows(lw.Stored.Type);
     for (types, 0..) |t, i| {
         if (t.shape != .function) continue;
         if (t.b >> pattern_shift > last_pattern) ctx.fail(.type, i, "pattern {d}", .{t.b >> pattern_shift});
         if (std.mem.findScalar(u32, &function_turns, t.b & turn_mask) == null) ctx.fail(.type, i, "turn {d}", .{t.b & turn_mask});
     }
-    const summary = ctx.rows(lw.Summary);
+    const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
     const pane = summary[0].connector.get(types) orelse return;
     if (pane.shape == .function and std.mem.findScalar(u32, &pane_turns, pane.b & turn_mask) == null) ctx.fail(.summary, 0, "the connector's turn is {d}", .{pane.b & turn_mask});
@@ -340,7 +340,7 @@ const Scaled = struct {
 const fixed_point_names = [_][]const u8{ "minimum", "maximum", "delta" };
 
 fn fixedPointRanges(ctx: *Ctx) void {
-    for (ctx.rows(lw.Type), 0..) |t, i| {
+    for (ctx.rows(lw.Stored.Type), 0..) |t, i| {
         if (!codeIs(t.code, .fixed_point)) continue;
         const r = ctx.bytes(t.rest);
         if (t.shape != .other or r.len != fixed_point.body) {
@@ -375,9 +375,9 @@ fn fixedPointRanges(ctx: *Ctx) void {
 const class_instance = law.class(0x1e);
 
 fn parameterFlagBits(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const views = ctx.rows(lw.TypeView);
-    const members = ctx.rows(lw.TypeMember);
+    const types = ctx.rows(lw.Stored.Type);
+    const views = ctx.rows(lw.Derived.TypeView);
+    const members = ctx.rows(lw.Derived.TypeMember);
     for (types, 0..) |t, i| {
         if (t.shape != .function) continue;
         const run = views[i].members;
@@ -392,13 +392,13 @@ fn parameterFlagBits(ctx: *Ctx) void {
 }
 
 fn connectorFunctionByKind(ctx: *Ctx) void {
-    const saves = ctx.rows(lw.SaveRecord);
-    const summary = ctx.rows(lw.Summary);
+    const saves = ctx.rows(lw.Stored.SaveRecord);
+    const summary = ctx.rows(lw.Derived.Summary);
     if (saves.len == 0 or summary.len == 0) return;
-    const types = ctx.rows(lw.Type);
+    const types = ctx.rows(lw.Stored.Type);
     const row = summary[0].connector;
     const pane = row.get(types) orelse return;
-    const resolved = law.viewOf(ctx.rows(lw.TypeView), row).resolved.at(types);
+    const resolved = law.viewOf(ctx.rows(lw.Derived.TypeView), row).resolved.at(types);
     const paneless = switch (saves[0].kind) {
         .control, .global, .polymorphic => true,
         else => false,

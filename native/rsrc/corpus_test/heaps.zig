@@ -17,12 +17,12 @@ const f64_bytes = 8;
 const enum_ring_class = law.class(0x57);
 
 fn framedToEnd(ctx: *Ctx) void {
-    for (ctx.rows(lw.Heap), 0..) |h, i| {
+    for (ctx.rows(lw.Stored.Heap), 0..) |h, i| {
         if (h.rest.len != 0) ctx.fail(.heap, i, "{d} bytes after the last framed record", .{h.rest.len});
     }
 }
 
-fn uncataloged(r: lw.Record) ?lw.catalog.Attribute.IdSpace {
+fn uncataloged(r: lw.Stored.Record) ?lw.catalog.Attribute.IdSpace {
     if (r.shape == .object) return null;
     const space = law.idSpace(r);
     if (law.attributeRow(space, r.id) != law.no_row) return null;
@@ -47,8 +47,8 @@ fn uncatalogedRecordIdsFinish(ctx: *Ctx) void {
 }
 
 fn signalKinds(ctx: *Ctx, comptime bad: fn (u32) bool, comptime what: []const u8) void {
-    const records = ctx.rows(lw.Record);
-    for (ctx.rows(lw.Object), 0..) |o, i| {
+    const records = ctx.rows(lw.Stored.Record);
+    for (ctx.rows(lw.Derived.Object), 0..) |o, i| {
         if (o.role != .wire) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -74,8 +74,8 @@ fn signalKindBitsClear(ctx: *Ctx) void {
 }
 
 fn constValuesOnConstants(ctx: *Ctx) void {
-    const records = ctx.rows(lw.Record);
-    for (ctx.rows(lw.Object), 0..) |o, i| {
+    const records = ctx.rows(lw.Stored.Record);
+    for (ctx.rows(lw.Derived.Object), 0..) |o, i| {
         if (o.heap != .diagram) continue;
         var held: u32 = 0;
         var it = law.ownRecords(records, o);
@@ -100,7 +100,7 @@ fn eightByteListEntries(ctx: *Ctx) void {
     const records = ctx.heapRecords();
     for (records, 0..) |r, k| {
         if (r.shape != .list or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
-        var it = law.children(lw.Record, records, @intCast(k));
+        var it = law.children(lw.Stored.Record, records, @intCast(k));
         while (it.next()) |j| {
             if (records[j].shape == .bytes and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
         }
@@ -114,7 +114,7 @@ fn ringValueListsInRings(ctx: *Ctx) void {
         if (r.shape == .list and r.id == ring_value_list) lists += 1;
     }
     var owned: u32 = 0;
-    for (ctx.rows(lw.Object)) |o| {
+    for (ctx.rows(lw.Derived.Object)) |o| {
         if (o.class_code != enum_ring_class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -132,7 +132,7 @@ const dbl_code = 0x0a;
 
 const RingItems = struct { count: u32, shown: ?u32 };
 
-fn ringItems(ctx: *Ctx, records: []const lw.Record, objects: []const lw.Object, ring: u32) RingItems {
+fn ringItems(ctx: *Ctx, records: []const lw.Stored.Record, objects: []const lw.Derived.Object, ring: u32) RingItems {
     var out: RingItems = .{ .count = 0, .shown = null };
     for (ring + 1..objects[ring].end) |d| {
         if (objects[d].class_code != item_list_class) continue;
@@ -153,9 +153,9 @@ fn ringItems(ctx: *Ctx, records: []const lw.Record, objects: []const lw.Object, 
 
 fn ringValuesMatchItems(ctx: *Ctx) void {
     const records = ctx.heapRecords();
-    const objects = ctx.rows(lw.Object);
-    const types = ctx.rows(lw.Type);
-    const views = ctx.rows(lw.TypeView);
+    const objects = ctx.rows(lw.Derived.Object);
+    const types = ctx.rows(lw.Stored.Type);
+    const views = ctx.rows(lw.Derived.TypeView);
     for (objects, 0..) |o, i| {
         if (o.class_code != enum_ring_class) continue;
         var list: ?u32 = null;
@@ -195,14 +195,14 @@ fn ringValuesMatchItems(ctx: *Ctx) void {
     }
 }
 
-fn isBytesAttribute(r: lw.Record, id: u32) bool {
+fn isBytesAttribute(r: lw.Stored.Record, id: u32) bool {
     return r.shape == .bytes and law.isAttribute(r, id);
 }
 
-fn ownedBytesAttributes(ctx: *Ctx, heap: lw.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
-    const records = ctx.rows(lw.Record);
+fn ownedBytesAttributes(ctx: *Ctx, heap: lw.Stored.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
+    const records = ctx.rows(lw.Stored.Record);
     var owned: u32 = 0;
-    for (ctx.rows(lw.Object)) |o| {
+    for (ctx.rows(lw.Derived.Object)) |o| {
         if (o.heap != heap or o.class_code != class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -288,10 +288,10 @@ const menu_owner_class = law.class(0x68);
 const menu_root_at = 24;
 const menu_root = "\x00\x00\x00\x08Menu Bar";
 
-fn ownedOpcodes(ctx: *Ctx, heap: lw.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
-    const records = ctx.rows(lw.Record);
+fn ownedOpcodes(ctx: *Ctx, heap: lw.Stored.Heap.Kind, class: lw.catalog.Class.Code, id: u32) u32 {
+    const records = ctx.rows(lw.Stored.Record);
     var owned: u32 = 0;
-    for (ctx.rows(lw.Object)) |o| {
+    for (ctx.rows(lw.Derived.Object)) |o| {
         if (o.heap != heap or o.class_code != class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -328,15 +328,15 @@ const entry_group = 0x19;
 const graph_class = law.class(0x5e);
 const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
 
-fn plotImageSlotsHold(ctx: *Ctx, records: []const lw.Record, entry: u32) bool {
-    var it = law.children(lw.Record, records, entry);
+fn plotImageSlotsHold(ctx: *Ctx, records: []const lw.Stored.Record, entry: u32) bool {
+    var it = law.children(lw.Stored.Record, records, entry);
     var n: usize = 0;
     while (it.next()) |k| : (n += 1) {
         const r = records[k];
         if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
         const opcode = r.flags.opcode;
         if (r.shape == .bytes and opcode) {
-            for (ctx.rows(lw.ObjectText)) |t| {
+            for (ctx.rows(lw.Derived.ObjectText)) |t| {
                 if (t.text.len != 0 and t.text.at == r.value) return false;
             }
         } else if (r.shape != .number or opcode) return false;
@@ -350,13 +350,13 @@ fn plotImageLists(ctx: *Ctx) void {
     for (records, 0..) |r, k| {
         if (r.shape != .list or r.id != plot_image_list) continue;
         lists += 1;
-        var it = law.children(lw.Record, records, @intCast(k));
+        var it = law.children(lw.Stored.Record, records, @intCast(k));
         while (it.next()) |e| {
             if (records[e].shape != .list or records[e].id != entry_group or !plotImageSlotsHold(ctx, records, e)) ctx.fail(.record, e, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21", .{});
         }
     }
     var owned: u32 = 0;
-    for (ctx.rows(lw.Object)) |o| {
+    for (ctx.rows(lw.Derived.Object)) |o| {
         if (o.heap != .panel or o.class_code != graph_class) continue;
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
@@ -369,9 +369,9 @@ fn plotImageLists(ctx: *Ctx) void {
 const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
 
 fn cHeapStreamsFrame(ctx: *Ctx) void {
-    const records = ctx.rows(lw.Record);
-    const faults = ctx.rows(lw.Fault);
-    for (ctx.rows(lw.CHeap), 0..) |h, i| {
+    const records = ctx.rows(lw.Stored.Record);
+    const faults = ctx.rows(lw.Derived.Fault);
+    for (ctx.rows(lw.Stored.CHeap), 0..) |h, i| {
         if (h.rest.len != 0) ctx.fail(.c_heap, i, "{d} bytes after the last framed record", .{h.rest.len});
         for (faults) |f| {
             if (f.section == h.section and f.reason != .older_form_not_derived) ctx.fail(.c_heap, i, "a fault of reason {d} at {d}", .{ f.reason, f.at });
@@ -385,8 +385,8 @@ fn cHeapStreamsFrame(ctx: *Ctx) void {
 }
 
 fn cHeapValuesCounted(ctx: *Ctx) void {
-    const records = ctx.rows(lw.Record);
-    for (ctx.rows(lw.CHeap), 0..) |h, i| {
+    const records = ctx.rows(lw.Stored.Record);
+    for (ctx.rows(lw.Stored.CHeap), 0..) |h, i| {
         var wanted: u64 = 0;
         for (h.records.slice(records)) |r| {
             if (r.flags.bare_oid) wanted += 1;
@@ -399,13 +399,13 @@ fn cHeapValuesCounted(ctx: *Ctx) void {
 
 fn typeIndicesInRun(ctx: *Ctx) void {
     var run: ?u32 = null;
-    for (ctx.rows(lw.HeapTypeList)) |h| {
+    for (ctx.rows(lw.Stored.HeapTypeList)) |h| {
         if (h.form == .compact) run = h.a;
     }
     const count = run orelse return;
-    const records = ctx.rows(lw.Record);
+    const records = ctx.rows(lw.Stored.Record);
     var lowest: u32 = lw.schema.none;
-    for (ctx.rows(lw.Object), 0..) |o, i| {
+    for (ctx.rows(lw.Derived.Object), 0..) |o, i| {
         var it = law.ownRecords(records, o);
         while (it.next()) |k| {
             if (!law.isAttribute(records[k], law.named.type_desc_index)) continue;
@@ -420,8 +420,8 @@ fn typeIndicesInRun(ctx: *Ctx) void {
 const older_forms = [_]@TypeOf(law.tag("BDHc")){ law.tag("BDHc"), law.tag("FPHc"), law.tag("BDHP"), law.tag("FPHP") };
 
 fn olderFormsFaulted(ctx: *Ctx) void {
-    const sections = ctx.rows(lw.Section);
-    const faults = ctx.rows(lw.Fault);
+    const sections = ctx.rows(lw.Stored.Section);
+    const faults = ctx.rows(lw.Derived.Fault);
     var heaps: u32 = 0;
     var faulted: u32 = 0;
     for (sections, 0..) |s, i| {
@@ -433,7 +433,7 @@ fn olderFormsFaulted(ctx: *Ctx) void {
         heaps += @intFromBool(std.mem.eql(u8, t[0..3], "BDH") or std.mem.eql(u8, t[0..3], "FPH"));
         faulted += n;
     }
-    if (heaps != 0 and ctx.rows(lw.Object).len == 0 and faulted == 0) ctx.fail(.section, lw.schema.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
+    if (heaps != 0 and ctx.rows(lw.Derived.Object).len == 0 and faulted == 0) ctx.fail(.section, lw.schema.none, "{d} heap sections, no object and no fault of reason older_form_not_derived", .{heaps});
 }
 
 pub const laws = [_]law.Spec{

@@ -33,11 +33,11 @@ const path_head = types.path.body_at;
 const path_fixed = types.path.body_at + types.path.components_at;
 
 pub const Built = struct {
-    rows: []lw.Constant = &.{},
+    rows: []lw.Derived.Constant = &.{},
     constant_of: []u32 = &.{},
     control_defaults: []u32 = &.{},
-    dims: []lw.DerivedWord = &.{},
-    parts: []lw.DerivedText = &.{},
+    dims: []lw.Derived.Word = &.{},
+    parts: []lw.Derived.Text = &.{},
 
     pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         gpa.free(o.rows);
@@ -64,7 +64,7 @@ fn sizeOf(code: Code) ?usize {
     };
 }
 
-fn fixedSize(all: []const lw.Type, type_row: u32) ?usize {
+fn fixedSize(all: []const lw.Stored.Type, type_row: u32) ?usize {
     if (type_row >= all.len) return null;
     const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
     if (code == .boolean) return boolean_len;
@@ -101,7 +101,7 @@ fn floatAt(b: []const u8) f64 {
     };
 }
 
-fn setNumber(row: *lw.Constant, n: Number) void {
+fn setNumber(row: *lw.Derived.Constant, n: Number) void {
     switch (n) {
         .int => |v| {
             row.kind = .integer;
@@ -114,7 +114,7 @@ fn setNumber(row: *lw.Constant, n: Number) void {
     }
 }
 
-fn unpad(row: *lw.Constant, f: Flat) void {
+fn unpad(row: *lw.Derived.Constant, f: Flat) void {
     if (!f.scalar) row.raw.len -= zero_pad;
 }
 
@@ -127,9 +127,9 @@ const Builder = struct {
     graph: *const ObjectGraph,
     pools: type_view.Pools,
     rowless: bool = false,
-    elements: std.ArrayList(lw.Constant) = .empty,
-    dims: std.ArrayList(lw.DerivedWord) = .empty,
-    parts: std.ArrayList(lw.DerivedText) = .empty,
+    elements: std.ArrayList(lw.Derived.Constant) = .empty,
+    dims: std.ArrayList(lw.Derived.Word) = .empty,
+    parts: std.ArrayList(lw.Derived.Text) = .empty,
 
     const Marks = struct { elements: usize, dims: usize, parts: usize };
 
@@ -143,7 +143,7 @@ const Builder = struct {
         b.parts.shrinkRetainingCapacity(m.parts);
     }
 
-    fn typed(b: *Builder, row: *lw.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
+    fn typed(b: *Builder, row: *lw.Derived.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
         const all = b.graph.doc.stored.types;
         if (type_row >= all.len) return false;
         const code = types.codeOf(all[type_view.resolve(all, type_row)].code);
@@ -167,7 +167,7 @@ const Builder = struct {
         return true;
     }
 
-    fn whole(b: *Builder, row: *lw.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
+    fn whole(b: *Builder, row: *lw.Derived.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
         const saved = row.*;
         const m = b.marks();
         var at: usize = 0;
@@ -177,7 +177,7 @@ const Builder = struct {
         return false;
     }
 
-    fn value(b: *Builder, row: *lw.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
+    fn value(b: *Builder, row: *lw.Derived.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
         const gpa = b.graph.doc.gpa;
         const all = b.graph.doc.stored.types;
         if (depth > max_depth or type_row >= all.len) return false;
@@ -251,7 +251,7 @@ const Builder = struct {
                 row.kind = .array;
                 row.dimensions = .{ .first = .of(dims_first), .count = dims };
                 row.integer = @intCast(count);
-                if (count > lw.Constant.element_rows_max and depth < max_depth) {
+                if (count > lw.Derived.Constant.element_rows_max and depth < max_depth) {
                     if (fixedSize(all, element)) |size| {
                         _ = take(bytes, at, count * size) orelse return false;
                         return true;
@@ -306,7 +306,7 @@ const Builder = struct {
         }
     }
 
-    fn reserve(b: *Builder, ty: Optional(Ref(lw.Type)), count: usize) error{OutOfMemory}!usize {
+    fn reserve(b: *Builder, ty: Optional(Ref(lw.Stored.Type)), count: usize) error{OutOfMemory}!usize {
         const gpa = b.graph.doc.gpa;
         const first = b.elements.items.len;
         try b.elements.appendNTimes(gpa, blank(.none, ty), count);
@@ -323,7 +323,7 @@ const Builder = struct {
         return true;
     }
 
-    fn pathParts(b: *Builder, row: *lw.Constant) error{OutOfMemory}!void {
+    fn pathParts(b: *Builder, row: *lw.Derived.Constant) error{OutOfMemory}!void {
         const gpa = b.graph.doc.gpa;
         if (row.text.len == 0) return;
         const first: u32 = @intCast(b.parts.items.len);
@@ -333,7 +333,7 @@ const Builder = struct {
     }
 };
 
-fn counted(row: *lw.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
+fn counted(row: *lw.Derived.Constant, f: Flat, bytes: []const u8, at: *usize) bool {
     const head = take(bytes, at, word) orelse return false;
     const len = be32(head, 0);
     const from = at.*;
@@ -361,8 +361,8 @@ fn componentsFill(body: []const u8) bool {
     return at == body.len;
 }
 
-fn blank(object: Optional(Ref(lw.Object)), ty: Optional(Ref(lw.Type))) lw.Constant {
-    return declarations.row(lw.Constant, .{ .object = object, .type = ty, .path_base = .none });
+fn blank(object: Optional(Ref(lw.Derived.Object)), ty: Optional(Ref(lw.Stored.Type))) lw.Derived.Constant {
+    return declarations.row(lw.Derived.Constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
 pub fn pathBody(bytes: []const u8) ?BytesSpan {
@@ -421,8 +421,8 @@ fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     if (maps.len != 1 or offset >= maps[0].entries.count) return null;
     const entry = maps[0].entries.nth(offset);
     const slots = c.doc.stored.data_slots;
-    const at = std.sort.lowerBound(lw.DataSlot, slots, entry.index(), struct {
-        fn order(e: u32, s: lw.DataSlot) std.math.Order {
+    const at = std.sort.lowerBound(lw.Stored.DataSlot, slots, entry.index(), struct {
+        fn order(e: u32, s: lw.Stored.DataSlot) std.math.Order {
             return std.math.order(e, s.entry.index());
         }
     }.order);
@@ -430,7 +430,7 @@ fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     return if (entry.at(c.doc.stored.type_map_entries).flags.bit11) .unstored else null;
 }
 
-fn stored(b: *Builder, row: *lw.Constant, rec_row: u32) error{OutOfMemory}!void {
+fn stored(b: *Builder, row: *lw.Derived.Constant, rec_row: u32) error{OutOfMemory}!void {
     const c = b.graph;
     const rec = c.records[rec_row];
     var f: Flat = .{ .bytes = &.{}, .span = .empty, .scalar = rec.shape == .number };
@@ -446,7 +446,7 @@ fn stored(b: *Builder, row: *lw.Constant, rec_row: u32) error{OutOfMemory}!void 
     if (row.type.index()) |ty| _ = try b.typed(row, f, ty);
 }
 
-fn slotted(b: *Builder, row: *lw.Constant, span: BytesSpan) error{OutOfMemory}!void {
+fn slotted(b: *Builder, row: *lw.Derived.Constant, span: BytesSpan) error{OutOfMemory}!void {
     row.raw = .of(span);
     if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
 }
@@ -484,7 +484,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
     defer b.parts.deinit(gpa);
-    var list: std.ArrayList(lw.Constant) = .empty;
+    var list: std.ArrayList(lw.Derived.Constant) = .empty;
     defer list.deinit(gpa);
     const constant_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(constant_of);
@@ -529,9 +529,9 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         try defaults.append(gpa, @intCast(list.items.len));
         try list.append(gpa, row);
     }
-    var dims: std.ArrayList(lw.DerivedWord) = .empty;
+    var dims: std.ArrayList(lw.Derived.Word) = .empty;
     defer dims.deinit(gpa);
-    var parts: std.ArrayList(lw.DerivedText) = .empty;
+    var parts: std.ArrayList(lw.Derived.Text) = .empty;
     defer parts.deinit(gpa);
     var i: usize = 0;
     while (i < list.items.len) : (i += 1) {
@@ -563,7 +563,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .control_defaults = defaults_owned, .dims = dims_owned, .parts = parts_owned };
 }
 
-fn memberObjects(c: *const ObjectGraph, object: u32, members: []lw.Constant) void {
+fn memberObjects(c: *const ObjectGraph, object: u32, members: []lw.Derived.Constant) void {
     const display = for (object..c.objects[object].end) |d| {
         if (c.class(@intCast(d)) == .cluster) break d;
     } else return;

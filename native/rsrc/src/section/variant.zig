@@ -94,7 +94,7 @@ const Frame = struct {
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.tables.variants.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
-        var edit: lw.Optional(lw.Ref(lw.IconEdit)) = .none;
+        var edit: lw.Optional(lw.Ref(lw.Stored.IconEdit)) = .none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
             const next = b.tables.icon_edits.items.len;
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
@@ -131,10 +131,10 @@ fn framed(f: *const Frame, start: usize) error{OutOfMemory}!?Framed {
 
 pub const Rows = struct {
     view: *const types.View,
-    variants: []const lw.Variant,
-    pools: []const lw.TypePool,
-    edits: []const lw.IconEdit,
-    layers: []const lw.IconLayer,
+    variants: []const lw.Stored.Variant,
+    pools: []const lw.Stored.TypePool,
+    edits: []const lw.Stored.IconEdit,
+    layers: []const lw.Stored.IconLayer,
 };
 
 fn encodeBody(tb: Rows, row: u32, nested: bool, out: *BodyWriter) error{ OutOfMemory, Invalid }!u32 {

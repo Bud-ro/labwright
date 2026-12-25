@@ -31,12 +31,12 @@ test "the container's departures from its rules are deviations and are written b
     defer d.deinit();
     var seen: [rules.count]u32 = @splat(0);
     for (d.stored.deviations) |dev| seen[@backingInt(dev.rule)] += 1;
-    try testing.expectEqual(1, seen[@backingInt(lw.Deviation.Rule.header_copy)]);
-    try testing.expectEqual(1, seen[@backingInt(lw.Deviation.Rule.reserved_words)]);
-    try testing.expectEqual(1, seen[@backingInt(lw.Deviation.Rule.section_gap)]);
-    try testing.expectEqual(1, seen[@backingInt(lw.Deviation.Rule.trailing_bytes)]);
-    try testing.expectEqual(2, seen[@backingInt(lw.Deviation.Rule.descriptor_word16)]);
-    try testing.expectEqual(1, seen[@backingInt(lw.Deviation.Rule.heap_length)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.Stored.Deviation.Rule.header_copy)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.Stored.Deviation.Rule.reserved_words)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.Stored.Deviation.Rule.section_gap)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.Stored.Deviation.Rule.trailing_bytes)]);
+    try testing.expectEqual(2, seen[@backingInt(lw.Stored.Deviation.Rule.descriptor_word16)]);
+    try testing.expectEqual(1, seen[@backingInt(lw.Stored.Deviation.Rule.heap_length)]);
 }
 
 test "a section that holds a whole image is a nested document" {

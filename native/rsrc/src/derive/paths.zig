@@ -8,7 +8,7 @@ const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 
-const Base = lw.LinkPath.Base;
+const Base = lw.Derived.LinkPath.Base;
 
 const body = types.path;
 
@@ -18,7 +18,7 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, at: u32, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!Base {
+pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, at: u32, texts: *std.ArrayList(lw.Derived.Text)) error{OutOfMemory}!Base {
     if (bytes.len == 0) return .none;
     if (bytes.len < body.components_at) return .other;
     const count = be16(bytes, body.count_at);
@@ -35,11 +35,11 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, at: u32, texts: *std.Ar
     return baseOf(be16(bytes, body.base_at));
 }
 
-pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
+pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.Derived.LinkName {
     const gpa = doc.gpa;
     const parts = doc.stored.link_parts;
     const all = doc.stored.links;
-    const out = try gpa.alloc(lw.LinkName, all.len);
+    const out = try gpa.alloc(lw.Derived.LinkName, all.len);
     for (all, out) |link, *o| {
         const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
         o.* = .{ .texts = .{ .first = .of(name.first), .count = name.count } };
@@ -47,11 +47,11 @@ pub fn names(doc: *const Doc) error{OutOfMemory}![]lw.LinkName {
     return out;
 }
 
-pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}![]lw.LinkPath {
+pub fn build(doc: *const Doc, texts: *std.ArrayList(lw.Derived.Text)) error{OutOfMemory}![]lw.Derived.LinkPath {
     const gpa = doc.gpa;
     const pool = doc.storedPool();
     const parts = doc.stored.link_parts;
-    var out: std.ArrayList(lw.LinkPath) = .empty;
+    var out: std.ArrayList(lw.Derived.LinkPath) = .empty;
     errdefer out.deinit(gpa);
     for (doc.stored.links, 0..) |link, k| {
         for (link.parts.slice(parts), link.parts.first.index()..) |part, p| {

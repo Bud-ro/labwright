@@ -191,7 +191,7 @@ pub fn caseStructure(h: *H) !void {
 
 pub const type_desc_index = 0x13a;
 
-pub fn terminalByOid(ts: []const lw.Terminal, objects: []const lw.Object, oid: u32) u32 {
+pub fn terminalByOid(ts: []const lw.Derived.Terminal, objects: []const lw.Derived.Object, oid: u32) u32 {
     for (ts, 0..) |t, i| if (t.object.at(objects).oid == oid) return @intCast(i);
     return none;
 }

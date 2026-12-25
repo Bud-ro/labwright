@@ -13,8 +13,8 @@ const std = @import("std");
 const structures = @import("structures.zig");
 const TextSpan = lw.Span(.text);
 const codes = @import("../catalog/codes.zig");
-const TerminalRole = lw.Terminal.Role;
-const TerminalFlags = lw.Terminal.Flags;
+const TerminalRole = lw.Derived.Terminal.Role;
+const TerminalFlags = lw.Derived.Terminal.Flags;
 const none = schema.none;
 
 fn imageRow(c: *const ObjectGraph, id: ?u32) u32 {
@@ -73,8 +73,8 @@ fn isSubViCall(code: cat.DiagramClass) bool {
 }
 
 pub const Built = struct {
-    nodes: std.ArrayList(lw.Node) = .empty,
-    terminals: std.ArrayList(lw.Terminal) = .empty,
+    nodes: std.ArrayList(lw.Derived.Node) = .empty,
+    terminals: std.ArrayList(lw.Derived.Terminal) = .empty,
     node_of: []u32 = &.{},
     terminal_of: []u32 = &.{},
 
@@ -86,7 +86,7 @@ pub const Built = struct {
     }
 };
 
-fn borderKind(code: cat.DiagramClass) ?lw.Node.BorderKind {
+fn borderKind(code: cat.DiagramClass) ?lw.Derived.Node.BorderKind {
     return switch (code) {
         .in_place_node014f => .array_element,
         .in_place_node0150 => .cluster_member,
@@ -195,19 +195,19 @@ fn isSink(c: *const ObjectGraph, e: u32) bool {
     return flags.sink or flags.input;
 }
 
-pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) lw.Terminal.Direction {
+pub fn directionOf(c: *const ObjectGraph, e: u32, constant: bool) lw.Derived.Terminal.Direction {
     if (panelIndicator(c, e)) |ind| return if (ind) .sink else .source;
     const flags = c.objects[e].flags;
     if (flags.sink) return .sink;
     var parts = c.children(e);
-    const part_flags: lw.Object.Flags = if (parts.next()) |part| c.objects[part].flags else .{};
+    const part_flags: lw.Derived.Object.Flags = if (parts.next()) |part| c.objects[part].flags else .{};
     if (part_flags.indicator) return .source;
     if (flags.input) return .sink;
     if (constant) return .source;
     return if (word(part_flags) != 0) .sink else .unknown;
 }
 
-fn word(flags: lw.Object.Flags) u32 {
+fn word(flags: lw.Derived.Object.Flags) u32 {
     return @bitCast(flags);
 }
 
@@ -297,11 +297,11 @@ const Builder = struct {
         try b.pending.append(gpa, .{ .node = node, .holder = e, .role = r, .flags = flags });
     }
 
-    fn open(b: *Builder, r: u32, kind: lw.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
+    fn open(b: *Builder, r: u32, kind: lw.Derived.Node.Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const gpa = b.graph.doc.gpa;
         const row: u32 = @intCast(b.out.nodes.items.len);
         b.out.node_of[r] = row;
-        try b.out.nodes.append(gpa, declarations.row(lw.Node, .{
+        try b.out.nodes.append(gpa, declarations.row(lw.Derived.Node, .{
             .object = .of(r),
             .kind = kind,
             .what = .of(what),
@@ -378,7 +378,7 @@ const Builder = struct {
         }
     }
 
-    fn facing(b: *const Builder, n: lw.Node, e: u32) u32 {
+    fn facing(b: *const Builder, n: lw.Derived.Node, e: u32) u32 {
         if (n.kind != .structure) return n.frame.index();
         const f = frameOf(b.graph, b.structures, e);
         return if (f != none and b.structures.frames.items[f].structure.index() == n.what.index()) f else n.frame.index();
@@ -553,7 +553,7 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.out.nodes.items[p.node];
-            var t = declarations.row(lw.Terminal, .{
+            var t = declarations.row(lw.Derived.Terminal, .{
                 .object = .of(e),
                 .node = .of(p.node),
                 .index = row - n.terminals.first.index(),
@@ -607,7 +607,7 @@ const Builder = struct {
 
 const no_role = 0xff;
 
-const VariantBits = struct { primitive: u32, bits: lw.Object.Flags };
+const VariantBits = struct { primitive: u32, bits: lw.Derived.Object.Flags };
 
 const primitive_id = struct {
     const type_cast = 1166;
@@ -619,7 +619,7 @@ const variant_bits = [_]VariantBits{
     .{ .primitive = primitive_id.type_cast, .bits = .{ .convert_legacy = true } },
 };
 
-fn primitiveVariant(id: u32, flags: lw.Object.Flags) u32 {
+fn primitiveVariant(id: u32, flags: lw.Derived.Object.Flags) u32 {
     for (variant_bits) |f| if (f.primitive == id) return word(flags) & word(f.bits);
     return 0;
 }
@@ -685,10 +685,10 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
             continue;
         }
         if (obj.role != .node) continue;
-        var kind: lw.Node.Kind = .other;
+        var kind: lw.Derived.Node.Kind = .other;
         var what: u32 = none;
         var variant: u32 = 0;
-        var border: lw.Node.BorderKind = .other;
+        var border: lw.Derived.Node.BorderKind = .other;
         if (code == .primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;

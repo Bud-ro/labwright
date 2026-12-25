@@ -66,7 +66,7 @@ fn derivedEnumFieldsNamed(ctx: *Ctx) void {
 }
 
 fn fileContent(F: type) bool {
-    return (isEnumeration(F) or isFlagSet(F)) and F != lw.Deviation.Rule and F != lw.Fault.Reason;
+    return (isEnumeration(F) or isFlagSet(F)) and F != lw.Stored.Deviation.Rule and F != lw.Derived.Fault.Reason;
 }
 
 const Held = struct { types: []const type, first: []const usize, count: usize };
@@ -216,8 +216,8 @@ fn zeroFieldsZero(ctx: *Ctx) void {
 }
 
 fn coveragePerSection(ctx: *Ctx) void {
-    const v = ctx.rows(lw.Coverage);
-    const s = ctx.rows(lw.Section);
+    const v = ctx.rows(lw.Derived.Coverage);
+    const s = ctx.rows(lw.Stored.Section);
     if (v.len != s.len) ctx.fail(.coverage, lw.schema.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (!x.section.is(i)) ctx.fail(.coverage, i, "names section {d}", .{x.section});
@@ -228,9 +228,9 @@ fn coveragePerSection(ctx: *Ctx) void {
 const default_data = 0x25a;
 
 fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
-    const o = ctx.rows(lw.Object);
+    const o = ctx.rows(lw.Derived.Object);
     var out: std.ArrayList(u32) = .empty;
-    for (ctx.rows(lw.Constant)) |k| {
+    for (ctx.rows(lw.Derived.Constant)) |k| {
         const object = k.object.get(o) orelse continue;
         if (object.heap != .diagram and k.kind != .undecoded and k.raw.len != 0) out.append(ctx.worker.gpa, k.raw.at) catch law.oom();
     }
@@ -238,7 +238,7 @@ fn readDefaults(ctx: *Ctx) std.ArrayList(u32) {
     return out;
 }
 
-fn payloadRead(read: []const u32, r: lw.Record) bool {
+fn payloadRead(read: []const u32, r: lw.Stored.Record) bool {
     const space: lw.catalog.Attribute.IdSpace = if (r.flags.opcode) .opcode else .attribute;
     if (!readPayload(space, r.id)) return false;
     if (space != .attribute or r.id != default_data) return true;
@@ -295,15 +295,15 @@ fn sortValue(v: anytype) u64 {
 }
 
 fn undecodedRanges(ctx: *Ctx) void {
-    const sections = ctx.rows(lw.Section);
-    const records = ctx.rows(lw.Record);
-    const ranges = ctx.rows(lw.UndecodedRange);
+    const sections = ctx.rows(lw.Stored.Section);
+    const records = ctx.rows(lw.Stored.Record);
+    const ranges = ctx.rows(lw.Derived.UndecodedRange);
     var read = readDefaults(ctx);
     defer read.deinit(ctx.worker.gpa);
     const bodies = ctx.worker.gpa.alloc(struct { start: u64 = 0, end: u64 = 0, sum: u64 = 0 }, sections.len) catch law.oom();
     defer ctx.worker.gpa.free(bodies);
     @memset(bodies, .{});
-    for (ctx.rows(lw.Extent)) |e| {
+    for (ctx.rows(lw.Derived.Extent)) |e| {
         if (e.table == .section and e.field_index == .none) bodies[law.num(e.row)] = .{ .start = @as(u64, e.at) + 4, .end = @as(u64, e.at) + e.len };
     }
     var last_end: u64 = 0;
@@ -327,7 +327,7 @@ fn undecodedRanges(ctx: *Ctx) void {
         };
         if (!ok) ctx.fail(.undecoded_range, i, "reason {d} for a row {d} of table {d}", .{ @backingInt(r.why), row, @backingInt(r.table) });
     }
-    for (ctx.rows(lw.Coverage)) |x| {
+    for (ctx.rows(lw.Derived.Coverage)) |x| {
         const s = law.num(x.section);
         if (s >= sections.len or sections[s].body_table == .file) continue;
         if (bodies[s].sum != x.undecoded) ctx.fail(.coverage, s, "counts {d} undecoded bytes, its ranges hold {d}", .{ x.undecoded, bodies[s].sum });
@@ -335,9 +335,9 @@ fn undecodedRanges(ctx: *Ctx) void {
 }
 
 fn undecodedAccounted(ctx: *Ctx) void {
-    const s = ctx.rows(lw.Section);
+    const s = ctx.rows(lw.Stored.Section);
     var covered: u64 = 0;
-    for (ctx.rows(lw.Coverage)) |x| {
+    for (ctx.rows(lw.Derived.Coverage)) |x| {
         const sec = x.section.get(s) orelse continue;
         if (sec.body_table != .file) covered += x.undecoded;
     }
@@ -354,10 +354,10 @@ fn undecodedAccounted(ctx: *Ctx) void {
             }
         }
     }
-    const records = ctx.rows(lw.Record);
+    const records = ctx.rows(lw.Stored.Record);
     var read = readDefaults(ctx);
     defer read.deinit(ctx.worker.gpa);
-    for (ctx.rows(lw.Heap)) |h| {
+    for (ctx.rows(lw.Stored.Heap)) |h| {
         for (h.records.slice(records)) |r| {
             if (r.shape != .bytes) continue;
             if (!payloadRead(read.items, r)) held_bytes += r.extent;
@@ -367,8 +367,8 @@ fn undecodedAccounted(ctx: *Ctx) void {
 }
 
 fn undecodedByTag(ctx: *Ctx) void {
-    const s = ctx.rows(lw.Section);
-    for (ctx.rows(lw.Coverage)) |x| {
+    const s = ctx.rows(lw.Stored.Section);
+    for (ctx.rows(lw.Derived.Coverage)) |x| {
         if (x.undecoded != 0) if (x.section.get(s)) |sec| ctx.count(sec.tag, x.undecoded);
     }
 }
@@ -495,7 +495,7 @@ fn derivedMeaningsHold(ctx: *Ctx) void {
 }
 
 fn unknownRolesPlaced(ctx: *Ctx) void {
-    for (ctx.rows(lw.Extent)) |e| {
+    for (ctx.rows(lw.Derived.Extent)) |e| {
         if (e.field_index == .none) continue;
         const f = lw.schema.describe(e.table).fields[law.num(e.field_index)];
         if (f.role_unknown) ctx.count(e.table, e.len);

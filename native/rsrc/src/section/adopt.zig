@@ -15,7 +15,7 @@ const Table = lw.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
 const VersionWord = lw.VersionWord;
-const Reason = lw.Fault.Reason;
+const Reason = lw.Derived.Fault.Reason;
 const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.
@@ -215,11 +215,11 @@ fn ordinal(b: *const Builder, row: u32) u32 {
 }
 
 /// DRAFT: The opaque bodies of a parse not yet adopted, from which `firstVersion` reads a `vers` section that is still opaque.
-pub const OpaqueBodies = struct { opaques: []const lw.Opaque, pool: []const u8 };
+pub const OpaqueBodies = struct { opaques: []const lw.Stored.Opaque, pool: []const u8 };
 
 /// DRAFT: The version word of the first `vers` section of `sections`: its `version` row, or the first word of
 /// its body while it is opaque and `bodies` holds that body; null when it has neither.
-pub fn firstVersion(sections: []const lw.Section, versions: []const lw.Version, bodies: ?OpaqueBodies) ?VersionWord {
+pub fn firstVersion(sections: []const lw.Stored.Section, versions: []const lw.Stored.Version, bodies: ?OpaqueBodies) ?VersionWord {
     for (sections) |s| {
         if (s.tag != codes.tagOf(.vers)) continue;
         if (s.body_table == .version) return s.body.at(versions).version;

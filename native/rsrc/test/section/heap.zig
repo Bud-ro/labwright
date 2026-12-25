@@ -30,7 +30,7 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
     try testing.expectEqual(0x123, recs[0].extent);
-    const shapes = [_]lw.Record.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
+    const shapes = [_]lw.Stored.Record.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, 0..) |s, i| try testing.expectEqual(s, recs[i].shape);
     try testing.expect(recs[6].flags.one);
@@ -50,8 +50,8 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expect(recs[21].flags.wide_oid);
     const items = d.stored.items;
     try testing.expectEqual(7, items.len);
-    try testing.expectEqual(lw.Item.Kind.wide_oid, items[4].kind);
-    try testing.expectEqual(lw.Item.Kind.number_fa, items[6].kind);
+    try testing.expectEqual(lw.Stored.Item.Kind.wide_oid, items[4].kind);
+    try testing.expectEqual(lw.Stored.Item.Kind.number_fa, items[6].kind);
     try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.stored.sections[1];
@@ -85,16 +85,16 @@ test "a c heap's stream frames into records whose objects and references hold no
     const d = try expectRoundTrip(image);
     defer d.deinit();
     try testing.expectEqual(1, d.derived.faults.len);
-    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, d.derived.faults[0].reason);
+    try testing.expectEqual(lw.Derived.Fault.Reason.older_form_not_derived, d.derived.faults[0].reason);
     const h = d.stored.c_heaps[0];
     try testing.expectEqual(0, h.rest.len);
     try testing.expectEqual(c_values, h.values.count);
     const recs = h.records.slice(d.stored.records);
-    const shapes = [_]lw.Record.Shape{ .object, .number, .reference, .reference, .object };
+    const shapes = [_]lw.Stored.Record.Shape{ .object, .number, .reference, .reference, .object };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, recs) |s, r| try testing.expectEqual(s, r.shape);
-    const bare: lw.Record.Flags = .{ .bare_oid = true };
-    const empty: lw.Record.Flags = .{ .void_oid = true };
+    const bare: lw.Stored.Record.Flags = .{ .bare_oid = true };
+    const empty: lw.Stored.Record.Flags = .{ .void_oid = true };
     try testing.expectEqual(bare, recs[0].flags);
     try testing.expectEqual(5, recs[0].extent);
     try testing.expectEqual(bare, recs[2].flags);
@@ -108,7 +108,7 @@ test "a c heap's stream frames into records whose objects and references hold no
     try e.replace(.c_heaps, &.{fewer});
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectError(error.Refused, e.commit(&refusal));
-    try testing.expectEqual(lw.Deviation.Rule.c_heap_values, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.c_heap_values, refusal.rule);
     try testing.expectEqual(Table.c_heap, refusal.table);
 }
 
@@ -126,7 +126,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     try testing.expectEqual(1, recs[0].end);
     try testing.expectEqual(11, d.stored.heaps[0].rest.len);
     const f = d.derived.faults[0];
-    try testing.expectEqual(lw.Fault.Reason.heap_item_tag, f.reason);
+    try testing.expectEqual(lw.Derived.Fault.Reason.heap_item_tag, f.reason);
     try testing.expectEqual(heap.length_word + 9, f.at);
 
     const mismatch = try rsrc.heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
@@ -135,5 +135,5 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
     defer gpa.free(image2);
     const d2 = try expectRoundTrip(image2);
     defer d2.deinit();
-    try testing.expectEqual(lw.Fault.Reason.heap_close_mismatch, d2.derived.faults[0].reason);
+    try testing.expectEqual(lw.Derived.Fault.Reason.heap_close_mismatch, d2.derived.faults[0].reason);
 }

@@ -12,7 +12,7 @@ const types = @import("../section/types.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
 const FieldType = schema.Description.Field.Type;
-const Rule = lw.Deviation.Rule;
+const Rule = lw.Stored.Deviation.Rule;
 const Error = lw.Doc.EmitError;
 const Marks = types.Marks;
 const plan = emit.plan;
@@ -52,7 +52,7 @@ fn ownerDepths() Depths {
     return depths;
 }
 
-fn before(depths: *const Depths, a: lw.Extent, b: lw.Extent) bool {
+fn before(depths: *const Depths, a: lw.Derived.Extent, b: lw.Derived.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
     if (a.field_index != b.field_index and (a.field_index == .none or b.field_index == .none)) return fieldRank(a.field_index) < fieldRank(b.field_index);
@@ -71,11 +71,11 @@ pub fn bodyLengths(doc: *const Doc) Error![]u32 {
     return out;
 }
 
-pub fn extents(doc: *const Doc) Error![]lw.Extent {
+pub fn extents(doc: *const Doc) Error![]lw.Derived.Extent {
     const gpa = doc.gpa;
     var p = try plan(doc, .inflated);
     defer p.deinit();
-    var list: std.ArrayList(lw.Extent) = .empty;
+    var list: std.ArrayList(lw.Derived.Extent) = .empty;
     errdefer list.deinit(gpa);
     const m: Marks = .{ .gpa = gpa, .list = &list };
     const sections = doc.stored.sections;
@@ -140,7 +140,7 @@ pub fn extents(doc: *const Doc) Error![]lw.Extent {
     }
     if (devs.file[@backingInt(Rule.trailing_bytes)]) |row| try info.row(.deviation, row, p.info_size, emit.deviationBytes(doc, row).?.len);
     const depths = ownerDepths();
-    std.mem.sort(lw.Extent, list.items, &depths, before);
+    std.mem.sort(lw.Derived.Extent, list.items, &depths, before);
     return list.toOwnedSlice(gpa);
 }
 

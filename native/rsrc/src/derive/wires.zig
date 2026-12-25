@@ -40,9 +40,9 @@ pub fn arrayDims(kind: u32) ?u32 {
 }
 
 pub const Built = struct {
-    wires: std.ArrayList(lw.Wire) = .empty,
-    ends: std.ArrayList(lw.WireEnd) = .empty,
-    segments: std.ArrayList(lw.WireSegment) = .empty,
+    wires: std.ArrayList(lw.Derived.Wire) = .empty,
+    ends: std.ArrayList(lw.Derived.WireEnd) = .empty,
+    segments: std.ArrayList(lw.Derived.WireSegment) = .empty,
     paths: std.ArrayList(Path) = .empty,
     nodes: std.ArrayList(PathNode) = .empty,
     wire_of: []u32 = &.{},
@@ -62,7 +62,7 @@ const PathKind = enum(u8) { none, points, tree };
 
 pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, face: route.FaceEnd = .none, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
 
-pub const PathNode = struct { p: Point, shape: lw.WireSegment.Junction = .none, starts_run: bool = false, leaf_end: u16 = 0 };
+pub const PathNode = struct { p: Point, shape: lw.Derived.WireSegment.Junction = .none, starts_run: bool = false, leaf_end: u16 = 0 };
 
 pub const Ends = struct {
     n: usize = 0,
@@ -86,7 +86,7 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
     }
 }
 
-fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.Wire.RouteFidelity {
+fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.Derived.Wire.RouteFidelity {
     const pairs = [_][2]?Point{
         .{ ends.point[0], ends.strip[1] },
         .{ ends.alt[0], ends.strip[1] },
@@ -131,7 +131,7 @@ fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *cons
     return route.closed(r, head, destination, out);
 }
 
-fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.Wire.RouteFidelity {
+fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) lw.Derived.Wire.RouteFidelity {
     const fallback = [2]?attach.DcoChild{ x.dcoChild(ends.rows[0]), x.dcoChild(ends.rows[1]) };
     const uses = [2]bool{ ends.point[0] == null and fallback[0] != null, ends.point[1] == null and fallback[1] != null };
     if (!uses[0] and !uses[1]) return .none;
@@ -211,7 +211,7 @@ fn unclaimed(t: *route.Tree) void {
     @memset(t.owner[0..t.runs], 0);
 }
 
-fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Wire.RouteFidelity {
+fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Derived.Wire.RouteFidelity {
     if (ends.n < min_branch_ends) return .none;
     if (ends.point[0] == null) return reverseSolved(r, ends, tree);
     for ([_]?Point{ ends.point[0], ends.alt[0] }) |o| {
@@ -274,7 +274,7 @@ fn adopt(ends: *const Ends, tree: *route.Tree, origin: Point) void {
     }
 }
 
-pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Wire.RouteFidelity {
+pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Derived.Wire.RouteFidelity {
     const head = ends.anchor[0] orelse return .none;
     route.walkBranch(r, .{ .x = 0, .y = 0 }, tree);
     if (tree.runs != ends.n - 1) return .none;
@@ -307,7 +307,7 @@ pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tre
     return if (closes) .walked else .none;
 }
 
-fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Wire.RouteFidelity {
+fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const Ends, tree: *route.Tree) lw.Derived.Wire.RouteFidelity {
     if (ends.n < min_branch_ends or ends.point[0] != null) return .none;
     const origin = (x.dcoChild(ends.rows[0]) orelse return .none).center;
     route.walkBranch(r, origin, tree);
@@ -334,8 +334,8 @@ fn corners(r: Rect) lw.Rect {
     return .{ .left = r.left, .top = r.top, .right = r.right, .bottom = r.bottom };
 }
 
-fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) lw.WireEnd {
-    var row = declarations.row(lw.WireEnd, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
+fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) lw.Derived.WireEnd {
+    var row = declarations.row(lw.Derived.WireEnd, .{ .wire = .of(w), .object = .of(e), .object_oid = oid });
     if (e == none) return row;
     if (x.anchor(e)) |a| {
         row.flags.has_anchor = true;
@@ -384,7 +384,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, s: *const structures
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row = declarations.row(lw.Wire, .{
+        var row = declarations.row(lw.Derived.Wire, .{
             .object = .of(r),
             .type_code = @fromBackingInt(0),
             .frame = .of(nodes.frameOf(c, s, r)),

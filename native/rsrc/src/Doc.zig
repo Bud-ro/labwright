@@ -100,7 +100,7 @@ pub fn deinit(doc: *Doc) void {
 
 /// DRAFT: The document inside a section that holds a whole file, or null when the section holds none.
 /// `doc` owns it: it stays valid until `doc` is freed, and is never freed by the caller.
-pub fn inner(doc: *const Doc, section: lw.Ref(lw.Section)) ?*Doc {
+pub fn inner(doc: *const Doc, section: lw.Ref(lw.Stored.Section)) ?*Doc {
     const s = section.get(doc.stored.sections) orelse return null;
     if (s.body_table != .file) return null;
     return if (s.body.index() < doc.inners.len) doc.inners[s.body.index()] else null;

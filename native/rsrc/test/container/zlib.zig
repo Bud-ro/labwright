@@ -41,11 +41,11 @@ test "a compressed section is written inflated, and stored again as a stream tha
     try testing.expectEqualSlices(u8, plain, inflated2);
     var e = lw.Edit.begin(gpa, d);
     defer e.deinit();
-    var sections = try gpa.dupe(lw.Section, d.stored.sections);
+    var sections = try gpa.dupe(lw.Stored.Section, d.stored.sections);
     defer gpa.free(sections);
     sections[0].compressed = @bitCast(@as(u16, 2));
     try e.replace(.sections, sections);
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectError(error.Refused, e.commit(&refusal));
-    try testing.expectEqual(lw.Deviation.Rule.boolean, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.boolean, refusal.rule);
 }

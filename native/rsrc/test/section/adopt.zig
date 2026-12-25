@@ -46,12 +46,12 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqualStrings("Name", d.bytes(ts[2].texts.first.at(d.stored.texts).text));
     try testing.expectEqual(0xffffffff, ts[4].a);
     const dev = d.stored.deviations[0];
-    try testing.expectEqual(lw.Deviation.Rule.type_length, dev.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.type_length, dev.rule);
     try testing.expectEqual(4, dev.row.index());
     const entries = d.stored.type_map_entries;
     try testing.expectEqual(2, entries.len);
     try testing.expectEqual(1, entries[0].type_index);
-    try testing.expectEqual(lw.TypeMapEntry.Flags{ .has_save_data = true }, entries[0].flags);
+    try testing.expectEqual(lw.Stored.TypeMapEntry.Flags{ .has_save_data = true }, entries[0].flags);
     const slot = d.stored.data_slots[0];
     try testing.expectEqualSlices(u8, &dfds, d.bytes(slot.value));
     var marked: u32 = 0;
@@ -65,15 +65,15 @@ test "type, map, data space and link sections become typed rows and are written 
     const name = internal.section.links.firstName(d.stored.link_parts, link).?;
     try testing.expectEqualStrings("a.lvl", d.bytes(d.stored.texts[name.first].text));
     try testing.expectEqual(3, link.parts.count);
-    try testing.expectEqual(lw.LinkPart.Kind.path, link.parts.nth(1).at(d.stored.link_parts).kind);
+    try testing.expectEqual(lw.Stored.LinkPart.Kind.path, link.parts.nth(1).at(d.stored.link_parts).kind);
 
     var e = lw.Edit.begin(gpa, d);
     defer e.deinit();
-    const types_copy = try gpa.dupe(lw.Type, ts);
+    const types_copy = try gpa.dupe(lw.Stored.Type, ts);
     defer gpa.free(types_copy);
     types_copy[2].b = 99;
     try e.replace(.types, types_copy);
     var refusal: lw.Edit.Refusal = undefined;
     try testing.expectError(error.Refused, e.commit(&refusal));
-    try testing.expectEqual(lw.Deviation.Rule.typed_form, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.typed_form, refusal.rule);
 }

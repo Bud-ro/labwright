@@ -25,11 +25,11 @@ const trailer_bytes = 5;
 const instruction_head = half + word;
 const pixmap_head = word + 4 * half + half + 2 * word + half;
 
-const PictureForm = lw.IconLayer.PictureForm;
+const PictureForm = lw.Stored.IconLayer.PictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
-const Class = struct { parts: lw.Run(lw.Text), version: [version_halves]u16, end: usize };
+const Class = struct { parts: lw.Run(lw.Stored.Text), version: [version_halves]u16, end: usize };
 
 fn class(b: *Builder, r: *Cursor) Error!Class {
     const gpa = b.gpa;
@@ -85,9 +85,9 @@ fn picture(r: *Cursor, len: usize) Error!Picture {
     return p;
 }
 
-fn layer(b: *Builder, r: *Cursor) Error!lw.IconLayer {
+fn layer(b: *Builder, r: *Cursor) Error!lw.Stored.IconLayer {
     const c = try class(b, r);
-    var l: lw.IconLayer = std.mem.zeroes(lw.IconLayer);
+    var l: lw.Stored.IconLayer = std.mem.zeroes(lw.Stored.IconLayer);
     l.class_name_parts = c.parts;
     l.class_major = c.version[0];
     l.class_minor = c.version[1];
@@ -136,7 +136,7 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) Error!u32 {
     const end = std.mem.findScalar(u8, d, carriage_return) orelse return error.Fault;
     if (end == 0 or end + 1 >= d.len or d[end + 1] != 0) return error.Fault;
     for (d[0..end]) |c| if (c < ' ' or c > '~') return error.Fault;
-    var e: lw.IconEdit = std.mem.zeroes(lw.IconEdit);
+    var e: lw.Stored.IconEdit = std.mem.zeroes(lw.Stored.IconEdit);
     e.version = .of(try r.span(end));
     r.at = end + 2;
     const c = try class(b, &r);
@@ -181,11 +181,11 @@ fn frameRows(b: *Builder, d: []const u8, base: u32) Error!u32 {
 
 const Rows = struct {
     view: *const types.View,
-    edits: []const lw.IconEdit,
-    layers: []const lw.IconLayer,
+    edits: []const lw.Stored.IconEdit,
+    layers: []const lw.Stored.IconLayer,
 };
 
-fn putClass(tb: Rows, out: *BodyWriter, parts: lw.Run(lw.Text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+fn putClass(tb: Rows, out: *BodyWriter, parts: lw.Run(lw.Stored.Text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
     const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();
@@ -213,7 +213,7 @@ fn patchLength(out: *BodyWriter, len_at: usize) void {
     std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.at() - len_at - word), .big);
 }
 
-fn putPicture(tb: Rows, out: *BodyWriter, l: lw.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
+fn putPicture(tb: Rows, out: *BodyWriter, l: lw.Stored.IconLayer, row: u32) error{ OutOfMemory, Invalid }!void {
     const form = l.picture_form;
     if (form == .other) {
         try types.put32(out, l.picture.len);

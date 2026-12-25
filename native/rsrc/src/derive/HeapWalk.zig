@@ -4,7 +4,7 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const Record = lw.Record;
+const Record = lw.Stored.Record;
 
 const HeapWalk = @This();
 

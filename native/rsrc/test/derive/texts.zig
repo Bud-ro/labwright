@@ -69,7 +69,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
     try testing.expectEqualStrings("n1", d.bytes(ks[0].label));
     for (ns) |n| {
         if (n.kind != .foreign_call) continue;
-        try testing.expectEqual(lw.LinkPath.Base.absolute, n.path_base);
+        try testing.expectEqual(lw.Derived.LinkPath.Base.absolute, n.path_base);
         try testing.expectEqual(2, n.path_components.count);
         try testing.expectEqualStrings("x.d", d.bytes(n.path_components.nth(1).at(texts).text));
     }
@@ -132,7 +132,7 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     defer d.deinit();
     const objects = d.derived.objects;
     const row = struct {
-        fn of(os: []const lw.Object, oid: u32) u32 {
+        fn of(os: []const lw.Derived.Object, oid: u32) u32 {
             for (os, 0..) |o, r| if (o.oid == oid) return @intCast(r);
             return none;
         }
@@ -143,14 +143,14 @@ test "a panel label carries its mode, flags and font runs; a tip strip's first s
     try testing.expectEqual(1, labels.len);
     try testing.expect(labels[0].object.is(label));
     try testing.expect(labels[0].owner.is(control));
-    try testing.expectEqual(lw.Label.Flags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
+    try testing.expectEqual(lw.Derived.Label.Flags{ .hidden = true, .centered = true, .inset = true }, labels[0].flags);
     try testing.expect(labels[0].font == .none);
     const runs = d.derived.text_runs;
     try testing.expectEqual(1, labels[0].runs.count);
     try testing.expectEqual(run_start, labels[0].runs.first.at(runs).start);
     const texts = d.derived.object_texts;
     const other = row.of(objects, 104);
-    const Want = struct { object: u32, kind: lw.ObjectText.Kind, text: []const u8 };
+    const Want = struct { object: u32, kind: lw.Derived.ObjectText.Kind, text: []const u8 };
     const want = [_]Want{ .{ .object = control, .kind = .help, .text = "what it does" }, .{ .object = control, .kind = .tip, .text = "a tip" }, .{ .object = other, .kind = .listed, .text = "a frame name" }, .{ .object = other, .kind = .tip, .text = "only a tip" } };
     try testing.expectEqual(want.len, texts.len);
     for (want, texts) |w, t| {

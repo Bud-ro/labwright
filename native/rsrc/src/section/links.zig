@@ -13,13 +13,13 @@ const std = @import("std");
 const types = @import("types.zig");
 const BytesSpan = lw.Span(.bytes);
 const Fourcc = lw.Fourcc;
-const Slot = lw.LinkPart.Slot;
+const Slot = lw.Stored.LinkPart.Slot;
 const BodyWriter = types.BodyWriter;
 const VersionWord = lw.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
-pub fn firstName(parts: []const lw.LinkPart, link: lw.Link) ?Name {
+pub fn firstName(parts: []const lw.Stored.LinkPart, link: lw.Stored.Link) ?Name {
     for (link.parts.slice(parts)) |p| {
         if (p.kind == .name) return .{ .first = p.value, .count = p.extent };
     }
@@ -52,7 +52,7 @@ fn framingOf(s: Slot) Framing {
     };
 }
 
-fn kindOf(s: Slot) lw.LinkPart.Kind {
+fn kindOf(s: Slot) lw.Stored.LinkPart.Kind {
     return switch (framingOf(s)) {
         .name, .owners => .name,
         .path => .path,
@@ -607,7 +607,7 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
             restore(b, m);
             continue;
         };
-        var row = declarations.row(lw.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
+        var row = declarations.row(lw.Stored.LinkList, .{ .section = .of(section), .version = be16(body, 0), .has_library = .{ .set = place.library }, .root = @fromBackingInt(be32(body, header.root_at)) });
         row.words.first = .of(b.tables.words.items.len);
         row.links = .{ .first = .of(links_first), .count = walked.links };
         if (place.library) {
@@ -666,9 +666,9 @@ fn entryHead(out: *BodyWriter, kind: Fourcc) error{OutOfMemory}!void {
 
 pub const View = struct {
     view: *const types.View,
-    lists: []const lw.LinkList,
-    links: []const lw.Link,
-    parts: []const lw.LinkPart,
+    lists: []const lw.Stored.LinkList,
+    links: []const lw.Stored.Link,
+    parts: []const lw.Stored.LinkPart,
 };
 
 pub fn encode(v: *const View, row: u32, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {

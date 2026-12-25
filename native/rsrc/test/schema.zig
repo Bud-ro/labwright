@@ -34,8 +34,8 @@ test "the description gives each field's selector, cases and flags" {
     var primitive = false;
     var sub_vi = false;
     for (what.cases) |c| {
-        primitive = primitive or (c.value == @backingInt(lw.Node.Kind.primitive) and c.type == .code and c.catalog == .primitives);
-        sub_vi = sub_vi or (c.value == @backingInt(lw.Node.Kind.sub_vi) and c.type == .row and c.refers == .link);
+        primitive = primitive or (c.value == @backingInt(lw.Derived.Node.Kind.primitive) and c.type == .code and c.catalog == .primitives);
+        sub_vi = sub_vi or (c.value == @backingInt(lw.Derived.Node.Kind.sub_vi) and c.type == .row and c.refers == .link);
     }
     try testing.expect(primitive and sub_vi);
     const row = field(.deviation, "row");

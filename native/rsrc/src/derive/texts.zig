@@ -8,7 +8,7 @@ const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
 const Span = lw.Span(.text);
-const Kind = lw.ObjectText.Kind;
+const Kind = lw.Derived.ObjectText.Kind;
 const none = lw.schema.none;
 
 const label_mode = 0x021;
@@ -42,9 +42,9 @@ const RunSpan = struct { first: u32, count: u32 };
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0, color: ?u32 = null };
 
 pub const Built = struct {
-    texts: []lw.ObjectText,
-    labels: []lw.Label,
-    runs: []lw.TextRun,
+    texts: []lw.Derived.ObjectText,
+    labels: []lw.Derived.Label,
+    runs: []lw.Derived.TextRun,
 
     pub fn deinit(o: *Built, gpa: std.mem.Allocator) void {
         gpa.free(o.texts);
@@ -185,7 +185,7 @@ const Walk = struct {
     }
 };
 
-pub fn isLabel(o: lw.Object) bool {
+pub fn isLabel(o: lw.Derived.Object) bool {
     return switch (o.heap) {
         .diagram => switch (cat.diagramClass(@backingInt(o.class_code))) {
             .text_label, .case_selector_label => true,
@@ -195,7 +195,7 @@ pub fn isLabel(o: lw.Object) bool {
     };
 }
 
-fn fontTable(doc: *const lw.Doc) ?lw.FontTable {
+fn fontTable(doc: *const lw.Doc) ?lw.Stored.FontTable {
     for (doc.stored.sections) |s| {
         if (s.tag != codes.tagOf(.FTAB)) continue;
         if (s.body_table != .font_table) return null;
@@ -204,7 +204,7 @@ fn fontTable(doc: *const lw.Doc) ?lw.FontTable {
     return null;
 }
 
-fn fontRow(table: ?lw.FontTable, font_id: u32) lw.Optional(lw.Ref(lw.Font)) {
+fn fontRow(table: ?lw.Stored.FontTable, font_id: u32) lw.Optional(lw.Ref(lw.Stored.Font)) {
     const t = table orelse return .none;
     const index = @as(u64, font_id) + font_id_bias;
     return if (index < t.fonts.count) .of(t.fonts.first.index() + @as(u32, @intCast(index))) else .none;
@@ -299,7 +299,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     try bubble(c, w.found.items);
     try items(c, &w.found);
     std.mem.sort(Found, w.found.items, {}, byObject);
-    var texts: std.ArrayList(lw.ObjectText) = .empty;
+    var texts: std.ArrayList(lw.Derived.ObjectText) = .empty;
     errdefer texts.deinit(gpa);
     for (w.found.items) |f| {
         if (f.object == none) continue;
@@ -307,14 +307,14 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     }
     const table = fontTable(doc);
     const fonts = doc.stored.fonts;
-    var labels: std.ArrayList(lw.Label) = .empty;
+    var labels: std.ArrayList(lw.Derived.Label) = .empty;
     errdefer labels.deinit(gpa);
-    var runs: std.ArrayList(lw.TextRun) = .empty;
+    var runs: std.ArrayList(lw.Derived.TextRun) = .empty;
     errdefer runs.deinit(gpa);
     for (c.objects, 0..) |o, ri| {
         if (!isLabel(o)) continue;
         const r: u32 = @intCast(ri);
-        var flags: lw.Label.Flags = .{};
+        var flags: lw.Derived.Label.Flags = .{};
         if (cat.diagramClass(@backingInt(o.class_code)) == .text_label) {
             flags.hidden = o.flags.label_hidden;
             flags.no_backing = o.flags.label_no_backing;
@@ -325,7 +325,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         const own = runs_of[r];
         const first: u32 = @intCast(runs.items.len);
         for (w.runs.items[own.first..][0..own.count]) |run| try runs.append(gpa, .{ .start = run.start, .font = fontRow(table, run.font), .color = .from(run.color) });
-        const font: lw.Optional(lw.Ref(lw.Font)) = if (own.count != 0) runs.items[first].font else .none;
+        const font: lw.Optional(lw.Ref(lw.Stored.Font)) = if (own.count != 0) runs.items[first].font else .none;
         if (font.value()) |f| flags.bold = f.at(fonts).weight == bold_weight;
         try labels.append(gpa, .{ .object = .of(r), .owner = .of(@backingInt(o.parent)), .flags = flags, .font = font, .runs = .{ .first = .of(first), .count = own.count }, .part_role = .from(role_of[r]) });
     }

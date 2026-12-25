@@ -1,4 +1,6 @@
-//! DRAFT: The rows of the derived tables, in table order: what the stored tables mean, built when first asked for.
+//! DRAFT: The derived tables of a document, one field per table in table order, and the row struct of each:
+//! what the stored tables mean, built before a parse or an edit gives the document. `lw.Doc.emit` never
+//! reads them.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
@@ -19,11 +21,40 @@ const Rect = lw.Rect;
 const Point = lw.Point;
 const Colors = lw.Colors;
 
+faults: []const Fault = &.{},
+objects: []const Object = &.{},
+references: []const Reference = &.{},
+extents: []const Extent = &.{},
+nodes: []const Node = &.{},
+terminals: []const Terminal = &.{},
+wires: []const Wire = &.{},
+wire_ends: []const WireEnd = &.{},
+wire_segments: []const WireSegment = &.{},
+structures: []const Structure = &.{},
+frames: []const Frame = &.{},
+case_ranges: []const CaseRange = &.{},
+constants: []const Constant = &.{},
+controls: []const Control = &.{},
+draws: []const Draw = &.{},
+derived_words: []const Word = &.{},
+derived_texts: []const Text = &.{},
+link_names: []const LinkName = &.{},
+link_paths: []const LinkPath = &.{},
+type_views: []const TypeView = &.{},
+type_members: []const TypeMember = &.{},
+summary: []const Summary = &.{},
+utf8_texts: []const Utf8Text = &.{},
+coverages: []const Coverage = &.{},
+object_texts: []const ObjectText = &.{},
+labels: []const Label = &.{},
+text_runs: []const TextRun = &.{},
+undecoded_ranges: []const UndecodedRange = &.{},
+
 /// DRAFT: Where decoding stopped, and why. A heap of a BDHc or FPHc section is framed into records (`Table.c_heap`),
 /// and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived from either: each
 /// such section has a fault of reason `Reason.older_form_not_derived`.
 pub const Fault = extern struct {
-    section: Ref(lw.Section),
+    section: Ref(lw.Stored.Section),
     /// DRAFT: an offset in the section's inflated body, as `Reason` says; otherwise 0
     at: u32,
     reason: Reason,
@@ -97,14 +128,14 @@ pub const Fault = extern struct {
 pub const Object = extern struct {
     oid: u32,
     /// DRAFT: the record that opens it
-    record: Ref(lw.Record),
+    record: Ref(lw.Stored.Record),
     /// DRAFT: its parent, or `schema.none` at the root
     parent: Optional(Ref(Object)),
     /// DRAFT: one past its last descendant
     end: u32,
     /// DRAFT: its class code, which with `heap` is the key of its row of the catalog's classes
     class_code: lw.catalog.Class.Code,
-    heap: lw.Heap.Kind,
+    heap: lw.Stored.Heap.Kind,
     /// DRAFT: the role of its class, after the rules that give a role to a class of unknown role
     role: lw.catalog.Class.Role,
     /// DRAFT: its objFlags attribute, 0 when it has none
@@ -114,7 +145,7 @@ pub const Object = extern struct {
     /// and a flat sequence frame holder's to the sequence's. On a panel:
     /// 1. The outermost panes lie at 0, 0, and the position they record is not applied, so panel
     /// coordinates are those of the window's content. An outermost pane's parent is the panel root
-    /// frame (class 0x4c), the child of `lw.Summary.panel` that holds them.
+    /// frame (class 0x4c), the child of `Summary.panel` that holds them.
     /// 2. An object of a pane's member list (list 0x14e) lies at the pane's top left, plus the
     /// bounds it records, plus the pane's origin (attribute 0xd0: top, then left; 0, 0 when
     /// absent). In the pane of a cluster, it also adds the tops and lefts that the pane and its
@@ -154,7 +185,7 @@ pub const Object = extern struct {
     /// bytes
     label: TextSpan,
     /// DRAFT: its type: its own, else that of the object it stands for; `schema.none` when it has none
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: 0x00RRGGBB; `schema.none` when absent or transparent. Foreground is the fgColor attribute (0x6f),
     /// not the color of a label's text, which is `TextRun.color`
     colors: Colors,
@@ -167,11 +198,11 @@ pub const Object = extern struct {
         },
     };
 
-    /// DRAFT: Bits of `Object.flags` and `lw.Terminal.part_flags` whose meaning is known. A bit means what its name
+    /// DRAFT: Bits of `Object.flags` and `Terminal.part_flags` whose meaning is known. A bit means what its name
     /// says only on the kind of object its comment names.
     pub const Flags = packed struct(u32) {
         /// DRAFT: a control that shows a value and takes none. On the part that draws a terminal
-        /// (`lw.Terminal.part_flags`), it is observed set where the terminal gives its wire's value, as
+        /// (`Terminal.part_flags`), it is observed set where the terminal gives its wire's value, as
         /// on terminals named "error out", and clear where the terminal takes it
         indicator: bool = false,
         _1: u2 = 0,
@@ -227,11 +258,11 @@ pub const Reference = extern struct {
     /// DRAFT: the object that refers
     owner: Ref(Object),
     /// DRAFT: the record that refers
-    record: Ref(lw.Record),
+    record: Ref(lw.Stored.Record),
     target_oid: u32,
     /// DRAFT: the object with that oid, or `schema.none` when no object has it
     target: Optional(Ref(Object)),
-    /// DRAFT: the record's id, as `lw.Record.id`; the catalog's attributes document it
+    /// DRAFT: the record's id, as `lw.Stored.Record.id`; the catalog's attributes document it
     record_id: u32,
 
     pub const meta: Meta(Reference) = .{
@@ -240,7 +271,7 @@ pub const Reference = extern struct {
 };
 
 /// DRAFT: Where one stored row lies in the file `lw.Doc.emit` writes in the `lw.Doc.EmitForm.inflated` form, and where
-/// single fields of it lie. `lw.File` describes the container's layout and how its offsets map to the
+/// single fields of it lie. `lw.Stored.File` describes the container's layout and how its offsets map to the
 /// bytes given to `lw.Doc.parse` or `lw.Doc.parsePng`.
 ///
 /// Every stored row of the document has at least one extent of its own, whose field is `schema.no_field`. It
@@ -250,20 +281,20 @@ pub const Reference = extern struct {
 /// them in its own emission, which is the section's body inflated.
 ///
 /// A field extent covers the field's own bytes and nothing else: a text without its length, or the bytes
-/// of an `lw.Record.Shape.bytes` record (its `lw.Record.value`) without the record's head. A field extent lies inside
+/// of an `lw.Stored.Record.Shape.bytes` record (its `lw.Stored.Record.value`) without the record's head. A field extent lies inside
 /// its row's extent, except for the fields of `Table.section`, which lie in the info area: its tag in the
 /// entry of its block, which the block's sections share, its id in its descriptor and its name in the
 /// name table. Only the tables the reader places field by field have field extents, and not for
 /// every field. These fields have no extent:
 ///   1. a field that has no bytes of its own;
-///   2. `lw.Font.name`, whose bytes follow the font entries of its table, outside the font's row extent;
-///   3. the value of an `lw.Record.Shape.number` record, which is the last `lw.Record.extent` bytes of the record's
+///   2. `lw.Stored.Font.name`, whose bytes follow the font entries of its table, outside the font's row extent;
+///   3. the value of an `lw.Stored.Record.Shape.number` record, which is the last `lw.Stored.Record.extent` bytes of the record's
 ///      row extent, big-endian.
 ///
 /// The container's own framing has no extent of its own. The extent of a `Table.section` row covers its
 /// length word and its body. The padding after a section, the info area, the block list, the descriptors
 /// and the name table lie only in the extent of the `Table.file` row. Where a row of `Table.deviation`, such
-/// as one of rule `lw.Deviation.Rule.section_gap`, holds some of those bytes, that row has its own extent.
+/// as one of rule `lw.Stored.Deviation.Rule.section_gap`, holds some of those bytes, that row has its own extent.
 ///
 /// The rows are in file order, a row before its fields. Where several extents cover the same bytes, the
 /// extent of a row comes before those of the rows it holds through runs or through row fields other than
@@ -312,9 +343,9 @@ pub const Node = extern struct {
     text: TextSpan,
     /// DRAFT: `Kind.foreign_call`: the shared library, as a path body
     path: BytesSpan,
-    path_base: lw.LinkPath.Base,
+    path_base: LinkPath.Base,
     /// DRAFT: the components of `path`, outermost first
-    path_components: Run(DerivedText),
+    path_components: Run(Text),
     /// DRAFT: the root of the heap it is in
     diagram: Ref(Object),
 
@@ -335,7 +366,7 @@ pub const Node = extern struct {
         primitive,
         /// DRAFT: a call of another file. what: the row of `lw.Table.link` of the called file, or `schema.none`. The link
         /// is the one a LIbd section lists the call under: its offsets words (parts of slot
-        /// `lw.LinkPart.Slot.offsets`, `lw.LinkPart.Slot.legacy_offsets` or `lw.LinkPart.Slot.heap_api_offsets`) list the
+        /// `lw.Stored.LinkPart.Slot.offsets`, `lw.Stored.LinkPart.Slot.legacy_offsets` or `lw.Stored.LinkPart.Slot.heap_api_offsets`) list the
         /// oid of the call, or else of the call's first descendant that a link of a kind it calls
         /// lists. Of those links, it is the one of kind PUPV for a polymorphic VI call, SVVI for a
         /// strictly typed static VI reference, DyOM for a class method call, and IUVI otherwise. A
@@ -390,11 +421,11 @@ pub const Terminal = extern struct {
     /// DRAFT: its object's type, else the type of the part that draws it (its first child); `schema.none` when
     /// neither has one. On a call's terminal of a LabVIEW class type: the class on the caller's
     /// wire, which may differ from the class the callee's slot declares
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: whether it gives or takes the wire's value. The first rule that applies decides:
-    /// 1. it stands for an indicator, or its objFlags has `lw.Object.Flags.sink`: a sink;
-    /// 2. it stands for a control, or part_flags has `lw.Object.Flags.indicator`: a source;
-    /// 3. its objFlags has `lw.Object.Flags.input`: a sink;
+    /// 1. it stands for an indicator, or its objFlags has `Object.Flags.sink`: a sink;
+    /// 2. it stands for a control, or part_flags has `Object.Flags.indicator`: a source;
+    /// 3. its objFlags has `Object.Flags.input`: a sink;
     /// 4. it is a constant's terminal: a source;
     /// 5. part_flags is not 0: a sink;
     /// 6. it is the only end of its wire that is not a sink: a source;
@@ -414,7 +445,7 @@ pub const Terminal = extern struct {
     /// side of; `schema.none` when it is not on a border
     border: Optional(Ref(Object)),
     /// DRAFT: the objFlags of the part that draws it, 0 when it has none
-    part_flags: lw.Object.Flags,
+    part_flags: Object.Flags,
     /// DRAFT: the code of the picture drawn for it: its termBMPs attribute, else that of the part that
     /// draws it, else that of its `border` object; `schema.none` when it has none
     glyph: Optional(u32),
@@ -502,7 +533,7 @@ pub const Wire = extern struct {
     reserved_2: Reserved(u16),
     /// DRAFT: its type, taken from its ends, the source first, each end's object typed as `Terminal.type`
     /// is; `schema.none` when no end has a type that fits the wire
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: the frame that most closely encloses it
     frame: Ref(Frame),
     /// DRAFT: the node whose own inner diagram it is part of, or `schema.none`
@@ -513,8 +544,8 @@ pub const Wire = extern struct {
     net: u32,
     /// DRAFT: the net's type: from any wire of it that has a `type`, else from the end that drives one of
     /// its wires, else from any end; `schema.none` when nothing says
-    net_type: Optional(Ref(lw.Type)),
-    /// DRAFT: the kind of data in the net, as `lw.Object.carries` of the terminal that drives it; 0 when not
+    net_type: Optional(Ref(lw.Stored.Type)),
+    /// DRAFT: the kind of data in the net, as `Object.carries` of the terminal that drives it; 0 when not
     /// known, which is also the key of the void type code
     net_carries: lw.catalog.TypeCode.Key,
     reserved_3: Reserved(u8),
@@ -578,7 +609,7 @@ pub const WireEnd = extern struct {
     object_oid: u32,
     /// DRAFT: the type this end says flows, read as `Wire.type` is; `schema.none` when it says nothing that
     /// fits the wire
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: which of `anchor` and `meets` hold rectangles, and whether the face the wire heads for lies
     /// behind its last turn
     flags: Flags,
@@ -669,7 +700,7 @@ pub const Structure = extern struct {
     /// DRAFT: its frames, in order
     frames: Run(Frame),
     /// DRAFT: the frame the diagram shows, or `schema.none`. A flat sequence shows all its frames, whatever this
-    /// names. Whether an object is drawn, its `lw.Draw` rows alone say
+    /// names. Whether an object is drawn, its `Draw` rows alone say
     shown: Optional(Ref(Frame)),
     /// DRAFT: the frame taken when no case matches, or `schema.none`
     default_frame: Optional(Ref(Frame)),
@@ -750,7 +781,7 @@ pub const CaseRange = extern struct {
         /// DRAFT: the selector is a string: `text`
         text,
         /// DRAFT: the selector is a string of up to four characters packed in `low`; `text` holds them, as
-        /// `lw.Object.label` holds a packed label
+        /// `Object.label` holds a packed label
         packed_text,
     };
 
@@ -766,17 +797,17 @@ pub const CaseRange = extern struct {
 };
 
 /// DRAFT: One constant value. The rows are the constants of the diagrams, read by their types, then the default
-/// values of the controls (`lw.Control.default_value`), then the elements and members of both.
+/// values of the controls (`Control.default_value`), then the elements and members of both.
 pub const Constant = extern struct {
     /// DRAFT: the object it belongs to, or `schema.none`:
     /// 1. a diagram constant: the constant node's object, which has no bounds; exactly one of its
     /// children has bounds;
-    /// 2. a control's default value: the control's data container, `lw.Control.object`;
+    /// 2. a control's default value: the control's data container, `Control.object`;
     /// 3. the k-th member of a cluster that has an object: the object named by the k-th reference
     /// of the member list (0x55) of the cluster's first cluster display (class 0x53);
     /// 4. an element of an array, or a member of a cluster that has no object: `schema.none`
     object: Optional(Ref(Object)),
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     kind: Kind,
     reserved_1: Reserved(u8),
     reserved_2: Reserved(u16),
@@ -794,23 +825,23 @@ pub const Constant = extern struct {
     /// value whose every byte is zero, the file holds one more byte 0x00, for a reason not
     /// established; `raw` leaves that byte out of a value read by its type. A constant with no
     /// constValue attribute (0x26c), as files of LabVIEW 8.0 to 9.0 hold, holds the data slot its
-    /// tdOffset attribute (0x127) names (see `lw.DataSlot`)
+    /// tdOffset attribute (0x127) names (see `lw.Stored.DataSlot`)
     raw: BytesSpan,
     /// DRAFT: the label shown beside it; empty when it has none
     label: TextSpan,
     /// DRAFT: how it is shown: the characters its formatStyle attribute (0x74) packs in a number, as
-    /// `lw.Object.label` holds such a label; empty when it has none. A format string, when it has
+    /// `Object.label` holds such a label; empty when it has none. A format string, when it has
     /// one, is a row of `lw.Table.object_text`
     format: TextSpan,
     /// DRAFT: the elements of an array, the members of a cluster or the parts of a complex number, in the
     /// order the file holds them
     elements: Run(Constant),
     /// DRAFT: the size of each dimension of an array
-    dimensions: Run(DerivedWord),
+    dimensions: Run(Word),
     /// DRAFT: for a path: its components, outermost first
-    path_components: Run(DerivedText),
+    path_components: Run(Text),
     /// DRAFT: for a path: how it is rooted
-    path_base: lw.LinkPath.Base,
+    path_base: LinkPath.Base,
     reserved_3: Reserved(u32),
     /// DRAFT: for a timestamp: the part of a second, in units of 2^-64 s
     fraction: u64 align(4),
@@ -838,7 +869,7 @@ pub const Constant = extern struct {
         /// DRAFT: integer: its element count. dimensions: its dimensions. elements: one row of `lw.Table.constant`
         /// per element. An array has no element rows when it has more than `element_rows_max`
         /// elements of a fixed-size type (a number or a boolean), or lies within a control's default
-        /// value (`lw.Control.default_value`); `raw` then holds the elements after the dimensions, read
+        /// value (`Control.default_value`); `raw` then holds the elements after the dimensions, read
         /// by the element type
         array,
         /// DRAFT: elements: one row of `lw.Table.constant` per member, in member order
@@ -848,7 +879,7 @@ pub const Constant = extern struct {
         /// DRAFT: integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second
         timestamp,
         /// DRAFT: the default value of its type, and `raw` is empty: a constant of a file saved before LabVIEW
-        /// 10.0 with no constValue attribute (0x26c), whose type-map entry has `lw.TypeMapEntry.Flags.bit11`
+        /// 10.0 with no constValue attribute (0x26c), whose type-map entry has `lw.Stored.TypeMapEntry.Flags.bit11`
         /// and no data slot
         type_default,
         /// DRAFT: elements: two rows of `lw.Table.constant` of kind `Kind.float` and type `schema.none`, the
@@ -863,9 +894,9 @@ pub const Constant = extern struct {
 /// DRAFT: One control or indicator of a panel; one row per data container. The members of a cluster and the
 /// elements of an array have no row: read their `Object.type` and `Object.carries`, the `Label` rows
 /// they own and their rows of `lw.Table.object_text`. A control file (LVCC) has at most one control. Where its
-/// save record has `lw.SaveRecord.StatusFlags.typedef`, its connector (`lw.Summary.connector`) is observed to be a
+/// save record has `lw.Stored.SaveRecord.StatusFlags.typedef`, its connector (`Summary.connector`) is observed to be a
 /// typedef whose base is a type row apart from the control's type, of the same code and shape. Where the
-/// save record has neither `lw.SaveRecord.StatusFlags.typedef` nor `lw.SaveRecord.StatusFlags.strict_typedef`, the connector
+/// save record has neither `lw.Stored.SaveRecord.StatusFlags.typedef` nor `lw.Stored.SaveRecord.StatusFlags.strict_typedef`, the connector
 /// is observed to be the control's own type row.
 pub const Control = extern struct {
     /// DRAFT: its data container
@@ -874,9 +905,9 @@ pub const Control = extern struct {
     /// (`ObjectText.Kind.help`, `ObjectText.Kind.tip`) are rows of this object, never of
     /// `object`
     display: Optional(Ref(Object)),
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: its slot on the connector pane, counted from 0: the index of a member of the view of
-    /// `lw.Summary.connector`, taken from the control's conNum attribute (0x044). 0 when it has no
+    /// `Summary.connector`, taken from the control's conNum attribute (0x044). 0 when it has no
     /// conNum and is the only such control of the panel. `schema.none` when:
     /// 1. its conNum is 255, matches no member, or is shared with another control;
     /// 2. it has no typeDesc attribute (0x13a);
@@ -889,7 +920,7 @@ pub const Control = extern struct {
     /// values of a ring's items are its list 0x1ea (ring_values), one record per item in item
     /// order: a number, or for a ring of type DBL (code 0x0a) eight bytes holding the double. A
     /// ring without that list has its item indices as values, and an enum never has one
-    items: Run(DerivedText),
+    items: Run(Text),
     /// DRAFT: the node that stands for it on the diagram, or `schema.none`
     terminal_node: Optional(Ref(Node)),
     /// DRAFT: its minimum, when flags has `Flags.has_minimum`
@@ -903,7 +934,7 @@ pub const Control = extern struct {
     /// when the file stores none, and the value is then the default value of its type. It comes
     /// from the defaultData attribute (0x25a) of `object`; in a file saved before LabVIEW 10.0
     /// without one, from the data slot that its tdOffset attribute (0x127) names (see
-    /// `lw.DataSlot`). An array within it has no element rows: its elements are in its raw
+    /// `lw.Stored.DataSlot`). An array within it has no element rows: its elements are in its raw
     default_value: Optional(Ref(Constant)),
 
     pub const meta: Meta(Control) = .{
@@ -939,7 +970,7 @@ pub const Draw = extern struct {
     /// DRAFT: for a wire-terminal square: the wire whose color it takes; for a wire's signal object: that
     /// wire; otherwise `schema.none`
     wire: Optional(Ref(Wire)),
-    /// DRAFT: for a glyph: the code of the picture drawn, as `lw.Terminal.glyph`; otherwise `schema.none`
+    /// DRAFT: for a glyph: the code of the picture drawn, as `Terminal.glyph`; otherwise `schema.none`
     glyph: Optional(u32),
     /// DRAFT: for an arrow: the object it points at; otherwise `schema.none`
     target: Optional(Ref(Object)),
@@ -966,7 +997,7 @@ pub const Draw = extern struct {
         glyph: bool = false,
         /// DRAFT: one of the rectangles an array shell wraps its elements in; `rect` is that rectangle. The
         /// object of an array's element is drawn once, on one cell, and cell k lies k element sizes on
-        /// from it inside the shell. `lw.Constant.first_shown` gives the element the display starts at;
+        /// from it inside the shell. `Constant.first_shown` gives the element the display starts at;
         /// whether the drawn cell is that element is not established
         shell_wrap: bool = false,
         /// DRAFT: a label of a panel, drawn by a row of `Part.whole`; the text of a diagram label is a
@@ -993,23 +1024,21 @@ pub const Draw = extern struct {
 };
 
 /// DRAFT: Lists of numbers owned by rows of derived tables.
-// zlinter-disable-next-line no_redundant_name - derived_word is the name of its table, beside the stored word
-pub const DerivedWord = extern struct {
+pub const Word = extern struct {
     /// DRAFT: one number of a list that a row owns
     value: u32,
 
-    pub const meta: Meta(DerivedWord) = .{
+    pub const meta: Meta(Word) = .{
         .table = .derived_word,
     };
 };
 
 /// DRAFT: Lists of texts owned by rows of derived tables.
-// zlinter-disable-next-line no_redundant_name - derived_text is the name of its table, beside the stored text
-pub const DerivedText = extern struct {
+pub const Text = extern struct {
     /// DRAFT: one text of a list that a row owns
     text: TextSpan,
 
-    pub const meta: Meta(DerivedText) = .{
+    pub const meta: Meta(Text) = .{
         .table = .derived_text,
     };
 };
@@ -1019,9 +1048,9 @@ pub const LinkName = extern struct {
     /// DRAFT: the parts of the name, outermost first; none when the link has no name. For a link of kind
     /// DyOM: the name of the LabVIEW class, whose last part is the last component of the link's
     /// path, a name ending in .lvclass; where the link has no name, that component names the class.
-    /// The method's name is the `lw.LinkPart.Kind.text` part of slot `lw.LinkPart.Slot.member_name`, which
+    /// The method's name is the `lw.Stored.LinkPart.Kind.text` part of slot `lw.Stored.LinkPart.Slot.member_name`, which
     /// equals the label of the node that calls it
-    texts: Run(lw.Text),
+    texts: Run(lw.Stored.Text),
 
     pub const meta: Meta(LinkName) = .{
         .table = .link_name,
@@ -1029,8 +1058,8 @@ pub const LinkName = extern struct {
 };
 
 /// DRAFT: One path of a link. The rows follow the links, and the paths of one link follow its parts. The first
-/// path of a link, of slot `lw.LinkPart.Slot.basic_path`, is the file it links to. A path of slot
-/// `lw.LinkPart.Slot.heap_path` is the file of the LabVIEW library that owns the target; it is empty when the
+/// path of a link, of slot `lw.Stored.LinkPart.Slot.basic_path`, is the file it links to. A path of slot
+/// `lw.Stored.LinkPart.Slot.heap_path` is the file of the LabVIEW library that owns the target; it is empty when the
 /// link records none.
 ///
 /// A relative path is read from the file that holds the link:
@@ -1044,11 +1073,11 @@ pub const LinkName = extern struct {
 /// A relative path in a document nested in another is observed to resolve against the outer file's path
 /// followed by the instance as a folder, and some resolve one level higher.
 pub const LinkPath = extern struct {
-    link: Ref(lw.Link),
-    link_part: Ref(lw.LinkPart),
+    link: Ref(lw.Stored.Link),
+    link_part: Ref(lw.Stored.LinkPart),
     path_base: Base,
     /// DRAFT: its components, outermost first
-    components: Run(DerivedText),
+    components: Run(Text),
     /// DRAFT: 1 when it lies under the vi.lib folder of a LabVIEW installation: its first component is the
     /// vi.lib marker
     in_vi_lib: Bool(u32),
@@ -1078,13 +1107,13 @@ pub const LinkPath = extern struct {
 /// DRAFT: What one type comes to once the rows it points at are followed. Row i describes row i of `lw.Table.type`.
 pub const TypeView = extern struct {
     /// DRAFT: this type with every typedef around it removed; its own row when it is no typedef
-    resolved: Ref(lw.Type),
+    resolved: Ref(lw.Stored.Type),
     /// DRAFT: for an array (after `resolved`): its element type; otherwise `schema.none`
-    element: Optional(Ref(lw.Type)),
+    element: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: for a cluster or a function (after `resolved`): its members or parameters, in order
     members: Run(TypeMember),
     flags: Flags,
-    pool: Optional(Ref(lw.TypePool)),
+    pool: Optional(Ref(lw.Stored.TypePool)),
 
     pub const meta: Meta(TypeView) = .{
         .table = .type_view,
@@ -1099,10 +1128,10 @@ pub const TypeView = extern struct {
 };
 
 /// DRAFT: One member of a cluster or one parameter of a function, in order. The members of the view of
-/// `lw.Summary.connector`, when that is a function type, are the slots of the connector pane.
+/// `Summary.connector`, when that is a function type, are the slots of the connector pane.
 pub const TypeMember = extern struct {
     /// DRAFT: its type, or `schema.none` when the index the file holds names no type
-    type: Optional(Ref(lw.Type)),
+    type: Optional(Ref(lw.Stored.Type)),
     /// DRAFT: for a parameter of a function: its flag word as the function's trailer holds it; 0 for a
     /// member of a cluster, and when the trailer is not read
     flags: Flags,
@@ -1142,10 +1171,10 @@ pub const Summary = extern struct {
     /// DRAFT: its window title; empty when it has none, and for a library
     title: TextSpan,
     /// DRAFT: the version of LabVIEW that saved the file, or `schema.none`
-    version_row: Optional(Ref(lw.Version)),
+    version_row: Optional(Ref(lw.Stored.Version)),
     /// DRAFT: the LabVIEW libraries that own the file, outermost first. For a document nested in a VI: the
     /// VI's libraries, then the VI's name, then the text "Instance"
-    libraries: Run(DerivedText),
+    libraries: Run(Text),
     /// DRAFT: the root of its main block diagram, or `schema.none`
     diagram: Optional(Ref(Object)),
     /// DRAFT: the root of its main front panel, or `schema.none`
@@ -1155,13 +1184,13 @@ pub const Summary = extern struct {
     /// DRAFT: why the reader takes that code page
     text_encoding_basis: TextEncodingBasis,
     /// DRAFT: the type its CONP section names. For a file whose save record's kind is not
-    /// `lw.SaveRecord.Kind.control`, `lw.SaveRecord.Kind.global` or `lw.SaveRecord.Kind.polymorphic`, it is a function type: the
+    /// `lw.Stored.SaveRecord.Kind.control`, `lw.Stored.SaveRecord.Kind.global` or `lw.Stored.SaveRecord.Kind.polymorphic`, it is a function type: the
     /// members of its view (`Table.type_view`) are the slots of the connector pane, in order. For
     /// those three kinds it is not a function type and resolves to none: it is observed to be a
-    /// cluster for `lw.SaveRecord.Kind.global` and a polymorphic VI type (code 0xf2) for
-    /// `lw.SaveRecord.Kind.polymorphic`. `schema.none` when the file has no CONP section that names a type, and for
+    /// cluster for `lw.Stored.SaveRecord.Kind.global` and a polymorphic VI type (code 0xf2) for
+    /// `lw.Stored.SaveRecord.Kind.polymorphic`. `schema.none` when the file has no CONP section that names a type, and for
     /// a library
-    connector: Optional(Ref(lw.Type)),
+    connector: Optional(Ref(lw.Stored.Type)),
 
     pub const meta: Meta(Summary) = .{
         .table = .summary,
@@ -1187,7 +1216,7 @@ pub const Summary = extern struct {
     pub const TextEncodingBasis = enum(u32) {
         /// DRAFT: no text holds a byte of 0x80 or more; the code page is Windows-1252
         ascii,
-        /// DRAFT: `lw.SaveRecord.region` names a locale
+        /// DRAFT: `lw.Stored.SaveRecord.region` names a locale
         region,
         /// DRAFT: the platform of the font table is one whose texts are UTF-8
         platform,
@@ -1215,7 +1244,7 @@ pub const Utf8Text = extern struct {
 
 /// DRAFT: How much of one section the reader decodes. One row per section, in section order.
 pub const Coverage = extern struct {
-    section: Ref(lw.Section),
+    section: Ref(lw.Stored.Section),
     /// DRAFT: the length of its body, inflated; for a section that holds a file, the length of that file's
     /// `lw.Doc.EmitForm.inflated` emission
     inflated_len: u32,
@@ -1225,11 +1254,11 @@ pub const Coverage = extern struct {
     /// the inner document's counts, at most `inflated_len`
     undecoded: u32,
     /// DRAFT: where its stored bytes start in the bytes `lw.Doc.parse` or `lw.Doc.parsePng` was
-    /// given, after the section's length word, counting `lw.File.image_at`. For a document from
+    /// given, after the section's length word, counting `lw.Stored.File.image_at`. For a document from
     /// `lw.Doc.inner`, the offset in its section's inflated body. 0 for a document an edit made
     stored_at: u32,
     /// DRAFT: how many stored bytes it has: its body, or for a compressed section the inflated length word
-    /// and the zlib stream (see `lw.File`); 0 for a document an edit made
+    /// and the zlib stream (see `lw.Stored.File`); 0 for a document an edit made
     stored_len: u32,
 
     pub const meta: Meta(Coverage) = .{
@@ -1285,7 +1314,7 @@ pub const Label = extern struct {
     owner: Ref(Object),
     flags: Flags,
     /// DRAFT: the font of its first run, or `schema.none`
-    font: Optional(Ref(lw.Font)),
+    font: Optional(Ref(lw.Stored.Font)),
     runs: Run(TextRun),
     /// DRAFT: its partRole attribute (0x0df); `schema.none` when it has none, which is observed mostly on free
     /// labels, those a diagram frame or a pane holds. 16: its owner's label. 82: its caption, which
@@ -1315,7 +1344,7 @@ pub const TextRun = extern struct {
     start: u32,
     /// DRAFT: its font, or `schema.none` when the run names a font the table lacks. A run addresses fonts by its
     /// font id + 3, past the three leading slots of the font table
-    font: Optional(Ref(lw.Font)),
+    font: Optional(Ref(lw.Stored.Font)),
     /// DRAFT: its textColor attribute (0x29) as 0x00RRGGBB; `schema.none` when absent. A value whose high byte
     /// is 0x01 is held as the file holds it, and its meaning is not established
     color: Optional(u32),
@@ -1334,7 +1363,7 @@ pub const UndecodedRange = extern struct {
     at: u32,
     len: u32,
     /// DRAFT: the section whose body holds it
-    section: Ref(lw.Section),
+    section: Ref(lw.Stored.Section),
     /// DRAFT: the table of the stored row that holds the bytes
     table: Table,
     why: Why,
@@ -1353,15 +1382,15 @@ pub const UndecodedRange = extern struct {
         /// DRAFT: they are an undecoded field of the row, whose field extent (`Table.extent`) has the same at and
         /// len
         field,
-        /// DRAFT: they are the value of an `lw.Record.Shape.bytes` record whose id has no row of the catalog's attributes,
+        /// DRAFT: they are the value of an `lw.Stored.Record.Shape.bytes` record whose id has no row of the catalog's attributes,
         /// or one of value kind unknown or number: the reader reads nothing
         /// of them
         attribute_not_read,
         /// DRAFT: they are the value of a defaultData record (attribute 0x25a) from which no control's default
-        /// value of a kind other than `lw.Constant.Kind.undecoded` was read. A value is read only when the
+        /// value of a kind other than `Constant.Kind.undecoded` was read. A value is read only when the
         /// walk of its type takes all of its bytes, the one 0x00 after an all-zero value included. A value
         /// read only in part, such as a cluster with a member the reader cannot read, is
-        /// `lw.Constant.Kind.undecoded`, and all its bytes count
+        /// `Constant.Kind.undecoded`, and all its bytes count
         default_not_read,
     };
 };

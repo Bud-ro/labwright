@@ -68,7 +68,7 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     const objects = d.derived.objects;
     const types = d.stored.types;
     const t = terminalByOid(ts, objects, 11);
-    try testing.expectEqual(lw.Object.Flags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
+    try testing.expectEqual(lw.Derived.Object.Flags{ .indicator = true, .concatenate = true }, ts[t].part_flags);
     try testing.expectEqualStrings("x", d.bytes(ts[t].name));
     try testing.expectEqual(1, ws.len);
     try testing.expectEqual(3, ws[0].type_depth);
@@ -193,7 +193,7 @@ test "the output of a built-in function the catalog knows carries what the catal
     for (os) |o| {
         if (o.oid != 13) continue;
         try testing.expectEqual(typeKey(.u8), o.carries);
-        try testing.expectEqual(lw.Object.CarriesBasis.catalog, o.carries_basis);
+        try testing.expectEqual(lw.Derived.Object.CarriesBasis.catalog, o.carries_basis);
     }
     const ws = d.derived.wires;
     try testing.expect(ws[0].net_type == .none);

@@ -8,16 +8,16 @@ const std = @import("std");
 const Doc = lw.Doc;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const TypeRow = lw.Optional(lw.Ref(lw.Type));
+const TypeRow = lw.Optional(lw.Ref(lw.Stored.Type));
 
-fn firstSection(doc: *const Doc, tag: Tag) ?lw.Section {
+fn firstSection(doc: *const Doc, tag: Tag) ?lw.Stored.Section {
     for (doc.stored.sections) |s| {
         if (s.tag == tag) return s;
     }
     return null;
 }
 
-fn topType(doc: *const Doc, pool: lw.TypePool, position: u32) TypeRow {
+fn topType(doc: *const Doc, pool: lw.Stored.TypePool, position: u32) TypeRow {
     if (position >= pool.top_types.count) return .none;
     const index = doc.stored.words[pool.top_types.first.index() + position].value;
     return if (index < pool.types.count) .of(pool.types.first.index() + index) else .none;
@@ -44,7 +44,7 @@ pub fn connector(doc: *const Doc) TypeRow {
     return typeRef(doc, codes.tagOf(.CONP));
 }
 
-fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.TextBlock {
+fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.Stored.TextBlock {
     for (doc.stored.sections) |s| {
         if (s.tag != tag) continue;
         if (s.body_table != .text_block) return null;
@@ -53,10 +53,10 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const lw.Object, kind: lw.Heap.Kind) lw.Optional(lw.Ref(lw.Object)) {
+fn mainRoot(doc: *const Doc, objects: []const lw.Derived.Object, kind: lw.Stored.Heap.Kind) lw.Optional(lw.Ref(lw.Derived.Object)) {
     const records = doc.stored.records;
     const heaps = doc.stored.heaps;
-    var best: lw.Optional(lw.Ref(lw.Object)) = .none;
+    var best: lw.Optional(lw.Ref(lw.Derived.Object)) = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
     for (codes.heap_tags, 0..) |tag, k| {
@@ -80,9 +80,9 @@ fn mainRoot(doc: *const Doc, objects: []const lw.Object, kind: lw.Heap.Kind) lw.
     return best;
 }
 
-pub fn build(doc: *const Doc, objects: []const lw.Object, texts: *std.ArrayList(lw.DerivedText)) error{OutOfMemory}!lw.Summary {
+pub fn build(doc: *const Doc, objects: []const lw.Derived.Object, texts: *std.ArrayList(lw.Derived.Text)) error{OutOfMemory}!lw.Derived.Summary {
     const gpa = doc.gpa;
-    var out = declarations.row(lw.Summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
+    var out = declarations.row(lw.Derived.Summary, .{ .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = .windows_1252, .text_encoding_basis = .ascii, .connector = connector(doc) });
     const sections = doc.stored.sections;
     const library = doc.stored.file[0].kind == adopt.library;
     for (sections) |s| {

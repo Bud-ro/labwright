@@ -5,7 +5,7 @@ const lw = @import("../labwright_rsrc.zig");
 const pages = @import("code_pages.zig");
 const std = @import("std");
 const zlib = @import("../container/zlib.zig");
-const Encoding = lw.Summary.TextEncoding;
+const Encoding = lw.Derived.Summary.TextEncoding;
 
 extern fn libdeflate_deflate_decompress(d: *zlib.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) zlib.Result;
 

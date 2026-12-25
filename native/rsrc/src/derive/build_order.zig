@@ -97,7 +97,7 @@ fn typeViews(doc: *Doc) Error!void {
 fn utf8Text(doc: *Doc) Error!void {
     const gpa = doc.gpa;
     const s = doc.derived.summary;
-    const e: lw.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
+    const e: lw.Derived.Summary.TextEncoding = if (s.len == 0) .windows_1252 else s[0].text_encoding;
     const built = try utf8_text.build(doc, e);
     doc.derived.utf8_texts = built.rows;
     defer gpa.free(built.bytes);
@@ -118,15 +118,15 @@ fn coverageRows(doc: *Doc, read: []const u32) Error!void {
 fn undecoded(doc: *Doc, read: []const u32) Error!void {
     const gpa = doc.gpa;
     const records = doc.stored.records;
-    const value_field = schema.field(lw.Record, .value);
-    var out: std.ArrayList(lw.UndecodedRange) = .empty;
+    const value_field = schema.field(lw.Stored.Record, .value);
+    var out: std.ArrayList(lw.Derived.UndecodedRange) = .empty;
     defer out.deinit(gpa);
-    var section: ?lw.Ref(lw.Section) = null;
+    var section: ?lw.Ref(lw.Stored.Section) = null;
     for (doc.derived.extents) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;
         if (e.len == 0) continue;
-        const why: lw.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
+        const why: lw.Derived.UndecodedRange.Why = if (schema.describe(e.table).fields[field].type == .undecoded)
             .field
         else if (e.table == .record and field == value_field and e.row.index() < records.len)
             coverage.unreadWhy(e.row.at(records), read) orelse continue

@@ -1,4 +1,5 @@
-//! DRAFT: The rows of the stored tables, in table order: what the file says, which `lw.Doc.emit` writes the file from.
+//! DRAFT: The stored tables of a document, one field per table in table order, and the row struct of each:
+//! what the file says and nothing else can give. `lw.Doc.emit` writes the file from these tables alone.
 
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
@@ -19,6 +20,56 @@ const Reserved = lw.Reserved;
 const Fourcc = lw.Fourcc;
 const VersionWord = lw.VersionWord;
 
+file: []const File = &.{},
+sections: []const Section = &.{},
+opaques: []const Opaque = &.{},
+deviations: []const Deviation = &.{},
+words: []const Word = &.{},
+texts: []const Text = &.{},
+heaps: []const Heap = &.{},
+records: []const Record = &.{},
+items: []const Item = &.{},
+type_pools: []const TypePool = &.{},
+types: []const Type = &.{},
+type_maps: []const TypeMap = &.{},
+type_map_entries: []const TypeMapEntry = &.{},
+heap_type_lists: []const HeapTypeList = &.{},
+data_spaces: []const DataSpace = &.{},
+data_slots: []const DataSlot = &.{},
+link_lists: []const LinkList = &.{},
+links: []const Link = &.{},
+link_parts: []const LinkPart = &.{},
+text_blocks: []const TextBlock = &.{},
+number_blocks: []const NumberBlock = &.{},
+number_records: []const NumberRecord = &.{},
+digests: []const Digest = &.{},
+versions: []const Version = &.{},
+save_records: []const SaveRecord = &.{},
+histories: []const History = &.{},
+font_tables: []const FontTable = &.{},
+fonts: []const Font = &.{},
+type_refs: []const TypeRef = &.{},
+icons: []const Icon = &.{},
+images: []const Image = &.{},
+pictures: []const Picture = &.{},
+picture_chunks: []const PictureChunk = &.{},
+codes: []const Code = &.{},
+code_regions: []const CodeRegion = &.{},
+code_imports: []const CodeImport = &.{},
+code_fixups: []const CodeFixup = &.{},
+tag_stores: []const TagStore = &.{},
+tag_entries: []const TagEntry = &.{},
+variants: []const Variant = &.{},
+icon_edits: []const IconEdit = &.{},
+icon_layers: []const IconLayer = &.{},
+prints: []const Print = &.{},
+metafiles: []const Metafile = &.{},
+metafile_records: []const MetafileRecord = &.{},
+text_records: []const TextRecord = &.{},
+c_heaps: []const CHeap = &.{},
+directories: []const Directory = &.{},
+directory_entries: []const DirectoryEntry = &.{},
+
 /// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: `lw.Doc.emit` works them out.
 /// The body of a UCRF section, and of each VINS section but the one of lowest id, is a whole file:
@@ -35,7 +86,7 @@ const VersionWord = lw.VersionWord;
 /// big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the
 /// body; that word, the stream and the padding after them are not in the `lw.Doc.EmitForm.inflated` form.
 /// `Section.compressed` says which a section is: the stored bytes are not to be sniffed. Byte k of a
-/// section's body is byte at + 4 + k of the `lw.Doc.EmitForm.inflated` emission, where `lw.Extent.at` is that of the
+/// section's body is byte at + 4 + k of the `lw.Doc.EmitForm.inflated` emission, where `lw.Derived.Extent.at` is that of the
 /// section's row extent (`Table.extent`); a byte of a compressed section has no stored position of its own.
 /// A document from `lw.Doc.inner` was parsed from its section's inflated body.
 pub const File = extern struct {
@@ -471,7 +522,7 @@ pub const Type = extern struct {
         /// A turn of 3 or 6 is observed only on function types that no connector pane names, and its
         /// meaning is not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the
         /// trailer is not read, and rest then holds it. extra: each parameter's flag word
-        /// (`lw.TypeMember.Flags`), then one word per byte of the counted list that ends the trailer; role
+        /// (`lw.Derived.TypeMember.Flags`), then one word per byte of the counted list that ends the trailer; role
         /// not known
         function,
         /// DRAFT: a: the flavor, a key of the catalog's measure flavors
@@ -493,7 +544,7 @@ pub const Type = extern struct {
         /// - an auto_ref refnum: its lead byte, then the words after its count byte, five per entry and
         /// two more;
         /// - a tag refnum: its counted half-words, then the version word of the LabVIEW version that
-        /// saved the document, as `lw.SaveRecord.version`. rest: what follows when it is not read, and
+        /// saved the document, as `SaveRecord.version`. rest: what follows when it is not read, and
         /// what follows a tag refnum's version
         refnum,
         /// DRAFT: a: the type index of the target
@@ -507,7 +558,7 @@ pub const Type = extern struct {
         poly,
         /// DRAFT: a: the kind. b: the four bytes before it; role not known. extra: the word after the kind,
         /// when the body holds one: the version word of the LabVIEW version that saved the document, as
-        /// `lw.SaveRecord.version`. rest: what follows it
+        /// `SaveRecord.version`. rest: what follows it
         tag,
         /// DRAFT: rest: the whole body, undecoded. File layout of a fixed-point type (code 0x5f), 56 bytes: a
         /// flag byte, whose bit 0x08 is not established; a byte whose bit 0x40 is set for a signed
@@ -535,7 +586,7 @@ pub const Type = extern struct {
 
     /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
     /// `lw.Table.type`. A type index in a row of `lw.Table.type` counts in the pool that holds the row; one
-    /// in a row of `lw.Table.type_map`, in the pool that the row's `lw.TypeMap.pool` names; one in a row of
+    /// in a row of `lw.Table.type_map`, in the pool that the row's `TypeMap.pool` names; one in a row of
     /// `lw.Table.heap_type_list` or `lw.Table.type_ref`, in the document's VCTP pool.
     pub const Index = enum(u32) {
         _,
@@ -1049,7 +1100,7 @@ pub const Version = extern struct {
 pub const SaveRecord = extern struct {
     section: Ref(Section),
     /// DRAFT: the version that saved the record, with a patch digit of 0. It is not the full version that
-    /// saved the file, which the row `lw.Summary.version_row` names holds
+    /// saved the file, which the row `lw.Derived.Summary.version_row` names holds
     version: VersionWord,
     status_flags: StatusFlags,
     option_flags: OptionFlags,
@@ -1384,7 +1435,7 @@ pub const History = extern struct {
 pub const FontTable = extern struct {
     section: Ref(Section),
     version: u16,
-    /// DRAFT: the platform that saved it; `lw.Summary.TextEncodingBasis.platform` reads it
+    /// DRAFT: the platform that saved it; `lw.Derived.Summary.TextEncodingBasis.platform` reads it
     platform: u16,
     /// DRAFT: how many of the leading fonts are predefined
     predefined_slots: u16,
@@ -1430,7 +1481,7 @@ pub const Font = extern struct {
 };
 
 /// DRAFT: A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog
-/// type (FPTD). The type the CONP section names is `lw.Summary.connector`. CPC2 names a second connector type,
+/// type (FPTD). The type the CONP section names is `lw.Derived.Summary.connector`. CPC2 names a second connector type,
 /// whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP
 /// names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section
 /// beside it.
@@ -1795,7 +1846,7 @@ pub const TagEntry = extern struct {
 pub const Variant = extern struct {
     section: Ref(Section),
     version: VersionWord,
-    /// DRAFT: its types and top-level list: a pool of grammar `lw.TypePool.Grammar.variant`
+    /// DRAFT: its types and top-level list: a pool of grammar `TypePool.Grammar.variant`
     pool: Ref(TypePool),
     /// DRAFT: an attribute's name; empty for a variant that is not an attribute
     name: TextSpan,
@@ -2141,7 +2192,7 @@ pub const DirectoryEntry = extern struct {
     /// DRAFT: the id of the UCRF section that holds the member; the member is the row of
     /// `lw.Table.section` whose key is the tag UCRF (0x55435246) and this id
     id: u32,
-    /// DRAFT: the member's kind, as `lw.File.kind` gives it for a member that is a file
+    /// DRAFT: the member's kind, as `File.kind` gives it for a member that is a file
     kind: Fourcc,
     /// DRAFT: the member's `SaveRecord.version`, where the member has one
     version: VersionWord,

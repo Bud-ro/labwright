@@ -28,7 +28,7 @@ test "a link's path is read into components, and the connector pane is the funct
     try testing.expectEqual(0, d.stored.opaques.len);
     const paths = d.derived.link_paths;
     try testing.expectEqual(1, paths.len);
-    try testing.expectEqual(lw.LinkPath.Base.relative, paths[0].path_base);
+    try testing.expectEqual(lw.Derived.LinkPath.Base.relative, paths[0].path_base);
     try testing.expectEqual(2, paths[0].components.count);
     try testing.expect(paths[0].in_vi_lib.set);
     const texts = d.derived.derived_texts;
@@ -40,5 +40,5 @@ test "a link's path is read into components, and the connector pane is the funct
     try testing.expectEqual(2, members.len);
     try testing.expect(members[0].type.is(0));
     try testing.expect(members[1].type.is(1));
-    try testing.expectEqual(lw.TypeMember.Flags{}, members[0].flags);
+    try testing.expectEqual(lw.Derived.TypeMember.Flags{}, members[0].flags);
 }

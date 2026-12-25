@@ -78,11 +78,11 @@ fn kindOfData(key: lw.catalog.TypeCode.Key) bool {
     };
 }
 
-fn informative(o: lw.Object) bool {
+fn informative(o: lw.Derived.Object) bool {
     return o.carries_basis == .evidence or (o.carries_basis == .type and kindOfData(o.carries));
 }
 
-fn carries(doc: *const Doc, o: *lw.Object, evidence: u8) void {
+fn carries(doc: *const Doc, o: *lw.Derived.Object, evidence: u8) void {
     const type_code = if (o.type.value()) |t| t.at(doc.stored.types).code else null;
     if (type_code) |code| {
         if (kindOfData(code)) {
@@ -102,11 +102,11 @@ fn carries(doc: *const Doc, o: *lw.Object, evidence: u8) void {
     }
 }
 
-fn classCode(o: lw.Object) u16 {
+fn classCode(o: lw.Derived.Object) u16 {
     return @backingInt(o.class_code);
 }
 
-fn isClass(o: lw.Object, comptime key: @EnumLiteral()) bool {
+fn isClass(o: lw.Derived.Object, comptime key: @EnumLiteral()) bool {
     return switch (o.heap) {
         .diagram => cat.diagramClass(classCode(o)) == key,
         .panel => cat.panelClass(classCode(o)) == key,
@@ -135,8 +135,8 @@ pub fn packedSpan(all: []const PackedText, value: u32) lw.Span(.text) {
 }
 
 const Result = struct {
-    objects: []lw.Object,
-    references: []lw.Reference,
+    objects: []lw.Derived.Object,
+    references: []lw.Derived.Reference,
     packed_bytes: []u8,
     packed_texts: []PackedText,
 };
@@ -174,10 +174,10 @@ fn packedTexts(doc: *const Doc, values: *std.ArrayList(u32)) error{ OutOfMemory,
 
 const Builder = struct {
     doc: *const Doc,
-    objects: std.ArrayList(lw.Object) = .empty,
+    objects: std.ArrayList(lw.Derived.Object) = .empty,
     work: std.ArrayList(Work) = .empty,
-    refs: std.ArrayList(lw.Reference) = .empty,
-    kind: lw.Heap.Kind = .diagram,
+    refs: std.ArrayList(lw.Derived.Reference) = .empty,
+    kind: lw.Stored.Heap.Kind = .diagram,
     pre86_shared_structure_space: bool = false,
     packed_texts: []const PackedText = &.{},
     packed_values: std.ArrayList(u32) = .empty,
@@ -196,7 +196,7 @@ const Builder = struct {
     }
 };
 
-fn chromeId(kind: lw.Heap.Kind) cat.AttributeId {
+fn chromeId(kind: lw.Stored.Heap.Kind) cat.AttributeId {
     return if (kind == .diagram) .structColor else .borderColor;
 }
 
@@ -219,7 +219,7 @@ fn captionText(bytes: []const u8) bool {
     return true;
 }
 
-fn numberBytes(rec: lw.Record, buf: *[4]u8) []const u8 {
+fn numberBytes(rec: lw.Stored.Record, buf: *[4]u8) []const u8 {
     std.mem.writeInt(u32, buf, rec.value, .big);
     return buf[4 - rec.extent ..];
 }
@@ -265,7 +265,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                         w.origin_left +%= o.pane_origin[1] +% if (nested) o.stored_left else if (cosmetic) o.local[left] else 0;
                     }
                 }
-                try b.objects.append(gpa, declarations.row(lw.Object, .{
+                try b.objects.append(gpa, declarations.row(lw.Derived.Object, .{
                     .oid = rec.value,
                     .record = .of(i),
                     .parent = if (item.owner) |owner| .of(owner) else .none,
@@ -424,7 +424,7 @@ fn correct(b: *Builder, first: u32, end: u32) error{OutOfMemory}!void {
     }
 }
 
-fn classRole(kind: lw.Heap.Kind, class_code: u16) Role {
+fn classRole(kind: lw.Stored.Heap.Kind, class_code: u16) Role {
     for (cat.classes) |c| {
         if (@backingInt(c.code) == class_code and c.heap == kind) return c.role;
     }
@@ -487,7 +487,7 @@ pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
     var spans: [2]struct { first: u32, end: u32 } = undefined;
     var walk: HeapWalk = .{ .gpa = gpa, .records = doc.stored.records };
     defer walk.deinit();
-    for ([_]lw.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]lw.Stored.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         const tag = codes.heapTag(kind);
         b.kind = kind;
         const kind_first: u32 = @intCast(b.objects.items.len);
@@ -526,7 +526,7 @@ pub fn compute(doc: *const Doc) error{ OutOfMemory, TooLarge }!Result {
         }
         obj.colors = x.colors;
     }
-    for ([_]lw.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
+    for ([_]lw.Stored.Heap.Kind{ .diagram, .panel }, 0..) |kind, k| {
         b.kind = kind;
         bubbleLabels(&b, spans[k].first, spans[k].end);
     }
@@ -575,9 +575,9 @@ const Join = struct {
     base: i64 = 0,
     top_types_first: u32 = 0,
     top_types_count: u32 = 0,
-    pool: lw.TypePool = undefined,
+    pool: lw.Stored.TypePool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(lw.Type)) {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(lw.Stored.Type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.stored.words[j.top_types_first + @as(u32, @intCast(ti))].value;
@@ -587,8 +587,8 @@ const Join = struct {
 
 fn typeJoin(doc: *const Doc) Join {
     const j: Join = .{};
-    var dthp: ?lw.HeapTypeList = null;
-    var pool: ?lw.TypePool = null;
+    var dthp: ?lw.Stored.HeapTypeList = null;
+    var pool: ?lw.Stored.TypePool = null;
     for (doc.stored.sections) |s| {
         if (s.tag == codes.tagOf(.DTHP) and dthp == null) {
             if (s.body_table != .heap_type_list) return j;

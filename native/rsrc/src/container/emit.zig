@@ -12,7 +12,7 @@ const std = @import("std");
 const types = @import("../section/types.zig");
 const zlib = @import("zlib.zig");
 const Doc = lw.Doc;
-const Rule = lw.Deviation.Rule;
+const Rule = lw.Stored.Deviation.Rule;
 
 const Error = lw.Doc.EmitError;
 
@@ -159,7 +159,7 @@ pub fn plan(doc: *const Doc, form: lw.Doc.EmitForm) Error!Plan {
     return .{ .doc = doc, .form = form, .devs = devs, .payloads = payloads, .data_order = data_order, .name_offsets = name_offsets, .blocks = blocks, .info_offset = info_offset, .info_size = info_size, .total = total };
 }
 
-fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
+fn payloadOf(doc: *const Doc, form: lw.Doc.EmitForm, s: lw.Stored.Section, devs: *const Deviations, deflater: *zlib.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const gpa = doc.gpa;
     const compress = form == .stored and s.compressed.set;
     if (adopt.isAdopted(s.body_table)) {

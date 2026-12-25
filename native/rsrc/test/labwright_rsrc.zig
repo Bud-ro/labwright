@@ -17,9 +17,9 @@ test "the public module reads tables of every layer, texts in UTF-8 and the head
     try testing.expectEqualStrings("Caf\xc3\xa9", d.text(summary.title));
     try testing.expectEqualStrings("Caf\xe9", d.bytes(summary.title));
     try testing.expectEqual(0, d.derived.nodes.len);
-    try testing.expectEqual(1, @backingInt(lw.Node.Kind.primitive));
-    try testing.expectEqual(lw.Fault.Reason.older_form_not_derived, lw.Fault.Reason.older_form_not_derived);
-    try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
+    try testing.expectEqual(1, @backingInt(lw.Derived.Node.Kind.primitive));
+    try testing.expectEqual(lw.Derived.Fault.Reason.older_form_not_derived, lw.Derived.Fault.Reason.older_form_not_derived);
+    try testing.expectEqual(0x80000000, @as(u32, @bitCast(lw.Stored.SaveRecord.StatusFlags{ .broken_polymorphic_vi = true })));
     const objects = d.derived.objects;
     for (objects) |o| try testing.expect(for (lw.catalog.classes) |k| {
         if (k.code == o.class_code and k.heap == o.heap) break true;

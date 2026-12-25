@@ -28,6 +28,6 @@ test "a data space whose flattened variant stops inside its type run is faulted 
     try testing.expectEqual(Table.data_space, d.stored.sections[3].body_table);
     const faults = d.derived.faults;
     try testing.expectEqual(1, faults.len);
-    try testing.expectEqual(lw.Fault.Reason.data_space_stopped, faults[0].reason);
+    try testing.expectEqual(lw.Derived.Fault.Reason.data_space_stopped, faults[0].reason);
     try testing.expectEqual(value.len + variant_head.len + short_numeric.len, faults[0].at);
 }

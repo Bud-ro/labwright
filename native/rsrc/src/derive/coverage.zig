@@ -7,7 +7,7 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const Doc = lw.Doc;
 const Table = lw.Table;
-const UndecodedWhy = lw.UndecodedRange.Why;
+const UndecodedWhy = lw.Derived.UndecodedRange.Why;
 
 const Reach = std.EnumSet(Table);
 
@@ -73,7 +73,7 @@ const read: [2][payload_id_limit]bool = blk: {
 };
 
 /// DRAFT: Why the value of record `r` is undecoded, or null when it is read or the record holds no bytes.
-pub fn unreadWhy(r: lw.Record, read_defaults: []const u32) ?UndecodedWhy {
+pub fn unreadWhy(r: lw.Stored.Record, read_defaults: []const u32) ?UndecodedWhy {
     if (r.shape != .bytes) return null;
     const form = r.flags;
     if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) return .attribute_not_read;
@@ -98,11 +98,11 @@ fn unreadPayloads(doc: *const Doc, heap: u32, read_defaults: []const u32) u64 {
     return sum;
 }
 
-pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32) error{OutOfMemory}![]lw.Coverage {
+pub fn build(doc: *const Doc, lengths: []const u32, read_defaults: []const u32) error{OutOfMemory}![]lw.Derived.Coverage {
     const gpa = doc.gpa;
     const sections = doc.stored.sections;
     const reach = reachesUndecoded();
-    const out = try gpa.alloc(lw.Coverage, sections.len);
+    const out = try gpa.alloc(lw.Derived.Coverage, sections.len);
     errdefer gpa.free(out);
     const pooled = try gpa.alloc(u64, sections.len);
     defer gpa.free(pooled);
@@ -129,7 +129,7 @@ fn innerUndecoded(doc: *const Doc, section: u32) u64 {
     return sum;
 }
 
-fn storedPlaces(doc: *const Doc, out: []lw.Coverage) error{OutOfMemory}!void {
+fn storedPlaces(doc: *const Doc, out: []lw.Derived.Coverage) error{OutOfMemory}!void {
     const gpa = doc.gpa;
     const sections = doc.stored.sections;
     const gaps = try gpa.alloc(?u32, sections.len);

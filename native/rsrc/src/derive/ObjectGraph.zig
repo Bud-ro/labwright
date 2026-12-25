@@ -4,9 +4,9 @@
 const ObjectGraph = @This();
 
 doc: *const Doc,
-objects: []const lw.Object,
-references: []const lw.Reference,
-records: []const lw.Record,
+objects: []const lw.Derived.Object,
+references: []const lw.Derived.Reference,
+records: []const lw.Stored.Record,
 pool: []const u8,
 packed_texts: []const objects_file.PackedText,
 facts: []Facts,
@@ -280,7 +280,7 @@ pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) TextSpan {
 }
 
 const Children = struct {
-    objects: []const lw.Object,
+    objects: []const lw.Derived.Object,
     at: u32,
     end: u32,
 
@@ -327,7 +327,7 @@ const RefIter = struct {
     }
 };
 
-fn numberValue(rec: lw.Record) u32 {
+fn numberValue(rec: lw.Stored.Record) u32 {
     return if (rec.flags.one) 1 else rec.value;
 }
 
@@ -344,7 +344,7 @@ fn rectOf(bytes: []const u8) Rect {
     return .{ .left = l, .top = t, .right = r, .bottom = b };
 }
 
-fn scanHeap(c: *ObjectGraph, kind: lw.Heap.Kind, walk: *HeapWalk, first_record: u32, count: u32) error{OutOfMemory}!void {
+fn scanHeap(c: *ObjectGraph, kind: lw.Stored.Heap.Kind, walk: *HeapWalk, first_record: u32, count: u32) error{OutOfMemory}!void {
     var capture: ?usize = null;
     var index: ?usize = null;
     walk.heap(first_record, count);
@@ -473,7 +473,7 @@ fn scanHeap(c: *ObjectGraph, kind: lw.Heap.Kind, walk: *HeapWalk, first_record: 
     }
 }
 
-fn formatWord(rec: lw.Record) bool {
+fn formatWord(rec: lw.Stored.Record) bool {
     if (rec.extent == 0 or rec.extent > @sizeOf(u32)) return false;
     var buf: [@sizeOf(u32)]u8 = undefined;
     std.mem.writeInt(u32, &buf, rec.value, .big);
@@ -538,7 +538,7 @@ pub fn destroy(c: *ObjectGraph) void {
     gpa.destroy(c);
 }
 
-fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Reference, packed_texts: []const objects_file.PackedText) error{OutOfMemory}!ObjectGraph {
+fn init(doc: *const Doc, objects: []const lw.Derived.Object, references: []const lw.Derived.Reference, packed_texts: []const objects_file.PackedText) error{OutOfMemory}!ObjectGraph {
     const gpa = doc.gpa;
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);
@@ -594,7 +594,7 @@ fn init(doc: *const Doc, objects: []const lw.Object, references: []const lw.Refe
     defer walk.deinit();
     const sections = doc.stored.sections;
     const heaps = doc.stored.heaps;
-    for ([_]lw.Heap.Kind{ .diagram, .panel }) |kind| {
+    for ([_]lw.Stored.Heap.Kind{ .diagram, .panel }) |kind| {
         const tag = codes.heapTag(kind);
         for (sections) |s| {
             if (s.tag != tag or s.body_table != .heap) continue;

@@ -16,8 +16,8 @@ const Edit = @This();
 const Table = lw.Table;
 const BytesSpan = lw.Span(.bytes);
 const Reserved = lw.Reserved;
-const Rule = lw.Deviation.Rule;
-const RecordFlags = lw.Record.Flags;
+const Rule = lw.Stored.Deviation.Rule;
+const RecordFlags = lw.Stored.Record.Flags;
 
 gpa: std.mem.Allocator,
 base: *const Doc,
@@ -37,10 +37,10 @@ pub const CommitError = error{ OutOfMemory, Refused, TooLarge, Damaged };
 pub const Refusal = extern struct {
     table: Table,
     /// DRAFT: the field that breaks it: its index among the fields of the table's row, counted as
-    /// `lw.Extent.field_index` counts
+    /// `lw.Derived.Extent.field_index` counts
     field_index: u16,
     row: u32,
-    rule: lw.Deviation.Rule,
+    rule: lw.Stored.Deviation.Rule,
     reserved: Reserved(u16),
 };
 
@@ -135,7 +135,7 @@ fn make(e: *Edit) error{OutOfMemory}!*Doc {
             @field(doc.stored, name) = try gpa.dupe(std.meta.Elem(@FieldType(lw.Stored, name)), @field(base.stored, name));
         }
     }
-    if (!e.replaced.contains(.sections)) doc.derived.faults = try gpa.dupe(lw.Fault, base.derived.faults);
+    if (!e.replaced.contains(.sections)) doc.derived.faults = try gpa.dupe(lw.Derived.Fault, base.derived.faults);
     if (e.pool) |list| {
         doc.pool_bytes = list;
         e.pool = null;
@@ -154,7 +154,7 @@ fn copyDoc(gpa: std.mem.Allocator, src: *const Doc) error{OutOfMemory}!*Doc {
     inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| {
         @field(doc.stored, name) = try gpa.dupe(std.meta.Elem(@FieldType(lw.Stored, name)), @field(src.stored, name));
     }
-    doc.derived.faults = try gpa.dupe(lw.Fault, src.derived.faults);
+    doc.derived.faults = try gpa.dupe(lw.Derived.Fault, src.derived.faults);
     doc.pool_bytes = .fromOwnedSlice(try gpa.dupe(u8, src.storedPool()));
     doc.stored_pool_len = @intCast(doc.pool_bytes.items.len);
     doc.stored_len = try gpa.dupe(u32, src.stored_len);
@@ -428,7 +428,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: lw.Run(lw.Record), tail_span: lw.Span(.undecoded), encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+fn recordRun(doc: *const Doc, run: lw.Run(lw.Stored.Record), tail_span: lw.Span(.undecoded), encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
     const records = doc.stored.records;
     const items = doc.stored.items;
@@ -485,7 +485,7 @@ fn pairMisread(pair: ?u32, next_id_byte: u8, encoding: heap.Encoding) ?u32 {
     return if (heap.isListTag(next_id_byte, encoding)) row else null;
 }
 
-fn longListReadsOtherwise(rec: lw.Record, items: []const lw.Item) bool {
+fn longListReadsOtherwise(rec: lw.Stored.Record, items: []const lw.Stored.Item) bool {
     const flags = rec.flags;
     if (flags.short_list) return false;
     if (rec.extent == 0) return true;
@@ -495,7 +495,7 @@ fn longListReadsOtherwise(rec: lw.Record, items: []const lw.Item) bool {
     return false;
 }
 
-fn itemFits(item: lw.Item, short: bool, encoding: heap.Encoding) bool {
+fn itemFits(item: lw.Stored.Item, short: bool, encoding: heap.Encoding) bool {
     return switch (item.kind) {
         .number => item.value <= std.math.maxInt(u16),
         .number_fa => !short and item.value <= std.math.maxInt(u16),
@@ -504,7 +504,7 @@ fn itemFits(item: lw.Item, short: bool, encoding: heap.Encoding) bool {
     };
 }
 
-fn recordForm(rec: lw.Record, items: []const lw.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(lw.Record) {
+fn recordForm(rec: lw.Stored.Record, items: []const lw.Stored.Item, pool_len: usize, encoding: heap.Encoding) ?std.meta.FieldEnum(lw.Stored.Record) {
     if (rec.id > heap.max_id) return .id;
     const flags = rec.flags;
     const page = heap.pageOf(rec.id);

@@ -149,8 +149,8 @@ pub fn formOf(T: type) Form {
     if (T == Table or T == Open(Table)) return .table;
     if (T == Fourcc) return .fourcc;
     if (T == VersionWord) return .version_word;
-    if (T == lw.Type.Index) return .type_index;
-    if (T == lw.Type.TopPosition) return .top_position;
+    if (T == lw.Stored.Type.Index) return .type_index;
+    if (T == lw.Stored.Type.TopPosition) return .top_position;
     if (T == AnyRef) return .any_row;
     if (T == Rect or T == Point or T == Colors) return .{ .array = .{ .element = @typeInfo(T).@"struct".field_types[0], .names = @typeInfo(T).@"struct".field_names } };
     return switch (@typeInfo(T)) {

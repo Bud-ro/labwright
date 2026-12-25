@@ -15,7 +15,7 @@ fn verdictOf(ctx: *Ctx) enc.Verdict {
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(ctx.worker.gpa);
     highTextSpans(ctx, &spans);
-    _ = ctx.rows(lw.Section);
+    _ = ctx.rows(lw.Stored.Section);
     return enc.ofDocument(ctx.doc.?, @ptrCast(spans.items));
 }
 
@@ -61,7 +61,7 @@ fn utf8TextOnePerSpan(ctx: *Ctx) void {
     defer spans.deinit(ctx.worker.gpa);
     highTextSpans(ctx, &spans);
     std.mem.sortUnstable(Span, spans.items, {}, lessThan);
-    const table = ctx.rows(lw.Utf8Text);
+    const table = ctx.rows(lw.Derived.Utf8Text);
     var r: usize = 0;
     var i: usize = 0;
     while (i < spans.items.len or r < table.len) {
@@ -87,18 +87,18 @@ fn utf8TextOnePerSpan(ctx: *Ctx) void {
 }
 
 fn utf8TextValid(ctx: *Ctx) void {
-    for (ctx.rows(lw.Utf8Text), 0..) |t, r| {
+    for (ctx.rows(lw.Derived.Utf8Text), 0..) |t, r| {
         if (!std.unicode.utf8ValidateSlice(ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not valid UTF-8", .{});
     }
 }
 
 fn utf8TextByCodePage(ctx: *Ctx) void {
-    const summary = ctx.rows(lw.Summary);
+    const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
     const e = summary[0].text_encoding;
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(ctx.worker.gpa);
-    for (ctx.rows(lw.Utf8Text), 0..) |t, r| {
+    for (ctx.rows(lw.Derived.Utf8Text), 0..) |t, r| {
         out.clearRetainingCapacity();
         const fallback = utf8.convert(ctx.worker.gpa, e, ctx.bytes(t.source), &out) catch law.oom();
         if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
@@ -106,9 +106,9 @@ fn utf8TextByCodePage(ctx: *Ctx) void {
 }
 
 fn asciiBasis(ctx: *Ctx) void {
-    const summary = ctx.rows(lw.Summary);
+    const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
-    const rows_count = ctx.rows(lw.Utf8Text).len;
+    const rows_count = ctx.rows(lw.Derived.Utf8Text).len;
     switch (summary[0].text_encoding_basis) {
         .ascii => if (rows_count != 0) ctx.fail(.summary, 0, "basis ascii, yet {d} texts hold a byte of 0x80 or more", .{rows_count}),
         .detected => if (rows_count == 0) ctx.fail(.summary, 0, "basis detected, yet no text holds a byte of 0x80 or more", .{}),

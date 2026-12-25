@@ -113,7 +113,7 @@ const Pass = struct {
         }
         totals.document(&w.totals, doc);
         if (depth >= max_depth) return;
-        const sections = law.rowsOf(w, doc, lw.Section);
+        const sections = law.rowsOf(w, doc, lw.Stored.Section);
         for (sections, 0..) |section, i| {
             if (section.body_table != .file) continue;
             const inner = doc.inner(.of(i)) orelse continue;

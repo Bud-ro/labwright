@@ -102,9 +102,9 @@ pub const Ctx = struct {
         return rowsOf(ctx.worker, ctx.doc, R);
     }
 
-    pub fn heapRecords(ctx: *Ctx) []const lw.Record {
-        const all = ctx.rows(lw.Record);
-        const heaps = ctx.rows(lw.Heap);
+    pub fn heapRecords(ctx: *Ctx) []const lw.Stored.Record {
+        const all = ctx.rows(lw.Stored.Record);
+        const heaps = ctx.rows(lw.Stored.Heap);
         if (heaps.len == 0) return all[0..0];
         const last = heaps[heaps.len - 1];
         return all[0..@min(all.len, last.records.end())];
@@ -183,7 +183,7 @@ pub fn fourcc(comptime s: *const [4]u8) lw.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
-pub fn tag(comptime s: *const [4]u8) @FieldType(lw.Section, "tag") {
+pub fn tag(comptime s: *const [4]u8) @FieldType(lw.Stored.Section, "tag") {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
@@ -204,7 +204,7 @@ pub fn fourccText(v: anytype) [4]u8 {
     return out;
 }
 
-pub fn viewOf(views: []const lw.TypeView, t: anytype) lw.TypeView {
+pub fn viewOf(views: []const lw.Derived.TypeView, t: anytype) lw.Derived.TypeView {
     return views[num(t)];
 }
 
@@ -236,7 +236,7 @@ pub fn children(R: type, items: []const R, i: u32) Children(R) {
 }
 
 pub const OwnRecords = struct {
-    records: []const lw.Record,
+    records: []const lw.Stored.Record,
     at: u32,
     end: u32,
 
@@ -248,13 +248,13 @@ pub const OwnRecords = struct {
     }
 };
 
-pub fn ownRecords(records: []const lw.Record, object: lw.Object) OwnRecords {
+pub fn ownRecords(records: []const lw.Stored.Record, object: lw.Derived.Object) OwnRecords {
     const r = object.record.index();
     if (r >= records.len) return .{ .records = records, .at = 0, .end = 0 };
     return .{ .records = records, .at = r + 1, .end = records[r].end };
 }
 
-pub fn isAttribute(r: lw.Record, id: u32) bool {
+pub fn isAttribute(r: lw.Stored.Record, id: u32) bool {
     return r.id == id and (r.shape == .number or (r.shape == .bytes and !r.flags.opcode));
 }
 
@@ -350,25 +350,25 @@ fn opcodeNamed(name: []const u8) u32 {
     return none;
 }
 
-pub fn isOpcode(r: lw.Record, id: u32) bool {
+pub fn isOpcode(r: lw.Stored.Record, id: u32) bool {
     return r.shape == .bytes and r.flags.opcode and r.id & byte_mask == id;
 }
 
 const no_class: lw.catalog.Class.Code = @fromBackingInt(std.math.maxInt(u16));
 
-fn classKeyed(heap: lw.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
+fn classKeyed(heap: lw.Stored.Heap.Kind, key: []const u8) lw.catalog.Class.Code {
     for (lw.catalog.classes) |k| {
         if (k.heap == heap and std.mem.eql(u8, k.key, key)) return k.code;
     }
     return no_class;
 }
 
-pub fn classOf(o: lw.Object) ?lw.catalog.Class {
+pub fn classOf(o: lw.Derived.Object) ?lw.catalog.Class {
     const r = class_row[@backingInt(o.heap)][@backingInt(o.class_code)];
     return if (r == no_row) null else lw.catalog.classes[r];
 }
 
-pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
+pub fn idSpace(r: lw.Stored.Record) lw.catalog.Attribute.IdSpace {
     return switch (r.shape) {
         .number => .attribute,
         .bytes => if (r.flags.opcode) .opcode else .attribute,
@@ -378,7 +378,7 @@ pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
     };
 }
 
-pub fn open(doc: *Doc, section: lw.Ref(lw.Section)) ?*Doc {
+pub fn open(doc: *Doc, section: lw.Ref(lw.Stored.Section)) ?*Doc {
     return doc.inner(section);
 }
 

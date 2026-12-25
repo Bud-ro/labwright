@@ -11,9 +11,9 @@ const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const BytesSpan = lw.Span(.bytes);
-const Type = lw.Type;
-const Shape = lw.Type.Shape;
-const Grammar = lw.TypePool.Grammar;
+const Type = lw.Stored.Type;
+const Shape = lw.Stored.Type.Shape;
+const Grammar = lw.Stored.TypePool.Grammar;
 
 pub const pre86_inline = Grammar.@"inline";
 
@@ -719,7 +719,7 @@ fn trailerWidth(block: []const u8, n: usize) ?usize {
     return null;
 }
 
-fn encodeRefnumTail(v: *const View, out: *BodyWriter, t: Type, texts: []const lw.Text) error{ OutOfMemory, Invalid }!void {
+fn encodeRefnumTail(v: *const View, out: *BodyWriter, t: Type, texts: []const lw.Stored.Text) error{ OutOfMemory, Invalid }!void {
     const extra = t.extra_words.slice(v.words);
     const extra_first = t.extra_words.first.index();
     const texts_first = t.texts.first.index();
@@ -801,7 +801,7 @@ fn encodeRefnumTail(v: *const View, out: *BodyWriter, t: Type, texts: []const lw
 
 const control_words = 2;
 
-fn encodeTrailer(out: *BodyWriter, t: Type, extra: []const lw.Word) error{ OutOfMemory, Invalid }!void {
+fn encodeTrailer(out: *BodyWriter, t: Type, extra: []const lw.Stored.Word) error{ OutOfMemory, Invalid }!void {
     const extra_first = t.extra_words.first.index();
     if (t.c == 0) {
         if (t.extra_words.count != 0) return error.Invalid;
@@ -842,7 +842,7 @@ fn classBlock(block: []const u8) ?ClassBlock {
     return .{ .len = 1 + count, .bare = false };
 }
 
-fn encodeClassName(v: *const View, out: *BodyWriter, texts: []const lw.Text, first: u32) error{ OutOfMemory, Invalid }!void {
+fn encodeClassName(v: *const View, out: *BodyWriter, texts: []const lw.Stored.Text, first: u32) error{ OutOfMemory, Invalid }!void {
     if (texts.len == 1 and std.mem.eql(u8, v.bytesOf(texts[0].text), root_class)) {
         try out.append(@intCast(root_class.len));
         const s = out.at();
@@ -892,7 +892,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 
 /// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
-pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.Run(lw.Word), grammar: Grammar) error{OutOfMemory}!u32 {
+pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.Run(lw.Stored.Word), grammar: Grammar) error{OutOfMemory}!u32 {
     const gpa = b.gpa;
     const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pools.items.len);
@@ -902,8 +902,8 @@ pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), co
 
 pub const View = struct {
     types: []const Type,
-    words: []const lw.Word,
-    texts: []const lw.Text,
+    words: []const lw.Stored.Word,
+    texts: []const lw.Stored.Text,
     pool: []const u8,
     overrides: *const rules.Overrides,
 
@@ -941,7 +941,7 @@ pub const RowSource = struct {
 /// offset in what it writes.
 pub const Marks = struct {
     gpa: std.mem.Allocator,
-    list: *std.ArrayList(lw.Extent),
+    list: *std.ArrayList(lw.Derived.Extent),
     base: u64 = 0,
 
     pub fn from(m: Marks, at: u64) Marks {
@@ -1121,38 +1121,38 @@ fn encodeDescriptor(v: *const View, out: *BodyWriter, row: u32, grammar: Grammar
     try out.mark(.type, row, start);
 }
 
-fn word8(out: *BodyWriter, w: lw.Word, row: usize) error{OutOfMemory}!void {
+fn word8(out: *BodyWriter, w: lw.Stored.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try out.append(@truncate(w.value));
     try out.mark(.word, @intCast(row), s);
 }
 
-fn word16(out: *BodyWriter, w: lw.Word, row: usize) error{OutOfMemory}!void {
+fn word16(out: *BodyWriter, w: lw.Stored.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put16(out, w.value);
     try out.mark(.word, @intCast(row), s);
 }
 
-pub fn word32(out: *BodyWriter, w: lw.Word, row: usize) error{OutOfMemory}!void {
+pub fn word32(out: *BodyWriter, w: lw.Stored.Word, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put32(out, w.value);
     try out.mark(.word, @intCast(row), s);
 }
 
-fn pascalRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{OutOfMemory}!void {
+fn pascalRow(v: *const View, out: *BodyWriter, x: lw.Stored.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try putPascal(out, v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 
-fn countedRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{OutOfMemory}!void {
+fn countedRow(v: *const View, out: *BodyWriter, x: lw.Stored.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try put32(out, x.text.len);
     try out.appendSlice(v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 
-fn paddedPascalRow(v: *const View, out: *BodyWriter, x: lw.Text, row: usize) error{OutOfMemory}!void {
+fn paddedPascalRow(v: *const View, out: *BodyWriter, x: lw.Stored.Text, row: usize) error{OutOfMemory}!void {
     try pascalRow(v, out, x, row);
     if ((1 + x.text.len) & 1 != 0) try out.append(0);
 }
@@ -1166,12 +1166,12 @@ pub fn encodeWords16(v: *const View, out: *BodyWriter, first: u32, count: u32) e
     for (v.words[first..][0..count], 0..) |w, i| try word16(out, w, first + i);
 }
 
-pub fn encodePool(v: *const View, p: lw.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+pub fn encodePool(v: *const View, p: lw.Stored.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     try encodePoolOnly(v, p, out);
     try encodeWords16(v, out, p.top_types.first.index(), p.top_types.count);
 }
 
-fn encodePoolOnly(v: *const View, p: lw.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
+fn encodePoolOnly(v: *const View, p: lw.Stored.TypePool, out: *BodyWriter) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types.count);
     if (p.grammar != .pool and p.grammar != pre86_inline) return error.Invalid;
     try encodeRun(v, out, p.types.first.index(), p.types.count, p.grammar);

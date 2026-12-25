@@ -48,7 +48,7 @@ test "a route solved backwards from its tail tries every candidate origin of eve
     const last = tree.leaf(tree.runs - 1);
     const origin: route.Point = .{ .x = ends.alt[1].?.x - last.x, .y = ends.alt[1].?.y - last.y };
     ends.anchor[0] = .{ .left = origin.x, .top = origin.y, .right = origin.x + 1, .bottom = origin.y + 1 };
-    try testing.expectEqual(lw.Wire.RouteFidelity.walked, wires.reverseSolved(&r, &ends, &tree));
+    try testing.expectEqual(lw.Derived.Wire.RouteFidelity.walked, wires.reverseSolved(&r, &ends, &tree));
     try testing.expectEqual(origin, tree.points[0]);
     var tried: wires.Tried = .{};
     for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }));

@@ -35,7 +35,7 @@ pub fn compute(doc: *Doc, graph: *const ObjectGraph) error{OutOfMemory}!void {
     for (controls.rows, constants.control_defaults) |*row, v| row.default_value = .of(v);
     var nodes = try nodes_file.build(graph, &attach, &structures, &constants);
     defer nodes.deinit(gpa);
-    var derived_texts: std.ArrayList(lw.DerivedText) = .empty;
+    var derived_texts: std.ArrayList(lw.Derived.Text) = .empty;
     defer derived_texts.deinit(gpa);
     doc.derived.link_names = try paths.names(doc);
     doc.derived.link_paths = try paths.build(doc, &derived_texts);
@@ -57,24 +57,24 @@ pub fn compute(doc: *Doc, graph: *const ObjectGraph) error{OutOfMemory}!void {
     }
     var texts = try texts_file.build(graph);
     defer texts.deinit(gpa);
-    doc.derived.object_texts = try gpa.dupe(lw.ObjectText, texts.texts);
-    doc.derived.labels = try gpa.dupe(lw.Label, texts.labels);
-    doc.derived.text_runs = try gpa.dupe(lw.TextRun, texts.runs);
+    doc.derived.object_texts = try gpa.dupe(lw.Derived.ObjectText, texts.texts);
+    doc.derived.labels = try gpa.dupe(lw.Derived.Label, texts.labels);
+    doc.derived.text_runs = try gpa.dupe(lw.Derived.TextRun, texts.runs);
     try controls_file.labelAll(graph, controls.rows, texts.labels);
-    doc.derived.structures = try gpa.dupe(lw.Structure, structures.structures.items);
-    doc.derived.frames = try gpa.dupe(lw.Frame, structures.frames.items);
-    doc.derived.case_ranges = try gpa.dupe(lw.CaseRange, structures.ranges.items);
-    doc.derived.constants = try gpa.dupe(lw.Constant, constants.rows);
-    doc.derived.derived_words = try gpa.dupe(lw.DerivedWord, constants.dims);
+    doc.derived.structures = try gpa.dupe(lw.Derived.Structure, structures.structures.items);
+    doc.derived.frames = try gpa.dupe(lw.Derived.Frame, structures.frames.items);
+    doc.derived.case_ranges = try gpa.dupe(lw.Derived.CaseRange, structures.ranges.items);
+    doc.derived.constants = try gpa.dupe(lw.Derived.Constant, constants.rows);
+    doc.derived.derived_words = try gpa.dupe(lw.Derived.Word, constants.dims);
     try wireUp(doc, graph, &attach, &structures, &constants, &controls, &nodes);
-    doc.derived.nodes = try gpa.dupe(lw.Node, nodes.nodes.items);
-    doc.derived.terminals = try gpa.dupe(lw.Terminal, nodes.terminals.items);
-    doc.derived.derived_texts = try gpa.dupe(lw.DerivedText, derived_texts.items);
+    doc.derived.nodes = try gpa.dupe(lw.Derived.Node, nodes.nodes.items);
+    doc.derived.terminals = try gpa.dupe(lw.Derived.Terminal, nodes.terminals.items);
+    doc.derived.derived_texts = try gpa.dupe(lw.Derived.Text, derived_texts.items);
     try settleEncoding(doc, &summary_row);
-    doc.derived.summary = try gpa.dupe(lw.Summary, &.{summary_row});
+    doc.derived.summary = try gpa.dupe(lw.Derived.Summary, &.{summary_row});
 }
 
-fn settleEncoding(doc: *const Doc, row: *lw.Summary) error{OutOfMemory}!void {
+fn settleEncoding(doc: *const Doc, row: *lw.Derived.Summary) error{OutOfMemory}!void {
     const gpa = doc.gpa;
     var spans: std.ArrayList(lw.Span(.text)) = .empty;
     defer spans.deinit(gpa);
@@ -99,7 +99,7 @@ fn wireUp(doc: *Doc, graph: *const ObjectGraph, attach: *const attach_file.Index
         var opens: [2]u32 = .{ 0, 0 };
         for (wire.ends.slice(wires.ends.items), wire.ends.first.index()..) |e, i| {
             const object = e.object.index() orelse continue;
-            const d: lw.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
+            const d: lw.Derived.Terminal.Direction = if (e.terminal.index()) |t| nodes.terminals.items[t].direction else nodes_file.directionOf(graph, object, false);
             if (d == .sink) continue;
             const known = @intFromBool(d == .source);
             opens[0] += 1;
@@ -136,8 +136,8 @@ fn wireUp(doc: *Doc, graph: *const ObjectGraph, attach: *const attach_file.Index
         }
     }
     doc.derived.draws = try draw.build(graph, attach, constants, &wires, nodes.terminals.items);
-    doc.derived.wires = try gpa.dupe(lw.Wire, wires.wires.items);
-    doc.derived.wire_ends = try gpa.dupe(lw.WireEnd, wires.ends.items);
-    doc.derived.wire_segments = try gpa.dupe(lw.WireSegment, wires.segments.items);
-    doc.derived.controls = try gpa.dupe(lw.Control, controls.rows);
+    doc.derived.wires = try gpa.dupe(lw.Derived.Wire, wires.wires.items);
+    doc.derived.wire_ends = try gpa.dupe(lw.Derived.WireEnd, wires.ends.items);
+    doc.derived.wire_segments = try gpa.dupe(lw.Derived.WireSegment, wires.segments.items);
+    doc.derived.controls = try gpa.dupe(lw.Derived.Control, controls.rows);
 }

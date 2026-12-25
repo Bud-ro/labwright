@@ -65,7 +65,7 @@ pub const Standing = enum(u16) {
 pub const Tag = struct {
     /// DRAFT: the section tag; the key
     tag: Fourcc,
-    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Section.body_table`
+    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Stored.Section.body_table`
     /// says which table does
     body_table: Table,
     name: []const u8,
@@ -79,7 +79,7 @@ pub const Tag = struct {
 pub const Class = struct {
     /// DRAFT: the class code; with `heap`, the key
     code: Code,
-    heap: lw.Heap.Kind,
+    heap: lw.Stored.Heap.Kind,
     /// DRAFT: the part its objects play in the tree
     role: Role,
     standing: Standing,
@@ -130,19 +130,19 @@ pub const Attribute = struct {
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
-        /// DRAFT: `lw.Record.Shape.number`, and `lw.Record.Shape.bytes` without `lw.Record.Flags.opcode`
+        /// DRAFT: `lw.Stored.Record.Shape.number`, and `lw.Stored.Record.Shape.bytes` without `lw.Stored.Record.Flags.opcode`
         attribute,
-        /// DRAFT: `lw.Record.Shape.bytes` with `lw.Record.Flags.opcode`
+        /// DRAFT: `lw.Stored.Record.Shape.bytes` with `lw.Stored.Record.Flags.opcode`
         opcode,
-        /// DRAFT: `lw.Record.Shape.reference`
+        /// DRAFT: `lw.Stored.Record.Shape.reference`
         reference,
-        /// DRAFT: `lw.Record.Shape.list`
+        /// DRAFT: `lw.Stored.Record.Shape.list`
         list,
-        /// DRAFT: `lw.Record.Shape.token`
+        /// DRAFT: `lw.Stored.Record.Shape.token`
         token,
     };
 
-    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.Record.Shape.bytes` record
+    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.Stored.Record.Shape.bytes` record
     /// whose attribute is of kind `ValueKind.unknown` or `ValueKind.number`.
     pub const ValueKind = enum(u16) {
         unknown,
@@ -281,7 +281,7 @@ pub const Primitive = struct {
 pub const PrimitiveTerminal = struct {
     /// DRAFT: a key of `primitives`; or, when by_class is true, the class code of a diagram node
     id: u32,
-    /// DRAFT: the `lw.Terminal.index` of the terminal, counted from 0
+    /// DRAFT: the `lw.Derived.Terminal.index` of the terminal, counted from 0
     terminal_index: u16,
     /// DRAFT: true when id is a class code
     by_class: bool,

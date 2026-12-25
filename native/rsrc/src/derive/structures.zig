@@ -33,7 +33,7 @@ const bound_code = struct {
 
 const text_record_head = 3;
 
-fn kindOf(code: cat.DiagramClass) ?lw.Structure.Kind {
+fn kindOf(code: cat.DiagramClass) ?lw.Derived.Structure.Kind {
     return switch (code) {
         .for_loop => .@"for",
         .while_loop => .@"while",
@@ -49,7 +49,7 @@ fn kindOf(code: cat.DiagramClass) ?lw.Structure.Kind {
     };
 }
 
-fn boundOf(code: u32) ?lw.CaseRange.Bound {
+fn boundOf(code: u32) ?lw.Derived.CaseRange.Bound {
     return switch (code) {
         bound_code.single => .single,
         bound_code.inclusive => .inclusive,
@@ -61,9 +61,9 @@ fn boundOf(code: u32) ?lw.CaseRange.Bound {
 const Selector = struct { low: i32, high: i32, low_bound: u32, high_bound: u32, frame: u32 };
 
 pub const Built = struct {
-    structures: std.ArrayList(lw.Structure) = .empty,
-    frames: std.ArrayList(lw.Frame) = .empty,
-    ranges: std.ArrayList(lw.CaseRange) = .empty,
+    structures: std.ArrayList(lw.Derived.Structure) = .empty,
+    frames: std.ArrayList(lw.Derived.Frame) = .empty,
+    ranges: std.ArrayList(lw.Derived.CaseRange) = .empty,
     structure_of: []u32 = &.{},
     frame_of: []u32 = &.{},
     unknown_bounds: u32 = 0,
@@ -239,7 +239,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
                 const lb = boundOf(s.low_bound);
                 const hb = boundOf(s.high_bound);
                 if (lb == null or hb == null) o.unknown_bounds += 1;
-                var row: lw.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = lb orelse .single, .high_bound = hb orelse .single, .text_form = .number, .text = .empty, .high_text = .empty, .order = @intCast(order) };
+                var row: lw.Derived.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = lb orelse .single, .high_bound = hb orelse .single, .text_form = .number, .text = .empty, .high_text = .empty, .order = @intCast(order) };
                 if (strings.items.len != 0) {
                     row.text_form = .text;
                     if (s.low >= 0 and s.low < strings.items.len) {
@@ -285,7 +285,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         while (it.next()) |k| {
             if (c.objects[k].role != .frame or o.frame_of[k] != none) continue;
             o.frame_of[k] = @intCast(o.frames.items.len);
-            try o.frames.append(gpa, declarations.row(lw.Frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
+            try o.frames.append(gpa, declarations.row(lw.Derived.Frame, .{ .object = .of(k), .structure = .none, .ranges = .{ .first = .of(o.ranges.items.len), .count = 0 } }));
             break;
         }
     }

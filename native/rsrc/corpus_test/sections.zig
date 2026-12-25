@@ -38,21 +38,21 @@ const not_a_path = "<Not A Path>";
 const fprt_first = 0x0800;
 const while_loop = 0x21;
 
-fn numbers(ctx: *Ctx, s: lw.Section) ?struct { block: lw.NumberBlock, words: []const lw.Word } {
+fn numbers(ctx: *Ctx, s: lw.Stored.Section) ?struct { block: lw.Stored.NumberBlock, words: []const lw.Stored.Word } {
     if (s.body_table != .number_block) return null;
-    const b = ctx.rows(lw.NumberBlock)[law.num(s.body)];
-    return .{ .block = b, .words = b.words.slice(ctx.rows(lw.Word)) };
+    const b = ctx.rows(lw.Stored.NumberBlock)[law.num(s.body)];
+    return .{ .block = b, .words = b.words.slice(ctx.rows(lw.Stored.Word)) };
 }
 
 fn savedMajor(ctx: *Ctx) ?u8 {
-    const s = ctx.rows(lw.Summary);
+    const s = ctx.rows(lw.Derived.Summary);
     if (s.len == 0) return null;
-    const v = s[0].version_row.get(ctx.rows(lw.Version)) orelse return null;
+    const v = s[0].version_row.get(ctx.rows(lw.Stored.Version)) orelse return null;
     return v.version.major();
 }
 
-fn viKind(ctx: *Ctx) ?lw.SaveRecord.Kind {
-    for (ctx.rows(lw.SaveRecord)) |r| return r.kind;
+fn viKind(ctx: *Ctx) ?lw.Stored.SaveRecord.Kind {
+    for (ctx.rows(lw.Stored.SaveRecord)) |r| return r.kind;
     return null;
 }
 
@@ -60,21 +60,21 @@ const Oids = std.AutoHashMapUnmanaged(u32, u32);
 
 fn oidMap(ctx: *Ctx) Oids {
     var map: Oids = .empty;
-    const objects = ctx.rows(lw.Object);
+    const objects = ctx.rows(lw.Derived.Object);
     map.ensureTotalCapacity(ctx.worker.gpa, @intCast(objects.len)) catch law.oom();
     for (objects, 0..) |o, k| map.putAssumeCapacity(o.oid, @intCast(k));
     return map;
 }
 
 fn linkWordsPerLink(ctx: *Ctx) void {
-    const sections = ctx.rows(lw.Section);
+    const sections = ctx.rows(lw.Stored.Section);
     for (sections, 0..) |s, i| {
         const want_list = if (s.tag == tag_fpex) tag_lifp else if (s.tag == tag_bdex) tag_libd else continue;
         const n = numbers(ctx, s) orelse {
             ctx.fail(.section, i, "not a number block", .{});
             continue;
         };
-        const links: ?u32 = for (ctx.rows(lw.LinkList)) |l| {
+        const links: ?u32 = for (ctx.rows(lw.Stored.LinkList)) |l| {
             if (sections[law.num(l.section)].tag == want_list) break l.links.count;
         } else null;
         if (n.block.form != .counted or n.block.rest.len != 0 or links == null or links.? != n.words.len) ctx.fail(.section, i, "{d} words for {?d} links", .{ n.words.len, links });
@@ -82,7 +82,7 @@ fn linkWordsPerLink(ctx: *Ctx) void {
 }
 
 fn coutWords(ctx: *Ctx) void {
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_cout) continue;
         const n = numbers(ctx, s) orelse continue;
         if (n.words.len != cout_words or n.block.rest.len != cout_rest or n.words[0].value != cout_first) ctx.fail(.section, i, "{d} words and {d} bytes after them", .{ n.words.len, n.block.rest.len });
@@ -92,7 +92,7 @@ fn coutWords(ctx: *Ctx) void {
 fn dldrWords(ctx: *Ctx) void {
     var dfds = false;
     var dldr: ?usize = null;
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag == tag_dfds) dfds = true;
         if (s.tag == tag_dldr) dldr = i;
     }
@@ -100,7 +100,7 @@ fn dldrWords(ctx: *Ctx) void {
     const expected = dfds and (kind == .standard or kind == .facade);
     if (expected != (dldr != null)) ctx.fail(.section, dldr orelse lw.schema.none, "DLDR {s} in a VI of kind {?} that {s} DFDS", .{ if (dldr == null) "absent" else "present", kind, if (dfds) "holds" else "lacks" });
     const i = dldr orelse return;
-    const n = numbers(ctx, ctx.rows(lw.Section)[i]) orelse return;
+    const n = numbers(ctx, ctx.rows(lw.Stored.Section)[i]) orelse return;
     if (n.words.len != dldr_words or n.block.rest.len != 0) {
         ctx.fail(.section, i, "{d} words", .{n.words.len});
         return;
@@ -114,7 +114,7 @@ fn dldrWords(ctx: *Ctx) void {
 
 fn entryWords(ctx: *Ctx) void {
     const major = savedMajor(ctx);
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_fpse and s.tag != tag_bdse) continue;
         const n = numbers(ctx, s) orelse continue;
         const m = major orelse {
@@ -127,8 +127,8 @@ fn entryWords(ctx: *Ctx) void {
 }
 
 fn ipsrOffsets(ctx: *Ctx) void {
-    const sections = ctx.rows(lw.Section);
-    const coverage = ctx.rows(lw.Coverage);
+    const sections = ctx.rows(lw.Stored.Section);
+    const coverage = ctx.rows(lw.Derived.Coverage);
     const code: ?u32 = for (sections, 0..) |s, i| {
         if (s.tag == tag_vicd) break coverage[i].inflated_len;
     } else null;
@@ -147,11 +147,11 @@ fn ipsrOffsets(ctx: *Ctx) void {
 }
 
 fn muidHighest(ctx: *Ctx) void {
-    const objects = ctx.rows(lw.Object);
+    const objects = ctx.rows(lw.Derived.Object);
     if (objects.len == 0) return;
     var highest: u32 = 0;
     for (objects) |o| highest = @max(highest, o.oid);
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_muid) continue;
         const n = numbers(ctx, s) orelse continue;
         if (n.words.len != 1 or n.words[0].value != highest) ctx.fail(.section, i, "{d} words, the highest oid {d}", .{ n.words.len, highest });
@@ -161,10 +161,10 @@ fn muidHighest(ctx: *Ctx) void {
 fn uidLists(ctx: *Ctx) void {
     var oids = oidMap(ctx);
     defer oids.deinit(ctx.worker.gpa);
-    const objects = ctx.rows(lw.Object);
+    const objects = ctx.rows(lw.Derived.Object);
     var suid: ?usize = null;
     var bnid: ?usize = null;
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_nuid and s.tag != tag_suid and s.tag != tag_bnid) continue;
         const n = numbers(ctx, s) orelse continue;
         const w = n.words;
@@ -188,7 +188,7 @@ fn uidLists(ctx: *Ctx) void {
     if ((suid == null) != (bnid == null)) ctx.fail(.section, suid orelse bnid.?, "SUID and BNID apart", .{});
 }
 
-fn nearestStructure(objects: []const lw.Object, o: lw.Object) ?u16 {
+fn nearestStructure(objects: []const lw.Derived.Object, o: lw.Derived.Object) ?u16 {
     var p = o.parent;
     while (p.get(objects)) |x| {
         if (x.role == .structure and x.parent != .none) return @backingInt(x.class_code);
@@ -200,8 +200,8 @@ fn nearestStructure(objects: []const lw.Object, o: lw.Object) ?u16 {
 fn foldedObjects(ctx: *Ctx) void {
     var oids = oidMap(ctx);
     defer oids.deinit(ctx.worker.gpa);
-    const objects = ctx.rows(lw.Object);
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    const objects = ctx.rows(lw.Derived.Object);
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_cnst and s.tag != tag_lpin) continue;
         const n = numbers(ctx, s) orelse continue;
         for (n.words) |w| {
@@ -220,10 +220,10 @@ fn foldedObjects(ctx: *Ctx) void {
 }
 
 fn cpmpParameters(ctx: *Ctx) void {
-    const summary = ctx.rows(lw.Summary);
+    const summary = ctx.rows(lw.Derived.Summary);
     if (summary.len == 0) return;
-    const connector = summary[0].connector.get(ctx.rows(lw.Type)) orelse return;
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    const connector = summary[0].connector.get(ctx.rows(lw.Stored.Type)) orelse return;
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_cpmp) continue;
         const n = numbers(ctx, s) orelse continue;
         if (n.words.len != connector.words.count or n.block.rest.len != 0) ctx.fail(.section, i, "{d} numbers for {d} parameters", .{ n.words.len, connector.words.count });
@@ -231,9 +231,9 @@ fn cpmpParameters(ctx: *Ctx) void {
 }
 
 fn helpPaths(ctx: *Ctx) void {
-    const blocks = ctx.rows(lw.TextBlock);
-    const texts = ctx.rows(lw.Text);
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    const blocks = ctx.rows(lw.Stored.TextBlock);
+    const texts = ctx.rows(lw.Stored.Text);
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_hlpp) continue;
         if (s.body_table != .text_block) {
             ctx.fail(.section, i, "not a text block", .{});
@@ -246,7 +246,7 @@ fn helpPaths(ctx: *Ctx) void {
 }
 
 fn fprtFacades(ctx: *Ctx) void {
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag != tag_fprt) continue;
         const n = numbers(ctx, s) orelse continue;
         if (viKind(ctx) != .facade or n.words.len == 0 or n.words[0].value != fprt_first) ctx.fail(.section, i, "in a VI of kind {?}", .{viKind(ctx)});
@@ -254,15 +254,15 @@ fn fprtFacades(ctx: *Ctx) void {
 }
 
 fn cpd2RepeatsCpc2(ctx: *Ctx) void {
-    const refs = ctx.rows(lw.TypeRef);
-    var cpc2: ?lw.TypeRef = null;
+    const refs = ctx.rows(lw.Stored.TypeRef);
+    var cpc2: ?lw.Stored.TypeRef = null;
     var cpd2: ?usize = null;
-    for (ctx.rows(lw.Section), 0..) |s, i| {
+    for (ctx.rows(lw.Stored.Section), 0..) |s, i| {
         if (s.tag == tag_cpc2 and s.body_table == .type_ref) cpc2 = refs[law.num(s.body)];
         if (s.tag == tag_cpd2) cpd2 = i;
     }
     const i = cpd2 orelse return;
-    const s = ctx.rows(lw.Section)[i];
+    const s = ctx.rows(lw.Stored.Section)[i];
     if (s.body_table != .type_ref) return ctx.fail(.section, i, "not a type reference", .{});
     const d = refs[law.num(s.body)];
     if (d.form != .index) return ctx.fail(.section, i, "form {s}", .{@tagName(d.form)});

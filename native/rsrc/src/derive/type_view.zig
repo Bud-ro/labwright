@@ -15,12 +15,12 @@ const error_shape = [_]struct { family: ?Family, code: ?Code }{
     .{ .family = null, .code = .string },
 };
 
-const Views = struct { views: []lw.TypeView, members: []lw.TypeMember };
+const Views = struct { views: []lw.Derived.TypeView, members: []lw.Derived.TypeMember };
 
 pub const Pools = struct {
-    pools: []const lw.TypePool,
+    pools: []const lw.Stored.TypePool,
 
-    fn start(p: Pools, row: u32) ?lw.TypePool {
+    fn start(p: Pools, row: u32) ?lw.Stored.TypePool {
         for (p.pools) |pool| {
             const first = pool.types.first.index();
             if (row >= first and row - first < pool.types.count + pool.nested_count) return pool;
@@ -34,7 +34,7 @@ pub const Pools = struct {
     }
 };
 
-pub fn resolve(all: []const lw.Type, row: u32) u32 {
+pub fn resolve(all: []const lw.Stored.Type, row: u32) u32 {
     var at = row;
     var hops: usize = 0;
     while (hops < all.len) : (hops += 1) {
@@ -45,14 +45,14 @@ pub fn resolve(all: []const lw.Type, row: u32) u32 {
     return at;
 }
 
-fn matches(all: []const lw.Type, member: lw.Optional(lw.Ref(lw.Type)), want: @TypeOf(error_shape[0])) bool {
+fn matches(all: []const lw.Stored.Type, member: lw.Optional(lw.Ref(lw.Stored.Type)), want: @TypeOf(error_shape[0])) bool {
     const m = member.index() orelse return false;
     const code = types.codeOf(all[resolve(all, m)].code);
     if (want.family) |f| return types.familyOf(code) == f;
     return code == want.code.?;
 }
 
-fn errorCluster(all: []const lw.Type, row: u32, members: []const lw.TypeMember) bool {
+fn errorCluster(all: []const lw.Stored.Type, row: u32, members: []const lw.Derived.TypeMember) bool {
     if (types.codeOf(all[row].code) != .cluster or members.len != error_shape.len) return false;
     for (members, error_shape) |m, want| if (!matches(all, m.type, want)) return false;
     return true;
@@ -63,9 +63,9 @@ pub fn build(doc: *const Doc) error{OutOfMemory}!Views {
     const all = doc.stored.types;
     const words = doc.stored.words;
     const pools: Pools = .{ .pools = doc.stored.type_pools };
-    const views = try gpa.alloc(lw.TypeView, all.len);
+    const views = try gpa.alloc(lw.Derived.TypeView, all.len);
     errdefer gpa.free(views);
-    var members: std.ArrayList(lw.TypeMember) = .empty;
+    var members: std.ArrayList(lw.Derived.TypeMember) = .empty;
     defer members.deinit(gpa);
     for (all, views, 0..) |_, *v, i| {
         const r = resolve(all, @intCast(i));

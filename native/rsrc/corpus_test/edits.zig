@@ -96,7 +96,7 @@ fn replaceWithOwnRows(ctx: *Ctx, base: Image, tables: []const lw.Edit.Field) voi
 
 fn identityKeepsBytes(ctx: *Ctx) void {
     const doc = ctx.doc.?;
-    _ = ctx.rows(lw.Section);
+    _ = ctx.rows(lw.Stored.Section);
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     var all: [std.enums.values(lw.Edit.Field).len]lw.Edit.Field = undefined;
@@ -115,8 +115,8 @@ const Resize = enum { longer, shorter };
 
 fn resizedOpaque(ctx: *Ctx) void {
     const doc = ctx.doc.?;
-    const sections = ctx.rows(lw.Section);
-    const opaques = ctx.rows(lw.Opaque);
+    const sections = ctx.rows(lw.Stored.Section);
+    const opaques = ctx.rows(lw.Stored.Opaque);
     if (ctx.file % opaque_sample != 0) return;
     const k = for (sections, 0..) |s, i| {
         if (s.body_table == .@"opaque") break i;
@@ -124,7 +124,7 @@ fn resizedOpaque(ctx: *Ctx) void {
     const base = Image.of(ctx, doc) orelse return ctx.fail(.file, 0, "the document does not emit", .{});
     defer base.free(ctx);
     const gpa = ctx.worker.gpa;
-    const copy = gpa.dupe(lw.Opaque, opaques) catch law.oom();
+    const copy = gpa.dupe(lw.Stored.Opaque, opaques) catch law.oom();
     defer gpa.free(copy);
     const row = law.num(sections[k].body);
     const old = ctx.bytes(opaques[row].bytes);
@@ -188,8 +188,8 @@ fn clean(text: []const u8) bool {
 }
 
 fn linkNamesClean(ctx: *Ctx) void {
-    const texts = ctx.rows(lw.Text);
-    for (ctx.rows(lw.LinkName), 0..) |n, i| {
+    const texts = ctx.rows(lw.Stored.Text);
+    for (ctx.rows(lw.Derived.LinkName), 0..) |n, i| {
         for (n.texts.slice(texts), 0..) |t, k| {
             const bytes = ctx.bytes(t.text);
             if (bytes.len == 0) ctx.fail(.link_name, i, "part {d} of the name is empty", .{k});
@@ -202,8 +202,8 @@ fn linkNamesClean(ctx: *Ctx) void {
 }
 
 fn linkPathsClean(ctx: *Ctx) void {
-    const texts = ctx.rows(lw.DerivedText);
-    for (ctx.rows(lw.LinkPath), 0..) |p, i| {
+    const texts = ctx.rows(lw.Derived.Text);
+    for (ctx.rows(lw.Derived.LinkPath), 0..) |p, i| {
         var leading = p.path_base == .relative;
         for (p.components.slice(texts), 0..) |t, k| {
             const bytes = ctx.bytes(t.text);

@@ -24,7 +24,7 @@ test "a text holding a high byte is read into UTF-8 bytes the pool gains past it
     try testing.expectEqual(before + "Café".len, after);
     try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
     const summary = d.derived.summary;
-    try testing.expectEqual(lw.Summary.TextEncodingBasis.detected, summary[0].text_encoding_basis);
+    try testing.expectEqual(lw.Derived.Summary.TextEncodingBasis.detected, summary[0].text_encoding_basis);
     try testing.expectEqual(.{ texts[0].source.at, texts[0].source.len }, .{ summary[0].title.at, summary[0].title.len });
     try testing.expect(summary[0].name.at != texts[0].source.at or summary[0].name.len != texts[0].source.len);
 }

@@ -23,7 +23,7 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const base = try parseBytes(image);
     defer base.deinit();
 
-    const recs = try gpa.dupe(lw.Record, base.stored.records);
+    const recs = try gpa.dupe(lw.Stored.Record, base.stored.records);
     defer gpa.free(recs);
     recs[1].value = 0x41;
     var first = lw.Edit.begin(gpa, base);
@@ -32,7 +32,7 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     const kept = try first.commit(null);
     defer kept.deinit();
     try testing.expect(base.stored.sections.ptr != kept.stored.sections.ptr);
-    try testing.expectEqualSlices(lw.Section, base.stored.sections, kept.stored.sections);
+    try testing.expectEqualSlices(lw.Stored.Section, base.stored.sections, kept.stored.sections);
     try testing.expectEqualSlices(u8, base.storedPool(), kept.storedPool());
     const out = try emitted(kept, .inflated);
     defer gpa.free(out);
@@ -42,20 +42,20 @@ test "an edit copies the tables it does not replace and refuses tables that desc
     var refusal: lw.Edit.Refusal = undefined;
     recs[1].value = 0x100;
     try expectRefused(base, .records, recs, &refusal);
-    try testing.expectEqual(lw.Deviation.Rule.record_form, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.record_form, refusal.rule);
     try testing.expectEqual(1, refusal.row);
     try testing.expectEqual(Table.record, refusal.table);
 
     recs[1].value = 0x41;
     recs[1].end = 5;
     try expectRefused(base, .records, recs, &refusal);
-    try testing.expectEqual(lw.Deviation.Rule.record_scope, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.record_scope, refusal.rule);
 
-    const sections = try gpa.dupe(lw.Section, base.stored.sections);
+    const sections = try gpa.dupe(lw.Stored.Section, base.stored.sections);
     defer gpa.free(sections);
     sections[1].data_order = 0;
     try expectRefused(base, .sections, sections, &refusal);
-    try testing.expectEqual(lw.Deviation.Rule.data_order, refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.data_order, refusal.rule);
 
     var rename = lw.Edit.begin(gpa, base);
     defer rename.deinit();
@@ -104,7 +104,7 @@ test "the C edit functions end the edit at commit, keep a failed status for comm
 
 const Committed = struct { refusal: lw.Edit.Refusal, doc: ?*Doc };
 
-fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item) !Committed {
+fn commitHeap(base: *const Doc, recs: []const lw.Stored.Record, items: []const lw.Stored.Item) !Committed {
     var e = lw.Edit.begin(gpa, base);
     defer e.deinit();
     try e.replace(.records, recs);
@@ -117,13 +117,13 @@ fn commitHeap(base: *const Doc, recs: []const lw.Record, items: []const lw.Item)
     return .{ .refusal = refusal, .doc = doc };
 }
 
-fn expectRefusedAt(base: *const Doc, recs: []const lw.Record, items: []const lw.Item, row: u32) !void {
+fn expectRefusedAt(base: *const Doc, recs: []const lw.Stored.Record, items: []const lw.Stored.Item, row: u32) !void {
     const c = try commitHeap(base, recs, items);
     if (c.doc) |d| {
         d.deinit();
         return error.TestUnexpectedResult;
     }
-    try testing.expectEqual(lw.Deviation.Rule.record_form, c.refusal.rule);
+    try testing.expectEqual(lw.Stored.Deviation.Rule.record_form, c.refusal.rule);
     try testing.expectEqual(Table.record, c.refusal.table);
     try testing.expectEqual(row, c.refusal.row);
 }
@@ -139,9 +139,9 @@ test "an edit is refused where the framer would read its records back as other r
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.deinit();
-    const recs = try gpa.dupe(lw.Record, base.stored.records);
+    const recs = try gpa.dupe(lw.Stored.Record, base.stored.records);
     defer gpa.free(recs);
-    var items: std.ArrayList(lw.Item) = .empty;
+    var items: std.ArrayList(lw.Stored.Item) = .empty;
     defer items.deinit(gpa);
     try items.appendSlice(gpa, base.stored.items);
 
@@ -207,9 +207,9 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.deinit();
-    const recs = try gpa.dupe(lw.Record, base.stored.records);
+    const recs = try gpa.dupe(lw.Stored.Record, base.stored.records);
     defer gpa.free(recs);
-    const items = try gpa.dupe(lw.Item, base.stored.items);
+    const items = try gpa.dupe(lw.Stored.Item, base.stored.items);
     defer gpa.free(items);
     var prng = std.Random.DefaultPrng.init(0x6c77);
     const random = prng.random();
@@ -223,10 +223,10 @@ test "every heap edit the validator accepts is read back as the rows it holds" {
             1 => r.flags = @bitCast(random.int(u8)),
             2 => r.value = random.uintLessThan(u32, fuzz_value_span),
             3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
-            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(lw.Record.Shape.token))),
+            4 => r.shape = @fromBackingInt(random.uintAtMost(u8, @backingInt(lw.Stored.Record.Shape.token))),
             else => {
                 const it = &items[random.uintLessThan(usize, items.len)];
-                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(lw.Item.Kind.number_fa)));
+                it.kind = @fromBackingInt(random.uintAtMost(u32, @backingInt(lw.Stored.Item.Kind.number_fa)));
                 it.value = random.uintLessThan(u32, fuzz_value_span);
             },
         }

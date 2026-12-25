@@ -9,15 +9,15 @@ const kind_library = law.fourcc("LVAR");
 const kind_control = law.fourcc("LVCC");
 const text_label = law.class(0x000a);
 
-fn paneMembers(ctx: *Ctx) []const lw.TypeMember {
-    const connector = ctx.rows(lw.Summary)[0].connector;
-    if (connector == .none or connector.at(ctx.rows(lw.Type)).shape != .function) return &.{};
-    return law.viewOf(ctx.rows(lw.TypeView), connector).members.slice(ctx.rows(lw.TypeMember));
+fn paneMembers(ctx: *Ctx) []const lw.Derived.TypeMember {
+    const connector = ctx.rows(lw.Derived.Summary)[0].connector;
+    if (connector == .none or connector.at(ctx.rows(lw.Stored.Type)).shape != .function) return &.{};
+    return law.viewOf(ctx.rows(lw.Derived.TypeView), connector).members.slice(ctx.rows(lw.Derived.TypeMember));
 }
 
 fn controlsArePanelObjects(ctx: *Ctx) void {
-    const controls = ctx.rows(lw.Control);
-    const o = ctx.rows(lw.Object);
+    const controls = ctx.rows(lw.Derived.Control);
+    const o = ctx.rows(lw.Derived.Object);
     const members = paneMembers(ctx);
     for (controls, 0..) |k, i| {
         const at: u32 = @intCast(i);
@@ -30,17 +30,17 @@ fn controlsArePanelObjects(ctx: *Ctx) void {
 }
 
 fn containersPaneless(ctx: *Ctx) void {
-    if (ctx.rows(lw.File)[0].kind == kind_library and ctx.rows(lw.Summary)[0].connector != .none) ctx.fail(.summary, 0, "a library has a connector", .{});
+    if (ctx.rows(lw.Stored.File)[0].kind == kind_library and ctx.rows(lw.Derived.Summary)[0].connector != .none) ctx.fail(.summary, 0, "a library has a connector", .{});
 }
 
-fn controlAt(controls: []const lw.Control, index: usize) ?lw.Control {
+fn controlAt(controls: []const lw.Derived.Control, index: usize) ?lw.Derived.Control {
     for (controls) |k| if (law.num(k.pane_index) == index) return k;
     return null;
 }
 
 fn controlsDisplayed(ctx: *Ctx) void {
-    const o = ctx.rows(lw.Object);
-    for (ctx.rows(lw.Control), 0..) |k, i| {
+    const o = ctx.rows(lw.Derived.Object);
+    for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
         if (k.display != .none) continue;
         var child = @backingInt(k.object) + 1;
         while (child < k.object.at(o).end) : (child = o[child].end) {
@@ -51,29 +51,29 @@ fn controlsDisplayed(ctx: *Ctx) void {
 }
 
 fn hiddenLabelsUndrawn(ctx: *Ctx) void {
-    const o = ctx.rows(lw.Object);
-    const labels = ctx.rows(lw.Label);
+    const o = ctx.rows(lw.Derived.Object);
+    const labels = ctx.rows(lw.Derived.Label);
     for (labels) |l| {
         if (l.flags.hidden and l.object.at(o).class_code != text_label) ctx.fail(.label, lw.schema.none, "object {d} of class {d} is a hidden label", .{ l.object, l.object.at(o).class_code });
     }
     var hidden = std.bit_set.Dynamic.initEmpty(ctx.worker.gpa, o.len) catch law.oom();
     defer hidden.deinit(ctx.worker.gpa);
     for (labels) |l| if (l.flags.hidden) hidden.set(@backingInt(l.object));
-    for (ctx.rows(lw.Draw), 0..) |d, i| {
+    for (ctx.rows(lw.Derived.Draw), 0..) |d, i| {
         if (hidden.isSet(@backingInt(d.object))) ctx.fail(.draw, i, "draws the hidden label {d}", .{d.object});
     }
 }
 
 fn paneSlotsBound(ctx: *Ctx) void {
-    const types = ctx.rows(lw.Type);
-    const controls = ctx.rows(lw.Control);
+    const types = ctx.rows(lw.Stored.Type);
+    const controls = ctx.rows(lw.Derived.Control);
     for (paneMembers(ctx), 0..) |m, i| {
         if (m.type != .none and m.type.at(types).code != code_void and controlAt(controls, i) == null) ctx.fail(.type_member, lw.schema.none, "slot {d} of type {d} and no control", .{ i, m.type });
     }
 }
 
 fn paneOutputsAreIndicators(ctx: *Ctx) void {
-    const controls = ctx.rows(lw.Control);
+    const controls = ctx.rows(lw.Derived.Control);
     for (paneMembers(ctx), 0..) |m, i| {
         const k = controlAt(controls, i) orelse continue;
         if (m.flags.output != k.indicator) ctx.fail(.type_member, lw.schema.none, "slot {d}: output {}, its control an indicator {}", .{ i, m.flags.output, k.indicator });
@@ -81,14 +81,14 @@ fn paneOutputsAreIndicators(ctx: *Ctx) void {
 }
 
 fn pre86InlineTypes(ctx: *Ctx) bool {
-    for (ctx.rows(lw.HeapTypeList)) |h| if (h.form == .@"inline") return true;
+    for (ctx.rows(lw.Stored.HeapTypeList)) |h| if (h.form == .@"inline") return true;
     return false;
 }
 
 fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
     if (!pre86InlineTypes(ctx)) return;
-    const controls = ctx.rows(lw.Control);
-    const types = ctx.rows(lw.Type);
+    const controls = ctx.rows(lw.Derived.Control);
+    const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
         if (m.type == .none or m.type.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
@@ -104,10 +104,10 @@ fn pre86PaneSlotTypesAlike(ctx: *Ctx) void {
 
 fn pre86LabelsNameTypes(ctx: *Ctx) void {
     if (!pre86InlineTypes(ctx)) return;
-    const types = ctx.rows(lw.Type);
-    const objects = ctx.rows(lw.Object);
-    const labels = ctx.rows(lw.Label);
-    for (ctx.rows(lw.Control), 0..) |k, i| {
+    const types = ctx.rows(lw.Stored.Type);
+    const objects = ctx.rows(lw.Derived.Object);
+    const labels = ctx.rows(lw.Derived.Label);
+    for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
         if (k.label_row == .none or k.type == .none or !k.type.at(types).has_label) continue;
         const text = ctx.bytes(k.label_row.at(labels).object.at(objects).label);
         const name = ctx.bytes(k.type.at(types).label);
@@ -119,8 +119,8 @@ fn pre86LabelsNameTypes(ctx: *Ctx) void {
 
 fn paneSlotTypesAgree(ctx: *Ctx) void {
     if (pre86InlineTypes(ctx)) return;
-    const controls = ctx.rows(lw.Control);
-    const types = ctx.rows(lw.Type);
+    const controls = ctx.rows(lw.Derived.Control);
+    const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
         if (m.type == .none or m.type.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
@@ -129,8 +129,8 @@ fn paneSlotTypesAgree(ctx: *Ctx) void {
 }
 
 fn paneSlotLabelsAgree(ctx: *Ctx) void {
-    const controls = ctx.rows(lw.Control);
-    const types = ctx.rows(lw.Type);
+    const controls = ctx.rows(lw.Derived.Control);
+    const types = ctx.rows(lw.Stored.Type);
     for (paneMembers(ctx), 0..) |m, i| {
         if (m.type == .none or m.type.at(types).code == code_void) continue;
         const k = controlAt(controls, i) orelse continue;
@@ -146,14 +146,14 @@ fn paneSlotLabelsAgree(ctx: *Ctx) void {
 const default_data = 0x25a;
 const td_offset = 0x127;
 
-fn storedValue(ctx: *Ctx, r: lw.Record, buf: *[4]u8) []const u8 {
+fn storedValue(ctx: *Ctx, r: lw.Stored.Record, buf: *[4]u8) []const u8 {
     if (r.shape == .bytes) return ctx.bytes(.{ .at = r.value, .len = r.extent });
     std.mem.writeInt(u32, buf, r.value, .big);
     return buf[4 - @min(r.extent, 4) ..];
 }
 
 fn slotValue(ctx: *Ctx, entry: u32) ?[]const u8 {
-    for (ctx.rows(lw.DataSlot)) |s| if (s.entry.is(entry)) return ctx.bytes(s.value);
+    for (ctx.rows(lw.Stored.DataSlot)) |s| if (s.entry.is(entry)) return ctx.bytes(s.value);
     return null;
 }
 
@@ -165,20 +165,20 @@ fn sameValue(a: []const u8, b: []const u8) bool {
 }
 
 fn controlDefaultsOwned(ctx: *Ctx) void {
-    const constants = ctx.rows(lw.Constant);
-    for (ctx.rows(lw.Control), 0..) |k, i| {
+    const constants = ctx.rows(lw.Derived.Constant);
+    for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
         const v = k.default_value.get(constants) orelse continue;
         if (law.num(v.object) != law.num(k.object) or v.type != k.type) ctx.fail(.control, i, "default value {d} of object {d} and type {d}", .{ k.default_value, v.object, v.type });
     }
 }
 
 fn controlDefaultsAgree(ctx: *Ctx) void {
-    const maps = ctx.rows(lw.TypeMap);
+    const maps = ctx.rows(lw.Stored.TypeMap);
     if (maps.len != 1) return;
     const records = ctx.heapRecords();
-    const o = ctx.rows(lw.Object);
-    for (ctx.rows(lw.Control), 0..) |k, i| {
-        var stored: ?lw.Record = null;
+    const o = ctx.rows(lw.Derived.Object);
+    for (ctx.rows(lw.Derived.Control), 0..) |k, i| {
+        var stored: ?lw.Stored.Record = null;
         var offset: ?u32 = null;
         var it = law.ownRecords(records, k.object.at(o));
         while (it.next()) |x| {
@@ -203,7 +203,7 @@ const bounds_opcode = 0x2d;
 
 fn paneLayoutPrecedesMembers(ctx: *Ctx) void {
     const records = ctx.heapRecords();
-    for (ctx.rows(lw.Object), 0..) |o, i| {
+    for (ctx.rows(lw.Derived.Object), 0..) |o, i| {
         if (o.heap != .panel or o.class_code != pane_class) continue;
         var list: ?u32 = null;
         var it = law.ownRecords(records, o);
@@ -220,12 +220,12 @@ const decoration_class = law.class(0x9);
 const icon_panes = [_][2]i32{ .{ 32, 32 }, .{ 16, 10 } };
 
 fn diagramPaneMembersInside(ctx: *Ctx) void {
-    const objects = ctx.rows(lw.Object);
+    const objects = ctx.rows(lw.Derived.Object);
     const records = ctx.heapRecords();
     const drawn = ctx.worker.gpa.alloc(bool, objects.len) catch law.oom();
     defer ctx.worker.gpa.free(drawn);
     @memset(drawn, false);
-    for (ctx.rows(lw.Draw)) |d| drawn[law.num(d.object)] = true;
+    for (ctx.rows(lw.Derived.Draw)) |d| drawn[law.num(d.object)] = true;
     for (objects, 0..) |p, i| {
         if (p.heap != .diagram or p.class_code != pane_class or !p.has_bounds.set) continue;
         var icon = false;
@@ -249,8 +249,8 @@ fn diagramPaneMembersInside(ctx: *Ctx) void {
 }
 
 fn controlFileOneControl(ctx: *Ctx) void {
-    if (ctx.rows(lw.File)[0].kind != kind_control) return;
-    const n = ctx.rows(lw.Control).len;
+    if (ctx.rows(lw.Stored.File)[0].kind != kind_control) return;
+    const n = ctx.rows(lw.Derived.Control).len;
     if (n > 1) ctx.fail(.control, lw.schema.none, "{d} controls in a control file", .{n});
 }
 

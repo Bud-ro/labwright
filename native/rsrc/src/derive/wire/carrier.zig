@@ -15,10 +15,10 @@ const parent_steps = 2;
 const class_instance: u32 = @backingInt(types.RefnumKind.class_instance);
 
 pub const Types = struct {
-    types: []const lw.Type,
-    pools: []const lw.TypePool,
-    words: []const lw.Word,
-    texts: []const lw.Text,
+    types: []const lw.Stored.Type,
+    pools: []const lw.Stored.TypePool,
+    words: []const lw.Stored.Word,
+    texts: []const lw.Stored.Text,
     pool: []const u8,
 
     pub fn of(c: *const ObjectGraph) Types {
@@ -180,7 +180,7 @@ const Ends = struct {
     list: [wires.max_ends]u32 = undefined,
     n: usize = 0,
 
-    fn add(e: *Ends, object: lw.Optional(lw.Ref(lw.Object))) void {
+    fn add(e: *Ends, object: lw.Optional(lw.Ref(lw.Derived.Object))) void {
         const row = object.index() orelse return;
         if (e.n == e.list.len) return;
         for (e.list[0..e.n]) |x| if (x == row) return;
@@ -293,7 +293,7 @@ fn matching(c: *const ObjectGraph, t: *const Types, ends: []const u32, code: Cod
 
 const Reading = struct { type: u32 = none, disagree: bool = false };
 
-pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, ends: []const lw.WireEnd) Reading {
+pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.Derived.Wire, ends: []const lw.Derived.WireEnd) Reading {
     if (!wire.flags.has_type_code) return .{};
     var order: Ends = .{};
     if (wire.source.index()) |source| order.add(ends[source - wire.ends.first.index()].object);
@@ -301,13 +301,13 @@ pub fn wireType(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, ends: []c
     return read(c, t, wire, order.slice());
 }
 
-pub fn endType(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, end: lw.WireEnd) u32 {
+pub fn endType(c: *const ObjectGraph, t: *const Types, wire: lw.Derived.Wire, end: lw.Derived.WireEnd) u32 {
     const object = end.object.index() orelse return none;
     if (!wire.flags.has_type_code) return none;
     return read(c, t, wire, &.{object}).type;
 }
 
-fn read(c: *const ObjectGraph, t: *const Types, wire: lw.Wire, list: []const u32) Reading {
+fn read(c: *const ObjectGraph, t: *const Types, wire: lw.Derived.Wire, list: []const u32) Reading {
     const recorded: ?u32 = if (wire.flags.has_dimensions) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code = types.codeOf(wire.type_code);

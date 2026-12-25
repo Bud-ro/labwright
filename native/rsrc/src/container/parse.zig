@@ -84,7 +84,7 @@ const Scratch = struct {
 
 /// DRAFT: Reads the RSRC image `image` into a new document, whose file row records `wrapper` and `image_at`,
 /// where the image starts in the bytes the caller was given.
-pub fn readImage(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32) Error!*Doc {
+pub fn readImage(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.Stored.File.Wrapper, image_at: u32) Error!*Doc {
     return readAtDepth(gpa, image, wrapper, image_at, 0);
 }
 
@@ -94,7 +94,7 @@ pub fn readPng(gpa: std.mem.Allocator, file: []const u8) (Error || error{NoFileI
     return readImage(gpa, image, .png, std.math.cast(u32, image.ptr - file.ptr) orelse return error.TooLarge);
 }
 
-fn readAtDepth(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
+fn readAtDepth(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.Stored.File.Wrapper, image_at: u32, depth: u32) Error!*Doc {
     var b: Builder = .{ .gpa = gpa };
     defer b.deinit();
     var scratch: Scratch = .{};
@@ -103,7 +103,7 @@ fn readAtDepth(gpa: std.mem.Allocator, image: []const u8, wrapper: lw.File.Wrapp
     return b.finish();
 }
 
-fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.File.Wrapper, image_at: u32, depth: u32) Error!void {
+fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: lw.Stored.File.Wrapper, image_at: u32, depth: u32) Error!void {
     const gpa = b.gpa;
     if (!std.mem.startsWith(u8, image, magic)) return if (image.len != 0 and std.mem.startsWith(u8, magic, image)) error.Truncated else error.NotRsrc;
     if (image.len < header_len) return error.Truncated;

@@ -12,7 +12,7 @@ const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
 
-fn says(tv: *const carrier.Types, t: lw.Optional(lw.Ref(lw.Type))) bool {
+fn says(tv: *const carrier.Types, t: lw.Optional(lw.Ref(lw.Stored.Type))) bool {
     return if (t.index()) |r| tv.says(r) else false;
 }
 
@@ -74,7 +74,7 @@ fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNo
     }
 }
 
-pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visible: []const bool, terminals: []const lw.Terminal) error{OutOfMemory}!void {
+pub fn join(c: *const ObjectGraph, x: *const attach.Index, w: *wires.Built, visible: []const bool, terminals: []const lw.Derived.Terminal) error{OutOfMemory}!void {
     const gpa = c.doc.gpa;
     const n = w.wires.items.len;
     if (n == 0) return;

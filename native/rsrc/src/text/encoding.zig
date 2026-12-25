@@ -8,8 +8,8 @@ const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const Doc = lw.Doc;
 const TextSpan = lw.Span(.text);
-const Encoding = lw.Summary.TextEncoding;
-const Basis = lw.Summary.TextEncodingBasis;
+const Encoding = lw.Derived.Summary.TextEncoding;
+const Basis = lw.Derived.Summary.TextEncodingBasis;
 
 pub const Verdict = struct { encoding: Encoding, basis: Basis, contested: bool = false };
 

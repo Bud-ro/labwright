@@ -15,8 +15,8 @@ const structures = @import("structures.zig");
 const wires = @import("wires.zig");
 const Rect = ObjectGraph.Rect;
 const Role = lw.catalog.Class.Role;
-const Flags = lw.Draw.Flags;
-const Part = lw.Draw.Part;
+const Flags = lw.Derived.Draw.Flags;
+const Part = lw.Derived.Draw.Part;
 const RowRect = lw.Rect;
 const none = schema.none;
 
@@ -201,7 +201,7 @@ fn patchAnchors(s: *const State, w: *wires.Built) void {
     }
 }
 
-fn visibleWire(s: *const State, w: lw.Wire) bool {
+fn visibleWire(s: *const State, w: lw.Derived.Wire) bool {
     if (s.hidden[w.object.index()]) return false;
     var first: ?Rect = null;
     var count: u32 = 0;
@@ -416,7 +416,7 @@ fn glyphs(s: *State, owner: []u32) error{OutOfMemory}!void {
     }
 }
 
-fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.Draw), disabled: bool) error{OutOfMemory}!void {
+fn shellWraps(c: *const ObjectGraph, shell: u32, out: *std.ArrayList(lw.Derived.Draw), disabled: bool) error{OutOfMemory}!void {
     const gpa = c.doc.gpa;
     var list: std.ArrayList(Rect) = .empty;
     defer list.deinit(gpa);
@@ -470,11 +470,11 @@ fn rectOf(r: ?Rect) RowRect {
     return .{ .left = x.left, .top = x.top, .right = x.right, .bottom = x.bottom };
 }
 
-fn make(object: u32, flags: Flags, rect: ?Rect) lw.Draw {
+fn make(object: u32, flags: Flags, rect: ?Rect) lw.Derived.Draw {
     return .{ .object = .of(object), .flags = flags, .part = .whole, .rect = rectOf(rect), .wire = .none, .glyph = .none, .target = .none, .target_rect = rectOf(null) };
 }
 
-pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.Terminal) error{OutOfMemory}![]lw.Draw {
+pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.Built, w: *wires.Built, terminals: []const lw.Derived.Terminal) error{OutOfMemory}![]lw.Derived.Draw {
     const gpa = c.doc.gpa;
     const n = c.objects.len;
     const buf = try gpa.alloc(bool, 4 * n);
@@ -519,7 +519,7 @@ pub fn build(c: *const ObjectGraph, x: *const attach.Index, k: *const constants.
     var order: std.ArrayList(u32) = .empty;
     defer order.deinit(gpa);
     try byDepth(c, s.keep, &order);
-    var out: std.ArrayList(lw.Draw) = .empty;
+    var out: std.ArrayList(lw.Derived.Draw) = .empty;
     errdefer out.deinit(gpa);
     try paintOrder(&s, visible, order.items, owner, &out);
     try annotate(&s, visible, out.items);
@@ -566,11 +566,11 @@ fn byKey(_: void, a: Ranked, b: Ranked) bool {
     return a.key < b.key;
 }
 
-fn rowOf(s: *const State, r: u32) lw.Draw {
+fn rowOf(s: *const State, r: u32) lw.Derived.Draw {
     return make(r, s.flags[r], s.rect[r] orelse s.graph.bounds(r));
 }
 
-fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
+fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, owner: []const u32, out: *std.ArrayList(lw.Derived.Draw)) error{OutOfMemory}!void {
     const gpa = s.graph.doc.gpa;
     const c = s.graph;
     var glyphs_of: std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty;
@@ -634,7 +634,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
     for (depth_order) |r| if (captioned(s, r)) try out.append(gpa, partRow(s, r, .text));
 }
 
-fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.Draw)) error{OutOfMemory}!void {
+fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(lw.Derived.Draw)) error{OutOfMemory}!void {
     const gpa = s.graph.doc.gpa;
     const c = s.graph;
     ranked.clearRetainingCapacity();
@@ -651,7 +651,7 @@ fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32,
     for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, part));
 }
 
-fn partRow(s: *const State, r: u32, part: Part) lw.Draw {
+fn partRow(s: *const State, r: u32, part: Part) lw.Derived.Draw {
     var row = rowOf(s, r);
     row.part = part;
     return row;
@@ -673,10 +673,10 @@ fn arrowed(c: *const ObjectGraph, r: u32) bool {
     return c.bounds(r) != null and arrowTarget(c, r) != null;
 }
 
-fn annotate(s: *const State, visible: []const bool, out: []lw.Draw) error{OutOfMemory}!void {
+fn annotate(s: *const State, visible: []const bool, out: []lw.Derived.Draw) error{OutOfMemory}!void {
     const gpa = s.graph.doc.gpa;
     const c = s.graph;
-    var square: std.AutoHashMapUnmanaged(RowRect, lw.Ref(lw.Wire)) = .empty;
+    var square: std.AutoHashMapUnmanaged(RowRect, lw.Ref(lw.Derived.Wire)) = .empty;
     defer square.deinit(gpa);
     for (s.wires.wires.items, visible, 0..) |w, v, wi| {
         if (!v) continue;

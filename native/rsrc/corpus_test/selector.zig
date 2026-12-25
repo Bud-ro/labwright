@@ -132,7 +132,7 @@ fn numericLabel(s: []const u8) bool {
     return true;
 }
 
-fn renderNumber(r: lw.CaseRange, out: *Buffer) bool {
+fn renderNumber(r: lw.Derived.CaseRange, out: *Buffer) bool {
     if (r.low_bound == .single) {
         out.print("{d}", .{r.low});
     } else if (r.low_bound == .inclusive and r.high_bound == .inclusive) {
@@ -145,14 +145,14 @@ fn renderNumber(r: lw.CaseRange, out: *Buffer) bool {
     return true;
 }
 
-fn lessOrder(_: void, a: lw.CaseRange, b: lw.CaseRange) bool {
+fn lessOrder(_: void, a: lw.Derived.CaseRange, b: lw.Derived.CaseRange) bool {
     return a.order < b.order;
 }
 
 fn labelsMatch(ctx: *Ctx) void {
-    const frames = ctx.rows(lw.Frame);
-    const all = ctx.rows(lw.CaseRange);
-    for (ctx.rows(lw.Structure), 0..) |s, i| {
+    const frames = ctx.rows(lw.Derived.Frame);
+    const all = ctx.rows(lw.Derived.CaseRange);
+    for (ctx.rows(lw.Derived.Structure), 0..) |s, i| {
         if (s.kind != .case or s.shown == .none) continue;
         const shown = s.shown.at(frames);
         if (shown.ranges.count == 0 or shown.ranges.count > max_ranges) continue;
@@ -164,10 +164,10 @@ fn labelsMatch(ctx: *Ctx) void {
         if (std.mem.eql(u8, want.slice(), default_word)) {
             want.len = 0;
         } else if (std.mem.endsWith(u8, want.slice(), default_suffix)) want.len -= default_suffix.len;
-        var ranges: [max_ranges]lw.CaseRange = undefined;
+        var ranges: [max_ranges]lw.Derived.CaseRange = undefined;
         const n = shown.ranges.count;
         @memcpy(ranges[0..n], shown.ranges.slice(all));
-        std.mem.sort(lw.CaseRange, ranges[0..n], {}, lessOrder);
+        std.mem.sort(lw.Derived.CaseRange, ranges[0..n], {}, lessOrder);
         const w = want.slice();
         const is_true = std.mem.eql(u8, w, "True");
         const is_false = std.mem.eql(u8, w, "False");

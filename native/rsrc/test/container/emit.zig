@@ -33,7 +33,7 @@ test "every fixture is read with no fault or deviation and is stored again byte 
     defer heap.deinit();
     const records = heap.stored.records;
     try testing.expectEqual(3, records.len);
-    for (records, [_]lw.Record.Shape{ .object, .number, .bytes }, [_]u16{ 0x53, 0x01, 0x2d }) |r, shape, id| {
+    for (records, [_]lw.Stored.Record.Shape{ .object, .number, .bytes }, [_]u16{ 0x53, 0x01, 0x2d }) |r, shape, id| {
         try testing.expectEqual(shape, r.shape);
         try testing.expectEqual(id, r.id);
     }

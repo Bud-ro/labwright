@@ -43,7 +43,7 @@ const history = [_]u8{ 1, 2, 3 };
 const third = [_]u8{3};
 const second = [_]u8{2};
 
-fn specialMembers(flags: lw.TypeMapEntry.Flags, version: VersionWord) []const u8 {
+fn specialMembers(flags: lw.Stored.TypeMapEntry.Flags, version: VersionWord) []const u8 {
     if (flags.panel_operation) return if (version.atLeast(.v10_0)) &operation_late else &operation_early;
     if (flags.chart_history) return &history;
     if (flags.member3_stored) return &third;
@@ -375,7 +375,7 @@ pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, context: C
 
 const Step = struct { end: usize, slot: ?usize };
 
-fn entry(w: *Walk, e: lw.TypeMapEntry, indexed: bool, at: usize) Error!Step {
+fn entry(w: *Walk, e: lw.Stored.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     const flags = e.flags;
     if (flags.bit3 or flags.bit10 or flags.bit11) return .{ .end = at, .slot = null };
     var index = e.type_index;
@@ -406,7 +406,7 @@ fn entry(w: *Walk, e: lw.TypeMapEntry, indexed: bool, at: usize) Error!Step {
     return .{ .end = pos, .slot = if (pos != at) pos else null };
 }
 
-pub fn encode(v: *const types.View, d: lw.DataSpace, slots: []const lw.DataSlot, out: *BodyWriter) error{OutOfMemory}!void {
+pub fn encode(v: *const types.View, d: lw.Stored.DataSpace, slots: []const lw.Stored.DataSlot, out: *BodyWriter) error{OutOfMemory}!void {
     for (d.slots.slice(slots), d.slots.first.index()..) |s, i| {
         const row: u32 = @intCast(i);
         const at = out.at();

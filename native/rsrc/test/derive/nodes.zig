@@ -28,7 +28,7 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     const ts = d.derived.terminals;
     const objects = d.derived.objects;
     try testing.expectEqual(2, ns.len);
-    try testing.expectEqual(lw.Node.Kind.primitive, ns[0].kind);
+    try testing.expectEqual(lw.Derived.Node.Kind.primitive, ns[0].kind);
     try testing.expect(ns[0].what.is(add_id));
     const fs = d.derived.frames;
     try testing.expectEqual(1, fs.len);
@@ -41,8 +41,8 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try testing.expect(ns[1].what == .none);
     try testing.expectEqual(3, ts.len);
     try testing.expectEqual(11, ts[0].object.at(objects).oid);
-    try testing.expectEqual(lw.Terminal.Direction.sink, ts[0].direction);
-    try testing.expectEqual(lw.Terminal.Direction.source, ts[1].direction);
+    try testing.expectEqual(lw.Derived.Terminal.Direction.sink, ts[0].direction);
+    try testing.expectEqual(lw.Derived.Terminal.Direction.source, ts[1].direction);
     try testing.expectEqual(1, ts[1].index);
     try testing.expectEqual(14, ts[1].stands_for.get(objects).?.oid);
     try testing.expect(ts[1].flags.has_attach);
@@ -94,11 +94,11 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     const objects = d.derived.objects;
     var by_oid: [128]u32 = @splat(none);
     for (ts, 0..) |t, i| by_oid[t.object.at(objects).oid] = @intCast(i);
-    try testing.expectEqual(lw.Terminal.Role.shift_left, ts[by_oid[72]].role);
-    try testing.expectEqual(lw.Terminal.Role.shift_right, ts[by_oid[75]].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.shift_left, ts[by_oid[72]].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.shift_right, ts[by_oid[75]].role);
     try testing.expect(ts[by_oid[72]].pair.is(by_oid[75]));
     try testing.expect(ts[by_oid[73]].pair.is(by_oid[74]));
-    try testing.expectEqual(lw.Terminal.Role.loop_condition, ts[by_oid[79]].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.loop_condition, ts[by_oid[79]].role);
     try testing.expect(ts[by_oid[79]].flags.inverted);
 }
 
@@ -109,7 +109,7 @@ const in_place_node_terminal = 0x163;
 const in_place_left = 0x10000;
 const in_place_array_bits = 0x800000;
 
-fn objectByOid(objects: []const lw.Object, oid: u32) u32 {
+fn objectByOid(objects: []const lw.Derived.Object, oid: u32) u32 {
     for (objects, 0..) |o, i| if (o.oid == oid) return @intCast(i);
     return none;
 }
@@ -148,7 +148,7 @@ test "a shift register finds the left side its right side names, and each side n
     const objects = d.derived.objects;
     const left_outer = terminalByOid(ts, objects, 72);
     const left_inner = terminalByOid(ts, objects, 73);
-    try testing.expectEqual(lw.Terminal.Role.shift_left, ts[left_outer].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.shift_left, ts[left_outer].role);
     try testing.expect(ts[left_outer].pair.is(terminalByOid(ts, objects, 75)));
     try testing.expect(ts[left_inner].pair.is(terminalByOid(ts, objects, 74)));
     try testing.expectEqual(76, ts[left_outer].border.get(objects).?.oid);
@@ -267,18 +267,18 @@ test "an in-place element border node stands for the array terminal it works on"
     for (ns) |n| {
         if (n.kind != .border) continue;
         borders += 1;
-        try testing.expectEqual(lw.Node.BorderKind.array_element, n.border);
+        try testing.expectEqual(lw.Derived.Node.BorderKind.array_element, n.border);
         const anchor: u32 = if (n.object.at(objects).oid == 90) 81 else 82;
         try testing.expect(n.what.is(terminalByOid(ts, objects, anchor)));
     }
     try testing.expectEqual(2, borders);
     const left = terminalByOid(ts, objects, 81);
-    try testing.expectEqual(lw.Terminal.Role.in_place_array, ts[left].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.in_place_array, ts[left].role);
     try testing.expectEqual(92, ts[left].border.get(objects).?.oid);
     try testing.expectEqual(92, ts[terminalByOid(ts, objects, 91)].border.get(objects).?.oid);
     try testing.expect(ts[left].pair.is(terminalByOid(ts, objects, 82)));
     const element = terminalByOid(ts, objects, 93);
-    try testing.expectEqual(lw.Terminal.Role.in_place_element, ts[element].role);
+    try testing.expectEqual(lw.Derived.Terminal.Role.in_place_element, ts[element].role);
     try testing.expectEqual(94, ts[element].border.get(objects).?.oid);
     try testing.expect(ts[element].pair.is(terminalByOid(ts, objects, 103)));
 }

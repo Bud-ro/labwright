@@ -221,7 +221,7 @@ fn writeEnum(g: *gen.Gen, comptime name: []const u8) !void {
         inline for (info.field_names, info.field_values, 0..) |f, v, i| {
             const sep = if (i + 1 == info.field_names.len) "" else ",";
             const suffix = comptime marks(T, f);
-            const extra = if (T == lw.Deviation.Rule) try ruleTable(g.arena, @field(T, f)) else "";
+            const extra = if (T == lw.Stored.Deviation.Rule) try ruleTable(g.arena, @field(T, f)) else "";
             try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = {d}{s}", .{ prefix, try gen.upper(g.arena, gen.unquote(f)), v, sep }), .doc = try withSuffix(g.arena, g.doc(name ++ "." ++ f), "", try g.arena.print("{s}{s}", .{ extra, suffix })) });
         }
     }
@@ -230,10 +230,10 @@ fn writeEnum(g: *gen.Gen, comptime name: []const u8) !void {
     if (T == Table) try writeRowTypes(g);
 }
 
-fn ruleTable(arena: std.mem.Allocator, r: lw.Deviation.Rule) ![]const u8 {
-    inline for (@typeInfo(lw.Deviation.Rule).@"enum".field_names) |f| {
-        if (r == @field(lw.Deviation.Rule, f)) {
-            const t = @field(lw.Deviation.Rule.tables, f) orelse return "";
+fn ruleTable(arena: std.mem.Allocator, r: lw.Stored.Deviation.Rule) ![]const u8 {
+    inline for (@typeInfo(lw.Stored.Deviation.Rule).@"enum".field_names) |f| {
+        if (r == @field(lw.Stored.Deviation.Rule, f)) {
+            const t = @field(lw.Stored.Deviation.Rule.tables, f) orelse return "";
             return arena.print(" (rows of LW_T_{s})", .{try gen.upper(arena, @tagName(t))});
         }
     }
