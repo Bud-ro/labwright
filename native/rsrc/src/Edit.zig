@@ -14,7 +14,7 @@ const types = @import("section/types.zig");
 const Doc = lw.Doc;
 const Edit = @This();
 const Table = lw.Table;
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Reserved = lw.fields.Reserved;
 const Rule = lw.Deviation.Rule;
 const RecordFlags = lw.Record.Flags;
@@ -77,7 +77,7 @@ pub fn deinit(e: *Edit) void {
 /// DRAFT: Adds `data` to the pool of the new document and gives the span where it lies. The new pool
 /// begins with the stored pool of the base, so the spans of the base's stored rows stay valid.
 /// `error.TooLarge` when the pool would pass 4 GiB. A failed call leaves the edit as it was.
-pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
+pub fn bytes(e: *Edit, data: []const u8) error{ OutOfMemory, TooLarge }!BytesSpan {
     const gpa = e.gpa;
     if (e.pool == null) {
         var list: std.ArrayList(u8) = .empty;
@@ -428,7 +428,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span.Undecoded, encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span(.undecoded), encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
     const records = doc.stored.records;
     const items = doc.stored.items;

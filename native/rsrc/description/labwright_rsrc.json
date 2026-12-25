@@ -1070,7 +1070,7 @@
     {"name":"edit","type":{"kind":"pointer","to":{"kind":"handle","c_type":"lw_edit"}}},
     {"name":"bytes","type":{"kind":"pointer","to":{"kind":"int","bits":8,"signed":false}}},
     {"name":"len","type":{"kind":"size"}},
-    {"name":"at","type":{"kind":"pointer","to":{"kind":"struct","c_type":"lw_span"}}}
+    {"name":"at","type":{"kind":"pointer","to":{"kind":"span"}}}
    ]
   },
   {

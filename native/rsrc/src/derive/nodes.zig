@@ -11,7 +11,7 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const structures = @import("structures.zig");
-const Span = lw.fields.Span;
+const TextSpan = lw.fields.Span(.text);
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.Terminal.Role;
 const TerminalFlags = lw.Terminal.Flags;
@@ -241,7 +241,7 @@ pub fn insideOf(c: *const ObjectGraph, s: *const structures.Built, node_of: []co
     return none;
 }
 
-fn typeName(c: *const ObjectGraph, type_row: u32) Span {
+fn typeName(c: *const ObjectGraph, type_row: u32) TextSpan {
     const types = c.doc.stored.types;
     var row = type_row;
     for (0..typedef_depth) |_| {
@@ -570,7 +570,7 @@ const Builder = struct {
             if (parts.next()) |part| {
                 t.part_flags = c.objects[part].flags;
                 if (t.glyph == .none) t.glyph = .from(c.facts[part].term_bmp);
-                t.name = .of(typeName(c, c.typeOf(part)));
+                t.name = typeName(c, c.typeOf(part));
             }
             if (t.glyph == .none) {
                 if (t.border.index()) |border| t.glyph = .from(c.facts[border].term_bmp);

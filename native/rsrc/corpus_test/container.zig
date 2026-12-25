@@ -63,7 +63,7 @@ fn extentsPlaceRows(ctx: *Ctx) void {
         const f = info.fields[law.num(e.field_index)];
         if (!spanField(f.type)) continue;
         const raw = doc.rowBytes(e.table);
-        const span = std.mem.bytesToValue(lw.fields.Span.Bytes, raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.fields.Span.Bytes)]);
+        const span = std.mem.bytesToValue(lw.fields.Span(.bytes), raw[@as(usize, law.num(e.row)) * info.row_size + f.offset ..][0..@sizeOf(lw.fields.Span(.bytes))]);
         if (span.len != e.len or @as(u64, e.at) + e.len > image.len or !std.mem.eql(u8, pool[span.at..][0..span.len], image[e.at..][0..e.len])) {
             ctx.fail(.extent, i, "{s}.{s} of row {d} is placed at {d}+{d}, which is not its {d} bytes", .{ info.table, f.name, e.row, e.at, e.len, span.len });
         }

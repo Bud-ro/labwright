@@ -8,7 +8,6 @@ const Colors = lw.fields.Colors;
 const Fourcc = lw.fields.Fourcc;
 const Point = lw.fields.Point;
 const Rect = lw.fields.Rect;
-const Span = lw.fields.Span;
 const Table = lw.Table;
 const VersionWord = lw.fields.VersionWord;
 
@@ -126,8 +125,8 @@ pub const Form = union(enum) {
     ref: struct { table: Table, nullable: bool },
     /// DRAFT: Rows of a table (`lw.fields.Run`).
     run: Table,
-    /// DRAFT: Bytes of a pool (`Span`).
-    span: Span.Kind,
+    /// DRAFT: Bytes of a pool (`lw.fields.Span`).
+    span: lw.fields.SpanKind,
     /// DRAFT: One element per name (`lw.fields.Rect`, `lw.fields.Point`, `lw.fields.Colors`).
     array: struct { element: type, names: []const [:0]const u8 },
     /// DRAFT: An enumeration that names values.
@@ -174,8 +173,8 @@ pub fn formOf(T: type) Form {
         else if (e.field_names.len == 0) .scalar else .enumeration,
         .@"struct" => |s| if (@hasDecl(T, "boolean_in"))
             .{ .boolean = T.boolean_in }
-        else if (@hasDecl(T, "span_kind"))
-            .{ .span = T.span_kind }
+        else if (@hasDecl(T, "kind") and @TypeOf(T.kind) == lw.fields.SpanKind)
+            .{ .span = T.kind }
         else switch (s.layout) {
             .@"packed" => .flags,
             .@"extern" => if (@hasDecl(T, "table")) .{ .run = T.table } else .@"struct",

@@ -12,7 +12,7 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Ref = lw.fields.Ref;
 const Optional = lw.fields.Optional;
 const Code = types.Code;
@@ -50,7 +50,7 @@ pub const Built = struct {
 
 const Flat = struct {
     bytes: []const u8,
-    span: Span,
+    span: BytesSpan,
     scalar: bool,
     buf: [4]u8 = undefined,
 };
@@ -118,7 +118,7 @@ fn unpad(row: *lw.Constant, f: Flat) void {
     if (!f.scalar) row.raw.len -= zero_pad;
 }
 
-fn sub(f: Flat, at: usize, len: usize) Span {
+fn sub(f: Flat, at: usize, len: usize) BytesSpan {
     if (!f.scalar) return .{ .at = f.span.at + @as(u32, @intCast(at)), .len = @intCast(len) };
     return .empty;
 }
@@ -365,7 +365,7 @@ fn blank(object: Optional(Ref(lw.Object)), ty: Optional(Ref(lw.Type))) lw.Consta
     return declarations.row(lw.Constant, .{ .object = object, .type = ty, .path_base = .none });
 }
 
-pub fn pathBody(bytes: []const u8) ?Span {
+pub fn pathBody(bytes: []const u8) ?BytesSpan {
     if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
     const content = be32(bytes, types.path.length_at);
     const end: usize = @intCast(@min(path_head + @as(u64, content), bytes.len));
@@ -377,7 +377,7 @@ pub fn pathBody(bytes: []const u8) ?Span {
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 
-fn shownLabel(c: *const ObjectGraph, r: u32) Span {
+fn shownLabel(c: *const ObjectGraph, r: u32) lw.fields.Span(.text) {
     var shells = c.children(r);
     while (shells.next()) |shell| {
         var parts = c.children(shell);
@@ -413,7 +413,7 @@ fn formatOf(c: *const ObjectGraph, r: u32) u32 {
     return last;
 }
 
-const Pre100Default = union(enum) { slot: Span, unstored };
+const Pre100Default = union(enum) { slot: BytesSpan, unstored };
 
 fn pre100DefaultValue(c: *const ObjectGraph, r: u32) ?Pre100Default {
     const offset = c.facts[r].pre100_td_offset orelse return null;
@@ -446,7 +446,7 @@ fn stored(b: *Builder, row: *lw.Constant, rec_row: u32) error{OutOfMemory}!void 
     if (row.type.index()) |ty| _ = try b.typed(row, f, ty);
 }
 
-fn slotted(b: *Builder, row: *lw.Constant, span: Span) error{OutOfMemory}!void {
+fn slotted(b: *Builder, row: *lw.Constant, span: BytesSpan) error{OutOfMemory}!void {
     row.raw = .of(span);
     if (row.type.index()) |ty| _ = try b.typed(row, .{ .bytes = b.graph.pool[span.at..][0..span.len], .span = span, .scalar = false }, ty);
 }
@@ -495,7 +495,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
         const r: u32 = @intCast(ri);
         if (c.class(r) != .constant or !c.isDiagram(r)) continue;
         var row = blank(.of(r), obj.type);
-        row.label = .of(shownLabel(c, r));
+        row.label = shownLabel(c, r);
         row.format = .of(c.packedText(formatOf(c, r)));
         row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);

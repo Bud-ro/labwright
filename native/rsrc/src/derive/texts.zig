@@ -7,7 +7,7 @@ const HeapWalk = @import("HeapWalk.zig");
 const lw = @import("../labwright_rsrc.zig");
 const ObjectGraph = @import("ObjectGraph.zig");
 const std = @import("std");
-const Span = lw.fields.Span;
+const Span = lw.fields.Span(.text);
 const Kind = lw.ObjectText.Kind;
 const none = lw.schema.none;
 
@@ -303,7 +303,7 @@ pub fn build(c: *const ObjectGraph) error{OutOfMemory}!Built {
     errdefer texts.deinit(gpa);
     for (w.found.items) |f| {
         if (f.object == none) continue;
-        try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = .of(f.text) });
+        try texts.append(gpa, .{ .object = .of(f.object), .kind = f.kind, .text = f.text });
     }
     const table = fontTable(doc);
     const fonts = doc.stored.fonts;

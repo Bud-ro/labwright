@@ -709,6 +709,7 @@ String generateNative() {
     'enum' => nativeType(backing[t['c_type']]!),
     'handle' => '${_typeName(t['c_type'])}Handle',
     'struct' => '${_typeName((passed..add(t['c_type'] as String)).last)}Struct',
+    'span' => nativeType({'kind': 'struct', 'c_type': 'lw_span'}),
     'pointer' => 'Pointer<${nativeType(t['to'] as Map<String, dynamic>)}>',
     final kind => throw StateError('no FFI type for a $kind'),
   };

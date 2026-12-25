@@ -240,7 +240,7 @@ fn readBody(b: *Builder, scratch: *Scratch, payload: []const u8, row: u32, depth
     scratch.inflated.clearRetainingCapacity();
     const inflated = try inflate(b, scratch, payload, row, if (is_heap) &scratch.inflated else &b.pool, inflated_total);
     const body = inflated orelse payload;
-    const in_pool: ?lw.fields.Span = if (inflated != null and !is_heap) .{ .at = @intCast(pool_at), .len = @intCast(body.len) } else null;
+    const in_pool: ?lw.fields.Span(.bytes) = if (inflated != null and !is_heap) .{ .at = @intCast(pool_at), .len = @intCast(body.len) } else null;
     if (is_heap) {
         if (try heap.frame(b, body, row, &scratch.scopes)) return;
     } else if (body.len >= magic.len and std.mem.eql(u8, body[0..magic.len], magic)) {
@@ -284,7 +284,7 @@ fn nested(b: *Builder, body: []const u8, row: u32, depth: u32) Error!bool {
     return true;
 }
 
-fn addOpaque(b: *Builder, row: u32, span: lw.fields.Span) Error!void {
+fn addOpaque(b: *Builder, row: u32, span: lw.fields.Span(.bytes)) Error!void {
     const gpa = b.gpa;
     b.tables.sections.items[row].body_table = .@"opaque";
     b.tables.sections.items[row].body = .of(b.tables.opaques.items.len);

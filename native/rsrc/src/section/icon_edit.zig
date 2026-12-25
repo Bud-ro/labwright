@@ -7,7 +7,7 @@ const Error = @import("bytes.zig").Fault || error{OutOfMemory};
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("types.zig");
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
 pub const tag_name = "NI_IconEditor";
@@ -53,7 +53,7 @@ fn class(b: *Builder, r: *Cursor) Error!Class {
     return c;
 }
 
-const Picture = struct { form: PictureForm, top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0, depth: u16 = 0, unknown20: u32 = 0, unknown24: u32 = 0, unknown28: u16 = 0, pixels: Span = .empty, mask: Span = .empty, picture: Span = .empty };
+const Picture = struct { form: PictureForm, top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0, depth: u16 = 0, unknown20: u32 = 0, unknown24: u32 = 0, unknown28: u16 = 0, pixels: BytesSpan = .empty, mask: BytesSpan = .empty, picture: BytesSpan = .empty };
 
 fn picture(r: *Cursor, len: usize) Error!Picture {
     const start = r.at;

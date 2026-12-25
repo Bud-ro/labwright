@@ -282,63 +282,36 @@ pub const VersionWord = enum(u32) {
     };
 };
 
-/// DRAFT: A run of bytes in a pool: `len` bytes from offset `at`.
-pub const Span = extern struct {
-    at: u32,
-    len: u32,
-
-    /// DRAFT: The empty span.
-    pub const empty: Span = .{ .at = 0, .len = 0 };
-
-    /// DRAFT: The span of the same bytes as `s`, a span of any kind.
-    pub fn of(s: anytype) Span {
-        return .{ .at = s.at, .len = s.len };
-    }
-
-    /// DRAFT: What the bytes of a span are.
-    pub const Kind = enum {
-        /// DRAFT: Text as the file holds it, in the code page the document's summary names.
-        text,
-        /// DRAFT: Text in UTF-8.
-        utf8,
-        /// DRAFT: Bytes whose meaning the field states.
-        bytes,
-        /// DRAFT: Bytes the reader carries and writes back without decoding their structure.
-        undecoded,
-        /// DRAFT: Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
-        /// interpret.
-        classed,
-    };
-
-    /// DRAFT: `len` bytes from offset `at` of a document's pool, holding bytes of kind `kind`.
-    pub fn Typed(comptime kind: Kind) type {
-        return extern struct {
-            at: u32,
-            len: u32,
-
-            /// DRAFT: What the bytes are.
-            pub const span_kind = kind;
-            /// DRAFT: The empty span.
-            pub const empty: @This() = .{ .at = 0, .len = 0 };
-
-            /// DRAFT: The span of the same bytes as `s`, a span of any kind.
-            pub fn of(s: anytype) @This() {
-                return .{ .at = s.at, .len = s.len };
-            }
-        };
-    }
-
-    /// DRAFT: A text of a document in the code page of the file.
-    pub const Text = Typed(.text);
-    /// DRAFT: A text of a document in UTF-8.
-    pub const Utf8 = Typed(.utf8);
-    /// DRAFT: Bytes of a document whose meaning the field states.
-    pub const Bytes = Typed(.bytes);
-    /// DRAFT: Undecoded bytes of a document.
-    pub const Undecoded = Typed(.undecoded);
-    /// DRAFT: Classed bytes of a document.
-    pub const Classed = Typed(.classed);
+/// DRAFT: What the bytes of a span are.
+pub const SpanKind = enum {
+    /// DRAFT: Text as the file holds it, in the code page the document's summary names.
+    text,
+    /// DRAFT: Text in UTF-8.
+    utf8,
+    /// DRAFT: Bytes whose meaning the field states.
+    bytes,
+    /// DRAFT: Bytes the reader carries and writes back without decoding their structure.
+    undecoded,
+    /// DRAFT: Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
+    /// interpret.
+    classed,
 };
+
+/// DRAFT: `len` bytes from offset `at` of a document's pool, holding bytes of kind `span_kind`.
+pub fn Span(comptime span_kind: SpanKind) type {
+    return extern struct {
+        at: u32,
+        len: u32,
+
+        pub const kind = span_kind;
+        pub const empty: @This() = .{ .at = 0, .len = 0 };
+
+        /// DRAFT: The span of the same bytes as `s`, a span of any kind.
+        pub fn of(s: anytype) @This() {
+            return .{ .at = s.at, .len = s.len };
+        }
+    };
+}
 
 /// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
 pub fn Bool(T: type) type {

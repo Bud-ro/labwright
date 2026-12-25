@@ -349,7 +349,7 @@ fn undecodedAccounted(ctx: *Ctx) void {
             var k: usize = 0;
             while (k < raw.len) : (k += info.row_size) {
                 for (info.fields) |f| {
-                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.fields.Span.Bytes, raw[k + f.offset ..][0..@sizeOf(lw.fields.Span.Bytes)]).len;
+                    if (f.type == .undecoded) held_bytes += std.mem.bytesToValue(lw.fields.Span(.bytes), raw[k + f.offset ..][0..@sizeOf(lw.fields.Span(.bytes))]).len;
                 }
             }
         }

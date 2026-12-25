@@ -7,7 +7,7 @@ const codes = @import("../catalog/codes.zig");
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const Doc = lw.Doc;
-const Span = lw.fields.Span;
+const TextSpan = lw.fields.Span(.text);
 const Encoding = lw.Summary.TextEncoding;
 const Basis = lw.Summary.TextEncodingBasis;
 
@@ -210,7 +210,7 @@ pub fn ofFont(name: []const u8) ?Encoding {
     return null;
 }
 
-pub fn ofDocument(doc: *const Doc, high_texts: []const Span) Verdict {
+pub fn ofDocument(doc: *const Doc, high_texts: []const TextSpan) Verdict {
     const sections = doc.stored.sections;
     for (doc.stored.versions) |v| {
         const s = v.section.get(sections) orelse continue;

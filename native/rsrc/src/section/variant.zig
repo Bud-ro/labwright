@@ -9,7 +9,7 @@ const icon_edit = @import("icon_edit.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const types = @import("types.zig");
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
 const word = 4;
@@ -24,7 +24,7 @@ fn isText(bytes: []const u8) bool {
     return true;
 }
 
-const Value = struct { data: Span, classed: Span };
+const Value = struct { data: BytesSpan, classed: BytesSpan };
 
 fn splitValue(f: *const Frame, value_row: ?u32, at: usize, end: usize) Value {
     const whole: Value = .{ .data = f.span(at, end - at), .classed = .empty };
@@ -47,7 +47,7 @@ const Frame = struct {
     steps: *u64,
     icon: bool,
 
-    fn span(f: *const Frame, at: usize, len: usize) Span {
+    fn span(f: *const Frame, at: usize, len: usize) BytesSpan {
         return .{ .at = f.base + @as(u32, @intCast(at)), .len = @intCast(len) };
     }
 
@@ -56,7 +56,7 @@ const Frame = struct {
         return @import("bytes.zig").be32(f.data, at);
     }
 
-    fn body(f: *const Frame, start: usize, name: lw.fields.Span.Text) error{OutOfMemory}!?Body {
+    fn body(f: *const Frame, start: usize, name: lw.fields.Span(.text)) error{OutOfMemory}!?Body {
         const gpa = f.b.gpa;
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;

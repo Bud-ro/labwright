@@ -86,7 +86,7 @@ test "the C edit functions end the edit at commit, keep a failed status for comm
     var e: ?*c.lw_edit.zig = null;
     var edited: ?*Doc = null;
     var refusal: lw.Edit.Refusal = undefined;
-    var span: lw.fields.Span = undefined;
+    var span: lw.fields.Span(.bytes) = undefined;
     try testing.expectEqual(c.Status.bad_argument, c.lw_edit_begin(null, &e));
     try testing.expectEqual(c.Status.ok, c.lw_edit_begin(base, &e));
     try testing.expectEqual(c.Status.invalid_edit, c.lw_edit_table(e, .fault, null, 0));

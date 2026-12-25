@@ -136,7 +136,7 @@ pub fn bytes(doc: *const Doc, span: anytype) []const u8 {
 }
 
 /// DRAFT: A text of this document's rows in UTF-8.
-pub fn text(doc: *const Doc, span: lw.fields.Span.Text) []const u8 {
+pub fn text(doc: *const Doc, span: lw.fields.Span(.text)) []const u8 {
     const all = doc.derived.utf8_texts;
     var lo: usize = 0;
     var hi: usize = all.len;

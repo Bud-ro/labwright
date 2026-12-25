@@ -19,7 +19,7 @@ const variant = @import("variant.zig");
 const Tag = codes.Tag;
 const Builder = @import("../Builder.zig");
 const Table = lw.Table;
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
 const TextForm = lw.TextBlock.Form;
@@ -1028,7 +1028,7 @@ fn emfWord(d: []const u8, k: usize) u32 {
     return std.mem.readInt(u32, d[k * word ..][0..word], .little);
 }
 
-fn spanOf(at: u32, len: u32) Span {
+fn spanOf(at: u32, len: u32) BytesSpan {
     return if (len == 0) .empty else .{ .at = at, .len = len };
 }
 
@@ -1044,7 +1044,7 @@ const emf_comment = struct {
     const data_head = 24;
 };
 
-fn metafileComment(b: *Builder, r: *const Cursor, x: *lw.MetafileRecord, params: Span) Error!void {
+fn metafileComment(b: *Builder, r: *const Cursor, x: *lw.MetafileRecord, params: BytesSpan) Error!void {
     const gpa = b.gpa;
     const d = r.d[params.at - r.base ..][0..params.len];
     if (d.len < emf_comment.words * word) return;
@@ -1107,7 +1107,7 @@ fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
     };
 }
 
-fn metafileRecord(b: *Builder, r: *const Cursor, kind: u32, params: Span) Error!lw.MetafileRecord {
+fn metafileRecord(b: *Builder, r: *const Cursor, kind: u32, params: BytesSpan) Error!lw.MetafileRecord {
     const gpa = b.gpa;
     var x = declarations.row(lw.MetafileRecord, .{ .type = kind, .rest = .of(params), .words = .{ .first = .of(b.tables.words.items.len), .count = 0 } });
     if (kind == emf_comment.kind) {

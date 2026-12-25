@@ -27,7 +27,7 @@ const objects_file = @import("objects.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Span = lw.fields.Span;
+const TextSpan = lw.fields.Span(.text);
 const none = lw.schema.none;
 
 pub const part_role = struct {
@@ -260,15 +260,15 @@ fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
     return c.pool[s.at..][0..s.len];
 }
 
-pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.fields.Span.Text {
-    return .of(trimmedSpan(c, c.objects[r].label));
+pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.fields.Span(.text) {
+    return trimmedSpan(c, c.objects[r].label);
 }
 
 pub fn trimmedLabel(c: *const ObjectGraph, r: u32) []const u8 {
     return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
 }
 
-pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) Span {
+pub fn trimmedSpan(c: *const ObjectGraph, s: anytype) TextSpan {
     var at = s.at;
     var len = s.len;
     while (len != 0 and std.ascii.isWhitespace(c.pool[at])) {
@@ -528,7 +528,7 @@ pub fn create(doc: *const Doc, packed_texts: []const objects_file.PackedText) er
 }
 
 /// DRAFT: The span of the text packed as `value`, or an empty span.
-pub fn packedText(c: *const ObjectGraph, value: u32) Span {
+pub fn packedText(c: *const ObjectGraph, value: u32) TextSpan {
     return objects_file.packedSpan(c.packed_texts, value);
 }
 

@@ -7,14 +7,14 @@ const std = @import("std");
 const utf8 = @import("../text/utf8.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
-const Span = lw.fields.Span;
+const TextSpan = lw.fields.Span(.text);
 const Encoding = lw.Summary.TextEncoding;
 
-fn lessThan(_: void, a: Span, b: Span) bool {
+fn lessThan(_: void, a: TextSpan, b: TextSpan) bool {
     return if (a.at != b.at) a.at < b.at else a.len < b.len;
 }
 
-pub fn textSpans(doc: *const Doc, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+pub fn textSpans(doc: *const Doc, out: *std.ArrayList(TextSpan)) error{OutOfMemory}!void {
     const gpa = doc.gpa;
     const pool = doc.pool();
     const endian = builtin.cpu.arch.endian();
@@ -42,13 +42,13 @@ pub fn textSpans(doc: *const Doc, out: *std.ArrayList(Span)) error{OutOfMemory}!
                     if (!holds) continue;
                 }
                 const at = block[r * info.row_size + f.offset ..];
-                const span: Span = .{ .at = std.mem.readInt(u32, at[0..4], endian), .len = std.mem.readInt(u32, at[4..8], endian) };
+                const span: TextSpan = .{ .at = std.mem.readInt(u32, at[0..4], endian), .len = std.mem.readInt(u32, at[4..8], endian) };
                 if (@as(u64, span.at) + span.len > pool.len) continue;
                 if (utf8.hasHigh(pool[span.at..][0..span.len])) try out.append(gpa, span);
             }
         }
     }
-    std.mem.sortUnstable(Span, out.items, {}, lessThan);
+    std.mem.sortUnstable(TextSpan, out.items, {}, lessThan);
     var kept: usize = 0;
     for (out.items) |s| {
         if (kept != 0 and out.items[kept - 1].at == s.at and out.items[kept - 1].len == s.len) continue;
@@ -63,7 +63,7 @@ const Built = struct { rows: []lw.Utf8Text, bytes: []u8 };
 pub fn build(doc: *const Doc, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     const gpa = doc.gpa;
     try utf8.load();
-    var spans: std.ArrayList(Span) = .empty;
+    var spans: std.ArrayList(TextSpan) = .empty;
     defer spans.deinit(gpa);
     try textSpans(doc, &spans);
     if (spans.items.len == 0) return .{ .rows = &.{}, .bytes = &.{} };

@@ -3,7 +3,7 @@
 
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
-const Span = lw.fields.Span;
+const Span = lw.fields.Span(.bytes);
 
 pub fn be16(b: []const u8, at: usize) u16 {
     return std.mem.readInt(u16, b[at..][0..2], .big);
@@ -40,7 +40,7 @@ pub const Int = enum {
 pub const Fault = error{Fault};
 
 /// DRAFT: A position in body `d`, whose first byte lies at `base` in the pool, so that what it reads can be
-/// named as a `Span`.
+/// named as a span.
 pub const Cursor = struct {
     d: []const u8,
     base: u32,

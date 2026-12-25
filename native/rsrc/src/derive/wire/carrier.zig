@@ -25,7 +25,7 @@ pub const Types = struct {
         return .{ .types = c.doc.stored.types, .pools = c.doc.stored.type_pools, .words = c.doc.stored.words, .texts = c.doc.stored.texts, .pool = c.pool };
     }
 
-    fn bytes(t: *const Types, s: lw.fields.Span.Text) []const u8 {
+    fn bytes(t: *const Types, s: lw.fields.Span(.text)) []const u8 {
         return t.pool[s.at..][0..s.len];
     }
 

@@ -99,7 +99,7 @@ const Adopter = struct {
         c.dropped.deinit(gpa);
     }
 
-    fn body(c: *Adopter, row: u32) lw.fields.Span.Undecoded {
+    fn body(c: *Adopter, row: u32) lw.fields.Span(.undecoded) {
         return c.b.tables.sections.items[row].body.at(c.b.tables.opaques.items).bytes;
     }
 

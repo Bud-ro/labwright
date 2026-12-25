@@ -170,6 +170,7 @@ const emit_file = @import("container/emit.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
+const BytesSpan = lw.fields.Span(.bytes);
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = declarations.Open(Table);
@@ -257,7 +258,8 @@ pub const lw_doc = names(lw.Doc);
 /// DRAFT: An edit in progress, from lw_edit_begin to lw_edit_commit or lw_edit_abort.
 pub const lw_edit = names(EditHandle);
 pub const lw_status = names(Status);
-pub const lw_span = names(lw.fields.Span);
+/// DRAFT: A run of bytes in a pool: `len` bytes from offset `at`.
+pub const lw_span = names(BytesSpan);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
 pub const lw_fourcc = names(lw.fields.Fourcc);
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
@@ -660,7 +662,7 @@ pub export fn lw_edit_begin(base: ?*const Doc, edit: ?*?*EditHandle) callconv(.c
 /// the new document. Returns LW_STATUS_BAD_ARGUMENT for a null `edit` or `at`, or a null `bytes` with
 /// `len` above 0; LW_STATUS_TOO_LARGE when the pool would pass 4 GiB; and LW_STATUS_OUT_OF_MEMORY.
 /// After a failure, lw_edit_commit returns the same status.
-pub export fn lw_edit_bytes(edit: ?*EditHandle, bytes: ?[*]const u8, len: usize, at: ?*lw.fields.Span) callconv(.c) Status {
+pub export fn lw_edit_bytes(edit: ?*EditHandle, bytes: ?[*]const u8, len: usize, at: ?*BytesSpan) callconv(.c) Status {
     const h = edit orelse return .bad_argument;
     const dst = at orelse return .bad_argument;
     const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .bad_argument)[0..len];

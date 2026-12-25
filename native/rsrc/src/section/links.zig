@@ -11,7 +11,7 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const types = @import("types.zig");
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Fourcc = lw.fields.Fourcc;
 const Slot = lw.LinkPart.Slot;
 const BodyWriter = types.BodyWriter;
@@ -122,7 +122,7 @@ const Cursor = struct {
         return !c.atLeast(.v8_0);
     }
 
-    fn span(c: *const Cursor, at: usize, len: usize) Span {
+    fn span(c: *const Cursor, at: usize, len: usize) BytesSpan {
         return .{ .at = c.base + @as(u32, @intCast(at)), .len = @intCast(len) };
     }
 
@@ -130,7 +130,7 @@ const Cursor = struct {
         if (n > c.body.len - c.at) return error.Stop;
     }
 
-    fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
+    fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: BytesSpan) error{OutOfMemory}!void {
         const gpa = c.b.gpa;
         c.padded = false;
         try c.b.tables.link_parts.append(gpa, .{ .kind = kindOf(slot), .slot = slot, .value = value, .extent = extent, .bytes = .of(bytes), .rest = .empty });

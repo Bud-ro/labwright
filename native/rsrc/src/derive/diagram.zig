@@ -76,7 +76,7 @@ pub fn compute(doc: *Doc, graph: *const ObjectGraph) error{OutOfMemory}!void {
 
 fn settleEncoding(doc: *const Doc, row: *lw.Summary) error{OutOfMemory}!void {
     const gpa = doc.gpa;
-    var spans: std.ArrayList(lw.fields.Span) = .empty;
+    var spans: std.ArrayList(lw.fields.Span(.text)) = .empty;
     defer spans.deinit(gpa);
     try utf8_text.textSpans(doc, &spans);
     const verdict = encoding.ofDocument(doc, spans.items);

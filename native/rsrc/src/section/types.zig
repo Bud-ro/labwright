@@ -10,7 +10,7 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Type = lw.Type;
 const Shape = lw.Type.Shape;
 const Grammar = lw.TypePool.Grammar;
@@ -309,7 +309,7 @@ pub const Decoder = struct {
         return error.Fault;
     }
 
-    fn span(d: *const Decoder, at: usize, len: usize) Span {
+    fn span(d: *const Decoder, at: usize, len: usize) BytesSpan {
         return .{ .at = d.base + @as(u32, @intCast(at)), .len = @intCast(len) };
     }
 

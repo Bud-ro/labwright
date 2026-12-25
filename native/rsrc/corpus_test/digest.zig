@@ -84,7 +84,7 @@ fn column(comptime part: Part, comptime size: u16, piece: Piece, raw: []const u8
         const v = switch (part) {
             .plain => if (size == 0) wide(bytes) else word(bytes[0..size]),
             .span => s: {
-                const s = std.mem.bytesToValue(lw.fields.Span.Bytes, bytes[0..@sizeOf(lw.fields.Span.Bytes)]);
+                const s = std.mem.bytesToValue(lw.fields.Span(.bytes), bytes[0..@sizeOf(lw.fields.Span(.bytes))]);
                 break :s referred(pool, s.at, s.len);
             },
             .record_value => r: {

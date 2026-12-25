@@ -6,7 +6,7 @@ const rules = @import("rules.zig");
 const std = @import("std");
 const Builder = @This();
 const Table = lw.Table;
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Doc = lw.Doc;
 
 /// DRAFT: A list of rows for each stored table, named as its field of `lw.Stored`, and one for
@@ -76,7 +76,7 @@ pub fn OpenRun(comptime t: Table) type {
 }
 
 /// DRAFT: Adds `data` to the pool, and gives its span.
-pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
+pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!BytesSpan {
     const at = b.pool.items.len;
     if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
     try b.pool.appendSlice(b.gpa, data);
@@ -90,7 +90,7 @@ pub fn deviate(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, dat
 }
 
 /// DRAFT: Records bytes already in the pool as a deviation of `rule` at row `row` of `table`.
-pub fn deviateSpan(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
+pub fn deviateSpan(b: *Builder, rule: lw.Deviation.Rule, table: Table, row: u32, span: BytesSpan) error{OutOfMemory}!void {
     const index: u32 = @intCast(b.tables.deviations.items.len);
     try b.tables.deviations.append(b.gpa, .{ .rule = rule, .table = table, .row = .of(row), .bytes = .of(span) });
     try b.overrides.put(b.gpa, rules.overrideKey(rule, row), .{ .span = span, .row = index });

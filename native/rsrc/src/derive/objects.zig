@@ -18,7 +18,7 @@ const std = @import("std");
 const texts_file = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const Span = lw.fields.Span;
+const BytesSpan = lw.fields.Span(.bytes);
 const Role = lw.catalog.Class.Role;
 const none = schema.none;
 
@@ -52,7 +52,7 @@ const Work = struct {
     type_desc: ?u32 = null,
     dco: ?u32 = null,
     label: LabelState = .none,
-    span: Span = .empty,
+    span: BytesSpan = .empty,
     colors: lw.fields.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
@@ -121,10 +121,10 @@ const right = 3;
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
 /// DRAFT: A text packed into a number record: the record's value, and the span of its text.
-pub const PackedText = struct { value: u32, span: lw.fields.Span };
+pub const PackedText = struct { value: u32, span: lw.fields.Span(.text) };
 
 /// DRAFT: The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
-pub fn packedSpan(all: []const PackedText, value: u32) lw.fields.Span {
+pub fn packedSpan(all: []const PackedText, value: u32) lw.fields.Span(.text) {
     var lo: usize = 0;
     var hi: usize = all.len;
     while (lo < hi) {
@@ -445,7 +445,7 @@ fn isSpace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\n' or c == '\r' or c == 0x0b or c == 0x0c;
 }
 
-fn trimmed(pool: []const u8, s: Span) Span {
+fn trimmed(pool: []const u8, s: BytesSpan) BytesSpan {
     var at = s.at;
     var len = s.len;
     while (len != 0 and isSpace(pool[at])) {
@@ -606,7 +606,7 @@ fn typeJoin(doc: *const Doc) Join {
     return .{ .resolvable = true, .base = @as(i64, d.b) - first_heap_type, .top_types_first = p.top_types.first.index(), .top_types_count = p.top_types.count, .pool = p };
 }
 
-fn pre86TextRecordText(doc: *const Doc, id: u32) Span {
+fn pre86TextRecordText(doc: *const Doc, id: u32) BytesSpan {
     const sections = doc.stored.sections;
     for (doc.stored.text_records) |t| {
         if (t.section.at(sections).id != @as(i32, @bitCast(id))) continue;
