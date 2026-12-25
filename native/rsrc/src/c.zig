@@ -315,14 +315,14 @@ pub const contracts: Note = .heading;
 pub const writing: Note = .heading;
 pub const lw_emit_form = names(lw.Doc.EmitForm);
 
+/// DRAFT: Tables
+pub const tables: Note = .heading;
+pub const lw_table = names(lw.Table);
+
 /// DRAFT: Editing
 pub const editing: Note = .heading;
 pub const lw_rule = names(lw.Deviation.Rule);
 pub const lw_refusal = names(lw.Edit.Refusal);
-
-/// DRAFT: Tables
-pub const tables: Note = .heading;
-pub const lw_table = names(lw.Table);
 
 /// DRAFT: DERIVED: where to start
 pub const derived_where_to_start: Note = .heading;

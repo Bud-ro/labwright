@@ -1,28 +1,25 @@
 //! DRAFT: Writes the description, what a binding generator reads of the C interface, as JSON: one object.
-//!   - "format": "labwright_rsrc description".
-//!   - "order": the enums and sets of flags in header order, each as {"name"}.
-//!   - "constants", "handles", "enums", "flags", "structs", "tables", "functions": the declarations of
-//!     each kind. A constant gives "c_name", "doc" and "value"; a handle "name". A "name" is the
-//!     PascalCase of the C name less `lw_`, but a table's is its own name. A doc is {"summary", "body"}:
-//!     the first sentence, then the rest, where "\n\n" parts paragraphs and "\n" starts an item of a list.
-//!   - A type is an object whose "kind" is one of: "int" (bits, signed, c_type); "float" (bits); "bool";
-//!     "nullable" (bits: all ones is no value); "reserved" (bits: zero); "fourcc"; "float_bits" (a
-//!     float's bits in a u32); "version_word"; "type_index"; "top_position"; "key" (catalog, fourcc: a
-//!     key of the catalog list of that name); "enum" (name, c_type); "flags" (name); "table" (c_type: the
-//!     u16 number of a table); "row" (table); "any_row" (a u32 row of the table that another field
-//!     names); "run" (table: a u32 first row and a u32 count); "span" (a u32 offset and a u32 length in
-//!     the document's pool); "array" (element, names: one element per name); "struct" (c_type); "handle"
-//!     (name); "text" (a string of a catalog row); "pointer" (to); "rows" (the rows of a table a
-//!     function hands out); "void".
-//!   - An enum: "name", "c_name", "backing" an int type, "open" when a field may hold values it does not
-//!     name, and "values", each with "name", "value", "doc" and "role_unknown".
-//!   - A set of flags: "name", "c_name", "backing" and "bits", each with "name", "mask", "doc" and
-//!     "role_unknown".
-//!   - A struct: "name", "c_name" and "fields", each with "name" and "type".
-//!   - A table: "name", "id" its lw_table value, "doc", "stored" (false for a derived table), "row_c_name",
-//!     "row_size" and "fields", each with "name", "offset", "size", "type", "doc", "sorted" (the rows
-//!     ascend by it) and "role_unknown".
-//!   - A function: "c_name", "returns" a type and "params", each with "name" and "type".
+//!   - "constants", "handles", "enums", "structs", "tables", "functions": the declarations of each kind,
+//!     each but a table named by its C name, "c_name". A constant gives "doc" and "value". A doc is a
+//!     string, where "\n\n" parts paragraphs and "\n" starts an item of a list.
+//!   - A type is an object whose "kind" is one of: "int" (bits, signed); "size" (a size_t); "float"
+//!     (bits); "bool"; "nullable" (bits: all ones is no value); "reserved" (bits: zero); "fourcc";
+//!     "float_bits" (a float's bits in a u32); "version_word"; "type_index"; "top_position"; "key"
+//!     (catalog, fourcc: a key of the catalog list of that name); "enum" and "flags" (c_type); "table"
+//!     (bits: the number of a table); "row" (table); "any_row" (a u32 row of the table that another
+//!     field names); "run" (table: a u32 first row and a u32 count); "span" (a u32 offset and a u32
+//!     length in the document's pool); "array" (element, names: one element per name); "struct" and
+//!     "handle" (c_type); "text" (a string of a catalog row); "pointer" (to); "rows" (the rows of a
+//!     table a function hands out); "void".
+//!   - An enum, in header order: "backing" an int type, "open" when a field may hold values it does
+//!     not name, or "flags" for a set of flags, and "values", each with "name", "value" (a flag's
+//!     mask), "doc" and "role_unknown". The tables' numbers are the tables' "id". A boolean member
+//!     is given only when it is true.
+//!   - A struct: "fields", each with "name" and "type".
+//!   - A table: "name" (its row struct is `lw_` and the name), "id", "doc", "stored" (false for a
+//!     derived table), "row_size" and "fields", each with "name", "offset", "size", "type", "doc",
+//!     "sorted" (the rows ascend by it) and "role_unknown".
+//!   - A function: "returns" a type and "params", each with "name" and "type".
 
 const internal = @import("labwright_rsrc_internal");
 const declarations = internal.declarations;
@@ -57,27 +54,9 @@ pub const Ctx = struct {
     }
 
     fn doc(c: Ctx, key: []const u8) !void {
-        try c.j.objectField("doc");
-        const text = try gen.softText(c.g.arena, c.g.doc(key));
-        const cut = summaryEnd(text);
-        const was = try c.begin(true);
-        try c.field("summary", text[0..cut]);
-        try c.field("body", std.mem.trimStart(u8, text[cut..], " \n"));
-        try c.end(was);
+        try c.field("doc", try gen.softText(c.g.arena, c.g.doc(key)));
     }
 };
-
-fn summaryEnd(text: []const u8) usize {
-    var i: usize = 0;
-    while (i + 1 < text.len) : (i += 1) {
-        if (text[i] == '\n' and text[i + 1] == '\n') return i;
-        if (text[i] == '.' and (text[i + 1] == ' ' or text[i + 1] == '\n')) {
-            const next = std.mem.trimStart(u8, text[i + 1 ..], " \n");
-            if (next.len != 0 and (std.ascii.isUpper(next[0]) or next[0] == '-' or std.ascii.isDigit(next[0]))) return i + 1;
-        }
-    }
-    return text.len;
-}
 
 fn bitsOf(T: type) u16 {
     return @typeInfo(T).int.bits;
@@ -93,7 +72,7 @@ pub fn writeType(c: Ctx, T: type) !void {
         .boolean => try c.field("kind", "bool"),
         .table => {
             try c.field("kind", "table");
-            try c.field("c_type", "lw_table");
+            try c.field("bits", bitsOf(@typeInfo(Table).@"enum".tag_type));
         },
         .float => {
             try c.field("kind", "float");
@@ -122,40 +101,21 @@ pub fn writeType(c: Ctx, T: type) !void {
             try writeType(c, a.element);
             try c.field("names", a.names);
         },
-        .int => {
+        .int => if (T == usize) try c.field("kind", "size") else {
             try c.field("kind", "int");
             try c.field("bits", bitsOf(T));
             try c.field("signed", @typeInfo(T).int.signedness == .signed);
-            try c.field("c_type", try gen.cType(c.g.arena, T));
         },
         .pointer => |p| if (T == []const u8) try c.field("kind", "text") else {
             try c.field("kind", "pointer");
             try j.objectField("to");
             try writeType(c, p.child);
         },
-        .enumeration, .scalar, .flags, .@"struct", .handle => {
-            const n = comptime gen.nameOf(T) orelse @compileError("gen_api/json.zig has no type for " ++ @typeName(T));
-            switch (comptime if (@hasDecl(c_api, n)) gen.kindOf(n) else .@"enum") {
-                .@"enum" => {
-                    try c.field("kind", "enum");
-                    try c.field("name", comptime gen.jsonName(n));
-                    try c.field("c_type", n);
-                },
-                .flags => {
-                    try c.field("kind", "flags");
-                    try c.field("name", comptime gen.jsonName(n));
-                },
-                .@"struct" => {
-                    try c.field("kind", "struct");
-                    try c.field("c_type", n);
-                },
-                .handle => {
-                    try c.field("kind", "handle");
-                    try c.field("name", comptime gen.jsonName(n));
-                },
-                else => @compileError("no type kind for " ++ n),
-            }
+        .enumeration, .flags, .@"struct", .handle => {
+            try c.field("kind", if (form == .enumeration) "enum" else @tagName(form));
+            try c.field("c_type", comptime gen.nameOf(T) orelse @compileError("gen_api/json.zig has no type for " ++ @typeName(T)));
         },
+        .scalar => @compileError("no type kind for " ++ @typeName(T)),
     }
     try c.end(was);
 }
@@ -180,78 +140,55 @@ pub fn writeFields(c: Ctx, comptime owner: []const u8, S: type, comptime meta: ?
         try writeType(c, F);
         if (meta) |m| {
             try c.doc(owner ++ "." ++ f);
-            try c.field("sorted", contains(m.sorted, f));
-            try c.field("role_unknown", contains(m.role_unknown, f));
+            if (contains(m.sorted, f)) try c.field("sorted", true);
+            if (contains(m.role_unknown, f)) try c.field("role_unknown", true);
         }
         try c.end(was);
     }
     try c.j.endArray();
 }
 
+/// DRAFT: Writes the enumeration or the set of flags `T`, whose C name is `name`.
 pub fn writeEnum(c: Ctx, comptime name: []const u8, T: type) !void {
-    const info = @typeInfo(T).@"enum";
+    const flags = @typeInfo(T) == .@"struct";
     const was = try c.begin(false);
-    try c.field("name", comptime gen.jsonName(name));
     try c.field("c_name", name);
     try c.j.objectField("backing");
-    try writeType(c, info.tag_type);
-    try c.field("open", info.mode == .nonexhaustive);
+    try writeType(c, if (flags) @typeInfo(T).@"struct".backing_integer.? else @typeInfo(T).@"enum".tag_type);
+    if (flags) try c.field("flags", true) else if (@typeInfo(T).@"enum".mode == .nonexhaustive) try c.field("open", true);
     try c.j.objectField("values");
     try c.j.beginArray();
-    inline for (info.field_names, info.field_values) |f, v| {
-        const value = try c.begin(true);
-        try c.field("name", f);
-        try c.field("value", v);
-        if (T == Table) {
-            try c.doc(comptime c_api.nameOf(declarations.of(@field(Table, f)).row).?);
-        } else try c.doc(name ++ "." ++ f);
-        try c.field("role_unknown", gen.roleUnknown(T, f));
-        try c.end(value);
-    }
+    if (flags) {
+        const info = @typeInfo(T).@"struct";
+        inline for (info.field_names, info.field_types) |f, F| {
+            if (F == bool) try writeValue(c, name, T, f, @as(u64, 1) << @bitOffsetOf(T, f));
+        }
+        inline for (info.decl_names) |d| {
+            if (@TypeOf(@field(T, d)) == std.meta.FieldEnum(T)) try writeValue(c, name, T, d, @as(u64, 1) << @bitOffsetOf(T, @tagName(@field(T, d))));
+        }
+    } else inline for (@typeInfo(T).@"enum".field_names, @typeInfo(T).@"enum".field_values) |f, v| try writeValue(c, name, T, f, v);
     try c.j.endArray();
     try c.end(was);
 }
 
-fn writeFlags(c: Ctx, comptime name: []const u8) !void {
-    const T: type = gen.declared(name);
-    const info = @typeInfo(T).@"struct";
-    const was = try c.begin(false);
-    try c.field("name", comptime gen.jsonName(name));
-    try c.field("c_name", name);
-    try c.j.objectField("backing");
-    try writeType(c, info.backing_integer.?);
-    try c.j.objectField("bits");
-    try c.j.beginArray();
-    inline for (info.field_names, info.field_types) |f, F| {
-        if (F == bool) try writeBit(c, name, T, f, @bitOffsetOf(T, f));
-    }
-    inline for (info.decl_names) |d| {
-        if (@TypeOf(@field(T, d)) == std.meta.FieldEnum(T)) try writeBit(c, name, T, d, @bitOffsetOf(T, @tagName(@field(T, d))));
-    }
-    try c.j.endArray();
-    try c.end(was);
-}
-
-fn writeBit(c: Ctx, comptime name: []const u8, T: type, comptime f: []const u8, bit: u16) !void {
+fn writeValue(c: Ctx, comptime name: []const u8, T: type, comptime f: []const u8, v: anytype) !void {
     const was = try c.begin(true);
     try c.field("name", f);
-    try c.field("mask", @as(u64, 1) << @intCast(bit));
+    try c.field("value", v);
     try c.doc(name ++ "." ++ f);
-    try c.field("role_unknown", gen.roleUnknown(T, f));
+    if (gen.roleUnknown(T, f)) try c.field("role_unknown", true);
     try c.end(was);
 }
 
 fn writeTable(c: Ctx, comptime t: Table) !void {
     const m = comptime declarations.of(t);
-    const row_name = comptime c_api.nameOf(m.row).?;
     const was = try c.begin(false);
     try c.field("name", @tagName(t));
     try c.field("id", @backingInt(t));
-    try c.doc(row_name);
+    try c.doc("lw_" ++ @tagName(t));
     try c.field("stored", m.stored);
-    try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));
-    try writeFields(c, row_name, m.row, m);
+    try writeFields(c, "lw_" ++ @tagName(t), m.row, m);
     try c.end(was);
 }
 
@@ -281,22 +218,10 @@ pub fn write(g: *gen.Gen) !void {
     var j: Json = .{ .writer = g.out, .options = .{ .whitespace = .indent_1 } };
     const c: Ctx = .{ .g = g, .j = &j };
     try j.beginObject();
-    try c.field("format", "labwright_rsrc description");
-    try j.objectField("order");
-    try j.beginArray();
-    inline for (gen.order) |name| switch (comptime gen.kindOf(name)) {
-        .@"enum", .flags => {
-            const was = try c.begin(true);
-            try c.field("name", comptime gen.jsonName(name));
-            try c.end(was);
-        },
-        else => {},
-    };
-    try j.endArray();
-    inline for (.{ gen.Kind.constant, .handle, .@"enum", .flags, .@"struct" }, .{ "constants", "handles", "enums", "flags", "structs" }) |kind, key| {
+    inline for (.{ "constants", "handles", "enums", "structs", "functions" }) |key| {
         try j.objectField(key);
         try j.beginArray();
-        inline for (gen.order) |name| if (comptime gen.kindOf(name) == kind) switch (kind) {
+        inline for (gen.entries) |name| if (comptime std.mem.eql(u8, sectionOf(name), key)) switch (comptime gen.kindOf(name)) {
             .constant => {
                 const was = try c.begin(true);
                 try c.field("c_name", try gen.upper(g.arena, name));
@@ -306,18 +231,17 @@ pub fn write(g: *gen.Gen) !void {
             },
             .handle => {
                 const was = try c.begin(true);
-                try c.field("name", comptime gen.jsonName(name));
+                try c.field("c_name", name);
                 try c.end(was);
             },
-            .@"enum" => try writeEnum(c, name, gen.declared(name)),
-            .flags => try writeFlags(c, name),
+            .@"enum", .flags => try writeEnum(c, name, gen.declared(name)),
             .@"struct" => {
                 const was = try c.begin(false);
-                try c.field("name", comptime gen.jsonName(name));
                 try c.field("c_name", name);
                 try writeFields(c, name, gen.declared(name), null);
                 try c.end(was);
             },
+            .function => try writeFunction(c, name),
             else => comptime unreachable,
         };
         try j.endArray();
@@ -326,12 +250,18 @@ pub fn write(g: *gen.Gen) !void {
     try j.beginArray();
     inline for (@typeInfo(Table).@"enum".field_names) |t| try writeTable(c, @field(Table, t));
     try j.endArray();
-    try j.objectField("functions");
-    try j.beginArray();
-    inline for (gen.order) |name| {
-        if (comptime gen.kindOf(name) == .function) try writeFunction(c, name);
-    }
-    try j.endArray();
     try j.endObject();
     try g.out.writeByte('\n');
+}
+
+/// DRAFT: The member of the description that lists entry `name` of `c.zig`; empty for none.
+fn sectionOf(comptime name: []const u8) []const u8 {
+    return switch (gen.kindOf(name)) {
+        .constant => "constants",
+        .handle => "handles",
+        .@"enum", .flags => if (gen.declared(name) == Table) "" else "enums",
+        .@"struct" => "structs",
+        .function => "functions",
+        .heading, .scalar, .table, .skip => "",
+    };
 }

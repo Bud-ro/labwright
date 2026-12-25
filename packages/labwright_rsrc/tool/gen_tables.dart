@@ -88,7 +88,7 @@ final class _Enum {
   final bool isFlag;
   bool isOpen = false;
   final List<_Value> values = [];
-  late final List<String> dartNames = _valueNames(values.map((v) => v.name).toList());
+  late final List<String> dartNames = [for (final v in values) _escaped(_camel(v.name))];
   String get dart => _pascal(type);
 }
 
@@ -98,6 +98,8 @@ String _camel(String snake) {
 }
 
 String _pascal(String snake) => snake.split('_').map(_capital).join();
+
+String _typeName(Object? cName) => _pascal(cName! as String);
 
 String _capital(String word) => word.isEmpty ? word : word[0].toUpperCase() + word.substring(1);
 
@@ -111,8 +113,6 @@ String _plural(String snake) {
 }
 
 String _escaped(String name) => _reserved.contains(name) || _enumMembers.contains(name) ? '$name\$' : name;
-
-List<String> _valueNames(List<String> all) => [for (final n in all) _escaped(_camel(n))];
 
 const _docWidth = 100;
 
@@ -132,7 +132,7 @@ void _nameCSpellings(List<_Table> tables, List<_Enum> enums) {
   _cNames.clear();
   _snakeFields.clear();
   for (final e in enums) {
-    if (e.type == _sentinels) {
+    if (e.type == _constants) {
       for (final v in e.values) {
         _cNames['LW_${v.name.toUpperCase()}'] = '[${_camel('lw_${v.name}')}]';
       }
@@ -219,11 +219,7 @@ typedef _Json = Map<String, dynamic>;
 
 List<_Json> _listed(Object? list) => (list! as List).cast<_Json>();
 
-String _docOf(Object? doc) {
-  final d = doc! as _Json;
-  final summary = d['summary'] as String, body = d['body'] as String;
-  return (body.isEmpty ? summary : '$summary\n$body').split('\n').where((l) => l.isNotEmpty).join('\n\n');
-}
+String _docOf(Object? doc) => (doc! as String).split('\n').where((l) => l.isNotEmpty).join('\n\n');
 
 final _catalog = jsonDecode(File(catalogPath).readAsStringSync()) as _Json;
 
@@ -243,7 +239,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
   _Field field(_Json f, String name, int element, int size, _Json type) {
     String integer(int bits, bool signed) => '${signed ? 'i' : 'u'}$bits';
     final bits = type['bits'] as int? ?? 0;
-    final values = type['kind'] == 'enum' || type['kind'] == 'flags' ? enums[type['name']]! : null;
+    final values = type['kind'] == 'enum' || type['kind'] == 'flags' ? enums[type['c_type']]! : null;
     final kind = switch (type['kind'] as String) {
       'int' => integer(bits, type['signed'] == true),
       'nullable' || 'reserved' => integer(bits, false),
@@ -286,49 +282,35 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
 
 ({List<_Table> tables, List<_Enum> enums}) _describe() {
   final json = jsonDecode(File(description).readAsStringSync()) as _Json;
-  final enumsJson = [..._listed(json['enums']), ..._listed(_catalog['enums'])];
-  final flagsJson = _listed(json['flags']);
   final ids = {for (final t in _listed(json['tables'])) t['name'] as String: t['id'] as int};
-  final enumsByName = {
-    for (final e in [...enumsJson, ...flagsJson]) e['name'] as String: e,
+  final enumJson = {
+    for (final e in [..._listed(json['enums']), ..._listed(_catalog['enums'])]) e['c_name'] as String: e,
   };
   final tables = [
     for (final t in _listed(json['tables']))
       _Table(
         t['name'] as String,
-        t['row_c_name'] as String,
+        'lw_${t['name']}',
         _docOf(t['doc']),
         t['row_size'] as int,
         t['stored'] == true,
-        _fields(t, ids, enumsByName),
+        _fields(t, ids, enumJson),
       ),
   ];
   final enums = <_Enum>[
-    _Enum(_sentinels, false)
+    _Enum(_constants, false)
       ..values.addAll([
         for (final c in _listed(json['constants']))
-          if (c['c_name'] == 'LW_NONE' || (c['c_name'] as String).startsWith('LW_NO_'))
-            _Value((c['c_name'] as String).substring('LW_'.length).toLowerCase(), _docOf(c['doc']), c['value'] as int),
+          _Value((c['c_name'] as String).substring('LW_'.length).toLowerCase(), _docOf(c['doc']), c['value'] as int),
       ]),
-  ];
-  final declared = {
-    for (final e in enumsJson)
-      if (e['c_name'] != 'lw_table')
-        e['name'] as String: _Enum(e['c_name'] as String, false)
-          ..isOpen = e['open'] == true
-          ..values.addAll([
-            for (final v in _listed(e['values']))
-              _Value(v['name'] as String, _withMark(v), (v['value'] as int).toUnsigned(32)),
-          ]),
-    for (final e in flagsJson)
-      e['name'] as String: _Enum(e['c_name'] as String, true)
+    for (final e in enumJson.values)
+      _Enum(e['c_name'] as String, e['flags'] == true)
+        ..isOpen = e['open'] == true
         ..values.addAll([
-          for (final v in _listed(e['bits'])) _Value(v['name'] as String, _withMark(v), v['mask'] as int),
+          for (final v in _listed(e['values']))
+            _Value(v['name'] as String, _withMark(v), (v['value'] as int).toUnsigned(32)),
         ]),
-  };
-  for (final o in [..._listed(json['order']), ..._listed(_catalog['enums'])]) {
-    if (declared[o['name']] case final e?) enums.add(e);
-  }
+  ];
   final byName = {for (final e in enums) e.type: e};
   _idEnums
     ..clear()
@@ -361,8 +343,8 @@ String generateTables() {
   }
   out.writeln();
   for (final e in enums) {
-    if (e.type == _sentinels) {
-      _writeSentinels(out, e);
+    if (e.type == _constants) {
+      _writeConstants(out, e);
     } else {
       _writeEnum(out, e);
     }
@@ -375,12 +357,11 @@ String generateTables() {
   return '$out$rows';
 }
 
-const _sentinels = 'lw_sentinel';
+const _constants = 'constants';
 const _lwPrefix = 'lw_';
 const _padding = 'reserved';
-String _bitsMask(_Field f) => '0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}';
 
-void _writeSentinels(StringBuffer out, _Enum e) {
+void _writeConstants(StringBuffer out, _Enum e) {
   for (final v in e.values) {
     out
       ..write(_docLine(v.doc, ''))
@@ -478,8 +459,7 @@ const _lists = {
 String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
   'fourcc' || 'row' || 'span' || 'rows' => 'u32',
-  'table' => 'u16',
-  'code' || 'bool' => 'u${f.size * _bitsPerByte}',
+  'code' || 'bool' || 'table' => 'u${f.size * _bitsPerByte}',
   _ => throw StateError('no scalar for ${f.type}'),
 };
 
@@ -519,8 +499,6 @@ final class _Layout {
     return '$r = $value';
   }
 }
-
-String _rowSizeExpr(_Table t) => 'static const int rowSize = ${t.rowSize};';
 
 String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
   final parts = <String>[];
@@ -609,7 +587,9 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         claim(f.dart);
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
         final raw = layout.read(f);
-        final masked = f.type.startsWith('i') ? '$raw & ${_bitsMask(f)}' : raw;
+        final masked = f.type.startsWith('i')
+            ? '$raw & 0x${((1 << (f.size * _bitsPerByte)) - 1).toRadixString(_hex)}'
+            : raw;
         methods.writeln(switch (e) {
           null => '  $dartType ${f.dart}(int i) => $raw;',
           _Enum(isFlag: true) => '  ${e.dart} ${f.dart}(int i) => ${e.dart}($raw);',
@@ -639,7 +619,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   ];
   out
     ..writeln('${inits.join(',\n      ')};')
-    ..writeln('  ${_rowSizeExpr(t)}');
+    ..writeln('  static const int rowSize = ${t.rowSize};');
   for (final scalar in layout.lists) {
     out.writeln('  final ${_lists[scalar]!.$1} _$scalar;');
   }
@@ -725,11 +705,11 @@ String generateNative() {
   final passed = <String>{};
   String nativeType(Map<String, dynamic> t) => switch (t['kind']) {
     'void' || 'rows' => 'Void',
-    'int' when t['c_type'] == 'size_t' => 'Size',
-    'int' || 'reserved' => '${t['signed'] == true ? 'Int' : 'Uint'}${t['bits']}',
-    'enum' || 'table' => nativeType(backing[t['c_type']]!),
-    'handle' => 'Lw${t['name']}Handle',
-    'struct' => 'Lw${structs[(passed..add(t['c_type'] as String)).last]!['name']}Struct',
+    'size' => 'Size',
+    'int' || 'reserved' || 'table' => '${t['signed'] == true ? 'Int' : 'Uint'}${t['bits']}',
+    'enum' => nativeType(backing[t['c_type']]!),
+    'handle' => '${_typeName(t['c_type'])}Handle',
+    'struct' => '${_typeName((passed..add(t['c_type'] as String)).last)}Struct',
     'pointer' => 'Pointer<${nativeType(t['to'] as Map<String, dynamic>)}>',
     final kind => throw StateError('no FFI type for a $kind'),
   };
@@ -766,11 +746,11 @@ String generateNative() {
     ..writeln();
   for (final h in listed('handles')) {
     out
-      ..writeln('final class Lw${h['name']}Handle extends Opaque {}')
+      ..writeln('final class ${_typeName(h['c_name'])}Handle extends Opaque {}')
       ..writeln();
   }
   for (final s in structs.values.where((s) => passed.contains(s['c_name']))) {
-    out.writeln('final class Lw${s['name']}Struct extends Struct {');
+    out.writeln('final class ${_typeName(s['c_name'])}Struct extends Struct {');
     for (final field in (s['fields'] as List).cast<Map<String, dynamic>>()) {
       out
         ..writeln('  @${nativeType(field['type'] as Map<String, dynamic>)}()')
@@ -816,8 +796,6 @@ const _hashWord = 'List';
 const _idMembers = {'code', 'row', 'of', 'space', 'id'};
 final _idEnums = <String, List<_IdEnum>>{};
 
-String _fourccIdentifier(String text) => text.trim().toLowerCase().replaceAll(_hashMark, _hashWord);
-
 List<_IdEnum> _identifierEnums(_List l, Map<String, _Enum> byType) {
   final key = l.field(l.key.first);
   final split = l.key.contains(_heapField) ? l.field(_heapField) : null;
@@ -830,7 +808,7 @@ List<_IdEnum> _identifierEnums(_List l, Map<String, _Enum> byType) {
     final k = row[key.name] as int;
     final text = row[nameField.name] as String;
     if (text.isEmpty) continue;
-    final name = key.kind == 'fourcc' ? _fourccIdentifier(text) : _identifier(text);
+    final name = key.kind == 'fourcc' ? text.trim().toLowerCase().replaceAll(_hashMark, _hashWord) : _identifier(text);
     final heap = split == null ? null : valueName(split, row[split.name]);
     final spaceName = space == null ? null : valueName(space, row[space.name]);
     (groups[heap] ??= []).add(_Member(name, k, spaceName, row));
@@ -948,6 +926,6 @@ String _stringLiteral(String text) =>
     "'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll(r'$', r'\$').replaceAll('\n', '\\n')}'";
 
 String _withMark(Map<String, dynamic> v) {
-  final doc = _docOf(v['doc'] as Map<String, dynamic>);
+  final doc = _docOf(v['doc']);
   return [if (doc.isNotEmpty) doc, if (v['role_unknown'] == true) 'role not known'].join('; ');
 }

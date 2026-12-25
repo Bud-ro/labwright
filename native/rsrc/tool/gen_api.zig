@@ -6,7 +6,7 @@
 //! a `#define`; an `opaque` or a library struct a handle; an enum with no named values a scalar
 //! typedef; an enum an enumeration; a `packed struct` of booleans a set of flags; an `extern struct`
 //! a struct, and a row of the tables when it declares `meta`. The rest is derived: the names of enumeration
-//! values and flags, the `LW_T_` values, the row types, and the names of types in the description.
+//! values and flags, the `LW_T_` values and the row types.
 //!
 //! The types, layouts and values of the declarations are read through comptime reflection of the
 //! module, their doc comments by `gen_api/docs.zig`; `gen_api/header.zig`, `gen_api/json.zig` and
@@ -21,16 +21,6 @@ const c = internal.c;
 const declarations = internal.declarations;
 
 pub const entries = @typeInfo(c).@"struct".decl_names;
-
-/// DRAFT: Every C declaration in header order: each entry of `c.zig` that is one.
-pub const order = blk: {
-    @setEvalBranchQuota(1_000_000);
-    var out: []const [:0]const u8 = &.{};
-    for (entries) |name| {
-        if (kindOf(name) != .skip) out = out ++ .{name};
-    }
-    break :blk out;
-};
 
 comptime {
     @setEvalBranchQuota(1_000_000);
@@ -108,17 +98,6 @@ pub fn declared(comptime name: []const u8) @TypeOf(@field(c, name).zig) {
     return @field(c, name).zig;
 }
 
-/// DRAFT: The name of the type entry `name` of `c.zig` in the description: the PascalCase of its C name
-/// less `lw_`.
-pub fn jsonName(comptime name: []const u8) []const u8 {
-    var out: []const u8 = "";
-    var it = std.mem.splitScalar(u8, name["lw_".len..], '_');
-    while (it.next()) |w| {
-        if (w.len != 0) out = out ++ .{std.ascii.toUpper(w[0])} ++ w[1..];
-    }
-    return out;
-}
-
 pub fn intC(T: type) []const u8 {
     const i = @typeInfo(T).int;
     return switch (i.bits) {
@@ -150,7 +129,6 @@ pub const Gen = struct {
     arena: std.mem.Allocator,
     docs: Docs,
     out: *std.Io.Writer,
-    emitted: std.StringHashMapUnmanaged(void) = .empty,
 
     pub fn doc(g: *Gen, key: []const u8) []const u8 {
         return g.docs.map.get(key) orelse "";

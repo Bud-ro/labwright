@@ -1,110 +1,97 @@
 {
- "format": "labwright_rsrc catalog",
  "enums": [
   {
-   "name": "Standing",
    "c_name": "lw_standing",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
-    {"name":"unnamed","value":0,"doc":{"summary":"the reader gives no name","body":""},"role_unknown":false},
-    {"name":"shape_only","value":1,"doc":{"summary":"the name says only what part the thing plays, with its code: \"Node (0x0189)\"","body":""},"role_unknown":false},
-    {"name":"inferred","value":2,"doc":{"summary":"the name is a reading that is not established","body":""},"role_unknown":false},
-    {"name":"confirmed","value":3,"doc":{"summary":"the name is established","body":""},"role_unknown":false}
+    {"name":"unnamed","value":0,"doc":"the reader gives no name"},
+    {"name":"shape_only","value":1,"doc":"the name says only what part the thing plays, with its code: \"Node (0x0189)\""},
+    {"name":"inferred","value":2,"doc":"the name is a reading that is not established"},
+    {"name":"confirmed","value":3,"doc":"the name is established"}
    ]
   },
   {
-   "name": "IdSpace",
    "c_name": "lw_id_space",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
-    {"name":"attribute","value":0,"doc":{"summary":"LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE","body":""},"role_unknown":false},
-    {"name":"opcode","value":1,"doc":{"summary":"LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE","body":""},"role_unknown":false},
-    {"name":"reference","value":2,"doc":{"summary":"LW_RECORD_SHAPE_REFERENCE","body":""},"role_unknown":false},
-    {"name":"list","value":3,"doc":{"summary":"LW_RECORD_SHAPE_LIST","body":""},"role_unknown":false},
-    {"name":"token","value":4,"doc":{"summary":"LW_RECORD_SHAPE_TOKEN","body":""},"role_unknown":false}
+    {"name":"attribute","value":0,"doc":"LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE"},
+    {"name":"opcode","value":1,"doc":"LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE"},
+    {"name":"reference","value":2,"doc":"LW_RECORD_SHAPE_REFERENCE"},
+    {"name":"list","value":3,"doc":"LW_RECORD_SHAPE_LIST"},
+    {"name":"token","value":4,"doc":"LW_RECORD_SHAPE_TOKEN"}
    ]
   },
   {
-   "name": "ValueKind",
    "c_name": "lw_value_kind",
-   "backing": {"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
-    {"name":"unknown","value":0,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"number","value":1,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"flag","value":2,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"color","value":3,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"enum","value":4,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"ordinal","value":5,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"coordinate","value":6,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"size","value":7,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"point","value":8,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"packed_text","value":9,"doc":{"summary":"up to four characters packed in a number, the first in the highest byte","body":""},"role_unknown":false},
-    {"name":"rect","value":10,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"f64","value":11,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"oid","value":12,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"text","value":13,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"string_table","value":14,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"path","value":15,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"flattened","value":16,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"wire_table","value":17,"doc":{"summary":"a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads","body":""},"role_unknown":false}
+    {"name":"unknown","value":0,"doc":""},
+    {"name":"number","value":1,"doc":""},
+    {"name":"flag","value":2,"doc":""},
+    {"name":"color","value":3,"doc":""},
+    {"name":"enum","value":4,"doc":""},
+    {"name":"ordinal","value":5,"doc":""},
+    {"name":"coordinate","value":6,"doc":""},
+    {"name":"size","value":7,"doc":""},
+    {"name":"point","value":8,"doc":""},
+    {"name":"packed_text","value":9,"doc":"up to four characters packed in a number, the first in the highest byte"},
+    {"name":"rect","value":10,"doc":""},
+    {"name":"f64","value":11,"doc":""},
+    {"name":"oid","value":12,"doc":""},
+    {"name":"text","value":13,"doc":""},
+    {"name":"string_table","value":14,"doc":""},
+    {"name":"path","value":15,"doc":""},
+    {"name":"flattened","value":16,"doc":""},
+    {"name":"wire_table","value":17,"doc":"a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads"}
    ]
   },
   {
-   "name": "NumericKind",
    "c_name": "lw_numeric_kind",
-   "backing": {"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":8,"signed":false},
    "values": [
-    {"name":"none","value":0,"doc":{"summary":"not a number: a boolean, or a code whose values have no fixed width","body":""},"role_unknown":false},
-    {"name":"signed","value":1,"doc":{"summary":"a two's-complement integer","body":""},"role_unknown":false},
-    {"name":"unsigned","value":2,"doc":{"summary":"an unsigned integer, the value of an enum among them","body":""},"role_unknown":false},
-    {"name":"float","value":3,"doc":{"summary":"a binary floating-point number; of 16 bytes, extended precision","body":""},"role_unknown":false},
-    {"name":"complex","value":4,"doc":{"summary":"two floating-point numbers of half the width each, the real part and then the imaginary part","body":""},"role_unknown":false}
+    {"name":"none","value":0,"doc":"not a number: a boolean, or a code whose values have no fixed width"},
+    {"name":"signed","value":1,"doc":"a two's-complement integer"},
+    {"name":"unsigned","value":2,"doc":"an unsigned integer, the value of an enum among them"},
+    {"name":"float","value":3,"doc":"a binary floating-point number; of 16 bytes, extended precision"},
+    {"name":"complex","value":4,"doc":"two floating-point numbers of half the width each, the real part and then the imaginary part"}
    ]
   },
   {
-   "name": "TypeFamily",
    "c_name": "lw_type_family",
-   "backing": {"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":8,"signed":false},
    "values": [
-    {"name":"other","value":0,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"void","value":1,"doc":{"summary":"no data","body":""},"role_unknown":false},
-    {"name":"integer","value":2,"doc":{"summary":"signed and unsigned integers of every width","body":""},"role_unknown":false},
-    {"name":"float","value":3,"doc":{"summary":"real floating-point numbers of every width","body":""},"role_unknown":false},
-    {"name":"complex","value":4,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"fixed_point","value":5,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"enum","value":6,"doc":{"summary":"an integer with named values","body":""},"role_unknown":false},
-    {"name":"boolean","value":7,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"string","value":8,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"path","value":9,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"picture","value":10,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"timestamp","value":11,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"array","value":12,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"cluster","value":13,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"variant","value":14,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"waveform","value":15,"doc":{"summary":"waveforms and digital data","body":""},"role_unknown":false},
-    {"name":"refnum","value":16,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"class","value":17,"doc":{"summary":"an object of a LabVIEW class","body":""},"role_unknown":false},
-    {"name":"function","value":18,"doc":{"summary":"a connector pane","body":""},"role_unknown":false},
-    {"name":"typedef","value":19,"doc":{"summary":"","body":""},"role_unknown":false},
-    {"name":"tag","value":20,"doc":{"summary":"names of channels, tasks, resources and the like","body":""},"role_unknown":false}
+    {"name":"other","value":0,"doc":""},
+    {"name":"void","value":1,"doc":"no data"},
+    {"name":"integer","value":2,"doc":"signed and unsigned integers of every width"},
+    {"name":"float","value":3,"doc":"real floating-point numbers of every width"},
+    {"name":"complex","value":4,"doc":""},
+    {"name":"fixed_point","value":5,"doc":""},
+    {"name":"enum","value":6,"doc":"an integer with named values"},
+    {"name":"boolean","value":7,"doc":""},
+    {"name":"string","value":8,"doc":""},
+    {"name":"path","value":9,"doc":""},
+    {"name":"picture","value":10,"doc":""},
+    {"name":"timestamp","value":11,"doc":""},
+    {"name":"array","value":12,"doc":""},
+    {"name":"cluster","value":13,"doc":""},
+    {"name":"variant","value":14,"doc":""},
+    {"name":"waveform","value":15,"doc":"waveforms and digital data"},
+    {"name":"refnum","value":16,"doc":""},
+    {"name":"class","value":17,"doc":"an object of a LabVIEW class"},
+    {"name":"function","value":18,"doc":"a connector pane"},
+    {"name":"typedef","value":19,"doc":""},
+    {"name":"tag","value":20,"doc":"names of channels, tasks, resources and the like"}
    ]
   },
   {
-   "name": "NameBasis",
    "c_name": "lw_name_basis",
-   "backing": {"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"},
-   "open": false,
+   "backing": {"kind":"int","bits":32,"signed":false},
    "values": [
-    {"name":"none","value":0,"doc":{"summary":"the id has no name","body":""},"role_unknown":false},
-    {"name":"corpus_label","value":1,"doc":{"summary":"a label that files give nodes with the id","body":""},"role_unknown":false},
-    {"name":"adjacency","value":2,"doc":{"summary":"the position of the id among neighboring ids whose names are known","body":""},"role_unknown":false},
-    {"name":"review","value":3,"doc":{"summary":"the icon drawn for the id, matched by eye to a documented function","body":""},"role_unknown":false},
-    {"name":"terminal_names","value":4,"doc":{"summary":"the names that files give the id's terminals, matched to the terminal list of one documented function","body":""},"role_unknown":false}
+    {"name":"none","value":0,"doc":"the id has no name"},
+    {"name":"corpus_label","value":1,"doc":"a label that files give nodes with the id"},
+    {"name":"adjacency","value":2,"doc":"the position of the id among neighboring ids whose names are known"},
+    {"name":"review","value":3,"doc":"the icon drawn for the id, matched by eye to a documented function"},
+    {"name":"terminal_names","value":4,"doc":"the names that files give the id's terminals, matched to the terminal list of one documented function"}
    ]
   }
  ],
@@ -115,7 +102,7 @@
    ],
    "fields": [
     {"name":"tag","type":{"kind":"fourcc"}},
-    {"name":"body_table","type":{"kind":"table","c_type":"lw_table"}},
+    {"name":"body_table","type":{"kind":"table","bits":16}},
     {"name":"name","type":{"kind":"text"}},
     {"name":"doc","type":{"kind":"text"}}
    ],
@@ -249,9 +236,9 @@
    ],
    "fields": [
     {"name":"code","type":{"kind":"key","catalog":"classes","fourcc":false}},
-    {"name":"heap","type":{"kind":"enum","name":"HeapKind","c_type":"lw_heap_kind"}},
-    {"name":"role","type":{"kind":"enum","name":"ClassRole","c_type":"lw_class_role"}},
-    {"name":"standing","type":{"kind":"enum","name":"Standing","c_type":"lw_standing"}},
+    {"name":"heap","type":{"kind":"enum","c_type":"lw_heap_kind"}},
+    {"name":"role","type":{"kind":"enum","c_type":"lw_class_role"}},
+    {"name":"standing","type":{"kind":"enum","c_type":"lw_standing"}},
     {"name":"name","type":{"kind":"text"}},
     {"name":"key","type":{"kind":"text"}}
    ],
@@ -511,10 +498,10 @@
     "id_space"
    ],
    "fields": [
-    {"name":"id","type":{"kind":"int","bits":16,"signed":false,"c_type":"uint16_t"}},
-    {"name":"id_space","type":{"kind":"enum","name":"IdSpace","c_type":"lw_id_space"}},
-    {"name":"value_kind","type":{"kind":"enum","name":"ValueKind","c_type":"lw_value_kind"}},
-    {"name":"standing","type":{"kind":"enum","name":"Standing","c_type":"lw_standing"}},
+    {"name":"id","type":{"kind":"int","bits":16,"signed":false}},
+    {"name":"id_space","type":{"kind":"enum","c_type":"lw_id_space"}},
+    {"name":"value_kind","type":{"kind":"enum","c_type":"lw_value_kind"}},
+    {"name":"standing","type":{"kind":"enum","c_type":"lw_standing"}},
     {"name":"name","type":{"kind":"text"}}
    ],
    "rows": [
@@ -708,9 +695,9 @@
    ],
    "fields": [
     {"name":"code","type":{"kind":"key","catalog":"type_codes","fourcc":false}},
-    {"name":"width","type":{"kind":"int","bits":8,"signed":false,"c_type":"uint8_t"}},
-    {"name":"numeric_kind","type":{"kind":"enum","name":"NumericKind","c_type":"lw_numeric_kind"}},
-    {"name":"family","type":{"kind":"enum","name":"TypeFamily","c_type":"lw_type_family"}},
+    {"name":"width","type":{"kind":"int","bits":8,"signed":false}},
+    {"name":"numeric_kind","type":{"kind":"enum","c_type":"lw_numeric_kind"}},
+    {"name":"family","type":{"kind":"enum","c_type":"lw_type_family"}},
     {"name":"name","type":{"kind":"text"}}
    ],
    "rows": [
@@ -779,7 +766,7 @@
     "code"
    ],
    "fields": [
-    {"name":"code","type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"}},
+    {"name":"code","type":{"kind":"int","bits":32,"signed":false}},
     {"name":"name","type":{"kind":"text"}}
    ],
    "rows": [
@@ -819,7 +806,7 @@
     "code"
    ],
    "fields": [
-    {"name":"code","type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"}},
+    {"name":"code","type":{"kind":"int","bits":32,"signed":false}},
     {"name":"name","type":{"kind":"text"}}
    ],
    "rows": [
@@ -849,9 +836,9 @@
     "id"
    ],
    "fields": [
-    {"name":"id","type":{"kind":"int","bits":32,"signed":false,"c_type":"uint32_t"}},
+    {"name":"id","type":{"kind":"int","bits":32,"signed":false}},
     {"name":"name","type":{"kind":"text"}},
-    {"name":"name_basis","type":{"kind":"enum","name":"NameBasis","c_type":"lw_name_basis"}}
+    {"name":"name_basis","type":{"kind":"enum","c_type":"lw_name_basis"}}
    ],
    "rows": [
     {"id":1044,"name":"","name_basis":"none"},

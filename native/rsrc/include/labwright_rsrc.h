@@ -304,71 +304,6 @@ typedef enum lw_emit_form : int32_t {
                                and LW_T_EXTENT are stated in this form */
 } lw_emit_form;
 
-/* ---- Editing -------------------------------------------------------------------------- */
-
-/* A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names it
- * in parentheses. A rule that names bytes says what the bytes of its deviation hold. */
-typedef enum lw_rule : uint16_t {
-  LW_RULE_HEADER_COPY = 0,  /* the info area begins with a copy of the 32-byte file header; bytes: the copy the file
-                               holds (rows of LW_T_FILE) */
-  LW_RULE_RESERVED_WORDS = 1, /* the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file
-                                 holds (rows of LW_T_FILE) */
-  LW_RULE_DATA_SIZE = 2,    /* the header's data size is the info offset less the data offset; bytes: the word the
-                               file holds (rows of LW_T_FILE) */
-  LW_RULE_DATA_LEAD = 3,    /* the first section of the data area starts at the data offset; bytes: what lies before
-                               it (rows of LW_T_FILE) */
-  LW_RULE_TRAILING_BYTES = 4, /* the file ends where the info area ends; bytes: what follows it (rows of LW_T_FILE) */
-  LW_RULE_SECTION_GAP = 5,  /* a section's stored bytes are followed by zero bytes up to the next multiple of 4;
-                               bytes: what follows them up to the next section or the info area (rows of
-                               LW_T_SECTION) */
-  LW_RULE_DESCRIPTOR_WORD8 = 6, /* the word at offset 8 of a section descriptor is zero; bytes: the word the file
-                                   holds (rows of LW_T_SECTION) */
-  LW_RULE_DESCRIPTOR_WORD16 = 7, /* the word at offset 16 of a section descriptor is zero; bytes: the word the file
-                                    holds (rows of LW_T_SECTION) */
-  LW_RULE_HEAP_LENGTH = 8,  /* a heap begins with its body length less 4; bytes: the word the file holds (rows of
-                               LW_T_HEAP) */
-  LW_RULE_TYPE_LENGTH = 9,  /* a type descriptor begins with its own length; bytes: the word the file holds, which
-                               for a base nested in a typedef exceeds its extent (rows of LW_T_TYPE) */
-  LW_RULE_LINK_COUNT = 10,  /* a link list's entry count is the number of links it holds; bytes: the count the file
-                               holds where the walk stopped early (rows of LW_T_LINK_LIST) */
-  LW_RULE_LINK_TERMINATOR = 11, /* a link list ends with the word 3; bytes: the word the file holds (rows of
-                                   LW_T_LINK_LIST) */
-  LW_RULE_ROW_RANGE = 12,   /* every row a field names lies inside its table */
-  LW_RULE_SPAN_RANGE = 13,  /* every span lies inside the pool */
-  LW_RULE_TABLE_CODE = 14,  /* a table field names a table that can hold the row */
-  LW_RULE_BOOLEAN = 15,     /* every boolean field holds 0 or 1 */
-  LW_RULE_FILE_ROW = 16,    /* LW_T_FILE has exactly one row (rows of LW_T_FILE) */
-  LW_RULE_BLOCK_ORDER = 17, /* the sections of one tag are contiguous (rows of LW_T_SECTION) */
-  LW_RULE_DATA_ORDER = 18,  /* data_order numbers the sections 0 to n-1 (rows of LW_T_SECTION) */
-  LW_RULE_NAME_ORDER = 19,  /* name_order numbers the named sections 0 to n-1, and an unnamed section has an empty
-                               name (rows of LW_T_SECTION) */
-  LW_RULE_SECTION_BODY = 20, /* each head row belongs to exactly one section and names it back (rows of LW_T_SECTION) */
-  LW_RULE_DEVIATION_TARGET = 21, /* a deviation names a row of its rule's table, with bytes of the rule's size (rows
-                                    of LW_T_DEVIATION) */
-  LW_RULE_HEAP_RECORDS = 22, /* the heaps, then the c heaps, own consecutive runs of records in section order (rows
-                                of LW_T_HEAP) */
-  LW_RULE_RECORD_SCOPE = 23, /* scopes nest, and only an unclosed scope's record lies open at the end of its heap
-                                (rows of LW_T_RECORD) */
-  LW_RULE_RECORD_FORM = 24, /* a record's fields can be written as one record form (rows of LW_T_RECORD) */
-  LW_RULE_ITEM_FORM = 25,   /* an item's kind and value fit the list that holds it (rows of LW_T_ITEM) */
-  LW_RULE_TYPED_FORM = 26,  /* the rows of a typed section can be written as its body (rows of LW_T_SECTION) */
-  LW_RULE_C_HEAP_VALUES = 27 /* a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and
-                                four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f,
-                                0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164 (rows of LW_T_C_HEAP) */
-} lw_rule;
-enum lw_table : uint16_t;
-typedef enum lw_table lw_table;
-
-/* Why lw_edit_commit refused: the first rule it found broken, and where. */
-typedef struct lw_refusal {
-  lw_table table;
-  uint16_t field_index;   /* the field that breaks it: its index among the fields of the table's row, counted as
-                             lw_extent.field_index counts */
-  uint32_t row;
-  lw_rule rule;
-  uint16_t reserved;
-} lw_refusal;
-
 /* ---- Tables --------------------------------------------------------------------------- */
 
 /* Every table, by number. The rows of every table are structs without padding, laid out the same on
@@ -513,6 +448,69 @@ typedef enum lw_derived_text_row : uint32_t { LW_NO_DERIVED_TEXT = LW_NONE } lw_
 typedef enum lw_type_member_row : uint32_t { LW_NO_TYPE_MEMBER = LW_NONE } lw_type_member_row;
 typedef enum lw_label_row : uint32_t { LW_NO_LABEL = LW_NONE } lw_label_row;
 typedef enum lw_text_run_row : uint32_t { LW_NO_TEXT_RUN = LW_NONE } lw_text_run_row;
+
+/* ---- Editing -------------------------------------------------------------------------- */
+
+/* A rule of the format that a deviation or a refusal names. A rule whose rows lie in one table names it
+ * in parentheses. A rule that names bytes says what the bytes of its deviation hold. */
+typedef enum lw_rule : uint16_t {
+  LW_RULE_HEADER_COPY = 0,  /* the info area begins with a copy of the 32-byte file header; bytes: the copy the file
+                               holds (rows of LW_T_FILE) */
+  LW_RULE_RESERVED_WORDS = 1, /* the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file
+                                 holds (rows of LW_T_FILE) */
+  LW_RULE_DATA_SIZE = 2,    /* the header's data size is the info offset less the data offset; bytes: the word the
+                               file holds (rows of LW_T_FILE) */
+  LW_RULE_DATA_LEAD = 3,    /* the first section of the data area starts at the data offset; bytes: what lies before
+                               it (rows of LW_T_FILE) */
+  LW_RULE_TRAILING_BYTES = 4, /* the file ends where the info area ends; bytes: what follows it (rows of LW_T_FILE) */
+  LW_RULE_SECTION_GAP = 5,  /* a section's stored bytes are followed by zero bytes up to the next multiple of 4;
+                               bytes: what follows them up to the next section or the info area (rows of
+                               LW_T_SECTION) */
+  LW_RULE_DESCRIPTOR_WORD8 = 6, /* the word at offset 8 of a section descriptor is zero; bytes: the word the file
+                                   holds (rows of LW_T_SECTION) */
+  LW_RULE_DESCRIPTOR_WORD16 = 7, /* the word at offset 16 of a section descriptor is zero; bytes: the word the file
+                                    holds (rows of LW_T_SECTION) */
+  LW_RULE_HEAP_LENGTH = 8,  /* a heap begins with its body length less 4; bytes: the word the file holds (rows of
+                               LW_T_HEAP) */
+  LW_RULE_TYPE_LENGTH = 9,  /* a type descriptor begins with its own length; bytes: the word the file holds, which
+                               for a base nested in a typedef exceeds its extent (rows of LW_T_TYPE) */
+  LW_RULE_LINK_COUNT = 10,  /* a link list's entry count is the number of links it holds; bytes: the count the file
+                               holds where the walk stopped early (rows of LW_T_LINK_LIST) */
+  LW_RULE_LINK_TERMINATOR = 11, /* a link list ends with the word 3; bytes: the word the file holds (rows of
+                                   LW_T_LINK_LIST) */
+  LW_RULE_ROW_RANGE = 12,   /* every row a field names lies inside its table */
+  LW_RULE_SPAN_RANGE = 13,  /* every span lies inside the pool */
+  LW_RULE_TABLE_CODE = 14,  /* a table field names a table that can hold the row */
+  LW_RULE_BOOLEAN = 15,     /* every boolean field holds 0 or 1 */
+  LW_RULE_FILE_ROW = 16,    /* LW_T_FILE has exactly one row (rows of LW_T_FILE) */
+  LW_RULE_BLOCK_ORDER = 17, /* the sections of one tag are contiguous (rows of LW_T_SECTION) */
+  LW_RULE_DATA_ORDER = 18,  /* data_order numbers the sections 0 to n-1 (rows of LW_T_SECTION) */
+  LW_RULE_NAME_ORDER = 19,  /* name_order numbers the named sections 0 to n-1, and an unnamed section has an empty
+                               name (rows of LW_T_SECTION) */
+  LW_RULE_SECTION_BODY = 20, /* each head row belongs to exactly one section and names it back (rows of LW_T_SECTION) */
+  LW_RULE_DEVIATION_TARGET = 21, /* a deviation names a row of its rule's table, with bytes of the rule's size (rows
+                                    of LW_T_DEVIATION) */
+  LW_RULE_HEAP_RECORDS = 22, /* the heaps, then the c heaps, own consecutive runs of records in section order (rows
+                                of LW_T_HEAP) */
+  LW_RULE_RECORD_SCOPE = 23, /* scopes nest, and only an unclosed scope's record lies open at the end of its heap
+                                (rows of LW_T_RECORD) */
+  LW_RULE_RECORD_FORM = 24, /* a record's fields can be written as one record form (rows of LW_T_RECORD) */
+  LW_RULE_ITEM_FORM = 25,   /* an item's kind and value fit the list that holds it (rows of LW_T_ITEM) */
+  LW_RULE_TYPED_FORM = 26,  /* the rows of a typed section can be written as its body (rows of LW_T_SECTION) */
+  LW_RULE_C_HEAP_VALUES = 27 /* a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and
+                                four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f,
+                                0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164 (rows of LW_T_C_HEAP) */
+} lw_rule;
+
+/* Why lw_edit_commit refused: the first rule it found broken, and where. */
+typedef struct lw_refusal {
+  lw_table table;
+  uint16_t field_index;   /* the field that breaks it: its index among the fields of the table's row, counted as
+                             lw_extent.field_index counts */
+  uint32_t row;
+  lw_rule rule;
+  uint16_t reserved;
+} lw_refusal;
 
 /* ---- DERIVED: where to start ---------------------------------------------------------- */
 

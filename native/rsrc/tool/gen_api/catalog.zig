@@ -1,5 +1,5 @@
-//! DRAFT: Writes the catalog as JSON: one object, "format": "labwright_rsrc catalog", "enums", the enumerations
-//! only the catalog's fields hold, as the description writes them, and "lists", every list of `lw.catalog`
+//! DRAFT: Writes the catalog as JSON: one object, "enums", the enumerations only the catalog's fields
+//! hold, as the description writes them, and "lists", every list of `lw.catalog`
 //! that a key names the rows of: "key" (the fields that name a row, part 1 first), "fields" as the
 //! description writes a struct's, and "rows", one per line, each field by name: a text as a string, an
 //! enumeration's value or a table by its name, and a key, a fourcc or an integer as its integer.
@@ -15,7 +15,6 @@ pub fn write(g: *gen.Gen) !void {
     var j: Json = .{ .writer = g.out, .options = .{ .whitespace = .indent_1 } };
     const c: json.Ctx = .{ .g = g, .j = &j };
     try j.beginObject();
-    try c.field("format", "labwright_rsrc catalog");
     try j.objectField("enums");
     try j.beginArray();
     inline for (gen.catalog_enums) |T| try json.writeEnum(c, comptime gen.nameOf(T).?, T);

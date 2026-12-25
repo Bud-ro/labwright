@@ -22,6 +22,10 @@ const int lwNoTable = 0xffff;
 /// A field index that has no value.
 const int lwNoField = 0xffff;
 
+/// The most elements of a fixed-size type for which an array constant is given rows of
+/// [LwTable.constants].
+const int lwConstantElementRowsMax = 0x1000;
+
 /// The values of `lw_status`.
 enum LwStatus {
   /// The call succeeded.
@@ -385,14 +389,13 @@ enum LwNodeKind {
 
   /// A call of another file.
   ///
-  /// What: the row of [LwTable.links] of the called file, or [lwNone].
-  ///
-  /// The link is the one a LIbd section lists the call under: its offsets words (parts of slot
-  /// [LwLinkSlot.offsets], [LwLinkSlot.legacyOffsets] or [LwLinkSlot.heapApiOffsets]) list the oid of the
-  /// call, or else of the call's first descendant that a link of a kind it calls lists. Of those links,
-  /// it is the one of kind PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference,
-  /// DyOM for a class method call, and IUVI otherwise. A strictly typed static VI reference labeled with
-  /// the file's own name, bare or qualified by its libraries, names no link.
+  /// What: the row of [LwTable.links] of the called file, or [lwNone]. The link is the one a LIbd section
+  /// lists the call under: its offsets words (parts of slot [LwLinkSlot.offsets],
+  /// [LwLinkSlot.legacyOffsets] or [LwLinkSlot.heapApiOffsets]) list the oid of the call, or else of the
+  /// call's first descendant that a link of a kind it calls lists. Of those links, it is the one of kind
+  /// PUPV for a polymorphic VI call, SVVI for a strictly typed static VI reference, DyOM for a class
+  /// method call, and IUVI otherwise. A strictly typed static VI reference labeled with the file's own
+  /// name, bare or qualified by its libraries, names no link.
   subVi(2),
 
   /// A structure.
@@ -410,16 +413,14 @@ enum LwNodeKind {
 
   /// Stands for a control of the panel.
   ///
-  /// What: that row of [LwTable.controls], or [lwNone].
-  ///
-  /// Its object holds no label text: its caption is the control's label.
+  /// What: that row of [LwTable.controls], or [lwNone]. Its object holds no label text: its caption is
+  /// the control's label.
   panelTerminal(6),
 
   /// A border node of an in-place element structure, which stands for one of its terminals.
   ///
-  /// What: that row of [LwTable.terminals]; [lwNone] when it stands for none.
-  ///
-  /// Only an array element or cluster member border node is given one. border: which data it works on.
+  /// What: that row of [LwTable.terminals]; [lwNone] when it stands for none. Only an array element or
+  /// cluster member border node is given one. border: which data it works on.
   border(7),
 
   /// An XNode, drawn as an image the file holds for it.
@@ -430,10 +431,8 @@ enum LwNodeKind {
   /// A local or global variable (class 0x32): one terminal that reads or writes the value of a control.
   ///
   /// What: the row of [LwTable.links], of kind IUVI, of the global VI whose control it is, chosen as for
-  /// [LwNodeKind.subVi]; [lwNone] when it has no link.
-  ///
-  /// A variable with no link is labeled with a VI's name, observed most often the file's own. Which
-  /// control it names is undecoded.
+  /// [LwNodeKind.subVi]; [lwNone] when it has no link. A variable with no link is labeled with a VI's
+  /// name, observed most often the file's own. Which control it names is undecoded.
   variable(9);
 
   const LwNodeKind(this.value);
@@ -678,12 +677,10 @@ enum LwConstantKind {
 
   /// Integer: its element count.
   ///
-  /// Dimensions: its dimensions. elements: one row of [LwTable.constants] per element.
-  ///
-  /// An array has no element rows when it has more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a
-  /// fixed-size type (a number or a boolean), or lies within a control's default value
-  /// ([LwControlRows.defaultValue]); `raw` then holds the elements after the dimensions, read by the
-  /// element type.
+  /// Dimensions: its dimensions. elements: one row of [LwTable.constants] per element. An array has no
+  /// element rows when it has more than [lwConstantElementRowsMax] elements of a fixed-size type (a
+  /// number or a boolean), or lies within a control's default value ([LwControlRows.defaultValue]); `raw`
+  /// then holds the elements after the dimensions, read by the element type.
   array(6),
 
   /// Elements: one row of [LwTable.constants] per member, in member order.
@@ -1170,12 +1167,11 @@ enum LwTypeShape {
   ///
   /// Words: the type index of each parameter. a: the trailer's flag half-word. b: the connector pattern
   /// word: the pattern is 4800 + (b >> 3), from 4800 to 4835, and b & 7 turns it, 1 a quarter turn
-  /// clockwise and 2 a half turn, as the terminals of call sites lie.
-  ///
-  /// A turn of 3 or 6 is observed only on function types that no connector pane names, and its meaning is
-  /// not established. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read,
-  /// and rest then holds it. extra: each parameter's flag word ([LwParameterFlags]), then one word per
-  /// byte of the counted list that ends the trailer; role not known.
+  /// clockwise and 2 a half turn, as the terminals of call sites lie. A turn of 3 or 6 is observed only
+  /// on function types that no connector pane names, and its meaning is not established. c: the bytes of
+  /// each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest then holds it. extra:
+  /// each parameter's flag word ([LwParameterFlags]), then one word per byte of the counted list that
+  /// ends the trailer; role not known.
   function(6),
 
   /// A: the flavor, a key of the catalog's measure flavors.
@@ -1218,11 +1214,9 @@ enum LwTypeShape {
 
   /// A: the flag word.
   ///
-  /// B: the row of [LwTable.types] that holds the base. texts: the parts of its name.
-  ///
-  /// A typedef row carries no label: the label shown is its base's. A pool may hold a second typedef of
-  /// the same name whose base is the plain integer of an enum's width, with no labels; it is read as
-  /// stored.
+  /// B: the row of [LwTable.types] that holds the base. texts: the parts of its name. A typedef row
+  /// carries no label: the label shown is its base's. A pool may hold a second typedef of the same name
+  /// whose base is the plain integer of an enum's width, with no labels; it is read as stored.
   typedef(10),
 
   /// A: the id.
@@ -1327,9 +1321,8 @@ extension type const LwTypeMapFlags(int bits) {
 enum LwHeapTypeListForm {
   /// A: how many types the heaps use.
   ///
-  /// B: the top-level position of the first.
-  ///
-  /// An object's typeDescIndex attribute (0x13a) is a position in that run, counted from 1.
+  /// B: the top-level position of the first. An object's typeDescIndex attribute (0x13a) is a position in
+  /// that run, counted from 1.
   compact(0),
 
   /// A: one word; role not known.

@@ -1,5 +1,5 @@
-//! DRAFT: Writes the C header: each declaration of `gen.order` with its doc comment as a block comment,
-//! and the forward declarations, the row types and the checks of C names that the declarations need.
+//! DRAFT: Writes the C header: each declaration of `c.zig` with its doc comment as a block comment, and
+//! the row types.
 
 const gen = @import("../gen_api.zig");
 const internal = @import("labwright_rsrc_internal");
@@ -116,60 +116,7 @@ fn marks(T: type, comptime member: []const u8) []const u8 {
     return if (gen.roleUnknown(T, member)) "; role not known" else "";
 }
 
-fn writeForward(g: *gen.Gen, T: type) !void {
-    const name = comptime c.nameOf(T) orelse "";
-    if (comptime name.len == 0 or (gen.kindOf(name) != .@"enum" and gen.kindOf(name) != .flags)) return;
-    const n = try gen.cType(g.arena, T);
-    if (g.emitted.contains(n)) return;
-    try g.out.print("enum {s} : {s};\ntypedef enum {s} {s};\n", .{ n, gen.intC(IntOf(T)), n, n });
-    try g.emitted.put(g.arena, n, {});
-}
-
-fn forwardFor(g: *gen.Gen, T: type) !void {
-    switch (@typeInfo(T)) {
-        .pointer => |p| return forwardFor(g, p.child),
-        .optional => |o| return forwardFor(g, o.child),
-        else => try writeForward(g, if (T == declarations.Open(Table)) Table else T),
-    }
-}
-
-const markers = [_][]const u8{ "meta", "nullable", "table", "list", "span_kind", "empty", "CArray", "boolean_in", "fourcc", "role_unknown", "tables" };
-
-fn checkMarkers() !void {
-    @setEvalBranchQuota(1_000_000);
-    inline for (gen.order) |name| {
-        switch (comptime gen.kindOf(name)) {
-            .heading, .function, .constant, .handle => continue,
-            else => {},
-        }
-        const T: type = gen.declared(name);
-        inline for (comptime declsOf(T)) |d| {
-            const known = comptime for (markers) |m| {
-                if (std.mem.eql(u8, m, d)) break true;
-            } else false;
-            const D = @TypeOf(@field(T, d));
-            const nested = comptime switch (@typeInfo(D)) {
-                .int, .comptime_int => true,
-                else => false,
-            };
-            const alias = comptime D == type or @typeInfo(D) == .@"fn" or (@typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed");
-            if (!known and !alias and !nested) {
-                std.debug.print("{s}.{s} is a declaration the generator does not know\n", .{ name, d });
-                return error.UnknownMarker;
-            }
-        }
-    }
-}
-
-fn declsOf(T: type) []const [:0]const u8 {
-    return switch (@typeInfo(T)) {
-        inline .@"struct", .@"enum", .@"union", .@"opaque" => |x| x.decl_names,
-        else => &.{},
-    };
-}
-
 pub fn write(g: *gen.Gen) !void {
-    try checkMarkers();
     const out = g.out;
     try out.writeAll(
         \\#ifndef LABWRIGHT_RSRC_H
@@ -204,7 +151,7 @@ pub fn write(g: *gen.Gen) !void {
         \\
     );
     try blockComment(out, g.docs.module);
-    inline for (gen.order) |name| {
+    inline for (gen.entries) |name| {
         switch (comptime gen.kindOf(name)) {
             .skip => {},
             .heading => {
@@ -254,7 +201,6 @@ fn writeEnum(g: *gen.Gen, comptime name: []const u8) !void {
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
     try out.print("typedef enum {s} : {s} {{\n", .{ name, gen.intC(IntOf(T)) });
-    try g.emitted.put(g.arena, name, {});
     const info = @typeInfo(T).@"enum";
     var members: std.ArrayList(Member) = .empty;
     if (T == Table) {
@@ -352,7 +298,7 @@ fn writeFlags(g: *gen.Gen, comptime name: []const u8) !void {
     const prefix = try gen.flagPrefix(g.arena, name);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
-    try out.print("{s}enum {s} : {s} {{\n", .{ if (g.emitted.contains(name)) "" else "typedef ", name, gen.intC(IntOf(T)) });
+    try out.print("typedef enum {s} : {s} {{\n", .{ name, gen.intC(IntOf(T)) });
     const info = @typeInfo(T).@"struct";
     var members: std.ArrayList(Member) = .empty;
     const Bits = struct { name: []const u8, bit: u16 };
@@ -377,8 +323,7 @@ fn writeFlags(g: *gen.Gen, comptime name: []const u8) !void {
         try members.append(g.arena, .{ .decl = try g.arena.print("  {s}{s} = 0x{x}{s}", .{ prefix, try gen.upper(g.arena, b.name), @as(u64, 1) << @intCast(b.bit), sep }), .doc = try withSuffix(g.arena, g.doc(try g.arena.print("{s}.{s}", .{ name, b.name })), "", suffix) });
     }
     try writeMembers(out, members.items);
-    if (g.emitted.contains(name)) try out.writeAll("};\n") else try out.print("}} {s};\n", .{name});
-    try g.emitted.put(g.arena, name, {});
+    try out.print("}} {s};\n", .{name});
 }
 
 fn spanPrefix(kind: lw.fields.Span.Kind) []const u8 {
@@ -394,7 +339,6 @@ fn writeStruct(g: *gen.Gen, comptime name: []const u8) !void {
     const out = g.out;
     const S: type = gen.declared(name);
     const info = @typeInfo(S).@"struct";
-    inline for (info.field_types) |F| try forwardFor(g, F);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
     try out.print("typedef struct {s} {{\n", .{name});
@@ -431,8 +375,6 @@ fn writeStruct(g: *gen.Gen, comptime name: []const u8) !void {
 fn writeFunction(g: *gen.Gen, comptime name: []const u8) !void {
     const info = @typeInfo(@TypeOf(@field(c, name))).@"fn";
     const out = g.out;
-    inline for (info.param_types) |P| try forwardFor(g, P.?);
-    try forwardFor(g, info.return_type.?);
     try out.writeByte('\n');
     try blockComment(out, g.doc(name));
     const names = g.docs.params.get(name) orelse return error.NoParameterNames;
