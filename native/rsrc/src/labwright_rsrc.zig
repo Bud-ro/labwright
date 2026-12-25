@@ -2,8 +2,8 @@
 //! The library can be used to read and write `.vi`'s and other related formats.
 //!
 //! The `Doc` type is the main top-level document model for RSRC data. Resource blocks are transformed
-//! into a tabular representation called a `Table`. To read a file, start with `Doc.parse`, and
-//! to view data corresponding to a particular resource block, use `Doc.rows`.
+//! into a tabular representation called a `Table`. To read a file start with `Doc.parse`, and
+//! then access the fields and functions on the resulting `Doc` type.
 //!
 //! Neither this library nor its authors are affiliated with NI.
 //!

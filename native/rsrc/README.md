@@ -8,15 +8,11 @@ Labwright RSRC is a Zig library which provides understanding of [LabVIEW™ reso
 
 [TODO]: Name the Zig types that link out to these concepts. It would help a ton if people could attach this informal description to function names and types!
 
-The library design operates on the concept of a "table". When the library parses a file, it produces a set of tables, generally one table per resource block. Under the hood, tables are an array of fixed-size "rows" which just point into a shared pool of bytes (the contents of the `.vi` generally). 
+The library design operates on the concept of a "table". When the library parses a file, it produces a set of tables, generally one table per resource block. Under the hood, tables are an array of fixed-size "rows" which just point into a shared pool of bytes (the contents of the `.vi` generally).
 
 This design is _very_ friendly for making an API that can be called from literally any language. Additionally it's quite conducive to code-gen, meaning a binding (and idiomatic API) can be generated in any language that can call C. Best of all it's quite cheap, since "parsing" is pretty much just a bunch of slicing.
 
 The normal tables tell you what's _in_ a file. There are also "derived" tables that tell you what it _means_. Generally this is not needed, but block diagrams, front panels, etc. are stored as a flat stream of items and it's quite hard to understand what it all means. A derived table can actually reveal the structure it takes on, including the nodes on the diagram, their terminals, the wires between them, the controls on the front panel, etc.
-
-[TODO]: Derived tables are lazy computed the first time you ask for one. I'd imagine this is not desired behavior.
-
-(There's also "catalog tables") [TODO] Again do we even want this? "The catalog holds what the library itself knows about the format: the section tags, the heap record classes and attributes, the primitive function ids and their names." Why isn't this just something that's well covered?
 
 ## Clean Room
 This package is "clean-room" to the best extent possible. This means:
