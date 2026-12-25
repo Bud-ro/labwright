@@ -61,7 +61,7 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(5, ht.a);
     try testing.expectEqual(1, ht.b);
     const link = d.stored.links[0];
-    try testing.expectEqual(lw.fields.Fourcc.of("VILB"), link.kind);
+    try testing.expectEqual(lw.Fourcc.of("VILB"), link.kind);
     const name = internal.section.links.firstName(d.stored.link_parts, link).?;
     try testing.expectEqualStrings("a.lvl", d.bytes(d.stored.texts[name.first].text));
     try testing.expectEqual(3, link.parts.count);

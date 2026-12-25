@@ -27,7 +27,7 @@ const objects_file = @import("objects.zig");
 const std = @import("std");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const TextSpan = lw.fields.Span(.text);
+const TextSpan = lw.Span(.text);
 const none = lw.schema.none;
 
 pub const part_role = struct {
@@ -260,7 +260,7 @@ fn labelText(c: *const ObjectGraph, r: u32) []const u8 {
     return c.pool[s.at..][0..s.len];
 }
 
-pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.fields.Span(.text) {
+pub fn trimmedLabelSpan(c: *const ObjectGraph, r: u32) lw.Span(.text) {
     return trimmedSpan(c, c.objects[r].label);
 }
 

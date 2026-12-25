@@ -170,7 +170,7 @@ const emit_file = @import("container/emit.zig");
 const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const Doc = lw.Doc;
 const EmitForm = lw.Doc.EmitForm;
 const OpenTable = declarations.Open(Table);
@@ -261,12 +261,12 @@ pub const lw_status = names(Status);
 /// DRAFT: A run of bytes in a pool: `len` bytes from offset `at`.
 pub const lw_span = names(BytesSpan);
 /// DRAFT: Four characters held in a word, the first in the high byte: LVIN is 0x4C56494E.
-pub const lw_fourcc = names(lw.fields.Fourcc);
+pub const lw_fourcc = names(lw.Fourcc);
 /// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
 /// bits 20 to 23, the patch in bits 16 to 19, the stage byte (lw_version_stage) in bits 8 to 15 and the
 /// build byte in bits 0 to 7. 0x08608001 is 8.6 release build 1.
-pub const lw_version_word = names(lw.fields.VersionWord);
-pub const lw_version_stage = names(lw.fields.VersionWord.Stage);
+pub const lw_version_word = names(lw.VersionWord);
+pub const lw_version_stage = names(lw.VersionWord.Stage);
 /// DRAFT: A type index: a type of a pool counted from 0, type index i being row types_first + i of
 /// LW_T_TYPE. A type index in a row of LW_T_TYPE counts in the pool that
 /// holds the row; one in a row of LW_T_TYPE_MAP, in the pool that the row's pool names; one in a row of

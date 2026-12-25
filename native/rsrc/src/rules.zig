@@ -36,7 +36,7 @@ pub const reserved_len = 12;
 const word_len = 4;
 const half_word_len = 2;
 
-const Override = struct { span: lw.fields.Span(.bytes), row: u32 };
+const Override = struct { span: lw.Span(.bytes), row: u32 };
 
 /// DRAFT: The bytes of each deviation, by `overrideKey`, for the encoders of section bodies.
 pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);

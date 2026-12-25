@@ -326,7 +326,7 @@ fn writeFlags(g: *gen.Gen, comptime name: []const u8) !void {
     try out.print("}} {s};\n", .{name});
 }
 
-fn spanPrefix(kind: lw.fields.SpanKind) []const u8 {
+fn spanPrefix(kind: lw.SpanKind) []const u8 {
     return switch (kind) {
         .text, .utf8 => "text: ",
         .undecoded => "undecoded: ",

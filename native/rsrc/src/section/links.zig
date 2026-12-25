@@ -11,11 +11,11 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const std = @import("std");
 const types = @import("types.zig");
-const BytesSpan = lw.fields.Span(.bytes);
-const Fourcc = lw.fields.Fourcc;
+const BytesSpan = lw.Span(.bytes);
+const Fourcc = lw.Fourcc;
 const Slot = lw.LinkPart.Slot;
 const BodyWriter = types.BodyWriter;
-const VersionWord = lw.fields.VersionWord;
+const VersionWord = lw.VersionWord;
 
 pub const Name = struct { first: u32, count: u32 };
 
@@ -114,7 +114,7 @@ const Cursor = struct {
     padded: bool = false,
     first_part: usize = 0,
 
-    fn atLeast(c: *const Cursor, release: lw.fields.VersionWord.Release) bool {
+    fn atLeast(c: *const Cursor, release: lw.VersionWord.Release) bool {
         return c.version.atLeast(release);
     }
 

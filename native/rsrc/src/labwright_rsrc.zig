@@ -12,9 +12,10 @@
 //! Every table has one row struct, named after the table: `SaveRecord` is the row of `Table.save_record`.
 //! A document holds its tables as the fields of `Stored` and `Derived`: `doc.stored.save_records` reads
 //! the table. The catalog rows are in `catalog`. A field that names a row of another table is a
-//! `fields.Ref` of that table's row type.
+//! `Ref` of that table's row type.
 
 const derived = @import("derived.zig");
+const fields = @import("fields.zig");
 const stored = @import("stored.zig");
 const testing = @import("std").testing;
 
@@ -110,8 +111,23 @@ pub const Label = derived.Label;
 pub const TextRun = derived.TextRun;
 pub const UndecodedRange = derived.UndecodedRange;
 
+// Field types
+pub const Ref = fields.Ref;
+pub const AnyRef = fields.AnyRef;
+pub const Run = fields.Run;
+pub const Optional = fields.Optional;
+pub const Key = fields.Key;
+pub const Span = fields.Span;
+pub const SpanKind = fields.SpanKind;
+pub const Bool = fields.Bool;
+pub const Reserved = fields.Reserved;
+pub const Rect = fields.Rect;
+pub const Point = fields.Point;
+pub const Colors = fields.Colors;
+pub const Fourcc = fields.Fourcc;
+pub const VersionWord = fields.VersionWord;
+
 pub const catalog = @import("catalog.zig");
-pub const fields = @import("fields.zig");
 pub const schema = @import("schema.zig");
 
 test {

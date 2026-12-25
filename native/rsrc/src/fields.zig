@@ -11,29 +11,22 @@ pub fn Ref(R: type) type {
         _,
 
         const Self = @This();
-        /// DRAFT: The table the row belongs to.
         pub const table: Table = R.meta.table;
-        /// DRAFT: The row struct of that table.
         pub const Row: type = R;
-        /// DRAFT: Whether the reference can name no row.
         pub const nullable = false;
 
-        /// DRAFT: The reference to row `i`.
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(u32, @intCast(i)));
         }
 
-        /// DRAFT: Whether it is row `i`.
         pub fn is(r: Self, i: usize) bool {
             return @backingInt(r) == i;
         }
 
-        /// DRAFT: The row number.
         pub fn index(r: Self) u32 {
             return @backingInt(r);
         }
 
-        /// DRAFT: The row it names among `rows`.
         pub fn at(r: Self, rows: []const R) R {
             return rows[@backingInt(r)];
         }
@@ -50,12 +43,10 @@ pub fn Ref(R: type) type {
 pub const AnyRef = enum(u32) {
     _,
 
-    /// DRAFT: The reference to row `i`.
     pub fn of(i: usize) AnyRef {
         return @fromBackingInt(@as(u32, @intCast(i)));
     }
 
-    /// DRAFT: The row number.
     pub fn index(r: AnyRef) u32 {
         return @backingInt(r);
     }
@@ -73,9 +64,7 @@ pub fn Run(R: type) type {
         count: u32,
 
         const Self = @This();
-        /// DRAFT: The table the rows belong to.
         pub const table: Table = R.meta.table;
-        /// DRAFT: The run of no rows.
         pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
 
         /// DRAFT: The rows among all the rows of the table.
@@ -89,7 +78,6 @@ pub fn Run(R: type) type {
             return rows[@backingInt(run.first)..][0..run.count];
         }
 
-        /// DRAFT: The reference to the `k`th row of the run.
         pub fn nth(run: Self, k: usize) Ref(R) {
             return .of(@backingInt(run.first) + k);
         }
@@ -99,7 +87,6 @@ pub fn Run(R: type) type {
             return @backingInt(run.first) + run.count;
         }
 
-        /// DRAFT: Whether row `r` is one of the run's.
         pub fn has(run: Self, r: Ref(R)) bool {
             return @backingInt(r) -% @backingInt(run.first) < run.count;
         }
@@ -119,34 +106,28 @@ pub fn Optional(T: type) type {
         _,
 
         const Self = @This();
-        /// DRAFT: Whether the field can hold none.
         pub const nullable = true;
         /// DRAFT: The table the row belongs to, for an optional row reference.
         pub const table = if (is_ref) T.table else @as(void, {});
 
-        /// DRAFT: The value, or null for none.
         pub fn value(o: Self) ?T {
             if (o == .none) return null;
             return if (is_ref) @fromBackingInt(@backingInt(o)) else @backingInt(o);
         }
 
-        /// DRAFT: The field holding `v`, or none for null.
         pub fn from(v: ?T) Self {
             const x = v orelse return .none;
             return @fromBackingInt(if (is_ref) @backingInt(x) else x);
         }
 
-        /// DRAFT: The reference to row `i`.
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(B, @intCast(i)));
         }
 
-        /// DRAFT: Whether it is row `i`.
         pub fn is(r: Self, i: usize) bool {
             return @backingInt(r) == i;
         }
 
-        /// DRAFT: The row number, or null for none.
         pub fn index(r: Self) ?B {
             if (r == .none) return null;
             return @backingInt(r);
@@ -172,9 +153,7 @@ pub fn Key(comptime l: lw.catalog.List, Backing: type) type {
     return enum(Int) {
         _,
 
-        /// DRAFT: The catalog list whose key it is.
         pub const list = l;
-        /// DRAFT: Whether the key is four characters.
         pub const fourcc = Backing == Fourcc;
 
         /// DRAFT: The key of the four characters `s`, for a key of four characters.
@@ -189,12 +168,10 @@ pub fn Key(comptime l: lw.catalog.List, Backing: type) type {
 pub const Fourcc = enum(u32) {
     _,
 
-    /// DRAFT: The word that holds the four characters `s`.
     pub fn of(comptime s: *const [4]u8) Fourcc {
         return @fromBackingInt(std.mem.readInt(u32, s, .big));
     }
 
-    /// DRAFT: The four characters.
     pub fn text(f: Fourcc) [4]u8 {
         var out: [4]u8 = undefined;
         std.mem.writeInt(u32, &out, @backingInt(f), .big);
@@ -212,28 +189,23 @@ pub const Fourcc = enum(u32) {
 pub const VersionWord = enum(u32) {
     _,
 
-    /// DRAFT: The major version.
     pub fn major(v: VersionWord) u8 {
         const bcd: u8 = @truncate(@backingInt(v) >> 24);
         return (bcd >> 4) * 10 + (bcd & 0x0f);
     }
 
-    /// DRAFT: The minor version.
     pub fn minor(v: VersionWord) u4 {
         return @truncate(@backingInt(v) >> 20);
     }
 
-    /// DRAFT: The patch version.
     pub fn patch(v: VersionWord) u4 {
         return @truncate(@backingInt(v) >> 16);
     }
 
-    /// DRAFT: The stage byte.
     pub fn stage(v: VersionWord) u8 {
         return @truncate(@backingInt(v) >> 8);
     }
 
-    /// DRAFT: The build byte.
     pub fn build(v: VersionWord) u8 {
         return @truncate(@backingInt(v));
     }
@@ -319,7 +291,6 @@ pub fn Bool(T: type) type {
         set: bool,
         _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
 
-        /// DRAFT: The integer the boolean is held in.
         pub const boolean_in = T;
     };
 }
@@ -332,14 +303,11 @@ pub fn Reserved(T: type) type {
     };
 }
 
-/// DRAFT: A rectangle: left, top, right, bottom.
 pub const Rect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 
-/// DRAFT: A point: x, y.
 pub const Point = extern struct { x: i32, y: i32 };
 
-/// DRAFT: The colors of an object as an array: background, foreground, content, chrome; each 0x00RRGGBB
-/// or none.
+/// DRAFT: The colors of an object, each 0x00RRGGBB or none.
 pub const Colors = extern struct {
     background: Optional(u32),
     foreground: Optional(u32),

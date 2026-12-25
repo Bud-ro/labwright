@@ -12,9 +12,9 @@ const schema = @import("../schema.zig");
 const std = @import("std");
 const type_view = @import("type_view.zig");
 const types = @import("../section/types.zig");
-const BytesSpan = lw.fields.Span(.bytes);
-const Ref = lw.fields.Ref;
-const Optional = lw.fields.Optional;
+const BytesSpan = lw.Span(.bytes);
+const Ref = lw.Ref;
+const Optional = lw.Optional;
 const Code = types.Code;
 const none = schema.none;
 
@@ -377,7 +377,7 @@ pub fn pathBody(bytes: []const u8) ?BytesSpan {
     return .{ .at = path_head, .len = @intCast(end - path_head) };
 }
 
-fn shownLabel(c: *const ObjectGraph, r: u32) lw.fields.Span(.text) {
+fn shownLabel(c: *const ObjectGraph, r: u32) lw.Span(.text) {
     var shells = c.children(r);
     while (shells.next()) |shell| {
         var parts = c.children(shell);

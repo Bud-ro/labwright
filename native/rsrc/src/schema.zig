@@ -9,7 +9,7 @@
 const declarations = @import("declarations.zig");
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const AnyRef = lw.fields.AnyRef;
+const AnyRef = lw.AnyRef;
 const Entry = declarations.Entry;
 const Table = lw.Table;
 const all = declarations.all;
@@ -83,7 +83,7 @@ pub const Selection = struct {
         nothing,
         /// DRAFT: A row of the table its selector, a `Table` field, names; the field is an `AnyRef`.
         selected_table_row,
-        /// DRAFT: The first part of a key of its catalog list, whose next part its selector holds; the field is a `lw.fields.Key`.
+        /// DRAFT: The first part of a key of its catalog list, whose next part its selector holds; the field is a `lw.Key`.
         next_key_part,
     };
 

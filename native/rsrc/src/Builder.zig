@@ -6,7 +6,7 @@ const rules = @import("rules.zig");
 const std = @import("std");
 const Builder = @This();
 const Table = lw.Table;
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const Doc = lw.Doc;
 
 /// DRAFT: A list of rows for each stored table, named as its field of `lw.Stored`, and one for
@@ -69,7 +69,7 @@ pub fn begin(b: *const Builder, comptime t: Table) OpenRun(t) {
 pub fn OpenRun(comptime t: Table) type {
     return struct {
         first: u32,
-        pub fn end(o: @This(), b: *const Builder) lw.fields.Run(declarations.of(t).row) {
+        pub fn end(o: @This(), b: *const Builder) lw.Run(declarations.of(t).row) {
             return .{ .first = .of(o.first), .count = @intCast(@field(b.tables, declarations.of(t).field).items.len - o.first) };
         }
     };

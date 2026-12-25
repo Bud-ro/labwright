@@ -7,7 +7,7 @@ const Error = @import("bytes.zig").Fault || error{OutOfMemory};
 const lw = @import("../labwright_rsrc.zig");
 const std = @import("std");
 const types = @import("types.zig");
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
 pub const tag_name = "NI_IconEditor";
@@ -29,7 +29,7 @@ const PictureForm = lw.IconLayer.PictureForm;
 
 const Opcode = enum(u16) { pixmap = 0x1d, masked = 0x28 };
 
-const Class = struct { parts: lw.fields.Run(lw.Text), version: [version_halves]u16, end: usize };
+const Class = struct { parts: lw.Run(lw.Text), version: [version_halves]u16, end: usize };
 
 fn class(b: *Builder, r: *Cursor) Error!Class {
     const gpa = b.gpa;
@@ -185,7 +185,7 @@ const Rows = struct {
     layers: []const lw.IconLayer,
 };
 
-fn putClass(tb: Rows, out: *BodyWriter, parts: lw.fields.Run(lw.Text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
+fn putClass(tb: Rows, out: *BodyWriter, parts: lw.Run(lw.Text), version: [version_halves]u16) error{ OutOfMemory, Invalid }!usize {
     const texts = parts.get(tb.view.texts) orelse return error.Invalid;
     if (texts.len == 0) return error.Invalid;
     const start = out.at();

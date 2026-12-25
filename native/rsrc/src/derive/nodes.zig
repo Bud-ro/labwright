@@ -11,7 +11,7 @@ const ObjectGraph = @import("ObjectGraph.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
 const structures = @import("structures.zig");
-const TextSpan = lw.fields.Span(.text);
+const TextSpan = lw.Span(.text);
 const codes = @import("../catalog/codes.zig");
 const TerminalRole = lw.Terminal.Role;
 const TerminalFlags = lw.Terminal.Flags;
@@ -34,13 +34,13 @@ const in_place_array_bits = 0x800000;
 const typedef_depth = @import("../section/types.zig").typedef_depth;
 
 const tags = struct {
-    const iuvi: lw.fields.Fourcc = .of("IUVI");
-    const pupv: lw.fields.Fourcc = .of("PUPV");
-    const svvi: lw.fields.Fourcc = .of("SVVI");
-    const dyom: lw.fields.Fourcc = .of("DyOM");
+    const iuvi: lw.Fourcc = .of("IUVI");
+    const pupv: lw.Fourcc = .of("PUPV");
+    const svvi: lw.Fourcc = .of("SVVI");
+    const dyom: lw.Fourcc = .of("DyOM");
 };
 
-fn callees(code: cat.DiagramClass) []const lw.fields.Fourcc {
+fn callees(code: cat.DiagramClass) []const lw.Fourcc {
     return switch (code) {
         .polymorphic_vi_call => &.{ tags.pupv, tags.iuvi },
         .strict_static_vi_reference => &.{ tags.svvi, tags.iuvi },

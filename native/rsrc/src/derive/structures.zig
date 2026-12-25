@@ -145,7 +145,7 @@ fn selectors(c: *const ObjectGraph, list: u32, out: *std.ArrayList(Selector)) er
     }
 }
 
-const PoolString = struct { span: lw.fields.Span(.bytes), packed_value: u32, is_span: bool };
+const PoolString = struct { span: lw.Span(.bytes), packed_value: u32, is_span: bool };
 
 fn poolStrings(c: *const ObjectGraph, list: u32, out: *std.ArrayList(PoolString)) error{OutOfMemory}!void {
     const gpa = c.doc.gpa;
@@ -190,7 +190,7 @@ fn framesOf(c: *const ObjectGraph, r: u32, list: *std.ArrayList(u32)) error{OutO
     }
 }
 
-fn selectorLabel(c: *const ObjectGraph, r: u32) lw.fields.Span(.text) {
+fn selectorLabel(c: *const ObjectGraph, r: u32) lw.Span(.text) {
     var it = c.children(r);
     while (it.next()) |k| {
         if (c.class(k) == .case_selector_label) return c.trimmedLabelSpan(k);

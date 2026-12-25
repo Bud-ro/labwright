@@ -25,7 +25,7 @@ pub const Types = struct {
         return .{ .types = c.doc.stored.types, .pools = c.doc.stored.type_pools, .words = c.doc.stored.words, .texts = c.doc.stored.texts, .pool = c.pool };
     }
 
-    fn bytes(t: *const Types, s: lw.fields.Span(.text)) []const u8 {
+    fn bytes(t: *const Types, s: lw.Span(.text)) []const u8 {
         return t.pool[s.at..][0..s.len];
     }
 
@@ -180,7 +180,7 @@ const Ends = struct {
     list: [wires.max_ends]u32 = undefined,
     n: usize = 0,
 
-    fn add(e: *Ends, object: lw.fields.Optional(lw.fields.Ref(lw.Object))) void {
+    fn add(e: *Ends, object: lw.Optional(lw.Ref(lw.Object))) void {
         const row = object.index() orelse return;
         if (e.n == e.list.len) return;
         for (e.list[0..e.n]) |x| if (x == row) return;

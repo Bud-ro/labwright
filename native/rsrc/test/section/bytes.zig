@@ -17,6 +17,6 @@ test "a cursor reads integers in their byte order and spans at the pool offset, 
     try testing.expectEqual(0x02030405, bytes.be32(&body, 1));
 }
 
-fn span(at: u32, len: u32) internal.lw.fields.Span(.bytes) {
+fn span(at: u32, len: u32) internal.lw.Span(.bytes) {
     return .{ .at = at, .len = len };
 }

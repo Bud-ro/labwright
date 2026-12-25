@@ -14,8 +14,8 @@ const types = @import("section/types.zig");
 const Doc = lw.Doc;
 const Edit = @This();
 const Table = lw.Table;
-const BytesSpan = lw.fields.Span(.bytes);
-const Reserved = lw.fields.Reserved;
+const BytesSpan = lw.Span(.bytes);
+const Reserved = lw.Reserved;
 const Rule = lw.Deviation.Rule;
 const RecordFlags = lw.Record.Flags;
 
@@ -428,7 +428,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
     return null;
 }
 
-fn recordRun(doc: *const Doc, run: lw.fields.Run(lw.Record), tail_span: lw.fields.Span(.undecoded), encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
+fn recordRun(doc: *const Doc, run: lw.Run(lw.Record), tail_span: lw.Span(.undecoded), encoding: heap.Encoding, stack: *std.ArrayList(u32)) error{OutOfMemory}!?Refusal {
     const gpa = doc.gpa;
     const records = doc.stored.records;
     const items = doc.stored.items;

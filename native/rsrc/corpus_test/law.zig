@@ -179,7 +179,7 @@ pub fn namer(E: type) *const fn (u64) ?[]const u8 {
     }.name;
 }
 
-pub fn fourcc(comptime s: *const [4]u8) lw.fields.Fourcc {
+pub fn fourcc(comptime s: *const [4]u8) lw.Fourcc {
     return @fromBackingInt(std.mem.readInt(u32, s, .big));
 }
 
@@ -378,7 +378,7 @@ pub fn idSpace(r: lw.Record) lw.catalog.Attribute.IdSpace {
     };
 }
 
-pub fn open(doc: *Doc, section: lw.fields.Ref(lw.Section)) ?*Doc {
+pub fn open(doc: *Doc, section: lw.Ref(lw.Section)) ?*Doc {
     return doc.inner(section);
 }
 

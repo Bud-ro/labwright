@@ -10,7 +10,7 @@ const lw = @import("../labwright_rsrc.zig");
 const rules = @import("../rules.zig");
 const schema = @import("../schema.zig");
 const std = @import("std");
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const Type = lw.Type;
 const Shape = lw.Type.Shape;
 const Grammar = lw.TypePool.Grammar;
@@ -892,7 +892,7 @@ pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, gram
 
 /// DRAFT: Adds the type_pool row of section `section` whose `count` types begin the run `pool_types`, the
 /// rest of the run being the types nested in them, and gives its row.
-pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.fields.Run(lw.Word), grammar: Grammar) error{OutOfMemory}!u32 {
+pub fn addPool(b: *Builder, section: u32, pool_types: Builder.OpenRun(.type), count: u32, top_types: lw.Run(lw.Word), grammar: Grammar) error{OutOfMemory}!u32 {
     const gpa = b.gpa;
     const all = pool_types.end(b);
     const row: u32 = @intCast(b.tables.type_pools.items.len);

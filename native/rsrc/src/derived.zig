@@ -4,20 +4,20 @@ const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Ref = lw.fields.Ref;
-const Optional = lw.fields.Optional;
-const Run = lw.fields.Run;
+const Ref = lw.Ref;
+const Optional = lw.Optional;
+const Run = lw.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.fields.Span(.text);
-const Utf8Span = lw.fields.Span(.utf8);
-const BytesSpan = lw.fields.Span(.bytes);
-const AnyRef = lw.fields.AnyRef;
-const Bool = lw.fields.Bool;
-const Reserved = lw.fields.Reserved;
-const Rect = lw.fields.Rect;
-const Point = lw.fields.Point;
-const Colors = lw.fields.Colors;
+const TextSpan = lw.Span(.text);
+const Utf8Span = lw.Span(.utf8);
+const BytesSpan = lw.Span(.bytes);
+const AnyRef = lw.AnyRef;
+const Bool = lw.Bool;
+const Reserved = lw.Reserved;
+const Rect = lw.Rect;
+const Point = lw.Point;
+const Colors = lw.Colors;
 
 /// DRAFT: Where decoding stopped, and why. A heap of a BDHc or FPHc section is framed into records (`Table.c_heap`),
 /// and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived from either: each

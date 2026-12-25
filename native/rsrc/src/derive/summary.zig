@@ -8,7 +8,7 @@ const std = @import("std");
 const Doc = lw.Doc;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const TypeRow = lw.fields.Optional(lw.fields.Ref(lw.Type));
+const TypeRow = lw.Optional(lw.Ref(lw.Type));
 
 fn firstSection(doc: *const Doc, tag: Tag) ?lw.Section {
     for (doc.stored.sections) |s| {
@@ -53,10 +53,10 @@ fn textBlockOf(doc: *const Doc, tag: Tag) ?lw.TextBlock {
     return null;
 }
 
-fn mainRoot(doc: *const Doc, objects: []const lw.Object, kind: lw.Heap.Kind) lw.fields.Optional(lw.fields.Ref(lw.Object)) {
+fn mainRoot(doc: *const Doc, objects: []const lw.Object, kind: lw.Heap.Kind) lw.Optional(lw.Ref(lw.Object)) {
     const records = doc.stored.records;
     const heaps = doc.stored.heaps;
-    var best: lw.fields.Optional(lw.fields.Ref(lw.Object)) = .none;
+    var best: lw.Optional(lw.Ref(lw.Object)) = .none;
     var best_count: u32 = 0;
     var first: u32 = 0;
     for (codes.heap_tags, 0..) |tag, k| {

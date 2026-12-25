@@ -4,20 +4,20 @@ const lw = @import("labwright_rsrc.zig");
 const schema = @import("schema.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Ref = lw.fields.Ref;
-const Optional = lw.fields.Optional;
-const Run = lw.fields.Run;
+const Ref = lw.Ref;
+const Optional = lw.Optional;
+const Run = lw.Run;
 const Meta = schema.Meta;
 const select = schema.select;
-const TextSpan = lw.fields.Span(.text);
-const BytesSpan = lw.fields.Span(.bytes);
-const AnyRef = lw.fields.AnyRef;
-const Undecoded = lw.fields.Span(.undecoded);
-const Classed = lw.fields.Span(.classed);
-const Bool = lw.fields.Bool;
-const Reserved = lw.fields.Reserved;
-const Fourcc = lw.fields.Fourcc;
-const VersionWord = lw.fields.VersionWord;
+const TextSpan = lw.Span(.text);
+const BytesSpan = lw.Span(.bytes);
+const AnyRef = lw.AnyRef;
+const Undecoded = lw.Span(.undecoded);
+const Classed = lw.Span(.classed);
+const Bool = lw.Bool;
+const Reserved = lw.Reserved;
+const Fourcc = lw.Fourcc;
+const VersionWord = lw.VersionWord;
 
 /// DRAFT: The file as a whole; one row. Offsets, sizes, the second copy of the header and all padding are
 /// not stored: `lw.Doc.emit` works them out.
@@ -71,7 +71,7 @@ pub const File = extern struct {
 /// of a document share both a tag and an id.
 pub const Section = extern struct {
     /// DRAFT: the section tag, which its block shares
-    tag: lw.fields.Key(.tags, Fourcc),
+    tag: lw.Key(.tags, Fourcc),
     /// DRAFT: the section's id within its block
     id: i32,
     /// DRAFT: its name; empty when the section has none. A section of a VI that holds a file is observed

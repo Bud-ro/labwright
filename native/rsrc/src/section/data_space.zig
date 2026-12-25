@@ -11,10 +11,10 @@ const rules = @import("../rules.zig");
 const types = @import("types.zig");
 const Code = types.Code;
 const Flavor = types.MeasureFlavor;
-const VersionWord = lw.fields.VersionWord;
+const VersionWord = lw.VersionWord;
 
 /// DRAFT: The first release whose variants the walk reads.
-pub const variant_first: lw.fields.VersionWord.Release = .v8_0;
+pub const variant_first: lw.VersionWord.Release = .v8_0;
 const RefnumKind = types.RefnumKind;
 const BodyWriter = types.BodyWriter;
 

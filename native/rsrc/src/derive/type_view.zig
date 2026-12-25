@@ -45,7 +45,7 @@ pub fn resolve(all: []const lw.Type, row: u32) u32 {
     return at;
 }
 
-fn matches(all: []const lw.Type, member: lw.fields.Optional(lw.fields.Ref(lw.Type)), want: @TypeOf(error_shape[0])) bool {
+fn matches(all: []const lw.Type, member: lw.Optional(lw.Ref(lw.Type)), want: @TypeOf(error_shape[0])) bool {
     const m = member.index() orelse return false;
     const code = types.codeOf(all[resolve(all, m)].code);
     if (want.family) |f| return types.familyOf(code) == f;

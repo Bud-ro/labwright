@@ -12,7 +12,7 @@ const none = lw.schema.none;
 
 const unknown_carries = types.keyOf(.void_type);
 
-fn says(tv: *const carrier.Types, t: lw.fields.Optional(lw.fields.Ref(lw.Type))) bool {
+fn says(tv: *const carrier.Types, t: lw.Optional(lw.Ref(lw.Type))) bool {
     return if (t.index()) |r| tv.says(r) else false;
 }
 

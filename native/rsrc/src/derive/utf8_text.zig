@@ -7,7 +7,7 @@ const std = @import("std");
 const utf8 = @import("../text/utf8.zig");
 const Doc = lw.Doc;
 const Table = lw.Table;
-const TextSpan = lw.fields.Span(.text);
+const TextSpan = lw.Span(.text);
 const Encoding = lw.Summary.TextEncoding;
 
 fn lessThan(_: void, a: TextSpan, b: TextSpan) bool {

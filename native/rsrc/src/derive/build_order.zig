@@ -121,7 +121,7 @@ fn undecoded(doc: *Doc, read: []const u32) Error!void {
     const value_field = schema.field(lw.Record, .value);
     var out: std.ArrayList(lw.UndecodedRange) = .empty;
     defer out.deinit(gpa);
-    var section: ?lw.fields.Ref(lw.Section) = null;
+    var section: ?lw.Ref(lw.Section) = null;
     for (doc.derived.extents) |e| {
         if (e.table == .section and e.field_index == .none) section = .of(e.row.index());
         const field = e.field_index.value() orelse continue;

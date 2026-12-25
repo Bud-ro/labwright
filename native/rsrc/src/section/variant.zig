@@ -9,7 +9,7 @@ const icon_edit = @import("icon_edit.zig");
 const lw = @import("../labwright_rsrc.zig");
 const maps = @import("maps.zig");
 const types = @import("types.zig");
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const BodyWriter = types.BodyWriter;
 
 const word = 4;
@@ -43,7 +43,7 @@ const Frame = struct {
     data: []const u8,
     base: u32,
     section: u32,
-    version: lw.fields.VersionWord,
+    version: lw.VersionWord,
     steps: *u64,
     icon: bool,
 
@@ -56,12 +56,12 @@ const Frame = struct {
         return @import("bytes.zig").be32(f.data, at);
     }
 
-    fn body(f: *const Frame, start: usize, name: lw.fields.Span(.text)) error{OutOfMemory}!?Body {
+    fn body(f: *const Frame, start: usize, name: lw.Span(.text)) error{OutOfMemory}!?Body {
         const gpa = f.b.gpa;
         const b = f.b;
         if (start > f.data.len or head_len > f.data.len - start) return null;
         const saved = f.be32(start).?;
-        if (!@as(lw.fields.VersionWord, @fromBackingInt(@intCast(saved))).atLeast(data_space.variant_first)) return null;
+        if (!@as(lw.VersionWord, @fromBackingInt(@intCast(saved))).atLeast(data_space.variant_first)) return null;
         const count = f.be32(start + word).?;
         var d = types.Decoder.forGrammar(b, f.data, f.base, .variant);
         defer d.deinit();
@@ -94,7 +94,7 @@ const Frame = struct {
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.tables.variants.items.len);
         var value = splitValue(f, value_row, data_at, at - word);
-        var edit: lw.fields.Optional(lw.fields.Ref(lw.IconEdit)) = .none;
+        var edit: lw.Optional(lw.Ref(lw.IconEdit)) = .none;
         if (f.icon and name.len == 0 and value.classed.len != 0) {
             const next = b.tables.icon_edits.items.len;
             if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
@@ -107,7 +107,7 @@ const Frame = struct {
     }
 };
 
-pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: lw.fields.VersionWord, at: usize, whole: bool, icon: bool, steps: *u64) error{OutOfMemory}!?Framed {
+pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: lw.VersionWord, at: usize, whole: bool, icon: bool, steps: *u64) error{OutOfMemory}!?Framed {
     const m = b.mark();
     const f: Frame = .{ .b = b, .data = data, .base = base, .section = section, .version = version, .steps = steps, .icon = icon };
     if (try framed(&f, at)) |x| if (!whole or x.end == data.len) return x;

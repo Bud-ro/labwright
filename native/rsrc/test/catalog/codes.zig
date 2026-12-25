@@ -23,7 +23,7 @@ test "the key of each keyed list names one row" {
 }
 
 test "the lists hold the tags, type codes, refnum kinds and measure flavors the reader names" {
-    try testing.expectEqual(Table.type_pool, find(catalog.tags, "tag", lw.fields.Fourcc.of("VCTP")).?.body_table);
+    try testing.expectEqual(Table.type_pool, find(catalog.tags, "tag", lw.Fourcc.of("VCTP")).?.body_table);
     for ([_]u8{ 0x51, 0x71, 0xf1, 0xff }) |code| try testing.expect(find(catalog.type_codes, "code", @as(catalog.TypeCode.Key, @fromBackingInt(code))) != null);
     try testing.expectEqualStrings("class_instance", find(catalog.refnum_kinds, "code", @as(u32, 30)).?.name);
     try testing.expectEqualStrings("time_stamp", find(catalog.measure_flavors, "code", @as(u32, 6)).?.name);

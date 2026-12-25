@@ -14,12 +14,12 @@ const types = @import("types.zig");
 const Table = lw.Table;
 const codes = @import("../catalog/codes.zig");
 const Tag = codes.Tag;
-const VersionWord = lw.fields.VersionWord;
+const VersionWord = lw.VersionWord;
 const Reason = lw.Fault.Reason;
 const BodyWriter = types.BodyWriter;
 
 /// DRAFT: The kind of file that is a VI library.
-pub const library: lw.fields.Fourcc = .of("LVAR");
+pub const library: lw.Fourcc = .of("LVAR");
 
 /// DRAFT: The id of the `vers` section that holds the version that saved the file.
 pub const saving_version_id = 4;
@@ -99,7 +99,7 @@ const Adopter = struct {
         c.dropped.deinit(gpa);
     }
 
-    fn body(c: *Adopter, row: u32) lw.fields.Span(.undecoded) {
+    fn body(c: *Adopter, row: u32) lw.Span(.undecoded) {
         return c.b.tables.sections.items[row].body.at(c.b.tables.opaques.items).bytes;
     }
 

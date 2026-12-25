@@ -6,7 +6,7 @@ const lw = @import("labwright_rsrc.zig");
 const primitive_file = @import("catalog/primitives.zig");
 const std = @import("std");
 const Table = lw.Table;
-const Fourcc = lw.fields.Fourcc;
+const Fourcc = lw.Fourcc;
 
 /// DRAFT: Every section tag the reader knows, with the table its sections are read into.
 pub const tags: []const Tag = &codes.tags;
@@ -114,7 +114,7 @@ pub const Class = struct {
     };
 
     /// DRAFT: A class code. With its heap, it is the key of a row of the catalog's classes.
-    pub const Code = lw.fields.Key(.classes, u16);
+    pub const Code = lw.Key(.classes, u16);
 };
 
 /// DRAFT: What the reader knows of one record id, in the id space of the record's shape and flags.
@@ -182,7 +182,7 @@ pub const TypeCode = struct {
     pub const key_fields: []const std.meta.FieldEnum(TypeCode) = &.{.code};
 
     /// DRAFT: A type code: the key of a row of the catalog's type codes.
-    pub const Key = lw.fields.Key(.type_codes, u8);
+    pub const Key = lw.Key(.type_codes, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
     pub const Family = enum(u8) {

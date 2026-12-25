@@ -18,7 +18,7 @@ const std = @import("std");
 const texts_file = @import("texts.zig");
 const types = @import("../section/types.zig");
 const Doc = lw.Doc;
-const BytesSpan = lw.fields.Span(.bytes);
+const BytesSpan = lw.Span(.bytes);
 const Role = lw.catalog.Class.Role;
 const none = schema.none;
 
@@ -32,7 +32,7 @@ const transparent = struct {
 const rect_len = 8;
 const first_heap_type = 2;
 
-const no_colors: lw.fields.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
+const no_colors: lw.Colors = .{ .background = .none, .foreground = .none, .content = .none, .chrome = .none };
 
 const LabelState = enum(u8) { none, caption, short };
 
@@ -53,7 +53,7 @@ const Work = struct {
     dco: ?u32 = null,
     label: LabelState = .none,
     span: BytesSpan = .empty,
-    colors: lw.fields.Colors = no_colors,
+    colors: lw.Colors = no_colors,
     flags: ?u32 = null,
     short_text: u32 = 0,
     pre86_text_record: ?u32 = null,
@@ -121,10 +121,10 @@ const right = 3;
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false };
 
 /// DRAFT: A text packed into a number record: the record's value, and the span of its text.
-pub const PackedText = struct { value: u32, span: lw.fields.Span(.text) };
+pub const PackedText = struct { value: u32, span: lw.Span(.text) };
 
 /// DRAFT: The span of the text packed as `value` among `all`, which ascend by value, or an empty span.
-pub fn packedSpan(all: []const PackedText, value: u32) lw.fields.Span(.text) {
+pub fn packedSpan(all: []const PackedText, value: u32) lw.Span(.text) {
     var lo: usize = 0;
     var hi: usize = all.len;
     while (lo < hi) {
@@ -317,7 +317,7 @@ fn walkHeap(b: *Builder, walk: *HeapWalk, first: u32, count: u32) error{OutOfMem
                         if (w.short_text == 0) w.short_text = rec.value;
                     }
                 } else {
-                    const which: ?*lw.fields.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
+                    const which: ?*lw.Optional(u32) = if (id == .backgroundColor) &w.colors.background else if (id == .fgColor) &w.colors.foreground else if (id == .contentColor) &w.colors.content else if (id == chromeId(b.kind)) &w.colors.chrome else null;
                     if (which) |c| {
                         if (c.* == .none) c.* = .from(rgb(value));
                     }
@@ -577,7 +577,7 @@ const Join = struct {
     top_types_count: u32 = 0,
     pool: lw.TypePool = undefined,
 
-    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.fields.Optional(lw.fields.Ref(lw.Type)) {
+    fn resolve(j: Join, doc: *const Doc, idx: u32) lw.Optional(lw.Ref(lw.Type)) {
         const ti = j.base + idx;
         if (ti < 0 or ti >= j.top_types_count) return .none;
         const pi = doc.stored.words[j.top_types_first + @as(u32, @intCast(ti))].value;

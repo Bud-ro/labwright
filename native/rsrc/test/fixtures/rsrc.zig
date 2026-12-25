@@ -94,7 +94,7 @@ pub fn heapBody(records: []const u8) ![]u8 {
     return body;
 }
 
-pub fn fieldOf(t: Table, name: []const u8) lw.fields.Optional(u16) {
+pub fn fieldOf(t: Table, name: []const u8) lw.Optional(u16) {
     return .from(lw.schema.fieldIndex(t, name));
 }
 
