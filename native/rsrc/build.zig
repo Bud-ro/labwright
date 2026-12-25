@@ -62,6 +62,12 @@ pub fn build(b: *std.Build) void {
     serve_docs.addDirectoryArg(install_docs.options.source_dir);
     serve_docs.addPassthruArgs();
     b.step("serve-docs", "Build the documentation and serve it on the loopback address: zig build serve-docs [-- PORT]").dependOn(&serve_docs.step);
+    const code_pages = b.addRunArtifact(b.addExecutable(.{ .name = "code_pages", .root_module = b.createModule(.{ .root_source_file = b.path("tool/code_pages.zig"), .target = b.graph.host, .optimize = .Debug }) }));
+    code_pages.addPassthruArgs();
+    test_step.dependOn(&code_pages.producer.?.step);
+    const write_code_pages = b.addUpdateSourceFiles();
+    write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), "src/text/code_pages.zig");
+    b.step("code-pages", "Rewrite src/text/code_pages.zig from the WHATWG encoding indexes: zig build code-pages -- INDEX_DIR, which holds index-<name>.txt from https://encoding.spec.whatwg.org/").dependOn(&write_code_pages.step);
     const update = b.addUpdateSourceFiles();
     const fixture_tool = b.addExecutable(.{ .name = "gen_fixture", .root_module = configure(b, b.createModule(.{ .root_source_file = b.path("test/fixtures/gen.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true })) });
     fixture_tool.root_module.addOptions("fixtures", fixture_names);
