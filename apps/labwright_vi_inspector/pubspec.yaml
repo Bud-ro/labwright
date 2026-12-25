@@ -40,3 +40,8 @@ flutter:
         - asset: assets/fonts/selawk.ttf
         - asset: assets/fonts/selawkb.ttf
           weight: 700
+    # Cascadia Mono (Microsoft, SIL OFL 1.1 — assets/fonts/LICENSE-CascadiaMono.txt):
+    # the monospace face of the byte views. Regular from the v2407.24 release.
+    - family: Cascadia Mono
+      fonts:
+        - asset: assets/fonts/CascadiaMono-Regular.ttf

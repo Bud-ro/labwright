@@ -2,6 +2,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'rsrc_facts.dart';
+import 'span_annotations.dart';
 import 'vctp_view.dart';
 
 class ViTypesView extends StatefulWidget {
@@ -152,7 +153,7 @@ class _ViTypesViewState extends State<ViTypesView> {
                     child: SelectableText(
                       _render(doc),
                       style: TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: monospace,
                         fontSize: _fontSize,
                         height: 1.4,
                       ),

@@ -3,36 +3,59 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'byte_map.dart';
+import 'image_clipboard.dart';
+import 'images_view.dart';
 import 'rsrc_facts.dart';
 import 'span_annotations.dart';
 import 'vi_icon.dart';
 
-typedef HexPlace = ({int extent, int byte});
+typedef _Node = ({int section, int object, int depth});
 
 const Color _undecoded = Color(0xFFE57373);
-const Color _decoded = Color(0xFF7EB0F0);
-const Color _decodedAlternate = Color(0xFF5FD0C0);
-const Color _noRow = Color(0xFF8A8A8A);
 const int _bytesPerRow = 16;
-const int _crumbHead = 2;
-const int _crumbTail = 3;
 const double _sideWidth = 260;
 const double _iconScale = 4;
 const double _rowHeight = 20;
 const double _labelWidth = 96;
+const double _indent = 14;
+const TextStyle _mono = TextStyle(
+  fontFamily: monospace,
+  fontSize: 12.5,
+  height: 1.35,
+);
 
-String sizeText(int n) =>
-    n >= 1024 ? '${(n / 1024).toStringAsFixed(1)} KB' : '$n B';
+final List<TextStyle> _byteStyles = [
+  for (final c in ByteClass.values) _mono.copyWith(color: _color(c)),
+];
 
-String _hex(int n) => '0x${n.toRadixString(16)}';
+Color _color(ByteClass c) => switch (c) {
+  ByteClass.decoded => const Color(0xFF7EB0F0),
+  ByteClass.outsideFields => const Color(0xFF5FD0C0),
+  ByteClass.undecoded => _undecoded,
+  ByteClass.nestedFile => const Color(0xFF8A8A8A),
+};
+
+String sizeText(int n) => n >= 1 << 20
+    ? '${(n / (1 << 20)).toStringAsFixed(1)} MB'
+    : n >= 1 << 10
+    ? '${(n / (1 << 10)).toStringAsFixed(1)} KB'
+    : '$n B';
+
+String _hex(int n) => '0x${n.toUnsigned(32).toRadixString(16)}';
 
 String _bytes(int n) => '$n byte${n == 1 ? '' : 's'} (${_hex(n)})';
 
 class BlockHexView extends StatefulWidget {
-  BlockHexView({super.key, required this.document, this.section = 0});
+  BlockHexView({
+    super.key,
+    required this.document,
+    this.section = 0,
+    this.clipboard = const SystemImageClipboard(),
+  });
 
   final LwDocument document;
   final int section;
+  final ImageClipboard clipboard;
 
   @override
   State<BlockHexView> createState() => _BlockHexViewState();
@@ -40,12 +63,15 @@ class BlockHexView extends StatefulWidget {
 
 class _BlockHexViewState extends State<BlockHexView> {
   final _hexScroll = ScrollController();
-  final _back = <HexPlace>[];
-  final _forward = <HexPlace>[];
+  final _treeScroll = ScrollController();
+  final _expanded = <int>{};
   late final DocumentMap _map;
-  late int _section;
-  late HexPlace _place;
   late final Set<int> _faulted;
+  late int _section;
+  int _selected = -1;
+  int _cursor = -1;
+  int _object = lwNone;
+  List<_Node>? _nodes;
   Color _accent = Colors.blue;
   Color _secondary = Colors.grey;
 
@@ -59,137 +85,93 @@ class _BlockHexViewState extends State<BlockHexView> {
       for (var f = 0; f < _doc.faults.length; f++) _doc.faults.section(f),
     };
     _section = widget.section;
-    _place = _headPlace(widget.section);
-  }
-
-  HexPlace _headPlace(int section) {
-    final table = _doc.sections.bodyTable(section);
-    final body = table == null || table == LwTable.file
-        ? lwNone
-        : _doc.extentOf(table, _doc.sections.body(section));
-    final e = body == lwNone ? _doc.extentOf(LwTable.sections, section) : body;
-    return (extent: e == lwNone ? -1 : e, byte: -1);
   }
 
   @override
   void dispose() {
     _hexScroll.dispose();
+    _treeScroll.dispose();
     super.dispose();
   }
 
-  int _at(HexPlace place) => place.byte >= 0
-      ? place.byte
-      : place.extent < 0
-      ? -1
-      : _map.starts[place.extent];
+  List<_Node> get _visible => _nodes ??= [
+    for (var s = 0; s < _doc.sections.length; s++) ...[
+      (section: s, object: lwNone, depth: 0),
+      if (_expanded.contains(~s))
+        for (final o in _map.roots(s)) ..._subtree(s, o, 1),
+    ],
+  ];
 
-  void go(HexPlace place) {
+  Iterable<_Node> _subtree(int s, int o, int depth) sync* {
+    yield (section: s, object: o, depth: depth);
+    if (!_expanded.contains(o)) return;
+    for (final c in _map.children(o)) {
+      yield* _subtree(s, c, depth + 1);
+    }
+  }
+
+  void _toggle(int key) => setState(() {
+    if (!_expanded.add(key)) _expanded.remove(key);
+    _nodes = null;
+  });
+
+  void _place(int section, {int extent = -1, int cursor = -1}) {
+    final jump = section != _section;
+    final object = extent < 0 ? lwNone : _map.objectAt(extent);
     setState(() {
-      _back.add(_place);
-      _forward.clear();
-      _show(place);
+      _section = section;
+      _selected = extent;
+      _cursor = cursor;
+      _object = object;
+      if (object == lwNone) return;
+      _expanded.add(~section);
+      for (var p = _doc.objects.parent(object); p != lwNone;) {
+        _expanded.add(p);
+        p = _doc.objects.parent(p);
+      }
+      _nodes = null;
+    });
+    final body = _map.bodies[section].start;
+    final at = cursor >= 0 ? cursor : (extent < 0 ? body : _map.starts[extent]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (jump || extent >= 0) {
+        _scrollTo(_hexScroll, (at - body) ~/ _bytesPerRow, force: jump);
+      }
+      if (jump || object != lwNone) {
+        _scrollTo(
+          _treeScroll,
+          _visible.indexWhere(
+            (n) => n.section == section && n.object == object,
+          ),
+        );
+      }
     });
   }
 
-  void _goRecord(int record) {
-    final e = _doc.extentOf(LwTable.records, record);
-    if (e != lwNone) go((extent: e, byte: -1));
+  static void _scrollTo(ScrollController c, int line, {bool force = false}) {
+    if (!c.hasClients) return;
+    final p = c.position, top = line * _rowHeight;
+    if (force ||
+        top < p.pixels ||
+        top > p.pixels + p.viewportDimension - 4 * _rowHeight) {
+      c.jumpTo((top - 3 * _rowHeight).clamp(0.0, p.maxScrollExtent));
+    }
   }
 
   void _goByte(int at) {
-    final e = _map.innermost(at);
-    if (e >= 0) go((extent: e, byte: at));
+    final s = _map.sectionAt(at), e = _map.innermost(at);
+    if (s < 0) return;
+    final element = e >= 0 && _doc.extents.table(e) != LwTable.sections;
+    _place(s, extent: element ? e : -1, cursor: at);
   }
-
-  void _show(HexPlace place) {
-    _place = place;
-    final before = _section;
-    final at = _at(place);
-    if (at < 0) return;
-    final s = _map.sectionAt(at);
-    if (s >= 0) _section = s;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_hexScroll.hasClients) return;
-      final line = (at - _map.bodies[_section].start) ~/ _bytesPerRow;
-      final target = (line * _rowHeight - 3 * _rowHeight).clamp(
-        0.0,
-        _hexScroll.position.maxScrollExtent,
-      );
-      final offset = _hexScroll.offset;
-      final bottom =
-          offset + _hexScroll.position.viewportDimension - 4 * _rowHeight;
-      if (before != _section || target < offset || target > bottom) {
-        _hexScroll.jumpTo(target);
-      }
-    });
-  }
-
-  static final _oid = RegExp(r'^oid\s+(\d+)$');
-  static final _offset = RegExp(r'^(0x[0-9a-fA-F]+|\d+)$');
-
-  void _goTo(BuildContext context, String q) {
-    if (q.isEmpty) return;
-    final place = _find(q);
-    if (place == null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text('Nothing found for "$q"'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-    go(place);
-  }
-
-  HexPlace? _find(String q) {
-    final doc = _doc;
-    if (_oid.firstMatch(q) case final m?) {
-      final oid = int.parse(m[1]!);
-      for (var o = 0; o < doc.objects.length; o++) {
-        if (doc.objects.oid(o) != oid) continue;
-        final record = doc.extentOf(LwTable.records, doc.objects.record(o));
-        return record == lwNone ? null : (extent: record, byte: -1);
-      }
-      return null;
-    }
-    if (_offset.hasMatch(q)) {
-      final body = _map.bodies[_section];
-      final at =
-          body.start +
-          (q.startsWith('0x')
-              ? int.parse(q.substring(2), radix: 16)
-              : int.parse(q));
-      final e = at < body.end ? _map.innermost(at) : -1;
-      return e < 0 ? null : (extent: e, byte: at);
-    }
-    for (var s = 0; s < doc.sections.length; s++) {
-      if (doc.sectionTag(s) == q) return _headPlace(s);
-    }
-    return null;
-  }
-
-  void _goBack() => setState(() {
-    _forward.add(_place);
-    _show(_back.removeLast());
-  });
-
-  void _goForward() => setState(() {
-    _back.add(_place);
-    _show(_forward.removeLast());
-  });
 
   void _nextUndecoded() {
-    final at = _at(_place);
-    final i = _map.nextUndecoded(at < 0 ? _map.bodies[_section].start - 1 : at);
+    final i = _map.nextUndecoded(_cursor >= 0 ? _cursor : _range().start - 1);
     if (i >= 0) _goByte(_doc.undecodedRanges.at(i));
   }
 
-  ({int start, int end}) _selection() {
-    final e = _place.extent;
-    if (e < 0) return (start: -1, end: -1);
-    return (start: _map.starts[e], end: _map.ends[e]);
-  }
+  ({int start, int end}) _range() =>
+      _selected < 0 ? _map.bodies[_section] : _map.span(_selected);
 
   @override
   Widget build(BuildContext context) {
@@ -200,14 +182,12 @@ class _BlockHexViewState extends State<BlockHexView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _topBar(context),
-        const SizedBox(height: 4),
-        _breadcrumb(),
         const Divider(height: 8),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: _sideWidth, child: _sectionList()),
+              SizedBox(width: _sideWidth, child: _tree()),
               const VerticalDivider(width: 1),
               _hexPane(),
               const VerticalDivider(width: 1),
@@ -229,18 +209,6 @@ class _BlockHexViewState extends State<BlockHexView> {
     final faults = _doc.faults.length;
     return Row(
       children: [
-        IconButton(
-          key: const Key('back'),
-          tooltip: 'Back',
-          onPressed: _back.isEmpty ? null : _goBack,
-          icon: const Icon(Icons.arrow_back, size: 20),
-        ),
-        IconButton(
-          key: const Key('forward'),
-          tooltip: 'Forward',
-          onPressed: _forward.isEmpty ? null : _goForward,
-          icon: const Icon(Icons.arrow_forward, size: 20),
-        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -259,19 +227,6 @@ class _BlockHexViewState extends State<BlockHexView> {
             icon: const Icon(Icons.skip_next, size: 20, color: _undecoded),
             label: const Text('Next undecoded'),
           ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 220,
-          child: TextField(
-            key: const Key('go-to'),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'oid 12, 0x1f0 or BDHb',
-            ),
-            style: const TextStyle(fontSize: 12),
-            onSubmitted: (q) => _goTo(context, q.trim()),
-          ),
-        ),
         IconButton(
           key: const Key('copy'),
           tooltip: 'Copy the selected bytes as hex',
@@ -286,130 +241,96 @@ class _BlockHexViewState extends State<BlockHexView> {
       ? '100%'
       : '${(1000 * (bytes - undecoded) ~/ bytes / 10).toStringAsFixed(1)}%';
 
-  List<(String, int)> _crumbs() {
-    final out = <(String, int)>[];
-    for (final x in _map.chain(_place.extent)) {
-      if (_doc.extents.table(x) == LwTable.records) {
-        final record = _doc.extents.row(x);
-        final objects = [
-          for (
-            var o = _map.objectOf(record);
-            o != lwNone;
-            o = _doc.objects.parent(o)
-          )
-            o,
-        ].reversed;
-        for (final o in objects) {
-          out.add((
-            _map.objectLabel(o),
-            _doc.extentOf(LwTable.records, _doc.objects.record(o)),
-          ));
-        }
-        if (_map.opensObject(record)) continue;
-      }
-      out.add((_map.rowLabel(x), x));
-    }
-    return out;
-  }
-
-  Widget _breadcrumb() {
-    final all = _crumbs();
-    final cut = all.length > _crumbHead + _crumbTail + 1;
-    final steps = cut
-        ? [...all.take(_crumbHead), ...all.skip(all.length - _crumbTail)]
-        : all;
-    final at = _place.byte;
-    final s = at < 0 ? -1 : _map.sectionAt(at);
-    return Wrap(
-      key: const Key('breadcrumb'),
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final (i, (label, x)) in steps.indexed) ...[
-          if (i > 0)
-            Text(
-              cut && i == _crumbHead ? '  ›  …  ›  ' : '  ›  ',
-              style: TextStyle(fontSize: 12, color: _secondary),
-            ),
-          InkWell(
-            onTap: x == lwNone ? null : () => go((extent: x, byte: -1)),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: i == steps.length - 1 ? null : _accent,
-                fontWeight: i == steps.length - 1 ? FontWeight.bold : null,
-              ),
-            ),
-          ),
-        ],
-        if (s >= 0)
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              'byte ${_hex(at - _map.bodies[s].start)}',
-              style: TextStyle(fontSize: 12, color: _secondary),
-            ),
-          ),
-      ],
-    );
-  }
-
   bool _flagged(int s) =>
       _map.undecodedIn(s) > 0 ||
       _doc.sections.bodyTable(s) == LwTable.opaques ||
       _faulted.contains(s);
 
-  Widget _sectionList() => ListView.builder(
-    itemCount: _doc.sections.length,
-    itemBuilder: (context, s) => InkWell(
-      key: Key('section-$s'),
-      onTap: () => go(_headPlace(s)),
+  Widget _tree() => ListView.builder(
+    controller: _treeScroll,
+    itemCount: _visible.length,
+    itemExtent: _rowHeight,
+    itemBuilder: (context, i) => _node(_visible[i]),
+  );
+
+  Widget _chevron(int key) => InkWell(
+    key: Key('toggle-$key'),
+    onTap: () => _toggle(key),
+    child: Icon(
+      _expanded.contains(key) ? Icons.expand_more : Icons.chevron_right,
+      size: 16,
+      color: _secondary,
+    ),
+  );
+
+  Widget _node(_Node n) {
+    final s = n.section, o = n.object, object = o != lwNone;
+    return InkWell(
+      key: Key(object ? 'object-$o' : 'section-$s'),
+      onTap: () => _place(
+        s,
+        extent: object
+            ? _doc.extentOf(LwTable.records, _doc.objects.record(o))
+            : -1,
+      ),
       child: Container(
-        color: s == _section ? _accent.withValues(alpha: 0.16) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        color: (object ? o == _object : s == _section)
+            ? _accent.withValues(alpha: 0.16)
+            : null,
+        padding: EdgeInsets.only(
+          left: object ? n.depth * _indent : 8,
+          right: 8,
+        ),
         child: Row(
           children: [
+            if (object)
+              SizedBox(
+                width: 18,
+                child: o + 1 < _doc.objects.end(o) ? _chevron(o) : null,
+              ),
             Expanded(
               child: Text(
-                _map.sectionLabel(s),
+                object ? _map.objectLabel(o) : _map.sectionLabel(s),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(fontFamily: monospace, fontSize: 12),
               ),
             ),
-            const SizedBox(width: 8),
-            if (_flagged(s))
-              Container(
-                width: 6,
-                height: 6,
-                margin: const EdgeInsets.only(right: 6),
-                decoration: const BoxDecoration(
-                  color: _undecoded,
-                  shape: BoxShape.circle,
+            if (!object) ...[
+              const SizedBox(width: 8),
+              if (_flagged(s))
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: const BoxDecoration(
+                    color: _undecoded,
+                    shape: BoxShape.circle,
+                  ),
                 ),
+              Text(
+                sizeText(_map.bodies[s].end - _map.bodies[s].start),
+                style: TextStyle(fontSize: 11, color: _secondary),
               ),
-            Text(
-              sizeText(_map.bodies[s].end - _map.bodies[s].start),
-              style: TextStyle(fontSize: 11, color: _secondary),
-            ),
+              if (_map.roots(s).isNotEmpty) _chevron(~s),
+            ],
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
   static const _offW = 66.0;
   static const _cellW = 21.0;
   static const _asciiW = 9.0;
   static const _gap = 14.0;
-  static const _rowWidth =
-      _offW + _bytesPerRow * _cellW + _gap + _bytesPerRow * _asciiW;
+  static const _asciiStart = _offW + _bytesPerRow * _cellW + _gap;
+  static const _rowWidth = _asciiStart + _bytesPerRow * _asciiW;
 
   Widget _hexPane() {
     final body = _map.bodies[_section];
     final lines = (body.end - body.start + _bytesPerRow - 1) ~/ _bytesPerRow;
-    final sel = _selection();
-    final whole = sel.start <= body.start && sel.end >= body.end;
+    final sel = _selected < 0 ? (start: -1, end: -1) : _range();
     return Container(
       width: _rowWidth + 12,
       color: const Color(0xFF1E1E1E),
@@ -420,28 +341,23 @@ class _BlockHexViewState extends State<BlockHexView> {
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
             child: Wrap(
               spacing: 12,
-              children: [
-                _legend(const [_decoded, _decodedAlternate], 'decoded'),
-                _legend(const [_undecoded], 'undecoded'),
-                _legend(const [_noRow], 'in no row'),
-              ],
+              children: [for (final c in ByteClass.values) _legend(c)],
             ),
           ),
           Expanded(
-            child: Scrollbar(
-              controller: _hexScroll,
-              thumbVisibility: true,
-              child: ListView.builder(
-                key: const Key('hex'),
+            child: GestureDetector(
+              key: const Key('hex'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => _tapHex(d.localPosition, body),
+              child: Scrollbar(
                 controller: _hexScroll,
-                itemCount: lines,
-                itemExtent: _rowHeight,
-                itemBuilder: (context, line) => _hexLine(
-                  body.start,
-                  body.end,
-                  line,
-                  whole ? (start: -1, end: -1) : sel,
-                  _place.byte,
+                thumbVisibility: true,
+                child: ListView.builder(
+                  controller: _hexScroll,
+                  padding: EdgeInsets.zero,
+                  itemCount: lines,
+                  itemExtent: _rowHeight,
+                  itemBuilder: (context, line) => _hexLine(body, line, sel),
                 ),
               ),
             ),
@@ -451,106 +367,95 @@ class _BlockHexViewState extends State<BlockHexView> {
     );
   }
 
-  static Widget _legend(List<Color> colors, String label) => Row(
+  void _tapHex(Offset p, ({int start, int end}) body) {
+    final line = (p.dy + _hexScroll.offset) ~/ _rowHeight;
+    final column = p.dx >= _offW && p.dx < _offW + _bytesPerRow * _cellW
+        ? (p.dx - _offW) ~/ _cellW
+        : p.dx >= _asciiStart && p.dx < _rowWidth
+        ? (p.dx - _asciiStart) ~/ _asciiW
+        : -1;
+    final at = body.start + line * _bytesPerRow + column;
+    column < 0 || at >= body.end ? _place(_section) : _goByte(at);
+  }
+
+  static Widget _legend(ByteClass c) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (final color in colors) Container(width: 8, height: 8, color: color),
+      Container(width: 8, height: 8, color: _color(c)),
       const SizedBox(width: 4),
       Text(
-        label,
+        c.label,
         style: const TextStyle(fontSize: 11, color: Color(0xFFBBBBBB)),
       ),
     ],
   );
 
-  Color _byteColor(int at, int e) {
-    if (_map.undecodedAt(at) >= 0) return _undecoded;
-    if (e < 0 || _doc.extents.table(e) == LwTable.sections) return _noRow;
-    return e.isEven ? _decoded : _decodedAlternate;
-  }
-
-  Widget _hexLine(
-    int start,
-    int end,
-    int line,
-    ({int start, int end}) sel,
-    int cursor,
-  ) {
-    final base = start + line * _bytesPerRow;
-    const asciiStart = _offW + _bytesPerRow * _cellW + _gap;
-    final cells = <Widget>[], ascii = <Widget>[];
-    final image = _map.image;
-    for (var i = 0; i < _bytesPerRow; i++) {
-      final at = base + i;
-      if (at >= end) break;
-      final color = _byteColor(at, _map.innermost(at));
-      final selected = at >= sel.start && at < sel.end;
-      final byte = image[at];
-      final background = selected ? _accent.withValues(alpha: 0.3) : null;
-      final style = TextStyle(
-        color: color,
-        fontFamily: 'monospace',
-        fontSize: 12.5,
-        height: 1.35,
-      );
-      cells.add(
-        Container(
-          width: _cellW,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: background,
-            border: at == cursor ? Border.all(color: Colors.white) : null,
-          ),
-          child: Text(byte.toRadixString(16).padLeft(2, '0'), style: style),
+  Widget _cell(double width, String text, TextStyle style, Color? fill) =>
+      Container(
+        width: width,
+        color: fill,
+        alignment: Alignment.center,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: style,
         ),
       );
+
+  Widget _hexLine(
+    ({int start, int end}) body,
+    int line,
+    ({int start, int end}) sel,
+  ) {
+    final base = body.start + line * _bytesPerRow;
+    final cells = <Widget>[], ascii = <Widget>[];
+    for (var at = base; at < base + _bytesPerRow && at < body.end; at++) {
+      final byte = _map.image[at];
+      final style = _byteStyles[_map.classAt(at, _map.innermost(at)).index];
+      final fill = at >= sel.start && at < sel.end
+          ? _accent.withValues(alpha: 0.3)
+          : null;
+      final hex = _cell(
+        _cellW,
+        byte.toRadixString(16).padLeft(2, '0'),
+        style,
+        fill,
+      );
+      cells.add(
+        at == _cursor
+            ? DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.white),
+                ),
+                child: hex,
+              )
+            : hex,
+      );
       ascii.add(
-        Container(
-          width: _asciiW,
-          alignment: Alignment.center,
-          color: background,
-          child: Text(
-            byte >= 0x20 && byte < 0x7f ? String.fromCharCode(byte) : '·',
-            style: style,
-          ),
+        _cell(
+          _asciiW,
+          byte >= 0x20 && byte < 0x7f ? String.fromCharCode(byte) : '·',
+          style,
+          fill,
         ),
       );
     }
-    return GestureDetector(
+    return Row(
       key: Key('hex-line-$line'),
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (d) {
-        final dx = d.localPosition.dx;
-        int? at;
-        if (dx >= _offW && dx < _offW + _bytesPerRow * _cellW) {
-          at = base + (dx - _offW) ~/ _cellW;
-        } else if (dx >= asciiStart &&
-            dx < asciiStart + _bytesPerRow * _asciiW) {
-          at = base + (dx - asciiStart) ~/ _asciiW;
-        }
-        if (at != null && at < end) _goByte(at);
-      },
-      child: Row(
-        children: [
-          SizedBox(
-            width: _offW,
-            child: Text(
-              '  ${(base - start).toRadixString(16).padLeft(6, '0')}',
-              style: const TextStyle(
-                color: Color(0xFF888888),
-                fontFamily: 'monospace',
-                fontSize: 12.5,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: _bytesPerRow * _cellW,
-            child: Row(children: cells),
-          ),
-          const SizedBox(width: _gap),
-          ...ascii,
-        ],
-      ),
+      children: [
+        _cell(
+          _offW,
+          (base - body.start).toRadixString(16).padLeft(6, '0'),
+          _mono.copyWith(color: const Color(0xFF888888)),
+          null,
+        ),
+        ...cells,
+        SizedBox(width: _gap + (_bytesPerRow - cells.length) * _cellW),
+        ...ascii,
+      ],
     );
   }
 
@@ -586,54 +491,54 @@ class _BlockHexViewState extends State<BlockHexView> {
     child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
   );
 
-  Widget _detail(BuildContext context) {
-    final e = _map.rowExtent(_place.extent);
-    if (e < 0) return const SizedBox.shrink();
-    final table = _doc.extents.table(e)!;
-    final row = _doc.extents.row(e);
-    final body = _map.bodies[_section].start;
-    final chain = _map.chain(e).reversed;
-    final record = [
-      for (final x in chain)
-        if (_doc.extents.table(x) == LwTable.records) _doc.extents.row(x),
-    ].firstOrNull;
-    final object = record == null ? lwNone : _map.objectOf(record);
-    final undecoded = _place.byte < 0 ? -1 : _map.undecodedAt(_place.byte);
-    final head =
-        table == LwTable.sections ||
-        _doc.sections.bodyTable(_section) == table &&
-            _doc.sections.body(_section) == row;
-    return ListView(
-      key: const Key('detail'),
-      padding: const EdgeInsets.all(12),
-      children: [
-        Text(
-          _map.rowLabel(e),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        _kv(
-          'bytes',
-          '${_bytes(_map.ends[e] - _map.starts[e])} at ${_hex(_map.starts[e] - body)}',
-        ),
-        if (undecoded >= 0)
-          _kv('undecoded', _doc.undecodedRanges.why(undecoded).name),
-        for (final x in chain)
-          if (_rowFacts(_doc.extents.table(x)!, _doc.extents.row(x))
-              case final facts when facts.isNotEmpty) ...[
-            if (x != e) _heading(_map.rowLabel(x)),
-            ...facts,
-          ],
-        if (object != lwNone) ..._objectFacts(object),
-        if (head)
-          ..._sectionFacts(context, table == LwTable.sections ? row : _section),
-      ],
-    );
+  Widget _detail(BuildContext context) => ListView(
+    key: const Key('detail'),
+    padding: const EdgeInsets.all(12),
+    children: _selected < 0
+        ? [..._sectionFacts(context, _section), ..._bodyFacts()]
+        : _elementFacts(),
+  );
+
+  List<Widget> _elementFacts() {
+    final rows = _map.chain(_selected);
+    final range = _range();
+    final undecoded = _cursor < 0 ? -1 : _map.undecodedAt(_cursor);
+    return [
+      Text(
+        _map.rowLabel(rows.first),
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      _kv(
+        'bytes',
+        '${_bytes(range.end - range.start)} at ${_hex(range.start - _map.bodies[_section].start)}',
+      ),
+      if (undecoded >= 0)
+        _kv('undecoded', _doc.undecodedRanges.why(undecoded).name),
+      for (final (i, x) in rows.indexed)
+        if (_rowFacts(_doc.extents.table(x)!, _doc.extents.row(x))
+            case final facts when facts.isNotEmpty) ...[
+          if (i > 0) _heading(_map.rowLabel(x)),
+          ...facts,
+        ],
+      if (_object != lwNone) ..._objectFacts(_object),
+    ];
+  }
+
+  List<Widget> _bodyFacts() {
+    final table = _doc.sections.bodyTable(_section);
+    final row = _doc.sections.body(_section);
+    final extent = table == LwTable.file ? lwNone : _doc.extentOf(table, row);
+    if (extent == lwNone) return const [];
+    final facts = _rowFacts(table!, row);
+    return facts.isEmpty
+        ? const []
+        : [_heading(_map.rowLabel(extent)), ...facts];
   }
 
   List<Widget> _rowFacts(LwTable table, int row) {
     final doc = _doc;
     switch (table) {
-      case LwTable.records when _map.opensObject(row):
+      case LwTable.records when _map.objectOpenedBy(row) != lwNone:
         return const [];
       case LwTable.records:
         final r = doc.records;
@@ -698,6 +603,20 @@ class _BlockHexViewState extends State<BlockHexView> {
               child: CustomPaint(painter: LegacyIconPainter(icon)),
             ),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('copy-png'),
+              onPressed: () => copyPngAndTell(
+                context,
+                widget.clipboard,
+                encodeLegacyIconPng(icon),
+                '${icon.tag} icon',
+              ),
+              icon: const Icon(Icons.content_copy, size: 16),
+              label: const Text('Copy as PNG'),
+            ),
+          ),
         ];
       default:
         return const [];
@@ -706,18 +625,11 @@ class _BlockHexViewState extends State<BlockHexView> {
 
   List<Widget> _objectFacts(int o) {
     final objects = _doc.objects;
-    final parent = objects.parent(o);
     return [
       _heading('Object'),
       _kv('oid', '${objects.oid(o)}'),
       _kv('class', _doc.className(o)),
       _kv('heap', objects.heap(o).name),
-      if (parent != lwNone)
-        _kv(
-          'parent',
-          _map.objectLabel(parent),
-          onTap: () => _goRecord(objects.record(parent)),
-        ),
       if (objects.hasBounds(o))
         _kv(
           'bounds',
@@ -737,7 +649,10 @@ class _BlockHexViewState extends State<BlockHexView> {
     final length = _map.bodies[s].end - _map.bodies[s].start;
     final undecoded = _map.undecodedIn(s);
     return [
-      _heading('Section'),
+      Text(
+        'Section ${_map.sectionLabel(s)}',
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
       _kv('tag', lwFourccText(tag)),
       if (tagDoc(tag) case final about?) _kv('about', about),
       _kv('id', '${sections.id(s)}'),
@@ -789,26 +704,26 @@ class _BlockHexViewState extends State<BlockHexView> {
         insetPadding: const EdgeInsets.all(16),
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: BlockHexView(document: inner),
+          child: BlockHexView(document: inner, clipboard: widget.clipboard),
         ),
       ),
     );
   }
 
   void _copySelection(BuildContext context) {
-    final sel = _selection();
-    final body = _map.bodies[_section];
-    final (start, end) = sel.start < 0
-        ? (body.start, body.end)
-        : (sel.start, sel.end);
+    final range = _range();
     final hex = [
-      for (final byte in Uint8List.sublistView(_map.image, start, end))
+      for (final byte in Uint8List.sublistView(
+        _map.image,
+        range.start,
+        range.end,
+      ))
         byte.toRadixString(16).padLeft(2, '0'),
     ].join();
     Clipboard.setData(ClipboardData(text: hex));
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
-        content: Text('Copied ${_bytes(end - start)} as hex'),
+        content: Text('Copied ${_bytes(range.end - range.start)} as hex'),
         duration: const Duration(seconds: 2),
       ),
     );

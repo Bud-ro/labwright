@@ -36,23 +36,6 @@ class ViImagesView extends StatelessWidget {
 
   final ImageClipboard clipboard;
 
-  Future<void> _copy(
-    BuildContext context,
-    Uint8List pngBytes,
-    String what,
-  ) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final ok = await clipboard.copyPng(pngBytes);
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? 'Copied $what to clipboard' : 'Could not copy $what',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (images.isEmpty) {
@@ -89,7 +72,12 @@ class ViImagesView extends StatelessWidget {
               for (final png in images.pngs)
                 _PngTile(
                   png,
-                  onCopy: () => _copy(context, png.bytes, '${png.tag} image'),
+                  onCopy: () => copyPngAndTell(
+                    context,
+                    clipboard,
+                    png.bytes,
+                    '${png.tag} image',
+                  ),
                 ),
             ],
           ),
@@ -113,8 +101,9 @@ class ViImagesView extends StatelessWidget {
                 _LegacyIconTile(
                   icon,
                   sameAs: _matchNote(icon, icons),
-                  onCopy: () => _copy(
+                  onCopy: () => copyPngAndTell(
                     context,
+                    clipboard,
                     encodeLegacyIconPng(icon),
                     '${icon.tag} icon',
                   ),

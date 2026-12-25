@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
+import 'package:labwright_vi_inspector/src/span_annotations.dart';
 
 import 'rsrc_fixture.dart';
 
@@ -65,6 +66,16 @@ Future<void> loadRealTextFont() async {
   );
   await loader.load();
 }
+
+Future<void> loadMonospaceFont() =>
+    (FontLoader(monospace)..addFont(
+          Future.value(
+            ByteData.sublistView(
+              File('assets/fonts/CascadiaMono-Regular.ttf').readAsBytesSync(),
+            ),
+          ),
+        ))
+        .load();
 
 const int _crcPolynomial = 0xedb88320;
 const int _crcBits = 8;

@@ -43,12 +43,6 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
-Future<void> _goTo(WidgetTester tester, String q) async {
-  await tester.enterText(find.byKey(const Key('go-to')), q);
-  await tester.testTextInput.receiveAction(TextInputAction.done);
-  await tester.pump();
-}
-
 Future<void> _loadFonts() async {
   final icons = File(
     '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
@@ -59,17 +53,22 @@ Future<void> _loadFonts() async {
         )..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync()))))
         .load();
   }
-  for (final family in ['Roboto', 'monospace']) {
-    final loader = FontLoader(family)
-      ..addFont(
+  await (FontLoader('Roboto')..addFont(
         Future.value(
           ByteData.sublistView(
             File('assets/fonts/selawk.ttf').readAsBytesSync(),
           ),
         ),
-      );
-    await loader.load();
-  }
+      ))
+      .load();
+  await loadMonospaceFont();
+}
+
+Future<void> _tapLine(WidgetTester tester, int line) async {
+  await tester.tapAt(
+    tester.getTopLeft(find.byKey(Key('hex-line-$line'))) + const Offset(70, 8),
+  );
+  await tester.pump();
 }
 
 void main() {
@@ -133,10 +132,8 @@ void main() {
       view: const Size(1800, 1100),
       theme: ThemeData.dark(useMaterial3: true),
     );
-    await _goTo(tester, '0x3a0');
+    await _tapLine(tester, 20);
     await _shot(tester, 'a_diagram_heap_byte');
-    await _goTo(tester, 'oid ${doc.objects.oid(doc.objects.length ~/ 2)}');
-    await _shot(tester, 'c_object');
     await tester.tap(find.byKey(const Key('next-undecoded')));
     await tester.pump();
     await _shot(tester, 'b_undecoded_range');
@@ -144,7 +141,7 @@ void main() {
 
   for (final path in _largest) {
     testWidgets(
-      'the inspector opens, places a tapped byte, goes to an oid and steps to the next undecoded range in $path',
+      'the inspector opens, reveals the object of a tapped byte and steps to the next undecoded range in $path',
       (tester) async {
         final doc = LwDocument.parse(
           File('${corpusVi.path}/$path').readAsBytesSync(),
@@ -157,13 +154,8 @@ void main() {
         );
         final open = watch.elapsedMilliseconds;
         watch.reset();
-        await tester.tap(find.byKey(const Key('hex-line-0')));
-        await tester.pump();
+        await _tapLine(tester, 40);
         final tap = watch.elapsedMilliseconds;
-        expect(find.textContaining('byte 0x'), findsOneWidget);
-        watch.reset();
-        await _goTo(tester, 'oid ${doc.objects.oid(doc.objects.length - 1)}');
-        final oid = watch.elapsedMilliseconds;
         expect(find.text('Object'), findsOneWidget);
         watch.reset();
         if (doc.undecodedRanges.length > 0) {
@@ -172,7 +164,7 @@ void main() {
           expect(find.byKey(const Key('detail')), findsOneWidget);
         }
         stdout.writeln(
-          '$path: open $open ms, tap $tap ms, go to oid $oid ms, '
+          '$path: open $open ms, tap $tap ms, '
           'next undecoded ${watch.elapsedMilliseconds} ms',
         );
       },

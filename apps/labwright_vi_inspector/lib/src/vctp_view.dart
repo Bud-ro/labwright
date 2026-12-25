@@ -239,7 +239,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
               '  ${base.toRadixString(16).padLeft(6, '0')}',
               style: const TextStyle(
                 color: Color(0xFF888888),
-                fontFamily: 'monospace',
+                fontFamily: monospace,
                 fontSize: 12.5,
               ),
             ),
@@ -275,7 +275,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
         maxLines: 1,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+          fontFamily: monospace,
           fontSize: 12.5,
           height: 1.35,
         ),
@@ -333,7 +333,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
                 '#$i',
                 style: const TextStyle(
                   color: Colors.grey,
-                  fontFamily: 'monospace',
+                  fontFamily: monospace,
                   fontSize: 11,
                 ),
               ),
@@ -344,7 +344,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
                 '0x${widget.document.types.code(type.row).toRadixString(16).padLeft(2, '0')}',
                 style: const TextStyle(
                   color: Colors.grey,
-                  fontFamily: 'monospace',
+                  fontFamily: monospace,
                   fontSize: 11,
                 ),
               ),
