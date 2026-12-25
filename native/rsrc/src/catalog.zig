@@ -1,29 +1,34 @@
-//! DRAFT: The catalog: what the reader knows of the format without a file, as plain lists of rows.
+//! KEEP: Static data for the RSRC format
+//!
+//! `.vi`'s originate from the original Macintosh [resource fork format](https://en.wikipedia.org/wiki/Resource_fork).
+//! As such there is quite a bit of overlap in concepts and block types. Descriptions
+//! and information pertaining to the [Resource Container](https://labviewwiki.org/wiki/Resource_Container)
+//! format are accessible here.
+//!
+//! This represents the "best-guess" mappings for the format's various tags,
+//! classes, attributes, type codes, primitive blocks, etc. It is the result of
+//! parsing tens of thousands of files, however even with such a breadth many features
+//! or types are missing.
+
+const lw = @import("labwright_rsrc.zig");
+const std = @import("std");
 
 const class_file = @import("catalog/classes.zig");
 const codes = @import("catalog/codes.zig");
 const fields = @import("fields.zig");
-const lw = @import("labwright_rsrc.zig");
 const primitive_file = @import("catalog/primitives.zig");
-const std = @import("std");
-const Table = lw.Table;
-const Fourcc = lw.Fourcc;
 
-/// DRAFT: Every section tag the reader knows, with the table its sections are read into.
+/// KEEP: Well-known resource tags (4 letter strings) and descriptions
 pub const tags: []const Tag = &codes.tags;
-/// DRAFT: Every object class of each heap the reader knows.
+/// KEEP: Class codes and descriptions used in the block diagrams / front panels
 pub const classes: []const Class = &class_file.classes;
-/// DRAFT: Every record id the reader knows, in each id space.
 pub const attributes: []const Attribute = &class_file.attributes;
-/// DRAFT: Every type code.
 pub const type_codes: []const TypeCode = &codes.type_codes;
-/// DRAFT: Every kind of refnum type the reader knows.
 pub const refnum_kinds: []const RefnumKind = &codes.refnum_kinds;
-/// DRAFT: Every flavor of measurement type the reader knows.
 pub const measure_flavors: []const MeasureFlavor = &codes.measure_flavors;
-/// DRAFT: Every built-in function the reader knows by id.
+/// KEEP: Built-in "primitive" functions. This lists IDs and the names they map to (from the LabVIEW manual)
 pub const primitives: []const Primitive = &primitive_file.primitives;
-/// DRAFT: Where a wire meets a terminal of a node drawn at one size.
+/// KEEP: Connection points on the primitive
 pub const primitive_terminals: []const PrimitiveTerminal = &primitive_file.terminals;
 
 /// DRAFT: The lists of the catalog, each named as its slice is. The `key_fields` of a list's row struct are the
@@ -65,10 +70,10 @@ pub const Standing = enum(u16) {
 /// DRAFT: What the reader knows of one section tag.
 pub const Tag = struct {
     /// DRAFT: the section tag; the key
-    tag: Fourcc,
+    tag: lw.Fourcc,
     /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Stored.Section.body_table`
     /// says which table does
-    body_table: Table,
+    body_table: lw.Table,
     name: []const u8,
     /// DRAFT: what its sections hold
     doc: []const u8,
