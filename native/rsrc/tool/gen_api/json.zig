@@ -18,7 +18,7 @@
 //!   - A set of flags: "name", "c_name", "backing" and "bits", each with "name", "mask", "doc" and
 //!     "role_unknown".
 //!   - A struct: "name", "c_name" and "fields", each with "name" and "type".
-//!   - A table: "name", "id" its lw_table value, "doc", "layer" (stored or derived), "row_c_name",
+//!   - A table: "name", "id" its lw_table value, "doc", "stored" (false for a derived table), "row_c_name",
 //!     "row_size" and "fields", each with "name", "offset", "size", "type", "doc", "sorted" (the rows
 //!     ascend by it) and "role_unknown".
 //!   - A function: "c_name", "returns" a type and "params", each with "name" and "type".
@@ -248,7 +248,7 @@ fn writeTable(c: Ctx, comptime t: Table) !void {
     try c.field("name", @tagName(t));
     try c.field("id", @backingInt(t));
     try c.doc(row_name);
-    try c.field("layer", if (m.stored) "stored" else "derived");
+    try c.field("stored", m.stored);
     try c.field("row_c_name", row_name);
     try c.field("row_size", @sizeOf(m.row));
     try writeFields(c, row_name, m.row, m);

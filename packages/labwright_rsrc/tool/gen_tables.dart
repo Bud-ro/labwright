@@ -298,7 +298,7 @@ List<_Field> _fields(_Json t, Map<String, int> ids, Map<String, _Json> enums) {
         t['row_c_name'] as String,
         _docOf(t['doc']),
         t['row_size'] as int,
-        t['layer'] == 'stored',
+        t['stored'] == true,
         _fields(t, ids, enumsByName),
       ),
   ];

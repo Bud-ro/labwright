@@ -1357,7 +1357,7 @@
    "name": "file",
    "id": 0,
    "doc": {"summary":"The file as a whole; one row.","body":"Offsets, sizes, the second copy of the header and all padding are not stored: lw_emit works them out. The body of a UCRF section, and of each VINS section but the one of lowest id, is a whole file: lw_inner gives its document.\n\nFile layout: the RSRC image starts at image_at of the bytes given to lw_parse or lw_parse_png. Its first 32 bytes are the header. The first section starts at offset 32 of the image, plus the length of the bytes of the deviation of rule LW_RULE_DATA_LEAD when there is one. The sections follow in data_order. Each is a big-endian u32 length and that many stored bytes, then the bytes of the section's deviation of rule LW_RULE_SECTION_GAP when it has one, else zero bytes up to the next offset of the image that is a multiple of 4. The info area starts where the last section's padding ends; it holds a copy of the header, the block list, the section descriptors and the name table. When lw_section.compressed is 0, a section's stored bytes are its body. When it is 1, they are a big-endian u32, the length of the body inflated, then a zlib stream (RFC 1950) that inflates to the body; that word, the stream and the padding after them are not in the LW_EMIT_FORM_INFLATED form. lw_section.compressed says which a section is: the stored bytes are not to be sniffed. Byte k of a section's body is byte at + 4 + k of the LW_EMIT_FORM_INFLATED emission, where lw_extent.at is that of the section's row extent (LW_T_EXTENT); a byte of a compressed section has no stored position of its own. A document from lw_inner was parsed from its section's inflated body."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_file",
    "row_size": 16,
    "fields": [
@@ -1372,7 +1372,7 @@
    "name": "section",
    "id": 1,
    "doc": {"summary":"One section.","body":"The rows are in the order the file lists the sections, block by block. No two sections of a document share both a tag and an id."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_section",
    "row_size": 32,
    "fields": [
@@ -1390,7 +1390,7 @@
    "name": "opaque",
    "id": 2,
    "doc": {"summary":"The body of a section the reader does not read.","body":"The sections of many tags have their body here, as the body_table of the catalog's tags says."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_opaque",
    "row_size": 8,
    "fields": [
@@ -1401,7 +1401,7 @@
    "name": "deviation",
    "id": 3,
    "doc": {"summary":"A place where the file does not hold what a rule of the format implies. lw_emit applies every rule except where a row here says otherwise, so a file that follows the rules has no rows.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_deviation",
    "row_size": 16,
    "fields": [
@@ -1415,7 +1415,7 @@
    "name": "word",
    "id": 4,
    "doc": {"summary":"Lists of numbers owned by rows of stored tables.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_word",
    "row_size": 4,
    "fields": [
@@ -1426,7 +1426,7 @@
    "name": "text",
    "id": 5,
    "doc": {"summary":"Lists of texts owned by rows of stored tables.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_text",
    "row_size": 8,
    "fields": [
@@ -1437,7 +1437,7 @@
    "name": "heap",
    "id": 6,
    "doc": {"summary":"One heap: the records of a block diagram or a front panel.","body":"The body of a BDHb or FPHb section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_heap",
    "row_size": 20,
    "fields": [
@@ -1450,7 +1450,7 @@
    "name": "record",
    "id": 7,
    "doc": {"summary":"One record of a heap.","body":"The rows are every record of every heap, in file order. Some records open a scope that later records sit inside, which makes a heap's stream a tree. The record that closes a scope is not a row: it follows from the record that opened it.\n\nFile layout: an lw_heap's body is a big-endian u32 length, then the records. A record begins with a lead byte and an id byte; its id is the lead's low two bits (the page) above the id byte. By lead:\n- 0x04 to 0x06: an LW_RECORD_SHAPE_NUMBER of no value bytes.\n- above 0x1f with a low nibble of 4 to 6: an attribute. A high nibble of 0xc makes it an LW_RECORD_SHAPE_BYTES record: its third byte is its length (or 0xff and a big-endian u16, or 0xfe and a big-endian u32), then its bytes. Any other high nibble makes it an LW_RECORD_SHAPE_NUMBER record, followed by its value, big-endian, in as many bytes as the high nibble says: 2 one, 4 two, 6 three, 8 four; 0 and 0xe none, 0xe being LW_RECORD_FLAG_ONE.\n- 0x10 to 0x13 whose fourth byte is an item tag: opens a scope. It is an LW_RECORD_SHAPE_OBJECT when its third byte is 2 and its items are 0xfe with the class code (big-endian u16), then 0xfd with the oid. Otherwise it is an LW_RECORD_SHAPE_LIST of as many items as its third byte says: big-endian u16 numbers after one 0xfb, or each a tag and a value (0xfd an oid; 0xfe or 0xfa a big-endian u16).\n- 0x14 to 0x17 whose third byte is 1 and fourth 0xfd: an LW_RECORD_SHAPE_REFERENCE, the oid after it.\n- 0x08 to 0x0b: closes the open scope of that page and id byte, and is no row.\n- any other lead up to 0x1f: an LW_RECORD_SHAPE_TOKEN of those two bytes.\nAn oid is a big-endian u16 below 0x8000, else 0x80 0x00 and a big-endian u32. An lw_c_heap differs where lw_record_flags says."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_record",
    "row_size": 16,
    "fields": [
@@ -1466,7 +1466,7 @@
    "name": "item",
    "id": 8,
    "doc": {"summary":"One item of a record that is a list.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_item",
    "row_size": 8,
    "fields": [
@@ -1478,7 +1478,7 @@
    "name": "type_pool",
    "id": 9,
    "doc": {"summary":"One pool of type descriptors.","body":"Type index i of the pool is row types_first + i of LW_T_TYPE. The body of a VCTP section is one pool."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_type_pool",
    "row_size": 28,
    "fields": [
@@ -1493,7 +1493,7 @@
    "name": "type",
    "id": 10,
    "doc": {"summary":"One type descriptor.","body":"An lw_type_pool owns it through lw_type_pool.types."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_type",
    "row_size": 56,
    "fields": [
@@ -1515,7 +1515,7 @@
    "name": "type_map",
    "id": 11,
    "doc": {"summary":"Which top-level types have a default value in the data space, and how it is stored.","body":"The body of a TM80 section.\n\nFile layout: in LW_TYPE_MAP_FORM_INDEXED, packed words (see Flattened values): the entry count, first_position, then each entry's flags. In LW_TYPE_MAP_FORM_INLINE, a zero u16, a u16 count, that many type descriptors in the inline grammar, then packed words: the entry count and each entry's type index and flags."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_type_map",
    "row_size": 24,
    "fields": [
@@ -1530,7 +1530,7 @@
    "name": "type_map_entry",
    "id": 12,
    "doc": {"summary":"One entry of a type map.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_type_map_entry",
    "row_size": 8,
    "fields": [
@@ -1542,7 +1542,7 @@
    "name": "heap_type_list",
    "id": 13,
    "doc": {"summary":"Where the types that heap objects name begin.","body":"The body of a DTHP section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_heap_type_list",
    "row_size": 36,
    "fields": [
@@ -1559,7 +1559,7 @@
    "name": "data_space",
    "id": 14,
    "doc": {"summary":"The default values of a data space.","body":"The body of a DFDS section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_data_space",
    "row_size": 20,
    "fields": [
@@ -1572,7 +1572,7 @@
    "name": "data_slot",
    "id": 15,
    "doc": {"summary":"One default value of a type-map entry, flattened by the entry's type.","body":"An lw_data_space owns it through lw_data_space.slots. What an entry stores, by its flags, first match:\n1. LW_TYPE_MAP_FLAG_BIT3, LW_TYPE_MAP_FLAG_BIT10 or LW_TYPE_MAP_FLAG_BIT11: nothing, and it has no slot;\n2. LW_TYPE_MAP_FLAG_HAS_SAVE_DATA or LW_TYPE_MAP_FLAG_WHOLE_VALUE: its whole value;\n3. for a cluster entry, some of its members, end to end: with LW_TYPE_MAP_FLAG_PANEL_OPERATION member 2 (counted from 0) in a file saved before LabVIEW 10.0 and member 1 from 10.0; with LW_TYPE_MAP_FLAG_CHART_HISTORY members 1 to 3.\nBefore LabVIEW 10.0, every control and every diagram constant names its entry by its tdOffset attribute (0x127): a place among the entries of the file's type map, counted from 0. From 10.0 none does, and most entries are blocks of the compiled data space; which control or constant such an entry belongs to is undecoded."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_data_slot",
    "row_size": 20,
    "fields": [
@@ -1585,7 +1585,7 @@
    "name": "link_list",
    "id": 16,
    "doc": {"summary":"One list of the file's links.","body":"The links of a list are consecutive rows, and the lists cover LW_T_LINK in order. The body of a LIbd, LIds, LIfp or LIvi section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_link_list",
    "row_size": 44,
    "fields": [
@@ -1603,7 +1603,7 @@
    "name": "link",
    "id": 17,
    "doc": {"summary":"One thing the file depends on: a VI it calls, a shared library, a LabVIEW class and the like.","body":"The links of a list are consecutive rows."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_link",
    "row_size": 12,
    "fields": [
@@ -1615,7 +1615,7 @@
    "name": "link_part",
    "id": 18,
    "doc": {"summary":"One piece of a link's body.","body":"The pieces of a link are in file order."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_link_part",
    "row_size": 28,
    "fields": [
@@ -1631,7 +1631,7 @@
    "name": "text_block",
    "id": 19,
    "doc": {"summary":"A section made of texts.","body":"The sections of many tags are text blocks, as the body_table of the catalog's tags says."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_text_block",
    "row_size": 48,
    "fields": [
@@ -1649,7 +1649,7 @@
    "name": "number_block",
    "id": 20,
    "doc": {"summary":"A section made of numbers: tables of object ids, small fixed records, counted lists.","body":"The sections of many tags are number blocks, as the body_table of the catalog's tags says."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_number_block",
    "row_size": 36,
    "fields": [
@@ -1665,7 +1665,7 @@
    "name": "number_record",
    "id": 21,
    "doc": {"summary":"One record of a number block of form LW_NUMBER_FORM_RECORDS or LW_NUMBER_FORM_SCOPES.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_number_record",
    "row_size": 12,
    "fields": [
@@ -1680,7 +1680,7 @@
    "name": "digest",
    "id": 22,
    "doc": {"summary":"A section of 16-byte digests.","body":"What a digest is computed from is not established. The first digest of a BDPW section is observed to be the MD5 digest of no bytes in most files. The body of a BDPW, CCSG, OBSG, RTSG or SCSR section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_digest",
    "row_size": 44,
    "fields": [
@@ -1697,7 +1697,7 @@
    "name": "version",
    "id": 23,
    "doc": {"summary":"A version record: the version of LabVIEW that saved the file, or of a part of it.","body":"The body of a vers section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_version",
    "row_size": 36,
    "fields": [
@@ -1714,7 +1714,7 @@
    "name": "save_record",
    "id": 24,
    "doc": {"summary":"The save record: a version word, the VI's kind, its settings and its status bits.","body":"The body of an LVSR section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_save_record",
    "row_size": 136,
    "fields": [
@@ -1756,7 +1756,7 @@
    "name": "history",
    "id": 25,
    "doc": {"summary":"The revision history record.","body":"The body of a HIST section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_history",
    "row_size": 44,
    "fields": [
@@ -1779,7 +1779,7 @@
    "name": "font_table",
    "id": 26,
    "doc": {"summary":"The font table that the heaps' text runs name fonts from.","body":"The body of an FTAB section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_font_table",
    "row_size": 28,
    "fields": [
@@ -1796,7 +1796,7 @@
    "name": "font",
    "id": 27,
    "doc": {"summary":"One font of a font table.","body":"File layout: the names follow the records as Pascal strings, packed in the order of the fonts that have one."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_font",
    "row_size": 24,
    "fields": [
@@ -1815,7 +1815,7 @@
    "name": "type_ref",
    "id": 28,
    "doc": {"summary":"A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's datalog type (FPTD).","body":"The type the CONP section names is lw_summary.connector. CPC2 names a second connector type, whose role beside CONP's is not established; in a polymorphic VI it is a function type where CONP names the polymorphic VI type. A CPD2 section is observed to repeat the index of the CPC2 section beside it.\n\nFPTD names the type a datalog of the VI's panel would use, observed to be a datalog refnum whose record is a two-member cluster, the second member being the cluster of the front panel's data items. The first member's role is not known."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_type_ref",
    "row_size": 24,
    "fields": [
@@ -1830,7 +1830,7 @@
    "name": "icon",
    "id": 29,
    "doc": {"summary":"A 32 by 32 icon of palette indices, rows top to bottom.","body":"The body of an ICON, icl4 or icl8 section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_icon",
    "row_size": 16,
    "fields": [
@@ -1843,7 +1843,7 @@
    "name": "image",
    "id": 30,
    "doc": {"summary":"A data-space image.","body":"The head repeats the geometry and holds zero words; lw_emit writes those. The body of a DSIM section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_image",
    "row_size": 64,
    "fields": [
@@ -1869,7 +1869,7 @@
    "name": "picture",
    "id": 31,
    "doc": {"summary":"A PNG or MNG stream.","body":"Its signature, chunk lengths and checksums are not stored. The body of an MNGI section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_picture",
    "row_size": 64,
    "fields": [
@@ -1896,7 +1896,7 @@
    "name": "picture_chunk",
    "id": 32,
    "doc": {"summary":"One chunk of a picture after its header.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_picture_chunk",
    "row_size": 12,
    "fields": [
@@ -1908,7 +1908,7 @@
    "name": "code",
    "id": 33,
    "doc": {"summary":"Compiled code for one architecture.","body":"The regions are classed as machine code and data for the architecture; the reader frames every count, offset and word around them, and does not interpret them. Integers in the file are little-endian, except `architecture`, and so are those of the imports and fixups. Offsets are from the start of the section. The body of a VICD section.\n\nFile layout: the header is five words, unknown_0, architecture, table_at, unknown_12 and unknown_16, and the characters \"code\". LW_CODE_FORM_REGIONS and LW_CODE_FORM_LISTS are read for the architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words are 8. After the header: In LW_CODE_FORM_REGIONS:\n1. unknown_24, unknown_28, an address word of zero, and the offset of the trailer as an address word;\n2. `fill` zero bytes, then the regions back to back, up to table_at;\n3. the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero words and each region's offset; each import as its two half-words, a count and that many fixups; then each region's offset again, a count and that many fixups;\n4. the trailer: the characters \"CODE\", trailer_unknown_4, two address words of zero, the trailer's offset again, a count of texts, and each text as a word of its length and its bytes, padded with zero bytes to a multiple of four.\nIn LW_CODE_FORM_LISTS:\n1. unknown_24 and unknown_28 when unknown_12 has bit 0x100, an address word of zero, and the offset of the trailer as an address word;\n2. one region, up to table_at;\n3. entries, then an address word of zero;\n4. pages, then `fill` zero bytes up to the trailer;\n5. the trailer: the characters \"CODE\", trailer_unknown_4, trailer_fill zero bytes, the trailer's offset again as an address word, and, when `counted` is 1, a count of texts and the texts as in LW_CODE_FORM_REGIONS."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_code",
    "row_size": 100,
    "fields": [
@@ -1937,7 +1937,7 @@
    "name": "code_region",
    "id": 34,
    "doc": {"summary":"One region of a code section: one of the regions of form LW_CODE_FORM_REGIONS, or the one region of form LW_CODE_FORM_LISTS, which lists no fixups.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_code_region",
    "row_size": 20,
    "fields": [
@@ -1950,7 +1950,7 @@
    "name": "code_import",
    "id": 35,
    "doc": {"summary":"One import of a code section's fixup table: two framed half-words and the fixups listed after them.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_code_import",
    "row_size": 12,
    "fields": [
@@ -1963,7 +1963,7 @@
    "name": "code_fixup",
    "id": 36,
    "doc": {"summary":"One fixup of an import or a region of a code section: a place in a region, and the words the table gives it.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_code_fixup",
    "row_size": 12,
    "fields": [
@@ -1977,7 +1977,7 @@
    "name": "tag_store",
    "id": 37,
    "doc": {"summary":"A store of name and value tags.","body":"A tag is a name and variant pair that VI Server's Set Tag method attaches to an object and Get Tag reads back. A tag set with Is Persistent? true is saved with the VI: in VITS when it belongs to the VI, in BDTS or FPTS when it belongs to an object of the block diagram or the front panel. Names are free strings chosen by whoever sets them, so no closed set exists."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_tag_store",
    "row_size": 36,
    "fields": [
@@ -1993,7 +1993,7 @@
    "name": "tag_entry",
    "id": 38,
    "doc": {"summary":"One name and value tag: a name and a flattened variant.","body":"An lw_tag_store owns it through lw_tag_store.entries."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_tag_entry",
    "row_size": 20,
    "fields": [
@@ -2006,7 +2006,7 @@
    "name": "variant",
    "id": 39,
    "doc": {"summary":"A flattened variant: the version word of the LabVIEW version that flattened it, its own types, the value of its top-level type flattened by that type, and its attributes, each a u32-counted name and a variant.","body":"The body of an \"STR \" section outside a VI library."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_variant",
    "row_size": 48,
    "fields": [
@@ -2024,7 +2024,7 @@
    "name": "icon_edit",
    "id": 40,
    "doc": {"summary":"The icon editor's document, as a VI keeps it in its tag NI_IconEditor: the bytes of a string variant after its length word, in the one form the reader frames.","body":"File layout: the version text, a carriage return and a zero byte, then a flattened object of one class level:\n1. the u32 1, the count of levels;\n2. the qualified name of its class: a byte that counts the bytes after it to the end of the name, each part as a Pascal string, and a zero byte; then zero bytes up to a multiple of four from the count;\n3. the class version as four u16;\n4. the u32 length of the object's data;\n5. that data: data_unknown_0 and data_unknown_2 as u16; a path (the characters \"PTH0\", the u32 length of what follows, the u16 path type, a u16 count and the components as Pascal strings); the composite picture, u32-counted; a u32 count of layers and the layers, each a flattened object of the same shape whose data lw_icon_layer describes; four u32-counted texts; four u32 words; the font name, u32-counted; five bytes."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_icon_edit",
    "row_size": 88,
    "fields": [
@@ -2050,7 +2050,7 @@
    "name": "icon_layer",
    "id": 41,
    "doc": {"summary":"One layer of an icon edit.","body":"File layout: the layer's data is unknown_0 and unknown_4 as i32, its picture, u32-counted, its name, u32-counted, then end_unknown_0, end_unknown_1 and end_unknown_2 as u16. A picture of form LW_ICON_PICTURE_FORM_PIXMAP or LW_ICON_PICTURE_FORM_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length of the pixels, rect_top, rect_left, rect_bottom and rect_right as i16, depth as u16, picture_unknown_20 and picture_unknown_24 as u32, picture_unknown_28 as u16, the pixels and, for opcode 0x28, the mask."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_icon_layer",
    "row_size": 84,
    "fields": [
@@ -2083,7 +2083,7 @@
    "name": "print",
    "id": 42,
    "doc": {"summary":"Print settings.","body":"Integers and floats in the file are little-endian, except unknown_40 and unknown_44. The printable area in points over 72, plus the margins, is the paper's size in inches. The body of a \"PRT \" section.\n\nFile layout: 28 zero bytes follow unknown_44, and 8 follow unknown_116."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_print",
    "row_size": 104,
    "fields": [
@@ -2121,7 +2121,7 @@
    "name": "metafile",
    "id": 43,
    "doc": {"summary":"A Windows enhanced metafile.","body":"Integers in the file are little-endian. The body of a WEMF section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_metafile",
    "row_size": 104,
    "fields": [
@@ -2155,7 +2155,7 @@
    "name": "metafile_record",
    "id": 44,
    "doc": {"summary":"One record of a metafile after its header.","body":"Records of the types below are read into words and classed spans, when their sizes agree; other records keep their parameters in rest.\n\nFile layout, by record type of the open specification [MS-EMF]; every word is little-endian:\n- 76 (EMR_BITBLT) and 81 (EMR_STRETCHDIBITS), when their offsets place the bitmap right after their fixed fields: those fields (23 or 18 words, in the specification's order), the bitmap's header and color table (bitmap_info), and its pixels (bits).\n- 70 (EMR_COMMENT), whose data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001): seven words (the data size, the identifier, the comment type, three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes that pad the record (rest).\n- 9, 10 and 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX, EMR_SETVIEWPORTEXTEX): two words.\n- 17 to 20, 24, 25, 37 and 48 (EMR_SETMAPMODE, EMR_SETBKMODE, EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE): one word.\n- 38 (EMR_CREATEPEN): five words.\n- 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the low and high halves of one word, and each entry.\n- 14 (EMR_EOF): the entry count, the offset 16, each palette entry and the record's size.\n- 75 (EMR_EXTSELECTCLIPRGN): the region's size, the mode and the region, a 32-byte header and its rectangles."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_metafile_record",
    "row_size": 44,
    "fields": [
@@ -2171,7 +2171,7 @@
    "name": "text_record",
    "id": 45,
    "doc": {"summary":"A text record (a TRec section): one piece of text on the panel or diagram of a file saved before LabVIEW 8.6, which a label names by the section's id (attribute 0x12d): the text's bounds, a background color and the text itself.","body":""},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_text_record",
    "row_size": 84,
    "fields": [
@@ -2203,7 +2203,7 @@
    "name": "c_heap",
    "id": 46,
    "doc": {"summary":"A heap in the c encoding: a BDHc or FPHc section.","body":"Its records are read by the rules of lw_record, except that an object or reference holds no oid (LW_RECORD_FLAG_BARE_OID, LW_RECORD_FLAG_VOID_OID).\n\nFile layout: a big-endian u32 that counts the bytes after it, the stream of records, a table of big-endian u16 values, and a big-endian u32 that gives the table's length in bytes."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_c_heap",
    "row_size": 28,
    "fields": [
@@ -2217,7 +2217,7 @@
    "name": "directory",
    "id": 47,
    "doc": {"summary":"A LabVIEW library's directory, an ADir section.","body":"File layout: big-endian u32 words, the second the characters adir, then a big-endian u32 count and that many entries."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_directory",
    "row_size": 28,
    "fields": [
@@ -2233,7 +2233,7 @@
    "name": "directory_entry",
    "id": 48,
    "doc": {"summary":"One entry of a directory: one member of the LabVIEW library.","body":"File layout: eight big-endian u32 words and a Pascal string, then zero bytes up to a multiple of four bytes from the start of the section."},
-   "layer": "stored",
+   "stored": true,
    "row_c_name": "lw_directory_entry",
    "row_size": 40,
    "fields": [
@@ -2252,7 +2252,7 @@
    "name": "fault",
    "id": 49,
    "doc": {"summary":"Where decoding stopped, and why.","body":"A heap of a BDHc or FPHc section is framed into records (LW_T_C_HEAP), and a BDHP or FPHP heap is opaque, but no object, node, wire or control is derived from either: each such section has a fault of reason LW_FAULT_REASON_OLDER_FORM_NOT_DERIVED."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_fault",
    "row_size": 12,
    "fields": [
@@ -2265,7 +2265,7 @@
    "name": "object",
    "id": 50,
    "doc": {"summary":"One object of a diagram or a panel: a node, a wire, a terminal, a control, a label.","body":"Its oid is unique across both heaps of a file.\n\nRows are in the order the heaps hold the objects. So an object's descendants are the rows after it up to `end`, and its children are found by starting at the row after it and stepping to each child's `end`. The rows of one heap ascend by `record`, so the object a record opens is found by bisection."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_object",
    "row_size": 76,
    "fields": [
@@ -2291,7 +2291,7 @@
    "name": "reference",
    "id": 51,
    "doc": {"summary":"One reference from one object to another.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_reference",
    "row_size": 20,
    "fields": [
@@ -2306,7 +2306,7 @@
    "name": "extent",
    "id": 52,
    "doc": {"summary":"Where one stored row lies in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form, and where single fields of it lie. lw_file describes the container's layout and how its offsets map to the bytes given to lw_parse or lw_parse_png.","body":"Every stored row of the document has at least one extent of its own, whose field is LW_NO_FIELD. It covers all that is written for the row, the length words and padding of its parts included. A row that writes nothing, such as a code region or a number block of no bytes, has an extent of length 0. The rows of a document nested in a section are not here: the inner document's own LW_T_EXTENT places them in its own emission, which is the section's body inflated.\n\nA field extent covers the field's own bytes and nothing else: a text without its length, or the bytes of an LW_RECORD_SHAPE_BYTES record (its lw_record.value) without the record's head. A field extent lies inside its row's extent, except for the fields of LW_T_SECTION, which lie in the info area: its tag in the entry of its block, which the block's sections share, its id in its descriptor and its name in the name table. Only the tables the reader places field by field have field extents, and not for every field. These fields have no extent:\n1. a field that has no bytes of its own;\n2. lw_font.name, whose bytes follow the font entries of its table, outside the font's row extent;\n3. the value of an LW_RECORD_SHAPE_NUMBER record, which is the last lw_record.extent bytes of the record's row extent, big-endian.\n\nThe container's own framing has no extent of its own. The extent of an LW_T_SECTION row covers its length word and its body. The padding after a section, the info area, the block list, the descriptors and the name table lie only in the extent of the LW_T_FILE row. Where a row of LW_T_DEVIATION, such as one of rule LW_RULE_SECTION_GAP, holds some of those bytes, that row has its own extent.\n\nThe rows are in file order, a row before its fields. Where several extents cover the same bytes, the extent of a row comes before those of the rows it holds through runs or through row fields other than a section's; remaining ties are in table order, then row order."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_extent",
    "row_size": 16,
    "fields": [
@@ -2321,7 +2321,7 @@
    "name": "node",
    "id": 53,
    "doc": {"summary":"One node of a diagram: a thing that data flows through.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_node",
    "row_size": 68,
    "fields": [
@@ -2344,7 +2344,7 @@
    "name": "terminal",
    "id": 54,
    "doc": {"summary":"One place where a wire can attach to a node.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_terminal",
    "row_size": 80,
    "fields": [
@@ -2372,7 +2372,7 @@
    "name": "wire",
    "id": 55,
    "doc": {"summary":"One wire: the wire of one signal object.","body":"Four fields describe what it carries: `type` and `net_type` are rows of LW_T_TYPE, type_code with `dimensions` is what the wire records, and net_carries is the kind of data alone. When `type` and `net_type` are both LW_NONE, type_code with `dimensions` is all that is known of the wire's type."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_wire",
    "row_size": 60,
    "fields": [
@@ -2402,7 +2402,7 @@
    "name": "wire_end",
    "id": 56,
    "doc": {"summary":"One end of a wire.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_wire_end",
    "row_size": 76,
    "fields": [
@@ -2424,7 +2424,7 @@
    "name": "wire_segment",
    "id": 57,
    "doc": {"summary":"One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file holds, moved and trimmed to meet what its ends are on.","body":"A route that is a single point is one segment whose ends are equal."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_wire_segment",
    "row_size": 20,
    "fields": [
@@ -2438,7 +2438,7 @@
    "name": "structure",
    "id": 58,
    "doc": {"summary":"One structure of a diagram: a loop, a case structure, a sequence and the like.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_structure",
    "row_size": 32,
    "fields": [
@@ -2454,7 +2454,7 @@
    "name": "frame",
    "id": 59,
    "doc": {"summary":"One frame of a structure.","body":"A frame's object has no bounds. A frame of a flat sequence lies at the bounds of its object's parent, the sequence frame that holds it."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_frame",
    "row_size": 24,
    "fields": [
@@ -2469,7 +2469,7 @@
    "name": "case_range",
    "id": 60,
    "doc": {"summary":"One selector value, or range of values, that chooses a frame.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_case_range",
    "row_size": 32,
    "fields": [
@@ -2487,7 +2487,7 @@
    "name": "constant",
    "id": 61,
    "doc": {"summary":"One constant value.","body":"The rows are the constants of the diagrams, read by their types, then the default values of the controls (lw_control.default_value), then the elements and members of both."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_constant",
    "row_size": 104,
    "fields": [
@@ -2515,7 +2515,7 @@
    "name": "control",
    "id": 62,
    "doc": {"summary":"One control or indicator of a panel; one row per data container.","body":"The members of a cluster and the elements of an array have no row: read their lw_object.type and lw_object.carries, the lw_label rows they own and their rows of LW_T_OBJECT_TEXT. A control file (LVCC) has at most one control. Where its save record has LW_VI_STATUS_FLAG_TYPEDEF, its connector (lw_summary.connector) is observed to be a typedef whose base is a type row apart from the control's type, of the same code and shape. Where the save record has neither LW_VI_STATUS_FLAG_TYPEDEF nor LW_VI_STATUS_FLAG_STRICT_TYPEDEF, the connector is observed to be the control's own type row."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_control",
    "row_size": 56,
    "fields": [
@@ -2538,7 +2538,7 @@
    "name": "draw",
    "id": 63,
    "doc": {"summary":"What a viewer paints for each diagram and each panel, in the order to paint it.","body":"A viewer that paints the rows in order needs no ordering of its own. An object has one row, unless its parts are painted at different times; then it has one row per part, each at its place in the order. An object with no row is not drawn:\n- the parts of a pane's part list (0xe1), its scroll bars among them, have no row, and some lie outside the pane;\n- the wire objects (class 0x1d) that hold the parts of a wire have no row, while the wire's signal object has one with an empty `rect`, at the place in the order where its wire is painted.\nEvery page of a tab control has rows; which page the control shows is undecoded."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_draw",
    "row_size": 56,
    "fields": [
@@ -2556,7 +2556,7 @@
    "name": "derived_word",
    "id": 64,
    "doc": {"summary":"Lists of numbers owned by rows of derived tables.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_derived_word",
    "row_size": 4,
    "fields": [
@@ -2567,7 +2567,7 @@
    "name": "derived_text",
    "id": 65,
    "doc": {"summary":"Lists of texts owned by rows of derived tables.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_derived_text",
    "row_size": 8,
    "fields": [
@@ -2578,7 +2578,7 @@
    "name": "link_name",
    "id": 66,
    "doc": {"summary":"What one link is called: its first qualified name.","body":"Row i names link i."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_link_name",
    "row_size": 8,
    "fields": [
@@ -2589,7 +2589,7 @@
    "name": "link_path",
    "id": 67,
    "doc": {"summary":"One path of a link.","body":"The rows follow the links, and the paths of one link follow its parts. The first path of a link, of slot LW_LINK_SLOT_BASIC_PATH, is the file it links to. A path of slot LW_LINK_SLOT_HEAP_PATH is the file of the LabVIEW library that owns the target; it is empty when the link records none.\n\nA relative path is read from the file that holds the link:\n1. Each leading empty component goes up one level, the first to the folder of that file.\n2. The components after them go down from there. A path is observed to continue past a .lvclass or .llb file to a member inside it.\n3. A relative path whose first component is not empty names no folder. For a link of kind IUVI or VIVI, that component is the summary name of a document nested in the linking one. For a link of kind NEXF, DSEF, DNDA or DNVA, it is the path's one component: a bare library or assembly name, such as kernel32.dll or mscorlib.\nA relative path in a document nested in another is observed to resolve against the outer file's path followed by the instance as a folder, and some resolve one level higher."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_link_path",
    "row_size": 24,
    "fields": [
@@ -2604,7 +2604,7 @@
    "name": "type_view",
    "id": 68,
    "doc": {"summary":"What one type comes to once the rows it points at are followed.","body":"Row i describes row i of LW_T_TYPE."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_type_view",
    "row_size": 24,
    "fields": [
@@ -2619,7 +2619,7 @@
    "name": "type_member",
    "id": 69,
    "doc": {"summary":"One member of a cluster or one parameter of a function, in order.","body":"The members of the view of lw_summary.connector, when that is a function type, are the slots of the connector pane."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_type_member",
    "row_size": 8,
    "fields": [
@@ -2631,7 +2631,7 @@
    "name": "summary",
    "id": 70,
    "doc": {"summary":"The file at a glance; one row.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_summary",
    "row_size": 48,
    "fields": [
@@ -2650,7 +2650,7 @@
    "name": "utf8_text",
    "id": 71,
    "doc": {"summary":"One text of the document that holds a byte of 0x80 or more, read in the document's code page; a text that is not valid in that code page is read as Windows-1252.","body":"One row per distinct span, ascending by `source.at`, then `source.len`. A text with no row is ASCII, and is its own UTF-8."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_utf8_text",
    "row_size": 16,
    "fields": [
@@ -2662,7 +2662,7 @@
    "name": "coverage",
    "id": 72,
    "doc": {"summary":"How much of one section the reader decodes.","body":"One row per section, in section order."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_coverage",
    "row_size": 20,
    "fields": [
@@ -2677,7 +2677,7 @@
    "name": "object_text",
    "id": 73,
    "doc": {"summary":"One text an object carries besides its label.","body":"The rows of one object are contiguous and in the order the file holds them."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_object_text",
    "row_size": 16,
    "fields": [
@@ -2690,7 +2690,7 @@
    "name": "label",
    "id": 74,
    "doc": {"summary":"How one label is set.","body":"One row per label object."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_label",
    "row_size": 28,
    "fields": [
@@ -2706,7 +2706,7 @@
    "name": "text_run",
    "id": 75,
    "doc": {"summary":"One font run of a label.","body":""},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_text_run",
    "row_size": 12,
    "fields": [
@@ -2719,7 +2719,7 @@
    "name": "undecoded_range",
    "id": 76,
    "doc": {"summary":"One run of undecoded bytes, the bytes LW_T_COVERAGE counts, in the file lw_emit writes in the LW_EMIT_FORM_INFLATED form.","body":"The rows are in file order and do not overlap. The undecoded count of a section that holds no file is the sum of the lengths of its rows; a section that holds a file has none here, and the inner document's own LW_T_UNDECODED_RANGE places its bytes."},
-   "layer": "derived",
+   "stored": false,
    "row_c_name": "lw_undecoded_range",
    "row_size": 20,
    "fields": [
