@@ -3,12 +3,15 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 
 import '../tool/prim_icon_extraction.dart';
 import 'util.dart';
@@ -28,32 +31,31 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final icons = loadPrimIcons();
-      final grey = primIconsGrey;
+      final gray = primIconsGray;
       final artBytes = <int, Uint8List>{};
-      final greyBytes = <int, Uint8List>{};
+      final grayBytes = <int, Uint8List>{};
       for (final e in icons.entries) {
         artBytes[e.key] = e.value.rgba;
       }
-      for (final e in grey.entries) {
-        greyBytes[e.key] = e.value.rgba;
+      for (final e in gray.entries) {
+        grayBytes[e.key] = e.value.rgba;
       }
       final census = <String, Map<(int, int), int>>{};
       final coveredCensus = <String, Map<(int, int), int>>{};
       for (final f in pngs) {
         final bytes = f.readAsBytesSync();
-        final vi = extractSnippetVi(bytes);
-        if (vi == null) continue;
-        final bd = bestBlockDiagram(buildViModel(vi));
-        if (bd == null) continue;
-        final drawable = bdDrawableObjects(bd);
-        final raster = await rasteriseBlockDiagram(
-          bd,
+        final table = tablesOfPng(bytes);
+        if (table == null || table.isEmpty) continue;
+        final scene = BdScene(table);
+        final drawable = scene.drawable;
+        final raster = await rasterizeBlockDiagram(
+          table,
           primIcons: icons,
           scale: 1.0,
           margin: 2,
-          wires: bdVisibleWires(bd),
-          drawable: drawable,
+          scene: scene,
         );
+        scene.dispose();
         if (raster == null) continue;
         final reference = await decodeReferenceImage(bytes);
         if (!reference.snippetCropped) {
@@ -65,8 +67,8 @@ void main() {
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-          exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+          anchorRects: bdStructureAnchorRects(scene, raster),
+          exactRects: bdPrimIconStampRects(scene, raster),
         );
         final reg = result.registration;
         final refPx = (await reference.image.toByteData())!.buffer
@@ -84,16 +86,16 @@ void main() {
         final hits = <(String, int, int, int, int, bool)>[];
         final bias = <(int, int), int>{};
         for (final o in drawable) {
-          final b = o.absBounds;
+          final b = o.bounds;
           if (b == null) continue;
-          final base = primIconKeyOf(o);
+          final base = sceneIconKey(o);
           if (base == null) continue;
-          final key = base >= 0 ? loadedPrimIconIdOf(o, diagram: bd) : base;
+          final key = base >= 0 ? sceneIconId(o, scene: table) : base;
           if (key == null) continue;
           final art = icons[key];
           if (art == null) continue;
           final aw = art.width, ah = art.height;
-          final bw = b.right - b.left, bh = b.bottom - b.top;
+          final bw = b.width.toInt(), bh = b.height.toInt();
           final cx = (b.left - raster.content.left + reg.dx).round();
           final cy = (b.top - raster.content.top + reg.dy).round();
           final px0 = cx + ((bw - aw) / 2).floor();
@@ -102,7 +104,7 @@ void main() {
           (int, int)? nearest;
           var tied = false;
           (int, int, int)? leastCovered;
-          for (final px in [artBytes[key], greyBytes[key]]) {
+          for (final px in [artBytes[key], grayBytes[key]]) {
             if (px == null) continue;
             for (var oy = cy - 4; oy <= cy + bh - ah + 4; oy++) {
               for (var ox = cx - 4; ox <= cx + bw - aw + 4; ox++) {
@@ -266,12 +268,12 @@ void main() {
 /// reference for the position to count: one in [kCensusCoverDenominator].
 const int kCensusCoverDenominator = 5;
 
-/// Whether the art matched at ([ox], [oy]) in the reference sits nearer the centre of another
-/// drawn node's box than [own]'s, as a stacked neighbour's art does.
+/// Whether the art matched at ([ox], [oy]) in the reference sits nearer the center of another
+/// drawn node's box than [own]'s, as a stacked neighbor's art does.
 bool _nearerAnotherNode(
-  List<BdObject> drawable,
-  BdObject own,
-  HeapRect b,
+  List<SceneObject> drawable,
+  SceneObject own,
+  Rect b,
   BdRaster raster,
   BdRegistration reg,
   int ox,
@@ -280,7 +282,7 @@ bool _nearerAnotherNode(
   int ah,
 ) {
   final artX = ox + aw / 2, artY = oy + ah / 2;
-  double distanceTo(HeapRect box) {
+  double distanceTo(Rect box) {
     final cx = (box.left + box.right) / 2 - raster.content.left + reg.dx;
     final cy = (box.top + box.bottom) / 2 - raster.content.top + reg.dy;
     return (cx - artX).abs() + (cy - artY).abs();
@@ -288,8 +290,8 @@ bool _nearerAnotherNode(
 
   final ownDistance = distanceTo(b);
   for (final other in drawable) {
-    if (identical(other, own) || other.category != BdObjectKind.node) continue;
-    final box = other.absBounds;
+    if (identical(other, own) || other.role != LwClassRole.node) continue;
+    final box = other.bounds;
     if (box == null || box.width <= 0 || box.height <= 0) continue;
     if (distanceTo(box) < ownDistance) return true;
   }

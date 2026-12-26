@@ -1,0 +1,125 @@
+const internal = @import("labwright_rsrc_internal");
+const law = @import("law.zig");
+const lw = internal.lw;
+const declarations = internal.declarations;
+const std = @import("std");
+const Ctx = law.Ctx;
+const enc = internal.text.encoding;
+const utf8 = internal.text.utf8;
+const Table = lw.Table;
+const Span = lw.Span(.bytes);
+
+const all_tables = std.enums.values(Table);
+
+fn verdictOf(ctx: *Ctx) enc.Verdict {
+    var spans: std.ArrayList(Span) = .empty;
+    defer spans.deinit(ctx.worker.gpa);
+    highTextSpans(ctx, &spans);
+    _ = ctx.rows(lw.Stored.Section);
+    return enc.ofDocument(ctx.doc.?, @ptrCast(spans.items));
+}
+
+fn uncontested(ctx: *Ctx) void {
+    const v = verdictOf(ctx);
+    if (v.contested) ctx.fail(null, lw.schema.none, "two code pages read the most texts with telling pairs; {s} chosen", .{@tagName(v.encoding)});
+}
+
+fn lessThan(_: void, a: Span, b: Span) bool {
+    return if (a.at != b.at) a.at < b.at else a.len < b.len;
+}
+
+fn highTextSpans(ctx: *Ctx, out: *std.ArrayList(Span)) void {
+    inline for (comptime std.enums.values(Table)) |t| {
+        const info = lw.schema.describe(t);
+        const skip = t == .utf8_text;
+        const bytes: []const u8 = if (skip) &.{} else std.mem.sliceAsBytes(ctx.rows(declarations.of(t).row));
+        for (info.fields) |f| {
+            const selector = for (info.fields) |g| {
+                if (f.selector != null and std.mem.eql(u8, g.name, f.selector.?)) break g;
+            } else null;
+            if (f.type != .text and selector == null) continue;
+            var at: usize = f.offset;
+            while (at + @sizeOf(Span) <= bytes.len) : (at += info.row_size) {
+                if (f.type != .text) {
+                    const row = bytes[at - f.offset ..][0..info.row_size];
+                    var v: u64 = 0;
+                    for (row[selector.?.offset..][0..selector.?.size], 0..) |byte, k| v |= @as(u64, byte) << @intCast(8 * k);
+                    const text = for (f.cases) |c| {
+                        if (v & c.mask == c.value) break c.type == .text;
+                    } else false;
+                    if (!text) continue;
+                }
+                const span = std.mem.bytesToValue(Span, bytes[at..][0..@sizeOf(Span)]);
+                if (utf8.hasHigh(ctx.bytes(span))) out.append(ctx.worker.gpa, span) catch law.oom();
+            }
+        }
+    }
+}
+
+fn utf8TextOnePerSpan(ctx: *Ctx) void {
+    var spans: std.ArrayList(Span) = .empty;
+    defer spans.deinit(ctx.worker.gpa);
+    highTextSpans(ctx, &spans);
+    std.mem.sortUnstable(Span, spans.items, {}, lessThan);
+    const table = ctx.rows(lw.Derived.Utf8Text);
+    var r: usize = 0;
+    var i: usize = 0;
+    while (i < spans.items.len or r < table.len) {
+        if (i < spans.items.len and i > 0 and spans.items[i].at == spans.items[i - 1].at and spans.items[i].len == spans.items[i - 1].len) {
+            i += 1;
+            continue;
+        }
+        if (r > 0 and r < table.len and !lessThan({}, table[r - 1].source, table[r].source)) ctx.fail(.utf8_text, r, "the row does not follow the row before it", .{});
+        if (i == spans.items.len or (r < table.len and lessThan({}, table[r].source, spans.items[i]))) {
+            const why = if (utf8.hasHigh(ctx.bytes(table[r].source))) "is no text span" else "holds no byte of 0x80 or more";
+            ctx.fail(.utf8_text, r, "the source {d}+{d} {s}", .{ table[r].source.at, table[r].source.len, why });
+            r += 1;
+            continue;
+        }
+        if (r == table.len or lessThan({}, spans.items[i], table[r].source)) {
+            ctx.fail(.utf8_text, lw.schema.none, "the text span {d}+{d} has no row", .{ spans.items[i].at, spans.items[i].len });
+            i += 1;
+            continue;
+        }
+        r += 1;
+        i += 1;
+    }
+}
+
+fn utf8TextValid(ctx: *Ctx) void {
+    for (ctx.rows(lw.Derived.Utf8Text), 0..) |t, r| {
+        if (!std.unicode.utf8ValidateSlice(ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not valid UTF-8", .{});
+    }
+}
+
+fn utf8TextByCodePage(ctx: *Ctx) void {
+    const summary = ctx.rows(lw.Derived.Summary);
+    if (summary.len == 0) return;
+    const e = summary[0].text_encoding;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(ctx.worker.gpa);
+    for (ctx.rows(lw.Derived.Utf8Text), 0..) |t, r| {
+        out.clearRetainingCapacity();
+        const fallback = utf8.convert(ctx.worker.gpa, e, ctx.bytes(t.source), &out) catch law.oom();
+        if (!std.mem.eql(u8, out.items, ctx.bytes(t.utf8))) ctx.fail(.utf8_text, r, "the text is not its source read in {s}{s}", .{ @tagName(e), if (fallback) ", else Windows-1252" else "" });
+    }
+}
+
+fn asciiBasis(ctx: *Ctx) void {
+    const summary = ctx.rows(lw.Derived.Summary);
+    if (summary.len == 0) return;
+    const rows_count = ctx.rows(lw.Derived.Utf8Text).len;
+    switch (summary[0].text_encoding_basis) {
+        .ascii => if (rows_count != 0) ctx.fail(.summary, 0, "basis ascii, yet {d} texts hold a byte of 0x80 or more", .{rows_count}),
+        .detected => if (rows_count == 0) ctx.fail(.summary, 0, "basis detected, yet no text holds a byte of 0x80 or more", .{}),
+        else => {},
+    }
+}
+
+pub const laws = [_]law.Spec{
+    .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = all_tables, .check = utf8TextOnePerSpan },
+    .{ .name = "utf8_text_valid", .statement = "every utf8 span of utf8_text is valid UTF-8", .needs = &.{.utf8_text}, .check = utf8TextValid },
+    .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByCodePage },
+    .{ .name = "text_encoding_uncontested", .statement = "where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them", .needs = &.{.object}, .reads = all_tables, .check = uncontested, .expect = .{ .documents = 2, .violations = 2, .reason = "two files whose one text with bytes of 0x80 or more is a short regular expression of Swedish letters in Windows-1252, which GBK and Big5 both read with telling pairs" } },
+    .{ .name = "text_encoding_ascii_basis", .statement = "the code page's basis is LW_TEXT_ENCODING_BASIS_ASCII only where utf8_text has no row, and LW_TEXT_ENCODING_BASIS_DETECTED only where it has some", .needs = &.{ .summary, .utf8_text }, .check = asciiBasis },
+};

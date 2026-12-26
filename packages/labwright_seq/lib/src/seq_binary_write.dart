@@ -1,4 +1,4 @@
-/// Serialises a decoded `TOF1` body back to bytes.
+/// Serializes a decoded `TOF1` body back to bytes.
 ///
 /// The record region is re-emitted field by field from the record tree, so a decoded body writes back
 /// byte-exactly; the pool is written from the model's string list, so renaming a string touches only its
@@ -118,7 +118,6 @@ final class _Tof1BodyWriter {
   final out = BytesBuilder();
   final _word = Uint8List(8);
   late final _view = ByteData.sublistView(_word);
-  void u8(int value) => out.addByte(value);
   void flag(bool value) => out.addByte(value ? 1 : 0);
 
   void u32(int value) {

@@ -1,0 +1,18 @@
+.{
+    .name = .labwright_rsrc,
+    .version = "0.1.0",
+    .dependencies = .{
+        .libdeflate = .{
+            .url = "https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.25.tar.gz",
+            .hash = "N-V-__8AACODCwCL9flGfJkJ2IlkP36ExXwOhPuIUgIFfB8l",
+        },
+        .zlinter = .{
+            .url = "git+https://github.com/kurtwagner/zlinter?ref=0.17.x#13c9aa94ce82d060af66f72dc9b69cc3afc0ea3d",
+            .hash = "zlinter-0.0.1-OjQ08b1sFgBvVWCbfIWjwfgKw7zQ9FjKOWOeuZIj6X0z",
+            .lazy = true,
+        },
+    },
+    .fingerprint = 0xa34e9ac07fcfe676,
+    .minimum_zig_version = "0.17.1",
+    .paths = .{ "build.zig", "build.zig.zon", "exports.map", "src", "include", "description", "README.md" },
+}

@@ -1050,7 +1050,7 @@ enum _SweepStrategy {
   static final Map<String, _SweepStrategy> byName = {for (final s in values) s.name: s};
 }
 
-/// A built-in step type whose whole behaviour, without a code module, is its expressions and post action.
+/// A built-in step type whose whole behavior, without a code module, is its expressions and post action.
 /// The step types whose action the export translates to a documented shim call.
 enum _BuiltInStep {
   messagePopup('MessagePopup'),

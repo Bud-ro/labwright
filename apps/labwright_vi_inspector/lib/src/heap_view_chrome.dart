@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectRows;
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
-/// A grey centred message in place of a view with nothing to draw.
+/// A gray centered message in place of a view with nothing to draw.
 Widget heapPlaceholder(String text) => Center(
   child: Padding(
     padding: const EdgeInsets.all(24),
@@ -43,7 +43,7 @@ Widget heapViewToolbar({
   ],
 );
 
-/// The clipped grey surface a heap canvas pans and zooms in.
+/// The clipped gray surface a heap canvas pans and zooms in.
 Widget heapCanvas({
   required TransformationController controller,
   void Function(ScaleEndDetails)? onInteractionEnd,
@@ -63,7 +63,7 @@ Widget heapCanvas({
   ),
 );
 
-/// The transform that centres [content] in [viewport] with a small margin, and its scale; null
+/// The transform that centers [content] in [viewport] with a small margin, and its scale; null
 /// when either is empty.
 ({Matrix4 transform, double scale})? fitTransform(Size viewport, Rect content) {
   if (content.width <= 0 || content.height <= 0) return null;
@@ -91,28 +91,6 @@ Map<K, int> countBy<T, K>(Iterable<T> items, K Function(T) key) {
   return counts;
 }
 
-/// The rectangle that holds every bounded object, with a margin; empty for none.
-Rect heapContentRect(Iterable<HeapObject> objects, {int margin = 40}) {
-  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
-  var any = false;
-  for (final object in objects) {
-    final bounds = object.absBounds;
-    if (bounds == null) continue;
-    any = true;
-    if (bounds.left < minX) minX = bounds.left;
-    if (bounds.top < minY) minY = bounds.top;
-    if (bounds.right > maxX) maxX = bounds.right;
-    if (bounds.bottom > maxY) maxY = bounds.bottom;
-  }
-  if (!any) return Rect.zero;
-  return Rect.fromLTRB(
-    (minX - margin).toDouble(),
-    (minY - margin).toDouble(),
-    (maxX + margin).toDouble(),
-    (maxY + margin).toDouble(),
-  );
-}
-
 /// One `label: value` line of a details card.
 Widget detailLine(String label, String value) => Padding(
   padding: const EdgeInsets.only(top: 3),
@@ -135,7 +113,7 @@ Widget detailLine(String label, String value) => Padding(
   ),
 );
 
-/// A colour swatch with a count, one per object role in a view's legend.
+/// A color swatch with a count, one per object role in a view's legend.
 class LegendChip extends StatelessWidget {
   const LegendChip({super.key, required this.color, required this.label});
   final Color color;
@@ -159,7 +137,7 @@ class LegendChip extends StatelessWidget {
   );
 }
 
-/// The card for a selected object: a role swatch, a title, a grey subtitle and detail lines.
+/// The card for a selected object: a role swatch, a title, a gray subtitle and detail lines.
 class HeapDetailsCard extends StatelessWidget {
   const HeapDetailsCard({
     super.key,
@@ -218,5 +196,29 @@ class HeapDetailsCard extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+Rect rowContentRect(
+  LwObjectRows objects,
+  Iterable<int> rows, {
+  int margin = 40,
+}) {
+  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
+  var any = false;
+  for (final o in rows) {
+    if (!objects.hasBounds(o)) continue;
+    any = true;
+    minX = math.min(minX, objects.boundsLeft(o));
+    minY = math.min(minY, objects.boundsTop(o));
+    maxX = math.max(maxX, objects.boundsRight(o));
+    maxY = math.max(maxY, objects.boundsBottom(o));
+  }
+  if (!any) return Rect.zero;
+  return Rect.fromLTRB(
+    (minX - margin).toDouble(),
+    (minY - margin).toDouble(),
+    (maxX + margin).toDouble(),
+    (maxY + margin).toDouble(),
   );
 }

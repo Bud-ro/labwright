@@ -1,0 +1,188 @@
+//! DRAFT: What the library reads from the row declarations at compile time: the entry of every table,
+//! the form of each declared type, rows built with blank defaults and enumerations opened to every value.
+
+const fields = @import("fields.zig");
+const lw = @import("labwright_rsrc.zig");
+const std = @import("std");
+const AnyRef = fields.AnyRef;
+const Colors = fields.Colors;
+const Fourcc = lw.Fourcc;
+const Point = lw.Point;
+const Rect = lw.Rect;
+const Table = lw.Table;
+const VersionWord = lw.VersionWord;
+
+/// DRAFT: Where a table's rows are: its row struct, whose `meta` says the rest, and the field of
+/// `lw.Stored` or `lw.Derived` that holds them.
+pub const Entry = struct { row: type, field: [:0]const u8, stored: bool };
+
+fn entries(Tables: type, stored: bool) []const Entry {
+    const s = @typeInfo(Tables).@"struct";
+    var out: [s.field_names.len]Entry = undefined;
+    for (s.field_names, s.field_types, &out) |name, F, *o| o.* = .{ .row = @typeInfo(F).pointer.child, .field = name, .stored = stored };
+    const final = out;
+    return &final;
+}
+
+/// DRAFT: Every table, by number: the fields of `lw.Stored`, then those of `lw.Derived`, each with the row
+/// struct of its elements.
+pub const all = blk: {
+    @setEvalBranchQuota(1_000_000);
+    const tables = std.enums.values(Table);
+    const listed = entries(lw.Stored, true) ++ entries(lw.Derived, false);
+    if (listed.len != tables.len) @compileError("the fields of Stored and Derived do not name every table once");
+    for (listed, tables) |m, t| if (m.row.meta.table != t) @compileError("field " ++ m.field ++ " holds the rows of table " ++ @tagName(m.row.meta.table) ++ " where table " ++ @tagName(t) ++ " is numbered");
+    for (listed, tables) |m, t| if (fieldBytes(m.row) != @sizeOf(m.row)) @compileError("the row of table " ++ @tagName(t) ++ " has padding");
+    break :blk listed[0..tables.len].*;
+};
+
+fn fieldBytes(R: type) usize {
+    var n = 0;
+    for (@typeInfo(R).@"struct".field_types) |F| n += @sizeOf(F);
+    return n;
+}
+
+/// DRAFT: What the declarations say of table `t`.
+pub fn of(comptime t: Table) Entry {
+    @setEvalBranchQuota(1_000_000);
+    return all[@backingInt(t)];
+}
+
+/// DRAFT: What a field of type `F` holds when a builder sets nothing: none, empty, zero, false, or the
+/// enumeration's member of value zero; null for a field the builder must set.
+fn blankOf(F: type) ?F {
+    return switch (formOf(F)) {
+        .int, .float => 0,
+        .nullable => .none,
+        .ref => |r| if (r.nullable) .none else null,
+        .reserved => .zero,
+        .run, .span => .empty,
+        .boolean => if (F == bool) false else .{ .set = false },
+        .flags, .array => std.mem.zeroes(F),
+        .enumeration => for (@typeInfo(F).@"enum".field_values) |v| {
+            if (v == 0) break @fromBackingInt(0);
+        } else null,
+        else => null,
+    };
+}
+
+/// DRAFT: The fields of a row of `R` that a builder gives: every field, defaulting to its blank value where it has one.
+pub fn Init(R: type) type {
+    const s = @typeInfo(R).@"struct";
+    var attrs: [s.field_names.len]std.lang.Type.Struct.FieldAttributes = undefined;
+    for (s.field_types, &attrs) |F, *a| a.* = .{ .default_value_ptr = if (blankOf(F)) |v| &v else null };
+    return @Struct(.auto, null, s.field_names, s.field_types, &attrs);
+}
+
+/// DRAFT: The enum `E` made non-exhaustive, so that it can hold any value of its tag type.
+pub fn Open(E: type) type {
+    const info = @typeInfo(E).@"enum";
+    if (info.mode == .nonexhaustive) return E;
+    var values: [info.field_values.len]info.tag_type = undefined;
+    for (&values, info.field_values) |*v, x| v.* = x;
+    return @Enum(info.tag_type, .nonexhaustive, info.field_names, &values);
+}
+
+/// DRAFT: The row of the table whose row struct is `R` holding the fields `init` gives, every other field
+/// blank: none, empty, zero, false, or its enumeration's member of value zero.
+pub fn row(R: type, init: Init(R)) R {
+    var r: R = undefined;
+    inline for (@typeInfo(R).@"struct".field_names) |name| @field(r, name) = @field(init, name);
+    return r;
+}
+
+/// DRAFT: What a type of the declarations holds: a field of a row, a parameter or result of a function,
+/// or a declared type. `formOf` gives it; every reader of the declarations switches on it.
+pub const Form = union(enum) {
+    /// DRAFT: `void`.
+    void,
+    /// DRAFT: `anyopaque`: the rows of a table a function hands out.
+    untyped,
+    /// DRAFT: An integer.
+    int,
+    /// DRAFT: `f32` or `f64`.
+    float,
+    /// DRAFT: A boolean held in this integer (`fields.Bool`).
+    boolean: type,
+    /// DRAFT: An unsigned integer with all ones for none.
+    nullable: type,
+    /// DRAFT: Padding of this integer that is zero (`fields.Reserved`).
+    reserved: type,
+    /// DRAFT: `Fourcc`.
+    fourcc,
+    /// DRAFT: `VersionWord`.
+    version_word,
+    /// DRAFT: `TypeIndex`.
+    type_index,
+    /// DRAFT: `TopPosition`.
+    top_position,
+    /// DRAFT: `AnyRef`.
+    any_row,
+    /// DRAFT: A table: `Table`, or `Open(Table)`.
+    table,
+    /// DRAFT: A key of a catalog list (`fields.Key`).
+    key: struct { list: lw.catalog.List, int: type, fourcc: bool },
+    /// DRAFT: A row of a table (`lw.Ref`, or its `Optional`).
+    ref: struct { table: Table, nullable: bool },
+    /// DRAFT: Rows of a table (`lw.Run`).
+    run: Table,
+    /// DRAFT: Bytes of a pool (`lw.Span`).
+    span: fields.SpanKind,
+    /// DRAFT: One element per name (`lw.Rect`, `lw.Point`, `Colors`).
+    array: struct { element: type, names: []const [:0]const u8 },
+    /// DRAFT: An enumeration that names values.
+    enumeration,
+    /// DRAFT: An enumeration that names no value.
+    scalar,
+    /// DRAFT: A set of flags: a `packed struct` of booleans.
+    flags,
+    /// DRAFT: An `extern struct`.
+    @"struct",
+    /// DRAFT: A type a program holds only by pointer: an `opaque` or a struct of no fixed layout.
+    handle,
+    /// DRAFT: A pointer, or an optional one.
+    pointer: struct { child: type, @"const": bool, many: bool, nullable: bool },
+};
+
+/// DRAFT: What `T`, a type of the declarations of the tables, holds.
+pub fn formOf(T: type) Form {
+    @setEvalBranchQuota(10_000_000);
+    if (T == Table or T == Open(Table)) return .table;
+    if (T == Fourcc) return .fourcc;
+    if (T == VersionWord) return .version_word;
+    if (T == lw.Stored.Type.Index) return .type_index;
+    if (T == lw.Stored.Type.TopPosition) return .top_position;
+    if (T == AnyRef) return .any_row;
+    if (T == Rect or T == Point or T == Colors) return .{ .array = .{ .element = @typeInfo(T).@"struct".field_types[0], .names = @typeInfo(T).@"struct".field_names } };
+    return switch (@typeInfo(T)) {
+        .void => .void,
+        .@"opaque" => if (T == anyopaque) .untyped else .handle,
+        .bool => .{ .boolean = u8 },
+        .int => .int,
+        .float => .float,
+        .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = false } },
+        .optional => |o| switch (@typeInfo(o.child)) {
+            .pointer => |p| .{ .pointer = .{ .child = p.child, .@"const" = p.attrs.@"const", .many = p.size == .many, .nullable = true } },
+            else => @compileError("an optional that is not a pointer: " ++ @typeName(T)),
+        },
+        .@"enum" => |e| if (@hasDecl(T, "table"))
+            .{ .ref = .{ .table = T.table, .nullable = @hasField(T, "none") } }
+        else if (@hasDecl(T, "unwrap"))
+            .{ .nullable = e.tag_type }
+        else if (@hasDecl(T, "fourcc") and @hasDecl(T, "list"))
+            .{ .key = .{ .list = T.list, .int = e.tag_type, .fourcc = T.fourcc } }
+        else if (e.field_names.len == 1 and std.mem.eql(u8, e.field_names[0], "zero"))
+            .{ .reserved = e.tag_type }
+        else if (e.field_names.len == 0) .scalar else .enumeration,
+        .@"struct" => |s| if (@hasDecl(T, "boolean_in"))
+            .{ .boolean = T.boolean_in }
+        else if (@hasDecl(T, "kind") and @TypeOf(T.kind) == fields.SpanKind)
+            .{ .span = T.kind }
+        else switch (s.layout) {
+            .@"packed" => .flags,
+            .@"extern" => if (@hasDecl(T, "table")) .{ .run = T.table } else .@"struct",
+            .auto => .handle,
+        },
+        else => @compileError("the declarations hold no " ++ @typeName(T)),
+    };
+}

@@ -1,71 +1,50 @@
 # Labwright
 
-Labwright is an open, cross-platform, Dart-based framework intended for writing End to End (E2E) 
-tests with hardware in the loop (HIL). The design is similar to that of the `integration_test`
-package, but with additional concerns such as traceability (E2E tests are often written to verify
-a specific requirement), DAQ awareness, sharding of tests, refined data capturing and test reports,
-etc.
+Labwright is an open, cross-platform, Dart-based framework intended for writing End to End (E2E) tests with hardware in the loop (HIL). The design is similar to that of the `integration_test` package, but with additional concerns such as tracing E2E tests back to requirements, DAQ awareness, sharding of tests, refined data capturing and test reports, etc.
 
-Additionally, this project aims to create software that increases the openness of existing
-lab and testing software. For this reason, a variety of formats and libraries have clean-room
-parsers/viewers/implementations developed. The main one being National Instruments' (NI)
-TestStand™ `.seq` sequence format, and--consequently due to the tie in--the LabVIEW™ `.vi`
-format. The main benefit to doing this is allowing for the partial or even complete export of
-TestStand™ sequence logic to an equivalent Labwright framework code representation (or even
-the other way around!).
+To aid in this goal, the project also aims to parse and extend common formats used in a lab and testing environment. The main ones being National Instruments' (NI) TestStand™ `.seq` sequence format, and--consequently due to the tie in--the LabVIEW™ `.vi` format. The main benefit to doing this is allowing for the partial or even complete export of TestStand™ sequence logic to an equivalent Labwright framework code representation (or perhaps the other way around!).
 
-Interpretation/compilation/running of `.vi` is out of scope for this project. Instead we 
-opt for wrapping the libraries a necessary `.vi` wraps, or for writing our own device drivers.
+Emulation / re-implementation of the LabVIEW™ or TestStand™ runtimes is out of scope. The primary goal with parsing is to generate (highly readable, and sometimes functional!) code which can then be used as a basis for re-implementation (with or without the Labwright testing API). Switching between vastly different programming models requires intentional refactoring to make things idiomatic.
 
 ## Development
 
-Requires Dart 3.10. The packages share one native [pub workspace](pubspec.yaml).
+Requires Dart 3.11 and Zig 0.17.1. Dart `packages` share one native [pub workspace](pubspec.yaml).
 
 ```sh
 dart pub get
 dart analyze
+dart run tool/fetch_corpus.dart # Fetch data for corpus tests
 dart test packages # Run all tests
 ```
 
+## Projects
+
+Detailed READMEs can be found in the relevant folders.
+
+| Dart Package/App         | Description                                                                                                         |
+|--------------------------|---------------------------------------------------------------------------------------------------------------------|
+| `labwright`              | The Labwright E2E testing API                                                                                       |
+| `labwright_lv_runtime`   | Stubs for `.vi` format runtime code. Aids in lowering `.vi` to "real" Dart code but shouldn't be consumed directly. |
+| `labwright_project`      | Library for understanding XML-based project files (`.lvproj, .lvlib, .lvclass, .xctl, .xnode`).                     |
+| `labwright_rsrc`         | Dart bindings to native RSRC parser. This is the format used in `.vi` and other files.                              |
+| `labwright_seq`          | Dart parser for `.seq` format.                                                                                      |
+| `labwright_tdms`         | Util lib for TDMS file format                                                                                       |
+| `labwright_vi_transpile` | Lib used to transform parsed `.vi` info into functional Labwright API code.                                         |
+| `labwright_vi_inspector` | Near pixel-perfect rendering of `.vi`'s                                                                             |
+
+To support all of this the `native` folder contains parsing code written in Zig to make the core super fast and well-modeled. Additionally a C API is provided, and generated from the Zig implementation.
+
 ## Why Dart
 
-It might be more interesting to first ask why Dart, Python, TypeScript, etc. are not
-expressly _disallowed_ when looking at solutions to E2E testing:
-- E2E tests occupy the space of tests which take the longest to run and are 
-  not CPU-bound. This inherently is due to waiting on results from real 
-  world processes that generally take milliseconds or more to execute. 
-  Any sub-millisecond work is performed by dedicated hardware with buffering.
-
-This leads to asking what the more dynamic languages offer:
-- E2E testing involves doing a LOT. It's extremely helpful to be able to pull 
-  mature and useful 3rd party dependencies for things functions that aren't our focus. 
-  Package managers make this easy.
-- Easier to write/read. Important for when matching requirements is a must,
-  and where users won't necessarily have a strong software background.
-- Cross-platform development and execution
-
-So what does Dart offer _specifically_?:
-- Every package in Dart is a library. This pushes developers to write code
-  in such a way that they are users of their own library, and thus it is easy to
-  depend on that library from other packages/apps later.
-- Dart analyzer: The tooling is phenomenal. The default lints are helpful,
-  and you can opt into stronger and stronger subsets of the language by using
-  more built-in lints. At the limit you can write an [analyzer plugin](https://dart.dev/tools/analyzer-plugins)
-  (or use one built by someone else) to add custom diagnostics. As Labwright grows
-  there will inevitably be edge cases or discovered abuses of the API that can't
-  be written away (maybe not even with a breaking change). The ability to encode
-  those programmatically, and automatically discover them are game-changing.
-
-  The biggest benefit here is that developers can learn how the language works simply
-  by reading and fixing analyzer warnings.
-- The type system is not bolted on like TypeScript's or Python's
-- The package manager `pub.dev` is on par with `npm`. We don't talk about Python's package management...
-  Plus the upside here is that micro-packages are not an epidemic like on `npm`. This partially comes
-  from Dart having an actual standard library that doesn't need to work around JavaScript's weirdness.
-  e.g.: dealing with byte data is annoying, and something we need to do often in this space. `package:typed_data`
-  does it extremely well. 
-- Developers and QA will want to build dashboards, interfaces, etc. Flutter is fantastic for this.
-- Generally the solutions here are lighter than comparative JS ones.
+There are many reasons:
+- Dart is a mature language and Google has done an EXCELLENT job at making every part of the language well-thought out and cohesive. JavaScript/TypeScript projects with dozens of hours of care put into the lint rules, static analyzers, formatters, etc. can't even SCRATCH what Dart simply does out of the box.
+  - These design decisions make it a [Pit of Success](https://blog.codinghorror.com/falling-into-the-pit-of-success/) language
+- C interop is mature and feels nice
+- Dart is fairly fast, certainly fast enough for testing things from a user perspective
+- Dart is very "safe" and has good a `async` story
+- Dart code is very compact and expressive, which goes a LONG way when writing code and tests you want to maintain for a long time
+- Dart code is very "library" oriented. Your app is the consumer of its own library. This makes it easy to design for modularity and for others to depend on your logic later.
+- Dependency culture is MUCH better on `pub.dev` than on `npm`. You end up with fewer transitive dependencies.
 
 ## Legal
 

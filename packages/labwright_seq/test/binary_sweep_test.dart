@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart' show Unknown;
 import 'package:labwright_seq/labwright_seq.dart';
+import 'package:labwright_seq/src/byte_layout.dart' show Unknown;
 import 'package:test/test.dart';
 
 import 'corpus_dirs.dart';

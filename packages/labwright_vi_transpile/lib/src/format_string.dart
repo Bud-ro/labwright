@@ -1,6 +1,6 @@
 /// A Format Into String format string, read as the published specifier syntax reads it: literal
 /// text with backslash codes, `%%`, and `%[n$][-][+][0][width][.precision]conversion`. Elements the
-/// lowering does not spell (`^`, `#`, `_`, `{unit}`, `<time>`, localisation codes, and the e, g,
+/// lowering does not spell (`^`, `#`, `_`, `{unit}`, `<time>`, localization codes, and the e, g,
 /// p, b, o, u, t and T conversions) make the whole format unreadable, so [lvFormatPieces] returns
 /// null for them.
 sealed class LvFormatPiece {

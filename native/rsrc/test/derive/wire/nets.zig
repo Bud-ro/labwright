@@ -1,0 +1,62 @@
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
+const std = @import("std");
+const testing = std.testing;
+const cat = internal.catalog.classes;
+const DiagramClass = cat.DiagramClass;
+const diagram = @import("../../fixtures/diagram.zig");
+const H = diagram.H;
+const sink = diagram.sink;
+const image = diagram.image;
+const twoPrimitives = diagram.twoPrimitives;
+const caption_opcode = diagram.caption_opcode;
+
+test "wires that leave one terminal carry one net, and a selector's strip is painted before the nodes and its text after them" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.open(DiagramClass.primitive, 40);
+    try h.rect(null, 60, 100, 92, 132);
+    try h.holder(41, 42, sink, 2, 0);
+    try h.end();
+    try h.open(DiagramClass.signal, 21);
+    try h.ref(cat.ReferenceId.childRef, 13);
+    try h.ref(cat.ReferenceId.childRef, 41);
+    try h.end();
+    try h.open(DiagramClass.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.number(cat.AttributeId.dIdx, 1, 0);
+    try h.open(DiagramClass.case_selector_label, 55);
+    try h.rect(null, 2, 40, 16, 60);
+    try h.opcode(caption_opcode, " True ");
+    try h.end();
+    try h.open(DiagramClass.frame, 51);
+    try h.open(DiagramClass.primitive, 56);
+    try h.rect(null, 20, 10, 52, 42);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.deinit();
+    const ws = d.derived.wires;
+    try testing.expectEqual(2, ws.len);
+    try testing.expectEqual(0, ws[0].net);
+    try testing.expectEqual(ws[0].net, ws[1].net);
+    try testing.expectEqual(ws[0].net_type, ws[1].net_type);
+    try testing.expectEqual(lw.Derived.Wire.NetFlags{}, ws[0].net_flags);
+    const objects = d.derived.objects;
+    const ds = d.derived.draws;
+    var strip: ?usize = null;
+    var text: ?usize = null;
+    var node: ?usize = null;
+    for (ds, 0..) |row, i| {
+        const oid = row.object.at(objects).oid;
+        if (oid == 55 and row.part == .strip) strip = i;
+        if (oid == 55 and row.part == .text) text = i;
+        if (oid == 56) node = i;
+    }
+    try testing.expect(strip.? < node.?);
+    try testing.expect(node.? < text.?);
+}

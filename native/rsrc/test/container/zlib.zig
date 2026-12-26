@@ -1,0 +1,51 @@
+const internal = @import("labwright_rsrc_internal");
+const lw = internal.lw;
+const std = @import("std");
+const testing = std.testing;
+const envelope = internal.container.zlib;
+const gpa = testing.allocator;
+const rsrc = @import("../fixtures/rsrc.zig");
+const Image = rsrc.Image;
+const heapBody = rsrc.heapBody;
+const parseBytes = rsrc.parseBytes;
+const emitted = rsrc.emitted;
+const all_forms = rsrc.all_forms;
+
+const inflated_text = "inflated text inflated text inflated text inflated text inflated text inflated text";
+
+test "a compressed section is written inflated, and stored again as a stream that inflates to it" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    var deflater: envelope.Deflater = .{};
+    defer deflater.deinit();
+    const packed_heap = try deflater.envelope(gpa, body);
+    defer gpa.free(packed_heap);
+    const packed_text = try deflater.envelope(gpa, inflated_text);
+    defer gpa.free(packed_text);
+    const stored = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = packed_heap }, .{ .tag = "XTXT", .payload = packed_text } } }).build();
+    defer gpa.free(stored);
+    const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = inflated_text } } }).build();
+    defer gpa.free(plain);
+    const d = try parseBytes(stored);
+    defer d.deinit();
+    for (d.stored.sections) |s| try testing.expectEqual(1, @as(u16, @bitCast(s.compressed)));
+    const inflated = try emitted(d, .inflated);
+    defer gpa.free(inflated);
+    try testing.expectEqualSlices(u8, plain, inflated);
+    const again = try emitted(d, .stored);
+    defer gpa.free(again);
+    const d2 = try parseBytes(again);
+    defer d2.deinit();
+    const inflated2 = try emitted(d2, .inflated);
+    defer gpa.free(inflated2);
+    try testing.expectEqualSlices(u8, plain, inflated2);
+    var e = lw.Edit.begin(gpa, d);
+    defer e.deinit();
+    var sections = try gpa.dupe(lw.Stored.Section, d.stored.sections);
+    defer gpa.free(sections);
+    sections[0].compressed = @bitCast(@as(u16, 2));
+    try e.replace(.sections, sections);
+    var refusal: lw.Edit.Refusal = undefined;
+    try testing.expectError(error.Refused, e.commit(&refusal));
+    try testing.expectEqual(lw.Stored.Deviation.Rule.boolean, refusal.rule);
+}

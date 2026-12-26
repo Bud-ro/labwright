@@ -1,0 +1,92 @@
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+
+extension type const LvType._((LwDocument, int) _ref) {
+  LvType(LwDocument doc, int row) : this._((doc, row));
+
+  LwDocument get doc => _ref.$1;
+
+  int get row => _ref.$2;
+
+  static LvType? at(LwDocument doc, int row) => row == lwNone || row >= doc.types.length ? null : LvType(doc, row);
+
+  int get rawCode => doc.types.code(row);
+
+  LwTypeCode? get code => LwTypeCode.of(rawCode);
+
+  LwTypeShape get shape => doc.types.shape(row);
+
+  String? get label => doc.types.hasLabel(row) ? doc.text(doc.types.label(row)) : (isTypedef ? base?.label : null);
+
+  int get a => doc.types.a(row);
+
+  int get b => doc.types.b(row);
+
+  bool get isCluster => code == LwTypeCode.cluster;
+
+  bool get isArray => shape == LwTypeShape.array;
+
+  bool get isRefnum => code == LwTypeCode.refnum;
+
+  bool get isTypedef => code == LwTypeCode.typedef && shape == LwTypeShape.typedef;
+
+  List<String> get texts => doc.types.texts(row);
+
+  LvType? get element => isArray ? at(doc, doc.typeViews.element(row)) : null;
+
+  int get dimCount => doc.types.wordsCount(row);
+
+  int get memberCount => doc.types.wordsCount(row);
+
+  List<LvType> get _viewMembers {
+    final views = doc.typeViews;
+    final members = doc.typeMembers;
+    final first = views.membersFirst(row);
+    return [
+      for (var m = first; m < first + views.membersCount(row); m++)
+        if (at(doc, members.type(m)) case final member?) member,
+    ];
+  }
+
+  List<LvType> get members => shape == LwTypeShape.cluster ? _viewMembers : const [];
+
+  List<LvType> get parameters => shape == LwTypeShape.function ? _viewMembers : const [];
+
+  List<String> get items => shape == LwTypeShape.enum$ ? texts : const [];
+
+  LvType? get base => isTypedef ? at(doc, b) : null;
+
+  List<String> get qualifiedName => isTypedef ? texts : const [];
+
+  LwMeasureFlavor? get measureFlavor => LwMeasureFlavor.of(a);
+
+  LwRefnumKind? get refnumKind => LwRefnumKind.of(a);
+
+  bool get isTimestamp => code == LwTypeCode.measureData && measureFlavor == LwMeasureFlavor.timeStamp;
+
+  LvType? get resolved {
+    final type = LvType(doc, doc.typeViews.resolved(row));
+    return type.isTypedef ? null : type;
+  }
+
+  LvType? get clusterBase => resolved?.isCluster ?? false ? resolved : null;
+
+  List<String> get className => isRefnum && refnumKind == LwRefnumKind.classInstance ? texts : const [];
+
+  int? get refnumDims {
+    final own = resolved;
+    if (own == null) return null;
+    if (own.isRefnum) return 0;
+    if (!own.isArray) return null;
+    return element?.resolved?.isRefnum ?? false ? own.dimCount : null;
+  }
+}
+
+List<LvType> lvPoolTypes(LwDocument doc) {
+  final pools = doc.typePools;
+  for (var p = 0; p < pools.length; p++) {
+    if (pools.grammar(p) != LwTypeGrammar.pool) continue;
+    final first = pools.typesFirst(p);
+    return [for (var row = first; row < first + pools.typesCount(p); row++) LvType(doc, row)];
+  }
+  return const [];
+}

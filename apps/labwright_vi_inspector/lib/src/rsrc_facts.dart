@@ -1,0 +1,181 @@
+import 'dart:typed_data';
+
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+
+String? tagDoc(int tag) => LwTag.of(tag)?.doc;
+
+String typeCodeName(int code) =>
+    LwTypeCode.of(code)?.name ?? '0x${code.toRadixString(16)}';
+
+extension RsrcFacts on LwDocument {
+  String fileKind() => lwFourccText(file.kind(0));
+
+  String fileCreator() => lwFourccText(file.creator(0));
+
+  String sectionTag(int section) => lwFourccText(sections.tag(section));
+
+  List<String> tagsInOrder() {
+    final seen = <String>{};
+    return [
+      for (var s = 0; s < sections.length; s++)
+        if (seen.add(sectionTag(s))) sectionTag(s),
+    ];
+  }
+
+  int extentOf(LwTable? table, int row) => table == null
+      ? lwNone
+      : _extentIndex(this)[_extentKey(table.index, row)] ?? lwNone;
+
+  int bodyLength(int section) {
+    final table = sections.bodyTable(section);
+    if (table == LwTable.file) return inner(section).extents.len(0);
+    final extent = extentOf(table, sections.body(section));
+    return extent == lwNone ? 0 : extents.len(extent);
+  }
+
+  bool rendersWatermark() {
+    final watermark = LwViStatusFlags.evaluation | LwViStatusFlags.student;
+    for (var r = 0; r < saveRecords.length; r++) {
+      if (saveRecords.statusFlags(r).has(watermark)) return true;
+    }
+    return false;
+  }
+
+  Uint8List inflatedImage() => _inflated[this] ??= emit(LwEmitForm.inflated);
+
+  String typeLabel(int type) =>
+      types.hasLabel(type) ? text(types.label(type)) : '';
+
+  List<String> typeTexts(int type) => types.texts(type);
+
+  String typeName(int type) {
+    if (type == lwNone || type >= types.length) return '?';
+    final shape = types.shape(type);
+    final label = typeLabel(type);
+    switch (shape) {
+      case LwTypeShape.array:
+        final element = typeViews.element(type);
+        return '${element == lwNone ? '?' : typeName(element)}${'[]' * types.wordsCount(type)}';
+      case LwTypeShape.cluster || LwTypeShape.typedef || LwTypeShape.enum$
+          when label.isNotEmpty:
+        return label;
+      case LwTypeShape.empty ||
+          LwTypeShape.numeric ||
+          LwTypeShape.enum$ ||
+          LwTypeShape.string ||
+          LwTypeShape.cluster ||
+          LwTypeShape.function ||
+          LwTypeShape.measure ||
+          LwTypeShape.refnum ||
+          LwTypeShape.pointer ||
+          LwTypeShape.typedef ||
+          LwTypeShape.poly ||
+          LwTypeShape.tag ||
+          LwTypeShape.other ||
+          LwTypeShape.block ||
+          LwTypeShape.blockOf ||
+          LwTypeShape.holder ||
+          LwTypeShape.map ||
+          LwTypeShape.unit:
+        return typeCodeName(types.code(type));
+    }
+  }
+
+  List<String> linkName(int link) => linkNames.texts(link);
+}
+
+final Expando<Map<int, int>> _extentIndexes = Expando();
+final Expando<Uint8List> _inflated = Expando();
+
+const int _tableShift = 32;
+
+int _extentKey(int table, int row) => table << _tableShift | row;
+
+Map<int, int> _extentIndex(LwDocument doc) => _extentIndexes[doc] ??= () {
+  final extents = doc.extents;
+  return <int, int>{
+    for (var e = extents.length - 1; e >= 0; e--)
+      if (extents.fieldIndex(e) == lwNoField)
+        if (extents.table(e) case final table?)
+          _extentKey(table.index, extents.row(e)): e,
+  };
+}();
+
+String? _nonEmpty(LwDocument doc, LwSpan span) =>
+    span.isEmpty ? null : doc.text(span);
+
+String? fileNameOf(LwDocument doc) =>
+    doc.summary.length == 0 ? null : _nonEmpty(doc, doc.summary.name(0));
+
+String? windowTitleOf(LwDocument doc) =>
+    doc.summary.length == 0 ? null : _nonEmpty(doc, doc.summary.title(0));
+
+List<String> owningLibrariesOf(LwDocument doc) {
+  if (doc.summary.length == 0) return const [];
+  return doc.summary.libraries(0);
+}
+
+List<int> mainHeapObjects(LwDocument doc, LwHeapKind kind) {
+  if (doc.summary.length == 0) return const [];
+  final root = kind == LwHeapKind.panel
+      ? doc.summary.panel(0)
+      : doc.summary.diagram(0);
+  if (root == lwNone) return const [];
+  return [for (var o = root; o < doc.objects.end(root); o++) o];
+}
+
+(List<int>, Set<int>) panelDrawRows(LwDocument doc, List<int> heap) {
+  if (heap.isEmpty) return (const [], const {});
+  final first = heap.first, end = heap.last + 1;
+  final draws = doc.draws;
+  final drawn = <int>[];
+  final labels = <int>{};
+  for (var d = 0; d < draws.length; d++) {
+    final o = draws.object(d);
+    if (o < first || o >= end) continue;
+    drawn.add(o);
+    if (draws.flags(d).has(LwDrawFlags.label)) labels.add(o);
+  }
+  return (drawn, labels);
+}
+
+String versionText(int major, int minor, int patch) =>
+    patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
+
+String? savingVersionOf(LwDocument doc) {
+  if (doc.summary.length == 0 || doc.summary.versionRow(0) == lwNone)
+    return null;
+  final v = lwVersionNumbers(doc.versions.version(doc.summary.versionRow(0)));
+  return versionText(v.major, v.minor, v.patch);
+}
+
+const int _hexRadix = 16;
+
+/// The first sentence of a field's or table's documentation, which stands alone.
+String docSummary(String doc) {
+  final paragraph = doc.indexOf('\n\n');
+  return paragraph < 0 ? doc : doc.substring(0, paragraph);
+}
+
+extension HeapFacts on LwDocument {
+  ({String name, LwStanding standing})? _class(int object) {
+    final code = objects.classCode(object);
+    return switch (objects.heap(object)) {
+      LwHeapKind.diagram => switch (LwDiagramClass.of(code)) {
+        final c? => (name: c.name, standing: c.standing),
+        null => null,
+      },
+      LwHeapKind.panel => switch (LwPanelClass.of(code)) {
+        final c? => (name: c.name, standing: c.standing),
+        null => null,
+      },
+    };
+  }
+
+  String className(int object) =>
+      _class(object)?.name ??
+      'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
+
+  LwStanding classStanding(int object) =>
+      _class(object)?.standing ?? LwStanding.unnamed;
+}

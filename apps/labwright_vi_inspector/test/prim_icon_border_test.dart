@@ -18,7 +18,7 @@ void main() {
     expect(border, [1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1]);
   });
 
-  test('a transparent pixel makes its opaque neighbours border', () {
+  test('a transparent pixel makes its opaque neighbors border', () {
     final border = primIconBorderMask(
       alphaOf(['#####', '#####', '##.##', '#####', '#####']),
       5,

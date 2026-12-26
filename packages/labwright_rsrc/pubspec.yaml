@@ -1,0 +1,17 @@
+name: labwright_rsrc
+description: Dart binding for the native labwright_rsrc library, which reads, understands and writes LabVIEW RSRC files
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  code_assets: ^2.2.0
+  ffi: ^2.1.4
+  hooks: ^2.2.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

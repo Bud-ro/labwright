@@ -1,4 +1,11 @@
 # Generated Dart sources are compared byte-for-byte against a fresh emit, so
 # they must arrive with the newlines the emitter writes on every platform.
 *.g.dart text eol=lf
+packages/labwright_rsrc/lib/labwright_rsrc.dart text eol=lf
+packages/labwright_rsrc/lib/edit.dart text eol=lf
+packages/labwright_rsrc/lib/src/native.dart text eol=lf
 packages/labwright_seq/test/export_snapshots/** linguist-generated=true text eol=lf
+native/rsrc/include/labwright_rsrc.h text eol=lf
+native/rsrc/src/** text eol=lf
+native/rsrc/description/labwright_rsrc.json text eol=lf
+native/rsrc/description/labwright_rsrc_catalog.json text eol=lf

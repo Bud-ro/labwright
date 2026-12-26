@@ -44,8 +44,6 @@ class SuiteHashes {
 
   final String setupHash;
   final Map<String, String> sites;
-  String? testHash(String? file, int? line) =>
-      file == null || line == null ? null : sites['${File(file).absolute.uri.normalizePath().toFilePath()}:$line'];
 }
 
 class _TestSite {

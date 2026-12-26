@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/scene_details.dart';
 
 import 'prim_icon_extraction.dart';
 
@@ -37,13 +37,13 @@ void main() {
       '# Primitive icon assets\n\n'
       'Generated from LabVIEW\'s own renders in the snippet corpus (see\n'
       'tool/extract_prim_icons.dart): per identity, the hard-edged samples\n'
-      '(every colour in the node box tiles at least three pixels; renders\n'
+      '(every color in the node box tiles at least three pixels; renders\n'
       'that anti-alias the icon are set aside) are aligned and\n'
-      'consensus-voted per pixel (wires, coercion dots and neighbour ink are\n'
+      'consensus-voted per pixel (wires, coercion dots and neighbor ink are\n'
       'outvoted by the icon beneath; a primitive\'s own ink is black and its\n'
       'yellow fill), edge-touching wire stubs are erased, the\n'
       'result is trimmed to its ink and the exterior background made\n'
-      'transparent. Colours are the canonical ones of the inspector\'s colour\n'
+      'transparent. Colors are the canonical ones of the inspector\'s color\n'
       'aliases. An identity with no hard-edged render is cut from its\n'
       'anti-aliased ones and says so; where its silhouette is one the\n'
       'hard-edged icons share, its border is theirs and the row says which.\n'
@@ -52,7 +52,7 @@ void main() {
     );
     var written = 0;
     manifest.writeln(
-      '\nPalette (${paletteList.length} colours — every icon pixel is one of '
+      '\nPalette (${paletteList.length} colors — every icon pixel is one of '
       'these): ${paletteList.map((c) => '#${c.toRadixString(16).padLeft(6, '0')}').join(' ')}\n',
     );
     final only = enabled == '1'
@@ -76,11 +76,11 @@ void main() {
       final primId = key.startsWith('prim')
           ? int.parse(baseOf(key).substring(4))
           : null;
-      final op = primId == null ? null : PrimOp.fromId(primId);
+      final op = primId == null ? null : primitiveName(primId);
       final classCode = key.startsWith('class')
           ? int.parse(key.substring(5).split('_').first)
           : null;
-      final file = op != null ? '${key}_${op.slug}.png' : '$key.png';
+      final file = op != null ? '${key}_${primitiveSlug(op)}.png' : '$key.png';
       for (final stale in outDir.listSync().whereType<File>()) {
         final name = stale.uri.pathSegments.last;
         if (name != file &&
@@ -92,10 +92,10 @@ void main() {
       }
       File('${outDir.path}/$file').writeAsBytesSync(img.encodePng(e.icon));
       final label =
-          op?.opName ??
+          op ??
           (classCode != null
               ? 'class 0x${classCode.toRadixString(16)}'
-              : '(uncatalogued)');
+              : '(uncataloged)');
       final base = baseOf(key);
       final inferred = extraction.inferredBorders[base];
       final softNote = extraction.softOnly.contains(base)
@@ -130,7 +130,7 @@ void main() {
     for (final key in extraction.watermarkedOnlyKeys) {
       if (handKeys.contains(key)) {
         manifest.writeln(
-          '| ${_assetFileOf(outDir, key) ?? key} | ${PrimOp.fromId(int.tryParse(key.replaceFirst('prim', '')) ?? -1)?.opName ?? '(uncatalogued)'} | | hand-drawn: seen only in watermarked snippets |',
+          '| ${_assetFileOf(outDir, key) ?? key} | ${primitiveName(int.tryParse(key.replaceFirst('prim', '')) ?? -1) ?? '(uncataloged)'} | | hand-drawn: seen only in watermarked snippets |',
         );
         written++;
       } else {

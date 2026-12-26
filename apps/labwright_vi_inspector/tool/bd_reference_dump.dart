@@ -7,8 +7,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
 const _viPath = String.fromEnvironment('BD_VI');
@@ -31,15 +32,17 @@ void main() {
     if (!referenceFile.existsSync()) {
       fail('BD_REFERENCE does not exist: ${referenceFile.path}');
     }
-    final model = buildViModel(viFile.readAsBytesSync());
-    final diagram = model.blockDiagrams
-        .where((d) => d.objects.any((o) => o.absBounds != null))
-        .firstOrNull;
-    if (diagram == null) {
+    final bytes = viFile.readAsBytesSync();
+    final document = _viPath.toLowerCase().endsWith('.png')
+        ? LwDocument.parsePng(bytes)
+        : LwDocument.parse(bytes);
+    final table = DiagramScene.of(document);
+    document.dispose();
+    if (table.drawn.isEmpty) {
       fail('no placed block diagram in ${viFile.path}');
     }
     await tester.runAsync(() async {
-      final raster = await rasteriseBlockDiagram(diagram);
+      final raster = await rasterizeBlockDiagram(table);
       final reference = await decodeImage(referenceFile.readAsBytesSync());
       final result = await compareToReference(raster!.image, reference);
       final out = Directory('build/bd_oracle')..createSync(recursive: true);

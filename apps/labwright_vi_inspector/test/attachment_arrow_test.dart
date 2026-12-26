@@ -1,16 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 
 import 'util.dart';
 
-/// A diagram holding one primitive and one label attached to it by an attachment glyph.
-ViModel attachedLabelModel({
+List<int> attachedLabelRecords({
   required (int, int, int, int) label,
   required (int, int, int, int) target,
-}) => modelFromRecords(<int>[
+}) => <int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),
   ...open(0x2f, 2, tag: 0x1a),
@@ -18,22 +16,20 @@ ViModel attachedLabelModel({
   ...close(0x1a),
   ...open(0x0a, 3, tag: 0x1a),
   ...bounds(label.$1, label.$2, label.$3, label.$4),
-  ...encodeHeapRef(0x16, 0x8a, 4),
+  ...refRecord(attachmentRef, 4),
   ...open(0x177, 4, tag: 0x1b),
   ...bounds(0, 0, 9, 9),
-  ...encodeHeapRef(0x16, 0x89, 2),
+  ...refRecord(attachedObjectRef, 2),
   ...close(0x1b),
   ...close(0x1a),
   ...close(),
-]);
+];
 
-Future<(Uint8List, int, int, int)> render(ViModel model) async {
-  final bd = bestBlockDiagram(model)!;
-  final raster = (await rasteriseBlockDiagram(
-    bd,
+Future<(Uint8List, int, int, int)> render(List<int> records) async {
+  final raster = (await rasterizeBlockDiagram(
+    sceneFromRecords(records),
     scale: 1.0,
     margin: 2,
-    drawable: bdDrawableObjects(bd),
   ))!;
   final px = (await raster.image.toByteData())!.buffer.asUint8List();
   return (
@@ -50,7 +46,7 @@ void main() {
     (tester) async {
       await tester.runAsync(() async {
         final (px, width, ox, oy) = await render(
-          attachedLabelModel(
+          attachedLabelRecords(
             label: (48, 20, 65, 120),
             target: (40, 200, 72, 232),
           ),
@@ -91,11 +87,11 @@ void main() {
   );
 
   testWidgets(
-    'a slanted attachment arrow aims from the label edge at the target centre',
+    'a slanted attachment arrow aims from the label edge at the target center',
     (tester) async {
       await tester.runAsync(() async {
         final (px, width, ox, oy) = await render(
-          attachedLabelModel(
+          attachedLabelRecords(
             label: (20, 20, 52, 120),
             target: (150, 200, 182, 232),
           ),
@@ -106,7 +102,7 @@ void main() {
         expect(
           red(139, 98),
           lessThan(100),
-          reason: 'shaft on the tail-to-centre line',
+          reason: 'shaft on the tail-to-center line',
         );
         expect(red(135, 101), greaterThan(240), reason: 'shaft is thin');
         expect(red(143, 95), greaterThan(240), reason: 'shaft is thin');

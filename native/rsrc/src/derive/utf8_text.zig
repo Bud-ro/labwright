@@ -1,0 +1,87 @@
+//! DRAFT: The UTF-8 text of every span of a document's rows whose bytes are not all ASCII, decoded by the
+//! document's text encoding.
+const builtin = @import("builtin");
+const lw = @import("../labwright_rsrc.zig");
+const schema = @import("../schema.zig");
+const std = @import("std");
+const utf8 = @import("../text/utf8.zig");
+const Doc = lw.Doc;
+const Table = lw.Table;
+const TextSpan = lw.Span(.text);
+const Encoding = lw.Derived.Summary.TextEncoding;
+
+fn lessThan(_: void, a: TextSpan, b: TextSpan) bool {
+    return if (a.at != b.at) a.at < b.at else a.len < b.len;
+}
+
+pub fn textSpans(doc: *const Doc, out: *std.ArrayList(TextSpan)) error{OutOfMemory}!void {
+    const gpa = doc.gpa;
+    const pool = doc.pool();
+    const endian = builtin.cpu.arch.endian();
+    for (std.enums.values(Table)) |table| {
+        if (table == .utf8_text) continue;
+        const info = schema.describe(table);
+        const block = doc.rowBytes(table);
+        for (info.fields) |f| {
+            const selector: ?schema.Description.Field = if (f.selector) |name| for (info.fields) |g| {
+                if (std.mem.eql(u8, g.name, name)) break g;
+            } else null else null;
+            const by_case = for (f.cases) |c| {
+                if (c.type == .text) break true;
+            } else false;
+            if (f.type != .text and !by_case) continue;
+            for (0..block.len / info.row_size) |r| {
+                if (by_case) {
+                    const sel = selector orelse continue;
+                    const raw = block[r * info.row_size + sel.offset ..];
+                    var v: u32 = 0;
+                    for (0..sel.size) |k| v |= @as(u32, raw[k]) << @intCast(8 * k);
+                    const holds = for (f.cases) |c| {
+                        if (v & c.mask == c.value) break c.type == .text;
+                    } else false;
+                    if (!holds) continue;
+                }
+                const at = block[r * info.row_size + f.offset ..];
+                const span: TextSpan = .{ .at = std.mem.readInt(u32, at[0..4], endian), .len = std.mem.readInt(u32, at[4..8], endian) };
+                if (@as(u64, span.at) + span.len > pool.len) continue;
+                if (utf8.hasHigh(pool[span.at..][0..span.len])) try out.append(gpa, span);
+            }
+        }
+    }
+    std.mem.sortUnstable(TextSpan, out.items, {}, lessThan);
+    var kept: usize = 0;
+    for (out.items) |s| {
+        if (kept != 0 and out.items[kept - 1].at == s.at and out.items[kept - 1].len == s.len) continue;
+        out.items[kept] = s;
+        kept += 1;
+    }
+    out.shrinkRetainingCapacity(kept);
+}
+
+const Built = struct { rows: []lw.Derived.Utf8Text, bytes: []u8 };
+
+pub fn build(doc: *const Doc, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+    const gpa = doc.gpa;
+    try utf8.load();
+    var spans: std.ArrayList(TextSpan) = .empty;
+    defer spans.deinit(gpa);
+    try textSpans(doc, &spans);
+    if (spans.items.len == 0) return .{ .rows = &.{}, .bytes = &.{} };
+    const pool = doc.pool();
+    var bytes: std.ArrayList(u8) = .empty;
+    defer bytes.deinit(gpa);
+    const out = try gpa.alloc(lw.Derived.Utf8Text, spans.items.len);
+    errdefer gpa.free(out);
+    for (spans.items, out) |s, *o| {
+        const text = pool[s.at..][0..s.len];
+        if (e == .utf_8 and std.unicode.utf8ValidateSlice(text)) {
+            o.* = .{ .source = .of(s), .utf8 = .of(s) };
+            continue;
+        }
+        const at = pool.len + bytes.items.len;
+        _ = try utf8.convert(gpa, e, text, &bytes);
+        if (pool.len + bytes.items.len > std.math.maxInt(u32)) return error.TooLarge;
+        o.* = .{ .source = .of(s), .utf8 = .{ .at = @intCast(at), .len = @intCast(pool.len + bytes.items.len - at) } };
+    }
+    return .{ .rows = out, .bytes = try bytes.toOwnedSlice(gpa) };
+}

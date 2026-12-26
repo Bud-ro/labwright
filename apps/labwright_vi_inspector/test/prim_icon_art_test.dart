@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_keys.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/generated/prim_icon_art.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_catalog.dart';
@@ -16,8 +16,8 @@ void main() {
             parsePrimIconName(key),
       }.length;
       expect(icons.length, wanted);
-      expect(primIconsGrey.length, wanted);
-      for (final arts in [icons, primIconsGrey]) {
+      expect(primIconsGray.length, wanted);
+      for (final arts in [icons, primIconsGray]) {
         for (final MapEntry(key: id, value: art) in arts.entries) {
           expect(art.image.width, art.width);
           expect(art.image.height, art.height);

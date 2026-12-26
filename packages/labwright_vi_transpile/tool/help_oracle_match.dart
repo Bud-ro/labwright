@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 
 Future<void> main(List<String> args) async {
@@ -40,8 +39,8 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  stdout.writeln('\n== catalogue entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
-  for (final basis in PrimNameBasis.values) {
+  stdout.writeln('\n== catalog entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
+  for (final basis in {for (final op in PrimOp.values) op.basis}) {
     final of = PrimOp.values.where((op) => op.basis == basis).toList();
     final hit = of.where(matched.containsKey).length;
     stdout.writeln('  ${basis.name.padRight(12)} $hit/${of.length}');
@@ -53,7 +52,7 @@ Future<void> main(List<String> args) async {
     ..sort((a, b) => a.id.compareTo(b.id));
   for (final op in needing) {
     final topic = matched[op]!;
-    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis.name}]  palette: ${topic.palette ?? '-'}');
+    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis}]  palette: ${topic.palette ?? '-'}');
     for (final terminal in topic.terminals) {
       stdout.writeln('        ${terminal.isInput ? 'in ' : 'out'}  ${terminal.name}  (${terminal.wireGlyph})');
     }
@@ -86,15 +85,15 @@ Future<void> main(List<String> args) async {
     );
   }
 
-  stdout.writeln('\n== catalogue names the reference does not carry: ${unmatched.length} ==');
+  stdout.writeln('\n== catalog names the reference does not carry: ${unmatched.length} ==');
   for (final op in unmatched) {
-    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis.name}]');
+    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis}]');
   }
 
   final claimed = matched.values.map((t) => t.slug).toSet();
   final unclaimed = byName.values.where((t) => !claimed.contains(t.slug)).toList()
     ..sort((a, b) => a.title.compareTo(b.title));
-  stdout.writeln('\n== reference topics no catalogue entry claims: ${unclaimed.length} ==');
+  stdout.writeln('\n== reference topics no catalog entry claims: ${unclaimed.length} ==');
   final functions = unclaimed.where((t) => t.kind == 'Function').toList();
   stdout.writeln('   (${functions.length} of them are Functions — the block-diagram primitives)');
   for (final topic in functions) {

@@ -1,0 +1,303 @@
+//! DRAFT: The types that the fields of rows are declared with: references to rows and runs of them, optional values,
+//! catalog keys, spans of a pool, and the fixed forms of words, booleans, padding and geometry.
+
+const lw = @import("labwright_rsrc.zig");
+const std = @import("std");
+
+// TODO: I thought this was a "reference" but it doesn't look pointer like at all.
+// Seems like it's an index into a particular table? But nothing is enforcing that
+// we u32 index into that particular table so I don't get it. Also `at` just takes in
+// rows. This seems really weird and not useful!
+/// DRAFT: A row of the table whose row struct is `R`, always present.
+pub fn Ref(R: type) type {
+    return enum(u32) {
+        _,
+
+        const Self = @This();
+        pub const table: lw.Table = R.meta.table;
+
+        pub fn of(i: usize) Self {
+            return @fromBackingInt(@as(u32, @intCast(i)));
+        }
+
+        pub fn is(r: Self, i: usize) bool {
+            return @backingInt(r) == i;
+        }
+
+        pub fn index(r: Self) u32 {
+            return @backingInt(r);
+        }
+
+        pub fn at(r: Self, rows: []const R) R {
+            return rows[@backingInt(r)];
+        }
+
+        /// DRAFT: The row it names among `rows`, or null when it lies past them.
+        pub fn get(r: Self, rows: []const R) ?R {
+            if (@backingInt(r) >= rows.len) return null;
+            return rows[@backingInt(r)];
+        }
+
+        /// DRAFT: A row of the table whose row struct is `R`, or none: all ones.
+        pub const Optional = enum(u32) {
+            none = std.math.maxInt(u32),
+            _,
+
+            pub const table = Self.table;
+
+            pub fn unwrap(o: @This()) ?Self {
+                return if (o == .none) null else @fromBackingInt(@backingInt(o));
+            }
+
+            pub fn wrap(r: ?Self) @This() {
+                return if (r) |x| @fromBackingInt(@backingInt(x)) else .none;
+            }
+        };
+    };
+}
+
+/// DRAFT: A row of the table that another field of the row names: the field `select` names as its selector.
+pub const AnyRef = enum(u32) {
+    _,
+
+    pub fn of(i: usize) AnyRef {
+        return @fromBackingInt(@as(u32, @intCast(i)));
+    }
+
+    pub fn index(r: AnyRef) u32 {
+        return @backingInt(r);
+    }
+
+    /// DRAFT: The row it names among `rows`, the rows of the table its selector names.
+    pub fn at(r: AnyRef, rows: anytype) @TypeOf(rows[0]) {
+        return rows[@backingInt(r)];
+    }
+};
+
+/// DRAFT: Rows `first` up to `first + count` of the table whose row struct is `R`, owned by the row that holds the run.
+pub fn Run(R: type) type {
+    return extern struct {
+        first: Ref(R),
+        count: u32,
+
+        const Self = @This();
+        pub const table: lw.Table = R.meta.table;
+        pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
+
+        /// DRAFT: The rows among all the rows of the table.
+        pub fn slice(run: Self, rows: []const R) []const R {
+            return rows[@backingInt(run.first)..][0..run.count];
+        }
+
+        /// DRAFT: The rows among all the rows of the table, or null when the run passes their end.
+        pub fn get(run: Self, rows: []const R) ?[]const R {
+            if (@as(u64, @backingInt(run.first)) + run.count > rows.len) return null;
+            return rows[@backingInt(run.first)..][0..run.count];
+        }
+
+        pub fn nth(run: Self, k: usize) Ref(R) {
+            return .of(@backingInt(run.first) + k);
+        }
+
+        /// DRAFT: The row after the last.
+        pub fn end(run: Self) u32 {
+            return @backingInt(run.first) + run.count;
+        }
+
+        pub fn has(run: Self, r: Ref(R)) bool {
+            return @backingInt(r) -% @backingInt(run.first) < run.count;
+        }
+    };
+}
+
+// TODO: Using all 1's feels like garbage. Unless LabVIEW uses this representation internally for something,
+// I'd rather delete this and simply use flags/bitmaps/etc. so we can be less hacky.
+/// DRAFT: An unsigned integer of `T` or none: all ones. Zig gives `?T` no layout an `extern struct` can hold.
+pub fn Optional(T: type) type {
+    if (@typeInfo(T).int.signedness != .unsigned) @compileError("Optional holds an unsigned integer, not " ++ @typeName(T));
+    return enum(T) {
+        none = std.math.maxInt(T),
+        _,
+
+        const Self = @This();
+
+        pub fn unwrap(o: Self) ?T {
+            return if (o == .none) null else @backingInt(o);
+        }
+
+        pub fn wrap(v: ?T) Self {
+            return if (v) |x| @fromBackingInt(x) else .none;
+        }
+    };
+}
+
+/// DRAFT: A key of the catalog list `l`, held in `Backing`: an unsigned integer, or `Fourcc`.
+pub fn Key(comptime l: lw.catalog.List, Backing: type) type {
+    const Int: type = if (Backing == Fourcc) u32 else Backing;
+    return enum(Int) {
+        _,
+
+        pub const list = l;
+        pub const fourcc = Backing == Fourcc;
+
+        /// DRAFT: The key of the four characters `s`, for a key of four characters.
+        pub fn of(comptime s: *const [4]u8) @This() {
+            if (!fourcc) @compileError("a key of " ++ @tagName(l) ++ " is not four characters");
+            return @fromBackingInt(std.mem.readInt(u32, s, .big));
+        }
+    };
+}
+
+/// DRAFT: Four characters held in a word, the first in the high byte.
+pub const Fourcc = enum(u32) {
+    _,
+
+    pub fn of(comptime s: *const [4]u8) Fourcc {
+        return @fromBackingInt(std.mem.readInt(u32, s, .big));
+    }
+
+    pub fn text(f: Fourcc) [4]u8 {
+        var out: [4]u8 = undefined;
+        std.mem.writeInt(u32, &out, @backingInt(f), .big);
+        return out;
+    }
+
+    test text {
+        try std.testing.expectEqualStrings("LVIN", &Fourcc.of("LVIN").text());
+    }
+};
+
+/// DRAFT: A LabVIEW version held in a word: the major version as a BCD byte in bits 24 to 31, the minor in
+/// bits 20 to 23, the patch in bits 16 to 19, the stage byte in bits 8 to 15 and the build byte in bits
+/// 0 to 7.
+pub const VersionWord = enum(u32) {
+    _,
+
+    pub fn major(v: VersionWord) u8 {
+        const bcd: u8 = @truncate(@backingInt(v) >> 24);
+        return (bcd >> 4) * 10 + (bcd & 0x0f);
+    }
+
+    pub fn minor(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 20);
+    }
+
+    pub fn patch(v: VersionWord) u4 {
+        return @truncate(@backingInt(v) >> 16);
+    }
+
+    pub fn stage(v: VersionWord) u8 {
+        return @truncate(@backingInt(v) >> 8);
+    }
+
+    pub fn build(v: VersionWord) u8 {
+        return @truncate(@backingInt(v));
+    }
+
+    test build {
+        const v: VersionWord = @fromBackingInt(0x2100_8007);
+        try std.testing.expectEqual(7, v.build());
+    }
+
+    /// DRAFT: Whether the version is `release` or later, by major, minor and patch; the stage and build are not compared.
+    pub fn atLeast(v: VersionWord, release: Release) bool {
+        const r: VersionWord = @fromBackingInt(@intCast(@backingInt(release)));
+        if (v.major() != r.major()) return v.major() > r.major();
+        if (v.minor() != r.minor()) return v.minor() > r.minor();
+        return v.patch() >= r.patch();
+    }
+
+    /// DRAFT: The stage byte of a version word.
+    pub const Stage = enum(u8) {
+        development = 0x20,
+        alpha = 0x40,
+        beta = 0x60,
+        release = 0x80,
+        _,
+    };
+
+    // TODO: "Breaking" would be a better name for this potentially?
+    /// DRAFT: The releases at which some part of the format changes, each as the version word of its first build.
+    pub const Release = enum(u32) {
+        v4_5 = 0x04500000,
+        v6_0 = 0x06000000,
+        v8_0 = 0x08000000,
+        v8_0_3 = 0x08030000,
+        v8_0_4 = 0x08040000,
+        v8_1 = 0x08100000,
+        v8_2 = 0x08200000,
+        v8_5 = 0x08500000,
+        v8_6 = 0x08600000,
+        v9_0 = 0x09000000,
+        v10_0 = 0x10000000,
+        v11_0_3 = 0x11030000,
+        v12_0 = 0x12000000,
+        v14_0 = 0x14000000,
+        v15_0 = 0x15000000,
+        v16_0 = 0x16000000,
+        v20_0 = 0x20000000,
+    };
+};
+
+// TODO: I don't see why this doesn't also have ints and such in it. Why do we have the double misdirection?
+// Why can't floats and ints have the same standing as text? Why is text treated specially?
+// Feels like we're mixing "type" and "decode status" concepts together. This sort of mixing means that
+// info isn't easily accessible at runtime and thus hex viewers and the like are degraded.
+pub const SpanKind = enum {
+    /// KEEP: Text stored in the file encoded with the original code page (available in the summary).
+    /// TODO: LabVIEW 2026 got UTF-8 support so the distinction probably disappears.
+    text,
+    utf8,
+    bytes,
+    undecoded,
+    /// KEEP: Bytes we know the kind of (machine code, pixels, a hash, etc.) but not their exact
+    /// meaning, purpose, or origin.
+    classed,
+};
+
+// TODO: Does this actually benefit from being a generic when it could simply have `kind` be a normal field?
+/// DRAFT: `len` bytes from offset `at` of a document's pool, holding bytes of kind `span_kind`.
+pub fn Span(comptime span_kind: SpanKind) type {
+    return extern struct {
+        at: u32,
+        len: u32,
+
+        pub const kind = span_kind;
+        pub const empty: @This() = .{ .at = 0, .len = 0 };
+
+        /// DRAFT: The span of the same bytes as `s`, a span of any kind.
+        pub fn of(s: anytype) @This() {
+            return .{ .at = s.at, .len = s.len };
+        }
+    };
+}
+
+pub fn Bool(T: type) type {
+    return packed struct(T) {
+        set: bool,
+        _: @Int(.unsigned, @bitSizeOf(T) - 1) = 0,
+
+        pub const boolean_in = T;
+    };
+}
+
+// TODO: Why do we need this? Also Stored.zig has uses of this so clearly the file has some of this.
+/// DRAFT: Padding that the file does not hold, and is zero.
+pub fn Reserved(T: type) type {
+    return enum(T) {
+        zero = 0,
+        _,
+    };
+}
+
+pub const Rect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
+
+pub const Point = extern struct { x: i32, y: i32 };
+
+/// DRAFT: The colors of an object, each 0x00RRGGBB or none.
+pub const Colors = extern struct {
+    background: Optional(u32),
+    foreground: Optional(u32),
+    content: Optional(u32),
+    chrome: Optional(u32),
+};
