@@ -255,10 +255,8 @@ typedef uint32_t lw_type_index;
  * same row counts in (lw_type_index). */
 typedef uint32_t lw_top_position;
 
-/* A type code: the key of a row of the catalog's type codes. */
 typedef uint8_t lw_type_code_key;
 
-/* A class code. With its heap, it is the key of a row of the catalog's classes. */
 typedef uint16_t lw_class_code_key;
 
 /* ---- Contracts ------------------------------------------------------------------------ */
@@ -294,11 +292,10 @@ typedef uint16_t lw_class_code_key;
 
 /* ---- Writing -------------------------------------------------------------------------- */
 
-/* How lw_emit writes compressed sections. */
 typedef enum lw_emit_form : int32_t {
-  LW_EMIT_FORM_STORED = 0,  /* compressed sections are compressed again; the bytes may differ from those parsed */
-  LW_EMIT_FORM_INFLATED = 1 /* compressed sections, at every depth of nesting, are written inflated; the round trip
-                               and LW_T_EXTENT are stated in this form */
+  LW_EMIT_FORM_STORED = 0,  /* Applicable sections are compressed (bytes likely won't match those of the original
+                               file) */
+  LW_EMIT_FORM_INFLATED = 1 /* No compression is applied internally */
 } lw_emit_form;
 
 /* ---- Tables --------------------------------------------------------------------------- */
@@ -564,20 +561,19 @@ typedef enum lw_carries_basis : uint8_t {
                                   produces it */
 } lw_carries_basis;
 
-/* What part an object class plays in the tree. */
 typedef enum lw_class_role : uint8_t {
   LW_CLASS_ROLE_UNKNOWN = 0,
-  LW_CLASS_ROLE_ROOT = 1,   /* the root of a diagram or panel */
-  LW_CLASS_ROLE_STRUCTURE = 2, /* a structure: a loop, a case structure, a sequence */
-  LW_CLASS_ROLE_FRAME = 3,  /* a frame of a structure, or the top frame of a diagram */
+  LW_CLASS_ROLE_ROOT = 1,   /* The root element for the block diagram or front panel */
+  LW_CLASS_ROLE_STRUCTURE = 2, /* A structure. e.g. Loop, case structure, sequence */
+  LW_CLASS_ROLE_FRAME = 3,  /* Frame of a structure or the top frame of a diagram */
   LW_CLASS_ROLE_NODE = 4,
   LW_CLASS_ROLE_TERMINAL = 5,
   LW_CLASS_ROLE_TERMINAL_CLUSTER = 6,
-  LW_CLASS_ROLE_WIRE = 7,   /* a wire or a part of one */
+  LW_CLASS_ROLE_WIRE = 7,
   LW_CLASS_ROLE_DECORATION = 8,
   LW_CLASS_ROLE_PANE = 9,
   LW_CLASS_ROLE_CONTAINER = 10,
-  LW_CLASS_ROLE_CONTROL = 11, /* a control or indicator */
+  LW_CLASS_ROLE_CONTROL = 11,
   LW_CLASS_ROLE_PART = 12
 } lw_class_role;
 

@@ -41,10 +41,9 @@
   {
    "c_name": "lw_emit_form",
    "backing": {"kind":"int","bits":32,"signed":true},
-   "open": true,
    "values": [
-    {"name":"stored","value":0,"doc":"compressed sections are compressed again; the bytes may differ from those parsed"},
-    {"name":"inflated","value":1,"doc":"compressed sections, at every depth of nesting, are written inflated; the round trip and LW_T_EXTENT are stated in this form"}
+    {"name":"stored","value":0,"doc":"Applicable sections are compressed (bytes likely won't match those of the original file)"},
+    {"name":"inflated","value":1,"doc":"No compression is applied internally"}
    ]
   },
   {
@@ -119,17 +118,17 @@
    "backing": {"kind":"int","bits":8,"signed":false},
    "values": [
     {"name":"unknown","value":0,"doc":""},
-    {"name":"root","value":1,"doc":"the root of a diagram or panel"},
-    {"name":"structure","value":2,"doc":"a structure: a loop, a case structure, a sequence"},
-    {"name":"frame","value":3,"doc":"a frame of a structure, or the top frame of a diagram"},
+    {"name":"root","value":1,"doc":"The root element for the block diagram or front panel"},
+    {"name":"structure","value":2,"doc":"A structure. e.g. Loop, case structure, sequence"},
+    {"name":"frame","value":3,"doc":"Frame of a structure or the top frame of a diagram"},
     {"name":"node","value":4,"doc":""},
     {"name":"terminal","value":5,"doc":""},
     {"name":"terminal_cluster","value":6,"doc":""},
-    {"name":"wire","value":7,"doc":"a wire or a part of one"},
+    {"name":"wire","value":7,"doc":""},
     {"name":"decoration","value":8,"doc":""},
     {"name":"pane","value":9,"doc":""},
     {"name":"container","value":10,"doc":""},
-    {"name":"control","value":11,"doc":"a control or indicator"},
+    {"name":"control","value":11,"doc":""},
     {"name":"part","value":12,"doc":""}
    ]
   },

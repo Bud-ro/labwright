@@ -3,15 +3,18 @@
 
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
-const Table = lw.Table;
 
+// TODO: I thought this was a "reference" but it doesn't look pointer like at all.
+// Seems like it's an index into a particular table? But nothing is enforcing that
+// we u32 index into that particular table so I don't get it. Also `at` just takes in
+// rows. This seems really weird and not useful!
 /// DRAFT: A row of the table whose row struct is `R`, always present.
 pub fn Ref(R: type) type {
     return enum(u32) {
         _,
 
         const Self = @This();
-        pub const table: Table = R.meta.table;
+        pub const table: lw.Table = R.meta.table;
 
         pub fn of(i: usize) Self {
             return @fromBackingInt(@as(u32, @intCast(i)));
@@ -78,7 +81,7 @@ pub fn Run(R: type) type {
         count: u32,
 
         const Self = @This();
-        pub const table: Table = R.meta.table;
+        pub const table: lw.Table = R.meta.table;
         pub const empty: Self = .{ .first = @fromBackingInt(0), .count = 0 };
 
         /// DRAFT: The rows among all the rows of the table.
@@ -107,6 +110,8 @@ pub fn Run(R: type) type {
     };
 }
 
+// TODO: Using all 1's feels like garbage. Unless LabVIEW uses this representation internally for something,
+// I'd rather delete this and simply use flags/bitmaps/etc. so we can be less hacky.
 /// DRAFT: An unsigned integer of `T` or none: all ones. Zig gives `?T` no layout an `extern struct` can hold.
 pub fn Optional(T: type) type {
     if (@typeInfo(T).int.signedness != .unsigned) @compileError("Optional holds an unsigned integer, not " ++ @typeName(T));
@@ -211,6 +216,7 @@ pub const VersionWord = enum(u32) {
         _,
     };
 
+    // TODO: "Breaking" would be a better name for this potentially?
     /// DRAFT: The releases at which some part of the format changes, each as the version word of its first build.
     pub const Release = enum(u32) {
         v4_5 = 0x04500000,
@@ -233,21 +239,23 @@ pub const VersionWord = enum(u32) {
     };
 };
 
-/// DRAFT: What the bytes of a span are.
+// TODO: I don't see why this doesn't also have ints and such in it. Why do we have the double misdirection?
+// Why can't floats and ints have the same standing as text? Why is text treated specially?
+// Feels like we're mixing "type" and "decode status" concepts together. This sort of mixing means that
+// info isn't easily accessible at runtime and thus hex viewers and the like are degraded.
 pub const SpanKind = enum {
-    /// DRAFT: Text as the file holds it, in the code page the document's summary names.
+    /// KEEP: Text stored in the file encoded with the original code page (available in the summary).
+    /// TODO: LabVIEW 2026 got UTF-8 support so the distinction probably disappears.
     text,
-    /// DRAFT: Text in UTF-8.
     utf8,
-    /// DRAFT: Bytes whose meaning the field states.
     bytes,
-    /// DRAFT: Bytes the reader carries and writes back without decoding their structure.
     undecoded,
-    /// DRAFT: Bytes whose kind is known, such as machine code, a digest or pixels, which the reader does not
-    /// interpret.
+    /// KEEP: Bytes we know the kind of (machine code, pixels, a hash, etc.) but not their exact
+    /// meaning, purpose, or origin.
     classed,
 };
 
+// TODO: Does this actually benefit from being a generic when it could simply have `kind` be a normal field?
 /// DRAFT: `len` bytes from offset `at` of a document's pool, holding bytes of kind `span_kind`.
 pub fn Span(comptime span_kind: SpanKind) type {
     return extern struct {
@@ -264,7 +272,6 @@ pub fn Span(comptime span_kind: SpanKind) type {
     };
 }
 
-/// DRAFT: A boolean held in an unsigned integer of `T`: 0 for false, 1 for true.
 pub fn Bool(T: type) type {
     return packed struct(T) {
         set: bool,
@@ -274,6 +281,7 @@ pub fn Bool(T: type) type {
     };
 }
 
+// TODO: Why do we need this? Also Stored.zig has uses of this so clearly the file has some of this.
 /// DRAFT: Padding that the file does not hold, and is zero.
 pub fn Reserved(T: type) type {
     return enum(T) {

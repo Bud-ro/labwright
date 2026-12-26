@@ -4,6 +4,9 @@
 //! description writes a struct's, and "rows", one per line, each field by name: a text as a string, an
 //! enumeration's value or a table by its name, and a key, a fourcc or an integer as its integer.
 
+// TODO: Isn't static data like this expose-able from the C ABI? Why can't consumers just read
+// the catalog directly?? Then all we'd need to do is create equivalent C typedefs for them.
+
 const gen = @import("../gen_api.zig");
 const internal = @import("labwright_rsrc_internal");
 const json = @import("json.zig");
@@ -11,6 +14,7 @@ const std = @import("std");
 const lw = internal.lw;
 const Json = std.json.Stringify;
 
+// TODO: Open/close scopes so that `begin[X]` and `end[X]` can be visually matched up (unless they're 2 lines away in which case leave it)
 pub fn write(g: *gen.Gen) !void {
     var j: Json = .{ .writer = g.out, .options = .{ .whitespace = .indent_1 } };
     const c: json.Ctx = .{ .g = g, .j = &j };

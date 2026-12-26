@@ -22,8 +22,9 @@ pub const Doc = @import("Doc.zig");
 // Or maybe you call doc.writeable() *WriteableDoc which embeds a `Doc`
 // as a sort of mixin, and then you can have a clear separation of `Doc` from `Edit`.
 pub const Edit = @import("Edit.zig");
-pub const Stored = @import("Stored.zig");
+
 pub const Derived = @import("Derived.zig");
+pub const Stored = @import("Stored.zig");
 pub const Table = @import("tables.zig").Table;
 
 // Field types

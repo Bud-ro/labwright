@@ -4,21 +4,21 @@
    "c_name": "lw_standing",
    "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
-    {"name":"unnamed","value":0,"doc":"the reader gives no name"},
-    {"name":"shape_only","value":1,"doc":"the name says only what part the thing plays, with its code: \"Node (0x0189)\""},
-    {"name":"inferred","value":2,"doc":"the name is a reading that is not established"},
-    {"name":"confirmed","value":3,"doc":"the name is established"}
+    {"name":"unnamed","value":0,"doc":""},
+    {"name":"shape_only","value":1,"doc":""},
+    {"name":"inferred","value":2,"doc":""},
+    {"name":"confirmed","value":3,"doc":""}
    ]
   },
   {
    "c_name": "lw_attribute_id_space",
    "backing": {"kind":"int","bits":16,"signed":false},
    "values": [
-    {"name":"attribute","value":0,"doc":"LW_RECORD_SHAPE_NUMBER, and LW_RECORD_SHAPE_BYTES without LW_RECORD_FLAG_OPCODE"},
-    {"name":"opcode","value":1,"doc":"LW_RECORD_SHAPE_BYTES with LW_RECORD_FLAG_OPCODE"},
-    {"name":"reference","value":2,"doc":"LW_RECORD_SHAPE_REFERENCE"},
-    {"name":"list","value":3,"doc":"LW_RECORD_SHAPE_LIST"},
-    {"name":"token","value":4,"doc":"LW_RECORD_SHAPE_TOKEN"}
+    {"name":"attribute","value":0,"doc":""},
+    {"name":"opcode","value":1,"doc":""},
+    {"name":"reference","value":2,"doc":""},
+    {"name":"list","value":3,"doc":""},
+    {"name":"token","value":4,"doc":""}
    ]
   },
   {
@@ -42,7 +42,7 @@
     {"name":"string_table","value":14,"doc":""},
     {"name":"path","value":15,"doc":""},
     {"name":"flattened","value":16,"doc":""},
-    {"name":"wire_table","value":17,"doc":"a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads"}
+    {"name":"wire_table","value":17,"doc":""}
    ]
   },
   {

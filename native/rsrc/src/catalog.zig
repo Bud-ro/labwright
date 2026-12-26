@@ -10,6 +10,9 @@
 //! parsing tens of thousands of files, however even with such a breadth many features
 //! or types are missing.
 
+// TODO: Can we drop key_fields?? Seems like a codegen quirk. I'd prefer to move more things out of the code
+// and into mappings or special cases in the codegen stuff if it's just extraneous info.
+
 const lw = @import("labwright_rsrc.zig");
 const std = @import("std");
 
@@ -31,6 +34,7 @@ pub const primitives: []const Primitive = &primitive_file.primitives;
 /// KEEP: Connection points on the primitive
 pub const primitive_terminals: []const PrimitiveTerminal = &primitive_file.terminals;
 
+// TODO: What is the point of this? It relates to `Key` but that is also dubious.
 /// DRAFT: The lists of the catalog, each named as its slice is. The `key_fields` of a list's row struct are the
 /// fields that together name one of its rows, part 1 first; none where no key names a row.
 pub const List = enum {
@@ -55,77 +59,65 @@ comptime {
     if (slices != @typeInfo(List).@"enum".field_names.len) @compileError("a member of List names no list");
 }
 
-/// DRAFT: How sure the reader is of a name it gives.
+// TODO: The library's 1.0.0 release should delete this and all references to it.
+// We should be pretty sure of everything!
+/// KEEP: How certain the name of something is.
 pub const Standing = enum(u16) {
-    /// DRAFT: the reader gives no name
     unnamed,
-    /// DRAFT: the name says only what part the thing plays, with its code: "Node (0x0189)"
     shape_only,
-    /// DRAFT: the name is a reading that is not established
     inferred,
-    /// DRAFT: the name is established
     confirmed,
 };
 
-/// DRAFT: What the reader knows of one section tag.
 pub const Tag = struct {
-    /// DRAFT: the section tag; the key
     tag: lw.Fourcc,
-    /// DRAFT: the table that usually holds the head row of a section with this tag; `lw.Stored.Section.body_table`
-    /// says which table does
+    /// DRAFT: Table that (usually) corresponds to the tag, see `lw.Stored.Section.body_table`
     body_table: lw.Table,
     name: []const u8,
-    /// DRAFT: what its sections hold
     doc: []const u8,
 
     pub const key_fields: []const std.meta.FieldEnum(Tag) = &.{.tag};
 };
 
-/// DRAFT: What the reader knows of one object class of one heap.
 pub const Class = struct {
+    // TODO: The model of this is really weird, I don't get what `Key` is doing for us
     /// DRAFT: the class code; with `heap`, the key
     code: Code,
     heap: lw.Stored.Heap.Kind,
     /// DRAFT: the part its objects play in the tree
     role: Role,
     standing: Standing,
-    /// DRAFT: the name as a person reads it: "case structure"
     name: []const u8,
+    // TODO: Why do we need this? Isn't the numeric code sufficient?
     /// DRAFT: the name as a program uses it, lower case with underscores, unique within the heap and
     /// unchanged between versions of the reader: "case_structure"
     key: []const u8,
 
     pub const key_fields: []const std.meta.FieldEnum(Class) = &.{ .code, .heap };
 
-    /// DRAFT: What part an object class plays in the tree.
     pub const Role = enum(u8) {
         unknown,
-        /// DRAFT: the root of a diagram or panel
+        /// KEEP: The root element for the block diagram or front panel
         root,
-        /// DRAFT: a structure: a loop, a case structure, a sequence
+        /// KEEP: A structure. e.g. Loop, case structure, sequence
         structure,
-        /// DRAFT: a frame of a structure, or the top frame of a diagram
+        /// KEEP: Frame of a structure or the top frame of a diagram
         frame,
         node,
         terminal,
         terminal_cluster,
-        /// DRAFT: a wire or a part of one
         wire,
         decoration,
         pane,
         container,
-        /// DRAFT: a control or indicator
         control,
         part,
     };
 
-    /// DRAFT: A class code. With its heap, it is the key of a row of the catalog's classes.
     pub const Code = fields.Key(.classes, u16);
 };
 
-/// DRAFT: What the reader knows of one record id, in the id space of the record's shape and flags.
 pub const Attribute = struct {
-    /// DRAFT: the record id; with `id_space`, the key
     id: u16,
     id_space: IdSpace,
     value_kind: ValueKind,
@@ -136,20 +128,16 @@ pub const Attribute = struct {
 
     /// DRAFT: Which records share one space of ids: the space of a record's shape and flags.
     pub const IdSpace = enum(u16) {
-        /// DRAFT: `lw.Stored.Record.Shape.number`, and `lw.Stored.Record.Shape.bytes` without `lw.Stored.Record.Flags.opcode`
+        // TODO: It's weird that you can have an "attribute" Attribute.
+        // Feels like we need different naming or maybe separate enums. For
+        // consumers of the library it'd be totally fine to have another 4-5 arrays.
         attribute,
-        /// DRAFT: `lw.Stored.Record.Shape.bytes` with `lw.Stored.Record.Flags.opcode`
         opcode,
-        /// DRAFT: `lw.Stored.Record.Shape.reference`
         reference,
-        /// DRAFT: `lw.Stored.Record.Shape.list`
         list,
-        /// DRAFT: `lw.Stored.Record.Shape.token`
         token,
     };
 
-    /// DRAFT: How a record's value is read. The reader reads nothing of the bytes of an `lw.Stored.Record.Shape.bytes` record
-    /// whose attribute is of kind `ValueKind.unknown` or `ValueKind.number`.
     pub const ValueKind = enum(u16) {
         unknown,
         number,
@@ -160,6 +148,7 @@ pub const Attribute = struct {
         coordinate,
         size,
         point,
+        // TODO: Isn't our vocab for this just called "fourcc"?
         /// DRAFT: up to four characters packed in a number, the first in the highest byte
         packed_text,
         rect,
@@ -169,17 +158,13 @@ pub const Attribute = struct {
         string_table,
         path,
         flattened,
-        /// DRAFT: a number, or bytes: the compressed table of a wire's segments, which the wire derivation
-        /// reads
         wire_table,
     };
 };
 
-/// DRAFT: What the reader knows of one type code.
 pub const TypeCode = struct {
-    /// DRAFT: the type code; the key
     code: Key,
-    /// DRAFT: the bytes of one flattened value of the code, big-endian; 0 where the code fixes none
+    /// KEEP: Width. 0 when the length is not fixed.
     width: u8,
     numeric_kind: NumericKind,
     family: Family,
@@ -187,7 +172,6 @@ pub const TypeCode = struct {
 
     pub const key_fields: []const std.meta.FieldEnum(TypeCode) = &.{.code};
 
-    /// DRAFT: A type code: the key of a row of the catalog's type codes.
     pub const Key = fields.Key(.type_codes, u8);
 
     /// DRAFT: What kind of data a type code stands for, as a viewer or a code generator sorts types.
@@ -223,7 +207,6 @@ pub const TypeCode = struct {
         tag,
     };
 
-    /// DRAFT: What kind of number a type code's values are.
     pub const NumericKind = enum(u8) {
         /// DRAFT: not a number: a boolean, or a code whose values have no fixed width
         none,
@@ -238,34 +221,30 @@ pub const TypeCode = struct {
     };
 };
 
-/// DRAFT: What the reader knows of each kind of refnum type.
 pub const RefnumKind = struct {
-    /// DRAFT: the code; the key
     code: u32,
     name: []const u8,
 
     pub const key_fields: []const std.meta.FieldEnum(RefnumKind) = &.{.code};
 };
 
-/// DRAFT: What the reader knows of each flavor of measurement type.
 pub const MeasureFlavor = struct {
-    /// DRAFT: the code; the key
     code: u32,
     name: []const u8,
 
     pub const key_fields: []const std.meta.FieldEnum(MeasureFlavor) = &.{.code};
 };
 
-/// DRAFT: What the reader knows of one built-in function.
 pub const Primitive = struct {
-    /// DRAFT: the primResID attribute; the key
     id: u32,
     name: []const u8,
     name_basis: NameBasis,
 
     pub const key_fields: []const std.meta.FieldEnum(Primitive) = &.{.id};
 
-    /// DRAFT: How the name of a built-in function is known.
+    // TODO: There's probably an opportunity to just collapse all "certainty" into
+    // a single enum type rather than having bespoke little things like this.
+    // We should also consider totally dropping this stuff and simply having comments on our lists.
     pub const NameBasis = enum(u32) {
         /// DRAFT: the id has no name
         none,
@@ -281,27 +260,27 @@ pub const Primitive = struct {
     };
 };
 
+// TODO: I want to derive this stuff. It probably corresponds exactly to the normal terminals,
+// and it probably is derivable. There's like an entire thing in the manual about connector panes
+// which seems consistent with the wiki's 36 patterns: https://labviewwiki.org/wiki/Connector_pane
 /// DRAFT: Where a wire meets a terminal of a node drawn at one size. These rows are not read from any file:
 /// they are measurements the reader carries. The rows ascend by id, then by_class, terminal_index, width
 /// and height, so the rows of one id are found by bisection.
 pub const PrimitiveTerminal = struct {
-    /// DRAFT: a key of `primitives`; or, when by_class is true, the class code of a diagram node
     id: u32,
-    /// DRAFT: the `lw.Derived.Terminal.index` of the terminal, counted from 0
     terminal_index: u16,
     /// DRAFT: true when id is a class code
     by_class: bool,
-    /// DRAFT: of the icon
     width: i16,
-    /// DRAFT: of the icon
     height: i16,
-    /// DRAFT: from the icon's left; `not_measured` when it was not measured
+    /// DRAFT: Icon offset from the left
     offset_x: i16,
-    /// DRAFT: from the icon's top; `not_measured` when it was not measured
+    /// DRAFT: Icon offset from the top
     offset_y: i16,
 
     pub const key_fields: []const std.meta.FieldEnum(PrimitiveTerminal) = &.{};
 
-    /// DRAFT: An offset of a `PrimitiveTerminal` that was not measured.
+    // TODO: I _hate_ side channels like this. Maybe it's okay?
+    /// DRAFT: `offset_x` and `offset_y` special value
     pub const not_measured: i16 = std.math.minInt(i16);
 };

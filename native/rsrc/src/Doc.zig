@@ -1,25 +1,33 @@
-//! DRAFT: A parsed or edited file: the rows of its stored and derived tables, and the pool their spans
-//! point into. Its tables are all built before `parse`, `parsePng` or `Edit.commit` gives it, and it
-//! does not change after: any number of threads may read it at once. It belongs to whoever was given it,
-//! who frees it with `deinit` once nothing uses it. Every table, every slice that `rowBytes`, `pool`,
-//! `bytes` and `text` give, and every document `inner` gives, stays valid until then.
+//! KEEP: The primary document model type for RSRC files. Create one with `parse`, and use `deinit`
+//! when finished to get rid of it.
+//!
+//! The data of interest is parsed out into the `stored` and `derived` fields and can either be accessed
+//! directly, or via helper functions on the type. Additionally raw bytes can be viewed directly if desired.
+//! This comes with the benefit of being pre-sliced and tagged.
+//!
+//! TODO: Finalize the editing API and document it here.
+//!
+//! Rest is DRAFT: (none yet)
 
 const Doc = @This();
+
+const lw = @import("labwright_rsrc.zig");
+const std = @import("std");
 
 const build_order = @import("derive/build_order.zig");
 const container_emit = @import("container/emit.zig");
 const container_parse = @import("container/parse.zig");
 const declarations = @import("declarations.zig");
-const lw = @import("labwright_rsrc.zig");
-const std = @import("std");
-const Table = lw.Table;
 
-/// DRAFT: The allocator of everything the document holds.
+// TODO: Managed types usually have a cleaner API than unmanaged (AKA you always pass in the allocator
+// rather than storing it). Will need to research whether this is tenable on the C side. If we need to
+// provide a default C std.mem.Allocator then so be it. Then _technically_ any language could control the
+// allocation strategy in use.
 gpa: std.mem.Allocator,
-/// DRAFT: The stored tables.
 stored: lw.Stored = .{},
-/// DRAFT: The derived tables. While they are being built, a table not built yet is empty.
 derived: lw.Derived = .{},
+// TODO: This is interesting, there's really no rhyme or structure here.
+// Maybe it would help if we used an arena explicitly?
 /// DRAFT: The pool: the bytes of the stored rows' spans, as the parse or the edit filled it, then the texts
 /// that building the derived tables adds.
 pool_bytes: std.ArrayList(u8) = .empty,
@@ -30,28 +38,28 @@ inners: []*Doc = &.{},
 /// DRAFT: The stored length of each section's body, as the file gives it; empty for a document an edit made.
 stored_len: []const u32 = &.{},
 
-/// DRAFT: How `emit` writes compressed sections.
 pub const EmitForm = enum(i32) {
-    /// DRAFT: compressed sections are compressed again; the bytes may differ from those parsed
+    /// KEEP: Applicable sections are compressed (bytes likely won't match those of the original file)
     stored,
-    /// DRAFT: compressed sections, at every depth of nesting, are written inflated; the round trip and
-    /// `Table.extent` are stated in this form
+    /// KEEP: No compression is applied internally
     inflated,
-    _,
 };
 
-/// DRAFT: Why `parse` and `parsePng` fail.
+// TODO: Any of these in Zig stdlib? OOM seems like the only one. And honestly that's something the
+// std.mem.Allocator will "throw" so does it really need to be here? I guess it's only needed with
+// regards to error set <=> error codes for the ABI.
+pub const EmitError = error{ OutOfMemory, TooLarge, Damaged };
 pub const ParseError = error{ NotRsrc, Truncated, Damaged, TooLarge, OutOfMemory, NoFileInside };
 
-/// DRAFT: Why `emit` fails.
-pub const EmitError = error{ OutOfMemory, TooLarge, Damaged };
-
-/// DRAFT: Parses the bytes of an RSRC file into a new `Doc`, which keeps no reference to `file`, and builds
-/// every table of it and of its inner documents. Fails with `error.NotRsrc`, `error.Truncated` or
-/// `error.Damaged` for bytes that are not a whole RSRC file, and with `error.TooLarge` when a size the file
-/// gives passes what the library will allocate, or the file, a table or the pool 4 GiB. The document
-/// belongs to the caller, who frees it with `deinit`. It allocates with `gpa` only within this call
-/// and `deinit`.
+/// KEEP: Validates and parses RSRC bytes into a new `Doc`.
+///
+/// TODO:
+/// - Why does this return a *Doc instead of a Doc? Aren't we already a thin shim?
+/// - Why do the internals use something called "readImage"?
+/// - Why is it called `file` instead of `bytes`
+/// - The machinery underlying `built` looks INSANE. We need to clean that up. What the hell is `timed`??
+///   What the hell is a `watch`? There's just a ton of unnecessary (looking) complexity in here.
+/// - etc. There's a lot of complexity underlying this thing!
 pub fn parse(gpa: std.mem.Allocator, file: []const u8) ParseError!*Doc {
     return built(try container_parse.readImage(gpa, file, .none, 0));
 }
@@ -61,20 +69,26 @@ test parse {
     const file = @embedFile("minimal.syntheticvi");
     const doc = try parse(allocator, file);
     defer doc.deinit();
+
     const section_rows = doc.stored.sections;
+    // TODO: Are there multiple summaries? Not everything needs to be a freaking table!!!
     const summary = doc.derived.summary[0];
-    const name = doc.text(summary.name);
+    const name = doc.text(summary.name); // TODO: This is a frustrating way to access strings.
+
     const out = try doc.emit(allocator, .inflated);
     defer allocator.free(out);
+
     try std.testing.expectEqual(2, section_rows.len);
     try std.testing.expectEqualStrings("a name", name);
     try std.testing.expectEqualSlices(u8, file, out);
 }
 
-/// DRAFT: Parses the RSRC file that a PNG image carries in its niVI chunk, as `parse` parses one. Fails with
-/// `error.NotRsrc` for bytes that do not begin with the PNG signature, `error.NoFileInside` for a PNG image
-/// that has no niVI chunk, and `error.Truncated` or `error.Damaged` for a PNG image cut short or a chunk
-/// whose CRC does not match.
+/// KEEP: Attempts to find and parse an RSRC file embedded in a PNG.
+///
+/// The VI is embedded into a [chunk](https://en.wikipedia.org/wiki/PNG#%22Chunks%22_within_the_file)
+/// labeled as "niVI".
+///
+/// TODO: Same complaints as `parse` with regards to the insanity of the implementation.
 pub fn parsePng(gpa: std.mem.Allocator, file: []const u8) ParseError!*Doc {
     return built(try container_parse.readPng(gpa, file));
 }
@@ -85,8 +99,6 @@ fn built(doc: *Doc) ParseError!*Doc {
     return doc;
 }
 
-/// DRAFT: Frees the document and everything it holds, its inner documents included. Nothing may use the
-/// document, or anything read from it, during or after the call.
 pub fn deinit(doc: *Doc) void {
     const gpa = doc.gpa;
     inline for (@typeInfo(lw.Stored).@"struct".field_names) |name| gpa.free(@field(doc.stored, name));
@@ -107,13 +119,13 @@ pub fn inner(doc: *const Doc, section: lw.Ref(lw.Stored.Section)) ?*Doc {
 }
 
 /// DRAFT: The rows of table `t`, stored or derived.
-pub fn rows(doc: *const Doc, comptime t: Table) []const declarations.of(t).row {
+pub fn rows(doc: *const Doc, comptime t: lw.Table) []const declarations.of(t).row {
     const e = comptime declarations.of(t);
     return if (e.stored) @field(doc.stored, e.field) else @field(doc.derived, e.field);
 }
 
 /// DRAFT: The rows of table `t`, stored or derived, as bytes.
-pub fn rowBytes(doc: *const Doc, t: Table) []const u8 {
+pub fn rowBytes(doc: *const Doc, t: lw.Table) []const u8 {
     return switch (t) {
         inline else => |known| std.mem.sliceAsBytes(doc.rows(known)),
     };
@@ -166,7 +178,9 @@ test emit {
     const file = @embedFile("minimal.syntheticvi");
     const doc = try parse(std.testing.allocator, file);
     defer doc.deinit();
+
     const out = try doc.emit(std.testing.allocator, .inflated);
     defer std.testing.allocator.free(out);
+
     try std.testing.expectEqualSlices(u8, file, out);
 }
