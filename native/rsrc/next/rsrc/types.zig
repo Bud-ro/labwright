@@ -20,8 +20,6 @@ const head_len = 4;
 const labeled_bit = 0x40;
 const root_class = "LabVIEW Object";
 const max_depth = 64;
-/// DRAFT: How many bytes more than it holds the length of a typedef's base counts.
-const base_excess = 4;
 
 /// DRAFT: Whether the bytes of a type of `shape` end where what the shape holds ends, but for the label.
 fn whole(s: catalog.Shape) bool {
@@ -48,6 +46,7 @@ pub const Reader = struct {
     end: usize,
     pool: []Type = &.{},
     wide: bool,
+    own: bool = false,
     depth: u32 = 0,
     /// DRAFT: where the type being read starts
     start: usize = 0,
@@ -108,11 +107,16 @@ pub const Reader = struct {
         return @constCast(v.items());
     }
 
-    fn base(r: *Reader, v: **const Type) Undecodable!void {
+    fn base(r: *Reader, v: *model.Typedef) Undecodable!void {
         const t = try r.arena.create(Type);
-        try descriptor(r, t, base_excess);
+        var stored: u16 = undefined;
+        if (r.end - r.at < 2) return error.Undecodable;
+        stored = fixed.get(u16, r.body[r.at..][0..2]);
+        if (stored < r.end - r.at) return error.Undecodable;
+        v.base_length_excess = @intCast(stored - (r.end - r.at));
+        try descriptor(r, t, v.base_length_excess);
         if (r.at != r.end) return error.Undecodable;
-        v.* = t;
+        v.base = t;
     }
 };
 
@@ -122,6 +126,7 @@ pub const Writer = struct {
     page: encoding.CodePage,
     pool: []const Type,
     wide: bool,
+    own: bool = false,
     /// DRAFT: where the type being written starts
     start: usize = 0,
 
@@ -174,8 +179,8 @@ pub const Writer = struct {
         return v.items();
     }
 
-    fn base(w: *Writer, v: *const *const Type) Error!void {
-        try writeDescriptor(w, v.*, base_excess);
+    fn base(w: *Writer, v: *const model.Typedef) Error!void {
+        try writeDescriptor(w, v.base, v.base_length_excess);
     }
 };
 
@@ -328,19 +333,26 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
     }
 }
 
+/// DRAFT: The property byte of a number, a unit or an enumeration, which the own types of a resource of a file
+/// before LabVIEW 8.6 do not hold.
+fn property(c: anytype, v: *u8) @TypeOf(c.*).Error!void {
+    if (!c.own) return c.int(u8, v);
+    if (@TypeOf(c) == *Reader) v.* = 0 else if (v.* != 0) return error.TooLarge;
+}
+
 fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
     switch (t.code.shape()) {
         .none, .unknown => {},
-        .numeric => try c.int(u8, &t.as.numeric.property),
+        .numeric => try property(c, &t.as.numeric.property),
         .unit => {
             try c.list(u16, model.UnitTerm, &t.as.unit.units, unitTerm);
-            try c.int(u8, &t.as.unit.property);
+            try property(c, &t.as.unit.property);
         },
         .enumeration => {
             const start = at(c);
             try c.list(u16, Slice(u8), &t.as.enumeration.items, label);
             try c.pad(start);
-            try c.int(u8, &t.as.enumeration.property);
+            try property(c, &t.as.enumeration.property);
         },
         .string => try c.int(i32, &t.as.string.size),
         .poly => try c.int(u32, &t.as.poly.id),
@@ -381,7 +393,7 @@ fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
         .typedef => {
             try c.int(u32, &t.as.typedef.flags);
             try c.list(u32, Slice(u8), &t.as.typedef.name, label);
-            try c.base(&t.as.typedef.base);
+            try c.base(&t.as.typedef);
         },
         .fixed_point => {
             const x = &t.as.fixed_point;
@@ -461,11 +473,16 @@ fn writeDescriptor(w: *Writer, t: *const Type, excess: u16) Writer.Error!void {
     std.mem.writeInt(u16, w.out.items[start..][0..2], len, .big);
 }
 
-/// DRAFT: The types and top types of a VCTP body, allocated with `arena`, their texts still in the
-/// document's code page; each text's place is appended to `texts`. Null when the body does not read.
-pub fn decode(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?Read {
+/// DRAFT: Where a list of types lies: in the type list resource of the document, or, in a file before LabVIEW 8.6,
+/// in a resource that holds its own, whose numbers, units and enumerations hold no property byte.
+pub const Form = enum { list, own };
+
+/// DRAFT: The types and top types of a VCTP body, or of the own types a DTHP body of `form` own holds, allocated
+/// with `arena`, their texts still in the document's code page; each text's place is appended to `texts`. Null
+/// when the body does not read.
+pub fn decode(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?Read {
     const mark = texts.items.len;
-    return decodeAll(arena, body, version, texts) catch |e| switch (e) {
+    return decodeAll(arena, body, version, texts, form) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Undecodable => {
             texts.shrinkRetainingCapacity(mark);
@@ -474,24 +491,50 @@ pub fn decode(arena: std.mem.Allocator, body: []const u8, version: ?Version, tex
     };
 }
 
-fn decodeAll(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) Undecodable!Read {
-    var r: Reader = .{ .arena = arena, .body = body, .end = body.len, .wide = wideFlags(version), .texts = texts };
+fn decodeAll(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) Undecodable!Read {
+    var r: Reader = .{ .arena = arena, .body = body, .end = body.len, .wide = wideFlags(version), .own = form == .own, .texts = texts };
     var n: u32 = undefined;
     try r.int(u32, &n);
-    if (n > body.len / head_len) return error.Undecodable;
-    r.pool = try arena.alloc(Type, n);
-    for (r.pool) |*t| try descriptor(&r, t, 0);
+    try pool(&r, n);
     var top: Slice(*const Type) = undefined;
     try r.list(u16, *const Type, &top, ref);
     if (r.at != body.len) return error.Undecodable;
     return .{ .types = r.pool, .top = @constCast(top.items()) };
 }
 
-/// DRAFT: The VCTP body of `types` and `top`, its texts in `page`, allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: encoding.CodePage, version: ?Version, types: []const Type, top: []const *const Type) Writer.Error![]u8 {
+fn pool(r: *Reader, n: usize) Undecodable!void {
+    if (n > (r.body.len - r.at) / head_len) return error.Undecodable;
+    r.pool = try r.arena.alloc(Type, n);
+    for (r.pool) |*t| try descriptor(r, t, 0);
+}
+
+/// DRAFT: The `n` own types that `body` holds from `start`, of a resource of a file before LabVIEW 8.6, and where
+/// they end; null when they do not read.
+pub fn decodeOwn(arena: std.mem.Allocator, body: []const u8, start: usize, n: usize, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?struct { []Type, usize } {
+    const mark = texts.items.len;
+    var r: Reader = .{ .arena = arena, .body = body, .at = start, .end = body.len, .wide = wideFlags(version), .own = true, .texts = texts };
+    pool(&r, n) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Undecodable => {
+            texts.shrinkRetainingCapacity(mark);
+            return null;
+        },
+    };
+    return .{ r.pool, r.at };
+}
+
+/// DRAFT: Appends to `out` the own types `types` of a resource of a file before LabVIEW 8.6, their texts in `page`.
+pub fn encodeOwn(gpa: std.mem.Allocator, out: *std.ArrayList(u8), page: encoding.CodePage, version: ?Version, types: []const Type) Writer.Error!void {
+    var w: Writer = .{ .gpa = gpa, .out = out, .page = page, .pool = types, .wide = wideFlags(version), .own = true };
+    for (types) |*t| try writeDescriptor(&w, t, 0);
+}
+
+/// DRAFT: The VCTP body of `types` and `top`, or the DTHP body that holds them as its own when `form` is own, its
+/// texts in `page`, allocated with `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: encoding.CodePage, version: ?Version, types: []const Type, top: []const *const Type, form: Form) Writer.Error![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
-    var w: Writer = .{ .gpa = gpa, .out = &out, .page = page, .pool = types, .wide = wideFlags(version) };
+    var w: Writer = .{ .gpa = gpa, .out = &out, .page = page, .pool = types, .wide = wideFlags(version), .own = form == .own };
     try w.count(u32, types.len);
     for (types) |*t| try writeDescriptor(&w, t, 0);
     const list: Slice(*const Type) = .of(top);
@@ -510,12 +553,12 @@ test decode {
         "\x00\x0a\x00\x50\x00\x02\x00\x00\x00\x01" ++
         "\x00\x02\x00\x02\x00\x01";
 
-    const read = (try decode(a, body, null, &texts)).?;
+    const read = (try decode(a, body, null, &texts, .list)).?;
 
     try std.testing.expectEqual(catalog.TypeCode.cluster, read.types[2].code);
     try std.testing.expectEqualStrings("s", read.types[1].label.items());
     try std.testing.expectEqual(-1, read.types[1].as.string.size);
     try std.testing.expectEqual(&read.types[1], read.types[2].as.cluster.members.items()[1]);
     try std.testing.expectEqual(&read.types[2], read.top[0]);
-    try std.testing.expectEqualSlices(u8, body, try encode(a, .windows_1252, null, read.types, read.top));
+    try std.testing.expectEqualSlices(u8, body, try encode(a, .windows_1252, null, read.types, read.top, .list));
 }

@@ -2203,11 +2203,12 @@ extension type const LwDoc._(int address) {
   /// null in an LLB or a menu
   LwSettings? get settings => _maybe(_ptr(address + 48), LwSettings._);
 
-  /// the types of the document, in the order of its type list resource
+  /// the types of the document, in the order of its type list resource; in a file before LabVIEW 8.6, which
+  /// holds none, those its heap type resource (DTHP) holds of its own
   List<LwType> get types => LwSlice<LwType>._(address + 56, 120, LwType._);
 
   /// the types the document names by place: its data space, its heaps and its connector pane name entries of
-  /// this list; two entries may name one type
+  /// this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
   List<LwType> get topTypes => LwSlice<LwType>._(address + 72, 8, (int e) => LwType._(_ptr(e)));
 
   /// the run of `top_types` that the heaps name types from
@@ -2222,7 +2223,7 @@ extension type const LwDoc._(int address) {
   LwType? get datalogType => _maybe(_ptr(address + 128), (int p) => LwType._(_ptr(p)));
 
   /// ascending by id
-  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 136, 56, LwDataSpace._);
+  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 136, 72, LwDataSpace._);
   LwHeap? get frontPanel => _maybe(_ptr(address + 152), LwHeap._);
   LwHeap? get blockDiagram => _maybe(_ptr(address + 160), LwHeap._);
 
@@ -3036,6 +3037,8 @@ final class LwTypedefStruct extends Struct {
   external int flags;
   external LwSliceStruct name;
   external Pointer<LwTypeStruct> base;
+  @Uint16()
+  external int baseLengthExcess;
 }
 
 /// A type definition: the name of the control it comes from and the type it defines.
@@ -3046,9 +3049,15 @@ extension type const LwTypedef._(int address) {
   int get flags => _u32(address);
   List<String> get name => LwSlice<String>._(address + 8, 16, _text);
   LwType get base => LwType._(_ptr(address + 24));
+  int get baseLengthExcess => _u16(address + 32);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('flags', flags), ('name', name), ('base', _ref('Type', base.address))];
+  List<(String, Object?)> get memberValues => [
+    ('flags', flags),
+    ('name', name),
+    ('base', _ref('Type', base.address)),
+    ('base_length_excess', baseLengthExcess),
+  ];
 }
 
 final class LwFixedPointValueStruct extends Struct {
@@ -3266,6 +3275,7 @@ final class LwDataSpaceStruct extends Struct {
   external LwSliceStruct types;
   external LwSliceStruct flags;
   external LwSliceStruct values;
+  external LwSliceStruct ownTypes;
 }
 
 /// A data space: the run of the top types it holds values of, and how it holds each.
@@ -3276,7 +3286,7 @@ extension type const LwDataSpace._(int address) {
   /// the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of id 0
   int get id => _i32(address);
 
-  /// a run of the document's top types
+  /// a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
   List<LwType> get types => LwSlice<LwType>._(address + 8, 8, (int e) => LwType._(_ptr(e)));
 
   /// one for each of `types`
@@ -3288,12 +3298,16 @@ extension type const LwDataSpace._(int address) {
   /// members hold no bytes; else a value of no bytes. Empty where that resource is not decoded.
   List<LwValue> get values => LwSlice<LwValue>._(address + 40, 24, LwValue._);
 
+  /// of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
+  List<LwType> get ownTypes => LwSlice<LwType>._(address + 56, 120, LwType._);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('id', id),
     ('types', _refs('Type', types)),
     ('flags', flags),
     ('values', _refs('Value', values)),
+    ('own_types', _refs('Type', ownTypes)),
   ];
 }
 

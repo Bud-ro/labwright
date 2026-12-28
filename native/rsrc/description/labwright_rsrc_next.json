@@ -1040,8 +1040,8 @@
    {"name":"code_page","type":{"ref":"CodePage"},"offset":28,"doc":"the code page of the file's texts"},
    {"name":"versions","type":{"slice":{"ref":"Stamp"}},"offset":32,"doc":"the versions the file records, ascending by id; that of id 4 saved the file"},
    {"name":"settings","type":{"pointer":{"ref":"Settings"},"nullable":true},"offset":48,"doc":"null in an LLB or a menu"},
-   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":56,"doc":"the types of the document, in the order of its type list resource"},
-   {"name":"top_types","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":72,"doc":"the types the document names by place: its data space, its heaps and its connector pane name entries of this list; two entries may name one type"},
+   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":56,"doc":"the types of the document, in the order of its type list resource; in a file before LabVIEW 8.6, which holds none, those its heap type resource (DTHP) holds of its own"},
+   {"name":"top_types","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":72,"doc":"the types the document names by place: its data space, its heaps and its connector pane name entries of this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name."},
    {"name":"heap_types","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":88,"doc":"the run of `top_types` that the heaps name types from"},
    {"name":"connector_pane","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":104,"doc":"the entry of `top_types` that is the type of the connector pane"},
    {"name":"unknown_cpc2","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":112},
@@ -1201,10 +1201,11 @@
   {"kind":"struct","name":"BlockOf","c_name":"lwn_block_of","size":16,"align":8,"members":[
    {"name":"count","type":"u32","offset":0,"doc":"the size in bytes of an aligned block's value, the number of elements of a repeated block"},
    {"name":"of","type":{"pointer":{"ref":"Type"}},"offset":8}]},
-  {"kind":"struct","name":"Typedef","c_name":"lwn_typedef","size":32,"align":8,"doc":"A type definition: the name of the control it comes from and the type it defines.","members":[
+  {"kind":"struct","name":"Typedef","c_name":"lwn_typedef","size":40,"align":8,"doc":"A type definition: the name of the control it comes from and the type it defines.","members":[
    {"name":"flags","type":"u32","offset":0},
    {"name":"name","type":{"slice":"text"},"offset":8},
-   {"name":"base","type":{"pointer":{"ref":"Type"}},"offset":24}]},
+   {"name":"base","type":{"pointer":{"ref":"Type"}},"offset":24},
+   {"name":"base_length_excess","type":"u16","offset":32}]},
   {"kind":"struct","name":"FixedPointValue","c_name":"lwn_fixed_point_value","size":16,"align":8,"doc":"The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.","members":[
    {"name":"lead","type":"u16","offset":0},
    {"name":"word_length","type":"u16","offset":2},
@@ -1241,11 +1242,12 @@
    {"name":"label","type":"text","offset":8,"doc":"empty when the type has none"},
    {"name":"as","type":{"ref":"TypeAs"},"offset":24,"tag":"code"},
    {"name":"unknown","type":{"slice":"u8"},"offset":104}]},
-  {"kind":"struct","name":"DataSpace","c_name":"lwn_data_space","size":56,"align":8,"doc":"A data space: the run of the top types it holds values of, and how it holds each.","members":[
+  {"kind":"struct","name":"DataSpace","c_name":"lwn_data_space","size":72,"align":8,"doc":"A data space: the run of the top types it holds values of, and how it holds each.","members":[
    {"name":"id","type":"i32","offset":0,"doc":"the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of id 0"},
-   {"name":"types","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":8,"doc":"a run of the document's top types"},
+   {"name":"types","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":8,"doc":"a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`"},
    {"name":"flags","type":{"slice":{"ref":"DataSpaceFlags"}},"offset":24,"doc":"one for each of `types`"},
-   {"name":"values","type":{"slice":{"ref":"Value"}},"offset":40,"doc":"the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded."}]},
+   {"name":"values","type":{"slice":{"ref":"Value"}},"offset":40,"doc":"the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded."},
+   {"name":"own_types","type":{"slice":{"ref":"Type"}},"offset":56,"doc":"of a file before LabVIEW 8.6, the types its type map holds of its own; else empty"}]},
   {"kind":"struct","name":"Heap","c_name":"lwn_heap","size":24,"align":8,"doc":"A front panel or a block diagram: a tree of objects under one root.","members":[
    {"name":"root","type":{"pointer":{"ref":"Object"}},"offset":0},
    {"name":"paint","type":{"slice":{"ref":"Paint"}},"offset":8,"computed":true,"doc":"what a viewer paints of the heap, in the order to paint it"}]},

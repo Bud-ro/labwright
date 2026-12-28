@@ -1477,7 +1477,8 @@ pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, spa
         if (k < 0 or k >= space.values.len) continue;
         const at: usize = @intCast(k);
         const t = e.object.typeDescIndex orelse continue;
-        if (space.types.items()[at] != t.*) continue;
+        const entry = space.types.items()[at];
+        if (entry != t.* and !eql(entry.*, t.*.*)) continue;
         const v = space.values.items()[at];
         // TODO: an entry of bit_11, which holds no value, read as giving the constant the default value of its
         // type, as the old reader read it; not established.

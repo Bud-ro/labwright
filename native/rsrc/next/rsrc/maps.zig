@@ -7,15 +7,19 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const codec = @import("codec.zig");
+const CodePage = @import("text.zig").CodePage;
 const flat = @import("flat.zig");
 const model = @import("../model/types.zig");
-const Type = model.Type;
-const DataSpace = model.DataSpace;
 const Slice = @import("../model/slice.zig").Slice;
+const types = @import("types.zig");
 const Value = @import("../model/tree.zig").Value;
+const Version = @import("../model/versions.zig").Version;
+const DataSpace = model.DataSpace;
+const Type = model.Type;
 
 const long_bit = 0x8000;
 const long_word_bit = 0x80000000;
+const own_head_len = 4;
 
 fn take(b: []const u8, at: *usize) ?u32 {
     if (b.len - at.* < 2) return null;
@@ -53,11 +57,46 @@ pub fn decode(arena: std.mem.Allocator, id: i32, top: []const *const Type, body:
     return .{ .id = id, .types = .of(top[first - 1 ..][0..n]), .flags = .of(flags) };
 }
 
-/// DRAFT: The TM80 body of `map`, whose types are a run of `top`, allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, top: []const *const Type, map: *const DataSpace) error{OutOfMemory}![]u8 {
+/// DRAFT: The type map of `id` a TM80 body of a file before LabVIEW 8.6 holds with types of its own: a half-word
+/// 0, a half-word count of the types, the types, then the count of entries and, for each, the place of its type
+/// among them, counted from 0, and its flags, in packed words. Allocated with `arena`, its texts still in the
+/// document's code page, their places appended to `texts`; null when the body does not take the form.
+pub fn decodeOwn(arena: std.mem.Allocator, id: i32, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?DataSpace {
+    if (body.len < own_head_len or std.mem.readInt(u16, body[0..2], .big) != 0) return null;
+    const own, var at = try types.decodeOwn(arena, body, own_head_len, std.mem.readInt(u16, body[2..4], .big), version, texts) orelse return null;
+    const n = take(body, &at) orelse return null;
+    if (n > body.len) return null;
+    const entries = try arena.alloc(*const Type, n);
+    const flags = try arena.alloc(DataSpace.Flags, n);
+    for (entries, flags) |*e, *f| {
+        const index = take(body, &at) orelse return null;
+        if (index >= own.len) return null;
+        e.* = &own[index];
+        f.* = @bitCast(take(body, &at) orelse return null);
+    }
+    if (at != body.len) return null;
+    return .{ .id = id, .types = .of(entries), .flags = .of(flags), .own_types = .of(own) };
+}
+
+/// DRAFT: The TM80 body of `map`, whose types are a run of `top` or its own, its texts in `page`, allocated with
+/// `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const Type, map: *const DataSpace) types.Writer.Error![]u8 {
     assert(map.types.len == map.flags.len);
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
+    if (map.own_types.len != 0) {
+        const own = map.own_types.items();
+        var head: [own_head_len]u8 = @splat(0);
+        std.mem.writeInt(u16, head[2..4], std.math.cast(u16, own.len) orelse return error.TooLarge, .big);
+        try out.appendSlice(gpa, &head);
+        try types.encodeOwn(gpa, &out, page, version, own);
+        try put(&out, gpa, @intCast(map.types.len));
+        for (map.types.items(), map.flags.items()) |t, f| {
+            try put(&out, gpa, @intCast((@intFromPtr(t) - @intFromPtr(own.ptr)) / @sizeOf(Type)));
+            try put(&out, gpa, @bitCast(f));
+        }
+        return out.toOwnedSlice(gpa);
+    }
     const first = (@intFromPtr(map.types.ptr) - @intFromPtr(top.ptr)) / @sizeOf(*const Type);
     assert(first + map.types.len <= top.len);
     try put(&out, gpa, @intCast(map.types.len));
@@ -128,7 +167,22 @@ test decode {
 
     try std.testing.expect(map.flags.items()[0].whole_value);
     try std.testing.expect(map.flags.items()[1].has_save_data);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), &top, &map));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, null, &top, &map));
+}
+
+test decodeOwn {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    const body = "\x00\x00\x00\x02" ++ "\x00\x04\x00\x03" ++ "\x00\x04\x00\x21" ++ "\x00\x02\x00\x01\x20\x00\x00\x00\x00\x01";
+
+    const map = (try decodeOwn(a, 0, body, null, &texts)).?;
+
+    try std.testing.expectEqual(.boolean, map.types.items()[0].code);
+    try std.testing.expectEqual(&map.own_types.items()[0], map.types.items()[1]);
+    try std.testing.expect(map.flags.items()[1].whole_value);
+    try std.testing.expectEqualSlices(u8, body, try encode(a, .windows_1252, null, &.{}, &map));
 }
 
 test values {

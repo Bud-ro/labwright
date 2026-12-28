@@ -1525,10 +1525,11 @@ struct lwn_doc {
   lwn_slice_stamp versions;
   // null in an LLB or a menu
   const lwn_settings *settings;
-  // the types of the document, in the order of its type list resource
+  // the types of the document, in the order of its type list resource; in a file before LabVIEW 8.6, which
+  // holds none, those its heap type resource (DTHP) holds of its own
   lwn_slice_type types;
   // the types the document names by place: its data space, its heaps and its connector pane name entries of
-  // this list; two entries may name one type
+  // this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
   lwn_slice_type_ptr top_types;
   // the run of `top_types` that the heaps name types from
   lwn_slice_type_ptr heap_types;
@@ -1898,6 +1899,7 @@ struct lwn_typedef {
   uint32_t flags;
   lwn_slice_slice_u8 name;
   const lwn_type *base;
+  uint16_t base_length_excess;
 };
 
 // The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.
@@ -1963,7 +1965,7 @@ struct lwn_slice_value {
 struct lwn_data_space {
   // the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of id 0
   int32_t id;
-  // a run of the document's top types
+  // a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
   lwn_slice_type_ptr types;
   // one for each of `types`
   lwn_slice_data_space_flags flags;
@@ -1971,6 +1973,8 @@ struct lwn_data_space {
   // whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
   // other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded.
   lwn_slice_value values;
+  // of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
+  lwn_slice_type own_types;
 };
 
 struct lwn_slice_paint {
@@ -3321,11 +3325,12 @@ static_assert(sizeof(lwn_block_of) == 16, "lwn_block_of");
 static_assert(alignof(lwn_block_of) == 8, "lwn_block_of");
 static_assert(offsetof(lwn_block_of, count) == 0, "lwn_block_of.count");
 static_assert(offsetof(lwn_block_of, of) == 8, "lwn_block_of.of");
-static_assert(sizeof(lwn_typedef) == 32, "lwn_typedef");
+static_assert(sizeof(lwn_typedef) == 40, "lwn_typedef");
 static_assert(alignof(lwn_typedef) == 8, "lwn_typedef");
 static_assert(offsetof(lwn_typedef, flags) == 0, "lwn_typedef.flags");
 static_assert(offsetof(lwn_typedef, name) == 8, "lwn_typedef.name");
 static_assert(offsetof(lwn_typedef, base) == 24, "lwn_typedef.base");
+static_assert(offsetof(lwn_typedef, base_length_excess) == 32, "lwn_typedef.base_length_excess");
 static_assert(sizeof(lwn_fixed_point_value) == 16, "lwn_fixed_point_value");
 static_assert(alignof(lwn_fixed_point_value) == 8, "lwn_fixed_point_value");
 static_assert(offsetof(lwn_fixed_point_value, lead) == 0, "lwn_fixed_point_value.lead");
@@ -3358,12 +3363,13 @@ static_assert(sizeof(lwn_slice_value) == 16, "lwn_slice_value");
 static_assert(alignof(lwn_slice_value) == 8, "lwn_slice_value");
 static_assert(offsetof(lwn_slice_value, ptr) == 0, "lwn_slice_value.ptr");
 static_assert(offsetof(lwn_slice_value, len) == 8, "lwn_slice_value.len");
-static_assert(sizeof(lwn_data_space) == 56, "lwn_data_space");
+static_assert(sizeof(lwn_data_space) == 72, "lwn_data_space");
 static_assert(alignof(lwn_data_space) == 8, "lwn_data_space");
 static_assert(offsetof(lwn_data_space, id) == 0, "lwn_data_space.id");
 static_assert(offsetof(lwn_data_space, types) == 8, "lwn_data_space.types");
 static_assert(offsetof(lwn_data_space, flags) == 24, "lwn_data_space.flags");
 static_assert(offsetof(lwn_data_space, values) == 40, "lwn_data_space.values");
+static_assert(offsetof(lwn_data_space, own_types) == 56, "lwn_data_space.own_types");
 static_assert(sizeof(lwn_slice_paint) == 16, "lwn_slice_paint");
 static_assert(alignof(lwn_slice_paint) == 8, "lwn_slice_paint");
 static_assert(offsetof(lwn_slice_paint, ptr) == 0, "lwn_slice_paint.ptr");

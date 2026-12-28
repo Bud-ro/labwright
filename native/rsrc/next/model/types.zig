@@ -215,6 +215,9 @@ pub const Typedef = extern struct {
     flags: u32,
     name: Slice(Slice(u8)),
     base: *const Type,
+    // TODO: how many bytes more than it holds the length of the base counts: 4 in most typedefs; what the other
+    // values some files of LabVIEW 8.6 to 2011 hold mean is not known.
+    base_length_excess: u16,
 };
 
 /// DRAFT: A fixed-point type: its word length and integer word length, its sign, and its range and step.
@@ -244,7 +247,7 @@ pub const DataSpace = extern struct {
     /// DRAFT: the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of
     /// id 0
     id: i32,
-    /// DRAFT: a run of the document's top types
+    /// DRAFT: a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
     types: Slice(*const Type),
     /// DRAFT: one for each of `types`
     flags: Slice(Flags),
@@ -252,6 +255,8 @@ pub const DataSpace = extern struct {
     /// hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
     /// other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded.
     values: Slice(Value) = .empty,
+    /// DRAFT: of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
+    own_types: Slice(Type) = .empty,
 
     // TODO: what the bits named bit_N mean is not known; an entry of bit_3, bit_10 or bit_11 holds no value, and
     // bit_5, bit_6 and bit_9 are read as the old reader read them, which is not established.
@@ -304,7 +309,7 @@ test isErrorCluster {
     const source: Type = .{ .code = .string, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .string = .{ .size = -1 } } };
     const members = [_]*const Type{ &status, &code, &source };
     const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
-    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster } } };
+    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster, .base_length_excess = 4 } } };
 
     try std.testing.expect(isErrorCluster(&named));
     try std.testing.expect(!isErrorCluster(&code));

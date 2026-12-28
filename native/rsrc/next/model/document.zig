@@ -33,10 +33,11 @@ pub const Doc = extern struct {
     versions: Slice(versions.Stamp),
     /// DRAFT: null in an LLB or a menu
     settings: ?*const versions.Settings,
-    /// DRAFT: the types of the document, in the order of its type list resource
+    /// DRAFT: the types of the document, in the order of its type list resource; in a file before LabVIEW 8.6,
+    /// which holds none, those its heap type resource (DTHP) holds of its own
     types: Slice(Type),
     /// DRAFT: the types the document names by place: its data space, its heaps and its connector pane name
-    /// entries of this list; two entries may name one type
+    /// entries of this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
     top_types: Slice(*const Type),
     /// DRAFT: the run of `top_types` that the heaps name types from
     heap_types: Slice(*const Type),

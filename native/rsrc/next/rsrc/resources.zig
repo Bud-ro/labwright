@@ -271,8 +271,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     for (stamps.items) |s| {
         if (s.read.stamp.id == Doc.saved_by) saved_by = s.read.stamp.version;
     }
-    const read_types = if (types_body) |b| try types.decode(arena, b, saved_by, &texts) else null;
-    var read_heaps = try heap.decode(heaps.len, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body));
+    const types_form: types.Form = if (ownTypes(saved_by)) .own else .list;
+    const types_from = if (types_form == .own) heap_types_body else types_body;
+    const read_types = if (types_from) |b| try types.decode(arena, b, saved_by, &texts, types_form) else null;
+    var read_heaps = try heap.decode(heaps.len, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body, types_form));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
     var single_reads: [singles.len]?*anyopaque = @splat(null);
@@ -323,8 +325,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         const types_version = for (kept_stamps.items) |s| {
             if (s.id == Doc.saved_by) break s.version;
         } else null;
-        if (t.types.len != 0 and heap_types_body != null and try reverses(arena, types.encode(arena, page, types_version, t.types, t.top), types_body.?)) {
-            if (heapTypes(t.top, heap_types_body.?)) |run| {
+        if (t.types.len != 0 and heap_types_body != null and ownTypes(types_version) == (types_form == .own) and try reverses(arena, types.encode(arena, page, types_version, t.types, t.top, types_form), types_from.?)) {
+            if (if (types_form == .own) Slice(*const types.Type).of(t.top) else heapTypes(t.top, heap_types_body.?)) |run| {
                 kept_types = t;
                 heap_types = run;
             }
@@ -398,7 +400,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     if (kept_types.types.len != 0) {
         var spaces: std.ArrayList(DataSpace) = try .initCapacity(arena, map_bodies.items.len);
         for (map_bodies.items) |m| {
-            var space = try maps.decode(arena, m[0], kept_types.top, m[1]) orelse continue;
+            var space = (if (types_form == .own) try ownDataSpace(arena, page, version, m[0], m[1]) else try maps.decode(arena, m[0], kept_types.top, m[1])) orelse continue;
             for (value_bodies.items) |b| {
                 if (b[0] == space.id) space.values = try dataSpaceValues(arena, page, version, space, b[1]);
             }
@@ -548,6 +550,15 @@ fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, 
     return own.values;
 }
 
+/// DRAFT: The type map of `id` that `body` holds with types of its own, its texts in `page`; null where it does not
+/// encode back to `body`.
+fn ownDataSpace(arena: std.mem.Allocator, page: CodePage, version: ?Version, id: i32, body: []const u8) error{OutOfMemory}!?DataSpace {
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    const space = try maps.decodeOwn(arena, id, body, version, &texts) orelse return null;
+    for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
+    return if (try reverses(arena, maps.encode(arena, page, version, &.{}, &space), body)) space else null;
+}
+
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
 fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
@@ -559,10 +570,18 @@ fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const
 /// the first of the run in `top`, counted from 1. Null when the body does not take that form.
 /// DRAFT: The heap types that `read`, the types as read, and `body`, the DTHP resource, give before the code
 /// page is known; empty when either is missing.
-fn provisional(read: ?types.Read, body: ?[]const u8) Slice(*const types.Type) {
+fn provisional(read: ?types.Read, body: ?[]const u8, form: types.Form) Slice(*const types.Type) {
     const t = read orelse return .empty;
     if (t.types.len == 0) return .empty;
+    if (form == .own) return .of(t.top);
     return heapTypes(t.top, body orelse return .empty) orelse .empty;
+}
+
+/// DRAFT: Whether a file that `version` saved holds no type list resource and its heap type resource holds types
+/// of its own: one of LabVIEW before 8.6.
+fn ownTypes(version: ?Version) bool {
+    const v = version orelse return false;
+    return !v.atLeast(8, 6);
 }
 
 fn heapTypes(top: []const *const types.Type, body: []const u8) ?Slice(*const types.Type) {
@@ -598,7 +617,8 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
         return false;
     }
     if (is(tag, &named_by)) return doc.settings != null and id == 0;
-    if (is(tag, &type_list) or is(tag, &heap_type_run)) return doc.types.len != 0 and id == 0;
+    if (is(tag, &type_list)) return doc.types.len != 0 and !ownTypes(doc.version()) and id == 0;
+    if (is(tag, &heap_type_run)) return doc.types.len != 0 and id == 0;
     if (is(tag, &type_map) or is(tag, &data_space_values)) {
         for (doc.data_spaces.items()) |m| {
             if (m.id == id) return is(tag, &type_map) or m.values.len != 0;
@@ -652,12 +672,14 @@ fn manyCount(doc: *const Doc) usize {
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
     var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
-    if (doc.types.len != 0) {
-        list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
+    if (doc.types.len != 0 and ownTypes(doc.version())) {
+        list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
+    } else if (doc.types.len != 0) {
+        list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .list) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
     }
     for (doc.data_spaces.items()) |*m| {
-        list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, doc.top_types.items(), m) });
+        list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, page, doc.version(), doc.top_types.items(), m) });
         if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encode(maps.values, scratch, page, doc.version(), m) });
     }
     inline for (type_refs) |t| {
