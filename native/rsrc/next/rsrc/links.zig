@@ -268,6 +268,7 @@ pub fn path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
             if (!std.mem.eql(u8, p.components.items()[0].items(), b.marker())) continue;
             p.base = b;
             p.components = .of(p.components.items()[1..]);
+            break;
         }
     } else {
         const len_at = c.out.items.len;
