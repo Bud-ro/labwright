@@ -112,13 +112,33 @@ fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar
     };
 }
 
+/// DRAFT: A resource an LLB keeps about one of its members, of the member's id and, where `named`, its name, that
+/// the member `field` of `model.File` holds through `grammar`.
+fn MemberRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime named: bool, comptime grammar: anytype) type {
+    return struct {
+        const t: Tag = tag.*;
+        const name = field;
+        const by_name = named;
+        const g = grammar;
+        const T = @typeInfo(@typeInfo(@FieldType(model.File, field)).optional.child).pointer.child;
+    };
+}
+
+const about_members = .{
+    MemberRes("STRG", "description", true, layouts.storedText),
+    MemberRes("TITL", "window_title", true, layouts.pascalText),
+    MemberRes("STR#", "unknown_texts", true, layouts.shortPascalTexts),
+};
+const directory_id = 0;
+const slot_len = 256;
+
 const manys = .{
     Many("VICD", "compiled_code", layouts.whole),
     Many("MNGI", "pictures", layouts.whole),
     Many("DSIM", "images", layouts.image),
     Many("PICC", "unknown_picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
-    Many("STR ", "unknown_str", layouts.idVariant),
+    Many("STR ", "unknown_str", layouts.str),
 };
 
 const singles = .{
@@ -164,11 +184,10 @@ const singles = .{
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
 // CPST: one in every polymorphic VI, a text per VIVI link.
-// VINS that holds no file: the names of the instance VIs the others hold, in order.
 // HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
 // FPTS and BDTS: per object an oid, a count and that many tags.
-// STR of an LLB: one Pascal string filling the body, of the member of its id.
-// STR#: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0 path.
+// STR# of a menu: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0
+// path.
 // PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
 // ADir: a directory of version 2, one entry per UCRF, naming its id, name, kind and major version.
 // WEMF: a Windows enhanced metafile; FPHc and BDHc: heaps whose objects and references hold no oids.
@@ -518,9 +537,23 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
+    for (undecoded.items) |*r| {
+        inline for (about_members) |M| {
+            if (is(r.tag, &M.t)) {
+                for (members.items) |*f| {
+                    if (f.id != r.id or !std.mem.eql(u8, r.name.items(), if (M.by_name) f.name.items() else "")) continue;
+                    if (try decodeWhole(M.T, M.g, arena, page, doc.version(), r.body.items())) |v| @field(f, M.name) = v;
+                }
+            }
+        }
+    }
+    const directory_kept = for (undecoded.items) |r| {
+        if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0) break doc.instances.len != 0 and try reverses(arena, writeDirectory(arena, &doc), r.body.items());
+    } else false;
     var kept: usize = 0;
     for (undecoded.items) |r| {
         if (max_oid_kept and is(r.tag, &max_oid) and r.id == 0) continue;
+        if (directory_kept and is(r.tag, &instance) and r.id == directory_id) continue;
         if (holds(&doc, r.tag, r.id, r.name.items())) continue;
         undecoded.items[kept] = r;
         kept += 1;
@@ -653,6 +686,45 @@ fn ownTypeList(arena: std.mem.Allocator, page: CodePage, version: ?Version, body
     return if (try reverses(arena, types.encode(arena, page, version, read.types, read.top, .own), body)) read else null;
 }
 
+/// DRAFT: What `grammar` reads of `body` whole, its texts in `page`; null where it does not encode back to `body`.
+fn decodeWhole(T: type, grammar: anytype, arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?*const T {
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var no_fixups: std.ArrayList(codec.Fixup) = .empty;
+    const v = try codec.decode(T, grammar, arena, body, version, &texts, &no_fixups) orelse return null;
+    if (no_fixups.items.len != 0) return null;
+    for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
+    return if (try reverses(arena, codec.encode(grammar, arena, page, version, v), body)) v else null;
+}
+
+/// DRAFT: Whether `emit` writes the directory of the instance VIs of `doc`: when it has any, none of the directory's
+/// id, and keeps no VINS resource of that id undecoded.
+fn writesDirectory(doc: *const Doc) bool {
+    if (doc.instances.len == 0) return false;
+    for (doc.instances.items()) |f| {
+        if (f.id == directory_id) return false;
+    }
+    for (doc.undecoded.items()) |r| {
+        if (is(r.tag, &instance) and r.id == directory_id) return false;
+    }
+    return true;
+}
+
+/// DRAFT: The VINS body of the directory of the instance VIs of `doc`: a word that counts them, then the name of each
+/// in order of id, a Pascal string in a slot of 256 bytes filled with zeros.
+fn writeDirectory(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u8 {
+    const out = try scratch.alloc(u8, 4 + slot_len * doc.instances.len);
+    @memset(out, 0);
+    std.mem.writeInt(u32, out[0..4], @intCast(doc.instances.len), .big);
+    for (doc.instances.items(), 0..) |f, k| {
+        const name = try stored(scratch, doc.code_page, f.doc.name.items());
+        if (name.len >= slot_len) return error.TooLarge;
+        const slot = out[4 + slot_len * k ..][0..slot_len];
+        slot[0] = @intCast(name.len);
+        @memcpy(slot[1..][0..name.len], name);
+    }
+    return out;
+}
+
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
 fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
@@ -704,6 +776,13 @@ fn place(doc: *const Doc, entry: *const *const types.Type) usize {
 
 /// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag`, `id` and `name`.
 fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
+    inline for (about_members) |M| {
+        if (is(tag, &M.t)) {
+            for (doc.members.items()) |f| {
+                if (f.id == id and @field(f, M.name) != null and std.mem.eql(u8, name, if (M.by_name) f.name.items() else "")) return true;
+            }
+        }
+    }
     inline for (singles) |S| {
         if (is(tag, &S.t)) return S.set(doc) != null and id == S.at and std.mem.eql(u8, name, S.stored_name);
     }
@@ -767,7 +846,7 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + 6);
     if (doc.types.len != 0 and ownTypes(doc.version())) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
     } else if (doc.types.len != 0) {
@@ -800,6 +879,12 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
     }
     if (writesMaxOid(doc)) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, doc) });
+    if (writesDirectory(doc)) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, doc) });
+    for (doc.members.items()) |*f| {
+        inline for (about_members) |M| {
+            if (@field(f, M.name)) |v| list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) try stored(scratch, page, f.name.items()) else "", .body = try codec.encode(M.g, scratch, page, doc.version(), v) });
+        }
+    }
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, doc.version(), present) });

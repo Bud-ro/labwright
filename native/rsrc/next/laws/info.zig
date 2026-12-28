@@ -199,7 +199,6 @@ fn check(ctx: *Ctx, bd: *const lw.Heap, b: lw.Bookmark) void {
 }
 
 fn strDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.kind != .vi and doc.kind != .control) return ctx.skip();
     if (law.undecoded(ctx, doc, &.{"STR "}) == 0 and doc.unknown_str.len == 0) ctx.skip();
 }
 
@@ -237,13 +236,38 @@ fn facadeRects(ctx: *Ctx, doc: *const lw.Doc) void {
     if (r.bounds.top > r.bounds.bottom or r.bounds.left > r.bounds.right) ctx.fail("FPRT holds no rect", .{});
 }
 
+fn memberTexts(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.kind != .llb) return ctx.skip();
+    _ = law.undecoded(ctx, doc, &.{ "STRG", "TITL", "STR#" });
+}
+
+fn instanceDirectory(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.instances.len == 0) return ctx.skip();
+    for (doc.undecoded.items()) |r| {
+        if (std.mem.eql(u8, &r.tag, "VINS")) ctx.fail("VINS {d} is undecoded", .{r.id});
+    }
+}
+
+fn memberNames(ctx: *Ctx, doc: *const lw.Doc) void {
+    var any = false;
+    for (doc.members.items()) |f| {
+        const t = f.unknown_texts orelse continue;
+        any = true;
+        if (t.len != 1 or !std.mem.eql(u8, t.items()[0].items(), f.name.items())) ctx.fail("the texts of member {d} are not its name alone", .{f.id});
+    }
+    if (!any) ctx.skip();
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "member_texts_decoded", .statement = "no STRG, TITL or STR# resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts } },
+    .{ .name = "member_texts_name_members", .statement = "the texts an LLB keeps in STR# of a member are its name alone", .check = .{ .document = memberNames } },
+    .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },
     .{ .name = "small_resources_decoded", .statement = "no HLPW, HLPX, HLPU, IPSR, COUT, GTMI, VIMS, FPRT or DLLP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPW", "HLPX", "HLPU", "IPSR", "COUT", "GTMI", "VIMS", "FPRT", "DLLP" }) } },
     .{ .name = "small_words", .statement = "HLPX and HLPU hold the little-endian word 1", .check = .{ .document = smallWords } },
     .{ .name = "ipsr_rising", .statement = "the words of IPSR strictly rise and are less than the length of the compiled code", .check = .{ .document = ipsrRising } },
     .{ .name = "word_pairs_hold", .statement = "the first words of the GTMI pairs rise, and exactly one half-word of each VIMS pair is 0xffff", .check = .{ .document = pairsHold } },
     .{ .name = "facade_rects", .statement = "FPRT is held only by a facade VI, leads with 0x0800 and holds a rect", .check = .{ .document = facadeRects } },
-    .{ .name = "vi_variants_decoded", .statement = "no STR resource of a VI or control stays undecoded", .check = .{ .document = strDecoded }, .expect = .{ .documents = 19, .violations = 25, .reason = "24 STR resources of snippets that hold an image display, led by the bytes 74 03, hold no flattened variant, nor does one of LABORATORIOS.vi of LabVIEW 7.0; the old reader read none of them" } },
+    .{ .name = "str_decoded", .statement = "no STR resource of a document stays undecoded: it holds one Pascal string filling it, else a flattened variant", .check = .{ .document = strDecoded }, .expect = .{ .documents = 19, .violations = 25, .reason = "24 STR resources of snippets that hold an image display, led by the bytes 74 03, hold no flattened variant, nor does one of LABORATORIOS.vi of LabVIEW 7.0; the old reader read none of them" } },
     .{ .name = "bookmarks_decoded", .statement = "no BKMK resource of a document stays undecoded", .check = .{ .document = decoded("BKMK") } },
     .{ .name = "bookmarks_on_labels", .statement = "every bookmark names a label of the block diagram, and its name holds #", .check = .{ .document = bookmarksOnDiagram } },
     .{ .name = "uid_lists_decoded", .statement = "no NUID, SUID, BNID, BFAL or GCDI resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "NUID", "SUID", "BNID", "BFAL", "GCDI" }) }, .expect = .{ .documents = 102, .violations = 126, .reason = "96 NUID, 24 SUID and 6 BNID resources name an oid that is no object of the document" } },
@@ -258,8 +282,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "gcpr_zero", .statement = "every GCPR resource is thirteen zero bytes", .check = .{ .document = gcprZero } },
     .{ .name = "fonts_decoded", .statement = "no FTAB resource of a document stays undecoded", .check = .{ .document = decoded("FTAB") } },
     .{ .name = "history_decoded", .statement = "no HIST resource of a document stays undecoded", .check = .{ .document = decoded("HIST") } },
-    .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 20, .violations = 429, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known, and 19 LLBs hold 111 descriptions of their members, which the model does not hold yet" } },
-    .{ .name = "window_title_decoded", .statement = "no TITL resource of a document stays undecoded", .check = .{ .document = decoded("TITL") }, .expect = .{ .documents = 19, .violations = 55, .reason = "19 LLBs hold 55 named window titles of many ids, which the model does not hold yet" } },
+    .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 1, .violations = 318, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known" } },
+    .{ .name = "window_title_decoded", .statement = "no TITL resource of a document stays undecoded", .check = .{ .document = decoded("TITL") } },
     .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a document stays undecoded", .check = .{ .document = decoded("HLPT") }, .expect = .{ .documents = 1, .violations = 1, .reason = "a menu holds a named help tag of id -1, which the model does not hold yet" } },
     .{ .name = "signatures_decoded", .statement = "no RTSG resource of a document stays undecoded", .check = .{ .document = decoded("RTSG") } },
     .{ .name = "section_words_decoded", .statement = "no FPSE or BDSE resource of a document stays undecoded", .check = .{ .document = decoded("FPSE") } },

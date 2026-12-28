@@ -189,6 +189,7 @@ pub const tagged = [_]Tagged{
     .{ .holder = lw.Value, .tag = "kind", .select = byName(lw.Value.Kind) },
     .{ .holder = lw.Type, .tag = "code", .select = typeShape },
     .{ .holder = @import("model/types.zig").Refnum, .tag = "kind", .select = refnumHolds },
+    .{ .holder = lw.Str, .tag = "kind", .select = byName(lw.Str.Kind) },
 };
 
 fn byName(E: type) fn (comptime_int) ?[]const u8 {

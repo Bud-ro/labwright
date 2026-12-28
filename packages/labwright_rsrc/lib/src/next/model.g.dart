@@ -968,6 +968,16 @@ enum LwImageForm {
   static LwImageForm of(int value) => values[value];
 }
 
+enum LwStrKind {
+  text,
+  variant,
+  ;
+
+  int get value => index;
+
+  static LwStrKind of(int value) => values[value];
+}
+
 /// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
 /// or counted when longer, or else stands for true.
 enum LwHolds {
@@ -2461,7 +2471,9 @@ extension type const LwDoc._(int address) {
       _maybe(_ptr(address + 608), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
   LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 616), LwFacadeRect._);
   LwPath? get unknownDllp => _maybe(_ptr(address + 624), LwPath._);
-  List<LwIdVariant> get unknownStr => LwSlice<LwIdVariant>._(address + 632, 80, LwIdVariant._);
+
+  /// ascending by id
+  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 632, 24, LwStr._);
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
@@ -2494,10 +2506,10 @@ extension type const LwDoc._(int address) {
   LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 728), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 736, 808, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 736, 832, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 752, 808, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 752, 832, LwFile._);
 
   /// ascending by tag, then by id
   List<LwResource> get undecoded => LwSlice<LwResource>._(address + 768, 40, LwResource._);
@@ -2564,7 +2576,7 @@ extension type const LwDoc._(int address) {
     ('unknown_vims', _refs('HalfPair', unknownVims)),
     ('unknown_fprt', _ref('FacadeRect', unknownFprt?.address)),
     ('unknown_dllp', _ref('Path', unknownDllp?.address)),
-    ('unknown_str', _refs('IdVariant', unknownStr)),
+    ('unknown_str', _refs('Str', unknownStr)),
     ('tags', _refs('NamedValue', tags)),
     ('selector_names', selectorNames),
     ('constant_folded', _refs('Object', constantFolded)),
@@ -3992,261 +4004,40 @@ extension type const LwFacadeRect._(int address) {
   List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('bounds', _ref('Rect', bounds.address))];
 }
 
-final class LwPointStruct extends Struct {
-  @Int16()
-  external int v;
-  @Int16()
-  external int h;
-}
-
-/// A point, vertical first as LabVIEW orders it.
-extension type const LwPoint._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPointStruct get ref => Pointer<LwPointStruct>.fromAddress(address).ref;
-
-  int get v => _i16(address);
-  int get h => _i16(address + 2);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
-}
-
-final class LwTimestampStruct extends Struct {
-  @Int64()
-  external int seconds;
-  @Uint64()
-  external int fraction;
-}
-
-/// A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of
-/// a second in units of 2^-64 s.
-extension type const LwTimestamp._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwTimestampStruct get ref => Pointer<LwTimestampStruct>.fromAddress(address).ref;
-
-  int get seconds => _i64(address);
-  int get fraction => _u64(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('seconds', seconds), ('fraction', fraction)];
-}
-
-final class LwValueAsUnion extends Union {
-  @Int32()
-  external int number;
-  @Bool()
-  external bool boolean;
-  external LwSliceStruct bytes;
+final class LwStrAsUnion extends Union {
   external LwSliceStruct text;
-  external LwSliceStruct texts;
-  external LwRectStruct rect;
-  external LwPointStruct point;
-  @Uint32()
-  external int color;
-  external Pointer<LwObjectStruct> object;
-  external Pointer<LwRecordStruct> record;
-  external Pointer<LwListStruct> list;
-  external Pointer<LwObjectStruct> reference;
-  external LwSliceStruct typed;
-  external Pointer<Pointer<LwTypeStruct>> type;
-  @Int64()
-  external int integer;
-  @Float()
-  external double single;
-  @Double()
-  external double double$;
-  @Array(16)
-  external Array<Uint8> extended;
-  @Array(2)
-  external Array<Float> complexSingle;
-  @Array(2)
-  external Array<Double> complexDouble;
-  external LwTimestampStruct timestamp;
-  external Pointer<LwPathStruct> path;
-  @Uint32()
-  external int refnum;
-  external Pointer<LwElementsStruct> array;
-  external LwSliceStruct cluster;
   external Pointer<LwVariantStruct> variant;
 }
 
-final class LwValueStruct extends Struct {
-  @Uint32()
-  external int kind;
-  external LwValueAsUnion as;
-}
-
-/// What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each
-/// field holds; a value the declaration does not fit is a number or bytes.
-extension type const LwValue._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwValueStruct get ref => Pointer<LwValueStruct>.fromAddress(address).ref;
-
-  LwValueKind get kind => LwValueKind.of(_u32(address));
-
-  /// Null unless `kind` selects it.
-  int? get number => _u32(address) == 0 ? _i32(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  bool? get boolean => _u32(address) == 1 ? _u8(address + 8) != 0 : null;
-
-  /// Null unless `kind` selects it.
-  Uint8List? get bytes => _u32(address) == 2 ? _u8s(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  String? get text => _u32(address) == 3 ? _text(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  List<String>? get texts => _u32(address) == 4 ? LwSlice<String>._(address + 8, 16, _text) : null;
-
-  /// Null unless `kind` selects it.
-  LwRect? get rect => _u32(address) == 5 ? LwRect._(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  LwPoint? get point => _u32(address) == 6 ? LwPoint._(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  LwColor? get color => _u32(address) == 7 ? LwColor(_u32(address + 8)) : null;
-
-  /// Null unless `kind` selects it.
-  LwObject? get object => _u32(address) == 8 ? LwObject._(_ptr(address + 8)) : null;
-
-  /// Null unless `kind` selects it.
-  LwRecord? get record => _u32(address) == 9 ? LwRecord._(_ptr(address + 8)) : null;
-
-  /// Null unless `kind` selects it.
-  LwList? get list => _u32(address) == 10 ? LwList._(_ptr(address + 8)) : null;
-
-  /// Null unless `kind` selects it: null where the file names no object
-  LwObject? get reference => _u32(address) == 11 ? _maybe(_ptr(address + 8), LwObject._) : null;
-
-  /// Null unless `kind` selects it.
-  Uint8List? get typed => _u32(address) == 12 ? _u8s(address + 8) : null;
-
-  /// Null unless `kind` selects it: the entry of the document's top types that names the type
-  LwType? get type => _u32(address) == 13 ? LwType._(_ptr(_ptr(address + 8))) : null;
-
-  /// Null unless `kind` selects it: a value of an integer or enumeration type
-  int? get integer => _u32(address) == 14 ? _i64(address + 8) : null;
-
-  /// Null unless `kind` selects it: a value of a single-precision type
-  double? get single => _u32(address) == 15 ? _f32(address + 8) : null;
-
-  /// Null unless `kind` selects it: a value of a double-precision type
-  double? get double$ => _u32(address) == 16 ? _f64(address + 8) : null;
-
-  /// Null unless `kind` selects it: a value of an extended-precision type, as LabVIEW flattens it: the bits of
-  /// an IEEE 754 binary128 number, most significant byte first
-  Uint8List? get extended => _u32(address) == 17 ? _u8n(address + 8, 16) : null;
-
-  /// Null unless `kind` selects it: a value of a complex single-precision type: its real part, then its
-  /// imaginary part
-  Float32List? get complexSingle => _u32(address) == 18 ? _f32n(address + 8, 2) : null;
-
-  /// Null unless `kind` selects it: a value of a complex double-precision type: its real part, then its
-  /// imaginary part
-  Float64List? get complexDouble => _u32(address) == 19 ? _f64n(address + 8, 2) : null;
-
-  /// Null unless `kind` selects it.
-  LwTimestamp? get timestamp => _u32(address) == 20 ? LwTimestamp._(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  LwPath? get path => _u32(address) == 21 ? LwPath._(_ptr(address + 8)) : null;
-
-  /// Null unless `kind` selects it: a value of a refnum type: the word that names the object it refers to while
-  /// the VI runs
-  int? get refnum => _u32(address) == 22 ? _u32(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  LwElements? get array => _u32(address) == 23 ? LwElements._(_ptr(address + 8)) : null;
-
-  /// Null unless `kind` selects it: a value of a cluster type: the value of each member, in order
-  List<LwValue>? get cluster => _u32(address) == 24 ? LwSlice<LwValue>._(address + 8, 24, LwValue._) : null;
-
-  /// Null unless `kind` selects it.
-  LwVariant? get variant => _u32(address) == 25 ? LwVariant._(_ptr(address + 8)) : null;
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('kind', kind),
-    ('number', number),
-    ('boolean', boolean),
-    ('bytes', bytes),
-    ('text', text),
-    ('texts', texts),
-    ('rect', _ref('Rect', rect?.address)),
-    ('point', _ref('Point', point?.address)),
-    ('color', color),
-    ('object', _ref('Object', object?.address)),
-    ('record', _ref('Record', record?.address)),
-    ('list', _ref('List', list?.address)),
-    ('reference', _ref('Object', reference?.address)),
-    ('typed', typed),
-    ('type', _ref('Type', type?.address)),
-    ('integer', integer),
-    ('single', single),
-    ('double', double$),
-    ('extended', extended),
-    ('complex_single', complexSingle),
-    ('complex_double', complexDouble),
-    ('timestamp', _ref('Timestamp', timestamp?.address)),
-    ('path', _ref('Path', path?.address)),
-    ('refnum', refnum),
-    ('array', _ref('Elements', array?.address)),
-    ('cluster', _refs('Value', cluster)),
-    ('variant', _ref('Variant', variant?.address)),
-  ];
-}
-
-final class LwVariantStruct extends Struct {
-  external LwVersionStruct version;
-  external LwSliceStruct types;
-  external Pointer<LwTypeStruct> type;
-  external LwValueStruct value;
-  external LwSliceStruct attributes;
-}
-
-/// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
-/// it holds, the one of them its value is of, and its named attributes. A string value holding a control
-/// character but tab, line feed and carriage return is held as bytes.
-extension type const LwVariant._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwVariantStruct get ref => Pointer<LwVariantStruct>.fromAddress(address).ref;
-
-  LwVersion get version => LwVersion._(address);
-  List<LwType> get types => LwSlice<LwType>._(address + 8, 120, LwType._);
-
-  /// null when the variant holds no value
-  LwType? get type => _maybe(_ptr(address + 24), LwType._);
-  LwValue get value => LwValue._(address + 32);
-  List<LwVariantAttribute> get attributes => LwSlice<LwVariantAttribute>._(address + 56, 88, LwVariantAttribute._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('version', _ref('Version', version.address)),
-    ('types', _refs('Type', types)),
-    ('type', _ref('Type', type?.address)),
-    ('value', _ref('Value', value.address)),
-    ('attributes', _refs('VariantAttribute', attributes)),
-  ];
-}
-
-final class LwIdVariantStruct extends Struct {
+final class LwStrStruct extends Struct {
   @Int32()
   external int id;
-  external LwVariantStruct value;
+  @Uint32()
+  external int kind;
+  external LwStrAsUnion as;
 }
 
-/// A flattened variant a VI stores by id.
-extension type const LwIdVariant._(int address) {
+/// A STR resource: one Pascal string filling it, else a flattened variant.
+extension type const LwStr._(int address) {
   /// The struct as dart:ffi lays it out.
-  LwIdVariantStruct get ref => Pointer<LwIdVariantStruct>.fromAddress(address).ref;
+  LwStrStruct get ref => Pointer<LwStrStruct>.fromAddress(address).ref;
 
   int get id => _i32(address);
-  LwVariant get value => LwVariant._(address + 8);
+  LwStrKind get kind => LwStrKind.of(_u32(address + 4));
+
+  /// Null unless `kind` selects it.
+  String? get text => _u32(address + 4) == 0 ? _text(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwVariant? get variant => _u32(address + 4) == 1 ? LwVariant._(_ptr(address + 8)) : null;
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Variant', value.address))];
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('kind', kind),
+    ('text', text),
+    ('variant', _ref('Variant', variant?.address)),
+  ];
 }
 
 final class LwLinkListStruct extends Struct {
@@ -4272,9 +4063,12 @@ final class LwFileStruct extends Struct {
   external int id;
   external LwSliceStruct name;
   external LwDocStruct doc;
+  external Pointer<LwStoredTextStruct> description;
+  external Pointer<LwSliceStruct> windowTitle;
+  external Pointer<LwSliceStruct> unknownTexts;
 }
 
-/// A whole file that a document holds.
+/// A whole file that a document holds, and what an LLB keeps about it beside it.
 extension type const LwFile._(int address) {
   /// The struct as dart:ffi lays it out.
   LwFileStruct get ref => Pointer<LwFileStruct>.fromAddress(address).ref;
@@ -4286,8 +4080,22 @@ extension type const LwFile._(int address) {
   String get name => _text(address + 8);
   LwDoc get doc => LwDoc._(address + 24);
 
+  /// of a member of an LLB, its description
+  LwStoredText? get description => _maybe(_ptr(address + 808), LwStoredText._);
+
+  /// of a member of an LLB, its window title
+  String? get windowTitle => _maybe(_ptr(address + 816), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 824), (int p) => LwSlice<String>._(p, 16, _text));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('doc', _ref('Doc', doc.address))];
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('doc', _ref('Doc', doc.address)),
+    ('description', _ref('StoredText', description?.address)),
+    ('window_title', windowTitle),
+    ('unknown_texts', unknownTexts),
+  ];
 }
 
 final class LwResourceStruct extends Struct {
@@ -4728,6 +4536,245 @@ extension type const LwHalfPair._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_2', unknown2)];
+}
+
+final class LwPointStruct extends Struct {
+  @Int16()
+  external int v;
+  @Int16()
+  external int h;
+}
+
+/// A point, vertical first as LabVIEW orders it.
+extension type const LwPoint._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPointStruct get ref => Pointer<LwPointStruct>.fromAddress(address).ref;
+
+  int get v => _i16(address);
+  int get h => _i16(address + 2);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
+}
+
+final class LwTimestampStruct extends Struct {
+  @Int64()
+  external int seconds;
+  @Uint64()
+  external int fraction;
+}
+
+/// A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of
+/// a second in units of 2^-64 s.
+extension type const LwTimestamp._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwTimestampStruct get ref => Pointer<LwTimestampStruct>.fromAddress(address).ref;
+
+  int get seconds => _i64(address);
+  int get fraction => _u64(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('seconds', seconds), ('fraction', fraction)];
+}
+
+final class LwValueAsUnion extends Union {
+  @Int32()
+  external int number;
+  @Bool()
+  external bool boolean;
+  external LwSliceStruct bytes;
+  external LwSliceStruct text;
+  external LwSliceStruct texts;
+  external LwRectStruct rect;
+  external LwPointStruct point;
+  @Uint32()
+  external int color;
+  external Pointer<LwObjectStruct> object;
+  external Pointer<LwRecordStruct> record;
+  external Pointer<LwListStruct> list;
+  external Pointer<LwObjectStruct> reference;
+  external LwSliceStruct typed;
+  external Pointer<Pointer<LwTypeStruct>> type;
+  @Int64()
+  external int integer;
+  @Float()
+  external double single;
+  @Double()
+  external double double$;
+  @Array(16)
+  external Array<Uint8> extended;
+  @Array(2)
+  external Array<Float> complexSingle;
+  @Array(2)
+  external Array<Double> complexDouble;
+  external LwTimestampStruct timestamp;
+  external Pointer<LwPathStruct> path;
+  @Uint32()
+  external int refnum;
+  external Pointer<LwElementsStruct> array;
+  external LwSliceStruct cluster;
+  external Pointer<LwVariantStruct> variant;
+}
+
+final class LwValueStruct extends Struct {
+  @Uint32()
+  external int kind;
+  external LwValueAsUnion as;
+}
+
+/// What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each
+/// field holds; a value the declaration does not fit is a number or bytes.
+extension type const LwValue._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwValueStruct get ref => Pointer<LwValueStruct>.fromAddress(address).ref;
+
+  LwValueKind get kind => LwValueKind.of(_u32(address));
+
+  /// Null unless `kind` selects it.
+  int? get number => _u32(address) == 0 ? _i32(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  bool? get boolean => _u32(address) == 1 ? _u8(address + 8) != 0 : null;
+
+  /// Null unless `kind` selects it.
+  Uint8List? get bytes => _u32(address) == 2 ? _u8s(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  String? get text => _u32(address) == 3 ? _text(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  List<String>? get texts => _u32(address) == 4 ? LwSlice<String>._(address + 8, 16, _text) : null;
+
+  /// Null unless `kind` selects it.
+  LwRect? get rect => _u32(address) == 5 ? LwRect._(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwPoint? get point => _u32(address) == 6 ? LwPoint._(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwColor? get color => _u32(address) == 7 ? LwColor(_u32(address + 8)) : null;
+
+  /// Null unless `kind` selects it.
+  LwObject? get object => _u32(address) == 8 ? LwObject._(_ptr(address + 8)) : null;
+
+  /// Null unless `kind` selects it.
+  LwRecord? get record => _u32(address) == 9 ? LwRecord._(_ptr(address + 8)) : null;
+
+  /// Null unless `kind` selects it.
+  LwList? get list => _u32(address) == 10 ? LwList._(_ptr(address + 8)) : null;
+
+  /// Null unless `kind` selects it: null where the file names no object
+  LwObject? get reference => _u32(address) == 11 ? _maybe(_ptr(address + 8), LwObject._) : null;
+
+  /// Null unless `kind` selects it.
+  Uint8List? get typed => _u32(address) == 12 ? _u8s(address + 8) : null;
+
+  /// Null unless `kind` selects it: the entry of the document's top types that names the type
+  LwType? get type => _u32(address) == 13 ? LwType._(_ptr(_ptr(address + 8))) : null;
+
+  /// Null unless `kind` selects it: a value of an integer or enumeration type
+  int? get integer => _u32(address) == 14 ? _i64(address + 8) : null;
+
+  /// Null unless `kind` selects it: a value of a single-precision type
+  double? get single => _u32(address) == 15 ? _f32(address + 8) : null;
+
+  /// Null unless `kind` selects it: a value of a double-precision type
+  double? get double$ => _u32(address) == 16 ? _f64(address + 8) : null;
+
+  /// Null unless `kind` selects it: a value of an extended-precision type, as LabVIEW flattens it: the bits of
+  /// an IEEE 754 binary128 number, most significant byte first
+  Uint8List? get extended => _u32(address) == 17 ? _u8n(address + 8, 16) : null;
+
+  /// Null unless `kind` selects it: a value of a complex single-precision type: its real part, then its
+  /// imaginary part
+  Float32List? get complexSingle => _u32(address) == 18 ? _f32n(address + 8, 2) : null;
+
+  /// Null unless `kind` selects it: a value of a complex double-precision type: its real part, then its
+  /// imaginary part
+  Float64List? get complexDouble => _u32(address) == 19 ? _f64n(address + 8, 2) : null;
+
+  /// Null unless `kind` selects it.
+  LwTimestamp? get timestamp => _u32(address) == 20 ? LwTimestamp._(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwPath? get path => _u32(address) == 21 ? LwPath._(_ptr(address + 8)) : null;
+
+  /// Null unless `kind` selects it: a value of a refnum type: the word that names the object it refers to while
+  /// the VI runs
+  int? get refnum => _u32(address) == 22 ? _u32(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwElements? get array => _u32(address) == 23 ? LwElements._(_ptr(address + 8)) : null;
+
+  /// Null unless `kind` selects it: a value of a cluster type: the value of each member, in order
+  List<LwValue>? get cluster => _u32(address) == 24 ? LwSlice<LwValue>._(address + 8, 24, LwValue._) : null;
+
+  /// Null unless `kind` selects it.
+  LwVariant? get variant => _u32(address) == 25 ? LwVariant._(_ptr(address + 8)) : null;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('number', number),
+    ('boolean', boolean),
+    ('bytes', bytes),
+    ('text', text),
+    ('texts', texts),
+    ('rect', _ref('Rect', rect?.address)),
+    ('point', _ref('Point', point?.address)),
+    ('color', color),
+    ('object', _ref('Object', object?.address)),
+    ('record', _ref('Record', record?.address)),
+    ('list', _ref('List', list?.address)),
+    ('reference', _ref('Object', reference?.address)),
+    ('typed', typed),
+    ('type', _ref('Type', type?.address)),
+    ('integer', integer),
+    ('single', single),
+    ('double', double$),
+    ('extended', extended),
+    ('complex_single', complexSingle),
+    ('complex_double', complexDouble),
+    ('timestamp', _ref('Timestamp', timestamp?.address)),
+    ('path', _ref('Path', path?.address)),
+    ('refnum', refnum),
+    ('array', _ref('Elements', array?.address)),
+    ('cluster', _refs('Value', cluster)),
+    ('variant', _ref('Variant', variant?.address)),
+  ];
+}
+
+final class LwVariantStruct extends Struct {
+  external LwVersionStruct version;
+  external LwSliceStruct types;
+  external Pointer<LwTypeStruct> type;
+  external LwValueStruct value;
+  external LwSliceStruct attributes;
+}
+
+/// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
+/// it holds, the one of them its value is of, and its named attributes. A string value holding a control
+/// character but tab, line feed and carriage return is held as bytes.
+extension type const LwVariant._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwVariantStruct get ref => Pointer<LwVariantStruct>.fromAddress(address).ref;
+
+  LwVersion get version => LwVersion._(address);
+  List<LwType> get types => LwSlice<LwType>._(address + 8, 120, LwType._);
+
+  /// null when the variant holds no value
+  LwType? get type => _maybe(_ptr(address + 24), LwType._);
+  LwValue get value => LwValue._(address + 32);
+  List<LwVariantAttribute> get attributes => LwSlice<LwVariantAttribute>._(address + 56, 88, LwVariantAttribute._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('version', _ref('Version', version.address)),
+    ('types', _refs('Type', types)),
+    ('type', _ref('Type', type?.address)),
+    ('value', _ref('Value', value.address)),
+    ('attributes', _refs('VariantAttribute', attributes)),
+  ];
 }
 
 final class LwNamedValueStruct extends Struct {
@@ -5242,22 +5289,6 @@ extension type const LwLink._(int address) {
   ];
 }
 
-final class LwVariantAttributeStruct extends Struct {
-  external LwSliceStruct name;
-  external LwVariantStruct value;
-}
-
-extension type const LwVariantAttribute._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwVariantAttributeStruct get ref => Pointer<LwVariantAttributeStruct>.fromAddress(address).ref;
-
-  String get name => _text(address);
-  LwVariant get value => LwVariant._(address + 16);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
-}
-
 final class LwUnitTermStruct extends Struct {
   @Uint16()
   external int unknown0;
@@ -5310,6 +5341,22 @@ extension type const LwField._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Value', value.address))];
+}
+
+final class LwVariantAttributeStruct extends Struct {
+  external LwSliceStruct name;
+  external LwVariantStruct value;
+}
+
+extension type const LwVariantAttribute._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwVariantAttributeStruct get ref => Pointer<LwVariantAttributeStruct>.fromAddress(address).ref;
+
+  String get name => _text(address);
+  LwVariant get value => LwVariant._(address + 16);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
 }
 
 final class LwRecordStruct extends Struct {
@@ -6666,11 +6713,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'PageSetup' => LwPageSetup._(address).memberValues,
   'Bookmarks' => LwBookmarks._(address).memberValues,
   'FacadeRect' => LwFacadeRect._(address).memberValues,
-  'Point' => LwPoint._(address).memberValues,
-  'Timestamp' => LwTimestamp._(address).memberValues,
-  'Value' => LwValue._(address).memberValues,
-  'Variant' => LwVariant._(address).memberValues,
-  'IdVariant' => LwIdVariant._(address).memberValues,
+  'Str' => LwStr._(address).memberValues,
   'LinkList' => LwLinkList._(address).memberValues,
   'File' => LwFile._(address).memberValues,
   'Resource' => LwResource._(address).memberValues,
@@ -6692,6 +6735,10 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'GcdiRecord' => LwGcdiRecord._(address).memberValues,
   'WordPair' => LwWordPair._(address).memberValues,
   'HalfPair' => LwHalfPair._(address).memberValues,
+  'Point' => LwPoint._(address).memberValues,
+  'Timestamp' => LwTimestamp._(address).memberValues,
+  'Value' => LwValue._(address).memberValues,
+  'Variant' => LwVariant._(address).memberValues,
   'NamedValue' => LwNamedValue._(address).memberValues,
   'Object' => LwObject._(address).memberValues,
   'Paint' => LwPaint._(address).memberValues,
@@ -6701,10 +6748,10 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Named' => LwNamed._(address).memberValues,
   'LinkApi' => LwLinkApi._(address).memberValues,
   'Link' => LwLink._(address).memberValues,
-  'VariantAttribute' => LwVariantAttribute._(address).memberValues,
   'UnitTerm' => LwUnitTerm._(address).memberValues,
   'FunctionParameter' => LwFunctionParameter._(address).memberValues,
   'Field' => LwField._(address).memberValues,
+  'VariantAttribute' => LwVariantAttribute._(address).memberValues,
   'Record' => LwRecord._(address).memberValues,
   'List' => LwList._(address).memberValues,
   'Elements' => LwElements._(address).memberValues,
@@ -6794,12 +6841,8 @@ Map<String, int> get lwStructSizes => {
   'PageSetup': sizeOf<LwPageSetupStruct>(),
   'Bookmarks': sizeOf<LwBookmarksStruct>(),
   'FacadeRect': sizeOf<LwFacadeRectStruct>(),
-  'Point': sizeOf<LwPointStruct>(),
-  'Timestamp': sizeOf<LwTimestampStruct>(),
-  'ValueAs': sizeOf<LwValueAsUnion>(),
-  'Value': sizeOf<LwValueStruct>(),
-  'Variant': sizeOf<LwVariantStruct>(),
-  'IdVariant': sizeOf<LwIdVariantStruct>(),
+  'StrAs': sizeOf<LwStrAsUnion>(),
+  'Str': sizeOf<LwStrStruct>(),
   'LinkList': sizeOf<LwLinkListStruct>(),
   'File': sizeOf<LwFileStruct>(),
   'Resource': sizeOf<LwResourceStruct>(),
@@ -6821,6 +6864,11 @@ Map<String, int> get lwStructSizes => {
   'GcdiRecord': sizeOf<LwGcdiRecordStruct>(),
   'WordPair': sizeOf<LwWordPairStruct>(),
   'HalfPair': sizeOf<LwHalfPairStruct>(),
+  'Point': sizeOf<LwPointStruct>(),
+  'Timestamp': sizeOf<LwTimestampStruct>(),
+  'ValueAs': sizeOf<LwValueAsUnion>(),
+  'Value': sizeOf<LwValueStruct>(),
+  'Variant': sizeOf<LwVariantStruct>(),
   'NamedValue': sizeOf<LwNamedValueStruct>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
@@ -6831,10 +6879,10 @@ Map<String, int> get lwStructSizes => {
   'Named': sizeOf<LwNamedStruct>(),
   'LinkApi': sizeOf<LwLinkApiStruct>(),
   'Link': sizeOf<LwLinkStruct>(),
-  'VariantAttribute': sizeOf<LwVariantAttributeStruct>(),
   'UnitTerm': sizeOf<LwUnitTermStruct>(),
   'FunctionParameter': sizeOf<LwFunctionParameterStruct>(),
   'Field': sizeOf<LwFieldStruct>(),
+  'VariantAttribute': sizeOf<LwVariantAttributeStruct>(),
   'Record': sizeOf<LwRecordStruct>(),
   'List': sizeOf<LwListStruct>(),
   'Elements': sizeOf<LwElementsStruct>(),

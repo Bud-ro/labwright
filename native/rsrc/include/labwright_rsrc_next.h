@@ -38,7 +38,7 @@ typedef struct lwn_slice_image lwn_slice_image;
 typedef struct lwn_slice_picc lwn_slice_picc;
 typedef struct lwn_slice_text_record lwn_slice_text_record;
 typedef struct lwn_slice_u8x16 lwn_slice_u8x16;
-typedef struct lwn_slice_id_variant lwn_slice_id_variant;
+typedef struct lwn_slice_str lwn_slice_str;
 typedef struct lwn_slice_slice_u8 lwn_slice_slice_u8;
 typedef struct lwn_slice_file lwn_slice_file;
 typedef struct lwn_slice_resource lwn_slice_resource;
@@ -118,13 +118,8 @@ typedef struct lwn_slice_gcdi_record lwn_slice_gcdi_record;
 typedef struct lwn_slice_word_pair lwn_slice_word_pair;
 typedef struct lwn_slice_half_pair lwn_slice_half_pair;
 typedef struct lwn_facade_rect lwn_facade_rect;
-typedef struct lwn_point lwn_point;
-typedef struct lwn_timestamp lwn_timestamp;
-typedef union lwn_value_as lwn_value_as;
-typedef struct lwn_value lwn_value;
-typedef struct lwn_slice_variant_attribute lwn_slice_variant_attribute;
-typedef struct lwn_variant lwn_variant;
-typedef struct lwn_id_variant lwn_id_variant;
+typedef union lwn_str_as lwn_str_as;
+typedef struct lwn_str lwn_str;
 typedef struct lwn_slice_named_value lwn_slice_named_value;
 typedef struct lwn_slice_link lwn_slice_link;
 typedef struct lwn_link_list lwn_link_list;
@@ -149,6 +144,12 @@ typedef struct lwn_bfal_record lwn_bfal_record;
 typedef struct lwn_gcdi_record lwn_gcdi_record;
 typedef struct lwn_word_pair lwn_word_pair;
 typedef struct lwn_half_pair lwn_half_pair;
+typedef struct lwn_point lwn_point;
+typedef struct lwn_timestamp lwn_timestamp;
+typedef union lwn_value_as lwn_value_as;
+typedef struct lwn_value lwn_value;
+typedef struct lwn_slice_variant_attribute lwn_slice_variant_attribute;
+typedef struct lwn_variant lwn_variant;
 typedef struct lwn_named_value lwn_named_value;
 typedef union lwn_object_as lwn_object_as;
 typedef struct lwn_slice_field lwn_slice_field;
@@ -162,10 +163,10 @@ typedef struct lwn_slice_link_api_class lwn_slice_link_api_class;
 typedef struct lwn_slice_link_api_ancestor lwn_slice_link_api_ancestor;
 typedef struct lwn_link_api lwn_link_api;
 typedef struct lwn_link lwn_link;
-typedef struct lwn_variant_attribute lwn_variant_attribute;
 typedef struct lwn_unit_term lwn_unit_term;
 typedef struct lwn_function_parameter lwn_function_parameter;
 typedef struct lwn_field lwn_field;
+typedef struct lwn_variant_attribute lwn_variant_attribute;
 typedef struct lwn_record lwn_record;
 typedef struct lwn_slice_item lwn_slice_item;
 typedef struct lwn_list lwn_list;
@@ -756,6 +757,11 @@ typedef enum lwn_image_form : uint32_t {
   LWN_IMAGE_FORM_PNG = 0,
   LWN_IMAGE_FORM_RASTER = 1,
 } lwn_image_form;
+
+typedef enum lwn_str_kind : uint32_t {
+  LWN_STR_KIND_TEXT = 0,
+  LWN_STR_KIND_VARIANT = 1,
+} lwn_str_kind;
 
 // What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
 // counted when longer, or else stands for true.
@@ -1602,8 +1608,8 @@ struct lwn_slice_u8x16 {
   size_t len;
 };
 
-struct lwn_slice_id_variant {
-  const lwn_id_variant *ptr;
+struct lwn_slice_str {
+  const lwn_str *ptr;
   size_t len;
 };
 
@@ -1717,7 +1723,8 @@ struct lwn_doc {
   const lwn_slice_half_pair *unknown_vims;
   const lwn_facade_rect *unknown_fprt;
   const lwn_path *unknown_dllp;
-  lwn_slice_id_variant unknown_str;
+  // ascending by id
+  lwn_slice_str unknown_str;
   // the named values the document keeps, in the order the file stores them
   const lwn_slice_named_value *tags;
   // of a polymorphic VI, the names its selector shows
@@ -2318,87 +2325,16 @@ struct lwn_facade_rect {
   lwn_rect bounds;
 };
 
-// A point, vertical first as LabVIEW orders it.
-struct lwn_point {
-  int16_t v;
-  int16_t h;
-};
-
-// A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of a
-// second in units of 2^-64 s.
-struct lwn_timestamp {
-  int64_t seconds;
-  uint64_t fraction;
-};
-
-union lwn_value_as {
-  int32_t number;
-  bool boolean;
-  lwn_slice_u8 bytes;
+union lwn_str_as {
   lwn_slice_u8 text;
-  lwn_slice_slice_u8 texts;
-  lwn_rect rect;
-  lwn_point point;
-  lwn_color color;
-  const lwn_object *object;
-  const lwn_record *record;
-  const lwn_list *list;
-  // null where the file names no object
-  const lwn_object *reference;
-  lwn_slice_u8 typed;
-  // the entry of the document's top types that names the type
-  const lwn_type *const *type;
-  // a value of an integer or enumeration type
-  int64_t integer;
-  // a value of a single-precision type
-  float single;
-  // a value of a double-precision type
-  double double_;
-  // a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128 number,
-  // most significant byte first
-  uint8_t extended[16];
-  // a value of a complex single-precision type: its real part, then its imaginary part
-  float complex_single[2];
-  // a value of a complex double-precision type: its real part, then its imaginary part
-  double complex_double[2];
-  lwn_timestamp timestamp;
-  const lwn_path *path;
-  // a value of a refnum type: the word that names the object it refers to while the VI runs
-  uint32_t refnum;
-  const lwn_elements *array;
-  // a value of a cluster type: the value of each member, in order
-  lwn_slice_value cluster;
   const lwn_variant *variant;
 };
 
-// What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each
-// field holds; a value the declaration does not fit is a number or bytes.
-struct lwn_value {
-  lwn_value_kind kind;
-  lwn_value_as as;
-};
-
-struct lwn_slice_variant_attribute {
-  const lwn_variant_attribute *ptr;
-  size_t len;
-};
-
-// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
-// it holds, the one of them its value is of, and its named attributes. A string value holding a control
-// character but tab, line feed and carriage return is held as bytes.
-struct lwn_variant {
-  lwn_version version;
-  lwn_slice_type types;
-  // null when the variant holds no value
-  const lwn_type *type;
-  lwn_value value;
-  lwn_slice_variant_attribute attributes;
-};
-
-// A flattened variant a VI stores by id.
-struct lwn_id_variant {
+// A STR resource: one Pascal string filling it, else a flattened variant.
+struct lwn_str {
   int32_t id;
-  lwn_variant value;
+  lwn_str_kind kind;
+  lwn_str_as as;
 };
 
 struct lwn_slice_named_value {
@@ -2417,13 +2353,18 @@ struct lwn_link_list {
   bool holds_extra;
 };
 
-// A whole file that a document holds.
+// A whole file that a document holds, and what an LLB keeps about it beside it.
 struct lwn_file {
   // the id that ties the file to the other resources about it
   int32_t id;
   // empty when it has none
   lwn_slice_u8 name;
   lwn_doc doc;
+  // of a member of an LLB, its description
+  const lwn_stored_text *description;
+  // of a member of an LLB, its window title
+  const lwn_slice_u8 *window_title;
+  const lwn_slice_slice_u8 *unknown_texts;
 };
 
 // A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
@@ -2571,6 +2512,83 @@ struct lwn_word_pair {
 struct lwn_half_pair {
   uint16_t unknown_0;
   uint16_t unknown_2;
+};
+
+// A point, vertical first as LabVIEW orders it.
+struct lwn_point {
+  int16_t v;
+  int16_t h;
+};
+
+// A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of a
+// second in units of 2^-64 s.
+struct lwn_timestamp {
+  int64_t seconds;
+  uint64_t fraction;
+};
+
+union lwn_value_as {
+  int32_t number;
+  bool boolean;
+  lwn_slice_u8 bytes;
+  lwn_slice_u8 text;
+  lwn_slice_slice_u8 texts;
+  lwn_rect rect;
+  lwn_point point;
+  lwn_color color;
+  const lwn_object *object;
+  const lwn_record *record;
+  const lwn_list *list;
+  // null where the file names no object
+  const lwn_object *reference;
+  lwn_slice_u8 typed;
+  // the entry of the document's top types that names the type
+  const lwn_type *const *type;
+  // a value of an integer or enumeration type
+  int64_t integer;
+  // a value of a single-precision type
+  float single;
+  // a value of a double-precision type
+  double double_;
+  // a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128 number,
+  // most significant byte first
+  uint8_t extended[16];
+  // a value of a complex single-precision type: its real part, then its imaginary part
+  float complex_single[2];
+  // a value of a complex double-precision type: its real part, then its imaginary part
+  double complex_double[2];
+  lwn_timestamp timestamp;
+  const lwn_path *path;
+  // a value of a refnum type: the word that names the object it refers to while the VI runs
+  uint32_t refnum;
+  const lwn_elements *array;
+  // a value of a cluster type: the value of each member, in order
+  lwn_slice_value cluster;
+  const lwn_variant *variant;
+};
+
+// What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each
+// field holds; a value the declaration does not fit is a number or bytes.
+struct lwn_value {
+  lwn_value_kind kind;
+  lwn_value_as as;
+};
+
+struct lwn_slice_variant_attribute {
+  const lwn_variant_attribute *ptr;
+  size_t len;
+};
+
+// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
+// it holds, the one of them its value is of, and its named attributes. A string value holding a control
+// character but tab, line feed and carriage return is held as bytes.
+struct lwn_variant {
+  lwn_version version;
+  lwn_slice_type types;
+  // null when the variant holds no value
+  const lwn_type *type;
+  lwn_value value;
+  lwn_slice_variant_attribute attributes;
 };
 
 // A named value a VI or control keeps beside its panels and diagrams.
@@ -2745,11 +2763,6 @@ struct lwn_link {
   lwn_link_api api;
 };
 
-struct lwn_variant_attribute {
-  lwn_slice_u8 name;
-  lwn_variant value;
-};
-
 struct lwn_unit_term {
   uint16_t unknown_0;
   uint16_t unknown_2;
@@ -2764,6 +2777,11 @@ struct lwn_function_parameter {
 struct lwn_field {
   lwn_field_id id;
   lwn_value value;
+};
+
+struct lwn_variant_attribute {
+  lwn_slice_u8 name;
+  lwn_variant value;
 };
 
 // A value that has a class but, unlike an object, no oid.
@@ -3294,6 +3312,7 @@ static_assert(sizeof(lwn_icon_depth) == 4, "lwn_icon_depth");
 static_assert(sizeof(lwn_path_kind) == 4, "lwn_path_kind");
 static_assert(sizeof(lwn_path_base) == 4, "lwn_path_base");
 static_assert(sizeof(lwn_image_form) == 4, "lwn_image_form");
+static_assert(sizeof(lwn_str_kind) == 4, "lwn_str_kind");
 static_assert(sizeof(lwn_holds) == 1, "lwn_holds");
 static_assert(sizeof(lwn_width) == 1, "lwn_width");
 static_assert(sizeof(lwn_kind) == 1, "lwn_kind");
@@ -3379,10 +3398,10 @@ static_assert(sizeof(lwn_slice_u8x16) == 16, "lwn_slice_u8x16");
 static_assert(alignof(lwn_slice_u8x16) == 8, "lwn_slice_u8x16");
 static_assert(offsetof(lwn_slice_u8x16, ptr) == 0, "lwn_slice_u8x16.ptr");
 static_assert(offsetof(lwn_slice_u8x16, len) == 8, "lwn_slice_u8x16.len");
-static_assert(sizeof(lwn_slice_id_variant) == 16, "lwn_slice_id_variant");
-static_assert(alignof(lwn_slice_id_variant) == 8, "lwn_slice_id_variant");
-static_assert(offsetof(lwn_slice_id_variant, ptr) == 0, "lwn_slice_id_variant.ptr");
-static_assert(offsetof(lwn_slice_id_variant, len) == 8, "lwn_slice_id_variant.len");
+static_assert(sizeof(lwn_slice_str) == 16, "lwn_slice_str");
+static_assert(alignof(lwn_slice_str) == 8, "lwn_slice_str");
+static_assert(offsetof(lwn_slice_str, ptr) == 0, "lwn_slice_str.ptr");
+static_assert(offsetof(lwn_slice_str, len) == 8, "lwn_slice_str.len");
 static_assert(sizeof(lwn_slice_slice_u8) == 16, "lwn_slice_slice_u8");
 static_assert(alignof(lwn_slice_slice_u8) == 8, "lwn_slice_slice_u8");
 static_assert(offsetof(lwn_slice_slice_u8, ptr) == 0, "lwn_slice_slice_u8.ptr");
@@ -3866,35 +3885,13 @@ static_assert(sizeof(lwn_facade_rect) == 10, "lwn_facade_rect");
 static_assert(alignof(lwn_facade_rect) == 2, "lwn_facade_rect");
 static_assert(offsetof(lwn_facade_rect, unknown_0) == 0, "lwn_facade_rect.unknown_0");
 static_assert(offsetof(lwn_facade_rect, bounds) == 2, "lwn_facade_rect.bounds");
-static_assert(sizeof(lwn_point) == 4, "lwn_point");
-static_assert(alignof(lwn_point) == 2, "lwn_point");
-static_assert(offsetof(lwn_point, v) == 0, "lwn_point.v");
-static_assert(offsetof(lwn_point, h) == 2, "lwn_point.h");
-static_assert(sizeof(lwn_timestamp) == 16, "lwn_timestamp");
-static_assert(alignof(lwn_timestamp) == 8, "lwn_timestamp");
-static_assert(offsetof(lwn_timestamp, seconds) == 0, "lwn_timestamp.seconds");
-static_assert(offsetof(lwn_timestamp, fraction) == 8, "lwn_timestamp.fraction");
-static_assert(sizeof(lwn_value_as) == 16, "lwn_value_as");
-static_assert(alignof(lwn_value_as) == 8, "lwn_value_as");
-static_assert(sizeof(lwn_value) == 24, "lwn_value");
-static_assert(alignof(lwn_value) == 8, "lwn_value");
-static_assert(offsetof(lwn_value, kind) == 0, "lwn_value.kind");
-static_assert(offsetof(lwn_value, as) == 8, "lwn_value.as");
-static_assert(sizeof(lwn_slice_variant_attribute) == 16, "lwn_slice_variant_attribute");
-static_assert(alignof(lwn_slice_variant_attribute) == 8, "lwn_slice_variant_attribute");
-static_assert(offsetof(lwn_slice_variant_attribute, ptr) == 0, "lwn_slice_variant_attribute.ptr");
-static_assert(offsetof(lwn_slice_variant_attribute, len) == 8, "lwn_slice_variant_attribute.len");
-static_assert(sizeof(lwn_variant) == 72, "lwn_variant");
-static_assert(alignof(lwn_variant) == 8, "lwn_variant");
-static_assert(offsetof(lwn_variant, version) == 0, "lwn_variant.version");
-static_assert(offsetof(lwn_variant, types) == 8, "lwn_variant.types");
-static_assert(offsetof(lwn_variant, type) == 24, "lwn_variant.type");
-static_assert(offsetof(lwn_variant, value) == 32, "lwn_variant.value");
-static_assert(offsetof(lwn_variant, attributes) == 56, "lwn_variant.attributes");
-static_assert(sizeof(lwn_id_variant) == 80, "lwn_id_variant");
-static_assert(alignof(lwn_id_variant) == 8, "lwn_id_variant");
-static_assert(offsetof(lwn_id_variant, id) == 0, "lwn_id_variant.id");
-static_assert(offsetof(lwn_id_variant, value) == 8, "lwn_id_variant.value");
+static_assert(sizeof(lwn_str_as) == 16, "lwn_str_as");
+static_assert(alignof(lwn_str_as) == 8, "lwn_str_as");
+static_assert(sizeof(lwn_str) == 24, "lwn_str");
+static_assert(alignof(lwn_str) == 8, "lwn_str");
+static_assert(offsetof(lwn_str, id) == 0, "lwn_str.id");
+static_assert(offsetof(lwn_str, kind) == 4, "lwn_str.kind");
+static_assert(offsetof(lwn_str, as) == 8, "lwn_str.as");
 static_assert(sizeof(lwn_slice_named_value) == 16, "lwn_slice_named_value");
 static_assert(alignof(lwn_slice_named_value) == 8, "lwn_slice_named_value");
 static_assert(offsetof(lwn_slice_named_value, ptr) == 0, "lwn_slice_named_value.ptr");
@@ -3907,11 +3904,14 @@ static_assert(sizeof(lwn_link_list) == 24, "lwn_link_list");
 static_assert(alignof(lwn_link_list) == 8, "lwn_link_list");
 static_assert(offsetof(lwn_link_list, items) == 0, "lwn_link_list.items");
 static_assert(offsetof(lwn_link_list, holds_extra) == 16, "lwn_link_list.holds_extra");
-static_assert(sizeof(lwn_file) == 808, "lwn_file");
+static_assert(sizeof(lwn_file) == 832, "lwn_file");
 static_assert(alignof(lwn_file) == 8, "lwn_file");
 static_assert(offsetof(lwn_file, id) == 0, "lwn_file.id");
 static_assert(offsetof(lwn_file, name) == 8, "lwn_file.name");
 static_assert(offsetof(lwn_file, doc) == 24, "lwn_file.doc");
+static_assert(offsetof(lwn_file, description) == 808, "lwn_file.description");
+static_assert(offsetof(lwn_file, window_title) == 816, "lwn_file.window_title");
+static_assert(offsetof(lwn_file, unknown_texts) == 824, "lwn_file.unknown_texts");
 static_assert(sizeof(lwn_resource) == 40, "lwn_resource");
 static_assert(alignof(lwn_resource) == 8, "lwn_resource");
 static_assert(offsetof(lwn_resource, tag) == 0, "lwn_resource.tag");
@@ -4009,6 +4009,31 @@ static_assert(sizeof(lwn_half_pair) == 4, "lwn_half_pair");
 static_assert(alignof(lwn_half_pair) == 2, "lwn_half_pair");
 static_assert(offsetof(lwn_half_pair, unknown_0) == 0, "lwn_half_pair.unknown_0");
 static_assert(offsetof(lwn_half_pair, unknown_2) == 2, "lwn_half_pair.unknown_2");
+static_assert(sizeof(lwn_point) == 4, "lwn_point");
+static_assert(alignof(lwn_point) == 2, "lwn_point");
+static_assert(offsetof(lwn_point, v) == 0, "lwn_point.v");
+static_assert(offsetof(lwn_point, h) == 2, "lwn_point.h");
+static_assert(sizeof(lwn_timestamp) == 16, "lwn_timestamp");
+static_assert(alignof(lwn_timestamp) == 8, "lwn_timestamp");
+static_assert(offsetof(lwn_timestamp, seconds) == 0, "lwn_timestamp.seconds");
+static_assert(offsetof(lwn_timestamp, fraction) == 8, "lwn_timestamp.fraction");
+static_assert(sizeof(lwn_value_as) == 16, "lwn_value_as");
+static_assert(alignof(lwn_value_as) == 8, "lwn_value_as");
+static_assert(sizeof(lwn_value) == 24, "lwn_value");
+static_assert(alignof(lwn_value) == 8, "lwn_value");
+static_assert(offsetof(lwn_value, kind) == 0, "lwn_value.kind");
+static_assert(offsetof(lwn_value, as) == 8, "lwn_value.as");
+static_assert(sizeof(lwn_slice_variant_attribute) == 16, "lwn_slice_variant_attribute");
+static_assert(alignof(lwn_slice_variant_attribute) == 8, "lwn_slice_variant_attribute");
+static_assert(offsetof(lwn_slice_variant_attribute, ptr) == 0, "lwn_slice_variant_attribute.ptr");
+static_assert(offsetof(lwn_slice_variant_attribute, len) == 8, "lwn_slice_variant_attribute.len");
+static_assert(sizeof(lwn_variant) == 72, "lwn_variant");
+static_assert(alignof(lwn_variant) == 8, "lwn_variant");
+static_assert(offsetof(lwn_variant, version) == 0, "lwn_variant.version");
+static_assert(offsetof(lwn_variant, types) == 8, "lwn_variant.types");
+static_assert(offsetof(lwn_variant, type) == 24, "lwn_variant.type");
+static_assert(offsetof(lwn_variant, value) == 32, "lwn_variant.value");
+static_assert(offsetof(lwn_variant, attributes) == 56, "lwn_variant.attributes");
 static_assert(sizeof(lwn_named_value) == 88, "lwn_named_value");
 static_assert(alignof(lwn_named_value) == 8, "lwn_named_value");
 static_assert(offsetof(lwn_named_value, name) == 0, "lwn_named_value.name");
@@ -4103,10 +4128,6 @@ static_assert(offsetof(lwn_link, unknown_boolean) == 240, "lwn_link.unknown_bool
 static_assert(offsetof(lwn_link, unknown) == 248, "lwn_link.unknown");
 static_assert(offsetof(lwn_link, unknown_target) == 264, "lwn_link.unknown_target");
 static_assert(offsetof(lwn_link, api) == 304, "lwn_link.api");
-static_assert(sizeof(lwn_variant_attribute) == 88, "lwn_variant_attribute");
-static_assert(alignof(lwn_variant_attribute) == 8, "lwn_variant_attribute");
-static_assert(offsetof(lwn_variant_attribute, name) == 0, "lwn_variant_attribute.name");
-static_assert(offsetof(lwn_variant_attribute, value) == 16, "lwn_variant_attribute.value");
 static_assert(sizeof(lwn_unit_term) == 4, "lwn_unit_term");
 static_assert(alignof(lwn_unit_term) == 2, "lwn_unit_term");
 static_assert(offsetof(lwn_unit_term, unknown_0) == 0, "lwn_unit_term.unknown_0");
@@ -4119,6 +4140,10 @@ static_assert(sizeof(lwn_field) == 32, "lwn_field");
 static_assert(alignof(lwn_field) == 8, "lwn_field");
 static_assert(offsetof(lwn_field, id) == 0, "lwn_field.id");
 static_assert(offsetof(lwn_field, value) == 8, "lwn_field.value");
+static_assert(sizeof(lwn_variant_attribute) == 88, "lwn_variant_attribute");
+static_assert(alignof(lwn_variant_attribute) == 8, "lwn_variant_attribute");
+static_assert(offsetof(lwn_variant_attribute, name) == 0, "lwn_variant_attribute.name");
+static_assert(offsetof(lwn_variant_attribute, value) == 16, "lwn_variant_attribute.value");
 static_assert(sizeof(lwn_record) == 24, "lwn_record");
 static_assert(alignof(lwn_record) == 8, "lwn_record");
 static_assert(offsetof(lwn_record, class_) == 0, "lwn_record.class");

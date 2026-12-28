@@ -139,8 +139,8 @@ pub const Doc = extern struct {
     unknown_fprt: ?*const info.FacadeRect,
     // TODO: a path not decoded.
     unknown_dllp: ?*const Path,
-    // TODO: flattened variants by id; what holds them is not known.
-    unknown_str: Slice(info.IdVariant),
+    /// DRAFT: ascending by id
+    unknown_str: Slice(info.Str),
     /// DRAFT: the named values the document keeps, in the order the file stores them
     tags: ?*const Slice(info.NamedValue),
     /// DRAFT: of a polymorphic VI, the names its selector shows
@@ -252,13 +252,19 @@ pub const Doc = extern struct {
     }
 };
 
-/// DRAFT: A whole file that a document holds.
+/// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
 pub const File = extern struct {
     /// DRAFT: the id that ties the file to the other resources about it
     id: i32,
     /// DRAFT: empty when it has none
     name: Slice(u8),
     doc: Doc,
+    /// DRAFT: of a member of an LLB, its description
+    description: ?*const info.StoredText = null,
+    /// DRAFT: of a member of an LLB, its window title
+    window_title: ?*const Slice(u8) = null,
+    // TODO: of a member of an LLB, texts, its name alone in nearly every list; not decoded.
+    unknown_texts: ?*const Slice(Slice(u8)) = null,
 };
 
 /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it

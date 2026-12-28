@@ -81,10 +81,18 @@ pub const StoredText = extern struct {
     padded: bool,
 };
 
-/// DRAFT: A flattened variant a VI stores by id.
-pub const IdVariant = extern struct {
+// TODO: what a STR resource holds the string or variant of is not known: in a VI variants by id, in an LLB the texts
+// "libraryn VIs" and "libraryn Ctrls" of ids 1 and 2.
+/// DRAFT: A STR resource: one Pascal string filling it, else a flattened variant.
+pub const Str = extern struct {
     id: i32,
-    value: Variant,
+    kind: Kind,
+    as: extern union {
+        text: Slice(u8),
+        variant: *const Variant,
+    },
+
+    pub const Kind = enum(u32) { text, variant };
 };
 
 /// DRAFT: Two words whose meaning is not known.

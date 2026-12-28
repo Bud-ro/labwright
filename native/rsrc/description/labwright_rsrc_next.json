@@ -475,6 +475,9 @@
   {"kind":"enum","name":"ImageForm","c_name":"lwn_image_form","backing":"u32","values":[
    {"name":"png","value":0},
    {"name":"raster","value":1}]},
+  {"kind":"enum","name":"StrKind","c_name":"lwn_str_kind","backing":"u32","values":[
+   {"name":"text","value":0},
+   {"name":"variant","value":1}]},
   {"kind":"enum","name":"Holds","c_name":"lwn_holds","backing":"u8","doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
    {"name":"number","value":0,"doc":"a number, its bytes big-endian two's complement"},
    {"name":"boolean","value":1,"doc":"true, or false as an empty leaf"},
@@ -1142,7 +1145,7 @@
    {"name":"unknown_vims","type":{"pointer":{"slice":{"ref":"HalfPair"}},"nullable":true},"offset":608},
    {"name":"unknown_fprt","type":{"pointer":{"ref":"FacadeRect"},"nullable":true},"offset":616},
    {"name":"unknown_dllp","type":{"pointer":{"ref":"Path"},"nullable":true},"offset":624},
-   {"name":"unknown_str","type":{"slice":{"ref":"IdVariant"}},"offset":632},
+   {"name":"unknown_str","type":{"slice":{"ref":"Str"}},"offset":632,"doc":"ascending by id"},
    {"name":"tags","type":{"pointer":{"slice":{"ref":"NamedValue"}},"nullable":true},"offset":648,"doc":"the named values the document keeps, in the order the file stores them"},
    {"name":"selector_names","type":{"slice":"text"},"offset":656,"doc":"of a polymorphic VI, the names its selector shows"},
    {"name":"constant_folded","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":672,"doc":"the objects of the block diagram LabVIEW folded into constants"},
@@ -1405,58 +1408,23 @@
   {"kind":"struct","name":"FacadeRect","c_name":"lwn_facade_rect","size":10,"align":2,"members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"bounds","type":{"ref":"Rect"},"offset":2}]},
-  {"kind":"struct","name":"Point","c_name":"lwn_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
-   {"name":"v","type":"i16","offset":0},
-   {"name":"h","type":"i16","offset":2}]},
-  {"kind":"struct","name":"Timestamp","c_name":"lwn_timestamp","size":16,"align":8,"doc":"A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of a second in units of 2^-64 s.","members":[
-   {"name":"seconds","type":"i64","offset":0},
-   {"name":"fraction","type":"u64","offset":8}]},
-  {"kind":"union","name":"ValueAs","c_name":"lwn_value_as","size":16,"align":8,"members":[
-   {"name":"number","type":"i32","tags":[0]},
-   {"name":"boolean","type":"bool","tags":[1]},
-   {"name":"bytes","type":{"slice":"u8"},"tags":[2]},
-   {"name":"text","type":"text","tags":[3]},
-   {"name":"texts","type":{"slice":"text"},"tags":[4]},
-   {"name":"rect","type":{"ref":"Rect"},"tags":[5]},
-   {"name":"point","type":{"ref":"Point"},"tags":[6]},
-   {"name":"color","type":{"ref":"Color"},"tags":[7]},
-   {"name":"object","type":{"pointer":{"ref":"Object"}},"tags":[8]},
-   {"name":"record","type":{"pointer":{"ref":"Record"}},"tags":[9]},
-   {"name":"list","type":{"pointer":{"ref":"List"}},"tags":[10]},
-   {"name":"reference","type":{"pointer":{"ref":"Object"},"nullable":true},"tags":[11],"doc":"null where the file names no object"},
-   {"name":"typed","type":{"slice":"u8"},"tags":[12]},
-   {"name":"type","type":{"pointer":{"pointer":{"ref":"Type"}}},"tags":[13],"doc":"the entry of the document's top types that names the type"},
-   {"name":"integer","type":"i64","tags":[14],"doc":"a value of an integer or enumeration type"},
-   {"name":"single","type":"f32","tags":[15],"doc":"a value of a single-precision type"},
-   {"name":"double","c_name":"double_","type":"f64","tags":[16],"doc":"a value of a double-precision type"},
-   {"name":"extended","type":{"array":"u8","len":16},"tags":[17],"doc":"a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128 number, most significant byte first"},
-   {"name":"complex_single","type":{"array":"f32","len":2},"tags":[18],"doc":"a value of a complex single-precision type: its real part, then its imaginary part"},
-   {"name":"complex_double","type":{"array":"f64","len":2},"tags":[19],"doc":"a value of a complex double-precision type: its real part, then its imaginary part"},
-   {"name":"timestamp","type":{"ref":"Timestamp"},"tags":[20]},
-   {"name":"path","type":{"pointer":{"ref":"Path"}},"tags":[21]},
-   {"name":"refnum","type":"u32","tags":[22],"doc":"a value of a refnum type: the word that names the object it refers to while the VI runs"},
-   {"name":"array","type":{"pointer":{"ref":"Elements"}},"tags":[23]},
-   {"name":"cluster","type":{"slice":{"ref":"Value"}},"tags":[24],"doc":"a value of a cluster type: the value of each member, in order"},
-   {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[25]}]},
-  {"kind":"struct","name":"Value","c_name":"lwn_value","size":24,"align":8,"doc":"What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each field holds; a value the declaration does not fit is a number or bytes.","members":[
-   {"name":"kind","type":{"ref":"ValueKind"},"offset":0},
-   {"name":"as","type":{"ref":"ValueAs"},"offset":8,"tag":"kind"}]},
-  {"kind":"struct","name":"Variant","c_name":"lwn_variant","size":72,"align":8,"doc":"A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types it holds, the one of them its value is of, and its named attributes. A string value holding a control character but tab, line feed and carriage return is held as bytes.","members":[
-   {"name":"version","type":{"ref":"Version"},"offset":0},
-   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":8},
-   {"name":"type","type":{"pointer":{"ref":"Type"},"nullable":true},"offset":24,"doc":"null when the variant holds no value"},
-   {"name":"value","type":{"ref":"Value"},"offset":32},
-   {"name":"attributes","type":{"slice":{"ref":"VariantAttribute"}},"offset":56}]},
-  {"kind":"struct","name":"IdVariant","c_name":"lwn_id_variant","size":80,"align":8,"doc":"A flattened variant a VI stores by id.","members":[
+  {"kind":"union","name":"StrAs","c_name":"lwn_str_as","size":16,"align":8,"members":[
+   {"name":"text","type":"text","tags":[0]},
+   {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[1]}]},
+  {"kind":"struct","name":"Str","c_name":"lwn_str","size":24,"align":8,"doc":"A STR resource: one Pascal string filling it, else a flattened variant.","members":[
    {"name":"id","type":"i32","offset":0},
-   {"name":"value","type":{"ref":"Variant"},"offset":8}]},
+   {"name":"kind","type":{"ref":"StrKind"},"offset":4},
+   {"name":"as","type":{"ref":"StrAs"},"offset":8,"tag":"kind"}]},
   {"kind":"struct","name":"LinkList","c_name":"lwn_link_list","size":24,"align":8,"doc":"The links of a VI as a whole, of its front panel, of its block diagram or of its data space.","members":[
    {"name":"items","type":{"slice":{"ref":"Link"}},"offset":0},
    {"name":"holds_extra","type":"bool","offset":16}]},
-  {"kind":"struct","name":"File","c_name":"lwn_file","size":808,"align":8,"doc":"A whole file that a document holds.","members":[
+  {"kind":"struct","name":"File","c_name":"lwn_file","size":832,"align":8,"doc":"A whole file that a document holds, and what an LLB keeps about it beside it.","members":[
    {"name":"id","type":"i32","offset":0,"doc":"the id that ties the file to the other resources about it"},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
-   {"name":"doc","type":{"ref":"Doc"},"offset":24}]},
+   {"name":"doc","type":{"ref":"Doc"},"offset":24},
+   {"name":"description","type":{"pointer":{"ref":"StoredText"},"nullable":true},"offset":808,"doc":"of a member of an LLB, its description"},
+   {"name":"window_title","type":{"pointer":"text","nullable":true},"offset":816,"doc":"of a member of an LLB, its window title"},
+   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":824}]},
   {"kind":"struct","name":"Resource","c_name":"lwn_resource","size":40,"align":8,"doc":"A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.","members":[
    {"name":"tag","type":{"array":"u8","len":4},"offset":0},
    {"name":"id","type":"i32","offset":4},
@@ -1531,6 +1499,48 @@
   {"kind":"struct","name":"HalfPair","c_name":"lwn_half_pair","size":4,"align":2,"doc":"Two half-words whose meaning is not known.","members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u16","offset":2}]},
+  {"kind":"struct","name":"Point","c_name":"lwn_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
+   {"name":"v","type":"i16","offset":0},
+   {"name":"h","type":"i16","offset":2}]},
+  {"kind":"struct","name":"Timestamp","c_name":"lwn_timestamp","size":16,"align":8,"doc":"A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction of a second in units of 2^-64 s.","members":[
+   {"name":"seconds","type":"i64","offset":0},
+   {"name":"fraction","type":"u64","offset":8}]},
+  {"kind":"union","name":"ValueAs","c_name":"lwn_value_as","size":16,"align":8,"members":[
+   {"name":"number","type":"i32","tags":[0]},
+   {"name":"boolean","type":"bool","tags":[1]},
+   {"name":"bytes","type":{"slice":"u8"},"tags":[2]},
+   {"name":"text","type":"text","tags":[3]},
+   {"name":"texts","type":{"slice":"text"},"tags":[4]},
+   {"name":"rect","type":{"ref":"Rect"},"tags":[5]},
+   {"name":"point","type":{"ref":"Point"},"tags":[6]},
+   {"name":"color","type":{"ref":"Color"},"tags":[7]},
+   {"name":"object","type":{"pointer":{"ref":"Object"}},"tags":[8]},
+   {"name":"record","type":{"pointer":{"ref":"Record"}},"tags":[9]},
+   {"name":"list","type":{"pointer":{"ref":"List"}},"tags":[10]},
+   {"name":"reference","type":{"pointer":{"ref":"Object"},"nullable":true},"tags":[11],"doc":"null where the file names no object"},
+   {"name":"typed","type":{"slice":"u8"},"tags":[12]},
+   {"name":"type","type":{"pointer":{"pointer":{"ref":"Type"}}},"tags":[13],"doc":"the entry of the document's top types that names the type"},
+   {"name":"integer","type":"i64","tags":[14],"doc":"a value of an integer or enumeration type"},
+   {"name":"single","type":"f32","tags":[15],"doc":"a value of a single-precision type"},
+   {"name":"double","c_name":"double_","type":"f64","tags":[16],"doc":"a value of a double-precision type"},
+   {"name":"extended","type":{"array":"u8","len":16},"tags":[17],"doc":"a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128 number, most significant byte first"},
+   {"name":"complex_single","type":{"array":"f32","len":2},"tags":[18],"doc":"a value of a complex single-precision type: its real part, then its imaginary part"},
+   {"name":"complex_double","type":{"array":"f64","len":2},"tags":[19],"doc":"a value of a complex double-precision type: its real part, then its imaginary part"},
+   {"name":"timestamp","type":{"ref":"Timestamp"},"tags":[20]},
+   {"name":"path","type":{"pointer":{"ref":"Path"}},"tags":[21]},
+   {"name":"refnum","type":"u32","tags":[22],"doc":"a value of a refnum type: the word that names the object it refers to while the VI runs"},
+   {"name":"array","type":{"pointer":{"ref":"Elements"}},"tags":[23]},
+   {"name":"cluster","type":{"slice":{"ref":"Value"}},"tags":[24],"doc":"a value of a cluster type: the value of each member, in order"},
+   {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[25]}]},
+  {"kind":"struct","name":"Value","c_name":"lwn_value","size":24,"align":8,"doc":"What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each field holds; a value the declaration does not fit is a number or bytes.","members":[
+   {"name":"kind","type":{"ref":"ValueKind"},"offset":0},
+   {"name":"as","type":{"ref":"ValueAs"},"offset":8,"tag":"kind"}]},
+  {"kind":"struct","name":"Variant","c_name":"lwn_variant","size":72,"align":8,"doc":"A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types it holds, the one of them its value is of, and its named attributes. A string value holding a control character but tab, line feed and carriage return is held as bytes.","members":[
+   {"name":"version","type":{"ref":"Version"},"offset":0},
+   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":8},
+   {"name":"type","type":{"pointer":{"ref":"Type"},"nullable":true},"offset":24,"doc":"null when the variant holds no value"},
+   {"name":"value","type":{"ref":"Value"},"offset":32},
+   {"name":"attributes","type":{"slice":{"ref":"VariantAttribute"}},"offset":56}]},
   {"kind":"struct","name":"NamedValue","c_name":"lwn_named_value","size":88,"align":8,"doc":"A named value a VI or control keeps beside its panels and diagrams.","members":[
    {"name":"name","type":"text","offset":0},
    {"name":"value","type":{"ref":"Variant"},"offset":16}]},
@@ -1629,9 +1639,6 @@
    {"name":"unknown","type":{"slice":"u8"},"offset":248},
    {"name":"unknown_target","type":{"ref":"Named"},"offset":264},
    {"name":"api","type":{"ref":"LinkApi"},"offset":304}]},
-  {"kind":"struct","name":"VariantAttribute","c_name":"lwn_variant_attribute","size":88,"align":8,"members":[
-   {"name":"name","type":"text","offset":0},
-   {"name":"value","type":{"ref":"Variant"},"offset":16}]},
   {"kind":"struct","name":"UnitTerm","c_name":"lwn_unit_term","size":4,"align":2,"members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u16","offset":2}]},
@@ -1641,6 +1648,9 @@
   {"kind":"struct","name":"Field","c_name":"lwn_field","size":32,"align":8,"members":[
    {"name":"id","type":{"ref":"FieldId"},"offset":0},
    {"name":"value","type":{"ref":"Value"},"offset":8}]},
+  {"kind":"struct","name":"VariantAttribute","c_name":"lwn_variant_attribute","size":88,"align":8,"members":[
+   {"name":"name","type":"text","offset":0},
+   {"name":"value","type":{"ref":"Variant"},"offset":16}]},
   {"kind":"struct","name":"Record","c_name":"lwn_record","size":24,"align":8,"doc":"A value that has a class but, unlike an object, no oid.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"Class"},"offset":0},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":8,"doc":"its fields in the order the file stores them"}]},

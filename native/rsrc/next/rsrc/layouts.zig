@@ -9,6 +9,7 @@ const info = @import("../model/info.zig");
 const Object = @import("../model/tree.zig").Object;
 const Picc = @import("../model/pictures.zig").Picc;
 const Slice = @import("../model/slice.zig").Slice;
+const Variant = @import("../model/tree.zig").Variant;
 
 const font_table_version = "\x00\x01";
 const predefined_fonts = "\x00\x03";
@@ -162,9 +163,16 @@ pub fn facadeRect(c: anytype, v: *info.FacadeRect) @TypeOf(c.*).Error!void {
     try c.int(i16, &v.bounds.right);
 }
 
-/// DRAFT: STR of a VI: a flattened variant.
-pub fn idVariant(c: anytype, v: *info.IdVariant) @TypeOf(c.*).Error!void {
-    try flat.variant(c, &v.value, 0);
+/// DRAFT: STR: one Pascal string filling the body, else a flattened variant.
+pub fn str(c: anytype, v: *info.Str) @TypeOf(c.*).Error!void {
+    if (@TypeOf(c.*).reads) v.kind = if (c.body.len != 0 and c.body[0] == c.body.len - 1) .text else .variant;
+    switch (v.kind) {
+        .text => try c.text(u8, &v.as.text),
+        .variant => {
+            if (@TypeOf(c.*).reads) v.as = .{ .variant = try c.arena.create(Variant) };
+            try flat.variant(c, @constCast(v.as.variant), 0);
+        },
+    }
 }
 
 /// DRAFT: Big-endian words to the end of the body, which may be none.
@@ -219,6 +227,11 @@ fn topVariant(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
 /// DRAFT: Pascal strings after a word that counts them.
 pub fn pascalTexts(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
     try c.list(u32, Slice(u8), v, codec.pascal);
+}
+
+/// DRAFT: Pascal strings after a half-word that counts them.
+pub fn shortPascalTexts(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
+    try c.list(u16, Slice(u8), v, codec.pascal);
 }
 
 /// DRAFT: Sixteen-byte digests to the end of the body.
