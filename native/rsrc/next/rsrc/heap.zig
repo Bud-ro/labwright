@@ -724,6 +724,45 @@ pub fn eachChild(o: *const Object, context: anytype, comptime visit: fn (@TypeOf
     }
 }
 
+/// DRAFT: Calls `visit(context, child)` on every object `o` holds as its own, in the order a file of LabVIEW of
+/// `version` stores them.
+pub fn eachInOrder(o: *const Object, version: ?Version, context: anytype, comptime visit: fn (@TypeOf(context), *const Object) void) void {
+    switch (o.kind) {
+        inline else => |k| {
+            const ms = comptime members(k);
+            var buf: [ms.len]u8 = undefined;
+            const rest = o.rest.items();
+            var r: usize = 0;
+            for (chosen(o, ms, version, &buf)) |i| {
+                while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) eachIn(rest[r].value, context, visit);
+                inline for (ms, 0..) |m, j| {
+                    if (i == j) {
+                        const v = get(m, o);
+                        if (m.T == ?*const Object) {
+                            if (owns(o, v.*)) visit(context, v.*.?);
+                        } else if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
+                            for (v.items()) |c| {
+                                const x: ?*const Object = c;
+                                if (owns(o, x)) visit(context, x.?);
+                            }
+                        }
+                    }
+                }
+            }
+            for (rest[r..]) |f| eachIn(f.value, context, visit);
+        },
+    }
+}
+
+fn eachIn(v: Value, context: anytype, comptime visit: fn (@TypeOf(context), *const Object) void) void {
+    switch (v.kind) {
+        .object => visit(context, v.as.object),
+        .record => for (v.as.record.rest.items()) |f| eachIn(f.value, context, visit),
+        .list => for (v.as.list.items.items()) |item| eachIn(item.value, context, visit),
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+    }
+}
+
 fn holdsOf(id: catalog.FieldId) catalog.Holds {
     return object_decls[@backingInt(id)].holds;
 }

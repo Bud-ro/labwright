@@ -1,8 +1,9 @@
 //! DRAFT: The geometry of a block diagram: the routes of its wires as LabVIEW stores them and the runs they
-//! give. Every type is laid out for C.
+//! give, and what a viewer paints of a heap. Every type is laid out for C.
 
 const Object = @import("tree.zig").Object;
 const Point = @import("tree.zig").Point;
+const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 
 /// DRAFT: The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn
@@ -94,4 +95,54 @@ pub const End = extern struct {
     point: Point,
     /// DRAFT: the direction the wire travels as it comes to the end; none where the run has no length
     heading: Headings,
+};
+
+/// DRAFT: One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the
+/// list that holds it.
+pub const Paint = extern struct {
+    object: *const Object,
+    part: Part = .whole,
+    flags: Flags = .{},
+    /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
+    /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
+    rect: Rect = .{},
+    /// DRAFT: of a wire terminal, the wire whose color it takes
+    wire: ?*const Object = null,
+    /// DRAFT: of an arrow, the object it points at
+    target: ?*const Object = null,
+    /// DRAFT: of an arrow, where the object it points at lies
+    target_rect: Rect = .{},
+
+    pub const Part = enum(u8) {
+        /// DRAFT: all of the object that no other row of it paints
+        whole,
+        /// DRAFT: the box behind a label's text
+        backing,
+        /// DRAFT: a label's text, or the value of a constant
+        text,
+        /// DRAFT: the arrow from a label to the object it is attached to
+        arrow,
+        /// DRAFT: the strip of a selector label, without its text
+        strip,
+    };
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: inside the frame a disable structure shows disabled
+        disabled: bool = false,
+        /// DRAFT: a case structure one of whose frames is chosen by no error
+        error_case: bool = false,
+        /// DRAFT: a tunnel painted hollow
+        hollow: bool = false,
+        /// DRAFT: a tunnel painted with a dot in its middle
+        center_dot: bool = false,
+        /// DRAFT: a terminal on a structure's border painted as the square a wire meets
+        wire_terminal: bool = false,
+        /// DRAFT: a terminal on a structure's border painted as the picture its termBMPs names
+        glyph: bool = false,
+        /// DRAFT: one of the boxes in which an array shell wraps its elements; `rect` is the box
+        shell_wrap: bool = false,
+        /// DRAFT: a label of a front panel, whose text the row of the whole paints
+        label: bool = false,
+        unused_8: u24 = 0,
+    };
 };

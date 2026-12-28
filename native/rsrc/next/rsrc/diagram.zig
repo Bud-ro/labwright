@@ -12,6 +12,7 @@ const heap = @import("heap.zig");
 const Link = @import("../model/deps.zig").Link;
 const LinkList = @import("../model/deps.zig").LinkList;
 const model = @import("../model/tree.zig");
+const paint = @import("paint.zig");
 const Object = model.Object;
 const Role = model.TerminalHolder.Role;
 const Slice = @import("../model/slice.zig").Slice;
@@ -117,6 +118,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
+    try paint.compute(arena, gpa, heaps, version);
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }

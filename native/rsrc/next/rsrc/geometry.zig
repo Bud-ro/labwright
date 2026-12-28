@@ -63,6 +63,8 @@ const Children = struct {
 
     fn originOf(c: Children, o: *const Object) Point {
         const owner = c.owner;
+        // TODO: no route checks this rule, which the old reader followed: files of LabVIEW 8.5 store no
+        // compressed wire table.
         if (c.placer.before86 and isStructure(owner) and owner.kind != .flat_sequence and o.kind != .label) return c.outer;
         if (!c.placer.panel or owner.class != .pane or !member(owner, o)) return c.inner;
         const pane = owner.as.pane;
@@ -137,24 +139,50 @@ pub fn terminal(o: *const Object) void {
     }
 }
 
-/// DRAFT: The area of control `c` but its label: where a shown label of text lies inside it, the parts of the
-/// control but the label, their union or the decoration that shares its bottom right corner, within its area.
+/// DRAFT: The area of `c` but its label: where the first text label it holds that has text is shown and lies
+/// inside it, the decoration it holds that shares its bottom right corner, else the union of the other objects it
+/// holds, within its area.
 pub fn body(c: *const Object) Rect {
-    const box = c.area;
-    if (c.kind != .control) return box;
-    const label = c.as.control.label orelse return box;
-    if (label.objFlags.label_hidden or label.as.label.textRecField.text.len == 0 or !inside(label.area, box)) return box;
-    var all: ?Rect = null;
-    var frame: ?Rect = null;
-    for (c.as.control.parts.items()) |p| {
-        if (p == label or !isPositive(p.area)) continue;
-        all = if (all) |u| join(u, p.area) else p.area;
-        if (frame == null and p.class == .chrome and p.area.right == box.right and p.area.bottom == box.bottom) frame = p.area;
-    }
-    const v = frame orelse all orelse return box;
+    var b: Body = .{ .box = c.area };
+    heap.eachChild(c, &b, Body.label);
+    for (c.rest.items()) |f| b.value(f.value, Body.label);
+    const label = b.found orelse return b.box;
+    if (label.objFlags.label_hidden or !inside(label.area, b.box)) return b.box;
+    heap.eachChild(c, &b, Body.child);
+    for (c.rest.items()) |f| b.value(f.value, Body.child);
+    const v = b.frame orelse b.all orelse return b.box;
+    const box = b.box;
     const clipped: Rect = .{ .top = @max(v.top, box.top), .left = @max(v.left, box.left), .bottom = @min(v.bottom, box.bottom), .right = @min(v.right, box.right) };
     return if (isPositive(clipped)) clipped else box;
 }
+
+const Body = struct {
+    box: Rect,
+    found: ?*const Object = null,
+    all: ?Rect = null,
+    frame: ?Rect = null,
+
+    fn label(b: *Body, o: *const Object) void {
+        if (b.found != null or o.class != .text_label) return;
+        if (std.mem.trim(u8, o.as.label.textRecField.text.items(), &std.ascii.whitespace).len != 0) b.found = o;
+    }
+
+    fn child(b: *Body, o: *const Object) void {
+        if (o == b.found or std.meta.eql(o.bounds, Rect{}) or !isPositive(o.area)) return;
+        b.all = if (b.all) |u| join(u, o.area) else o.area;
+        const decoration = o.class == .chrome or o.class == .list_item or o.class == .attachment_arrow;
+        if (b.frame == null and decoration and o.area.right == b.box.right and o.area.bottom == b.box.bottom) b.frame = o.area;
+    }
+
+    fn value(b: *Body, v: model.Value, comptime visit: fn (*Body, *const Object) void) void {
+        switch (v.kind) {
+            .object => visit(b, v.as.object),
+            .list => for (v.as.list.items.items()) |item| b.value(item.value, visit),
+            .record => for (v.as.record.rest.items()) |f| b.value(f.value, visit),
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        }
+    }
+};
 
 pub fn isPositive(r: Rect) bool {
     return r.right > r.left and r.bottom > r.top;

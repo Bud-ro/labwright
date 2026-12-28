@@ -40,6 +40,7 @@ test {
     _ = @import("rsrc/diagram.zig");
     _ = @import("rsrc/fixed.zig");
     _ = @import("rsrc/geometry.zig");
+    _ = @import("rsrc/paint.zig");
     _ = @import("model/versions.zig");
     _ = @import("rsrc/zlib.zig");
     _ = lw;

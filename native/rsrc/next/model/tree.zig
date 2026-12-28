@@ -9,12 +9,17 @@ const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
 const End = geometry.End;
+const Paint = geometry.Paint;
 const Route = geometry.Route;
 const Segment = geometry.Segment;
 
 /// DRAFT: A front panel or a block diagram: a tree of objects under one root.
 pub const Heap = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Heap){.paint};
+
     root: *const Object,
+    /// DRAFT: what a viewer paints of the heap, in the order to paint it
+    paint: Slice(Paint) = .empty,
 };
 
 /// DRAFT: Whether member `name` of `S` is one `Doc.parse` works out from the others, which emit does not write

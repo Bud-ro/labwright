@@ -1,0 +1,783 @@
+//! DRAFT: Works out what a viewer paints of each heap, part by part in the order to paint it: `Heap.paint`.
+//! `compute` runs inside `Doc.parse`, after the geometry.
+
+const std = @import("std");
+
+const catalog = @import("../catalog.zig");
+const geometry = @import("geometry.zig");
+const heap = @import("heap.zig");
+const model = @import("../model/tree.zig");
+const Version = @import("../model/versions.zig").Version;
+const Flags = Paint.Flags;
+const Object = model.Object;
+const Paint = @import("../model/geometry.zig").Paint;
+const Rect = model.Rect;
+
+const max_extent = 8000;
+const ancestor_limit = 64;
+const cluster_limit = 8;
+const terminal_limit = 9;
+const shell_width = 40;
+const shell_height = 24;
+const escape_slack = 32;
+const no_error = "No Error";
+const disabled_label = "disabled";
+
+/// DRAFT: An object of a heap in the order the file stores them, its descendants the rows after it up to `end`.
+const Row = struct {
+    object: *const Object,
+    parent: u32,
+    end: u32,
+    depth: u32,
+    hidden: bool = false,
+    disabled: bool = false,
+    keep: bool = false,
+    flags: Flags = .{},
+    rect: ?Rect = null,
+    /// DRAFT: of a terminal painted as a glyph, the row of its structure
+    glyph_of: u32 = none,
+    /// DRAFT: of a wire, that it is shown
+    visible: bool = false,
+    /// DRAFT: of a wire terminal: the order in which the shown wires first meet it, the array dimensions of the
+    /// first wire, whether another carries others, and the last wire that meets it
+    appear: u32 = none,
+    dims: u32 = none,
+    dims_differ: bool = false,
+    wire: ?*const Object = null,
+};
+
+const none = std.math.maxInt(u32);
+
+/// DRAFT: The rows of a heap, and its objects sorted by address so that the row of each is found.
+const Rows = struct {
+    all: std.ArrayList(Row) = .empty,
+    sorted: std.ArrayList(u32) = .empty,
+
+    fn find(r: *const Rows, o: *const Object) ?u32 {
+        const items = r.sorted.items;
+        var lo: usize = 0;
+        var hi = items.len;
+        while (lo < hi) {
+            const mid = lo + (hi - lo) / 2;
+            if (@intFromPtr(r.all.items[items[mid]].object) < @intFromPtr(o)) lo = mid + 1 else hi = mid;
+        }
+        return if (lo < items.len and r.all.items[items[lo]].object == o) items[lo] else null;
+    }
+};
+
+const Walk = struct {
+    gpa: std.mem.Allocator,
+    rows: *std.ArrayList(Row),
+    version: ?Version,
+    parent: u32,
+    depth: u32,
+    failed: bool = false,
+
+    fn visit(w: *Walk, o: *const Object) void {
+        const at: u32 = @intCast(w.rows.items.len);
+        w.rows.append(w.gpa, .{ .object = o, .parent = w.parent, .end = at + 1, .depth = w.depth }) catch {
+            w.failed = true;
+            return;
+        };
+        var inner: Walk = .{ .gpa = w.gpa, .rows = w.rows, .version = w.version, .parent = at, .depth = w.depth + 1 };
+        heap.eachInOrder(o, w.version, &inner, visit);
+        if (inner.failed) w.failed = true;
+        w.rows.items[at].end = @intCast(w.rows.items.len);
+    }
+};
+
+/// DRAFT: Works out `Heap.paint` of `heaps`, a front panel and a block diagram of a file LabVIEW of `version`
+/// saved, allocating the rows in `arena` and what it works with in `gpa`.
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, version: ?Version) error{OutOfMemory}!void {
+    for (heaps, [_]bool{ true, false }) |h, panel| {
+        const present = h orelse continue;
+        var rows: Rows = .{};
+        defer {
+            rows.all.deinit(gpa);
+            rows.sorted.deinit(gpa);
+        }
+        var w: Walk = .{ .gpa = gpa, .rows = &rows.all, .version = version, .parent = none, .depth = 0 };
+        w.visit(present.root);
+        if (w.failed) return error.OutOfMemory;
+        try rows.sorted.resize(gpa, rows.all.items.len);
+        for (rows.sorted.items, 0..) |*x, k| x.* = @intCast(k);
+        std.mem.sortUnstable(u32, rows.sorted.items, &rows, lessAddress);
+        var out: std.ArrayList(Paint) = .empty;
+        if (panel) try panelList(gpa, arena, &rows, &out) else try diagramList(gpa, arena, &rows, &out);
+        @constCast(present).paint = .of(out.items);
+    }
+}
+
+fn lessAddress(rows: *const Rows, a: u32, b: u32) bool {
+    return @intFromPtr(rows.all.items[a].object) < @intFromPtr(rows.all.items[b].object);
+}
+
+fn bounded(o: *const Object) bool {
+    return !std.meta.eql(o.bounds, Rect{});
+}
+
+fn width(r: Rect) i32 {
+    return @as(i32, r.right) - r.left;
+}
+
+fn height(r: Rect) i32 {
+    return @as(i32, r.bottom) - r.top;
+}
+
+fn area(r: Rect) i64 {
+    return @as(i64, width(r)) * height(r);
+}
+
+fn disjoint(a: Rect, b: Rect) bool {
+    return a.right <= b.left or a.left >= b.right or a.bottom <= b.top or a.top >= b.bottom;
+}
+
+fn isStructure(o: *const Object) bool {
+    return switch (o.class) {
+        .for_loop, .while_loop, .stacked_sequence, .case_structure, .array, .cluster, .type_definition, .root, .flat_sequence, .disable_structure, .event_structure, .timed_loop, .pane, .sequence_frame, .math_script_node, .in_place_element_structure => true,
+        else => false,
+    };
+}
+
+fn isWire(o: *const Object) bool {
+    return o.class == .signal or o.class == .source_node;
+}
+
+fn isTextLabel(o: *const Object) bool {
+    return o.class == .text_label or o.class == .case_selector_label;
+}
+
+fn isControlTerminal(o: *const Object) bool {
+    return switch (o.class) {
+        .numeric, .boolean, .enum_ring, .path, .string => true,
+        else => false,
+    };
+}
+
+fn isFramed(o: *const Object) bool {
+    return switch (o.class) {
+        .case_structure, .disable_structure, .event_structure, .stacked_sequence => true,
+        else => false,
+    };
+}
+
+fn textOf(o: *const Object) []const u8 {
+    const t = if (o.kind == .label) o.as.label.textRecField.text else if (o.kind == .part) o.as.part.textRecField.text else return "";
+    return std.mem.trim(u8, t.items(), &std.ascii.whitespace);
+}
+
+fn hideSubtree(rows: []Row, at: u32) void {
+    for (rows[at..rows[at].end]) |*r| r.hidden = true;
+}
+
+fn ancestor(rows: []const Row, at: u32, limit: u32, comptime pred: fn (*const Object) bool) ?u32 {
+    var p = rows[at].parent;
+    var left = limit;
+    while (p != none and left > 0) : (left -= 1) {
+        if (pred(rows[p].object)) return p;
+        p = rows[p].parent;
+    }
+    return null;
+}
+
+/// DRAFT: Hides the frames a structure does not show and what lies inside them, what an XNode holds, and what of
+/// a pane of a block diagram lies outside the pane.
+fn hide(rows: []Row) void {
+    for (rows, 0..) |row, k| {
+        const o = row.object;
+        switch (o.kind) {
+            .structure, .loop, .flat_sequence, .case_structure => {
+                const st = o.as.structure;
+                const frames = st.frames.items();
+                if (frames.len >= 2 and isFramed(o) and geometry.isPositive(o.area)) {
+                    // TODO: where dIdx names no frame, which frame LabVIEW shows is not established; the first is.
+                    const shown = st.shown orelse frames[0];
+                    for (rows[k + 1 .. row.end], k + 1..) |r, at| {
+                        if (r.parent == k and r.object.class == .frame and r.object != shown) hideSubtree(rows, @intCast(at));
+                    }
+                }
+            },
+            else => {},
+        }
+        if (o.class == .xnode) {
+            for (rows[k + 1 .. row.end]) |*r| r.hidden = true;
+        }
+        if (o.class == .pane) {
+            const box = o.area;
+            for (rows[k + 1 .. row.end], k + 1..) |r, at| {
+                if (r.parent != k or !bounded(r.object)) continue;
+                const b = r.object.area;
+                if (b.left < box.left or b.top < box.top or b.right > box.right or b.bottom > box.bottom) hideSubtree(rows, @intCast(at));
+            }
+        }
+    }
+}
+
+/// DRAFT: Marks a case structure with a frame chosen by no error, and disables what lies inside the frame a
+/// disable structure shows where its selector names it disabled.
+fn mark(rows: []Row) void {
+    for (rows, 0..) |row, k| {
+        const o = row.object;
+        if (o.class != .case_structure and o.class != .disable_structure) continue;
+        var selector: ?*const Object = null;
+        for (rows[k + 1 .. row.end]) |r| {
+            if (r.parent == k and r.object.class == .case_selector_label) {
+                if (selector == null) selector = r.object;
+                if (o.class == .case_structure and std.mem.eql(u8, textOf(r.object), no_error)) rows[k].flags.error_case = true;
+            }
+        }
+        if (o.class != .disable_structure) continue;
+        const s = selector orelse continue;
+        if (!std.ascii.eqlIgnoreCase(textOf(s), disabled_label)) continue;
+        const shown = o.as.structure.shown orelse continue;
+        for (rows[k + 1 .. row.end], k + 1..) |r, at| {
+            if (r.object != shown) continue;
+            for (rows[at + 1 .. r.end]) |*x| x.disabled = true;
+            break;
+        }
+    }
+}
+
+/// DRAFT: The area of the object an end of a wire lies on: the box of the control of a constant, else the area of
+/// the nearest object that holds it or is it and has bounds.
+fn anchor(e: *const Object) ?Rect {
+    if (e.kind == .terminal_holder) {
+        if (e.as.terminal_holder.dcoRef) |d| {
+            if (d.kind == .constant) return e.as.terminal_holder.area;
+        }
+    }
+    var at: ?*const Object = e;
+    while (at) |x| : (at = x.owner) {
+        if (bounded(x)) return x.area;
+    }
+    return null;
+}
+
+/// DRAFT: Where a wire end lies when the object it is on is empty: its terminal's area, else the area of the
+/// nearest object that holds it, is shown and is not the root.
+fn endBox(rows: *const Rows, e: *const Object) ?Rect {
+    if (anchor(e)) |a| {
+        if (geometry.isPositive(a)) return a;
+    }
+    if (e.kind == .terminal_holder and geometry.isPositive(e.as.terminal_holder.area)) return e.as.terminal_holder.area;
+    var at: ?*const Object = e;
+    var left: u32 = ancestor_limit;
+    while (at) |x| : (at = x.owner) {
+        if (left == 0) break;
+        left -= 1;
+        const r = rows.find(x) orelse continue;
+        if (!rows.all.items[r].hidden and geometry.isPositive(x.area)) return if (x.owner == null) null else x.area;
+    }
+    return null;
+}
+
+fn visibleWire(rows: *const Rows, at: u32) bool {
+    const o = rows.all.items[at].object;
+    if (rows.all.items[at].hidden) return false;
+    var first: ?Rect = null;
+    var count: u32 = 0;
+    var distinct = false;
+    for (o.as.wire.terminals.items()) |end| {
+        const e = end orelse continue;
+        const b = endBox(rows, e) orelse continue;
+        if (first) |f| {
+            if (!std.meta.eql(f, b)) distinct = true;
+        } else first = b;
+        count += 1;
+    }
+    return count >= 2 and distinct;
+}
+
+/// DRAFT: The part that draws terminal `e`, which lies on a structure's border where it is a tunnel, a shift
+/// register or a selector.
+fn part(e: *const Object) ?*const Object {
+    if (e.kind != .terminal_holder) return null;
+    const d = e.as.terminal_holder.dcoRef orelse return null;
+    return switch (d.kind) {
+        .terminal, .tunnel, .shift_register => d,
+        else => null,
+    };
+}
+
+fn onBorder(o: *const Object) bool {
+    return switch (o.class) {
+        .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel, .left_shift_register, .right_shift_register, .case_selector_terminal => true,
+        else => false,
+    };
+}
+
+fn placedArea(e: *const Object) ?Rect {
+    if (e.kind != .terminal_holder) return null;
+    const a = e.as.terminal_holder.area;
+    if (a.right == a.left and a.bottom == a.top) return null;
+    return a;
+}
+
+const center_dot_bits = 0x3 << 20;
+
+/// DRAFT: How many array dimensions surround the type a wire's lastSignalKind names, or null where the code and
+/// depth it holds give none.
+pub fn arrayDims(kind: i32) ?u32 {
+    const code: u8 = @truncate(@as(u32, @bitCast(kind)));
+    const depth: u32 = @as(u32, @bitCast(kind)) >> 8 & 0xf;
+    const base: u32 = switch (@as(catalog.TypeCode, @fromBackingInt(code))) {
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
+        .string, .path, .picture => 2,
+        .cluster, .cluster_variant, .variant, .measure_data => 3,
+        else => return if (depth == 1) 0 else null,
+    };
+    return if (depth < base) null else depth - base;
+}
+
+/// DRAFT: Marks each terminal on a structure's border that a shown wire meets as a wire terminal, hollow where it
+/// says so or the wires it meets carry arrays of different dimensions.
+fn borders(rows: *Rows, visible: []const u32) void {
+    var appear: u32 = 0;
+    for (visible) |at| {
+        const w = rows.all.items[at].object;
+        const d = arrayDims(w.as.wire.lastSignalKind);
+        for (w.as.wire.terminals.items()) |end| {
+            const e = end orelse continue;
+            const t = part(e) orelse continue;
+            const r = &rows.all.items[rows.find(t) orelse continue];
+            if (r.appear == none) {
+                r.appear = appear;
+                appear += 1;
+            }
+            const box = placedArea(e) orelse continue;
+            if (d) |dims| {
+                if (r.dims == none) r.dims = dims else if (r.dims != dims) r.dims_differ = true;
+            }
+            if (!onBorder(t)) continue;
+            r.flags.wire_terminal = true;
+            r.keep = true;
+            if (r.rect == null) r.rect = box;
+            if (anchor(e)) |a| {
+                if (width(a) > 0 or height(a) > 0) r.wire = w;
+            }
+        }
+    }
+    for (rows.all.items) |*r| {
+        if (!r.flags.wire_terminal) continue;
+        const t = r.object;
+        if (t.objFlags.tunnel_hollow or r.dims_differ) r.flags.hollow = true;
+        if (@as(u32, @bitCast(t.objFlags)) & center_dot_bits == center_dot_bits) r.flags.center_dot = true;
+    }
+}
+
+fn scaffolding(rows: []const Row, at: u32) bool {
+    const o = rows[at].object;
+    switch (o.class) {
+        .chrome, .pane, .polymorphic_selector => return true,
+        .connector_terminal => if (!bounded(o)) return true,
+        .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
+        .numeric_display, .control_part, .terminal_cluster, .item_list => if (ancestor(rows, at, ancestor_limit, isControlTerminal) != null) return true,
+        else => {},
+    }
+    var p = rows[at].parent;
+    var left: u32 = cluster_limit;
+    while (p != none and left > 0) : (left -= 1) {
+        const x = rows[p].object;
+        if (x.class == .cluster and bounded(x) and width(x.area) <= shell_width and height(x.area) <= shell_height) return true;
+        p = rows[p].parent;
+    }
+    return false;
+}
+
+fn isConstant(o: *const Object) bool {
+    return o.class == .constant;
+}
+
+/// DRAFT: Whether an object under a constant, or one of the objects between, lies apart from the outermost of
+/// them with a positive area.
+fn escapesConstant(rows: []const Row, at: u32) bool {
+    var chain: [ancestor_limit]u32 = undefined;
+    var n: usize = 0;
+    var p = rows[at].parent;
+    const under = while (p != none and n < ancestor_limit) {
+        if (rows[p].object.class == .constant) break true;
+        chain[n] = p;
+        n += 1;
+        p = rows[p].parent;
+    } else false;
+    if (!under) return false;
+    var k = n;
+    const outer = while (k > 0) {
+        k -= 1;
+        if (geometry.isPositive(rows[chain[k]].object.area) and bounded(rows[chain[k]].object)) break chain[k];
+    } else return false;
+    const box = rows[outer].object.area;
+    for (chain[0..n]) |a| {
+        const x = rows[a].object;
+        if (!bounded(x) or !geometry.isPositive(x.area) or a == outer) continue;
+        if (disjoint(x.area, box)) return true;
+    }
+    const o = rows[at].object;
+    if (isTextLabel(o) or !bounded(o)) return false;
+    return geometry.isPositive(o.area) and disjoint(o.area, box);
+}
+
+fn escapesStructure(rows: []const Row, at: u32) bool {
+    const o = rows[at].object;
+    if (isTextLabel(o) or isWire(o) or !bounded(o) or !geometry.isPositive(o.area)) return false;
+    const b = o.area;
+    var p = rows[at].parent;
+    var left: u32 = ancestor_limit;
+    while (p != none and left > 0) : (left -= 1) {
+        const x = rows[p].object;
+        if (x.class == .source_node) return false;
+        if (isStructure(x) and bounded(x) and geometry.isPositive(x.area)) {
+            const box = x.area;
+            return b.right <= box.left - escape_slack or b.left >= box.right + escape_slack or b.bottom <= box.top - escape_slack or b.top >= box.bottom + escape_slack;
+        }
+        p = rows[p].parent;
+    }
+    return false;
+}
+
+fn drawable(rows: []const Row, at: u32) bool {
+    const row = rows[at];
+    const o = row.object;
+    if (!bounded(o)) return false;
+    const b = o.area;
+    if (b.bottom < b.top or b.right < b.left) return false;
+    if (!isWire(o) and !geometry.isPositive(b)) return false;
+    if (width(b) >= max_extent or height(b) >= max_extent) return false;
+    if (row.hidden or o.class == .source_node or o.class == .attachment_arrow) return false;
+    if (escapesConstant(rows, at) or escapesStructure(rows, at)) return false;
+    if (isTextLabel(o) and b.left == 0 and b.bottom == 0) return false;
+    return !scaffolding(rows, at);
+}
+
+/// DRAFT: Of each terminal on a structure's border that draws a picture and that no wire terminal covers, the row
+/// of the structure it is painted after.
+fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
+    var squares: std.ArrayList(Rect) = .empty;
+    defer squares.deinit(gpa);
+    for (rows) |r| {
+        if (r.flags.wire_terminal and r.rect != null) try squares.append(gpa, r.rect.?);
+    }
+    for (rows, 0..) |row, k| {
+        const o = row.object;
+        if (o.kind != .terminal and o.kind != .tunnel and o.kind != .shift_register) continue;
+        const t = o.as.terminal;
+        if (t.termBMPs == 0 or !geometry.isPositive(t.termBounds)) continue;
+        if (o.owner) |h| {
+            if (h.kind == .terminal_holder and h.as.terminal_holder.dcoRef == o and h.objFlags.glyph_hidden) continue;
+        }
+        const p = ancestor(rows, @intCast(k), terminal_limit, isStructure) orelse continue;
+        if (!rows[p].keep) continue;
+        const covered = for (squares.items) |q| {
+            if (std.meta.eql(q, t.area)) break true;
+        } else false;
+        if (covered) continue;
+        rows[k].glyph_of = p;
+    }
+}
+
+const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };
+
+fn phaseOf(rows: []const Row, at: u32) Phase {
+    const row = rows[at];
+    const o = row.object;
+    if (row.flags.wire_terminal) return .wire_terminal;
+    if (o.class == .case_selector_label) return if (o.owner != null and isStructure(o.owner.?)) .selector else .label;
+    if (o.class == .text_label) return .label;
+    if (o.class == .chrome or o.class == .list_item or o.class == .attachment_arrow) return .decoration;
+    if (isStructure(o)) return .structure;
+    if (isWire(o)) return if (o.class == .signal and row.visible) .wire else .wire_object;
+    return .solid;
+}
+
+fn borderRank(o: *const Object) u8 {
+    return switch (o.class) {
+        .loop_tunnel, .case_tunnel => 0,
+        .left_shift_register, .right_shift_register => 1,
+        else => 2,
+    };
+}
+
+fn rowOf(row: Row) Paint {
+    return .{ .object = row.object, .flags = row.flags, .rect = row.rect orelse if (bounded(row.object)) row.object.area else .{} };
+}
+
+const Ranked = struct { at: u32, key: i64 };
+
+fn byKey(_: void, a: Ranked, b: Ranked) bool {
+    return a.key < b.key;
+}
+
+/// DRAFT: The rows `keep` marks, by depth, each depth in the order of the file.
+fn byDepth(gpa: std.mem.Allocator, rows: []const Row, comptime keep: fn (Row) bool) error{OutOfMemory}![]u32 {
+    var deepest: u32 = 0;
+    var total: usize = 0;
+    for (rows) |r| {
+        if (!keep(r)) continue;
+        deepest = @max(deepest, r.depth);
+        total += 1;
+    }
+    const counts = try gpa.alloc(u32, deepest + 2);
+    defer gpa.free(counts);
+    @memset(counts, 0);
+    for (rows) |r| {
+        if (keep(r)) counts[r.depth + 1] += 1;
+    }
+    for (1..counts.len) |d| counts[d] += counts[d - 1];
+    const out = try gpa.alloc(u32, total);
+    for (rows, 0..) |r, k| {
+        if (!keep(r)) continue;
+        out[counts[r.depth]] = @intCast(k);
+        counts[r.depth] += 1;
+    }
+    return out;
+}
+
+fn kept(r: Row) bool {
+    return r.keep;
+}
+
+fn backed(rows: []const Row, at: u32) bool {
+    const o = rows[at].object;
+    if (o.kind != .label or o.objFlags.label_hidden) return false;
+    const color: u32 = @bitCast(o.as.label.backgroundColor);
+    if (color == 0 or color == transparent or color == transparent_high) return false;
+    const holder = o.owner orelse return false;
+    return switch (holder.class) {
+        .frame => true,
+        .array => !o.objFlags.label_no_backing,
+        else => false,
+    };
+}
+
+const transparent = 0x1;
+const transparent_high = 0x01000000;
+
+fn arrowTarget(o: *const Object) ?*const Object {
+    if (o.kind != .label) return null;
+    const arrow = o.as.label.attachmentRef orelse return null;
+    for (arrow.rest.items()) |f| {
+        if (f.id == .attachedObjectRef and f.value.kind == .reference) return f.value.as.reference;
+    }
+    return null;
+}
+
+fn targetRect(o: *const Object) Rect {
+    if (!bounded(o)) {
+        if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) return o.as.terminal.area;
+        return .{};
+    }
+    if (o.class != .array or o.kind != .control) return o.area;
+    const own = o.area;
+    var best: ?Rect = null;
+    for (o.as.control.parts.items()) |p| {
+        if (p.class != .chrome or !bounded(p)) continue;
+        const b = p.area;
+        if (b.right != own.right or b.bottom != own.bottom) continue;
+        if (b.left <= own.left and b.top <= own.top) continue;
+        if (best == null or area(b) > area(best.?)) best = b;
+    }
+    return best orelse own;
+}
+
+fn captioned(o: *const Object) bool {
+    return switch (o.class) {
+        .case_selector_label => true,
+        .text_label => !o.objFlags.label_hidden,
+        else => !isStructure(o) and !isNode(o) and (o.class == .constant or textOf(o).len != 0),
+    };
+}
+
+const node_kinds = [_]catalog.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
+
+fn isNode(o: *const Object) bool {
+    return std.mem.findScalar(catalog.Kind, &node_kinds, o.kind) != null;
+}
+
+/// DRAFT: The rectangles an array shell wraps its elements in: the decorations of the array that no other of its
+/// decorations holds wholly and that hold no numeric of a smaller box than the largest decoration holding it.
+fn shellWraps(rows: []const Row, at: u32, disabled: bool, out: *std.ArrayList(Paint), gpa: std.mem.Allocator) error{OutOfMemory}!void {
+    const row = rows[at];
+    wraps: for (rows[at + 1 .. row.end], at + 1..) |w, wi| {
+        if (w.parent != at or w.object.class != .chrome or !bounded(w.object)) continue;
+        const wrap = w.object.area;
+        for (rows[at + 1 .. row.end], at + 1..) |k, ki| {
+            if (k.parent != at or !bounded(k.object)) continue;
+            const b = k.object.area;
+            if (ki != wi and k.object.class == .chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
+            if (k.object.class == .numeric and contains(wrap, b) and area(wrap) < largestHolder(rows, at, b)) continue :wraps;
+        }
+        try out.append(gpa, .{ .object = row.object, .flags = .{ .disabled = disabled, .shell_wrap = true }, .rect = wrap });
+    }
+}
+
+fn contains(outer: Rect, inner: Rect) bool {
+    return outer.left <= inner.left and outer.top <= inner.top and outer.right >= inner.right and outer.bottom >= inner.bottom;
+}
+
+fn largestHolder(rows: []const Row, at: u32, b: Rect) i64 {
+    var best: i64 = -1;
+    for (rows[at + 1 .. rows[at].end]) |k| {
+        if (k.parent != at or k.object.class != .chrome or !bounded(k.object)) continue;
+        if (contains(k.object.area, b)) best = @max(best, area(k.object.area));
+    }
+    return best;
+}
+
+fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const all = rows.all.items;
+    hide(all);
+    mark(all);
+    var visible: std.ArrayList(u32) = .empty;
+    defer visible.deinit(gpa);
+    for (all, 0..) |r, k| {
+        if (r.object.kind != .wire or !visibleWire(rows, @intCast(k))) continue;
+        try visible.append(gpa, @intCast(k));
+        all[k].keep = true;
+        all[k].visible = true;
+    }
+    borders(rows, visible.items);
+    for (all, 0..) |*r, k| {
+        if (!r.keep and drawable(all, @intCast(k))) {
+            r.keep = true;
+            if (r.rect == null and ancestor(all, @intCast(k), ancestor_limit, isConstant) != null) r.rect = geometry.body(r.object);
+        }
+        if (r.disabled) r.flags.disabled = true;
+    }
+    try glyphs(gpa, all);
+    const order = try byDepth(gpa, all, kept);
+    defer gpa.free(order);
+    var list: std.ArrayList(Paint) = .empty;
+    defer list.deinit(gpa);
+    try layOut(gpa, all, visible.items, order, &list);
+    annotate(all, rows, list.items);
+    out.* = .fromOwnedSlice(try arena.dupe(Paint, list.items));
+}
+
+fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    var glyph_rows: std.ArrayList(u32) = .empty;
+    defer glyph_rows.deinit(gpa);
+    for (rows, 0..) |r, k| {
+        if (r.glyph_of != none) try glyph_rows.append(gpa, @intCast(k));
+    }
+    for (order) |at| {
+        if (phaseOf(rows, at) == .decoration) try out.append(gpa, rowOf(rows[at]));
+    }
+    for (visible) |at| {
+        var p = rowOf(rows[at]);
+        p.wire = rows[at].object;
+        try out.append(gpa, p);
+    }
+    for (order) |at| {
+        if (phaseOf(rows, at) != .structure) continue;
+        try out.append(gpa, rowOf(rows[at]));
+        if (rows[at].object.class == .array) try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
+        for (glyph_rows.items) |gk| {
+            const g = rows[gk];
+            if (g.glyph_of != at) continue;
+            var flags = g.flags;
+            flags.wire_terminal = false;
+            flags.glyph = true;
+            flags.disabled = flags.disabled or rows[at].flags.disabled;
+            try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = g.object.as.terminal.area });
+        }
+    }
+    var ranked: std.ArrayList(Ranked) = .empty;
+    defer ranked.deinit(gpa);
+    for ([_]Phase{ .selector, .wire_terminal, .wire_object, .solid }) |phase| {
+        ranked.clearRetainingCapacity();
+        for (order) |at| {
+            if (phaseOf(rows, at) != phase) continue;
+            const o = rows[at].object;
+            const key: i64 = switch (phase) {
+                .wire_terminal => @as(i64, borderRank(o)) << 32 | (if (rows[at].appear == none) 0 else rows[at].appear),
+                .wire_object => 0,
+                else => -area(rowOf(rows[at]).rect),
+            };
+            try ranked.append(gpa, .{ .at = at, .key = key });
+        }
+        std.sort.block(Ranked, ranked.items, {}, byKey);
+        for (ranked.items) |x| {
+            var p = rowOf(rows[x.at]);
+            if (phase == .selector) p.part = .strip;
+            try out.append(gpa, p);
+        }
+    }
+    ranked.clearRetainingCapacity();
+    for (order) |at| {
+        if (phaseOf(rows, at) == .label and backed(rows, at)) try ranked.append(gpa, .{ .at = at, .key = -area(rowOf(rows[at]).rect) });
+    }
+    std.sort.block(Ranked, ranked.items, {}, byKey);
+    for (ranked.items) |x| {
+        var p = rowOf(rows[x.at]);
+        p.part = .backing;
+        try out.append(gpa, p);
+    }
+    for (order) |at| {
+        if (!bounded(rows[at].object) or arrowTarget(rows[at].object) == null) continue;
+        var p = rowOf(rows[at]);
+        p.part = .arrow;
+        try out.append(gpa, p);
+    }
+    for (order) |at| {
+        if (!captioned(rows[at].object)) continue;
+        var p = rowOf(rows[at]);
+        p.part = .text;
+        try out.append(gpa, p);
+    }
+}
+
+/// DRAFT: Gives each wire terminal row the last shown wire one of whose ends lies on an object of some area, and
+/// each arrow row the object it points at.
+fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
+    for (out) |*p| {
+        switch (p.part) {
+            .whole => if (p.flags.wire_terminal) {
+                p.wire = rows[found.find(p.object).?].wire;
+            },
+            .arrow => if (arrowTarget(p.object)) |t| {
+                p.target = t;
+                p.target_rect = targetRect(t);
+            },
+            .backing, .text, .strip => {},
+        }
+    }
+}
+
+fn underControl(rows: []const Row, at: u32) bool {
+    return ancestor(rows, at, std.math.maxInt(u32), isControl) != null;
+}
+
+fn isControl(o: *const Object) bool {
+    return o.kind == .control;
+}
+
+fn panelList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const all = rows.all.items;
+    for (all, 0..) |*r, k| r.keep = panelDrawable(all, @intCast(k));
+    const order = try byDepth(gpa, all, kept);
+    defer gpa.free(order);
+    const list = try arena.alloc(Paint, order.len);
+    for (list, order) |*p, at| p.* = .{ .object = all[at].object, .flags = .{ .label = all[at].object.class == .text_label }, .rect = all[at].object.area };
+    out.* = .fromOwnedSlice(list);
+}
+
+fn panelDrawable(rows: []const Row, at: u32) bool {
+    const o = rows[at].object;
+    if (!bounded(o)) return false;
+    const b = o.area;
+    if (width(b) <= 0 or width(b) >= max_extent or height(b) <= 0 or height(b) >= max_extent) return false;
+    if (o.class == .root) return false;
+    if (o.class == .text_label and (o.objFlags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
+    if (o.class == .chrome) return false;
+    return switch (o.class) {
+        .numeric_display, .control_part, .terminal_cluster, .item_list => !underControl(rows, at),
+        else => true,
+    };
+}
+
+test arrayDims {
+    try std.testing.expectEqual(0, arrayDims(0x10a));
+    try std.testing.expectEqual(2, arrayDims(0x30a));
+    try std.testing.expectEqual(1, arrayDims(0x450));
+    try std.testing.expectEqual(null, arrayDims(0x250));
+}
