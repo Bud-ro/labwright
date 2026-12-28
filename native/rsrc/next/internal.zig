@@ -20,7 +20,9 @@ test {
     _ = @import("model/slice.zig");
     _ = @import("rsrc/codec.zig");
     _ = @import("rsrc/container.zig");
+    _ = @import("rsrc/icons.zig");
     _ = @import("rsrc/links.zig");
+    _ = @import("model/pictures.zig");
     _ = @import("model/deps.zig");
     _ = @import("rsrc/heap.zig");
     _ = @import("rsrc/maps.zig");

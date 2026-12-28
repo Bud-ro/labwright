@@ -8,6 +8,7 @@ const codec = @import("codec.zig");
 const container = @import("container.zig");
 const declared = @import("declared.zig");
 const heap = @import("heap.zig");
+const icons = @import("icons.zig");
 const links = @import("links.zig");
 const maps = @import("maps.zig");
 const model = @import("../model/document.zig");
@@ -19,6 +20,7 @@ const zlib = @import("zlib.zig");
 const CodePage = text.CodePage;
 const Doc = model.Doc;
 const Heap = @import("../model/tree.zig").Heap;
+const Icon = @import("../model/pictures.zig").Icon;
 const LinkList = @import("../model/deps.zig").LinkList;
 const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
@@ -132,6 +134,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var ref_bodies: [type_refs.len]?[]const u8 = @splat(null);
     var map_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
     var library_body: ?[]const u8 = null;
+    var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
@@ -158,6 +161,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         }
         for (heaps, &heap_bodies) |t, *b| {
             if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
+        }
+        if (icons.depthOf(r.tag)) |d| {
+            if (icons.decode(d, owned)) |pixels| try read_icons.append(arena, .{ .id = r.id, .name = .of(own_name), .depth = d, .pixels = pixels });
         }
         if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(arena, .{ r.id, owned });
         if (r.id == 0 and r.name.len == 0) {
@@ -187,9 +193,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
         if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
     }
-    try texts.ensureUnusedCapacity(arena, 1 + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
+    try texts.ensureUnusedCapacity(arena, 1 + read_icons.items.len + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
+    for (read_icons.items) |*i| texts.appendAssumeCapacity(&i.name);
     for ([_][]model.File{ members.items, instances.items }) |files| {
         for (files) |*f| texts.appendAssumeCapacity(&f.name);
     }
@@ -248,6 +255,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .data_spaces = .empty,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
+        .icons = .of(read_icons.items),
         .libraries = .empty,
         .vi_links = null,
         .panel_links = null,
@@ -283,7 +291,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     }
     var kept: usize = 0;
     for (undecoded.items) |r| {
-        if (holds(&doc, r.tag, r.id) and r.name.len == 0) continue;
+        if (holds(&doc, r.tag, r.id) and (r.name.len == 0 or icons.depthOf(r.tag) != null)) continue;
         undecoded.items[kept] = r;
         kept += 1;
     }
@@ -407,6 +415,12 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
         if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
+    if (icons.depthOf(tag)) |depth| {
+        for (doc.icons.items()) |i| {
+            if (i.depth == depth and i.id == id) return true;
+        }
+        return false;
+    }
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (is(tag, &t)) return h != null and id == 0;
     }
@@ -423,7 +437,7 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + 4);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + 4);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
@@ -439,6 +453,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     inline for (link_lists) |t| {
         if (@field(doc, t.field)) |l| list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
     }
+    for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, present) });

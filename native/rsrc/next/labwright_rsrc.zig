@@ -20,6 +20,7 @@ pub const Field = tree.Field;
 pub const File = document.File;
 pub const FixedPointValue = types.FixedPointValue;
 pub const Heap = tree.Heap;
+pub const Icon = @import("model/pictures.zig").Icon;
 pub const Item = tree.Item;
 pub const Link = links.Link;
 pub const LinkList = links.LinkList;
