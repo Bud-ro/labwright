@@ -1014,7 +1014,6 @@ typedef enum lwn_class : uint16_t {
   LWN_CLASS_MATLAB_TERMINAL = 404,
 } lwn_class;
 
-// What a type holds beyond its code and label.
 typedef enum lwn_shape : uint8_t {
   LWN_SHAPE_NONE = 0,
   LWN_SHAPE_NUMERIC = 1,
@@ -1054,6 +1053,29 @@ typedef enum lwn_number : uint8_t {
   LWN_NUMBER_COMPLEX_DOUBLE = 13,
   LWN_NUMBER_COMPLEX_EXTENDED = 14,
 } lwn_number;
+
+// What a type holds beyond its code and label. DRAFT: The family of values a type holds, as `TypeCode.family`
+// gives it.
+typedef enum lwn_family : uint8_t {
+  LWN_FAMILY_OTHER = 0,
+  LWN_FAMILY_VOID = 1,
+  LWN_FAMILY_INTEGER = 2,
+  LWN_FAMILY_FLOAT = 3,
+  LWN_FAMILY_COMPLEX = 4,
+  LWN_FAMILY_FIXED_POINT = 5,
+  LWN_FAMILY_ENUMERATION = 6,
+  LWN_FAMILY_BOOLEAN = 7,
+  LWN_FAMILY_STRING = 8,
+  LWN_FAMILY_PATH = 9,
+  LWN_FAMILY_PICTURE = 10,
+  LWN_FAMILY_ARRAY = 11,
+  LWN_FAMILY_CLUSTER = 12,
+  LWN_FAMILY_VARIANT = 13,
+  LWN_FAMILY_REFNUM = 14,
+  LWN_FAMILY_FUNCTION = 15,
+  LWN_FAMILY_TYPEDEF = 16,
+  LWN_FAMILY_TAG = 17,
+} lwn_family;
 
 // The kind of a refnum type.
 typedef enum lwn_refnum_kind : uint16_t {
@@ -2238,6 +2260,8 @@ struct lwn_catalog_type_code {
   lwn_shape shape;
   // how a number of the type is held
   lwn_number number;
+  // the family of values the type holds
+  lwn_family family;
 };
 
 // What a refnum type of a kind holds.
@@ -3028,6 +3052,7 @@ static_assert(sizeof(lwn_side) == 1, "lwn_side");
 static_assert(sizeof(lwn_class) == 2, "lwn_class");
 static_assert(sizeof(lwn_shape) == 1, "lwn_shape");
 static_assert(sizeof(lwn_number) == 1, "lwn_number");
+static_assert(sizeof(lwn_family) == 1, "lwn_family");
 static_assert(sizeof(lwn_refnum_kind) == 2, "lwn_refnum_kind");
 static_assert(sizeof(lwn_refnum_layout_member) == 1, "lwn_refnum_layout_member");
 static_assert(sizeof(lwn_axis) == 1, "lwn_axis");
@@ -3568,11 +3593,12 @@ static_assert(offsetof(lwn_catalog_record_field, class_) == 0, "lwn_catalog_reco
 static_assert(offsetof(lwn_catalog_record_field, id) == 2, "lwn_catalog_record_field.id");
 static_assert(offsetof(lwn_catalog_record_field, holds) == 4, "lwn_catalog_record_field.holds");
 static_assert(offsetof(lwn_catalog_record_field, width) == 5, "lwn_catalog_record_field.width");
-static_assert(sizeof(lwn_catalog_type_code) == 3, "lwn_catalog_type_code");
+static_assert(sizeof(lwn_catalog_type_code) == 4, "lwn_catalog_type_code");
 static_assert(alignof(lwn_catalog_type_code) == 1, "lwn_catalog_type_code");
 static_assert(offsetof(lwn_catalog_type_code, code) == 0, "lwn_catalog_type_code.code");
 static_assert(offsetof(lwn_catalog_type_code, shape) == 1, "lwn_catalog_type_code.shape");
 static_assert(offsetof(lwn_catalog_type_code, number) == 2, "lwn_catalog_type_code.number");
+static_assert(offsetof(lwn_catalog_type_code, family) == 3, "lwn_catalog_type_code.family");
 static_assert(sizeof(lwn_catalog_refnum_kind) == 6, "lwn_catalog_refnum_kind");
 static_assert(alignof(lwn_catalog_refnum_kind) == 2, "lwn_catalog_refnum_kind");
 static_assert(offsetof(lwn_catalog_refnum_kind, kind) == 0, "lwn_catalog_refnum_kind.kind");

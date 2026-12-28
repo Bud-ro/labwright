@@ -735,7 +735,7 @@
    {"name":"in_place_part018f","value":399},
    {"name":"matlab_node","value":403},
    {"name":"matlab_terminal","value":404}]},
-  {"kind":"enum","name":"Shape","c_name":"lwn_shape","backing":"u8","doc":"What a type holds beyond its code and label.","values":[
+  {"kind":"enum","name":"Shape","c_name":"lwn_shape","backing":"u8","values":[
    {"name":"none","value":0},
    {"name":"numeric","value":1},
    {"name":"unit","value":2},
@@ -770,6 +770,25 @@
    {"name":"complex_single","value":12},
    {"name":"complex_double","value":13},
    {"name":"complex_extended","value":14}]},
+  {"kind":"enum","name":"Family","c_name":"lwn_family","backing":"u8","doc":"What a type holds beyond its code and label. DRAFT: The family of values a type holds, as `TypeCode.family` gives it.","values":[
+   {"name":"other","value":0},
+   {"name":"void","value":1},
+   {"name":"integer","value":2},
+   {"name":"float","value":3},
+   {"name":"complex","value":4},
+   {"name":"fixed_point","value":5},
+   {"name":"enumeration","value":6},
+   {"name":"boolean","value":7},
+   {"name":"string","value":8},
+   {"name":"path","value":9},
+   {"name":"picture","value":10},
+   {"name":"array","value":11},
+   {"name":"cluster","value":12},
+   {"name":"variant","value":13},
+   {"name":"refnum","value":14},
+   {"name":"function","value":15},
+   {"name":"typedef","value":16},
+   {"name":"tag","value":17}]},
   {"kind":"enum","name":"RefnumKind","c_name":"lwn_refnum_kind","backing":"u16","open":true,"doc":"The kind of a refnum type.","values":[
    {"name":"generic","value":0},
    {"name":"data_log","value":1},
@@ -1370,10 +1389,11 @@
    {"name":"id","type":{"ref":"FieldId"},"offset":2},
    {"name":"holds","type":{"ref":"Holds"},"offset":4},
    {"name":"width","type":{"ref":"Width"},"offset":5}]},
-  {"kind":"struct","name":"CatalogTypeCode","c_name":"lwn_catalog_type_code","size":3,"align":1,"doc":"What a type of a code holds.","members":[
+  {"kind":"struct","name":"CatalogTypeCode","c_name":"lwn_catalog_type_code","size":4,"align":1,"doc":"What a type of a code holds.","members":[
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
    {"name":"shape","type":{"ref":"Shape"},"offset":1,"doc":"the member of the type's `as` it holds"},
-   {"name":"number","type":{"ref":"Number"},"offset":2,"doc":"how a number of the type is held"}]},
+   {"name":"number","type":{"ref":"Number"},"offset":2,"doc":"how a number of the type is held"},
+   {"name":"family","type":{"ref":"Family"},"offset":3,"doc":"the family of values the type holds"}]},
   {"kind":"struct","name":"CatalogRefnumKind","c_name":"lwn_catalog_refnum_kind","size":6,"align":2,"doc":"What a refnum type of a kind holds.","members":[
    {"name":"kind","type":{"ref":"RefnumKind"},"offset":0},
    {"name":"holds","type":{"ref":"RefnumLayoutMember"},"offset":2,"doc":"the member of the refnum's `as` it holds"},

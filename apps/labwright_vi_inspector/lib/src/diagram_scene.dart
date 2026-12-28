@@ -195,6 +195,10 @@ num? _number(LwValue v) =>
     v.double$ ??
     (v.extended == null ? null : _quad(v.extended!));
 
+final Map<int, LwNumber> _numberOf = {
+  for (final row in lwCatalog.typeCodes) row.code.value: row.number,
+};
+
 final class SceneConstant {
   SceneConstant._(this.value, this.type, {this.format, this.firstShown = 0});
 
@@ -237,28 +241,31 @@ final class SceneConstant {
     final element = _resolved?.array?.element;
     if (a == null || element == null) return null;
     if (!a.elements.every((e) => _number(e) != null)) return null;
-    final code = sceneResolved(element).code.value;
+    final resolved = sceneResolved(element).code;
+    final number = resolved == LwTypeCode.boolean
+        ? LwNumber.u8
+        : _numberOf[resolved.value] ?? LwNumber.none;
     final data = ByteData.sublistView(a.numbers);
-    final width = switch (code) {
-      0x01 || 0x05 || 0x15 || 0x21 => 1,
-      0x02 || 0x06 || 0x16 || 0x20 => 2,
-      0x03 || 0x07 || 0x17 || 0x09 => 4,
-      0x04 || 0x08 || 0x0a => 8,
+    final width = switch (number) {
+      LwNumber.i8 || LwNumber.u8 => 1,
+      LwNumber.i16 || LwNumber.u16 => 2,
+      LwNumber.i32 || LwNumber.u32 || LwNumber.single => 4,
+      LwNumber.i64 || LwNumber.u64 || LwNumber.double$ => 8,
       _ => 0,
     };
     return [
       if (width > 0)
         for (var k = 0; k + width <= a.numbers.length; k += width)
-          switch (code) {
-            0x01 => data.getInt8(k),
-            0x02 => data.getInt16(k, Endian.host),
-            0x03 => data.getInt32(k, Endian.host),
-            0x04 => data.getInt64(k, Endian.host),
-            0x05 || 0x15 || 0x21 => data.getUint8(k),
-            0x06 || 0x16 || 0x20 => data.getUint16(k, Endian.host),
-            0x07 || 0x17 => data.getUint32(k, Endian.host),
-            0x08 => data.getUint64(k, Endian.host),
-            0x09 => data.getFloat32(k, Endian.host),
+          switch (number) {
+            LwNumber.i8 => data.getInt8(k),
+            LwNumber.i16 => data.getInt16(k, Endian.host),
+            LwNumber.i32 => data.getInt32(k, Endian.host),
+            LwNumber.i64 => data.getInt64(k, Endian.host),
+            LwNumber.u8 => data.getUint8(k),
+            LwNumber.u16 => data.getUint16(k, Endian.host),
+            LwNumber.u32 => data.getUint32(k, Endian.host),
+            LwNumber.u64 => data.getUint64(k, Endian.host),
+            LwNumber.single => data.getFloat32(k, Endian.host),
             _ => data.getFloat64(k, Endian.host),
           },
       for (final e in a.elements) _number(e)!,

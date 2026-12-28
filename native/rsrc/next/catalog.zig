@@ -856,6 +856,30 @@ pub const TypeCode = enum(u8) {
         };
     }
 
+    /// DRAFT: The family of values a type of the code holds, by which a viewer draws it.
+    pub fn family(code: TypeCode) Family {
+        return switch (code) {
+            .void => .void,
+            .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
+            .sgl, .dbl, .ext, .unit_sgl, .unit_dbl, .unit_ext => .float,
+            .complex_sgl, .complex_dbl, .complex_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .complex,
+            .fixed_point => .fixed_point,
+            .enum_u8, .enum_u16, .enum_u32 => .enumeration,
+            .boolean_u16, .boolean => .boolean,
+            .string, .c_string, .pascal_string, .sub_string => .string,
+            .path => .path,
+            .picture => .picture,
+            .array, .array_data_pointer, .sub_array => .array,
+            .cluster => .cluster,
+            .variant => .variant,
+            .refnum, .typed_refnum => .refnum,
+            .function => .function,
+            .typedef => .typedef,
+            .tag => .tag,
+            .cluster_variant, .measure_data, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .set, .map, .ptr, .ptr_to, .poly_vi, .untyped, _ => .other,
+        };
+    }
+
     /// DRAFT: Which member of `Type.as` a type of the code holds.
     pub fn shape(code: TypeCode) Shape {
         return switch (code) {
@@ -885,6 +909,9 @@ pub const TypeCode = enum(u8) {
 pub const Number = enum(u8) { none, i8, i16, i32, i64, u8, u16, u32, u64, single, double, extended, complex_single, complex_double, complex_extended };
 
 /// DRAFT: What a type holds beyond its code and label.
+/// DRAFT: The family of values a type holds, as `TypeCode.family` gives it.
+pub const Family = enum(u8) { other, void, integer, float, complex, fixed_point, enumeration, boolean, string, path, picture, array, cluster, variant, refnum, function, typedef, tag };
+
 pub const Shape = enum(u8) { none, numeric, unit, enumeration, string, poly, tag, array, cluster, function, measure, refnum, pointer, block, block_of, typedef, fixed_point, unknown };
 
 /// DRAFT: The kind of a refnum type.

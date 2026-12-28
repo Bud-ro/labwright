@@ -1494,7 +1494,6 @@ extension type const LwClass(int value) {
   };
 }
 
-/// What a type holds beyond its code and label.
 enum LwShape {
   none,
   numeric,
@@ -1543,6 +1542,34 @@ enum LwNumber {
   int get value => index;
 
   static LwNumber of(int value) => values[value];
+}
+
+/// What a type holds beyond its code and label. DRAFT: The family of values a type holds, as
+/// `TypeCode.family` gives it.
+enum LwFamily {
+  other,
+  void$,
+  integer,
+  float,
+  complex,
+  fixedPoint,
+  enumeration,
+  boolean,
+  string,
+  path,
+  picture,
+  array,
+  cluster,
+  variant,
+  refnum,
+  function,
+  typedef,
+  tag,
+  ;
+
+  int get value => index;
+
+  static LwFamily of(int value) => values[value];
 }
 
 /// The kind of a refnum type. Values not named here are kept as they are.
@@ -2479,7 +2506,7 @@ extension type const LwCatalog._(int address) {
       LwSlice<LwCatalogRecordField>._(address + 128, 6, LwCatalogRecordField._);
 
   /// every type code the library names
-  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 144, 3, LwCatalogTypeCode._);
+  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 144, 4, LwCatalogTypeCode._);
 
   /// every refnum kind the library names
   List<LwCatalogRefnumKind> get refnumKinds => LwSlice<LwCatalogRefnumKind>._(address + 160, 6, LwCatalogRefnumKind._);
@@ -3952,6 +3979,8 @@ final class LwCatalogTypeCodeStruct extends Struct {
   external int shape;
   @Uint8()
   external int number;
+  @Uint8()
+  external int family;
 }
 
 /// What a type of a code holds.
@@ -3967,8 +3996,16 @@ extension type const LwCatalogTypeCode._(int address) {
   /// how a number of the type is held
   LwNumber get number => LwNumber.of(_u8(address + 2));
 
+  /// the family of values the type holds
+  LwFamily get family => LwFamily.of(_u8(address + 3));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('code', code), ('shape', shape), ('number', number)];
+  List<(String, Object?)> get memberValues => [
+    ('code', code),
+    ('shape', shape),
+    ('number', number),
+    ('family', family),
+  ];
 }
 
 final class LwCatalogRefnumKindStruct extends Struct {

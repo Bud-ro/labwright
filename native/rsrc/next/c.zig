@@ -73,6 +73,8 @@ pub const CatalogTypeCode = extern struct {
     shape: catalog.Shape,
     /// DRAFT: how a number of the type is held
     number: catalog.Number,
+    /// DRAFT: the family of values the type holds
+    family: catalog.Family,
 };
 
 /// DRAFT: What a refnum type of a kind holds.
@@ -131,7 +133,7 @@ fn rows(T: type, comptime all: []const T) Slice(Crossing(T)) {
 const the_catalog: Catalog = blk: {
     @setEvalBranchQuota(1 << 20);
     var codes: []const CatalogTypeCode = &.{};
-    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{CatalogTypeCode{ .code = code, .shape = code.shape(), .number = code.number() }};
+    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{CatalogTypeCode{ .code = code, .shape = code.shape(), .number = code.number(), .family = code.family() }};
     var kinds: []const CatalogRefnumKind = &.{};
     for (std.enums.values(catalog.RefnumKind)) |kind| {
         const l = kind.layout();
