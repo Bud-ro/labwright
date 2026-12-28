@@ -104,6 +104,7 @@ fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar
 const manys = .{
     Many("VICD", "compiled_code", layouts.whole),
     Many("MNGI", "pictures", layouts.whole),
+    Many("TRec", "text_records", layouts.textRecord),
 };
 
 const singles = .{
@@ -364,6 +365,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .password_digests = .empty,
         .compiled_code = .empty,
         .pictures = .empty,
+        .text_records = .empty,
         .unknown_vpdp = null,
         .source_signature = null,
         .compiled_code_signature = null,
@@ -431,7 +433,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
-    try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, doc.diagram_links);
+    try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, doc.diagram_links, doc.text_records.items());
     return doc;
 }
 
@@ -607,9 +609,15 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
     return emitFile(gpa, scratch.allocator(), &deflater, doc, form);
 }
 
+fn manyCount(doc: *const Doc) usize {
+    var n: usize = 0;
+    inline for (manys) |M| n += @field(doc, M.name).len;
+    return n;
+}
+
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + doc.compiled_code.len + doc.pictures.len + singles.len + 5);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });

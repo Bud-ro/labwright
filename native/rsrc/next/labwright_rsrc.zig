@@ -73,6 +73,7 @@ pub const Symbol = info.Symbol;
 pub const Slice = @import("model/slice.zig").Slice;
 pub const Stamp = versions.Stamp;
 pub const Text = tree.Text;
+pub const TextRecord = info.TextRecord;
 pub const Type = types.Type;
 pub const DataSpace = types.DataSpace;
 pub const Value = tree.Value;

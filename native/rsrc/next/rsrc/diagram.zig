@@ -14,6 +14,7 @@ const model = @import("../model/tree.zig");
 const Object = model.Object;
 const Role = model.TerminalHolder.Role;
 const Slice = @import("../model/slice.zig").Slice;
+const TextRecord = @import("../model/info.zig").TextRecord;
 
 const label_role = 16;
 const shown_mask = 0x7fffffff;
@@ -26,6 +27,7 @@ const Gathered = struct {
     structures: std.ArrayList(*const Object) = .empty,
     calls: std.ArrayList(*const Object) = .empty,
     controls: std.ArrayList(*const Object) = .empty,
+    texts: std.ArrayList(*const Object) = .empty,
 };
 
 const Walk = struct {
@@ -59,7 +61,8 @@ const Walk = struct {
             },
             .wire => w.add(&w.out.wires, o),
             .control => w.add(&w.out.controls, o),
-            .other, .frame, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .dco, .pane => {},
+            .label, .part => w.add(&w.out.texts, o),
+            .other, .frame, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane => {},
         }
         var inner = w.*;
         if (o.kind == .frame) inner.frame = o;
@@ -84,8 +87,8 @@ const Walk = struct {
 
 /// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram,
 /// allocating the runs they hold in `arena` and what it works with in `gpa`; the calls name links of
-/// `diagram_links`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, diagram_links: ?*const LinkList) error{OutOfMemory}!void {
+/// `diagram_links` and the labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}!void {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -93,6 +96,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         g.structures.deinit(gpa);
         g.calls.deinit(gpa);
         g.controls.deinit(gpa);
+        g.texts.deinit(gpa);
     }
     for (heaps) |h| {
         const present = h orelse continue;
@@ -108,6 +112,21 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
+    if (text_records.len != 0) {
+        for (g.texts.items) |o| textRecord(o, text_records);
+    }
+}
+
+/// DRAFT: Points a label or part that names a text record by its number at the record of that id.
+fn textRecord(o: *const Object, text_records: []const TextRecord) void {
+    for (o.rest.items()) |f| {
+        if (f.id != .textRecField or f.value.kind != .number) continue;
+        for (text_records) |*t| {
+            if (t.id != f.value.as.number) continue;
+            if (o.kind == .label) o.as.label.textRecord = t else o.as.part.textRecord = t;
+            return;
+        }
+    }
 }
 
 fn roleOf(o: *const Object) Role {
@@ -386,7 +405,7 @@ test compute {
     frame.owner = &root;
     const diagram: model.Heap = .{ .root = &root };
 
-    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null);
+    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

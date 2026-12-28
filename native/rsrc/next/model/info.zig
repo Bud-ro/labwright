@@ -31,6 +31,28 @@ pub const Font = extern struct {
     unknown_14: u16,
 };
 
+/// DRAFT: A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
+/// names by id.
+pub const TextRecord = extern struct {
+    id: i32,
+    // TODO: not decoded.
+    unknown_0: u32,
+    // TODO: not decoded.
+    unknown_4: u32,
+    // TODO: not decoded.
+    unknown_8: u32,
+    // TODO: not decoded; read as the bounds of the text by the old reader.
+    bounds: Rect,
+    // TODO: not decoded.
+    unknown_20: [4]u32,
+    // TODO: read as the background color by the old reader, 0x01000000 for none; not established.
+    unknown_36: [2]u32,
+    // TODO: not decoded.
+    unknown_44: [7]u32,
+    /// DRAFT: the texts of its runs, in order
+    runs: Slice(Slice(u8)),
+};
+
 /// DRAFT: The revision history of a VI, which the History window shows.
 pub const History = extern struct {
     // TODO: not decoded; 1024 in nearly every file.

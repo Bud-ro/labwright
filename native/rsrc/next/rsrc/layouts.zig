@@ -69,6 +69,33 @@ pub fn history(c: anytype, v: *info.History) @TypeOf(c.*).Error!void {
     try c.int(u32, &v.unknown_36);
 }
 
+/// DRAFT: TRec: three words, a rect as four half-words, thirteen words, then texts to the end of the body,
+/// each after a word that counts its bytes.
+pub fn textRecord(c: anytype, v: *info.TextRecord) @TypeOf(c.*).Error!void {
+    for ([_]*u32{ &v.unknown_0, &v.unknown_4, &v.unknown_8 }) |w| try c.int(u32, w);
+    try c.int(i16, &v.bounds.top);
+    try c.int(i16, &v.bounds.left);
+    try c.int(i16, &v.bounds.bottom);
+    try c.int(i16, &v.bounds.right);
+    for (&v.unknown_20) |*w| try c.int(u32, w);
+    for (&v.unknown_36) |*w| try c.int(u32, w);
+    for (&v.unknown_44) |*w| try c.int(u32, w);
+    const n = if (@TypeOf(c.*).reads) countedTexts(c.body[c.at..]) else v.runs.len;
+    try c.many(n, Slice(u8), &v.runs, countedText);
+}
+
+/// DRAFT: How many texts, each after a big-endian word that counts its bytes, `bytes` begins with.
+fn countedTexts(bytes: []const u8) usize {
+    var at: usize = 0;
+    var n: usize = 0;
+    while (bytes.len - at >= 4) : (n += 1) {
+        const len = std.mem.readInt(u32, bytes[at..][0..4], .big);
+        if (len > bytes.len - at - 4) return n + 1;
+        at += 4 + len;
+    }
+    return n;
+}
+
 /// DRAFT: A text after a word that counts its bytes.
 pub fn countedText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u32, v);
@@ -152,4 +179,20 @@ test fonts {
     try std.testing.expectEqualStrings("Sego", v.items.items()[0].name.items());
     try std.testing.expectEqual(0, v.items.items()[1].name.len);
     try std.testing.expectEqualSlices(u8, body, try codec.encode(fonts, a, .windows_1252, null, v));
+}
+
+test textRecord {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    const body = @as([12]u8, @splat(0)) ++ "\x00\x01\x00\x02\x00\x03\x00\x04".* ++ @as([52]u8, @splat(0)) ++ "\x00\x00\x00\x02hi\x00\x00\x00\x00".*;
+
+    const v = (try codec.decode(info.TextRecord, textRecord, a, &body, null, &texts, &fixups)).?;
+
+    try std.testing.expectEqual(4, v.bounds.right);
+    try std.testing.expectEqual(2, v.runs.len);
+    try std.testing.expectEqualStrings("hi", v.runs.items()[0].items());
+    try std.testing.expectEqualSlices(u8, &body, try codec.encode(textRecord, a, .windows_1252, null, v));
 }

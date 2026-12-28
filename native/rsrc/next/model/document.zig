@@ -76,6 +76,8 @@ pub const Doc = extern struct {
     compiled_code: Slice(info.Code),
     /// DRAFT: ascending by id
     pictures: Slice(Picture),
+    /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
+    text_records: Slice(info.TextRecord),
     // TODO: digests not decoded; the first is the MD5 digest of no bytes in most files.
     password_digests: Slice([16]u8),
     // TODO: a word not decoded; 0 or 1.

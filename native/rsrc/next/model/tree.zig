@@ -3,6 +3,7 @@
 const catalog = @import("../catalog.zig");
 const Link = @import("deps.zig").Link;
 const Slice = @import("slice.zig").Slice;
+const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
 
 /// DRAFT: A front panel or a block diagram: a tree of objects under one root.
@@ -362,6 +363,8 @@ pub const Label = extern struct {
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text and how it is drawn
     textRecField: Text = .{},
+    /// DRAFT: computed: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
+    textRecord: ?*const TextRecord = null,
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
 };
@@ -375,6 +378,8 @@ pub const Part = extern struct {
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text a part shows and how it is drawn
     textRecField: Text = .{},
+    /// DRAFT: computed: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
+    textRecord: ?*const TextRecord = null,
     /// DRAFT: of the item list of a ring, an enumeration or a boolean, the texts of its items
     bufValue: Slice(Slice(u8)) = .empty,
 };
