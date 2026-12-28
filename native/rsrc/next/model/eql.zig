@@ -47,12 +47,14 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
 fn sameValue(a: Value, b: Value) bool {
     if (a.kind != b.kind) return false;
     switch (a.kind) {
+        .single => return @as(u32, @bitCast(a.as.single)) == @as(u32, @bitCast(b.as.single)),
+        .double => return @as(u64, @bitCast(a.as.double)) == @as(u64, @bitCast(b.as.double)),
         .reference => {
             const x = a.as.reference orelse return b.as.reference == null;
             const y = b.as.reference orelse return false;
             return x.oid == y.oid;
         },
-        inline .number, .boolean, .bytes, .text, .rect, .point, .color, .object, .record, .list, .typed => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .typed, .type, .integer => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

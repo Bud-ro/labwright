@@ -47,7 +47,7 @@ fn value(v: lw.Value, panel: bool, visit: anytype) void {
             call(visit, "list", v.as.list);
             for (v.as.list.items.items()) |item| value(item.value, panel, visit);
         },
-        .number, .boolean, .bytes, .text, .rect, .point, .color, .reference, .typed => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
     }
 }
 
@@ -354,12 +354,14 @@ fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds 
 
 fn kindOf(holds: lw.catalog.Holds) lw.Value.Kind {
     return switch (holds) {
-        inline else => |h| @field(lw.Value.Kind, @tagName(h)),
+        .typed_least, .typed_flat => .typed,
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type => |h| @field(lw.Value.Kind, @tagName(h)),
     };
 }
 
 const Holding = struct {
     ctx: *Ctx,
+    typeless: bool,
 
     fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class) void {
         for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder);
@@ -374,10 +376,12 @@ const Holding = struct {
                 return;
             },
             .reference => return,
-            .number, .boolean, .bytes, .text, .rect, .point, .color, .typed => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .typed, .type, .integer, .single, .double => {},
         }
         if (holds == .number) return;
         if (v.kind == kindOf(holds)) return;
+        if (holds == .type and v.kind == .number and s.typeless) return;
+        if ((holds == .typed_least or holds == .typed_flat) and (v.kind == .integer or v.kind == .single or v.kind == .double or v.kind == .boolean or v.kind == .text)) return;
         if (v.kind == .boolean) return s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds true", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds });
         s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds {t} of {d} bytes", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds, v.kind, if (v.kind == .bytes) v.as.bytes.len else 4 });
     }
@@ -385,7 +389,7 @@ const Holding = struct {
 
 fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
-    var h: Holding = .{ .ctx = ctx };
+    var h: Holding = .{ .ctx = ctx, .typeless = doc.types.len == 0 };
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
         if (heap) |present| h.fields(present.root.rest.items(), null);
     }
@@ -411,9 +415,154 @@ const Colors = struct {
     }
 };
 
+const NamedTypes = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+    lowest: ?usize = null,
+
+    pub fn value(s: *NamedTypes, v: lw.Value) void {
+        if (v.kind != .type) return;
+        const run = s.doc.heap_types;
+        const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.Type);
+        if (at >= run.len) return s.ctx.fail("a field names an entry outside the heap types", .{});
+        s.lowest = @min(s.lowest orelse at, at);
+    }
+};
+
+fn typesInRun(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    var v: NamedTypes = .{ .ctx = ctx, .doc = doc };
+    walk(doc, &v);
+    if (v.lowest) |l| {
+        if (l != 0) ctx.fail("the first heap type the heaps name is entry {d} of the run", .{l});
+    }
+}
+
+/// DRAFT: The first object of class `class` under `o`, depth first.
+fn firstUnder(o: *const lw.Object, class: lw.catalog.Class) ?*const lw.Object {
+    for (o.rest.items()) |f| {
+        if (firstIn(f.value, class)) |found| return found;
+    }
+    return null;
+}
+
+fn firstIn(v: lw.Value, class: lw.catalog.Class) ?*const lw.Object {
+    switch (v.kind) {
+        .object => return if (v.as.object.class == class) v.as.object else firstUnder(v.as.object, class),
+        .record => for (v.as.record.rest.items()) |f| {
+            if (firstIn(f.value, class)) |found| return found;
+        },
+        .list => for (v.as.list.items.items()) |item| {
+            if (firstIn(item.value, class)) |found| return found;
+        },
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+    }
+    return null;
+}
+
+fn fieldOf(o: *const lw.Object, id: lw.catalog.FieldId) ?lw.Value {
+    for (o.rest.items()) |f| {
+        if (f.id == id) return f.value;
+    }
+    return null;
+}
+
+const Ring = struct { values: ?*const lw.List, items: usize, shown: ?i32 };
+
+fn ringOf(checked: ?*Ctx, ring: *const lw.Object) Ring {
+    var out: Ring = .{ .values = null, .items = 0, .shown = null };
+    if (fieldOf(ring, .ring_values)) |v| {
+        if (v.kind == .list) out.values = v.as.list;
+    }
+    if (firstUnder(ring, .item_list)) |list| {
+        if (fieldOf(list, .bufValue)) |b| out.items = if (b.kind == .texts) b.as.texts.len else 0;
+        if (fieldOf(list, .index)) |i| out.shown = if (i.kind == .number) i.as.number else null;
+    }
+    const values = out.values orelse return out;
+    const double = if (objectType(ring)) |t| t.code == .dbl else false;
+    for (values.items.items()) |item| {
+        const want: lw.Value.Kind = if (double) .double else .integer;
+        if (item.value.kind != want) if (checked) |ctx| ctx.fail("a ring value of kind {t} in a ring of type DBL {}", .{ item.value.kind, double });
+    }
+    if (values.items.len != out.items or values.len != out.items) if (checked) |ctx| ctx.fail("{d} values for {d} items", .{ values.items.len, out.items });
+    return out;
+}
+
+const Rings = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *Rings, o: *const lw.Object) void {
+        if (o.class == .enum_ring) _ = ringOf(s.ctx, o);
+        if (o.class != .constant) return;
+        const held = fieldOf(o, .constValue) orelse return;
+        if (held.kind != .integer) return;
+        for (o.rest.items()) |f| {
+            if (f.value.kind != .object or f.value.as.object.class != .enum_ring) continue;
+            const r = ringOf(null, f.value.as.object);
+            const shown = r.shown orelse return;
+            var want: i64 = shown;
+            if (r.values) |l| {
+                for (l.items.items()) |item| {
+                    if (item.index == shown and item.value.kind == .integer) want = item.value.as.integer;
+                }
+            }
+            if (held.as.integer != want) s.ctx.fail("a constant holds {d}, its ring shows item {d} of value {d}", .{ held.as.integer, shown, want });
+            return;
+        }
+    }
+};
+
+fn ringValues(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    var v: Rings = .{ .ctx = ctx };
+    walk(doc, &v);
+}
+
+fn objectType(o: *const lw.Object) ?*const lw.Type {
+    for (o.rest.items()) |f| {
+        if (f.id != .typeDescIndex or f.value.kind != .type) continue;
+        var t = f.value.as.type.*;
+        while (t.code.shape() == .typedef) t = t.as.typedef.base;
+        return t;
+    }
+    return null;
+}
+
+/// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under each object,
+/// `owner` the innermost object.
+fn eachUnder(ctx: *Ctx, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+    for (o.rest.items()) |f| underValue(ctx, o, f.id, f.value, check);
+}
+
+fn underValue(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+    check(ctx, owner, id, v);
+    switch (v.kind) {
+        .object => eachUnder(ctx, v.as.object, check),
+        .record => for (v.as.record.rest.items()) |f| underValue(ctx, owner, f.id, f.value, check),
+        .list => for (v.as.list.items.items()) |item| underValue(ctx, owner, id, item.value, check),
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+    }
+}
+
+fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value) void {
+    if (v.kind != .typed) return;
+    const t = objectType(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
+    ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), v.as.typed.len, @backingInt(t.code) });
+}
+
+fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+        if (h) |heap| eachUnder(ctx, heap.root, typedRead);
+    }
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as an integer, a float, a boolean or a text", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 4164, .violations = 13598, .reason = "flattened values of clusters (5414), arrays (4558), refnums (2003), paths (793), extended floats (319), variants (134), measures (132), pictures (86), tags (81), fixed-point numbers (33), maps (19), complex numbers (18), sets (3) and voids (2), which are not decoded yet, one of a unit extended float and one string whose text does not convert" } },
+    .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .document = ringValues } },
+    .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .document = typesInRun } },
     .{ .name = "colors_rgb", .statement = "every color of a field of an object is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },
-    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares", .check = .{ .document = declaredKindsHold } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type is an integer, a float, a boolean, a text or bytes", .check = .{ .document = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .document = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a document stays undecoded", .check = .{ .document = undecodedNone } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },

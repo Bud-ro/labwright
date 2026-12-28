@@ -2,6 +2,7 @@
 
 const catalog = @import("../catalog.zig");
 const Slice = @import("slice.zig").Slice;
+const Type = @import("types.zig").Type;
 
 /// DRAFT: A front panel or a block diagram: a tree of objects under one root.
 pub const Heap = extern struct {
@@ -38,6 +39,7 @@ pub const Value = extern struct {
         boolean: bool,
         bytes: Slice(u8),
         text: Slice(u8),
+        texts: Slice(Slice(u8)),
         rect: Rect,
         point: Point,
         // TODO: what a high byte of 1 means is not known.
@@ -48,11 +50,20 @@ pub const Value = extern struct {
         list: *const List,
         /// DRAFT: null where the file names no object
         reference: ?*const Object,
-        // TODO: the bytes of a value of the object's data type, which is not decoded yet.
+        // TODO: the bytes of a value of the object's type that is not read yet: a cluster, an array, a refnum, a
+        // path and others whose flattened form is not decoded, or a value of an object whose type is not known.
         typed: Slice(u8),
+        /// DRAFT: the entry of the document's top types that names the type
+        type: *const *const Type,
+        /// DRAFT: a value of an integer or enumeration type
+        integer: i64,
+        /// DRAFT: a value of a single-precision type
+        single: f32,
+        /// DRAFT: a value of a double-precision type
+        double: f64,
     },
 
-    pub const Kind = enum(u32) { number, boolean, bytes, text, rect, point, color, object, record, list, reference, typed };
+    pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double };
 };
 
 pub const Rect = extern struct { top: i16, left: i16, bottom: i16, right: i16 };

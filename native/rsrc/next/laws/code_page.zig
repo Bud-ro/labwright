@@ -19,6 +19,9 @@ fn texts(doc: *const lw.Doc, visit: anytype) void {
         inner: @TypeOf(visit),
         pub fn value(h: *@This(), v: lw.Value) void {
             if (v.kind == .text) h.inner.text(v.as.text.items());
+            if (v.kind == .texts) {
+                for (v.as.texts.items()) |t| h.inner.text(t.items());
+            }
         }
     };
     var heaps: Heaps = .{ .inner = visit };

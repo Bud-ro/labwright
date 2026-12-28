@@ -14,6 +14,7 @@ const Field = model.Field;
 const Item = model.Item;
 const Object = model.Object;
 const Slice = @import("../model/slice.zig").Slice;
+const Type = @import("../model/types.zig").Type;
 const Value = model.Value;
 
 const Header = packed struct(u16) {
@@ -148,6 +149,12 @@ const Decoder = struct {
     fixups: std.ArrayList(Fixup) = .empty,
     /// DRAFT: every text read, still in the document's code page
     texts: std.ArrayList(*Slice(u8)) = .empty,
+    /// DRAFT: every number read of a field that names a type
+    types: std.ArrayList(*Value) = .empty,
+    /// DRAFT: every value read of a field that holds a value of its object's type
+    typed: std.ArrayList(Typed) = .empty,
+    /// DRAFT: the innermost object being read
+    object: ?*const Object = null,
 
     fn need(d: *Decoder, len: usize) Undecodable![]const u8 {
         if (d.body.len - d.at < len) return error.Undecodable;
@@ -203,7 +210,10 @@ const Decoder = struct {
                 if (a.are(.{ .class = true, .uid = true })) {
                     const o = try d.bump.create(Object, .{ .class = try class(a.class), .oid = a.uid, .rest = .empty });
                     try d.objects.append(d.arena, .{ .oid = o.oid, .object = o, .heap = d.which });
+                    const outer = d.object;
+                    d.object = o;
                     o.rest = .of(try d.scope(n.header.id, .object));
+                    d.object = outer;
                     return .{ .kind = .object, .as = .{ .object = o } };
                 }
                 if (a.are(.{ .class = true })) return .{ .kind = .record, .as = .{ .record = try d.record(n) } };
@@ -224,7 +234,7 @@ const Decoder = struct {
                     .one, .two, .three, .four => try d.need(@backingInt(n.header.content)),
                     _ => return error.Undecodable,
                 };
-                return leaf(bytes, holder.decl(id).holds);
+                return d.leaf(bytes, holder.decl(id).holds);
             },
             .close, _ => return error.Undecodable,
         }
@@ -232,17 +242,18 @@ const Decoder = struct {
 
     /// DRAFT: The value of a leaf of `bytes` in a field that holds `holds`: a number or bytes when the bytes
     /// do not take the form it declares.
-    fn leaf(bytes: []const u8, holds: catalog.Holds) Value {
+    fn leaf(d: *Decoder, bytes: []const u8, holds: catalog.Holds) Undecodable!Value {
         switch (holds) {
-            .number => if (bytes.len >= 1 and bytes.len <= word_len) {
+            .number, .type => if (bytes.len >= 1 and bytes.len <= word_len) {
                 var v: i32 = if (@as(i8, @bitCast(bytes[0])) < 0) -1 else 0;
                 for (bytes) |b| v = v << 8 | b;
                 return .{ .kind = .number, .as = .{ .number = v } };
             },
             .boolean => if (bytes.len == 0) return .{ .kind = .boolean, .as = .{ .boolean = false } },
             .bytes => {},
-            .typed => return .{ .kind = .typed, .as = .{ .typed = .of(bytes) } },
+            .typed_least, .typed_flat => return .{ .kind = .typed, .as = .{ .typed = .of(bytes) } },
             .text => return .{ .kind = .text, .as = .{ .text = .of(bytes) } },
+            .texts => if (try pascals(d.arena, bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
             .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = be(u32, bytes[0..4]) } },
@@ -281,16 +292,23 @@ const Decoder = struct {
         const own = try d.bump.alloc(Field, d.fields.items.len - first);
         @memcpy(own, d.fields.items[first..]);
         d.fields.shrinkRetainingCapacity(first);
-        try d.fix(own, mark);
+        try d.fix(own, mark, holder);
         return own;
     }
 
     /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names, and
-    /// where each text sits.
-    fn fix(d: *Decoder, own: anytype, mark: usize) Undecodable!void {
+    /// where each text and each number of a field that names a type sits.
+    fn fix(d: *Decoder, own: anytype, mark: usize, holder: Holder) Undecodable!void {
         var k = mark;
         for (own) |*f| {
             if (f.value.kind == .text) try d.texts.append(d.arena, &f.value.as.text);
+            if (f.value.kind == .texts) {
+                for (@constCast(f.value.as.texts.items())) |*t| try d.texts.append(d.arena, t);
+            }
+            const id: u10 = if (@hasField(@TypeOf(f.*), "id")) @intCast(@backingInt(f.id)) else @backingInt(Tag.element);
+            const holds = holder.decl(id).holds;
+            if (f.value.kind == .number and holds == .type) try d.types.append(d.arena, &f.value);
+            if (f.value.kind == .typed) try d.typed.append(d.arena, .{ .value = &f.value, .owner = d.object.?, .form = holds });
             if (f.value.kind != .reference) continue;
             try d.fixups.append(d.arena, .{ .value = &f.value, .oid = d.pending.items[k], .heap = d.which });
             k += 1;
@@ -321,7 +339,7 @@ const Decoder = struct {
         const own = try d.bump.alloc(Item, d.items.items.len - first);
         @memcpy(own, d.items.items[first..]);
         d.items.shrinkRetainingCapacity(first);
-        try d.fix(own, mark);
+        try d.fix(own, mark, .{ .list = decl });
         return own;
     }
 
@@ -388,15 +406,19 @@ pub fn Read(comptime n: usize) type {
         entries: []const Entry,
         /// DRAFT: where each text of the heaps sits
         texts: []const *Slice(u8),
+        /// DRAFT: where each number of a field that names a type sits
+        types: []const *Value,
+        /// DRAFT: where each value of a field that holds a value of its object's type sits
+        typed: []const Typed,
 
         /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
         /// reference to an object of a heap that is null.
-        pub fn check(r: *const @This(), arena: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
+        pub fn check(r: *const @This(), arena: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
             var heaps = r.heaps;
             var failed = false;
             for (&heaps, bodies) |*h, body| {
                 const heap = h.* orelse continue;
-                var c: Comparer = .{ .gpa = arena, .page = page, .body = body.? };
+                var c: Comparer = .{ .gpa = arena, .page = page, .heap_types = heap_types, .body = body.? };
                 encodeRoot(&c, heap.root);
                 if (c.same and c.at == body.?.len) continue;
                 h.* = null;
@@ -419,6 +441,8 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
         const objects = d.objects.items.len;
         const fixups = d.fixups.items.len;
         const texts = d.texts.items.len;
+        const named = d.types.items.len;
+        const typed = d.typed.items.len;
         d.which = k;
         heaps[k] = d.heap(b) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -426,6 +450,8 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
                 d.objects.shrinkRetainingCapacity(objects);
                 d.fixups.shrinkRetainingCapacity(fixups);
                 d.texts.shrinkRetainingCapacity(texts);
+                d.types.shrinkRetainingCapacity(named);
+                d.typed.shrinkRetainingCapacity(typed);
                 continue;
             },
         };
@@ -433,15 +459,17 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
     const entries = d.objects.items;
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{} };
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{}, .types = &.{}, .typed = &.{} };
     }
     settle(n, &heaps, d.fixups.items, entries);
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items };
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items, .types = d.types.items, .typed = d.typed.items };
 }
 
 const Comparer = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
+    heap_types: Slice(*const Type),
+    owner: ?*const Type = null,
     body: []const u8,
     at: usize = length_len,
     same: bool = true,
@@ -463,6 +491,8 @@ const Comparer = struct {
 const Appender = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
+    heap_types: Slice(*const Type),
+    owner: ?*const Type = null,
     out: std.ArrayList(u8) = .empty,
     failed: bool = false,
     refused: bool = false,
@@ -480,8 +510,8 @@ const Appender = struct {
 };
 
 /// DRAFT: The body of the heap resource of `heap`, its texts in `page`, allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap: *const model.Heap) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
-    var a: Appender = .{ .gpa = gpa, .page = page };
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), heap: *const model.Heap) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
+    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types };
     errdefer a.out.deinit(gpa);
     a.put(&@as([length_len]u8, @splat(0)));
     encodeRoot(&a, heap.root);
@@ -546,7 +576,10 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             const o = v.as.object;
             putHeader(sink, id, .open, true, .none);
             putAttributes(sink, &.{ .{ .class, @backingInt(o.class) }, .{ .uid, o.oid } });
+            const outer = sink.owner;
+            sink.owner = typeOf(o);
             putFields(sink, o.rest.items(), .object);
+            sink.owner = outer;
             close(sink, id);
         },
         .record => {
@@ -574,12 +607,34 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putHeader(sink, id, .leaf, true, .none);
             putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }});
         },
-        .boolean => putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none),
+        .boolean, .integer, .single, .double => {
+            const holds = holder.decl(id).holds;
+            if (holds != .typed_least and holds != .typed_flat) return putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none);
+            var b: [max_typed]u8 = undefined;
+            putLeaf(sink, id, typedBytes(holds, sink.owner.?, v, &b) orelse return sink.refuse());
+        },
         .bytes => putLeaf(sink, id, v.as.bytes.items()),
         .typed => putLeaf(sink, id, v.as.typed.items()),
         .text => {
             const stored = text.fromUtf8(sink.gpa, sink.page, v.as.text.items()) catch null orelse return sink.refuse();
-            putLeaf(sink, id, stored);
+            if (holder.decl(id).holds != .typed_flat) return putLeaf(sink, id, stored);
+            const flat = sink.gpa.alloc(u8, word_len + stored.len + @intFromBool(stored.len == 0)) catch return sink.refuse();
+            defer sink.gpa.free(flat);
+            @memset(flat, 0);
+            std.mem.writeInt(u32, flat[0..word_len], std.math.cast(u32, stored.len) orelse return sink.refuse(), .big);
+            @memcpy(flat[word_len..][0..stored.len], stored);
+            putLeaf(sink, id, flat);
+        },
+        .texts => {
+            var all: std.ArrayList(u8) = .empty;
+            defer all.deinit(sink.gpa);
+            for (v.as.texts.items()) |t| {
+                const stored = text.fromUtf8(sink.gpa, sink.page, t.items()) catch null orelse return sink.refuse();
+                if (stored.len > std.math.maxInt(u8)) return sink.refuse();
+                all.append(sink.gpa, @intCast(stored.len)) catch return sink.refuse();
+                all.appendSlice(sink.gpa, stored) catch return sink.refuse();
+            }
+            putLeaf(sink, id, all.items);
         },
         .rect => {
             var b: [rect_len]u8 = undefined;
@@ -598,17 +653,149 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             std.mem.writeInt(u32, &b, v.as.color, .big);
             putLeaf(sink, id, &b);
         },
-        .number => {
-            const width: u3 = switch (holder.decl(id).width) {
-                .fewest => fewest(v.as.number),
-                .four => 4,
-                .two => 2,
-            };
-            var b: [word_len]u8 = undefined;
-            std.mem.writeInt(i32, &b, v.as.number, .big);
-            putLeaf(sink, id, b[word_len - @as(usize, width) ..]);
+        .number => putNumber(sink, id, v.as.number, holder.decl(id).width),
+        .type => {
+            const at = (@intFromPtr(v.as.type) - @intFromPtr(sink.heap_types.ptr)) / @sizeOf(*const Type);
+            assert(at < sink.heap_types.len);
+            putNumber(sink, id, @intCast(at + 1), holder.decl(id).width);
         },
     }
+}
+
+/// DRAFT: The Pascal strings that `bytes` holds end to end, allocated with `arena`, or null when they do not.
+fn pascals(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?[]Slice(u8) {
+    var n: usize = 0;
+    var at: usize = 0;
+    while (at < bytes.len) : (n += 1) at += 1 + @as(usize, bytes[at]);
+    if (at != bytes.len) return null;
+    const all = try arena.alloc(Slice(u8), n);
+    at = 0;
+    for (all) |*t| {
+        t.* = .of(bytes[at + 1 ..][0..bytes[at]]);
+        at += 1 + @as(usize, bytes[at]);
+    }
+    return all;
+}
+
+/// DRAFT: A value of a field that holds a value of its object's type, before it is read against that type.
+pub const Typed = struct { value: *Value, owner: *const Object, form: catalog.Holds };
+
+const max_typed = 9;
+
+/// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
+pub fn typeOf(o: *const Object) ?*const Type {
+    for (o.rest.items()) |f| {
+        if (f.id != .typeDescIndex or f.value.kind != .type) continue;
+        var t = f.value.as.type.*;
+        while (t.code.shape() == .typedef) t = t.as.typedef.base;
+        return t;
+    }
+    return null;
+}
+
+const Width = struct { len: u4, signed: bool };
+
+fn integerWidth(n: catalog.Number) ?Width {
+    return switch (n) {
+        .i8 => .{ .len = 1, .signed = true },
+        .i16 => .{ .len = 2, .signed = true },
+        .i32 => .{ .len = 4, .signed = true },
+        .i64 => .{ .len = 8, .signed = true },
+        .u8 => .{ .len = 1, .signed = false },
+        .u16 => .{ .len = 2, .signed = false },
+        .u32 => .{ .len = 4, .signed = false },
+        .u64 => .{ .len = 8, .signed = false },
+        .none, .single, .double, .extended, .complex_single, .complex_double, .complex_extended => null,
+    };
+}
+
+fn fewestBytes(v: i64) u4 {
+    var n: u4 = 1;
+    while (n < 8 and (v < -(@as(i64, 1) << (@as(u6, n) * 8 - 1)) or v >= @as(i64, 1) << (@as(u6, n) * 8 - 1))) n += 1;
+    return n;
+}
+
+/// DRAFT: `stored`, the bytes of a field of `form`, read as a value of type `t`; null when they are not the
+/// bytes of a value of `t` in that form.
+pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Value {
+    if (form == .typed_flat and t.code == .string) {
+        if (stored.len < word_len) return null;
+        const chars = if (std.mem.allEqual(u8, stored, 0)) stored[word_len .. stored.len - 1] else stored[word_len..];
+        if (be(u32, stored[0..word_len]) != chars.len) return null;
+        const utf8 = try text.toUtf8(arena, page, chars) orelse return null;
+        return .{ .kind = .text, .as = .{ .text = .of(utf8) } };
+    }
+    var b = stored;
+    if (form == .typed_flat and b.len != 0 and std.mem.allEqual(u8, b, 0)) b = b[0 .. b.len - 1];
+    const n = t.code.number();
+    const out: Value = if (integerWidth(n)) |w| blk: {
+        if (b.len == 0 or b.len > w.len) return null;
+        var v: i64 = if (@as(i8, @bitCast(b[0])) < 0) -1 else 0;
+        for (b) |x| v = v << 8 | x;
+        if (!w.signed and w.len < 8) v &= (@as(i64, 1) << (@as(u6, w.len) * 8)) - 1;
+        break :blk .{ .kind = .integer, .as = .{ .integer = v } };
+    } else switch (n) {
+        .single => if (b.len == 4) .{ .kind = .single, .as = .{ .single = @bitCast(std.mem.readInt(u32, b[0..4], .big)) } } else return null,
+        .double => if (b.len == 8) .{ .kind = .double, .as = .{ .double = @bitCast(std.mem.readInt(u64, b[0..8], .big)) } } else return null,
+        else => if (t.code == .boolean and b.len == 1) .{ .kind = .boolean, .as = .{ .boolean = b[0] != 0 } } else return null,
+    };
+    var again: [max_typed]u8 = undefined;
+    const back = typedBytes(form, t, out, &again) orelse return null;
+    return if (std.mem.eql(u8, back, stored)) out else null;
+}
+
+/// DRAFT: The bytes of `v`, a value of type `t`, in a field of `form`, written to `buf`; null when `v` is not
+/// a value `t` holds.
+fn typedBytes(form: catalog.Holds, t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
+    const flat = form == .typed_flat;
+    var len: usize = 0;
+    switch (v.kind) {
+        .integer => {
+            const w = integerWidth(t.code.number()) orelse return null;
+            const bits: u7 = @as(u7, w.len) * 8;
+            var x = v.as.integer;
+            if (bits < 64) {
+                const shift: u6 = @intCast(64 - bits);
+                x = (x << shift) >> shift;
+            }
+            len = if (flat) w.len else fewestBytes(x);
+            var all: [8]u8 = undefined;
+            std.mem.writeInt(i64, &all, x, .big);
+            @memcpy(buf[0..len], all[8 - len ..]);
+        },
+        .single => {
+            if (t.code.number() != .single) return null;
+            std.mem.writeInt(u32, buf[0..4], @bitCast(v.as.single), .big);
+            len = 4;
+        },
+        .double => {
+            if (t.code.number() != .double) return null;
+            std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
+            len = 8;
+        },
+        .boolean => {
+            if (!flat or t.code != .boolean) return null;
+            buf[0] = @intFromBool(v.as.boolean);
+            len = 1;
+        },
+        .number, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type => return null,
+    }
+    if (flat and std.mem.allEqual(u8, buf[0..len], 0)) {
+        buf[len] = 0;
+        len += 1;
+    }
+    return buf[0..len];
+}
+
+fn putNumber(sink: anytype, id: u10, number: i32, width: catalog.Width) void {
+    const len: u3 = switch (width) {
+        .fewest => fewest(number),
+        .four => 4,
+        .two => 2,
+    };
+    var b: [word_len]u8 = undefined;
+    std.mem.writeInt(i32, &b, number, .big);
+    putLeaf(sink, id, b[word_len - @as(usize, len) ..]);
 }
 
 /// DRAFT: A leaf of `bytes`: no content when empty, the bytes after the header when they fit in four, else
@@ -639,7 +826,7 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try (try decode(1, arena.allocator(), .{example})).check(arena.allocator(), .windows_1252, .{example}))[0].?;
+    const heap = (try (try decode(1, arena.allocator(), .{example})).check(arena.allocator(), .windows_1252, .empty, .{example}))[0].?;
 
     const root = heap.root;
     try std.testing.expectEqual(catalog.Class.root, root.class);
@@ -662,7 +849,7 @@ test encode {
     defer arena.deinit();
     const heap = (try decode(1, arena.allocator(), .{example})).heaps[0].?;
 
-    const body = try encode(arena.allocator(), .windows_1252, heap);
+    const body = try encode(arena.allocator(), .windows_1252, .empty, heap);
 
     try std.testing.expectEqualSlices(u8, example, body);
 }

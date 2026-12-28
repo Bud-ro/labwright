@@ -177,7 +177,6 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             kept_settings = own;
         }
     }
-    const decoded = try read_heaps.check(arena, page, heap_bodies);
     var kept_types: types.Read = .{ .types = &.{}, .top = &.{} };
     var heap_types: Slice(*const types.Type) = .empty;
     if (read_types) |t| {
@@ -191,6 +190,15 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
+    for (read_heaps.types) |v| {
+        const p = v.as.number;
+        if (p >= 1 and p <= heap_types.len) v.* = .{ .kind = .type, .as = .{ .type = &heap_types.items()[@intCast(p - 1)] } };
+    }
+    for (read_heaps.typed) |t| {
+        const of = heap.typeOf(t.owner) orelse continue;
+        if (try heap.typedValue(arena, page, t.form, of, t.value.as.typed.items())) |v| t.value.* = v;
+    }
+    const decoded = try read_heaps.check(arena, page, heap_types, heap_bodies);
     var doc: Doc = .{
         .kind = contents.kind,
         .name = name,
@@ -323,7 +331,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         }
     }
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
-        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, present) });
+        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, present) });
     }
     for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region, page) });
     const name = try stored(scratch, page, doc.name.items());

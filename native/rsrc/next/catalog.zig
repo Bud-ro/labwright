@@ -246,7 +246,6 @@ pub const FieldId = enum(u16) {
     plotColor = 0x02a,
     borderColor = 0x02b,
     bounds = 0x02d,
-    // TODO: named only from the shape of its values
     bufValue = 0x02e,
     clumpNum = 0x03a,
     conId = 0x043,
@@ -393,14 +392,21 @@ pub const Holds = enum(u8) {
     bytes,
     /// DRAFT: text in the file's code page
     text,
+    /// DRAFT: texts in the file's code page, each a Pascal string, end to end
+    texts,
     /// DRAFT: top, left, bottom and right, two bytes each
     rect,
     /// DRAFT: vertical and horizontal, two bytes each
     point,
     /// DRAFT: four bytes
     color,
-    // TODO: the bytes of a value of the object's data type, which is not decoded yet.
-    typed,
+    /// DRAFT: a value of the object's type: an integer in the fewest bytes that hold it as two's complement,
+    /// a float in the bytes of its own width
+    typed_least,
+    /// DRAFT: a value of the object's type, flattened, and one zero byte more when its bytes are all zero
+    typed_flat,
+    /// DRAFT: a type, as its place in the document's heap types, counted from 1
+    type,
 };
 
 /// DRAFT: How many bytes the numbers of a field are written in.
@@ -419,7 +425,7 @@ pub const fields = [_]Field{
     .{ .id = .backgroundColor, .holds = .color },
     .{ .id = .borderColor, .holds = .color },
     .{ .id = .bounds, .holds = .rect },
-    .{ .id = .bufValue, .holds = .typed },
+    .{ .id = .bufValue, .holds = .texts },
     .{ .id = .type_bounds, .holds = .rect },
     .{ .id = .d_bounds, .holds = .rect },
     .{ .id = .doc_bounds, .holds = .rect },
@@ -437,6 +443,7 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x0b8)), .width = .four },
     .{ .id = .nRC, .holds = .point },
     .{ .id = .nodeName, .holds = .text },
+    .{ .id = .omidTypeDesc, .holds = .type },
     .{ .id = .oMId, .width = .two },
     .{ .id = .oRC, .holds = .point },
     .{ .id = .origin, .holds = .point },
@@ -444,23 +451,26 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x0fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x103)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x10d)), .holds = .rect },
-    .{ .id = @fromBackingInt(@intCast(0x118)), .holds = .typed },
+    .{ .id = @fromBackingInt(@intCast(0x118)), .holds = .text },
     .{ .id = .structColor, .holds = .color },
     .{ .id = @fromBackingInt(@intCast(0x11d)), .width = .four },
     .{ .id = .termBounds, .holds = .rect },
     .{ .id = .termHotPoint, .holds = .point },
+    .{ .id = .typeDescIndex, .holds = .type },
     .{ .id = @fromBackingInt(@intCast(0x13c)), .holds = .boolean },
+    .{ .id = .dataTypeDesc, .holds = .type },
     .{ .id = .totalBounds, .holds = .rect },
     .{ .id = .srcRect, .holds = .rect },
     .{ .id = @fromBackingInt(@intCast(0x1d1)), .holds = .boolean },
     .{ .id = @fromBackingInt(@intCast(0x1fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x203)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x204)), .width = .four },
-    .{ .id = .stdNumMin, .holds = .typed },
-    .{ .id = .stdNumInc, .holds = .typed },
-    .{ .id = .defaultData, .holds = .typed },
+    .{ .id = .stdNumMin, .holds = .typed_least },
+    .{ .id = .stdNumInc, .holds = .typed_least },
+    .{ .id = .defaultData, .holds = .typed_flat },
+    .{ .id = .ring_values, .holds = .typed_least },
     .{ .id = .minButSize, .holds = .point },
-    .{ .id = .constValue, .holds = .typed },
+    .{ .id = .constValue, .holds = .typed_flat },
     .{ .id = .debuggingEnabled, .holds = .boolean },
     .{ .id = .savedSize, .holds = .rect },
     .{ .id = .outputInstanceNumberFromP, .holds = .boolean },
@@ -579,6 +589,27 @@ pub const TypeCode = enum(u8) {
     untyped = 0xff,
     _,
 
+    /// DRAFT: How a number of a type of the code is held.
+    pub fn number(code: TypeCode) Number {
+        return switch (code) {
+            .i8 => .i8,
+            .i16 => .i16,
+            .i32 => .i32,
+            .i64 => .i64,
+            .u8, .enum_u8 => .u8,
+            .u16, .enum_u16 => .u16,
+            .u32, .enum_u32 => .u32,
+            .u64 => .u64,
+            .sgl, .unit_sgl => .single,
+            .dbl, .unit_dbl => .double,
+            .ext, .unit_ext => .extended,
+            .complex_sgl, .unit_complex_sgl => .complex_single,
+            .complex_dbl, .unit_complex_dbl => .complex_double,
+            .complex_ext, .unit_complex_ext => .complex_extended,
+            .void, .boolean_u16, .boolean, .string, .path, .picture, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .cluster, .cluster_variant, .variant, .measure_data, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .none,
+        };
+    }
+
     /// DRAFT: Which member of `Type.as` a type of the code holds.
     pub fn shape(code: TypeCode) Shape {
         return switch (code) {
@@ -603,6 +634,9 @@ pub const TypeCode = enum(u8) {
         };
     }
 };
+
+/// DRAFT: How a number of a numeric type is held.
+pub const Number = enum(u8) { none, i8, i16, i32, i64, u8, u16, u32, u64, single, double, extended, complex_single, complex_double, complex_extended };
 
 /// DRAFT: What a type holds beyond its code and label.
 pub const Shape = enum(u8) { none, numeric, unit, enumeration, string, poly, tag, array, cluster, function, measure, refnum, pointer, block, block_of, typedef, fixed_point, unknown };
