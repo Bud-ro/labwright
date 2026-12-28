@@ -102,20 +102,15 @@ enum LwVersionStage {
 
 /// The values of `lw_emit_form`.
 enum LwEmitForm {
-  /// Compressed sections are compressed again; the bytes may differ from those parsed.
+  /// Applicable sections are compressed (bytes likely won't match those of the original file).
   stored(0),
 
-  /// Compressed sections, at every depth of nesting, are written inflated; the round trip and
-  /// [LwTable.extents] are stated in this form.
+  /// No compression is applied internally.
   inflated(1);
 
   const LwEmitForm(this.value);
   final int value;
-  static LwEmitForm? of(int value) => switch (value) {
-    0 => stored,
-    1 => inflated,
-    _ => null,
-  };
+  static LwEmitForm? of(int value) => value >= 0 && value < values.length ? values[value] : null;
 }
 
 /// The values of `lw_rule`.
@@ -279,25 +274,23 @@ enum LwCarriesBasis {
 enum LwClassRole {
   unknown(0),
 
-  /// The root of a diagram or panel.
+  /// The root element for the block diagram or front panel.
   root(1),
 
-  /// A structure: a loop, a case structure, a sequence.
+  /// A structure.
+  ///
+  /// E.g. Loop, case structure, sequence.
   structure(2),
 
-  /// A frame of a structure, or the top frame of a diagram.
+  /// Frame of a structure or the top frame of a diagram.
   frame(3),
   node(4),
   terminal(5),
   terminalCluster(6),
-
-  /// A wire or a part of one.
   wire(7),
   decoration(8),
   pane(9),
   container(10),
-
-  /// A control or indicator.
   control(11),
   part(12);
 
@@ -2050,16 +2043,9 @@ enum LwIconPictureForm {
 
 /// The values of `lw_standing`.
 enum LwStanding {
-  /// The reader gives no name.
   unnamed(0),
-
-  /// The name says only what part the thing plays, with its code: "Node (0x0189)".
   shapeOnly(1),
-
-  /// The name is a reading that is not established.
   inferred(2),
-
-  /// The name is established.
   confirmed(3);
 
   const LwStanding(this.value);
@@ -2069,19 +2055,10 @@ enum LwStanding {
 
 /// The values of `lw_attribute_id_space`.
 enum LwAttributeIdSpace {
-  /// [LwRecordShape.number], and [LwRecordShape.bytes] without [LwRecordFlags.opcode].
   attribute(0),
-
-  /// [LwRecordShape.bytes] with [LwRecordFlags.opcode].
   opcode(1),
-
-  /// [LwRecordShape.reference].
   reference(2),
-
-  /// [LwRecordShape.list].
   list(3),
-
-  /// [LwRecordShape.token].
   token(4);
 
   const LwAttributeIdSpace(this.value);
@@ -2110,8 +2087,6 @@ enum LwAttributeValueKind {
   stringTable(14),
   path(15),
   flattened(16),
-
-  /// A number, or bytes: the compressed table of a wire's segments, which the wire derivation reads.
   wireTable(17);
 
   const LwAttributeValueKind(this.value);
