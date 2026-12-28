@@ -257,13 +257,13 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
     }
-    const read_heaps = try heap.decode(heaps.len, arena, heap_bodies);
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var saved_by: ?Version = null;
     for (stamps.items) |s| {
         if (s.read.stamp.id == Doc.saved_by) saved_by = s.read.stamp.version;
     }
     const read_types = if (types_body) |b| try types.decode(arena, b, saved_by, &texts) else null;
+    var read_heaps = try heap.decode(heaps.len, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
     var single_reads: [singles.len]?*anyopaque = @splat(null);
@@ -311,25 +311,28 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var kept_types: types.Read = .{ .types = &.{}, .top = &.{} };
     var heap_types: Slice(*const types.Type) = .empty;
     if (read_types) |t| {
-        const version = for (kept_stamps.items) |s| {
+        const types_version = for (kept_stamps.items) |s| {
             if (s.id == Doc.saved_by) break s.version;
         } else null;
-        if (t.types.len != 0 and heap_types_body != null and try reverses(arena, types.encode(arena, page, version, t.types, t.top), types_body.?)) {
+        if (t.types.len != 0 and heap_types_body != null and try reverses(arena, types.encode(arena, page, types_version, t.types, t.top), types_body.?)) {
             if (heapTypes(t.top, heap_types_body.?)) |run| {
                 kept_types = t;
                 heap_types = run;
             }
         }
     }
-    for (read_heaps.types) |v| {
-        const p = v.as.number;
-        if (p >= 1 and p <= heap_types.len) v.* = .{ .kind = .type, .as = .{ .type = &heap_types.items()[@intCast(p - 1)] } };
+    const version = for (kept_stamps.items) |s| {
+        if (s.id == Doc.saved_by) break s.version;
+    } else null;
+    if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(version, read_heaps.version)) {
+        read_heaps = try heap.decode(heaps.len, arena, heap_bodies, version, heap_types);
+        for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
         const of = heap.typeOf(t.owner) orelse continue;
         if (try heap.typedValue(arena, page, t.form, of, t.value.as.typed.items())) |v| t.value.* = v;
     }
-    const decoded = try read_heaps.check(arena, page, heap_types, heap_bodies);
+    const decoded = try read_heaps.check(arena, page, heap_bodies);
     var doc: Doc = .{
         .kind = contents.kind,
         .name = name,
@@ -515,6 +518,14 @@ fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const
 
 /// DRAFT: The run of `top` that a DTHP body names: a half-word count, then, when it is not 0, the place of
 /// the first of the run in `top`, counted from 1. Null when the body does not take that form.
+/// DRAFT: The heap types that `read`, the types as read, and `body`, the DTHP resource, give before the code
+/// page is known; empty when either is missing.
+fn provisional(read: ?types.Read, body: ?[]const u8) Slice(*const types.Type) {
+    const t = read orelse return .empty;
+    if (t.types.len == 0) return .empty;
+    return heapTypes(t.top, body orelse return .empty) orelse .empty;
+}
+
 fn heapTypes(top: []const *const types.Type, body: []const u8) ?Slice(*const types.Type) {
     if (body.len == position_len) return if (std.mem.readInt(u16, body[0..2], .big) == 0) .of(top[0..0]) else null;
     if (body.len != 2 * position_len) return null;
@@ -621,7 +632,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     if (writesMaxOid(doc)) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, doc) });
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
-        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, present) });
+        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, doc.version(), present) });
     }
     for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region, page) });
     const name = try stored(scratch, page, doc.name.items());

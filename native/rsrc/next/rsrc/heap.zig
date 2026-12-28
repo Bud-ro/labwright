@@ -16,6 +16,7 @@ const Object = model.Object;
 const Slice = @import("../model/slice.zig").Slice;
 const Type = @import("../model/types.zig").Type;
 const Value = model.Value;
+const Version = @import("../model/versions.zig").Version;
 
 const Header = packed struct(u16) {
     id: u10,
@@ -106,9 +107,9 @@ const Holder = union(enum) {
     }
 };
 
-const Fixup = struct { value: *Value, oid: u32, heap: usize };
+const Fixup = struct { slot: *?*const Object, oid: u32, heap: usize };
 
-pub const Entry = struct { oid: u32, object: *const Object, heap: usize };
+pub const Entry = struct { oid: u32, object: *Object, heap: usize };
 
 /// DRAFT: Carves the model out of large blocks of the arena, so that each object and run costs no call to it.
 const Bump = struct {
@@ -149,12 +150,15 @@ const Decoder = struct {
     fixups: std.ArrayList(Fixup) = .empty,
     /// DRAFT: every text read, still in the document's code page
     texts: std.ArrayList(*Slice(u8)) = .empty,
-    /// DRAFT: every number read of a field that names a type
-    types: std.ArrayList(*Value) = .empty,
+    /// DRAFT: the version of LabVIEW that saved the document, which says which fields it writes whatever
+    /// their value
+    version: ?Version,
+    /// DRAFT: the document's heap types, which the fields that name a type name by place
+    run: Slice(*const Type),
     /// DRAFT: every value read of a field that holds a value of its object's type
     typed: std.ArrayList(Typed) = .empty,
     /// DRAFT: the innermost object being read
-    object: ?*const Object = null,
+    object: ?*Object = null,
 
     fn need(d: *Decoder, len: usize) Undecodable![]const u8 {
         if (d.body.len - d.at < len) return error.Undecodable;
@@ -208,11 +212,12 @@ const Decoder = struct {
         switch (n.header.scope) {
             .open => {
                 if (a.are(.{ .class = true, .uid = true })) {
-                    const o = try d.bump.create(Object, .{ .class = try class(a.class), .oid = a.uid, .rest = .empty });
+                    const c = try class(a.class);
+                    const o = try d.bump.create(Object, blank(c, a.uid, d.object));
                     try d.objects.append(d.arena, .{ .oid = o.oid, .object = o, .heap = d.which });
                     const outer = d.object;
                     d.object = o;
-                    o.rest = .of(try d.scope(n.header.id, .object));
+                    o.rest = .of(try d.scope(n.header.id, .object, o));
                     d.object = outer;
                     return .{ .kind = .object, .as = .{ .object = o } };
                 }
@@ -247,6 +252,7 @@ const Decoder = struct {
             .number, .type => if (bytes.len >= 1 and bytes.len <= word_len) {
                 var v: i32 = if (@as(i8, @bitCast(bytes[0])) < 0) -1 else 0;
                 for (bytes) |b| v = v << 8 | b;
+                if (holds == .type and v >= 1 and v <= d.run.len) return .{ .kind = .type, .as = .{ .type = &d.run.ptr[@intCast(v - 1)] } };
                 return .{ .kind = .number, .as = .{ .number = v } };
             },
             .boolean => if (bytes.len == 0) return .{ .kind = .boolean, .as = .{ .boolean = false } },
@@ -263,7 +269,7 @@ const Decoder = struct {
 
     fn record(d: *Decoder, n: Node) Undecodable!*const model.Record {
         const r = try d.bump.create(model.Record, .{ .class = try class(n.attributes.class), .rest = .empty });
-        r.rest = .of(try d.scope(n.header.id, .{ .record = r.class }));
+        r.rest = .of(try d.scope(n.header.id, .{ .record = r.class }, null));
         return r;
     }
 
@@ -279,14 +285,20 @@ const Decoder = struct {
         return true;
     }
 
-    fn scope(d: *Decoder, id: u10, holder: Holder) Undecodable![]Field {
+    /// DRAFT: The fields of a scope up to the node that closes it; of an object `o`, those its members do
+    /// not take.
+    fn scope(d: *Decoder, id: u10, holder: Holder, o: ?*Object) Undecodable![]Field {
         try d.enter();
         const first = d.fields.items.len;
         const mark = d.pending.items.len;
+        var taken: u32 = 0;
         while (true) {
             const n = try d.node();
             if (try d.closes(n, id)) break;
             const v = try d.value(n, holder, n.header.id);
+            if (o) |object| {
+                if (try lift(d, object, n.header.id, v, &taken)) continue;
+            }
             try d.fields.append(d.arena, .{ .id = @fromBackingInt(@intCast(n.header.id)), .value = v });
         }
         const own = try d.bump.alloc(Field, d.fields.items.len - first);
@@ -297,7 +309,7 @@ const Decoder = struct {
     }
 
     /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names, and
-    /// where each text and each number of a field that names a type sits.
+    /// where each text and each value of the object's type sits.
     fn fix(d: *Decoder, own: anytype, mark: usize, holder: Holder) Undecodable!void {
         var k = mark;
         for (own) |*f| {
@@ -306,11 +318,9 @@ const Decoder = struct {
                 for (@constCast(f.value.as.texts.items())) |*t| try d.texts.append(d.arena, t);
             }
             const id: u10 = if (@hasField(@TypeOf(f.*), "id")) @intCast(@backingInt(f.id)) else @backingInt(Tag.element);
-            const holds = holder.decl(id).holds;
-            if (f.value.kind == .number and holds == .type) try d.types.append(d.arena, &f.value);
-            if (f.value.kind == .typed) try d.typed.append(d.arena, .{ .value = &f.value, .owner = d.object.?, .form = holds });
+            if (f.value.kind == .typed) try d.typed.append(d.arena, .{ .value = &f.value, .owner = d.object.?, .form = holder.decl(id).holds });
             if (f.value.kind != .reference) continue;
-            try d.fixups.append(d.arena, .{ .value = &f.value, .oid = d.pending.items[k], .heap = d.which });
+            try d.fixups.append(d.arena, .{ .slot = &f.value.as.reference, .oid = d.pending.items[k], .heap = d.which });
             k += 1;
         }
         assert(k == d.pending.items.len);
@@ -359,6 +369,347 @@ const Decoder = struct {
     }
 };
 
+/// DRAFT: A member of an object that holds a field: the field, the member's type, where it sits in the
+/// object and its default.
+const Member = struct { id: catalog.FieldId, T: type, at: usize, default: *const anyopaque };
+
+fn membersIn(S: type, base: usize, before: []const Member) []const Member {
+    var all = before;
+    const info = @typeInfo(S).@"struct";
+    for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
+        if (@hasField(catalog.FieldId, name)) {
+            all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
+        } else if (T == model.Node) {
+            all = membersIn(T, base + @offsetOf(S, name), all);
+        }
+    }
+    return all;
+}
+
+/// DRAFT: The members of an object of `kind` that hold fields: those of every object, then those of its kind.
+fn members(comptime kind: catalog.Kind) []const Member {
+    const common = membersIn(Object, 0, &.{});
+    if (kind == .other) return common;
+    return membersIn(@FieldType(@FieldType(Object, "as"), @tagName(kind)), @offsetOf(Object, "as"), common);
+}
+
+const max_members = max: {
+    var m = 0;
+    for (std.enums.values(catalog.Kind)) |k| m = @max(m, members(k).len);
+    break :max m;
+};
+
+fn slot(comptime m: Member, o: *Object) *m.T {
+    return @ptrCast(@alignCast(@as([*]u8, @ptrCast(o)) + m.at));
+}
+
+fn get(comptime m: Member, o: *const Object) *const m.T {
+    return @ptrCast(@alignCast(@as([*]const u8, @ptrCast(o)) + m.at));
+}
+
+fn isDefault(comptime m: Member, v: *const m.T) bool {
+    if (@typeInfo(m.T) == .@"struct" and @hasField(m.T, "ptr")) return v.len == 0;
+    const d: *const m.T = @ptrCast(@alignCast(m.default));
+    return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
+}
+
+fn blank(class: catalog.Class, oid: u32, owner: ?*const Object) Object {
+    var o: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
+    switch (o.kind) {
+        .other => {},
+        inline .frame, .wire, .node, .primitive, .structure, .terminal_holder, .terminal, .label, .constant, .control, .dco, .pane => |k| o.as = @unionInit(@FieldType(Object, "as"), @tagName(k), .{}),
+    }
+    return o;
+}
+
+const has_always = all: {
+    @setEvalBranchQuota(1 << 12);
+    var set: [1 << @bitSizeOf(u10)]bool = @splat(false);
+    for (catalog.always) |a| set[@backingInt(a.field)] = true;
+    break :all set;
+};
+
+fn atLeast(v: ?Version, r: catalog.Release) bool {
+    const got = v orelse return r.major == 0 and r.minor == 0;
+    return got.atLeast(r.major, r.minor);
+}
+
+/// DRAFT: Whether LabVIEW of `version` writes field `id` of an object of `class` whatever its value.
+pub fn always(class: catalog.Class, id: catalog.FieldId, version: ?Version) bool {
+    if (!has_always[@backingInt(id)]) return false;
+    for (catalog.always) |a| {
+        if (a.field != id or std.mem.findScalar(catalog.Class, a.classes, class) == null) continue;
+        if (atLeast(version, a.from) and !atLeast(version, a.before)) return true;
+    }
+    return false;
+}
+
+const ranks = all: {
+    @setEvalBranchQuota(1 << 16);
+    var r: [1 << @bitSizeOf(u10)]u32 = undefined;
+    for (&r, 0..) |*x, k| x.* = 2 * (catalog.order.len + k);
+    for (catalog.order, 0..) |f, k| r[@backingInt(f)] = 2 * k;
+    break :all r;
+};
+
+const placed = all: {
+    var set: [1 << 9]bool = @splat(false);
+    for (catalog.placements) |p| {
+        for (p.classes) |c| set[@backingInt(c)] = true;
+    }
+    break :all set;
+};
+
+fn rank(class: catalog.Class, id: catalog.FieldId) u32 {
+    if (@backingInt(class) < placed.len and placed[@backingInt(class)]) {
+        for (catalog.placements) |p| {
+            if (p.field != id or std.mem.findScalar(catalog.Class, p.classes, class) == null) continue;
+            return switch (p.side) {
+                .before => ranks[@backingInt(p.of)] - 1,
+                .after => ranks[@backingInt(p.of)] + 1,
+            };
+        }
+    }
+    return ranks[@backingInt(id)];
+}
+
+/// DRAFT: Whether an object of `class` writes field `a` before field `b`.
+pub fn precedes(class: catalog.Class, a: catalog.FieldId, b: catalog.FieldId) bool {
+    return rank(class, a) < rank(class, b);
+}
+
+/// DRAFT: Whether a member of the objects of `kind` holds field `id`.
+pub fn lifts(kind: catalog.Kind, id: catalog.FieldId) bool {
+    switch (kind) {
+        inline else => |k| inline for (comptime members(k)) |m| {
+            if (m.id == id) return true;
+        },
+    }
+    return false;
+}
+
+fn inRest(o: *const Object, id: catalog.FieldId) bool {
+    for (o.rest.items()) |f| {
+        if (f.id == id) return true;
+    }
+    return false;
+}
+
+/// DRAFT: Whether emit writes member `m` of `o` for LabVIEW of `version`.
+fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
+    return (!isDefault(m, get(m, o)) or always(o.class, m.id, version)) and !inRest(o, m.id);
+}
+
+/// DRAFT: Whether `p`, a pointer a member of `o` holds, names an object `o` holds as its own.
+fn owns(o: *const Object, p: ?*const Object) bool {
+    const target = p orelse return false;
+    return target.owner == o;
+}
+
+/// DRAFT: Calls `visit(context, child)` on every object that a member of `o` holds as `o`'s own.
+pub fn eachChild(o: *const Object, context: anytype, comptime visit: fn (@TypeOf(context), *const Object) void) void {
+    switch (o.kind) {
+        inline else => |k| inline for (comptime members(k)) |m| {
+            const v = get(m, o);
+            if (m.T == ?*const Object) {
+                if (owns(o, v.*)) visit(context, v.*.?);
+            } else if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
+                for (v.items()) |c| {
+                    const x: ?*const Object = c;
+                    if (owns(o, x)) visit(context, x.?);
+                }
+            }
+        },
+    }
+}
+
+fn holdsOf(id: catalog.FieldId) catalog.Holds {
+    return object_decls[@backingInt(id)].holds;
+}
+
+/// DRAFT: How many references the items of `l` hold, or null when an item is not an object or a reference
+/// or the items leave one out.
+fn references(l: *const model.List) ?usize {
+    if (l.len != l.items.len) return null;
+    var n: usize = 0;
+    for (l.items.items(), 0..) |item, k| {
+        if (item.index != k) return null;
+        switch (item.value.kind) {
+            .object => {},
+            .reference => n += 1,
+            else => return null,
+        }
+    }
+    return n;
+}
+
+/// DRAFT: The value of member `m` that `v`, the value read for its field, stands for, or null when no value of
+/// the member's type stands for it.
+fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
+    switch (m.T) {
+        model.Rect => return if (v.kind == .rect) v.as.rect else null,
+        model.Point => return if (v.kind == .point) v.as.point else null,
+        model.Color => return if (v.kind == .color) @bitCast(v.as.color) else null,
+        model.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
+        i32 => return if (v.kind == .number) v.as.number else null,
+        ?*const *const Type => return if (v.kind == .type) v.as.type else null,
+        ?*const Object => return switch (v.kind) {
+            .object => @as(m.T, v.as.object),
+            .reference => @as(m.T, null),
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double => null,
+        },
+        Slice(u8) => return switch (comptime holdsOf(m.id)) {
+            .bytes => if (v.kind == .bytes) v.as.bytes else null,
+            .text => if (v.kind == .text) v.as.text else null,
+            else => @compileError("a member of bytes holds a field of bytes or text"),
+        },
+        Slice(*const Object), Slice(?*const Object) => {
+            if (v.kind != .list) return null;
+            const refs = references(v.as.list) orelse return null;
+            if (m.T == Slice(*const Object)) {
+                for (d.fixups.items[d.fixups.items.len - refs ..]) |f| {
+                    if (f.oid == 0) return null;
+                }
+            }
+            const all = try d.bump.alloc(@typeInfo(@FieldType(m.T, "ptr")).pointer.child, v.as.list.len);
+            for (all, v.as.list.items.items()) |*x, item| x.* = if (item.value.kind == .object) item.value.as.object else undefined;
+            return .of(all);
+        },
+        else => @compileError("no field converts to a member of " ++ @typeName(m.T)),
+    }
+}
+
+/// DRAFT: Moves `v`, the value read for field `id` of `o`, into the member that holds the field, and tells
+/// whether it did: not when the member holds a field already, no value of its type stands for `v`, or emit
+/// would not write it back.
+fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!bool {
+    switch (o.kind) {
+        inline else => |k| inline for (comptime members(k), 0..) |m, i| {
+            if (@backingInt(m.id) == id) {
+                const bit = @as(u32, 1) << i;
+                if (taken.* & bit != 0) return false;
+                const x = try convert(d, m, v) orelse return false;
+                const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;
+                const default = if (v.kind == .reference) !named else isDefault(m, &x);
+                if (default and !always(o.class, m.id, d.version)) return false;
+                const p = slot(m, o);
+                p.* = x;
+                taken.* |= bit;
+                if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.arena, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
+                if (m.T == Slice(u8) and holdsOf(m.id) == .text) try d.texts.append(d.arena, @ptrCast(p));
+                if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
+                    const items = v.as.list.items.items();
+                    var at = d.fixups.items.len - (references(v.as.list) orelse 0);
+                    for (items, @constCast(p.items())) |*item, *pointer| {
+                        if (item.value.kind != .reference) continue;
+                        assert(d.fixups.items[at].slot == &item.value.as.reference);
+                        d.fixups.items[at].slot = @ptrCast(pointer);
+                        at += 1;
+                    }
+                }
+                return true;
+            }
+        },
+    }
+    return false;
+}
+
+/// DRAFT: Writes the fields of `o`: the members emit writes, `ms` its kind's, and `rest`, merged in the order
+/// LabVIEW writes them.
+fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void {
+    var buf: [ms.len]u8 = undefined;
+    const rest = o.rest.items();
+    var r: usize = 0;
+    for (chosen(o, ms, sink.version, &buf)) |i| {
+        while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) encodeValue(sink, @intCast(@backingInt(rest[r].id)), rest[r].value, .object, null);
+        inline for (ms, 0..) |m, j| {
+            if (i == j) putMember(sink, o, m);
+        }
+    }
+    putFields(sink, rest[r..], .object);
+}
+
+fn pointed(o: *const Object, p: ?*const Object) Value {
+    return if (owns(o, p)) .{ .kind = .object, .as = .{ .object = p.? } } else .{ .kind = .reference, .as = .{ .reference = p } };
+}
+
+fn memberValue(comptime m: Member, o: *const Object) Value {
+    const v = get(m, o).*;
+    return switch (m.T) {
+        model.Rect => .{ .kind = .rect, .as = .{ .rect = v } },
+        model.Point => .{ .kind = .point, .as = .{ .point = v } },
+        model.Color => .{ .kind = .color, .as = .{ .color = @bitCast(v) } },
+        model.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
+        i32 => .{ .kind = .number, .as = .{ .number = v } },
+        ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
+        ?*const Object => pointed(o, v),
+        Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
+        else => @compileError("a list member has no single value"),
+    };
+}
+
+fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
+    const id: u10 = @intCast(@backingInt(m.id));
+    if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
+        const all = get(m, o).items();
+        putHeader(sink, id, .open, true, .none);
+        putAttributes(sink, &.{.{ .elements, @intCast(all.len) }});
+        for (all) |p| encodeValue(sink, @backingInt(Tag.element), pointed(o, p), .object, null);
+        return close(sink, id);
+    }
+    encodeValue(sink, id, memberValue(m, o), .object, null);
+}
+
+/// DRAFT: The members of `o` that emit writes for LabVIEW of `version`, as indices into `ms`, in the order
+/// LabVIEW writes them.
+fn chosen(o: *const Object, comptime ms: []const Member, version: ?Version, out: *[ms.len]u8) []const u8 {
+    var n: usize = 0;
+    inline for (ms, 0..) |m, i| {
+        if (writes(m, o, version)) {
+            var at = n;
+            while (at > 0 and precedes(o.class, m.id, ms[out[at - 1]].id)) : (at -= 1) out[at] = out[at - 1];
+            out[at] = i;
+            n += 1;
+        }
+    }
+    return out[0..n];
+}
+
+/// DRAFT: The fields of `o` as emit writes them for LabVIEW of `version`, in order, allocated with `gpa`.
+pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) error{OutOfMemory}![]Field {
+    var out: std.ArrayList(Field) = try .initCapacity(gpa, o.rest.len + max_members);
+    switch (o.kind) {
+        inline else => |k| {
+            const ms = comptime members(k);
+            var buf: [ms.len]u8 = undefined;
+            const rest = o.rest.items();
+            var r: usize = 0;
+            for (chosen(o, ms, version, &buf)) |i| {
+                while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) out.appendAssumeCapacity(rest[r]);
+                inline for (ms, 0..) |m, j| {
+                    if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, m, o) });
+                }
+            }
+            out.appendSliceAssumeCapacity(rest[r..]);
+        },
+    }
+    return out.items;
+}
+
+fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
+    if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
+    const all = get(m, o).items();
+    const items = try gpa.alloc(Item, all.len);
+    for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, p) };
+    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
+}
+
+fn create(gpa: std.mem.Allocator, T: type, v: T) error{OutOfMemory}!*const T {
+    const p = try gpa.create(T);
+    p.* = v;
+    return p;
+}
+
 /// DRAFT: Points every reference at the object it names, and makes null every heap that holds a reference
 /// to no object of a heap that is not null, until no more change.
 fn settle(comptime n: usize, heaps: *[n]?*const model.Heap, fixups: []const Fixup, entries: []const Entry) void {
@@ -368,12 +719,12 @@ fn settle(comptime n: usize, heaps: *[n]?*const model.Heap, fixups: []const Fixu
         for (fixups) |f| {
             if (heaps[f.heap] == null) continue;
             if (f.oid == 0) {
-                f.value.as.reference = null;
+                f.slot.* = null;
                 continue;
             }
             if (find(entries, f.oid)) |target| {
                 if (heaps[target.heap] != null) {
-                    f.value.as.reference = target.object;
+                    f.slot.* = target.object;
                     continue;
                 }
             }
@@ -406,19 +757,20 @@ pub fn Read(comptime n: usize) type {
         entries: []const Entry,
         /// DRAFT: where each text of the heaps sits
         texts: []const *Slice(u8),
-        /// DRAFT: where each number of a field that names a type sits
-        types: []const *Value,
         /// DRAFT: where each value of a field that holds a value of its object's type sits
         typed: []const Typed,
+        /// DRAFT: the version and the heap types the heaps were read with
+        version: ?Version,
+        run: Slice(*const Type),
 
         /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
         /// reference to an object of a heap that is null.
-        pub fn check(r: *const @This(), arena: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
+        pub fn check(r: *const @This(), arena: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
             var heaps = r.heaps;
             var failed = false;
             for (&heaps, bodies) |*h, body| {
                 const heap = h.* orelse continue;
-                var c: Comparer = .{ .gpa = arena, .page = page, .heap_types = heap_types, .body = body.? };
+                var c: Comparer = .{ .gpa = arena, .page = page, .heap_types = r.run, .version = r.version, .body = body.? };
                 encodeRoot(&c, heap.root);
                 if (c.same and c.at == body.?.len) continue;
                 h.* = null;
@@ -430,18 +782,18 @@ pub fn Read(comptime n: usize) type {
     };
 }
 
-/// DRAFT: Reads the heaps of one document from the bodies of its heap resources, allocated with `arena`. A
-/// heap is null where its body is null, does not read, or holds a reference to no object of the document or
-/// to one of a heap that is null.
-pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u8) error{OutOfMemory}!Read(n) {
+/// DRAFT: Reads the heaps of one document from the bodies of its heap resources, allocated with `arena`, as
+/// `version` writes them, a field that names a type naming an entry of `run`. A heap is null where its body
+/// is null, does not read, or holds a reference to no object of the document or to one of a heap that is
+/// null.
+pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u8, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const model.Heap = @splat(null);
-    var d: Decoder = .{ .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0 };
+    var d: Decoder = .{ .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0, .version = version, .run = run };
     for (bodies, 0..) |body, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
         const fixups = d.fixups.items.len;
         const texts = d.texts.items.len;
-        const named = d.types.items.len;
         const typed = d.typed.items.len;
         d.which = k;
         heaps[k] = d.heap(b) catch |e| switch (e) {
@@ -450,7 +802,6 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
                 d.objects.shrinkRetainingCapacity(objects);
                 d.fixups.shrinkRetainingCapacity(fixups);
                 d.texts.shrinkRetainingCapacity(texts);
-                d.types.shrinkRetainingCapacity(named);
                 d.typed.shrinkRetainingCapacity(typed);
                 continue;
             },
@@ -459,16 +810,17 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
     const entries = d.objects.items;
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{}, .types = &.{}, .typed = &.{} };
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{}, .typed = &.{}, .version = version, .run = run };
     }
     settle(n, &heaps, d.fixups.items, entries);
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items, .types = d.types.items, .typed = d.typed.items };
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run };
 }
 
 const Comparer = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
     heap_types: Slice(*const Type),
+    version: ?Version,
     owner: ?*const Type = null,
     body: []const u8,
     at: usize = length_len,
@@ -492,6 +844,7 @@ const Appender = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
     heap_types: Slice(*const Type),
+    version: ?Version,
     owner: ?*const Type = null,
     out: std.ArrayList(u8) = .empty,
     failed: bool = false,
@@ -509,9 +862,10 @@ const Appender = struct {
     }
 };
 
-/// DRAFT: The body of the heap resource of `heap`, its texts in `page`, allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), heap: *const model.Heap) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
-    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types };
+/// DRAFT: The body of the heap resource of `heap`, its texts in `page`, as `version` writes it, allocated with
+/// `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), version: ?Version, heap: *const model.Heap) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
+    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .version = version };
     errdefer a.out.deinit(gpa);
     a.put(&@as([length_len]u8, @splat(0)));
     encodeRoot(&a, heap.root);
@@ -578,7 +932,9 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putAttributes(sink, &.{ .{ .class, @backingInt(o.class) }, .{ .uid, o.oid } });
             const outer = sink.owner;
             sink.owner = typeOf(o);
-            putFields(sink, o.rest.items(), .object);
+            switch (o.kind) {
+                inline else => |k| putObject(sink, o, comptime members(k)),
+            }
             sink.owner = outer;
             close(sink, id);
         },
@@ -666,7 +1022,12 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
 pub fn maxOid(o: *const Object) u32 {
     var m = o.oid;
     for (o.rest.items()) |f| m = @max(m, maxIn(f.value));
+    eachChild(o, &m, raise);
     return m;
+}
+
+fn raise(m: *u32, child: *const Object) void {
+    m.* = @max(m.*, maxOid(child));
 }
 
 fn maxIn(v: Value) u32 {
@@ -706,13 +1067,9 @@ const max_typed = 9;
 
 /// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
-    for (o.rest.items()) |f| {
-        if (f.id != .typeDescIndex or f.value.kind != .type) continue;
-        var t = f.value.as.type.*;
-        while (t.code.shape() == .typedef) t = t.as.typedef.base;
-        return t;
-    }
-    return null;
+    var t = (o.typeDescIndex orelse return null).*;
+    while (t.code.shape() == .typedef) t = t.as.typedef.base;
+    return t;
 }
 
 const Width = struct { len: u4, signed: bool };
@@ -834,8 +1191,8 @@ fn putLeaf(sink: anytype, id: u10, bytes: []const u8) void {
 
 const example = "\x00\x00\x00\x49" ++
     "\x10\x18\x02\xfe\x00\x7e\xfd\x00\x01" ++
-    "\x84\x28\x00\x00\x00\x0c" ++
     "\xc4\x2d\x08abcdefgh" ++
+    "\x84\x28\x00\x00\x00\x0c" ++
     "\x10\x55\x01\xfb\x00\x03" ++
     "\x10\x19\x02\xfe\x00\x0a\xfd\x00\x02" ++ "\x15\xcf\x01\xfd\x00\x01" ++ "\x08\x19" ++
     "\x10\x19\x02\xfe\x01\x90\xfa\x00\x02" ++ "\xe4\x33" ++ "\x08\x19" ++
@@ -848,30 +1205,139 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try (try decode(1, arena.allocator(), .{example})).check(arena.allocator(), .windows_1252, .empty, .{example}))[0].?;
+    const heap = (try (try decode(1, arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     const root = heap.root;
     try std.testing.expectEqual(catalog.Class.root, root.class);
     const fields = root.rest.items();
-    try std.testing.expectEqual(5, fields.len);
+    try std.testing.expectEqual(4, fields.len);
+    try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, root.bounds);
     try std.testing.expectEqual(12, fields[0].value.as.color);
-    try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, fields[1].value.as.rect);
-    const items = fields[2].value.as.list.items.items();
-    try std.testing.expectEqual(3, fields[2].value.as.list.len);
+    const items = fields[1].value.as.list.items.items();
+    try std.testing.expectEqual(3, fields[1].value.as.list.len);
     try std.testing.expectEqual(root, items[0].value.as.object.rest.items()[0].value.as.reference.?);
+    try std.testing.expectEqual(root, items[0].value.as.object.owner.?);
     try std.testing.expectEqual(2, items[1].index);
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
-    try std.testing.expectEqualSlices(u8, "\xff\xff", fields[3].value.as.typed.items());
-    try std.testing.expectEqual(-1, fields[4].value.as.number);
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), .{example[0 .. example.len - 2]})).heaps[0]);
+    try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.typed.items());
+    try std.testing.expectEqual(-1, fields[3].value.as.number);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), .{example[0 .. example.len - 2]}, null, .empty)).heaps[0]);
 }
 
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const heap = (try decode(1, arena.allocator(), .{example})).heaps[0].?;
+    const heap = (try decode(1, arena.allocator(), .{example}, null, .empty)).heaps[0].?;
 
-    const body = try encode(arena.allocator(), .windows_1252, .empty, heap);
+    const body = try encode(arena.allocator(), .windows_1252, .empty, null, heap);
 
     try std.testing.expectEqualSlices(u8, example, body);
+}
+
+/// DRAFT: Builds the body of a heap resource for the tests, node by node.
+const Builder = struct {
+    out: std.ArrayList(u8) = .empty,
+
+    fn header(b: *Builder, id: u10, scope: Header.Scope, attributes: bool, content: Header.Content) !void {
+        var two: [2]u8 = undefined;
+        std.mem.writeInt(u16, &two, @bitCast(Header{ .id = id, .scope = scope, .attributes = attributes, .content = content }), .big);
+        try b.out.appendSlice(std.testing.allocator, &two);
+    }
+
+    fn attribute(b: *Builder, a: Attribute, v: u16) !void {
+        try b.out.append(std.testing.allocator, @backingInt(a));
+        try b.out.appendSlice(std.testing.allocator, &.{ @intCast(v >> 8), @truncate(v) });
+    }
+
+    fn object(b: *Builder, id: u10, class: catalog.Class, oid: u16) !void {
+        try b.header(id, .open, true, .none);
+        try b.out.append(std.testing.allocator, 2);
+        try b.attribute(.class, @backingInt(class));
+        try b.attribute(.uid, oid);
+    }
+
+    fn list(b: *Builder, id: catalog.FieldId, len: u16) !void {
+        try b.header(@intCast(@backingInt(id)), .open, true, .none);
+        try b.out.append(std.testing.allocator, 1);
+        try b.attribute(.elements, len);
+    }
+
+    fn reference(b: *Builder, id: u10, oid: u16) !void {
+        try b.header(id, .leaf, true, .none);
+        try b.out.append(std.testing.allocator, 1);
+        try b.attribute(.uid, oid);
+    }
+
+    fn leaf(b: *Builder, id: catalog.FieldId, bytes: []const u8) !void {
+        if (bytes.len > word_len) {
+            try b.header(@intCast(@backingInt(id)), .leaf, false, .counted);
+            try b.out.append(std.testing.allocator, @intCast(bytes.len));
+        } else try b.header(@intCast(@backingInt(id)), .leaf, false, @fromBackingInt(@intCast(bytes.len)));
+        try b.out.appendSlice(std.testing.allocator, bytes);
+    }
+
+    fn close(b: *Builder, id: u10) !void {
+        try b.header(id, .close, false, .none);
+    }
+
+    fn body(b: *Builder) ![]u8 {
+        const out = try std.testing.allocator.alloc(u8, length_len + b.out.items.len);
+        std.mem.writeInt(u32, out[0..length_len], @intCast(b.out.items.len), .big);
+        @memcpy(out[length_len..], b.out.items);
+        b.out.deinit(std.testing.allocator);
+        return out;
+    }
+};
+
+test fieldsOf {
+    const element = @backingInt(Tag.element);
+    var b: Builder = .{};
+    try b.object(@backingInt(Tag.root), .root, 1);
+    try b.object(0x0f5, .frame, 2);
+    try b.list(.objects, 1);
+    try b.object(element, .primitive, 3);
+    try b.list(.terminals, 1);
+    try b.object(element, .terminal_holder, 4);
+    try b.object(@intCast(@backingInt(catalog.FieldId.dcoRef)), .primitive_terminal, 5);
+    try b.leaf(.termBounds, "\x00\x01\x00\x02\x00\x03\x00\x04");
+    try b.close(@intCast(@backingInt(catalog.FieldId.dcoRef)));
+    try b.close(element);
+    try b.close(@intCast(@backingInt(catalog.FieldId.terminals)));
+    try b.leaf(.bounds, "\x00\x0a\x00\x14\x00\x2a\x00\x34");
+    try b.leaf(.shortCount, "\x02");
+    try b.leaf(.primResID, "\x04\x4e");
+    try b.close(element);
+    try b.close(@intCast(@backingInt(catalog.FieldId.objects)));
+    try b.list(.signals, 1);
+    try b.object(element, .signal, 6);
+    try b.list(.terminals, 1);
+    try b.reference(element, 4);
+    try b.close(@intCast(@backingInt(catalog.FieldId.terminals)));
+    try b.close(element);
+    try b.close(@intCast(@backingInt(catalog.FieldId.signals)));
+    try b.close(0x0f5);
+    try b.close(@backingInt(Tag.root));
+    const body = try b.body();
+    defer std.testing.allocator.free(body);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+
+    const heap = (try (try decode(1, arena.allocator(), .{body}, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
+
+    const frame = heap.root.rest.items()[0].value.as.object.as.frame;
+    const primitive = frame.objects.items()[0];
+    const holder = primitive.as.primitive.node.terminals.items()[0];
+    const part = holder.as.terminal_holder.dcoRef.?;
+    const wire = frame.signals.items()[0].as.wire;
+    try std.testing.expectEqual(catalog.Kind.primitive, primitive.kind);
+    try std.testing.expectEqual(model.Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, primitive.bounds);
+    try std.testing.expectEqual(0x44e, primitive.as.primitive.primResID);
+    try std.testing.expectEqual(catalog.FieldId.shortCount, primitive.rest.items()[0].id);
+    try std.testing.expectEqual(holder, part.owner.?);
+    try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.termBounds);
+    try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
+    var ids: [4]catalog.FieldId = undefined;
+    for (try fieldsOf(arena.allocator(), primitive, null), &ids) |f, *id| id.* = f.id;
+    try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .shortCount, .primResID }, &ids);
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
 }

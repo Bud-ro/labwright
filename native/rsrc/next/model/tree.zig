@@ -9,13 +9,163 @@ pub const Heap = extern struct {
     root: *const Object,
 };
 
-/// DRAFT: An object of a front panel or block diagram. Its oid is unique in the document.
+// zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
+/// DRAFT: An object of a front panel or block diagram. Its oid is unique in the document. A member named
+/// as a `catalog.FieldId` holds that field, and emit writes it where its value differs from the member's
+/// default or `catalog.always` says LabVIEW writes it whatever its value; `rest` holds every other field.
 pub const Object = extern struct {
     class: catalog.Class,
+    kind: catalog.Kind,
     oid: u32,
-    /// DRAFT: its fields in the order the file stores them
+    /// DRAFT: the object whose field holds it; null for a heap's root
+    owner: ?*const Object,
+    objFlags: Flags = .{},
+    bounds: Rect = .{},
+    // TODO: a document whose types are not decoded keeps typeDescIndex in `rest`, as the number it stores.
+    typeDescIndex: ?*const *const Type = null,
+    /// DRAFT: the member `kind` names; none for kind `other`
+    as: extern union {
+        frame: Frame,
+        wire: Wire,
+        node: Node,
+        primitive: Primitive,
+        structure: Structure,
+        terminal_holder: TerminalHolder,
+        terminal: Terminal,
+        label: Label,
+        constant: Constant,
+        control: Control,
+        dco: Dco,
+        pane: Pane,
+    },
+    /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
 };
+
+// zlinter-enable field_naming
+
+/// DRAFT: The flags of an object.
+pub const Flags = packed struct(u32) {
+    /// DRAFT: a control that shows a value and takes none
+    indicator: bool = false,
+    // TODO: not decoded.
+    unknown_1: u2 = 0,
+    label_hidden: bool = false,
+    // TODO: not decoded.
+    unknown_4: u7 = 0,
+    label_no_backing: bool = false,
+    // TODO: not decoded.
+    unknown_12: u2 = 0,
+    /// DRAFT: a terminal that takes its wire's value
+    input: bool = false,
+    /// DRAFT: a terminal that takes its wire's value
+    sink: bool = false,
+    /// DRAFT: on Build Array, the inputs are joined; on a loop condition, stop if true
+    concatenate: bool = false,
+    // TODO: not decoded; on a tunnel, bits 20 and 21 together are drawn as a center dot.
+    unknown_17: u5 = 0,
+    convert_legacy: bool = false,
+    glyph_hidden: bool = false,
+    /// DRAFT: on a tunnel, drawn hollow; on a case structure, Case Insensitive Match
+    tunnel_hollow: bool = false,
+    // TODO: not decoded.
+    unknown_25: u1 = 0,
+    read_lines: bool = false,
+    // TODO: not decoded.
+    unknown_27: u5 = 0,
+};
+
+/// DRAFT: A color as LabVIEW stores it.
+pub const Color = packed struct(u32) {
+    blue: u8 = 0,
+    green: u8 = 0,
+    red: u8 = 0,
+    // TODO: what a high byte of 1 means is not known.
+    high: u8 = 0,
+};
+
+// zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
+/// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.
+pub const Frame = extern struct {
+    objects: Slice(*const Object) = .empty,
+    signals: Slice(*const Object) = .empty,
+    backgroundColor: Color = .{},
+};
+
+/// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
+pub const Wire = extern struct {
+    terminals: Slice(?*const Object) = .empty,
+    label: ?*const Object = null,
+    // TODO: not decoded.
+    signalState: i32 = 0,
+    // TODO: not decoded; the old reader takes the wire's type code from it.
+    lastSignalKind: i32 = 0,
+    // TODO: the bends of the wire, compressed; not decoded.
+    compressedWireTable: Slice(u8) = .empty,
+};
+
+/// DRAFT: A node of a block diagram: its terminals and its label.
+pub const Node = extern struct {
+    terminals: Slice(*const Object) = .empty,
+    label: ?*const Object = null,
+};
+
+/// DRAFT: A node of a built-in function.
+pub const Primitive = extern struct {
+    node: Node = .{},
+    /// DRAFT: the resource id of the function
+    primResID: u32 = 0,
+    primIndex: u32 = 0,
+};
+
+/// DRAFT: A structure: a node whose frames hold diagrams of their own.
+pub const Structure = extern struct {
+    node: Node = .{},
+    frames: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
+pub const TerminalHolder = extern struct {
+    dcoRef: ?*const Object = null,
+    label: ?*const Object = null,
+};
+
+/// DRAFT: The part that draws a terminal.
+pub const Terminal = extern struct {
+    termBounds: Rect = .{},
+    termHotPoint: Point = .{},
+};
+
+pub const Label = extern struct {
+    fgColor: Color = .{},
+    backgroundColor: Color = .{},
+    /// DRAFT: the object a comment is attached to
+    attachmentRef: ?*const Object = null,
+};
+
+/// DRAFT: A constant of a block diagram: the control that shows its value.
+pub const Constant = extern struct {
+    ddoRef: ?*const Object = null,
+};
+
+pub const Control = extern struct {
+    parts: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: The object of a front panel that holds a control's data: the control that shows it, and its
+/// place on the connector pane.
+pub const Dco = extern struct {
+    ddoRef: ?*const Object = null,
+    conNum: i32 = 0,
+};
+
+pub const Pane = extern struct {
+    parts: Slice(*const Object) = .empty,
+    objects: Slice(*const Object) = .empty,
+    origin: Point = .{},
+};
+
+// zlinter-enable field_naming
 
 /// DRAFT: A value that has a class but, unlike an object, no oid.
 pub const Record = extern struct {
@@ -66,10 +216,10 @@ pub const Value = extern struct {
     pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double };
 };
 
-pub const Rect = extern struct { top: i16, left: i16, bottom: i16, right: i16 };
+pub const Rect = extern struct { top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0 };
 
 /// DRAFT: A point, vertical first as LabVIEW orders it.
-pub const Point = extern struct { v: i16, h: i16 };
+pub const Point = extern struct { v: i16 = 0, h: i16 = 0 };
 
 /// DRAFT: An array: its length, and the items the file stores; an item it leaves out holds its default.
 pub const List = extern struct {

@@ -11,11 +11,17 @@ const Ctx = law.Ctx;
 /// a record.
 const Site = struct { panel: bool, owner: ?*const lw.Object, field: lw.Field };
 
+/// DRAFT: An object, its fields as the file stores them, and the object whose field holds it.
+pub const Held = struct { object: *const lw.Object, fields: []const lw.Field, holder: ?*const lw.Object };
+
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
 /// that it declares on every part of the heaps of `doc`.
-pub fn walk(doc: *const lw.Doc, visit: anytype) void {
+pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const w: Walker = .{ .arena = arena.allocator(), .doc = doc };
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
-        if (h) |heap| object(heap.root, panel, visit);
+        if (h) |heap| w.object(heap.root, null, panel, visit);
     }
 }
 
@@ -23,33 +29,39 @@ fn call(visit: anytype, comptime name: []const u8, part: anytype) void {
     if (@hasDecl(@TypeOf(visit.*), name)) @field(@TypeOf(visit.*), name)(visit, part);
 }
 
-fn object(o: *const lw.Object, panel: bool, visit: anytype) void {
-    call(visit, "object", o);
-    fields(o.rest.items(), panel, o, visit);
-}
+const Walker = struct {
+    arena: std.mem.Allocator,
+    doc: *const lw.Doc,
 
-fn fields(all: []const lw.Field, panel: bool, owner: ?*const lw.Object, visit: anytype) void {
-    for (all) |f| {
-        call(visit, "field", Site{ .panel = panel, .owner = owner, .field = f });
-        value(f.value, panel, visit);
+    fn object(w: Walker, o: *const lw.Object, holder: ?*const lw.Object, panel: bool, visit: anytype) void {
+        const all = law.fieldsOf(w.arena, w.doc, o);
+        call(visit, "object", Held{ .object = o, .fields = all, .holder = holder });
+        w.fields(all, panel, o, o, visit);
     }
-}
 
-fn value(v: lw.Value, panel: bool, visit: anytype) void {
-    call(visit, "value", v);
-    switch (v.kind) {
-        .object => object(v.as.object, panel, visit),
-        .record => {
-            call(visit, "record", v.as.record);
-            fields(v.as.record.rest.items(), panel, null, visit);
-        },
-        .list => {
-            call(visit, "list", v.as.list);
-            for (v.as.list.items.items()) |item| value(item.value, panel, visit);
-        },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+    fn fields(w: Walker, all: []const lw.Field, panel: bool, owner: ?*const lw.Object, holder: *const lw.Object, visit: anytype) void {
+        for (all) |f| {
+            call(visit, "field", Site{ .panel = panel, .owner = owner, .field = f });
+            w.value(f.value, panel, holder, visit);
+        }
     }
-}
+
+    fn value(w: Walker, v: lw.Value, panel: bool, holder: *const lw.Object, visit: anytype) void {
+        call(visit, "value", v);
+        switch (v.kind) {
+            .object => w.object(v.as.object, holder, panel, visit),
+            .record => {
+                call(visit, "record", v.as.record);
+                w.fields(v.as.record.rest.items(), panel, null, holder, visit);
+            },
+            .list => {
+                call(visit, "list", v.as.list);
+                for (v.as.list.items.items()) |item| w.value(item.value, panel, holder, visit);
+            },
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        }
+    }
+};
 
 fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
@@ -66,9 +78,9 @@ const Oids = struct {
     seen: std.AutoHashMapUnmanaged(u32, *const lw.Object) = .empty,
     duplicates: u32 = 0,
 
-    pub fn object(s: *Oids, o: *const lw.Object) void {
-        const slot = s.seen.getOrPut(s.gpa, o.oid) catch law.oom();
-        if (slot.found_existing) s.duplicates += 1 else slot.value_ptr.* = o;
+    pub fn object(s: *Oids, held: Held) void {
+        const slot = s.seen.getOrPut(s.gpa, held.object.oid) catch law.oom();
+        if (slot.found_existing) s.duplicates += 1 else slot.value_ptr.* = held.object;
     }
 };
 
@@ -82,7 +94,7 @@ fn oidsUnique(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var oids: Oids = .{ .gpa = ctx.gpa };
     defer oids.seen.deinit(ctx.gpa);
-    walk(doc, &oids);
+    walk(ctx.gpa, doc, &oids);
     if (oids.duplicates != 0) ctx.fail("{d} objects share the oid of another", .{oids.duplicates});
 }
 
@@ -105,9 +117,9 @@ fn referencesResolve(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var oids: Oids = .{ .gpa = ctx.gpa };
     defer oids.seen.deinit(ctx.gpa);
-    walk(doc, &oids);
+    walk(ctx.gpa, doc, &oids);
     var refs: References = .{ .oids = &oids, .ctx = ctx };
-    walk(doc, &refs);
+    walk(ctx.gpa, doc, &refs);
 }
 
 const Names = struct {
@@ -118,9 +130,9 @@ const Names = struct {
     fn note(s: *Names, code: u16, named: bool) void {
         if (!named) s.unnamed.put(s.gpa, code, {}) catch law.oom();
     }
-    pub fn object(s: *Names, o: *const lw.Object) void {
-        if (s.classes) return s.note(@backingInt(o.class), std.enums.tagName(lw.catalog.Class, o.class) != null);
-        for (o.rest.items()) |f| s.note(@backingInt(f.id), std.enums.tagName(lw.catalog.FieldId, f.id) != null);
+    pub fn object(s: *Names, held: Held) void {
+        if (s.classes) return s.note(@backingInt(held.object.class), std.enums.tagName(lw.catalog.Class, held.object.class) != null);
+        for (held.fields) |f| s.note(@backingInt(f.id), std.enums.tagName(lw.catalog.FieldId, f.id) != null);
     }
 };
 
@@ -128,7 +140,7 @@ fn names(ctx: *Ctx, doc: *const lw.Doc, classes: bool) void {
     if (!anyHeap(ctx, doc)) return;
     var n: Names = .{ .gpa = ctx.gpa, .classes = classes };
     defer n.unnamed.deinit(ctx.gpa);
-    walk(doc, &n);
+    walk(ctx.gpa, doc, &n);
     var it = n.unnamed.keyIterator();
     while (it.next()) |code| ctx.fail("{s} 0x{x:0>3} is not named in the catalog", .{ if (classes) "class" else "field", code.* });
 }
@@ -157,7 +169,7 @@ const Lists = struct {
 fn listItemsInRange(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var lists: Lists = .{ .ctx = ctx };
-    walk(doc, &lists);
+    walk(ctx.gpa, doc, &lists);
 }
 
 fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -300,13 +312,11 @@ const SignalKinds = struct {
 
 const ConstValues = struct {
     ctx: *Ctx,
-    panel: bool = false,
 
-    pub fn object(s: *ConstValues, o: *const lw.Object) void {
-        if (s.panel) return;
+    pub fn object(s: *ConstValues, h: Held) void {
         var held: u32 = 0;
-        for (o.rest.items()) |f| held += @intFromBool(f.id == .constValue);
-        if (held != 0 and o.class != .constant) s.ctx.fail("a constValue on class 0x{x}", .{@backingInt(o.class)});
+        for (h.fields) |f| held += @intFromBool(f.id == .constValue);
+        if (held != 0 and h.object.class != .constant) s.ctx.fail("a constValue on class 0x{x}", .{@backingInt(h.object.class)});
         if (held > 1) s.ctx.fail("{d} constValue fields on one object", .{held});
     }
 };
@@ -316,7 +326,7 @@ fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
         fn check(ctx: *Ctx, doc: *const lw.Doc) void {
             if (!anyHeap(ctx, doc)) return;
             var v: T = .{ .ctx = ctx };
-            walk(doc, &v);
+            walk(ctx.gpa, doc, &v);
         }
     }.check;
 }
@@ -324,19 +334,22 @@ fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
 fn signalKindsU16(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var v: SignalKinds = .{ .ctx = ctx, .reserved = false };
-    walk(doc, &v);
+    walk(ctx.gpa, doc, &v);
 }
 
 fn signalKindBitsClear(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var v: SignalKinds = .{ .ctx = ctx, .reserved = true };
-    walk(doc, &v);
+    walk(ctx.gpa, doc, &v);
 }
 
 fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var v: ConstValues = .{ .ctx = ctx };
-    if (doc.block_diagram) |heap| object(heap.root, false, &v);
+    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
+    defer arena.deinit();
+    const w: Walker = .{ .arena = arena.allocator(), .doc = doc };
+    if (doc.block_diagram) |heap| w.object(heap.root, null, false, &v);
 }
 
 fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds {
@@ -361,6 +374,8 @@ fn kindOf(holds: lw.catalog.Holds) lw.Value.Kind {
 
 const Holding = struct {
     ctx: *Ctx,
+    arena: std.mem.Allocator,
+    doc: *const lw.Doc,
     typeless: bool,
 
     fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class) void {
@@ -369,7 +384,7 @@ const Holding = struct {
 
     fn value(s: *Holding, v: lw.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class) void {
         switch (v.kind) {
-            .object => return s.fields(v.as.object.rest.items(), null),
+            .object => return s.fields(law.fieldsOf(s.arena, s.doc, v.as.object), null),
             .record => return s.fields(v.as.record.rest.items(), v.as.record.class),
             .list => {
                 for (v.as.list.items.items()) |item| s.value(item.value, holds, id, holder);
@@ -389,9 +404,11 @@ const Holding = struct {
 
 fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
-    var h: Holding = .{ .ctx = ctx, .typeless = doc.types.len == 0 };
+    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
+    defer arena.deinit();
+    var h: Holding = .{ .ctx = ctx, .arena = arena.allocator(), .doc = doc, .typeless = doc.types.len == 0 };
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
-        if (heap) |present| h.fields(present.root.rest.items(), null);
+        if (heap) |present| h.fields(law.fieldsOf(h.arena, doc, present.root), null);
     }
 }
 
@@ -432,19 +449,30 @@ const NamedTypes = struct {
 fn typesInRun(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: NamedTypes = .{ .ctx = ctx, .doc = doc };
-    walk(doc, &v);
+    walk(ctx.gpa, doc, &v);
     if (v.lowest) |l| {
         if (l != 0) ctx.fail("the first heap type the heaps name is entry {d} of the run", .{l});
     }
 }
 
-/// DRAFT: The first object of class `class` under `o`, depth first.
+/// DRAFT: The first object of class `class` under `o`, depth first, those of `rest` first.
 fn firstUnder(o: *const lw.Object, class: lw.catalog.Class) ?*const lw.Object {
     for (o.rest.items()) |f| {
         if (firstIn(f.value, class)) |found| return found;
     }
-    return null;
+    var find: Find = .{ .class = class };
+    internal.rsrc.heap.eachChild(o, &find, Find.visit);
+    return find.found;
 }
+
+const Find = struct {
+    class: lw.catalog.Class,
+    found: ?*const lw.Object = null,
+
+    fn visit(f: *Find, child: *const lw.Object) void {
+        if (f.found == null) f.found = if (child.class == f.class) child else firstUnder(child, f.class);
+    }
+};
 
 fn firstIn(v: lw.Value, class: lw.catalog.Class) ?*const lw.Object {
     switch (v.kind) {
@@ -491,12 +519,13 @@ fn ringOf(checked: ?*Ctx, ring: *const lw.Object) Ring {
 const Rings = struct {
     ctx: *Ctx,
 
-    pub fn object(s: *Rings, o: *const lw.Object) void {
+    pub fn object(s: *Rings, h: Held) void {
+        const o = h.object;
         if (o.class == .enum_ring) _ = ringOf(s.ctx, o);
         if (o.class != .constant) return;
         const held = fieldOf(o, .constValue) orelse return;
         if (held.kind != .integer) return;
-        for (o.rest.items()) |f| {
+        for (h.fields) |f| {
             if (f.value.kind != .object or f.value.as.object.class != .enum_ring) continue;
             const r = ringOf(null, f.value.as.object);
             const shown = r.shown orelse return;
@@ -515,31 +544,23 @@ const Rings = struct {
 fn ringValues(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: Rings = .{ .ctx = ctx };
-    walk(doc, &v);
+    walk(ctx.gpa, doc, &v);
 }
 
-fn objectType(o: *const lw.Object) ?*const lw.Type {
-    for (o.rest.items()) |f| {
-        if (f.id != .typeDescIndex or f.value.kind != .type) continue;
-        var t = f.value.as.type.*;
-        while (t.code.shape() == .typedef) t = t.as.typedef.base;
-        return t;
-    }
-    return null;
+const objectType = internal.rsrc.heap.typeOf;
+
+/// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under `o`, `owner` the
+/// innermost object, with the fields of each object as the file stores them, allocated with `arena`.
+fn eachUnder(ctx: *Ctx, arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+    for (law.fieldsOf(arena, doc, o)) |f| underValue(ctx, arena, doc, o, f.id, f.value, check);
 }
 
-/// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under each object,
-/// `owner` the innermost object.
-fn eachUnder(ctx: *Ctx, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
-    for (o.rest.items()) |f| underValue(ctx, o, f.id, f.value, check);
-}
-
-fn underValue(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+fn underValue(ctx: *Ctx, arena: std.mem.Allocator, doc: *const lw.Doc, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
     check(ctx, owner, id, v);
     switch (v.kind) {
-        .object => eachUnder(ctx, v.as.object, check),
-        .record => for (v.as.record.rest.items()) |f| underValue(ctx, owner, f.id, f.value, check),
-        .list => for (v.as.list.items.items()) |item| underValue(ctx, owner, id, item.value, check),
+        .object => eachUnder(ctx, arena, doc, v.as.object, check),
+        .record => for (v.as.record.rest.items()) |f| underValue(ctx, arena, doc, owner, f.id, f.value, check),
+        .list => for (v.as.list.items.items()) |item| underValue(ctx, arena, doc, owner, id, item.value, check),
         .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
     }
 }
@@ -552,8 +573,10 @@ fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.V
 
 fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
+    defer arena.deinit();
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
-        if (h) |heap| eachUnder(ctx, heap.root, typedRead);
+        if (h) |heap| eachUnder(ctx, arena.allocator(), doc, heap.root, typedRead);
     }
 }
 
@@ -573,13 +596,12 @@ pub const laws = [_]law.Spec{
         .name = "classes_named",
         .statement = "the class of every object is named in the catalog; a document violates it once per class it has that is not",
         .check = .{ .document = classesNamed },
-        .expect = .{ .documents = 9, .violations = 9, .reason = "objects of 215 classes occur, and the catalog names 214: not 0x18a" },
     },
     .{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .document = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 240412, .reason = "objects have fields of 423 ids, and the catalog names 132 of them" },
+        .expect = .{ .documents = 10067, .violations = 201133, .reason = "objects have fields of 423 ids, and the catalog names 136 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },

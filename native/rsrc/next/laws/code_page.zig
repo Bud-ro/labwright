@@ -8,7 +8,7 @@ const lw = internal.lw;
 const Ctx = law.Ctx;
 
 /// DRAFT: Calls `visit.text` on every text of `doc` but those of the documents it holds.
-fn texts(doc: *const lw.Doc, visit: anytype) void {
+fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     visit.text(doc.name.items());
     for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
         for (files) |f| visit.text(f.name.items());
@@ -25,7 +25,7 @@ fn texts(doc: *const lw.Doc, visit: anytype) void {
         }
     };
     var heaps: Heaps = .{ .inner = visit };
-    @import("objects.zig").walk(doc, &heaps);
+    @import("objects.zig").walk(gpa, doc, &heaps);
     for (doc.types.items()) |*t| typeTexts(t, visit);
     each(doc.libraries, visit);
     for (doc.icons.items()) |i| visit.text(i.name.items());
@@ -111,7 +111,7 @@ const RoundTrip = struct {
 
 fn roundTrips(ctx: *Ctx, doc: *const lw.Doc) void {
     var v: RoundTrip = .{ .ctx = ctx, .page = doc.code_page };
-    texts(doc, &v);
+    texts(ctx.gpa, doc, &v);
 }
 
 fn ofRegion(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -136,7 +136,7 @@ const Ascii = struct {
 fn asciiDefault(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.region != .us) return ctx.skip();
     var v: Ascii = .{};
-    texts(doc, &v);
+    texts(ctx.gpa, doc, &v);
     if (v.all and doc.code_page != .windows_1252) ctx.fail("ASCII texts in code page {t}", .{doc.code_page});
 }
 

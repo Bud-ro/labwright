@@ -217,6 +217,8 @@ pub const Class = enum(u16) {
     // TODO: named only from the shape of its objects
     node0189 = 0x0189,
     // TODO: named only from the shape of its objects
+    terminal018a = 0x018a,
+    // TODO: named only from the shape of its objects
     node018b = 0x018b,
     // TODO: named only from the shape of its objects
     terminal018c = 0x018c,
@@ -265,7 +267,7 @@ pub const FieldId = enum(u16) {
     selector_string_pool = 0x058,
     reservedFlag = 0x059,
     flag5A = 0x05a,
-    packedPairOrId = 0x05e,
+    frames = 0x05e,
     doc_bounds = 0x05f,
     dsw = 0x061,
     dyn_bounds = 0x062,
@@ -280,6 +282,7 @@ pub const FieldId = enum(u16) {
     index = 0x090,
     inplace = 0x097,
     instrStyle = 0x09a,
+    label = 0x09e,
     lastSignalKind = 0x09f,
     path = 0x0a4,
     masterPart = 0x0af,
@@ -300,12 +303,14 @@ pub const FieldId = enum(u16) {
     parmIndex = 0x0de,
     partRole = 0x0df,
     partOrder = 0x0e0,
+    parts = 0x0e1,
     preferredInstIndex = 0x0e8,
     primIndex = 0x0e9,
     primResID = 0x0ea,
     sizeExtent = 0x0f8,
     menu = 0x0fa,
     shortCount = 0x106,
+    signals = 0x108,
     srcDCORef = 0x113,
     stamp = 0x114,
     signalState = 0x115,
@@ -318,10 +323,11 @@ pub const FieldId = enum(u16) {
     termBMPs = 0x128,
     termBounds = 0x129,
     termHotPoint = 0x12a,
+    terminals = 0x12b,
     textRecField = 0x12d,
     typeDescIndex = 0x13a,
     winFlags = 0x144,
-    pane_members = 0x14e,
+    objects = 0x14e,
     termListLength = 0x158,
     refListLength = 0x159,
     hGrowNodeListLength = 0x15a,
@@ -462,6 +468,7 @@ pub const fields = [_]Field{
     .{ .id = .totalBounds, .holds = .rect },
     .{ .id = .srcRect, .holds = .rect },
     .{ .id = @fromBackingInt(@intCast(0x1d1)), .holds = .boolean },
+    .{ .id = .compressedWireTable, .holds = .bytes },
     .{ .id = @fromBackingInt(@intCast(0x1fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x203)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x204)), .width = .four },
@@ -479,6 +486,140 @@ pub const fields = [_]Field{
     .{ .id = .fpgaEnableBoundsMux, .holds = .boolean },
     .{ .id = @fromBackingInt(@intCast(0x292)), .holds = .boolean },
     .{ .id = @fromBackingInt(@intCast(0x299)), .holds = .boolean },
+};
+
+/// DRAFT: What an object is, which says which member of `Object.as` it holds.
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, structure, terminal_holder, terminal, label, constant, control, dco, pane };
+
+pub const KindOf = struct { kind: Kind, classes: []const Class };
+
+/// DRAFT: The kind of the objects of each class; an object of a class not named here is of kind `other`.
+pub const kinds = [_]KindOf{
+    .{ .kind = .frame, .classes = &.{ .frame, .math_script_frame } },
+    .{ .kind = .wire, .classes = &.{.signal} },
+    .{ .kind = .node, .classes = &.{ .wire, .sub_vi_call, .variable, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .bundle_by_name, .convert_unit, .call_library, .compound_arithmetic, .property_node, .scan_from_string, .format_into_string, .invoke_node, .call_by_reference, .matlab_script_node, .local_variable, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .polymorphic_vi_call, .waveform_node, .event_data_node, .register_for_events, .constructor_node, .event_refnum_node, .strict_static_vi_reference, .class_method_call, .initialize_array, .reshape_array, .class_method_call0124, .shared_variable, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
+    .{ .kind = .primitive, .classes = &.{.primitive} },
+    .{ .kind = .structure, .classes = &.{ .for_loop, .while_loop, .stacked_sequence, .case_structure, .flat_sequence, .disable_structure, .event_structure, .timed_loop, .in_place_element_structure, .math_script_node, .sequence_frame, .xnode, .timed_loop_node } },
+    .{ .kind = .terminal_holder, .classes = &.{ .terminal_holder, .panel_terminal } },
+    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .loop_tunnel, .tunnel_indexer, .iteration_terminal, .conditional_terminal, .count_terminal, .left_shift_register, .right_shift_register, .sequence_tunnel, .sequence_local, .case_tunnel, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .build_array_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .compound_arithmetic_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .sequence_frame_tunnel, .disable_tunnel, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .feedback_terminal0144, .feedback_initializer_terminal, .feedback_terminal0146, .shared_variable_terminal, .primitive_cluster_terminal, .in_place_border_terminal, .in_place_terminal0155, .in_place_terminal0156, .in_place_terminal0163, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
+    .{ .kind = .label, .classes = &.{.text_label} },
+    .{ .kind = .constant, .classes = &.{.constant} },
+    .{ .kind = .control, .classes = &.{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend } },
+    .{ .kind = .dco, .classes = &.{.dco} },
+    .{ .kind = .pane, .classes = &.{.pane} },
+};
+
+const max_class = 1 << 9;
+
+const kind_of = table: {
+    @setEvalBranchQuota(1 << 12);
+    var all: [max_class]Kind = @splat(.other);
+    for (kinds) |k| {
+        for (k.classes) |c| {
+            if (all[@backingInt(c)] != .other) @compileError("a class is of two kinds: " ++ @tagName(c));
+            all[@backingInt(c)] = k.kind;
+        }
+    }
+    break :table all;
+};
+
+/// DRAFT: The kind of the objects of `class`.
+pub fn kindOf(class: Class) Kind {
+    return if (@backingInt(class) < max_class) kind_of[@backingInt(class)] else .other;
+}
+
+/// DRAFT: A LabVIEW release, major then minor.
+pub const Release = struct { major: u8, minor: u8 };
+
+/// DRAFT: A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a
+/// release from `from` and before `before` saved. Every other field it writes only where its value differs
+/// from its default, which the member that holds it declares.
+pub const Always = struct { field: FieldId, classes: []const Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
+
+pub const always = [_]Always{
+    .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .wire, .tab_pages, .control_group } },
+    .{ .field = .bounds, .classes = &.{.connector_terminal}, .before = .{ .major = 8, .minor = 6 } },
+    .{ .field = .objects, .classes = &.{ .frame, .pane } },
+    .{ .field = .signals, .classes = &.{.frame} },
+    .{ .field = .terminals, .classes = &.{ .wire, .signal, .while_loop, .disable_structure, .sequence_frame, .in_place_element_structure, .stacked_sequence } },
+    .{ .field = .origin, .classes = &.{.pane}, .before = .{ .major = 8, .minor = 6 } },
+};
+
+fn unnamed(n: u10) FieldId {
+    return @fromBackingInt(n);
+}
+
+/// DRAFT: The order LabVIEW writes the fields of an object in, but where `placements` moves one.
+pub const order = [_]FieldId{
+    .conId,             .objFlags,                 unnamed(0x08b),           unnamed(0x087),        unnamed(0x07a),           unnamed(0x07c),          unnamed(0x0d5),     .dcoRef,
+    .partRole,          .partOrder,                .masterPart,              .howGrow,              unnamed(0x0f5),           unnamed(0x105),          unnamed(0x10d),     unnamed(0x11c),
+    unnamed(0x0ba),     unnamed(0x0e5),            unnamed(0x049),           .terminals,            .label,                   .bounds,                 unnamed(0x088),     .parts,
+    unnamed(0x0c6),     unnamed(0x0c5),            .paneFlags,               .minPaneSize,          .shortCount,              .clumpNum,               .signalState,       unnamed(0x134),
+    unnamed(0x02c),     unnamed(0x111),            .winFlags,                .p_bounds,             .d_bounds,                .origin,                 .doc_bounds,        .instrStyle,
+    .plotColor,         unnamed(0x0b8),            unnamed(0x0e3),           unnamed(0x0fe),        unnamed(0x147),           .objects,                unnamed(0x07b),     unnamed(0x0c3),
+    .signals,           unnamed(0x155),            unnamed(0x156),           .refListLength,        .hGrowNodeListLength,     .sizeExtent,             unnamed(0x0fb),     .menu,
+    unnamed(0x165),     unnamed(0x166),            unnamed(0x172),           unnamed(0x171),        unnamed(0x174),           unnamed(0x175),          unnamed(0x176),     unnamed(0x177),
+    unnamed(0x173),     unnamed(0x17a),            .annexDDOFlag,            unnamed(0x196),        unnamed(0x197),           unnamed(0x19b),          unnamed(0x1a6),     unnamed(0x075),
+    unnamed(0x1c7),     unnamed(0x1c8),            unnamed(0x1d1),           unnamed(0x1d3),        unnamed(0x1d6),           .compressedWireTable,    .lastSignalKind,    .flag5A,
+    unnamed(0x054),     .primResID,                unnamed(0x107),           .typeDescIndex,        .dsw,                     .dcoFiller,              .omidTypeDesc,      .termBounds,
+    unnamed(0x03c),     unnamed(0x0aa),            .termHotPoint,            unnamed(0x05b),        .i,                       unnamed(0x094),          unnamed(0x0b0),     .paramIdx,
+    .primIndex,         .parmIndex,                .inplace,                 .termBMPs,             unnamed(0x0ab),           unnamed(0x0d1),          unnamed(0x0f7),     unnamed(0x126),
+    unnamed(0x13e),     unnamed(0x145),            .dataTypeDesc,            unnamed(0x1b1),        unnamed(0x1bf),           .maxWordLength,          .override,          .overflow,
+    .quantize,          .tunnelLinkRef,            unnamed(0x1e4),           .propItemName,         .propItemCode,            unnamed(0x237),          unnamed(0x238),     unnamed(0x239),
+    .dotNetTypeName,    unnamed(0x23b),            unnamed(0x25f),           unnamed(0x260),        unnamed(0x262),           unnamed(0x26a),          unnamed(0x26b),     unnamed(0x272),
+    unnamed(0x273),     unnamed(0x276),            .connectorTM,             .type_bounds,          unnamed(0x06b),           unnamed(0x069),          .paramTableOffset,  unnamed(0x063),
+    unnamed(0x07d),     .preferredInstIndex,       unnamed(0x099),           unnamed(0x137),        .dIdx,                    .frames,                 .structColor,       unnamed(0x034),
+    unnamed(0x102),     unnamed(0x104),            unnamed(0x1c6),           unnamed(0x1e8),        unnamed(0x0a8),           .loopLimitDCORef,        unnamed(0x1be),     unnamed(0x112),
+    .selectDefaultCase, .selectNRightType,         unnamed(0x256),           unnamed(0x257),        unnamed(0x258),           .tunnelType,             .defaultTunnelType, unnamed(0x281),
+    unnamed(0x282),     unnamed(0x052),            unnamed(0x047),           .dcoAggRef,            unnamed(0x08e),           unnamed(0x0a2),          unnamed(0x0bb),     unnamed(0x0b9),
+    unnamed(0x0d4),     unnamed(0x0a9),            unnamed(0x0d3),           unnamed(0x0e4),        .nodeName,                unnamed(0x077),          unnamed(0x030),     .path,
+    .oMId,              .srcDCORef,                unnamed(0x12e),           unnamed(0x12f),        unnamed(0x130),           .rect26,                 unnamed(0x0fd),     unnamed(0x152),
+    unnamed(0x153),     unnamed(0x154),            unnamed(0x0a1),           .selector_string_pool, unnamed(0x1a0),           unnamed(0x1a1),          unnamed(0x1a2),     unnamed(0x1a3),
+    .poserRef,          unnamed(0x1c9),            .dataValRefDCORef,        unnamed(0x25b),        .parForIndexDistribution, .parForNumStaticWorkers, .debuggingEnabled,  .outputInstanceNumberFromP,
+    unnamed(0x278),     unnamed(0x279),            unnamed(0x223),           unnamed(0x224),        unnamed(0x225),           unnamed(0x226),          unnamed(0x227),     unnamed(0x283),
+    .mouseWheelSupport, unnamed(0x039),            unnamed(0x03b),           .ddoRef,               .member_list,             unnamed(0x068),          unnamed(0x085),     .method_name,
+    unnamed(0x0b5),     unnamed(0x09c),            .nRC,                     .oRC,                  unnamed(0x0d9),           unnamed(0x0db),          unnamed(0x0e6),     unnamed(0x0ed),
+    unnamed(0x0ec),     .stamp,                    .oleCompoundFile,         unnamed(0x11a),        unnamed(0x11e),           .tableFlags,             unnamed(0x092),     .tdOffset,
+    .cosmFgColor,       .conNum,                   .selector_range_list_alt, unnamed(0x041),        .dyn_bounds,              unnamed(0x076),          unnamed(0x086),     unnamed(0x03f),
+    unnamed(0x0d8),     .shortText,                .font_run_list,           unnamed(0x11d),        unnamed(0x12c),           unnamed(0x078),          unnamed(0x079),     unnamed(0x132),
+    unnamed(0x04e),     unnamed(0x071),            unnamed(0x139),           unnamed(0x0be),        .cosmColorB,              unnamed(0x13c),          .termListLength,    unnamed(0x15e),
+    unnamed(0x101),     unnamed(0x124),            unnamed(0x157),           unnamed(0x161),        unnamed(0x103),           .borderColor,            .totalBounds,       .srcRect,
+    unnamed(0x150),     .xcontrolVariant,          unnamed(0x116),           unnamed(0x179),        unnamed(0x14d),           .xnode_terminal_text,    .imageResID,        .fgColor,
+    .backgroundColor,   .firstNodeIdx,             unnamed(0x0ff),           unnamed(0x100),        unnamed(0x0fc),           .textRecField,           .formatStyle,       .index,
+    .bufValue,          .nVisItems,                unnamed(0x15d),           unnamed(0x199),        unnamed(0x1e6),           unnamed(0x042),          unnamed(0x13f),     unnamed(0x1ca),
+    unnamed(0x1cb),     unnamed(0x06c),            unnamed(0x1cc),           unnamed(0x1cd),        unnamed(0x1ce),           unnamed(0x1f0),          .scaleDMin,         .scaleDMax,
+    .scaleDStart,       .scaleDIncr,               .scaleDMinInc,            .scaleDMultiplier,     unnamed(0x1fb),           unnamed(0x1fc),          unnamed(0x1fd),     unnamed(0x1fe),
+    unnamed(0x1ff),     unnamed(0x200),            unnamed(0x201),           unnamed(0x202),        unnamed(0x203),           unnamed(0x204),          unnamed(0x205),     unnamed(0x209),
+    unnamed(0x20a),     unnamed(0x218),            unnamed(0x219),           unnamed(0x21b),        unnamed(0x21c),           unnamed(0x21d),          unnamed(0x21e),     unnamed(0x21f),
+    .stdNumMin,         .stdNumMax,                .stdNumInc,               unnamed(0x023),        unnamed(0x0d2),           unnamed(0x095),          unnamed(0x0f4),     .ring_values,
+    unnamed(0x1eb),     unnamed(0x0b4),            unnamed(0x22a),           unnamed(0x22b),        unnamed(0x22c),           unnamed(0x22d),          unnamed(0x22e),     unnamed(0x22f),
+    unnamed(0x230),     unnamed(0x233),            unnamed(0x234),           unnamed(0x235),        unnamed(0x236),           unnamed(0x23c),          unnamed(0x23d),     unnamed(0x23e),
+    unnamed(0x23f),     unnamed(0x240),            unnamed(0x241),           .plot_image_list,      unnamed(0x243),           unnamed(0x244),          unnamed(0x245),     unnamed(0x246),
+    unnamed(0x247),     unnamed(0x248),            unnamed(0x249),           unnamed(0x24a),        unnamed(0x24b),           unnamed(0x24c),          unnamed(0x24d),     unnamed(0x24e),
+    unnamed(0x259),     .stateData,                unnamed(0x16c),           unnamed(0x16d),        .minButSize,              unnamed(0x261),          unnamed(0x19a),     unnamed(0x1aa),
+    unnamed(0x264),     .selectSelLabFlags,        .constValue,              unnamed(0x26e),        .savedSize,               unnamed(0x045),          unnamed(0x09d),     unnamed(0x27c),
+    unnamed(0x27d),     .fpgaImplementation,       unnamed(0x287),           unnamed(0x288),        .attachedObjectRef,       .attachmentRef,          unnamed(0x28c),     .graph_value_list,
+    unnamed(0x28e),     .defaultValueMatchesCtlVI, .fpgaEnableBoundsMux,     unnamed(0x215),        unnamed(0x216),           unnamed(0x217),          .defaultData,       unnamed(0x292),
+    unnamed(0x228),     unnamed(0x268),            unnamed(0x296),           unnamed(0x299),        unnamed(0x29a),           unnamed(0x29b),          unnamed(0x29c),     unnamed(0x1b9),
+    unnamed(0x1f2),     unnamed(0x1f3),            unnamed(0x1f4),           unnamed(0x0a6),        unnamed(0x082),           unnamed(0x11f),          unnamed(0x206),     unnamed(0x207),
+    unnamed(0x208),     unnamed(0x20c),            unnamed(0x20d),           unnamed(0x20e),        unnamed(0x20f),           unnamed(0x135),          unnamed(0x083),     unnamed(0x210),
+    unnamed(0x211),     unnamed(0x212),            unnamed(0x213),           unnamed(0x214),
+};
+
+/// DRAFT: A field that the objects of `classes` write just before or just after another, not where
+/// `order` puts it.
+pub const Placement = struct { classes: []const Class, field: FieldId, side: Side, of: FieldId };
+
+pub const Side = enum(u8) { before, after };
+
+pub const placements = [_]Placement{
+    .{ .classes = &.{ .numeric, .slide, .enum_ring }, .field = .dsw, .side = .before, .of = unnamed(0x054) },
+    .{ .classes = &.{.panel_terminal}, .field = .label, .side = .after, .of = unnamed(0x088) },
+    .{ .classes = &.{.list_item}, .field = .label, .side = .after, .of = unnamed(0x0c5) },
+    .{ .classes = &.{.property_terminal}, .field = unnamed(0x0ec), .side = .before, .of = unnamed(0x0ed) },
+    .{ .classes = &.{.local_variable}, .field = .ddoRef, .side = .before, .of = .oMId },
+    .{ .classes = &.{.xcontrol}, .field = unnamed(0x179), .side = .before, .of = unnamed(0x116) },
+    .{ .classes = &.{.property_item}, .field = .tdOffset, .side = .before, .of = .typeDescIndex },
 };
 
 pub const RecordField = struct { class: Class, id: FieldId, holds: Holds = .number, width: Width = .fewest };

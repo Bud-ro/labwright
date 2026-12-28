@@ -112,28 +112,16 @@ pub fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tags: []const []const u8) usize 
     return n;
 }
 
+/// DRAFT: The fields of `o` of `doc` as the file stores them, allocated with `arena`.
+pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.Object) []const lw.Field {
+    return internal.rsrc.heap.fieldsOf(arena, o, doc.version()) catch oom();
+}
+
 /// DRAFT: Whether `o` is an object of `heap`.
 pub fn inHeap(heap: *const lw.Heap, o: *const lw.Object) bool {
-    return within(heap.root, o);
-}
-
-fn within(at: *const lw.Object, o: *const lw.Object) bool {
-    if (at == o) return true;
-    for (at.rest.items()) |f| {
-        if (inValue(f.value, o)) return true;
+    var at: ?*const lw.Object = o;
+    while (at) |x| : (at = x.owner) {
+        if (x == heap.root) return true;
     }
     return false;
-}
-
-fn inValue(v: lw.Value, o: *const lw.Object) bool {
-    return switch (v.kind) {
-        .object => within(v.as.object, o),
-        .record => for (v.as.record.rest.items()) |f| {
-            if (inValue(f.value, o)) break true;
-        } else false,
-        .list => for (v.as.list.items.items()) |item| {
-            if (inValue(item.value, o)) break true;
-        } else false,
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => false,
-    };
 }

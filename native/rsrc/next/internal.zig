@@ -7,6 +7,7 @@ pub const rsrc = struct {
     pub const compresses = @import("rsrc/resources.zig").compresses;
     pub const container = @import("rsrc/container.zig");
     pub const declared = @import("rsrc/declared.zig");
+    pub const heap = @import("rsrc/heap.zig");
     pub const png = @import("rsrc/png.zig");
     pub const text = @import("rsrc/text.zig");
     pub const zlib = @import("rsrc/zlib.zig");
