@@ -4,6 +4,7 @@ const std = @import("std");
 
 const catalog = @import("../catalog.zig");
 const geometry = @import("geometry.zig");
+const Image = @import("pictures.zig").Image;
 const Link = @import("deps.zig").Link;
 const Path = @import("deps.zig").Path;
 const Slice = @import("slice.zig").Slice;
@@ -107,6 +108,7 @@ pub const Object = extern struct {
         dco: *Dco,
         pane: *Pane,
         arrow: *Arrow,
+        tip_strip: *TipStrip,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -276,7 +278,7 @@ pub const Primitive = extern struct {
 
 /// DRAFT: A structure: a node whose frames hold diagrams of their own.
 pub const Structure = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Structure){.shown};
+    pub const computed = [_]std.meta.FieldEnum(Structure){ .shown, .image };
     node: Node = .{},
     frames: Slice(*const Object) = .empty,
     // TODO: the frame a structure shows, as the old reader takes it; not established.
@@ -292,6 +294,10 @@ pub const Structure = extern struct {
     structColor: Color = .{},
     /// DRAFT: the frame the diagram shows, which dIdx names; null where it names none
     shown: ?*const Object = null,
+    /// DRAFT: of an XNode or a timed loop node, the id of the image it is drawn with
+    imageResID: i32 = 0,
+    /// DRAFT: the image of `Doc.images` that imageResID names; null where none is named or found
+    image: ?*const Image = null,
 };
 
 /// DRAFT: A For Loop or a While Loop.
@@ -484,6 +490,8 @@ pub const Part = extern struct {
     textRecord: ?*const TextRecord = null,
     /// DRAFT: of the item list of a ring, an enumeration or a boolean, the texts of its items
     bufValue: Slice(Slice(u8)) = .empty,
+    /// DRAFT: of the display of a number, the format it shows the number in, such as %.2f
+    formatStyle: Slice(u8) = .empty,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.
@@ -523,6 +531,13 @@ pub const Dco = extern struct {
 pub const Arrow = extern struct {
     fgColor: Color = .{},
     backgroundColor: Color = .{},
+};
+
+/// DRAFT: The texts that describe the object that holds it.
+pub const TipStrip = extern struct {
+    // TODO: read as the object's description, then its tip strip, by the texts they hold; the file does not name
+    // the places.
+    tip_texts: Slice(Slice(u8)) = .empty,
 };
 
 pub const Pane = extern struct {

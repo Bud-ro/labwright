@@ -3,8 +3,10 @@
 const std = @import("std");
 
 const codec = @import("codec.zig");
+const Image = @import("../model/pictures.zig").Image;
 const info = @import("../model/info.zig");
 const Object = @import("../model/tree.zig").Object;
+const Picc = @import("../model/pictures.zig").Picc;
 const Slice = @import("../model/slice.zig").Slice;
 
 const font_table_version = "\x00\x01";
@@ -156,6 +158,79 @@ pub fn whole(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.rest(if (@hasField(@TypeOf(v.*), "file")) &v.file else &v.bytes);
 }
 
+const png_signature = "\x89PNG\r\n\x1a\n";
+const png_end = "IEND";
+const image_head = 16;
+const image_lengths = 22;
+const padded = 0xff;
+const chunk_overhead = 12;
+
+/// DRAFT: DSIM: a zero word, the width, height and depth as half-words, a zero half-word, the length of the
+/// body less 16 as a word, a half-word, the length of the body less 22 as a word, a word, a zero word, the width,
+/// height and depth again, a zero word, a word, a half-word and, where that is 0xff, another; then a PNG file to
+/// its IEND chunk or the pixels of a raster, and the rest of the body.
+pub fn image(c: anytype, v: *Image) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    const start = codec.at(c);
+    try c.constant(zero_word);
+    try size(c, v);
+    try c.constant("\x00\x00");
+    const len_at = codec.at(c);
+    var lengths: [2]u32 = @splat(0);
+    try c.int(u32, &lengths[0]);
+    try c.int(u16, &v.unknown_16);
+    try c.int(u32, &lengths[1]);
+    try c.int(u32, &v.unknown_22);
+    try c.constant(zero_word);
+    try size(c, v);
+    try c.constant(zero_word);
+    try c.int(u32, &v.unknown_40);
+    try c.int(u16, &v.unknown_44);
+    if (C.reads) v.unknown_46 = 0;
+    if (v.unknown_44 == padded) try c.int(u16, &v.unknown_46) else if (v.unknown_46 != 0) return C.refused;
+    if (C.reads) {
+        if (lengths[0] != c.body.len - start - image_head or lengths[1] != c.body.len - start - image_lengths) return C.refused;
+        const png = c.body.len - c.at >= png_signature.len and std.mem.eql(u8, c.body[c.at..][0..png_signature.len], png_signature);
+        v.form = if (png) .png else .raster;
+        try c.run(if (png) try pngLen(c.body[c.at..]) else v.unknown_22, &v.data);
+    } else {
+        if (v.form == .raster and v.data.len != v.unknown_22) return C.refused;
+        try c.rest(&v.data);
+    }
+    try c.rest(&v.unknown);
+    if (!C.reads) {
+        const total = c.out.items.len - start;
+        std.mem.writeInt(u32, c.out.items[len_at..][0..4], std.math.cast(u32, total - image_head) orelse return C.refused, .big);
+        std.mem.writeInt(u32, c.out.items[len_at + 6 ..][0..4], @intCast(total - image_lengths), .big);
+    }
+}
+
+fn size(c: anytype, v: *Image) @TypeOf(c.*).Error!void {
+    const was = .{ v.width, v.height, v.depth };
+    try c.int(u16, &v.width);
+    try c.int(u16, &v.height);
+    try c.int(u16, &v.depth);
+    if (@TypeOf(c.*).reads and codec.at(c) > image_head and !std.meta.eql(was, .{ v.width, v.height, v.depth })) return error.Undecodable;
+}
+
+/// DRAFT: The length of the PNG file that `bytes` begin with: its signature and its chunks to its IEND chunk.
+fn pngLen(bytes: []const u8) error{Undecodable}!usize {
+    var at: usize = png_signature.len;
+    while (bytes.len - at >= chunk_overhead) {
+        const len = std.mem.readInt(u32, bytes[at..][0..4], .big);
+        const kind = bytes[at + 4 ..][0..4];
+        if (len > bytes.len - at - chunk_overhead) return error.Undecodable;
+        at += chunk_overhead + len;
+        if (std.mem.eql(u8, kind, png_end)) return at;
+    }
+    return error.Undecodable;
+}
+
+/// DRAFT: PICC: six half-words.
+pub fn picc(c: anytype, v: *Picc) @TypeOf(c.*).Error!void {
+    for (&v.unknown) |*h| try c.int(u16, h);
+}
+
 /// DRAFT: Twenty bytes.
 pub fn bytes20(c: anytype, v: *[20]u8) @TypeOf(c.*).Error!void {
     try c.int([20]u8, v);
@@ -195,4 +270,27 @@ test textRecord {
     try std.testing.expectEqual(2, v.runs.len);
     try std.testing.expectEqualStrings("hi", v.runs.items()[0].items());
     try std.testing.expectEqualSlices(u8, &body, try codec.encode(textRecord, a, .windows_1252, null, v));
+}
+
+test image {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    const head = "\x00\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00\x00";
+    const raster = head ++ "\x00\x00\x00\x21\x00\x1d\x00\x00\x00\x1b\x00\x00\x00\x02\x00\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00\x00\x00\x00\x00\xff\xff\xff\x00\x00" ++ "\x07\x09" ++ "\x01";
+    const png = head ++ "\x00\x00\x00\x36\x00\x28\x00\x00\x00\x30\xff\xff\xfe\x00\x00\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00\x00\x00\x00\x00\xff\xff\xff\x00\xff\x80\x00" ++ "\x89PNG\r\n\x1a\n\x00\x00\x00\x00IEND\x00\x00\x00\x00" ++ "\x05\x06";
+
+    const r = (try codec.decode(Image, image, a, raster, null, &texts, &fixups)).?;
+    const p = (try codec.decode(Image, image, a, png, null, &texts, &fixups)).?;
+
+    try std.testing.expectEqual(Image.Form.raster, r.form);
+    try std.testing.expectEqualSlices(u8, "\x07\x09", r.data.items());
+    try std.testing.expectEqualSlices(u8, "\x01", r.unknown.items());
+    try std.testing.expectEqual(Image.Form.png, p.form);
+    try std.testing.expectEqual(0x8000, p.unknown_46);
+    try std.testing.expectEqualSlices(u8, "\x05\x06", p.unknown.items());
+    try std.testing.expectEqualSlices(u8, raster, try codec.encode(image, a, .windows_1252, null, r));
+    try std.testing.expectEqualSlices(u8, png, try codec.encode(image, a, .windows_1252, null, p));
 }

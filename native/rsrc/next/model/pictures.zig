@@ -73,3 +73,38 @@ pub const Picture = extern struct {
     id: i32,
     file: Slice(u8),
 };
+
+/// DRAFT: An image of a document, which an XNode and other objects draw: its size and depth, and a PNG file
+/// or the pixels of a raster.
+pub const Image = extern struct {
+    id: i32,
+    width: u16,
+    height: u16,
+    /// DRAFT: bits per pixel
+    depth: u16,
+    // TODO: not decoded; 29 in nearly every image, else 40.
+    unknown_16: u16,
+    // TODO: of a raster, the count of bytes of its pixels, which is width by height by depth over 8 in every
+    // raster; of a PNG image, not decoded.
+    unknown_22: u32,
+    // TODO: not decoded; 0x00ffffff in every image.
+    unknown_40: u32,
+    // TODO: not decoded; 0 in most images, else 0xff, where `unknown_46` follows it.
+    unknown_44: u16,
+    // TODO: not decoded; stored where `unknown_44` is 0xff: 0 or 0x8000 before a PNG file, else 0.
+    unknown_46: u16,
+    form: Form,
+    /// DRAFT: the PNG file, or the pixels of a raster, rows top first
+    data: Slice(u8),
+    // TODO: the bytes the image stores after its data: 6 or 7 after most PNG files, more after some, and after
+    // the pixels of a raster of depth 8 2048 bytes that may be its palette; not decoded.
+    unknown: Slice(u8),
+
+    pub const Form = enum(u32) { png, raster };
+};
+
+// TODO: what a PICC resource records is not known; every one is twelve bytes, held as six half-words.
+pub const Picc = extern struct {
+    id: i32,
+    unknown: [6]u16,
+};

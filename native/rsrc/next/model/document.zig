@@ -7,10 +7,12 @@ const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
+const Image = @import("pictures.zig").Image;
 const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
 const Object = @import("tree.zig").Object;
 const Path = @import("deps.zig").Path;
+const Picc = @import("pictures.zig").Picc;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
@@ -76,6 +78,10 @@ pub const Doc = extern struct {
     compiled_code: Slice(info.Code),
     /// DRAFT: ascending by id
     pictures: Slice(Picture),
+    /// DRAFT: ascending by id
+    images: Slice(Image),
+    /// DRAFT: ascending by id
+    unknown_picc: Slice(Picc),
     /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
     text_records: Slice(info.TextRecord),
     // TODO: digests not decoded; the first is the MD5 digest of no bytes in most files.

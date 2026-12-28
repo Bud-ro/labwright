@@ -104,6 +104,8 @@ fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar
 const manys = .{
     Many("VICD", "compiled_code", layouts.whole),
     Many("MNGI", "pictures", layouts.whole),
+    Many("DSIM", "images", layouts.image),
+    Many("PICC", "unknown_picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
 };
 
@@ -365,6 +367,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .password_digests = .empty,
         .compiled_code = .empty,
         .pictures = .empty,
+        .images = .empty,
+        .unknown_picc = .empty,
         .text_records = .empty,
         .unknown_vpdp = null,
         .source_signature = null,
@@ -433,7 +437,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
-    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.diagram_links, doc.text_records.items());
+    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.diagram_links, doc.text_records.items(), doc.images.items());
     for ([_]*?*const Heap{ &doc.front_panel, &doc.block_diagram }, paints) |slot, p| {
         if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
     }

@@ -316,6 +316,8 @@ pub const FieldId = enum(u16) {
     signalState = 0x115,
     // TODO: named only from the shape of its values
     oleCompoundFile = 0x117,
+    // TODO: named only from the texts it holds
+    tip_texts = 0x118,
     structColor = 0x119,
     tableFlags = 0x120,
     // TODO: named only from the shape of its values
@@ -495,7 +497,7 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x0fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x103)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x10d)), .holds = .rect },
-    .{ .id = @fromBackingInt(@intCast(0x118)), .holds = .text },
+    .{ .id = .tip_texts, .holds = .text },
     .{ .id = .structColor, .holds = .color },
     .{ .id = @fromBackingInt(@intCast(0x11d)), .width = .four },
     .{ .id = .termBounds, .holds = .rect },
@@ -530,7 +532,7 @@ pub const fields = [_]Field{
 };
 
 /// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane, arrow };
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane, arrow, tip_strip };
 
 pub const KindOf = struct { kind: Kind, classes: []const Class };
 
@@ -561,6 +563,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .dco, .classes = &.{.dco} },
     .{ .kind = .pane, .classes = &.{.pane} },
     .{ .kind = .arrow, .classes = &.{.attachment_arrow} },
+    .{ .kind = .tip_strip, .classes = &.{.tip_strip} },
 };
 
 const max_class = 1 << 9;

@@ -9,6 +9,7 @@ const assert = @import("../assert.zig").assert;
 const catalog = @import("../catalog.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
+const Image = @import("../model/pictures.zig").Image;
 const Link = @import("../model/deps.zig").Link;
 const LinkList = @import("../model/deps.zig").LinkList;
 const model = @import("../model/tree.zig");
@@ -40,7 +41,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow => {},
+            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip => {},
         }
     }
 };
@@ -49,7 +50,7 @@ const Gathered = struct {
 /// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
 /// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links` and the
 /// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}![2]Slice(model.Paint) {
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(model.Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -76,6 +77,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.holders.items) |o| pair(o);
     for (g.holders.items) |o| byName(o);
     for (g.structures.items) |o| try structure(arena, o);
+    for (g.structures.items) |o| image(o, images);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
     if (text_records.len != 0) {
@@ -86,6 +88,14 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         if (l.*) |*x| p.* = try x.paint(gpa, arena);
     }
     return paints;
+}
+
+fn image(o: *const Object, images: []const Image) void {
+    const s = o.as.structure;
+    if (s.imageResID == 0) return;
+    for (images) |*i| {
+        if (i.id == s.imageResID) s.image = i;
+    }
 }
 
 /// DRAFT: Points a label or part that names a text record by its number at the record of that id.
@@ -377,7 +387,7 @@ test compute {
     const diagram: model.Heap = .{ .root = &root };
 
     const order = [_]*Object{ &root, &frame, &node, &taken, &given, &constant, &signal };
-    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, .{ &.{}, &order }, null, null, &.{});
+    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, .{ &.{}, &order }, null, null, &.{}, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

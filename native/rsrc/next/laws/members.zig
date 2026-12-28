@@ -174,7 +174,7 @@ const Kinds = struct {
             .constant => s.one(o, "the control", o.as.constant.ddoRef, .control),
             .dco => s.one(o, "the control", o.as.dco.ddoRef, .control),
             .terminal, .tunnel, .shift_register => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
-            .property_item, .label, .part, .control, .pane, .arrow => {},
+            .property_item, .label, .part, .control, .pane, .arrow, .tip_strip => {},
         }
     }
 };
