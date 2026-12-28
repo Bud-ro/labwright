@@ -16,6 +16,7 @@ const Role = model.TerminalHolder.Role;
 
 const label_role = 16;
 const shown_mask = 0x7fffffff;
+const max_steps = 1 << 16;
 
 /// DRAFT: The objects of one document that the computation works on, gathered in one walk.
 const Gathered = struct {
@@ -100,6 +101,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     }
     for (g.holders.items) |o| terminal(o);
     for (g.wires.items) |o| wire(o);
+    for (g.wires.items) |o| o.as.wire.net = net(o);
     for (g.holders.items) |o| pair(o);
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
@@ -172,6 +174,44 @@ fn wire(o: *const Object) void {
         }
     }
     w.source = if (sources == 1) source else null;
+    const s = w.source orelse return;
+    w.type = s.typeDescIndex orelse if (s.as.terminal_holder.dcoRef) |d| d.typeDescIndex else null;
+}
+
+/// DRAFT: The wire that passes `o` its value through the tunnel its source lies on: the wire of the one side
+/// of the tunnel that is a sink, where the tunnel does not index; null where none does.
+fn upstream(o: *const Object) ?*const Object {
+    const s = o.as.wire.source orelse return null;
+    const h = s.as.terminal_holder;
+    switch (h.role) {
+        .tunnel, .sequence_tunnel, .frame_tunnel => {},
+        .plain, .constant, .panel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => return null,
+    }
+    const border = h.dcoRef.?;
+    if (border.kind == .tunnel) {
+        if (border.as.tunnel.indexer) |i| {
+            if (@as(u32, @bitCast(i.objFlags)) != 0) return null;
+        }
+    }
+    var found: ?*const Object = null;
+    for (border.as.terminal.terminals.items()) |t| {
+        const side = t.as.terminal_holder;
+        if (t == s or side.direction != .sink) continue;
+        if (found != null) return null;
+        found = side.wire orelse return null;
+    }
+    return found;
+}
+
+fn net(o: *const Object) ?*const Object {
+    if (o.as.wire.source == null) return null;
+    var at = o;
+    var steps: usize = 0;
+    while (upstream(at)) |up| : (steps += 1) {
+        if (up == o or steps > max_steps) break;
+        at = up;
+    }
+    return at;
 }
 
 /// DRAFT: Pairs a terminal of a left side of a shift register with that of its right side in the same frame,
@@ -321,5 +361,6 @@ test compute {
     try std.testing.expectEqual(model.TerminalHolder.Direction.sink, taken_members.direction);
     try std.testing.expectEqual(&signal, taken_members.wire.?);
     try std.testing.expectEqual(&given, wire_members.source.?);
+    try std.testing.expectEqual(&signal, wire_members.net.?);
     try std.testing.expectEqual(&frame, given_members.frame.?);
 }

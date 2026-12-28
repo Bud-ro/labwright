@@ -114,6 +114,11 @@ pub const Wire = extern struct {
     /// DRAFT: computed: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
     source: ?*const Object = null,
+    /// DRAFT: computed: the wire that first carries the value this one carries: through each tunnel whose
+    /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
+    net: ?*const Object = null,
+    /// DRAFT: computed: the type of its source, that of the source's part where the source names none
+    type: ?*const *const Type = null,
     label: ?*const Object = null,
     // TODO: not decoded.
     signalState: i32 = 0,

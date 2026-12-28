@@ -119,6 +119,22 @@ const OneSource = struct {
     }
 };
 
+const Nets = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *Nets, o: *const lw.Object) void {
+        if (o.kind != .wire) return;
+        const w = o.as.wire;
+        const n = w.net orelse {
+            if (w.source != null) s.ctx.fail("wire {d} has a source and no net", .{o.oid});
+            return;
+        };
+        if (n.as.wire.net != n) s.ctx.fail("the net of wire {d} is wire {d}, whose net is another", .{ o.oid, n.oid });
+        if (w.type == null and s.doc.heap_types.len != 0) s.ctx.fail("wire {d} has a source and no type", .{o.oid});
+    }
+};
+
 const Frames = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -296,6 +312,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },
     .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink: a terminal whose objFlags hold neither input nor sink and that is no panel terminal of an indicator", .check = .{ .document = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
+    .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .document = check(Nets, true) } },
     .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .document = check(Frames, true) } },
     .{ .name = "shown_frames_named", .statement = "the dIdx of a structure with frames, its high bit aside, names one of them", .check = .{ .document = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose dIdx names a frame they do not hold" } },
     .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .document = topFrames } },
