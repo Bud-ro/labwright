@@ -54,6 +54,15 @@ fn compressionFollowsVersion(ctx: *Ctx, file: []const u8) void {
     }
 }
 
+fn idsAscend(ctx: *Ctx, file: []const u8) void {
+    const contents = read(ctx, file) orelse return;
+    defer ctx.gpa.free(contents.resources);
+    const r = contents.resources;
+    for (r[0..r.len -| 1], r[@min(1, r.len)..]) |a, b| {
+        if (std.mem.eql(u8, &a.tag, &b.tag) and b.id <= a.id) ctx.fail("{s} {d} follows {s} {d} in the block list", .{ &b.tag, b.id, &a.tag, a.id });
+    }
+}
+
 fn before(a: lw.Resource, b: lw.Resource) bool {
     return switch (std.mem.order(u8, &a.tag, &b.tag)) {
         .lt => true,
@@ -85,7 +94,7 @@ fn filesOpen(ctx: *Ctx, doc: *const lw.Doc) void {
 fn named(ctx: *Ctx, doc: *const lw.Doc) void {
     switch (doc.kind) {
         .vi, .control => if (doc.name.len == 0) ctx.fail("a {t} with no name", .{doc.kind}),
-        .llb, .menu => ctx.skip(),
+        .llb, .menu => if (doc.name.len != 0 or doc.window_title != null) ctx.fail("a {t} with a name or a window title", .{doc.kind}),
     }
 }
 
@@ -116,12 +125,13 @@ pub const laws = [_]law.Spec{
         .statement = "a resource is stored compressed exactly when the stored form of emit compresses its tag in a file of its version",
         .check = .{ .rsrc = compressionFollowsVersion },
     },
+    .{ .name = "ids_ascend_in_block_list", .statement = "the resources of one tag are listed in the block list of an RSRC file with their ids ascending", .check = .{ .rsrc = idsAscend } },
     .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and its members and instances by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },
     .{ .name = "texts_utf8", .statement = "the name of every document, of every file it holds and of every undecoded resource, and the note of every version, is UTF-8", .check = .{ .document = textsUtf8 } },
     .{ .name = "files_open", .statement = "no undecoded resource holds an RSRC file", .check = .{ .document = filesOpen } },
     .{
         .name = "named",
-        .statement = "every VI and control has a name",
+        .statement = "every VI and control has a name, and no LLB or menu has a name or a window title",
         .check = .{ .document = named },
         .expect = .{ .documents = 1, .violations = 1, .reason = "a VI whose name the file gives on another resource" },
     },

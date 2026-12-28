@@ -29,7 +29,7 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
     const holds = doc.settings != null and doc.version() != null;
     switch (doc.kind) {
         .vi, .control => if (!holds) ctx.fail("a {t} without settings or the version that saved it", .{doc.kind}),
-        .llb, .menu => if (doc.settings != null or doc.versions.len != 0) ctx.fail("a {t} with settings or versions", .{doc.kind}),
+        .llb, .menu => if (doc.settings != null or doc.versions.len != 0 or doc.types.len != 0) ctx.fail("a {t} with settings, versions or types", .{doc.kind}),
     }
 }
 
@@ -79,7 +79,7 @@ fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
 pub const laws = [_]law.Spec{
     .{ .name = "versions_decoded", .statement = "no vers resource of a document stays undecoded", .check = .{ .document = versionsDecoded } },
     .{ .name = "settings_decoded", .statement = "no LVSR resource of a document stays undecoded", .check = .{ .document = lvsrDecoded } },
-    .{ .name = "settings_by_kind", .statement = "every VI and control has settings and the version that saved it, and no LLB or menu has settings or versions", .check = .{ .document = byKind } },
+    .{ .name = "settings_by_kind", .statement = "every VI and control has settings and the version that saved it, and no LLB or menu has settings, versions or types", .check = .{ .document = byKind } },
     .{ .name = "settings_patch_zero", .statement = "the version the settings follow has patch 0", .check = .{ .document = patchZero } },
     .{ .name = "stages_named", .statement = "every version a document records has a named stage", .check = .{ .document = stagesNamed } },
     .{ .name = "settings_guids", .statement = "each of unknown_52, unknown_80 and unknown_120 of the settings, where stored, is 16 zero bytes or a version-4 GUID of variant bits 10 in byte 8, the version in the high nibble of byte 6 or of byte 7", .check = .{ .document = guids }, .expect = .{ .documents = 4, .violations = 11, .reason = "_LaunchHelp.vi holds a version-1 GUID in Microsoft's byte order in unknown_52 and unknown_80, and three files of one tooling repository hold in all three 16 bytes that read as two little-endian doubles between 0 and 1" } },

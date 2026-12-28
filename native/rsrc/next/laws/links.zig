@@ -67,11 +67,58 @@ fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
         if (g.len == 0) continue;
         for (g, 0..) |b, k| {
             const dash = k == 8 or k == 13 or k == 18 or k == 23;
-            if (if (dash) b != '-' else !std.ascii.isHex(b)) {
+            if (if (dash) b != '-' else !std.ascii.isDigit(b) and (b < 'a' or b > 'f')) {
                 ctx.fail("the GUID {s} is not 36 characters of hex digits and dashes", .{g});
                 break;
             }
         }
+    }
+}
+
+fn clean(text: []const u8) bool {
+    for (text) |b| {
+        if (b < ' ' or b == 0x7f) return false;
+    }
+    return true;
+}
+
+fn namesClean(ctx: *Ctx, doc: *const lw.Doc) void {
+    var any = false;
+    for (lists(doc)) |l| {
+        for ((l orelse continue).items.items()) |link| {
+            any = true;
+            for (link.name.items(), 0..) |part, k| {
+                if (part.len == 0 or !clean(part.items())) ctx.fail("part {d} of the name of a {t} link is '{s}'", .{ k, link.kind, part.items() });
+            }
+        }
+    }
+    if (!any) ctx.skip();
+}
+
+fn pathClean(ctx: *Ctx, p: lw.Path) void {
+    var leading = p.kind == .relative;
+    for (p.components.items(), 0..) |c, k| {
+        leading = leading and c.len == 0;
+        if ((c.len == 0 and !leading) or !clean(c.items())) ctx.fail("component {d} of a path of kind {t} is '{s}'", .{ k, p.kind, c.items() });
+    }
+}
+
+fn pathsClean(ctx: *Ctx, doc: *const lw.Doc) void {
+    var any = false;
+    for (lists(doc)) |l| {
+        for ((l orelse continue).items.items()) |link| {
+            any = true;
+            pathClean(ctx, link.path);
+            pathClean(ctx, link.library_path);
+        }
+    }
+    if (!any) ctx.skip();
+}
+
+fn librariesClean(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.libraries.len == 0) return ctx.skip();
+    for (doc.libraries.items()) |l| {
+        if (!clean(l.items())) ctx.fail("the library name '{s}' holds a control character", .{l.items()});
     }
 }
 
@@ -98,5 +145,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "link_users_in_own_heap", .statement = "the users of a link of the front panel are objects of the front panel, and of the block diagram of the block diagram", .check = .{ .document = usersInOwnHeap } },
     .{ .name = "link_path_kinds_named", .statement = "every path of a link has a named kind", .check = .{ .document = pathKindsNamed } },
     .{ .name = "link_path_bases", .statement = "no component of the path of a link or of its library is a name in angle brackets: each such first component of an absolute path, as `<vilib>`, is its base", .check = .{ .document = pathBases } },
-    .{ .name = "link_guids", .statement = "every GUID of a link is 36 characters: hex digits with dashes after the 8th, 12th, 16th and 20th", .check = .{ .document = guids } },
+    .{ .name = "link_guids", .statement = "every GUID of a link is 36 characters: lowercase hex digits with dashes after the 8th, 12th, 16th and 20th", .check = .{ .document = guids } },
+    .{ .name = "link_names_clean", .statement = "every part of the name of every link is non-empty and holds no control character", .check = .{ .document = namesClean } },
+    .{ .name = "link_paths_clean", .statement = "no component of the path of a link or of its library holds a control character, and none is empty but the leading components of a relative path", .check = .{ .document = pathsClean }, .expect = .{ .documents = 7, .violations = 16, .reason = "the library of the NEXF links of PicoScope4000aLib, \\Program Files\\Pico Technology\\SDK\\lib\\ps4000a.dll, an absolute path whose first component, the volume, is empty: rooted at no named drive" } },
+    .{ .name = "libraries_clean", .statement = "no name of a library that owns a document holds a control character", .check = .{ .document = librariesClean } },
 };

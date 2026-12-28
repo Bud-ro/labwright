@@ -189,6 +189,9 @@ const Constants = struct {
         if (!std.meta.eql(o.bounds, lw.Rect{})) s.ctx.fail("constant {d} has bounds", .{o.oid});
         const shown = o.as.constant.ddoRef orelse return s.ctx.fail("constant {d} shows no control", .{o.oid});
         if (std.meta.eql(shown.bounds, lw.Rect{})) s.ctx.fail("the control of constant {d} has no bounds", .{o.oid});
+        for (o.children.items()) |c| {
+            if (c != shown and !std.meta.eql(c.bounds, lw.Rect{})) s.ctx.fail("constant {d} holds object {d} of class 0x{x}, bounded beside its control", .{ o.oid, c.oid, @backingInt(c.class) });
+        }
     }
 };
 
@@ -198,5 +201,5 @@ pub const laws = [_]law.Spec{
     .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .document = visitWith(Owners) } },
     .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .document = visitWith(Kinds) } },
-    .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has", .check = .{ .document = visitWith(Constants) } },
+    .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has, alone of the objects it holds", .check = .{ .document = visitWith(Constants) } },
 };

@@ -298,6 +298,43 @@ const Blobs = struct {
     }
 };
 
+fn textual(bytes: []const u8) bool {
+    for (bytes) |ch| {
+        if (ch < ' ' and ch != '\t' and ch != '\n' and ch != '\r') return false;
+    }
+    return true;
+}
+
+const TipTexts = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *TipTexts, h: Held) void {
+        if (h.object.kind != .tip_strip) return;
+        for (h.object.as.tip_strip.tip_texts.items(), 0..) |t, k| {
+            if (!textual(t.items())) s.ctx.fail("text {d} of the tip strip {d} holds a control character", .{ k, h.object.oid });
+        }
+    }
+};
+
+const plot_class = 0x396;
+const plot_name = 0x027;
+
+const PlotNames = struct {
+    ctx: *Ctx,
+
+    pub fn record(s: *PlotNames, r: *const lw.Record) void {
+        if (@backingInt(r.class) != plot_class) return;
+        for (r.rest.items()) |f| {
+            if (@backingInt(f.id) != plot_name) continue;
+            const t = if (f.value.kind == .text) f.value.as.text.items() else return s.ctx.fail("a plot name of kind {t}", .{f.value.kind});
+            const clean = for (t) |ch| {
+                if (ch < ' ' or ch == 0x7f) break false;
+            } else true;
+            if (t.len == 0 or !clean) s.ctx.fail("the plot name '{s}'", .{t});
+        }
+    }
+};
+
 const plot_image_fields = [_]u16{ 0x1f, 0x20, 0x21 };
 
 const PlotImages = struct {
@@ -685,6 +722,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },
     .{ .name = "known_blobs", .statement = "oleCompoundFile holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrolVariant frames as a flattened variant's types and top-level list on a panel xcontrol; dotNetTypeName is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .document = visitWith(Blobs) } },
+    .{ .name = "tip_texts_text", .statement = "no text of a tip strip holds a byte below 0x20 but tab, line feed and carriage return", .check = .{ .document = visitWith(TipTexts) }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose tip strip holds as its third text the four bytes 0, 0, 0 and 1" } },
+    .{ .name = "plot_names_text", .statement = "every plot name, field 0x027 of a record of class 0x396, is non-empty text that holds no control character", .check = .{ .document = visitWith(PlotNames) } },
     .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .document = visitWith(PlotImages) } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or source_node fits 16 bits, signed or not", .check = .{ .document = signalKindsU16 } },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or source_node has bits 12 and 13 of its low 16 bits clear", .check = .{ .document = signalKindBitsClear } },
