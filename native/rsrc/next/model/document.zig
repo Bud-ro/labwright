@@ -9,6 +9,7 @@ const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
 const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
+const Object = @import("tree.zig").Object;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
 const Type = @import("types.zig").Type;
@@ -65,6 +66,26 @@ pub const Doc = extern struct {
     unknown_fpse: Slice(u32),
     // TODO: words of the block diagram not decoded: two from LabVIEW 8.0, one from 9.0.
     unknown_bdse: Slice(u32),
+    // TODO: digests not decoded; the first is the MD5 digest of no bytes in most files.
+    password_digests: Slice([16]u8),
+    // TODO: a word not decoded; 0 or 1.
+    unknown_vpdp: ?*const u32,
+    // TODO: a byte 1, then 19 bytes, not decoded.
+    source_signature: ?*const [20]u8,
+    // TODO: a digest whose input is not known.
+    compiled_code_signature: ?*const [16]u8,
+    // TODO: a digest whose input is not known.
+    object_signature: ?*const [16]u8,
+    // TODO: seven words not decoded; 1 and six zeros in every file but one.
+    unknown_dldr: Slice(u32),
+    /// DRAFT: the conditional compilation symbols and their values when the VI was saved
+    symbols: ?*const Slice(info.Symbol),
+    /// DRAFT: of a polymorphic VI, the names its selector shows
+    selector_names: Slice(Slice(u8)),
+    /// DRAFT: the objects of the block diagram LabVIEW folded into constants
+    constant_folded: ?*const Slice(*const Object),
+    /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops
+    loop_invariant: ?*const Slice(*const Object),
     /// DRAFT: the LabVIEW libraries that own the document, outermost first
     libraries: Slice(Slice(u8)),
     /// DRAFT: what the VI as a whole links to; null in an LLB or a menu

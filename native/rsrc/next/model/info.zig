@@ -44,3 +44,9 @@ pub const History = extern struct {
     // TODO: not decoded.
     unknown_36: u32,
 };
+
+/// DRAFT: A conditional compilation symbol and its value when the VI was saved.
+pub const Symbol = extern struct {
+    name: Slice(u8),
+    value: Slice(u8),
+};

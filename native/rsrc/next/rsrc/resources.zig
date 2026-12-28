@@ -98,6 +98,16 @@ const singles = .{
     Single("RTSG", 0, "run_time_signature", layouts.digest),
     Single("FPSE", 0, "unknown_fpse", layouts.words),
     Single("BDSE", 0, "unknown_bdse", layouts.words),
+    Single("BDPW", 0, "password_digests", layouts.digests),
+    Single("VPDP", 0, "unknown_vpdp", layouts.word32),
+    Single("SCSR", 0, "source_signature", layouts.bytes20),
+    Single("CCSG", 0, "compiled_code_signature", layouts.digest),
+    Single("OBSG", 0, "object_signature", layouts.digest),
+    Single("DLDR", 0, "unknown_dldr", layouts.words),
+    Single("CCST", 0, "symbols", layouts.symbols),
+    Single("CPSP", 0, "selector_names", layouts.pascalTexts),
+    Single("CNST", 0, "constant_folded", layouts.objects),
+    Single("LPIN", 0, "loop_invariant", layouts.objects),
 };
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
@@ -235,8 +245,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
     var single_reads: [singles.len]?*anyopaque = @splat(null);
-    inline for (singles, single_bodies, &single_reads) |S, body, *read| {
-        if (body) |b| read.* = try codec.decode(S.T, S.g, arena, b, saved_by, &texts, &no_fixups);
+    var single_fixups: [singles.len]std.ArrayList(codec.Fixup) = @splat(.empty);
+    inline for (singles, single_bodies, &single_reads, &single_fixups) |S, body, *read, *f| {
+        if (body) |b| read.* = try codec.decode(S.T, S.g, arena, b, saved_by, &texts, f);
     }
     var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     var read_lists: [link_lists.len]?*links.List = @splat(null);
@@ -314,6 +325,16 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .run_time_signature = null,
         .unknown_fpse = .empty,
         .unknown_bdse = .empty,
+        .password_digests = .empty,
+        .unknown_vpdp = null,
+        .source_signature = null,
+        .compiled_code_signature = null,
+        .object_signature = null,
+        .unknown_dldr = .empty,
+        .symbols = null,
+        .selector_names = .empty,
+        .constant_folded = null,
+        .loop_invariant = null,
         .libraries = .empty,
         .vi_links = null,
         .panel_links = null,
@@ -339,10 +360,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     if (read_libraries) |l| {
         if (l.len != 0 and try reverses(arena, codec.encode(libraryNames, arena, page, doc.version(), l), library_body.?)) doc.libraries = l.*;
     }
-    inline for (singles, single_reads, single_bodies) |S, read, body| {
+    inline for (singles, single_reads, single_bodies, single_fixups) |S, read, body, fixups| {
         if (read) |p| {
             const v: *const S.T = @ptrCast(@alignCast(p));
-            if (S.present(v) and try reverses(arena, codec.encode(S.g, arena, page, doc.version(), v), body.?)) S.keep(&doc, v);
+            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(arena, codec.encode(S.g, arena, page, doc.version(), v), body.?)) S.keep(&doc, v);
         }
     }
     const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;

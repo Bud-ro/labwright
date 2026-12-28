@@ -4,6 +4,7 @@ const std = @import("std");
 
 const codec = @import("codec.zig");
 const info = @import("../model/info.zig");
+const Object = @import("../model/tree.zig").Object;
 const Slice = @import("../model/slice.zig").Slice;
 
 const font_table_version = "\x00\x01";
@@ -86,6 +87,46 @@ pub fn words(c: anytype, v: *Slice(u32)) @TypeOf(c.*).Error!void {
 
 fn word(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
     try c.int(u32, v);
+}
+
+/// DRAFT: Pairs of texts after a word that counts the pairs, each text after a word that counts its bytes.
+pub fn symbols(c: anytype, v: *Slice(info.Symbol)) @TypeOf(c.*).Error!void {
+    try c.list(u32, info.Symbol, v, symbol);
+}
+
+fn symbol(c: anytype, v: *info.Symbol) @TypeOf(c.*).Error!void {
+    try countedText(c, &v.name);
+    try countedText(c, &v.value);
+}
+
+/// DRAFT: Pascal strings after a word that counts them.
+pub fn pascalTexts(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
+    try c.list(u32, Slice(u8), v, codec.pascal);
+}
+
+/// DRAFT: Sixteen-byte digests to the end of the body.
+pub fn digests(c: anytype, v: *Slice([16]u8)) @TypeOf(c.*).Error!void {
+    const n = if (@TypeOf(c.*).reads) (c.body.len - c.at) / 16 else v.len;
+    try c.many(n, [16]u8, v, digest);
+}
+
+/// DRAFT: Objects named by their oids as words to the end of the body.
+pub fn objects(c: anytype, v: *Slice(*const Object)) @TypeOf(c.*).Error!void {
+    const n = if (@TypeOf(c.*).reads) (c.body.len - c.at) / 4 else v.len;
+    try c.many(n, *const Object, v, object);
+}
+
+fn object(c: anytype, v: **const Object) @TypeOf(c.*).Error!void {
+    try c.object(v);
+}
+
+pub fn word32(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
+    try c.int(u32, v);
+}
+
+/// DRAFT: Twenty bytes.
+pub fn bytes20(c: anytype, v: *[20]u8) @TypeOf(c.*).Error!void {
+    try c.int([20]u8, v);
 }
 
 /// DRAFT: Sixteen bytes of a digest.

@@ -35,6 +35,13 @@ fn texts(doc: *const lw.Doc, visit: anytype) void {
     visit.text(doc.description.items());
     if (doc.window_title) |t| visit.text(t.items());
     visit.text(doc.help_tag.items());
+    each(doc.selector_names, visit);
+    if (doc.symbols) |all| {
+        for (all.items()) |x| {
+            visit.text(x.name.items());
+            visit.text(x.value.items());
+        }
+    }
     for ([_]?*const lw.LinkList{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links }) |l| {
         for ((l orelse continue).items.items()) |*link| linkTexts(link, visit);
     }

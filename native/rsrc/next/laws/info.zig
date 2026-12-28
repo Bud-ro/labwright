@@ -13,6 +13,24 @@ fn decoded(comptime tag: []const u8) fn (*Ctx, *const lw.Doc) void {
     }.check;
 }
 
+fn decodedAll(comptime tags: []const []const u8) fn (*Ctx, *const lw.Doc) void {
+    return struct {
+        fn check(ctx: *Ctx, doc: *const lw.Doc) void {
+            if (law.undecoded(ctx, doc, tags) == 0 and doc.settings == null) ctx.skip();
+        }
+    }.check;
+}
+
+fn foldedOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
+    const bd = doc.block_diagram orelse return ctx.skip();
+    if (doc.constant_folded == null and doc.loop_invariant == null) return ctx.skip();
+    for ([_]?*const lw.Slice(*const lw.Object){ doc.constant_folded, doc.loop_invariant }) |all| {
+        for ((all orelse continue).items()) |o| {
+            if (!law.inHeap(bd, o)) ctx.fail("object {d} is not of the block diagram", .{o.oid});
+        }
+    }
+}
+
 fn maxOidWithHeaps(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.front_panel == null or doc.block_diagram == null) return ctx.skip();
     _ = law.undecoded(ctx, doc, &.{"MUID"});
@@ -47,6 +65,11 @@ pub const laws = [_]law.Spec{
     .{ .name = "signatures_decoded", .statement = "no RTSG resource of a document stays undecoded", .check = .{ .document = decoded("RTSG") } },
     .{ .name = "section_words_decoded", .statement = "no FPSE or BDSE resource of a document stays undecoded", .check = .{ .document = decoded("FPSE") } },
     .{ .name = "max_oid_computed", .statement = "no MUID resource of a document stays undecoded: it is the largest oid of the front panel and the block diagram", .check = .{ .document = decoded("MUID") }, .expect = .{ .documents = 79, .violations = 79, .reason = "79 documents whose front panel and block diagram are not decoded, which max_oid_with_heaps confirms" } },
+    .{ .name = "digests_decoded", .statement = "no BDPW, SCSR, CCSG or OBSG resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "BDPW", "SCSR", "CCSG", "OBSG" }) } },
+    .{ .name = "words_decoded", .statement = "no VPDP or DLDR resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "VPDP", "DLDR" }) } },
+    .{ .name = "symbols_decoded", .statement = "no CCST or CPSP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "CCST", "CPSP" }) } },
+    .{ .name = "folded_objects_decoded", .statement = "no CNST or LPIN resource of a document stays undecoded: each names objects of the document", .check = .{ .document = decodedAll(&.{ "CNST", "LPIN" }) } },
+    .{ .name = "folded_objects_on_diagram", .statement = "the objects CNST and LPIN name are objects of the block diagram", .check = .{ .document = foldedOnDiagram } },
     .{ .name = "max_oid_with_heaps", .statement = "every document whose front panel and block diagram are decoded keeps no MUID resource undecoded", .check = .{ .document = maxOidWithHeaps } },
     .{ .name = "info_by_kind", .statement = "every VI and control with settings has fonts, a history and the FPSE and BDSE words, and no LLB or menu has fonts, a history or a description", .check = .{ .document = byKind }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds no FPSE or BDSE" } },
     .{ .name = "section_words_by_version", .statement = "FPSE and BDSE hold two words in a file of LabVIEW 8 and one from 9.0", .check = .{ .document = sectionWords } },
