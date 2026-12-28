@@ -13,16 +13,16 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   final seen = <int>{}, unaccounted = <int>{}, rootUnmapped = <int>{};
   var total = 0, mapped = 0, internal = 0, structuralFailure = 0;
   for (final path in paths) {
-    final LwDocument doc;
+    final LwDocument document;
     try {
-      doc = LwDocument.parse(File(path).readAsBytesSync());
+      document = LwDocument.parse(File(path).readAsBytesSync());
     } on LwException {
       continue;
     }
-    for (final type in lvPoolTypes(doc)) {
+    for (final type in document.doc.types) {
       total++;
-      seen.add(type.rawCode);
-      if (!lvTypeCodeIsAccountedFor(type.rawCode)) unaccounted.add(type.rawCode);
+      seen.add(type.code.value);
+      if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code.value);
       final mapping = mapLvType(type);
       switch (mapping.status) {
         case LvMapStatus.mapped:
@@ -37,6 +37,7 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
           }
       }
     }
+    document.release();
   }
   return {
     'seen': seen.toList(),

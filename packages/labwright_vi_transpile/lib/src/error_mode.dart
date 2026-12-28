@@ -1,6 +1,5 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 
-import 'lv_type.dart';
 import 'type_map.dart';
 
 enum LvErrorMode {
@@ -49,12 +48,11 @@ LvSignature lvSignature(List<LvTerminal> terminals, LvErrorMode mode) {
   );
 }
 
-List<LvTerminal> lvTerminals(LvType? conpane) {
-  if (conpane == null || conpane.shape != LwTypeShape.function) return const [];
-  final parameters = conpane.parameters;
-  if (parameters.length != conpane.memberCount) return const [];
-  return [
-    for (final parameter in parameters)
-      LvTerminal(parameter.label ?? '', mapLvType(parameter), isErrorCluster: isLvErrorCluster(parameter)),
-  ];
-}
+List<LvTerminal> lvTerminals(LwType? conpane) => [
+  for (final parameter in conpane?.function?.parameters ?? const <LwFunctionParameter>[])
+    LvTerminal(
+      parameter.type.lvLabel ?? '',
+      mapLvType(parameter.type),
+      isErrorCluster: isLvErrorCluster(parameter.type),
+    ),
+];

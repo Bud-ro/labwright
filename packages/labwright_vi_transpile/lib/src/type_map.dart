@@ -1,6 +1,5 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 
-import 'lv_type.dart';
 import 'numeric.dart';
 
 abstract final class LvRuntimeType {
@@ -105,7 +104,6 @@ const Map<LwTypeCode, String> kUnmappedTypeCodes = {
   LwTypeCode.complexFixedPoint: 'complex fixed-point numeric; the descriptor\'s scaling is not decoded',
   LwTypeCode.picture: 'LabVIEW picture (a draw-op list); the op stream is not decoded',
   LwTypeCode.tag: 'tag type; the fixed record after its sentinel is not decoded',
-  LwTypeCode.subString: 'substring view; whether it carries an offset/length into another string is not decoded',
   LwTypeCode.subArray: 'sub-array view; its interior is a dim count and element index with no bounds, not decoded',
   LwTypeCode.measureData: 'waveform / digital-waveform; the subkind word is decoded but its layout is not',
   LwTypeCode.unitSgl: 'physical-unit float; the unit exponent vector is not decoded',
@@ -121,12 +119,13 @@ const Map<LwTypeCode, String> kUnmappedTypeCodes = {
 const String kRefnumSubtypeNote = 'refnum reference class is not decoded; all refnums share one opaque handle';
 
 const Set<LwTypeCode> kStructuralTypeCodes = {
-  LwTypeCode.voidType,
+  LwTypeCode.void$,
   LwTypeCode.boolean,
   LwTypeCode.booleanU16,
   LwTypeCode.string,
   LwTypeCode.cString,
   LwTypeCode.pascalString,
+  LwTypeCode.subString,
   LwTypeCode.path,
   LwTypeCode.variant,
   LwTypeCode.refnum,
@@ -138,13 +137,11 @@ const Set<LwTypeCode> kStructuralTypeCodes = {
   LwTypeCode.typedef,
 };
 
-bool lvTypeCodeIsAccountedFor(int rawCode) {
-  final code = LwTypeCode.of(rawCode);
-  return LvNumericKind.ofCode(code) != null ||
-      kStructuralTypeCodes.contains(code) ||
-      kInternalTypeCodes.containsKey(code) ||
-      kUnmappedTypeCodes.containsKey(code);
-}
+bool lvTypeCodeIsAccountedFor(LwTypeCode code) =>
+    LvNumericKind.ofCode(code) != null ||
+    kStructuralTypeCodes.contains(code) ||
+    kInternalTypeCodes.containsKey(code) ||
+    kUnmappedTypeCodes.containsKey(code);
 
 class LvDeclField {
   const LvDeclField({required this.label, required this.type});
@@ -311,18 +308,38 @@ class LvTypeMapping {
   bool get isMapped => status == LvMapStatus.mapped;
 }
 
-LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declarations]) {
+extension LvTypeView on LwType {
+  String? get lvLabel {
+    for (LwType? at = this; at != null; at = at.typedef?.base) {
+      final label = at.label;
+      if (label.isNotEmpty) return label;
+    }
+    return null;
+  }
+
+  LwType get resolved {
+    var at = this;
+    for (var definition = at.typedef; definition != null; definition = at.typedef) {
+      at = definition.base;
+    }
+    return at;
+  }
+
+  List<LwType> get clusterMembers => code == LwTypeCode.cluster ? cluster!.members : const [];
+}
+
+LvTypeMapping mapLvType(LwType type, [int depth = 0, LvDeclarations? declarations]) {
   if (depth > 16) return const LvTypeMapping.unmapped('type nesting deeper than 16 levels');
   if (kInternalTypeCodes[type.code] case final why?) return LvTypeMapping.internal(why);
-  if (type.isTimestamp) {
+  if (type.measure == LwMeasureFlavor.timeStamp) {
     return const LvTypeMapping.mapped(LvCarrier.timestamp);
   }
-  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.rawCode);
+  if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.code.value);
   if (LvNumericKind.ofCode(type.code) case final kind?) {
     return LvTypeMapping.mapped(kind.carrier, numeric: kind);
   }
   switch (type.code) {
-    case LwTypeCode.voidType:
+    case LwTypeCode.void$:
       return const LvTypeMapping.mapped(LvCarrier.voidValue);
     case LwTypeCode.boolean:
     case LwTypeCode.booleanU16:
@@ -330,6 +347,7 @@ LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declaration
     case LwTypeCode.string:
     case LwTypeCode.cString:
     case LwTypeCode.pascalString:
+    case LwTypeCode.subString:
       return const LvTypeMapping.mapped(LvCarrier.text, note: kStringEncodingNote);
     case LwTypeCode.path:
       return const LvTypeMapping.mapped(LvCarrier.path);
@@ -340,36 +358,33 @@ LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declaration
     case LwTypeCode.enumU8:
     case LwTypeCode.enumU16:
     case LwTypeCode.enumU32:
-      return _mapEnum(type, type.label, declarations);
+      return _mapEnum(type, type.lvLabel, declarations);
     case LwTypeCode.array:
       return _mapArray(type, depth, declarations);
     case LwTypeCode.cluster:
-      return _mapCluster(type, type.label, depth, declarations);
+      return _mapCluster(type, type.lvLabel, depth, declarations);
     case LwTypeCode.typedef:
       return _mapTypeDef(type, depth, declarations);
     default:
       return LvTypeMapping.unmapped(
-        'type code 0x${type.rawCode.toRadixString(16)} is not cataloged',
-        unmappedCode: type.rawCode,
+        'type code 0x${type.code.value.toRadixString(16)} is not cataloged',
+        unmappedCode: type.code.value,
       );
   }
 }
 
 const String kStringEncodingNote = 'byte string carried as Latin-1 code units';
 
-LvTypeMapping _mapArray(LvType type, int depth, LvDeclarations? declarations) {
-  final elementType = type.element;
-  if (elementType == null) {
-    return const LvTypeMapping.unmapped('array element type not recovered from the descriptor');
-  }
-  final element = mapLvType(elementType, depth + 1, declarations);
+LvTypeMapping _mapArray(LwType type, int depth, LvDeclarations? declarations) {
+  final array = type.array!;
+  final element = mapLvType(array.element, depth + 1, declarations);
   if (element.status == LvMapStatus.internal) {
     return LvTypeMapping.internal('array of a non-value element: ${element.note}');
   }
   if (!element.isMapped) {
     return LvTypeMapping.unmapped('array element is unmapped: ${element.note}', unmappedCode: element.unmappedCode);
   }
-  return LvTypeMapping.array(element, type.dimCount);
+  return LvTypeMapping.array(element, array.dimensions.length);
 }
 
 String lvArrayDartType(LvTypeMapping element, int dimCount) {
@@ -383,19 +398,12 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
     element.numeric == null ? builder : '${element.numeric!.typedListType}.fromList($builder)';
 
 /// A cluster's members and their mappings, or the mapping that refuses the cluster.
-({List<LvType> members, List<LvTypeMapping> mapped, LvTypeMapping? refusal}) _clusterMembers(
-  LvType type,
+({List<LwType> members, List<LvTypeMapping> mapped, LvTypeMapping? refusal}) _clusterMembers(
+  LwType type,
   int depth,
   LvDeclarations? declarations,
 ) {
-  final members = type.members;
-  if (type.shape != LwTypeShape.cluster || members.length != type.memberCount) {
-    return (
-      members: members,
-      mapped: const [],
-      refusal: const LvTypeMapping.unmapped('cluster member indices did not resolve against the pool'),
-    );
-  }
+  final members = type.clusterMembers;
   final mapped = <LvTypeMapping>[];
   for (final member in members) {
     final field = mapLvType(member, depth + 1, declarations);
@@ -418,14 +426,14 @@ String lvArrayFreeze(LvTypeMapping element, String builder) =>
   return (members: members, mapped: mapped, refusal: null);
 }
 
-LvTypeMapping _mapCluster(LvType type, String? label, int depth, LvDeclarations? declarations) {
+LvTypeMapping _mapCluster(LwType type, String? label, int depth, LvDeclarations? declarations) {
   if (isLvErrorCluster(type)) return const LvTypeMapping.mapped(LvCarrier.error);
   final (:members, :mapped, :refusal) = _clusterMembers(type, depth, declarations);
   if (refusal != null) return refusal;
   if (label != null && lvClassName(label).isNotEmpty) {
     final className = lvClassName(label);
     final fields = [
-      for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i]),
+      for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].lvLabel, type: mapped[i]),
     ];
     final signature =
         'C:$className|${[for (final field in fields) '${field.label ?? ''}:${field.type.dartType}'].join(',')}';
@@ -442,12 +450,12 @@ LvTypeMapping _mapCluster(LvType type, String? label, int depth, LvDeclarations?
     namesRuntimeType: mapped.any(lvTypeNeedsRuntime),
     namesTypedData: mapped.any(lvTypeNeedsTypedData),
     declarations: [for (final field in mapped) ...field.declarations],
-    fields: [for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i])],
+    fields: [for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].lvLabel, type: mapped[i])],
   );
 }
 
-LvTypeMapping _mapEnum(LvType type, String? label, LvDeclarations? declarations) {
-  final items = type.items;
+LvTypeMapping _mapEnum(LwType type, String? label, LvDeclarations? declarations) {
+  final items = type.enumeration!.items.toList();
   final stem = label == null ? '' : lvClassName(label);
   final className = stem.isEmpty ? LvRuntimeType.anonymousEnum : stem;
   final signature = 'E:$className|${items.join('\u0000')}';
@@ -461,26 +469,26 @@ LvTypeMapping _mapEnum(LvType type, String? label, LvDeclarations? declarations)
   );
 }
 
-String lvRecordType(List<LvType> members, List<LvTypeMapping> mapped) {
-  final names = [for (final member in members) lvFieldName(member.label ?? '')];
+String lvRecordType(List<LwType> members, List<LvTypeMapping> mapped) {
+  final names = [for (final member in members) lvFieldName(member.lvLabel ?? '')];
   final named = names.every((name) => name.isNotEmpty) && names.toSet().length == names.length;
   if (!named) return '(${[for (final field in mapped) field.dartType!].join(', ')})';
   return '({${[for (var i = 0; i < mapped.length; i++) '${mapped[i].dartType} ${names[i]}'].join(', ')}})';
 }
 
-LvTypeMapping _mapTypeDef(LvType type, int depth, LvDeclarations? declarations) {
-  final base = type.base;
-  if (base == null) return const LvTypeMapping.unmapped('typedef base descriptor did not frame');
-  final qualified = type.qualifiedName;
+LvTypeMapping _mapTypeDef(LwType type, int depth, LvDeclarations? declarations) {
+  final definition = type.typedef!;
+  final base = definition.base;
+  final qualified = definition.name.toList();
   if (qualified.isNotEmpty) {
     final stem = lvClassName(qualified.last.replaceAll(RegExp(r'\.\w+$'), ''));
-    if (stem.isNotEmpty && (base.isCluster || _isEnumCode(base.code))) {
+    if (stem.isNotEmpty && (base.code == LwTypeCode.cluster || _isEnumCode(base.code))) {
       return _mapQualifiedTypeDef(type, base, qualified, stem, depth, declarations);
     }
   }
-  final name = type.label;
+  final name = type.lvLabel;
   if (name != null && lvClassName(name).isNotEmpty) {
-    if (base.isCluster) return _mapCluster(base, name, depth + 1, declarations);
+    if (base.code == LwTypeCode.cluster) return _mapCluster(base, name, depth + 1, declarations);
     if (_isEnumCode(base.code)) return _mapEnum(base, name, declarations);
   }
   final mapped = mapLvType(base, depth + 1, declarations);
@@ -496,8 +504,8 @@ LvTypeMapping _mapTypeDef(LvType type, int depth, LvDeclarations? declarations) 
 /// first copy a library meets declares it, and a copy whose member types or items differ is a
 /// stale save against another version of the control and is refused.
 LvTypeMapping _mapQualifiedTypeDef(
-  LvType type,
-  LvType base,
+  LwType type,
+  LwType base,
   List<String> qualified,
   String stem,
   int depth,
@@ -505,13 +513,13 @@ LvTypeMapping _mapQualifiedTypeDef(
 ) {
   final signature = 'T:${qualified.join(':')}';
   final registry = declarations ?? LvDeclarations();
-  final label = type.label ?? qualified.last;
-  if (base.isCluster) {
+  final label = type.lvLabel ?? qualified.last;
+  if (base.code == LwTypeCode.cluster) {
     if (isLvErrorCluster(base)) return const LvTypeMapping.mapped(LvCarrier.error);
     final (:members, :mapped, :refusal) = _clusterMembers(base, depth + 1, declarations);
     if (refusal != null) return refusal;
     final fields = [
-      for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i]),
+      for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].lvLabel, type: mapped[i]),
     ];
     final declared = registry.allocate(
       stem,
@@ -528,7 +536,7 @@ LvTypeMapping _mapQualifiedTypeDef(
     }
     return LvTypeMapping.nominal(declared);
   }
-  final items = base.items;
+  final items = base.enumeration!.items.toList();
   final declared = registry.allocate(
     stem,
     signature,
@@ -553,7 +561,7 @@ const List<String> kLvRootClassName = ['LabVIEW Object'];
 /// data cluster's members, one declaration per qualified name; the root class is empty. The
 /// class's private data comes from its class file, the typedef the class qualifies in
 /// [privateData], and a class not supplied is unmapped.
-LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDocument? privateData, LvDeclarations declarations) {
+LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDoc? privateData, LvDeclarations declarations) {
   final signature = 'K:${qualifiedName.join(':')}';
   final stem = lvClassName(qualifiedName.last.replaceAll(RegExp(r'\.\w+$'), ''));
   if (qualifiedName.length == 1 && qualifiedName.single == kLvRootClassName.single) {
@@ -570,28 +578,31 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDocument? privateD
     return LvTypeMapping.unmapped('the class ${qualifiedName.join(':')} was not supplied to the lowering');
   }
   final classFile = qualifiedName.last;
-  LvType? own;
-  for (var row = 0; row < privateData.types.length; row++) {
-    final type = LvType(privateData, row);
-    final components = type.qualifiedName;
-    if (type.isTypedef && components.length >= 2 && components[components.length - 2] == classFile) {
+  LwType? own;
+  for (final type in privateData.types) {
+    final components = type.typedef?.name ?? const <String>[];
+    if (components.length >= 2 && components[components.length - 2] == classFile) {
       own = type;
       break;
     }
   }
-  final base = own?.base;
-  if (own == null || base == null || !base.isCluster) {
+  final base = own?.typedef?.base;
+  if (own == null || base == null || base.code != LwTypeCode.cluster) {
     return LvTypeMapping.unmapped('the class file of ${qualifiedName.join(':')} holds no private data cluster');
   }
   final (:members, :mapped, :refusal) = _clusterMembers(base, 1, declarations);
   if (refusal != null) return refusal;
-  final fields = [for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].label, type: mapped[i])];
+  final fields = [for (var i = 0; i < members.length; i++) LvDeclField(label: members[i].lvLabel, type: mapped[i])];
   return LvTypeMapping.nominal(
     declarations.allocate(
       stem.isEmpty ? 'LvClass' : stem,
       signature,
-      (name) =>
-          LvTypeDecl.cluster(name: name, label: own!.label ?? classFile, fields: fields, qualifiedName: qualifiedName),
+      (name) => LvTypeDecl.cluster(
+        name: name,
+        label: own!.lvLabel ?? classFile,
+        fields: fields,
+        qualifiedName: qualifiedName,
+      ),
     ),
   );
 }
@@ -599,9 +610,8 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDocument? privateD
 bool _isEnumCode(LwTypeCode? code) =>
     code == LwTypeCode.enumU8 || code == LwTypeCode.enumU16 || code == LwTypeCode.enumU32;
 
-bool isLvErrorCluster(LvType type) {
-  if (type.shape != LwTypeShape.cluster || type.memberCount != 3) return false;
-  final members = type.members;
+bool isLvErrorCluster(LwType type) {
+  final members = type.clusterMembers;
   if (members.length != 3) return false;
   const shape = [
     [LwTypeCode.boolean],
@@ -611,7 +621,7 @@ bool isLvErrorCluster(LvType type) {
   const names = ['status', 'code', 'source'];
   for (var i = 0; i < 3; i++) {
     if (!shape[i].contains(members[i].code)) return false;
-    if (members[i].label?.toLowerCase() != names[i]) return false;
+    if (members[i].lvLabel?.toLowerCase() != names[i]) return false;
   }
   return true;
 }

@@ -1,13 +1,12 @@
 import 'dart:math' show max, min;
 
 import 'package:dart_style/dart_style.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 
 import 'dataflow_ir.dart';
 import 'declare.dart';
 import 'error_mode.dart';
 import 'format_string.dart';
-import 'lv_type.dart';
 import 'naming.dart';
 import 'numeric.dart';
 import 'prim_map.dart';
@@ -20,12 +19,12 @@ import 'wire_type.dart';
 const int kLvEmitPageWidth = 120;
 
 ({String? source, LvRefusal? refusal}) emitLvFunction(
-  LwDocument doc, {
+  LwDocument document, {
   required String functionName,
   String? sourceNote,
   LvErrorMode errorMode = LvErrorMode.exceptions,
 }) => emitLvLibrary(
-  LvViUnit(fileName: sourceNote ?? functionName, doc: doc, links: const [], paneWidth: 0),
+  LvViUnit(fileName: sourceNote ?? functionName, document: document, links: const []),
   functionName: functionName,
   sourceNote: sourceNote,
   errorMode: errorMode,
@@ -132,12 +131,7 @@ class _Library {
   _Callable declare(LvViUnit unit, {String? name}) {
     final key = unit.fileName.toLowerCase();
     if (byFile[key] case final existing?) return existing;
-    final built = buildLvDataflow(
-      unit,
-      declarations: declarations,
-      resolve: resolve,
-      resolveClass: resolveClass,
-    );
+    final built = buildLvDataflow(unit, declarations: declarations, resolveClass: resolveClass);
     if (built.refusal case final refusal?) throw LvRefusedException(refusal);
     final callable = _Callable(
       unit: unit,
@@ -205,8 +199,7 @@ class _Library {
   /// The type of a connector-pane control nothing reads: a parameter the function takes and
   /// never uses, typed by the control's own descriptor.
   LvWireType _unwiredControlType(_Callable callable, LvInterfaceUnit control) {
-    final row = callable.unit.rowOf(control.oid);
-    final descriptor = row == null ? null : LvType.at(callable.unit.doc, callable.unit.doc.objects.type(row));
+    final descriptor = control.type;
     final mapped = descriptor == null
         ? const LvTypeMapping.unmapped('the terminal resolves no descriptor')
         : mapLvType(descriptor, 0, declarations);
@@ -230,8 +223,8 @@ class _Library {
 
   static int _byDrawnPosition(LvInterfaceUnit left, LvInterfaceUnit right) {
     final one = left.bounds, two = right.bounds;
-    if (one == null || two == null) return left.oid.compareTo(right.oid);
-    return one.top != two.top ? one.top.compareTo(two.top) : one.left.compareTo(two.left);
+    if (one.top != two.top) return one.top.compareTo(two.top);
+    return one.left != two.left ? one.left.compareTo(two.left) : left.oid.compareTo(right.oid);
   }
 
   String assemble() {
@@ -319,17 +312,7 @@ class _FunctionEmitter {
   }
 
   String run() {
-    final doc = callable.unit.doc;
-    for (var node = 0; node < doc.nodes.length; node++) {
-      final oid = doc.objects.oid(doc.nodes.object(node));
-      switch (doc.nodes.kind(node)) {
-        case LwNodeKind.foreignCall:
-          lvRefuse(LvRefusalKind.foreignCall, lvForeignCallDetail(doc, node), oid: oid);
-        case LwNodeKind.variable:
-          lvRefuse(LvRefusalKind.variable, 'the diagram reads or writes a local or global variable', oid: oid);
-        default:
-      }
-    }
+    if (flow.unlowerable case final refusal?) throw LvRefusedException(refusal);
     for (final parameter in callable.parameters) {
       valueOf[parameter.terminal] = parameter.name;
     }
@@ -443,7 +426,7 @@ class _FunctionEmitter {
             pending.addAll(terminal.innerPorts.values);
           case LvTerminalRole.loopTunnel when terminal.outerIsSink && terminal.autoIndexing:
             if (terminal.outerPort case final port? when terminal.innerPorts.isNotEmpty) pending.add(port);
-          case LvTerminalRole.inPlaceArray || LvTerminalRole.inPlaceIndex when terminal.outerIsSink:
+          case LvTerminalRole.inPlaceArray when terminal.outerIsSink:
             pending.add(terminal.outerPort!);
           case _:
         }
@@ -475,9 +458,6 @@ class _FunctionEmitter {
                 }
               }
             }
-          }
-          for (final pair in unit.inPlacePairs) {
-            if (pair.arrayOut == edge.source) pending.addAll([for (final element in pair.elements) element.elementIn]);
           }
           for (final pair in unit.inPlaceClusterPairs) {
             if (pair.clusterOut == edge.source) pending.addAll([for (final member in pair.members) member.elementIn]);
@@ -622,7 +602,13 @@ class _FunctionEmitter {
       return text == null ? null : _stringLiteral(text);
     }
     final value = constant?.numeric;
-    return value == null ? null : _numberLiteral(value, type);
+    if (value == null) return null;
+    if (type.carrier == LvCarrier.nominal) {
+      final declaration = type.declarations.singleOrNull;
+      if (declaration == null || !declaration.isEnum || value is! int) return null;
+      return value >= 0 && value < declaration.items.length ? '${declaration.name}.values[$value]' : null;
+    }
+    return _numberLiteral(value, type);
   }
 
   String _numberLiteral(num value, LvWireType type) {
@@ -695,7 +681,10 @@ class _FunctionEmitter {
     if (name == null) return null;
     final vi = lvVilibVis[name.toLowerCase()];
     if (vi == null) return null;
-    final symbolic = unit.link?.path?.inViLib ?? callable.unit.links.isEmpty;
+    final path = unit.link?.path;
+    final symbolic = path == null || path.kind == LwPathKind.none
+        ? callable.unit.links.isEmpty
+        : path.base == LwPathBase.viLib;
     return symbolic ? vi : null;
   }
 
@@ -1319,7 +1308,7 @@ class _FunctionEmitter {
           LvRefusalKind.caseSelector,
           'a selector range over a ${type.dartType} selector is stated as '
           '${range.low}..${range.high} with bound modes '
-          '${range.lowBound?.name}/${range.highBound?.name}, which has no '
+          '${range.lowBound.name}/${range.highBound.name}, which has no '
           'decoded reading as a value test',
           oid: unit.oid,
         );
@@ -1338,7 +1327,7 @@ class _FunctionEmitter {
     body.writeln('}');
   }
 
-  String? _rangeGuard(LvSelectorRange range, String selectorValue, LvStructUnit unit, LvWireType type) {
+  String? _rangeGuard(LwCaseRange range, String selectorValue, LvStructUnit unit, LvWireType type) {
     if (type.dims != 0) return null;
     if (unit.selectorStrings.isNotEmpty) {
       if (type.carrier != LvCarrier.text || !range.isSingle) return null;
@@ -1347,14 +1336,16 @@ class _FunctionEmitter {
       if (text.codeUnits.any((code) => code < 0x20 || code > 0x7e)) return null;
       return '$selectorValue == ${_stringLiteral(text)}';
     }
-    if (type.numeric == null || type.numeric!.isFloat) return null;
-    if (range.isSingle) return '$selectorValue == ${range.low}';
-    if (range.isClosed) return '$selectorValue >= ${range.low} && $selectorValue <= ${range.high}';
-    if (range.lowBound == LvSelectorBound.inclusive && range.highBound == LvSelectorBound.unbounded) {
-      return '$selectorValue >= ${range.low}';
+    final enumeration = type.carrier == LvCarrier.nominal && (type.declarations.singleOrNull?.isEnum ?? false);
+    if (!enumeration && (type.numeric == null || type.numeric!.isFloat)) return null;
+    final value = enumeration ? '$selectorValue.index' : selectorValue;
+    if (range.isSingle) return '$value == ${range.low}';
+    if (range.isClosed) return '$value >= ${range.low} && $value <= ${range.high}';
+    if (range.lowBound == LwCaseRangeBound.inclusive && range.highBound == LwCaseRangeBound.open) {
+      return '$value >= ${range.low}';
     }
-    if (range.lowBound == LvSelectorBound.unbounded && range.highBound == LvSelectorBound.inclusive) {
-      return '$selectorValue <= ${range.high}';
+    if (range.lowBound == LwCaseRangeBound.open && range.highBound == LwCaseRangeBound.inclusive) {
+      return '$value <= ${range.high}';
     }
     return null;
   }
@@ -1557,62 +1548,9 @@ class _FunctionEmitter {
     }
   }
 
-  /// An In Place Element structure of Index/Replace Array Elements pairs: each element is read
-  /// from its array at its index before the frame, and each array written after it is a copy of
-  /// the array with the frame's results at the same indices; an index passes through.
   void _emitInPlaceElement(LvStructUnit unit) {
     final frame = unit.frames.single;
     _bindFrameInputs(unit, frame.frameOid, null);
-    final writes = <({String array, String index, int elementIn, int arrayOut, LvWireType type})>[];
-    for (final pair in unit.inPlacePairs) {
-      final arrayType = _typeAt(pair.arrayIn);
-      final array = _outerValue(unit.terminals.firstWhere((terminal) => terminal.outerPort == pair.arrayIn));
-      if (arrayType == null || array == null) {
-        lvRefuse(LvRefusalKind.unwiredTerminal, 'an In Place Element array terminal receives no wire', oid: unit.oid);
-      }
-      if (arrayType.dims != 1) {
-        lvRefuse(
-          LvRefusalKind.structure,
-          'an Index/Replace Array Elements pair over a ${arrayType.dims}-dimensional array is not modeled',
-          oid: unit.oid,
-        );
-      }
-      final held = lvIsAtomic(array) ? array : names.wire(arrayType);
-      if (held != array) {
-        library.noteImportsFor(arrayType);
-        body.writeln('final ${arrayType.dartType} $held = $array;');
-      }
-      for (final element in pair.elements) {
-        final index = _outerValue(unit.terminals.firstWhere((terminal) => terminal.outerPort == element.indexIn));
-        if (index == null) {
-          lvRefuse(
-            LvRefusalKind.unwiredTerminal,
-            'an Index/Replace Array Elements index receives no wire, and the index LabVIEW takes then is not decoded',
-            oid: unit.oid,
-          );
-        }
-        final at = lvIsAtomic(index) ? index : names.wire(_typeAt(element.indexIn)!);
-        if (at != index) body.writeln('final int $at = $index;');
-        if (_read.contains(element.elementOut)) {
-          final innerType = _typeAt(element.elementOut) ?? LvWireType.scalarOf(arrayType.element);
-          final read = _coerced('$held[$at]', LvWireType.scalarOf(arrayType.element), innerType);
-          if (read == null) {
-            lvRefuse(
-              LvRefusalKind.tunnelCoercion,
-              'an In Place Element reads ${arrayType.element.dartType} elements into a ${innerType.dartType} '
-              'wire, and the coercion LabVIEW applies at the border is not decoded',
-              oid: unit.oid,
-            );
-          }
-          final name = names.role(LvNameRole.element);
-          library.noteImportsFor(innerType);
-          body.writeln('final ${innerType.dartType} $name = $read;');
-          valueOf[element.elementOut] = name;
-        }
-        if (_read.contains(element.indexOut)) valueOf[element.indexOut] = at;
-        writes.add((array: held, index: at, elementIn: element.elementIn, arrayOut: pair.arrayOut, type: arrayType));
-      }
-    }
     final clusterWrites =
         <({String cluster, LvWireType type, int clusterOut, List<({int field, int elementIn})> members})>[];
     for (final pair in unit.inPlaceClusterPairs) {
@@ -1710,34 +1648,6 @@ class _FunctionEmitter {
         lvRefuse(LvRefusalKind.unwiredTerminal, 'an In Place Element output tunnel is unwired', oid: tunnel.oid);
       }
       valueOf[tunnel.outerPort!] = _bound(edge.source, tunnel.oid);
-    }
-    final copies = <int, String>{};
-    for (final write in writes) {
-      if (!_read.contains(write.arrayOut)) continue;
-      final edge = flow.into(write.elementIn);
-      if (edge == null) {
-        lvRefuse(LvRefusalKind.unwiredTerminal, 'an In Place Element frame writes no element back', oid: unit.oid);
-      }
-      final value = _coerced(_bound(edge.source, unit.oid), edge.type, LvWireType.scalarOf(write.type.element));
-      if (value == null) {
-        lvRefuse(
-          LvRefusalKind.tunnelCoercion,
-          'an In Place Element writes a ${edge.type.dartType} wire back into ${write.type.element.dartType} '
-          'elements, and the coercion LabVIEW applies at the border is not decoded',
-          oid: unit.oid,
-        );
-      }
-      var copy = copies[write.arrayOut];
-      if (copy == null) {
-        copy = copies[write.arrayOut] = names.wire(write.type);
-        final element = write.type.element;
-        final fresh = element.numeric != null
-            ? lvArrayFreeze(element, write.array)
-            : 'List<${element.dartType}>.of(${write.array})';
-        body.writeln('final ${write.type.dartType} $copy = $fresh;');
-      }
-      body.writeln('$copy[${write.index}] = $value;');
-      valueOf[write.arrayOut] = copy;
     }
   }
 

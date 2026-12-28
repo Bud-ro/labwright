@@ -1,13 +1,9 @@
-@Tags(['corpus'])
-library;
-
 import 'dart:typed_data';
 
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 import 'package:test/test.dart';
 
 import 'pool_builder.dart';
-import 'snippets.dart';
 
 void main() {
   test('numeric widths: carrier, renormalizing expression, storage list', () {
@@ -52,7 +48,7 @@ void main() {
 
   test('leaf types map to their Dart carriers; review-list codes stay unmapped', () {
     final rows = <(List<int>, String?)>[
-      (scalar(LwTypeCode.voidType), 'void'),
+      (scalar(LwTypeCode.void$), 'void'),
       (scalar(LwTypeCode.boolean), 'bool'),
       (scalar(LwTypeCode.u32), 'int'),
       (scalar(LwTypeCode.dbl), 'double'),
@@ -74,7 +70,7 @@ void main() {
       expect(
         (mapping.status, mapping.dartType),
         (expected == null ? LvMapStatus.unmapped : LvMapStatus.mapped, expected),
-        reason: '0x${type.rawCode.toRadixString(16)}',
+        reason: '0x${type.code.value.toRadixString(16)}',
       );
       if (expected == null) expect(mapping.note, isNotNull, reason: 'every unmapped entry states why');
     }
@@ -86,7 +82,7 @@ void main() {
     ]) {
       expect(mapLvType(poolOf([scalar(code)]).single).status, LvMapStatus.internal);
     }
-    expect(kUnmappedTypeCodes.keys.every((code) => lvTypeCodeIsAccountedFor(code.value)), isTrue);
+    expect(kUnmappedTypeCodes.keys.every(lvTypeCodeIsAccountedFor), isTrue);
   });
 
   test('arrays: exact-width storage per element, flat N-D, builder grows then freezes', () {
@@ -200,7 +196,7 @@ final double volts;
   });
 
   test('declarations are keyed by structure, and a name is only the preferred spelling', () {
-    List<LvType> named(LwTypeCode code, String label) => poolOf([
+    List<LwType> named(LwTypeCode code, String label) => poolOf([
       scalar(code, name: 'x'),
       cluster([0], name: label),
     ]);
@@ -232,13 +228,13 @@ final double volts;
     for (final (baseBody, name, expected) in rows) {
       final types = poolOf([typeDef(baseBody, name)]);
       expect(mapLvType(types.single).dartType, expected, reason: name);
-      expect(types.single.isTypedef, isTrue);
+      expect(types.single.typedef, isNotNull);
     }
   });
 
   test('a typedef is one declaration per qualified name, and a stale copy is refused', () {
     final registry = LvDeclarations();
-    List<LvType> copy(String label, LwTypeCode memberCode, {List<String>? components}) => poolOf([
+    List<LwType> copy(String label, LwTypeCode memberCode, {List<String>? components}) => poolOf([
       scalar(memberCode, name: 'Count'),
       typeDef(
         [0x40, LwTypeCode.cluster.value, 0, 1, 0, 0],
@@ -399,7 +395,7 @@ final double volts;
         for (var i = 0; i < codes.length; i++) scalar(codes[i], name: const ['status', 'code', 'source'][i]),
         cluster([0, 1, 2], name: 'error out'),
       ]);
-      final wire = lvClusterWireType(signal(LwTypeCode.cluster.value | (3 + dims) << 8), types.last);
+      final wire = LvWireType.of(mapLvType(types.last), dims);
       expect(wire.isErrorCluster, expected, reason: '$codes ${dims}D');
     }
   });
@@ -436,32 +432,6 @@ final double volts;
     }
   });
 
-  test('wire type words: element carrier, dimensionality, whole-wire type', () {
-    const rows = <(int, int, String?)>[
-      (0x0105, 0, 'int'),
-      (0x4105, 0, 'int'),
-      (0x0205, 1, 'Uint8List'),
-      (0x0305, 2, 'LvArrayNd<Uint8List>'),
-      (0x0103, 0, 'int'),
-      (0x0107, 0, 'int'),
-      (0x0121, 0, 'bool'),
-      (0x0221, 1, 'List<bool>'),
-      (0x0230, 0, 'String'),
-      (0x010a, 0, 'double'),
-      (0x0150, 0, null),
-      (0x0132, 0, null),
-      (0x0153, 0, null),
-    ];
-    for (final (raw, dims, dartType) in rows) {
-      final wire = mapLvWireType(signal(raw));
-      expect(
-        (wire.dims, wire.dartType),
-        (dims, dartType),
-        reason: '0x${raw.toRadixString(16)}: ${wire.value.note}',
-      );
-    }
-  });
-
   test('a refnum wire takes its array wrapping from the dimensionality it is given', () {
     const rows = <(int, int, String)>[
       (0x0270, 0, LvRuntimeType.refnum),
@@ -471,70 +441,48 @@ final double volts;
       (0x0470, 2, 'LvArrayNd<List<${LvRuntimeType.refnum}>>'),
     ];
     for (final (raw, dims, dartType) in rows) {
-      final wire = lvRefnumWireType(signal(raw), dims);
+      final wire = LvWireType.of(mapLvType(poolOf([scalar(LwTypeCode.refnum)]).single), dims);
       expect((wire.dims, wire.dartType), (dims, dartType), reason: '0x${raw.toRadixString(16)} at $dims dims');
     }
   });
 
-  test('a refnum wire the signal word leaves open takes its dimensionality from the endpoint parts', () {
-    const rows = <String, Map<String, int>>{
-      'ClassChildren': {'70->0': 6, '70->1': 2},
-      'Page1': {'70->0': 2, '71->0': 11},
-      'Pages': {'70->1': 10, '70->0': 12, '71->0': 19},
-      'ProjectItems': {'70->1': 2},
-    };
-    for (final MapEntry(key: name, value: expected) in rows.entries) {
-      final unit = snippetUnit(name);
-      final measured = <String, int>{};
-      for (var wire = 0; wire < unit.doc.wires.length; wire++) {
-        final signal = lvSignalOf(unit.doc, wire);
-        if (signal == null || !kLvWireRefnumCodes.contains(signal.code)) continue;
-        if (signal.arrayDims != null) continue;
-        final dims = LvType.at(unit.doc, unit.doc.wires.type(wire))?.refnumDims;
-        final key = '${signal.typeCode.toRadixString(16)}->${dims ?? 'refused'}';
-        measured[key] = (measured[key] ?? 0) + 1;
-      }
-      expect(measured, expected, reason: name);
-    }
-  });
-
   test('a primitive lowers from its wire types, and a hazardous carrier refuses', () {
-    const rows = <(PrimOp, List<int>, int, String?)>[
-      (PrimOp.subtract, [0x0107, 0x0107], 0x0107, 'final int e0 = (a0 - a1) & 0xFFFFFFFF;'),
-      (PrimOp.greater, [0x0105, 0x0105], 0x0121, 'final bool e0 = a0 > a1;'),
-      (PrimOp.less, [0x010a, 0x010a], 0x0121, 'final bool e0 = a0 < a1;'),
-      (PrimOp.greater, [0x0108, 0x0108], 0x0121, null),
-      (PrimOp.less, [0x0230, 0x0230], 0x0121, null),
-      (PrimOp.divide, [0x0107, 0x0107], 0x010a, 'final double e0 = a0.toDouble() / a1.toDouble();'),
-      (PrimOp.divide, [0x0109, 0x0109], 0x0109, 'final double e0 = (Float32List(1)..[0] = a0 / a1)[0];'),
-      (PrimOp.divide, [0x0107, 0x0107], 0x0107, null),
-      (PrimOp.swapBytes, [0x0102], 0x0102, 'final int e0 = (lvSwapBytes(a0)) << 48 >> 48;'),
-      (PrimOp.swapWords, [0x0107], 0x0107, 'final int e0 = (lvSwapWords(a0)) & 0xFFFFFFFF;'),
-      (PrimOp.swapBytes, [0x0105], 0x0105, null),
-      (PrimOp.swapWords, [0x0102], 0x0102, null),
-      (PrimOp.toQuadInteger, [0x0107], 0x0104, 'final int e0 = lvToI64(a0);'),
-      (PrimOp.toUnsignedQuadInteger, [0x0107], 0x0108, 'final int e0 = lvToU64(a0);'),
-      (PrimOp.equal, [0x0105, 0x0105], 0x0121, 'final bool e0 = a0 == a1;'),
-      (PrimOp.notEqual, [0x0230, 0x0230], 0x0121, 'final bool e0 = a0 != a1;'),
-      (PrimOp.equal, [0x0108, 0x0108], 0x0121, 'final bool e0 = a0 == a1;'),
-      (PrimOp.greaterThan0, [0x0108], 0x0121, null),
-      (PrimOp.lessThan0, [0x0107], 0x0121, 'final bool e0 = a0 < 0;'),
-      (PrimOp.greaterOrEqualTo0, [0x0105], 0x0121, 'final bool e0 = a0 >= 0;'),
-      (PrimOp.lessOrEqualTo0, [0x010a], 0x0121, 'final bool e0 = a0 <= 0.0;'),
-      (PrimOp.equalTo0, [0x0105], 0x0121, 'final bool e0 = a0 == 0;'),
-      (PrimOp.notEqualTo0, [0x0108], 0x0121, 'final bool e0 = a0 != 0;'),
-      (PrimOp.emptyStringPath, [0x0230], 0x0121, 'final bool e0 = a0.isEmpty;'),
-      (PrimOp.stringLength, [0x0230], 0x0103, 'final int e0 = a0.length;'),
-      (PrimOp.arraySize, [0x0205], 0x0103, 'final int e0 = a0.length;'),
-      (PrimOp.select, [0x0230, 0x0121, 0x0230], 0x0230, 'final String e0 = a1 ? a0 : a2;'),
-      (PrimOp.select, [0x0105, 0x0105, 0x0105], 0x0105, null),
-      (PrimOp.equal, [0x0132, 0x0132], 0x0121, null),
-      (PrimOp.emptyStringPath, [0x0132], 0x0121, null),
-      (PrimOp.arraySize, [0x0305], 0x0203, null),
-      (PrimOp.waitMs, [0x0107], 0x0107, 'final int e0 = lvWaitMs(a0);'),
-      (PrimOp.waitMs, [0x0103], 0x0107, 'final int e0 = lvWaitMs(a0);'),
-      (PrimOp.waitMs, [0x010a], 0x0107, null),
-      (PrimOp.waitMs, [0x0107], 0x0103, null),
+    final rows = <(PrimOp, List<int>, int, String?)>[
+      (PrimOp.named('Subtract'), [0x0107, 0x0107], 0x0107, 'final int e0 = (a0 - a1) & 0xFFFFFFFF;'),
+      (PrimOp.named('Greater?'), [0x0105, 0x0105], 0x0121, 'final bool e0 = a0 > a1;'),
+      (PrimOp.named('Less?'), [0x010a, 0x010a], 0x0121, 'final bool e0 = a0 < a1;'),
+      (PrimOp.named('Greater?'), [0x0108, 0x0108], 0x0121, null),
+      (PrimOp.named('Less?'), [0x0230, 0x0230], 0x0121, null),
+      (PrimOp.named('Divide'), [0x0107, 0x0107], 0x010a, 'final double e0 = a0.toDouble() / a1.toDouble();'),
+      (PrimOp.named('Divide'), [0x0109, 0x0109], 0x0109, 'final double e0 = (Float32List(1)..[0] = a0 / a1)[0];'),
+      (PrimOp.named('Divide'), [0x0107, 0x0107], 0x0107, null),
+      (PrimOp.named('Swap Bytes'), [0x0102], 0x0102, 'final int e0 = (lvSwapBytes(a0)) << 48 >> 48;'),
+      (PrimOp.named('Swap Words'), [0x0107], 0x0107, 'final int e0 = (lvSwapWords(a0)) & 0xFFFFFFFF;'),
+      (PrimOp.named('Swap Bytes'), [0x0105], 0x0105, null),
+      (PrimOp.named('Swap Words'), [0x0102], 0x0102, null),
+      (PrimOp.named('To Quad Integer'), [0x0107], 0x0104, 'final int e0 = lvToI64(a0);'),
+      (PrimOp.named('To Unsigned Quad Integer'), [0x0107], 0x0108, 'final int e0 = lvToU64(a0);'),
+      (PrimOp.named('Equal?'), [0x0105, 0x0105], 0x0121, 'final bool e0 = a0 == a1;'),
+      (PrimOp.named('Not Equal?'), [0x0230, 0x0230], 0x0121, 'final bool e0 = a0 != a1;'),
+      (PrimOp.named('Equal?'), [0x0108, 0x0108], 0x0121, 'final bool e0 = a0 == a1;'),
+      (PrimOp.named('Greater Than 0?'), [0x0108], 0x0121, null),
+      (PrimOp.named('Less Than 0?'), [0x0107], 0x0121, 'final bool e0 = a0 < 0;'),
+      (PrimOp.named('Greater Or Equal To 0?'), [0x0105], 0x0121, 'final bool e0 = a0 >= 0;'),
+      (PrimOp.named('Less Or Equal To 0?'), [0x010a], 0x0121, 'final bool e0 = a0 <= 0.0;'),
+      (PrimOp.named('Equal To 0?'), [0x0105], 0x0121, 'final bool e0 = a0 == 0;'),
+      (PrimOp.named('Not Equal To 0?'), [0x0108], 0x0121, 'final bool e0 = a0 != 0;'),
+      (PrimOp.named('Empty String/Path?'), [0x0230], 0x0121, 'final bool e0 = a0.isEmpty;'),
+      (PrimOp.named('String Length'), [0x0230], 0x0103, 'final int e0 = a0.length;'),
+      (PrimOp.named('Array Size'), [0x0205], 0x0103, 'final int e0 = a0.length;'),
+      (PrimOp.named('Select'), [0x0230, 0x0121, 0x0230], 0x0230, 'final String e0 = a1 ? a0 : a2;'),
+      (PrimOp.named('Select'), [0x0105, 0x0105, 0x0105], 0x0105, null),
+      (PrimOp.named('Equal?'), [0x0132, 0x0132], 0x0121, null),
+      (PrimOp.named('Empty String/Path?'), [0x0132], 0x0121, null),
+      (PrimOp.named('Array Size'), [0x0305], 0x0203, null),
+      (PrimOp.named('Wait (ms)'), [0x0107], 0x0107, 'final int e0 = lvWaitMs(a0);'),
+      (PrimOp.named('Wait (ms)'), [0x0103], 0x0107, 'final int e0 = lvWaitMs(a0);'),
+      (PrimOp.named('Wait (ms)'), [0x010a], 0x0107, null),
+      (PrimOp.named('Wait (ms)'), [0x0107], 0x0103, null),
     ];
     for (final (op, inputs, output, expected) in rows) {
       final call = LvPrimCall(
@@ -542,10 +490,10 @@ final double volts;
         classCode: 0x2f,
         inputs: [
           for (var at = 0; at < inputs.length; at++)
-            LvPrimTerminal(port: at, type: mapLvWireType(signal(inputs[at])), roleFlags: 0, expression: 'a$at'),
+            LvPrimTerminal(port: at, type: wireOf(inputs[at]), roleFlags: 0, expression: 'a$at'),
         ],
         outputs: [
-          LvPrimTerminal(port: 9, type: mapLvWireType(signal(output)), roleFlags: 0, expression: 'e0'),
+          LvPrimTerminal(port: 9, type: wireOf(output), roleFlags: 0, expression: 'e0'),
         ],
         outputPorts: const [9],
         portDrawnTop: {for (var at = 0; at < inputs.length; at++) at: at},
@@ -560,13 +508,13 @@ final double volts;
   test('a wait still elapses when nothing consumes the timer it returns', () {
     List<String>? lower({required bool consumed}) => lvPrimLowering(
       LvPrimCall(
-        op: PrimOp.waitMs,
+        op: PrimOp.named('Wait (ms)'),
         classCode: 0x2f,
         inputs: [
-          LvPrimTerminal(port: 0, type: mapLvWireType(signal(0x0107)), roleFlags: 0, expression: 'a0'),
+          LvPrimTerminal(port: 0, type: wireOf(0x0107), roleFlags: 0, expression: 'a0'),
         ],
         outputs: [
-          if (consumed) LvPrimTerminal(port: 9, type: mapLvWireType(signal(0x0107)), roleFlags: 0, expression: 'e0'),
+          if (consumed) LvPrimTerminal(port: 9, type: wireOf(0x0107), roleFlags: 0, expression: 'e0'),
         ],
         outputPorts: const [9],
         portDrawnTop: const {0: 0},
@@ -583,7 +531,7 @@ final double volts;
     final rows = <(String, PrimOp, List<int>, int, List<String>?)>[
       (
         'unary over one array',
-        PrimOp.swapBytes,
+        PrimOp.named('Swap Bytes'),
         [0x0206],
         0x0206,
         [
@@ -597,7 +545,7 @@ final double volts;
       ),
       (
         'a conversion changes the element type',
-        PrimOp.toUnsignedLongInteger,
+        PrimOp.named('To Unsigned Long Integer'),
         [0x0205],
         0x0207,
         [
@@ -611,7 +559,7 @@ final double volts;
       ),
       (
         'binary over two arrays runs to the shorter',
-        PrimOp.equal,
+        PrimOp.named('Equal?'),
         [0x0205, 0x0205],
         0x0221,
         [
@@ -624,9 +572,9 @@ final double volts;
           'final List<bool> e0 = builder;',
         ],
       ),
-      ('an array beside a scalar', PrimOp.multiply, [0x0205, 0x0105], 0x0205, null),
-      ('rank 2', PrimOp.swapBytes, [0x0305], 0x0305, null),
-      ('the scalar rule refuses', PrimOp.greater, [0x0208, 0x0208], 0x0221, null),
+      ('an array beside a scalar', PrimOp.named('Multiply'), [0x0205, 0x0105], 0x0205, null),
+      ('rank 2', PrimOp.named('Swap Bytes'), [0x0305], 0x0305, null),
+      ('the scalar rule refuses', PrimOp.named('Greater?'), [0x0208, 0x0208], 0x0221, null),
     ];
     for (final (name, op, inputs, output, expected) in rows) {
       final call = LvPrimCall(
@@ -634,9 +582,9 @@ final double volts;
         classCode: 0x2f,
         inputs: [
           for (var at = 0; at < inputs.length; at++)
-            LvPrimTerminal(port: at, type: mapLvWireType(signal(inputs[at])), roleFlags: 0, expression: 'a$at'),
+            LvPrimTerminal(port: at, type: wireOf(inputs[at]), roleFlags: 0, expression: 'a$at'),
         ],
-        outputs: [LvPrimTerminal(port: 9, type: mapLvWireType(signal(output)), roleFlags: 0, expression: 'e0')],
+        outputs: [LvPrimTerminal(port: 9, type: wireOf(output), roleFlags: 0, expression: 'e0')],
         outputPorts: const [9],
         portDrawnTop: {for (var at = 0; at < inputs.length; at++) at: at},
         requireImport: (_) {},
@@ -688,9 +636,9 @@ final double volts;
         classCode: classCode,
         inputs: [
           for (var at = 0; at < inputs.length; at++)
-            LvPrimTerminal(port: at, type: mapLvWireType(signal(inputs[at])), roleFlags: 0, expression: 'a$at'),
+            LvPrimTerminal(port: at, type: wireOf(inputs[at]), roleFlags: 0, expression: 'a$at'),
         ],
-        outputs: [LvPrimTerminal(port: 9, type: mapLvWireType(signal(output)), roleFlags: 0, expression: 'e0')],
+        outputs: [LvPrimTerminal(port: 9, type: wireOf(output), roleFlags: 0, expression: 'e0')],
         outputPorts: const [9],
         portDrawnTop: {for (var at = 0; at < inputs.length; at++) at: at},
         requireImport: (_) {},
@@ -702,7 +650,7 @@ final double volts;
   });
 
   test('a variadic node with an unwired operand states no value for it', () {
-    final type = mapLvWireType(signal(0x0230));
+    final type = wireOf(0x0230);
     final call = LvPrimCall(
       op: null,
       classCode: LvNodeClass.concatenateStrings.code,
@@ -727,9 +675,9 @@ final double volts;
       ('geometry missing', {0: 10}, null),
     ];
     for (final (name, drawnTop, expected) in rows) {
-      final type = mapLvWireType(signal(0x0107));
+      final type = wireOf(0x0107);
       final call = LvPrimCall(
-        op: PrimOp.subtract,
+        op: PrimOp.named('Subtract'),
         classCode: 0x2f,
         inputs: [
           for (var at = 0; at < 2; at++) LvPrimTerminal(port: at, type: type, roleFlags: 0, expression: 'a$at'),
@@ -753,9 +701,9 @@ final double volts;
       ('neither used', [8, 9], [null, null], <String>[]),
     ];
     for (final (name, ports, bindings, expected) in rows) {
-      final type = mapLvWireType(signal(0x0107));
+      final type = wireOf(0x0107);
       final call = LvPrimCall(
-        op: PrimOp.quotientRemainder,
+        op: PrimOp.named('Quotient & Remainder'),
         classCode: 0x2f,
         inputs: [
           for (var at = 0; at < 2; at++) LvPrimTerminal(port: at, type: type, roleFlags: 0, expression: 'a$at'),
@@ -806,7 +754,7 @@ final double volts;
     for (final (name, inputRoles, outputRoles, expected) in rows) {
       LvPrimTerminal terminal(int role, int at, {required bool isInput}) => LvPrimTerminal(
         port: at,
-        type: mapLvWireType(signal(role == LvArrayTerminalRole.array ? 0x0205 : 0x0105)),
+        type: wireOf(role == LvArrayTerminalRole.array ? 0x0205 : 0x0105),
         roleFlags: role,
         expression: isInput ? 'a$at' : 'e$at',
       );

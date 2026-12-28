@@ -40,11 +40,6 @@ Future<void> main(List<String> args) async {
   }
 
   stdout.writeln('\n== catalog entries the reference corroborates: ${matched.length}/${PrimOp.values.length} ==');
-  for (final basis in {for (final op in PrimOp.values) op.basis}) {
-    final of = PrimOp.values.where((op) => op.basis == basis).toList();
-    final hit = of.where(matched.containsKey).length;
-    stdout.writeln('  ${basis.name.padRight(12)} $hit/${of.length}');
-  }
 
   stdout.writeln('\n== named, corroborated, and still without a lowering rule ==');
   stdout.writeln('   (the reference states the terminals a rule needs)');
@@ -52,7 +47,7 @@ Future<void> main(List<String> args) async {
     ..sort((a, b) => a.id.compareTo(b.id));
   for (final op in needing) {
     final topic = matched[op]!;
-    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis}]  palette: ${topic.palette ?? '-'}');
+    stdout.writeln('  ${op.id}  ${op.opName}  palette: ${topic.palette ?? '-'}');
     for (final terminal in topic.terminals) {
       stdout.writeln('        ${terminal.isInput ? 'in ' : 'out'}  ${terminal.name}  (${terminal.wireGlyph})');
     }
@@ -87,7 +82,7 @@ Future<void> main(List<String> args) async {
 
   stdout.writeln('\n== catalog names the reference does not carry: ${unmatched.length} ==');
   for (final op in unmatched) {
-    stdout.writeln('  ${op.id}  ${op.opName}  [${op.basis}]');
+    stdout.writeln('  ${op.id}  ${op.opName}');
   }
 
   final claimed = matched.values.map((t) => t.slug).toSet();

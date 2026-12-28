@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDiagramClass;
+import 'package:labwright_rsrc/next.dart' show LwClass;
 
 import 'format_string.dart';
 import 'naming.dart';
@@ -143,24 +143,24 @@ enum LvClassNameBasis { captions, terminalGrammar }
 
 /// Block-diagram node classes the transpiler names, by heap object class code.
 enum LvNodeClass {
-  indexArray(LwDiagramClass.indexArray, 'Index Array'),
-  replaceArraySubset(LwDiagramClass.replaceArraySubset, 'Replace Array Subset'),
-  bundle(LwDiagramClass.bundle, 'Bundle'),
-  unbundle(LwDiagramClass.unbundle, 'Unbundle'),
-  buildArray(LwDiagramClass.buildArray, 'Build Array'),
-  concatenateStrings(LwDiagramClass.concatenateStrings, 'Concatenate Strings'),
-  compoundArithmetic(LwDiagramClass.compoundArithmetic, 'Compound Arithmetic'),
-  scanFromString(LwDiagramClass.scanFromString, 'Scan From String'),
-  formatIntoString(LwDiagramClass.formatIntoString, 'Format Into String'),
-  matchRegularExpression(LwDiagramClass.xnode, 'Match Regular Expression'),
-  deleteFromArray(LwDiagramClass.deleteFromArray, 'Delete From Array'),
-  mergeErrors(LwDiagramClass.mergeErrors, 'Merge Errors'),
-  initializeArray(LwDiagramClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
-  byName(LwDiagramClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
+  indexArray(LwClass.indexArray, 'Index Array'),
+  replaceArraySubset(LwClass.replaceArraySubset, 'Replace Array Subset'),
+  bundle(LwClass.bundle, 'Bundle'),
+  unbundle(LwClass.unbundle, 'Unbundle'),
+  buildArray(LwClass.buildArray, 'Build Array'),
+  concatenateStrings(LwClass.concatenateStrings, 'Concatenate Strings'),
+  compoundArithmetic(LwClass.compoundArithmetic, 'Compound Arithmetic'),
+  scanFromString(LwClass.scanFromString, 'Scan From String'),
+  formatIntoString(LwClass.formatIntoString, 'Format Into String'),
+  matchRegularExpression(LwClass.xnode, 'Match Regular Expression'),
+  deleteFromArray(LwClass.deleteFromArray, 'Delete From Array'),
+  mergeErrors(LwClass.mergeErrors, 'Merge Errors'),
+  initializeArray(LwClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
+  byName(LwClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
 
   const LvNodeClass(this.diagramClass, this.title, {this.basis = LvClassNameBasis.captions});
 
-  final LwDiagramClass diagramClass;
+  final LwClass diagramClass;
 
   final String title;
 
@@ -168,71 +168,71 @@ enum LvNodeClass {
 
   int get code => diagramClass.value;
 
-  static LvNodeClass? ofCode(int code) => _byClass[LwDiagramClass.of(code)];
+  static LvNodeClass? ofCode(int code) => _byClass[LwClass(code)];
 
-  static final Map<LwDiagramClass, LvNodeClass> _byClass = {
+  static final Map<LwClass, LvNodeClass> _byClass = {
     for (final nodeClass in values) nodeClass.diagramClass: nodeClass,
   };
 }
 
-const PrimOp kLvRotatePrimOp = PrimOp.rotate;
+final PrimOp kLvRotatePrimOp = PrimOp.named('Rotate');
 
 final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
-  PrimOp.exclusiveOr: (call) => _binaryCommutative(call, '^'),
-  PrimOp.numberToHexadecimalString: _hexString,
-  PrimOp.and: (call) => _binaryCommutative(call, '&'),
-  PrimOp.or: (call) => _binaryCommutative(call, '|'),
-  PrimOp.add: (call) => _binaryCommutative(call, '+'),
-  PrimOp.multiply: (call) => _binaryCommutative(call, '*'),
-  PrimOp.subtract: (call) => _binaryOrdered(call, '-'),
-  PrimOp.divide: _divide,
-  PrimOp.quotientRemainder: _quotientRemainder,
-  PrimOp.equal: (call) => _binaryPredicate(call, '=='),
-  PrimOp.notEqual: (call) => _binaryPredicate(call, '!='),
-  PrimOp.greater: (call) => _orderedPredicate(call, '>'),
-  PrimOp.less: (call) => _orderedPredicate(call, '<'),
-  PrimOp.not: _not,
-  PrimOp.increment: (call) => _unaryNumeric(call, '+ 1'),
-  PrimOp.decrement: (call) => _unaryNumeric(call, '- 1'),
-  PrimOp.equalTo0: (call) => _comparedToZero(call, '=='),
-  PrimOp.notEqualTo0: (call) => _comparedToZero(call, '!='),
-  PrimOp.greaterThan0: (call) => _comparedToZero(call, '>'),
-  PrimOp.lessThan0: (call) => _comparedToZero(call, '<'),
-  PrimOp.greaterOrEqualTo0: (call) => _comparedToZero(call, '>='),
-  PrimOp.lessOrEqualTo0: (call) => _comparedToZero(call, '<='),
-  PrimOp.emptyStringPath: _isEmpty,
-  PrimOp.stringLength: (call) => _unaryOfString(call, 'length', LvCarrier.integer),
-  PrimOp.arraySize: _arraySize,
-  PrimOp.reverse1DArray: _reverse1dArray,
-  PrimOp.emptyArray: _emptyArray,
-  PrimOp.addArrayElements: _addArrayElements,
-  PrimOp.toSinglePrecisionFloat: _floatConversion,
-  PrimOp.toDoublePrecisionFloat: _floatConversion,
-  PrimOp.toByteInteger: _integerConversion,
-  PrimOp.toWordInteger: _integerConversion,
-  PrimOp.toLongInteger: _integerConversion,
-  PrimOp.toUnsignedByteInteger: _integerConversion,
-  PrimOp.toUnsignedWordInteger: _integerConversion,
-  PrimOp.toUnsignedLongInteger: _integerConversion,
-  PrimOp.toQuadInteger: _integerConversion,
-  PrimOp.toUnsignedQuadInteger: _integerConversion,
-  PrimOp.stringToByteArray: (call) => _byteArrayConversion(call, encode: true),
-  PrimOp.byteArrayToString: (call) => _byteArrayConversion(call, encode: false),
-  PrimOp.rotateLeftWithCarry: (call) => _rotateWithCarry(call, left: true),
-  PrimOp.rotateRightWithCarry: (call) => _rotateWithCarry(call, left: false),
-  PrimOp.swapBytes: (call) => _swap(call, LvRuntimeCall.swapBytes, fieldPairBits: 16),
-  PrimOp.swapWords: (call) => _swap(call, LvRuntimeCall.swapWords, fieldPairBits: 32),
-  PrimOp.select: _select,
-  PrimOp.logicalShift: _logicalShift,
-  PrimOp.typeCast: _typeCast,
-  PrimOp.notANumberPathRefnum: _isNotANumber,
-  PrimOp.stringSubset: _stringSubset,
-  PrimOp.matchPattern: _matchPattern,
-  PrimOp.buildPath: _buildPath,
-  PrimOp.search1DArray: _search1dArray,
-  PrimOp.randomNumber01: _randomNumber,
-  PrimOp.toLowerCase: _toLowerCase,
-  PrimOp.waitMs: _waitMs,
+  PrimOp.named('Exclusive Or'): (call) => _binaryCommutative(call, '^'),
+  PrimOp.named('Number To Hexadecimal String'): _hexString,
+  PrimOp.named('And'): (call) => _binaryCommutative(call, '&'),
+  PrimOp.named('Or'): (call) => _binaryCommutative(call, '|'),
+  PrimOp.named('Add'): (call) => _binaryCommutative(call, '+'),
+  PrimOp.named('Multiply'): (call) => _binaryCommutative(call, '*'),
+  PrimOp.named('Subtract'): (call) => _binaryOrdered(call, '-'),
+  PrimOp.named('Divide'): _divide,
+  PrimOp.named('Quotient & Remainder'): _quotientRemainder,
+  PrimOp.named('Equal?'): (call) => _binaryPredicate(call, '=='),
+  PrimOp.named('Not Equal?'): (call) => _binaryPredicate(call, '!='),
+  PrimOp.named('Greater?'): (call) => _orderedPredicate(call, '>'),
+  PrimOp.named('Less?'): (call) => _orderedPredicate(call, '<'),
+  PrimOp.named('Not'): _not,
+  PrimOp.named('Increment'): (call) => _unaryNumeric(call, '+ 1'),
+  PrimOp.named('Decrement'): (call) => _unaryNumeric(call, '- 1'),
+  PrimOp.named('Equal To 0?'): (call) => _comparedToZero(call, '=='),
+  PrimOp.named('Not Equal To 0?'): (call) => _comparedToZero(call, '!='),
+  PrimOp.named('Greater Than 0?'): (call) => _comparedToZero(call, '>'),
+  PrimOp.named('Less Than 0?'): (call) => _comparedToZero(call, '<'),
+  PrimOp.named('Greater Or Equal To 0?'): (call) => _comparedToZero(call, '>='),
+  PrimOp.named('Less Or Equal To 0?'): (call) => _comparedToZero(call, '<='),
+  PrimOp.named('Empty String/Path?'): _isEmpty,
+  PrimOp.named('String Length'): (call) => _unaryOfString(call, 'length', LvCarrier.integer),
+  PrimOp.named('Array Size'): _arraySize,
+  PrimOp.named('Reverse 1D Array'): _reverse1dArray,
+  PrimOp.named('Empty Array?'): _emptyArray,
+  PrimOp.named('Add Array Elements'): _addArrayElements,
+  PrimOp.named('To Single Precision Float'): _floatConversion,
+  PrimOp.named('To Double Precision Float'): _floatConversion,
+  PrimOp.named('To Byte Integer'): _integerConversion,
+  PrimOp.named('To Word Integer'): _integerConversion,
+  PrimOp.named('To Long Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Byte Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Word Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Long Integer'): _integerConversion,
+  PrimOp.named('To Quad Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Quad Integer'): _integerConversion,
+  PrimOp.named('String To Byte Array'): (call) => _byteArrayConversion(call, encode: true),
+  PrimOp.named('Byte Array To String'): (call) => _byteArrayConversion(call, encode: false),
+  PrimOp.named('Rotate Left With Carry'): (call) => _rotateWithCarry(call, left: true),
+  PrimOp.named('Rotate Right With Carry'): (call) => _rotateWithCarry(call, left: false),
+  PrimOp.named('Swap Bytes'): (call) => _swap(call, LvRuntimeCall.swapBytes, fieldPairBits: 16),
+  PrimOp.named('Swap Words'): (call) => _swap(call, LvRuntimeCall.swapWords, fieldPairBits: 32),
+  PrimOp.named('Select'): _select,
+  PrimOp.named('Logical Shift'): _logicalShift,
+  PrimOp.named('Type Cast'): _typeCast,
+  PrimOp.named('Not A Number/Path/Refnum?'): _isNotANumber,
+  PrimOp.named('String Subset'): _stringSubset,
+  PrimOp.named('Match Pattern'): _matchPattern,
+  PrimOp.named('Build Path'): _buildPath,
+  PrimOp.named('Search 1D Array'): _search1dArray,
+  PrimOp.named('Random Number (0-1)'): _randomNumber,
+  PrimOp.named('To Lower Case'): _toLowerCase,
+  PrimOp.named('Wait (ms)'): _waitMs,
 };
 
 final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
@@ -1043,7 +1043,7 @@ String _interpolated(String? expression) =>
 
 List<String>? _elementwise(LvPrimCall call) {
   if (call.op == null) return null;
-  if (call.op == PrimOp.typeCast || call.inputs.isEmpty) return null;
+  if (call.op == PrimOp.named('Type Cast') || call.inputs.isEmpty) return null;
   final terminals = [...call.inputs, ...call.outputs];
   if (terminals.any((terminal) => terminal.type.dims != 1)) return null;
 

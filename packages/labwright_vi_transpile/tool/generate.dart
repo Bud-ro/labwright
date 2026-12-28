@@ -33,7 +33,7 @@ void main(List<String> args) {
       final linked = switch ((callee.link, callee.caller.path)) {
         (final link?, final viPath?) => libraries.fileOfLink(
           qualifiedName: link.qualifiedName,
-          relativePath: link.path?.base == LwPathBase.relative ? link.path!.components : null,
+          relativePath: link.path.kind == LwPathKind.relative ? link.path.components.toList() : null,
           viPath: viPath,
         ),
         _ => null,
@@ -46,16 +46,16 @@ void main(List<String> args) {
       if (path == null) return null;
       final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
       if (control == null) return null;
-      final doc = LwDocument.parse(control.bytes);
-      _classDocs.add(doc);
-      return doc;
+      final document = LwDocument.parse(control.bytes);
+      _classDocs.add(document);
+      return document;
     },
   );
   for (final unit in _cache.values) {
-    unit?.dispose();
+    unit?.release();
   }
-  for (final doc in _classDocs) {
-    doc.dispose();
+  for (final document in _classDocs) {
+    document.release();
   }
   if (result.refusal case final refusal?) {
     stderr.writeln('$name: $refusal');
@@ -74,12 +74,7 @@ final List<LwDocument> _classDocs = [];
 
 LvViUnit? _unitOf(File file, String fileName) => _cache.putIfAbsent(
   file.path,
-  () => LvViUnit.parse(
-    file.readAsBytesSync(),
-    fileName: fileName,
-    path: file.path,
-    png: file.path.toLowerCase().endsWith('.png'),
-  ),
+  () => LvViUnit.parse(file.readAsBytesSync(), fileName: fileName, path: file.path),
 );
 
 Map<String, File> _index(Directory root) {
