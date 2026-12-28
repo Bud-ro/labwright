@@ -616,23 +616,29 @@ const objectType = internal.rsrc.heap.typeOf;
 const Valued = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    kind: lw.catalog.Kind,
 
     pub fn object(s: *Valued, h: Held) void {
         const o = h.object;
-        if (o.kind != .constant or o.typeDescIndex == null) return;
-        const v = o.as.constant.constValue;
+        if (o.kind != s.kind or o.typeDescIndex == null) return;
+        const v = if (o.kind == .dco) o.as.dco.defaultData else o.as.constant.constValue;
         if (v.kind != .typed or v.as.typed.len != 0) return;
         const values = for (s.doc.data_spaces.items()) |d| {
             if (d.id == 0) break d.values.len != 0;
         } else false;
-        s.ctx.fail("constant {d} of type {t} holds no value; its data space values are decoded: {}", .{ o.oid, o.typeDescIndex.?.*.code, values });
+        s.ctx.fail("{t} {d} of type {t} holds no value; its data space values are decoded: {}", .{ o.kind, o.oid, o.typeDescIndex.?.*.code, values });
     }
 };
 
-fn constantsValued(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
-    var v: Valued = .{ .ctx = ctx, .doc = doc };
-    walk(ctx.gpa, doc, &v);
+fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc) void {
+    return struct {
+        fn check(ctx: *Ctx, doc: *const lw.Doc) void {
+            if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+            if (kind == .dco and (doc.version() == null or doc.version().?.atLeast(10, 0))) return ctx.skip();
+            var v: Valued = .{ .ctx = ctx, .doc = doc, .kind = kind };
+            walk(ctx.gpa, doc, &v);
+        }
+    }.check;
 }
 
 /// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under `o`, `owner` the
@@ -696,7 +702,8 @@ fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
 pub const laws = [_]law.Spec{
     .{ .name = "timestamps_dated", .statement = "every time stamp a constant or a control's default holds is the zero, 1904-01-01 00:00 UTC, or a moment from 1970 to 2100", .check = .{ .document = timestampsDated }, .expect = .{ .documents = 4, .violations = 7, .reason = "one time stamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two of -9582782400 s in a snippet, and four of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
     .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 966, .violations = 2012, .reason = "values not decoded yet: refnums of class instances (658) and of 3 other kinds (7), arrays (635) and clusters (107) that hold a value not decoded, extended floats in the fewest bytes (381), pictures (86), measures other than time stamps (69), fixed-point numbers (42), maps (19), sets (3), voids of bytes (2), one complex extended float and one path; and one string whose text does not convert" } },
-    .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its constValue, or before LabVIEW 10.0 the entry of the data space its tdOffset names", .check = .{ .document = constantsValued }, .expect = .{ .documents = 12, .violations = 130, .reason = "126 constants of documents whose data space values are not decoded, most of two picotech VIs of LabVIEW 8.0 whose data space holds dynamic data, and 4 refnum and variant constants whose data space entry holds no value" } },
+    .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its constValue, or before LabVIEW 10.0 the entry of the data space its tdOffset names", .check = .{ .document = valued(.constant) }, .expect = .{ .documents = 12, .violations = 130, .reason = "126 constants of documents whose data space values are not decoded, most of two picotech VIs of LabVIEW 8.0 whose data space holds dynamic data, and 4 refnum and variant constants whose data space entry holds no value" } },
+    .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its tdOffset names holds of it", .check = .{ .document = valued(.dco) }, .expect = .{ .documents = 29, .violations = 195, .reason = "175 DCOs of documents whose data space values are not decoded, and 20 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .document = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .document = typesInRun } },
     .{ .name = "colors_rgb", .statement = "every color of a field of an object is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },

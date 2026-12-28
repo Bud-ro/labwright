@@ -44,6 +44,31 @@ fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
+fn namedBy(ctx: *Ctx, k: usize, v: lw.Value) void {
+    if (v.kind == .cluster) {
+        for (v.as.cluster.items()) |m| namedBy(ctx, k, m);
+        return;
+    }
+    if (v.kind != .object) return;
+    const o = v.as.object;
+    if (o.kind != .constant and o.kind != .dco) return ctx.fail("entry {d} names an object of kind {t}", .{ k, o.kind });
+    for (o.rest.items()) |f| {
+        if (f.id == .tdOffset and f.value.kind == .number and f.value.as.number == k) return;
+    }
+    ctx.fail("entry {d} names object {d}, whose tdOffset names another", .{ k, o.oid });
+}
+
+fn entriesNamed(ctx: *Ctx, doc: *const lw.Doc) void {
+    var any = false;
+    for (doc.data_spaces.items()) |d| {
+        for (d.values.items(), 0..) |v, k| {
+            any = true;
+            namedBy(ctx, k, v);
+        }
+    }
+    if (!any) ctx.skip();
+}
+
 fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
     if (doc.types.len != 0) return true;
     ctx.skip();
@@ -233,6 +258,7 @@ fn dataSpaceMapped(ctx: *Ctx, doc: *const lw.Doc) void {
 pub const laws = [_]law.Spec{
     .{ .name = "data_spaces_decoded", .statement = "no TM80 resource of a document stays undecoded", .check = .{ .document = mapsDecoded } },
     .{ .name = "data_space_values_decoded", .statement = "no DFDS resource of a document stays undecoded", .check = .{ .document = valuesDecoded }, .expect = .{ .documents = 120, .violations = 120, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose types are not decoded, and data spaces that hold a value the reader does not read: a variant (47), a waveform or dynamic data (30), a refnum of a class instance (31) or a flattened user-defined tag (2), and 9 instances of one Express VI of LabVIEW 9.0 whose panel operation entry passes the end" } },
+    .{ .name = "data_space_objects", .statement = "every value of a data space that is an object is held by a constant or DCO whose tdOffset names its entry", .check = .{ .document = entriesNamed } },
     .{ .name = "data_space_mapped", .statement = "a document whose types are decoded holds DFDS of id 0 exactly when it holds the type map of id 0", .check = .{ .document = dataSpaceMapped } },
     .{ .name = "types_decoded", .statement = "no VCTP resource of a document stays undecoded", .check = .{ .document = vctpDecoded } },
     .{ .name = "heap_types_decoded", .statement = "no DTHP resource of a document stays undecoded", .check = .{ .document = dthpDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose DTHP takes a form of its own, not decoded" } },

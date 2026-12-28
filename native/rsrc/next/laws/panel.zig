@@ -178,16 +178,15 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
     var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
     defer arena.deinit();
     for (p.dcos.items) |d| {
-        const held = d.as.dco.defaultData;
-        if (internal.eql(held, lw.Value.empty)) continue;
         const k = tdOffset(d) orelse continue;
         _ = arena.reset(.retain_capacity);
-        const stored = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
-            if (f.id == .defaultData) break true;
-        } else false;
-        if (!stored) continue;
+        const held = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
+            if (f.id == .defaultData) break f.value;
+        } else continue;
+        if (internal.eql(held, lw.Value.empty)) continue;
         if (k >= space.values.len) continue;
-        const v = heldValue(space.values.items()[k], space.flags.items()[k]) orelse continue;
+        const entry = heldValue(space.values.items()[k], space.flags.items()[k]) orelse continue;
+        const v = if (entry.kind == .object and entry.as.object == d) d.as.dco.defaultData else entry;
         if (!internal.eql(held, v)) ctx.fail("DCO {d} holds a default of kind {t}, its entry {d} of the data space one of kind {t}", .{ d.oid, held.kind, k, v.kind });
     }
 }
@@ -206,6 +205,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .document = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
     .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .document = labelsAgree } },
     .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .document = labelsNameTypes } },
-    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both", .check = .{ .document = defaultsAgree } },
+    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .document = defaultsAgree } },
     .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .document = controlFiles } },
 };

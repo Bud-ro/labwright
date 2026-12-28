@@ -257,7 +257,8 @@ pub const DataSpace = extern struct {
     flags: Slice(Flags),
     /// DRAFT: the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags
     /// hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
-    /// other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded.
+    /// other members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant
+    /// or before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
     values: Slice(Value) = .empty,
     /// DRAFT: of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
     own_types: Slice(Type) = .empty,

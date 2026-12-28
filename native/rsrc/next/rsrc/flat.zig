@@ -32,6 +32,7 @@ pub fn value(c: anytype, t: *const Type, v: *Value) @TypeOf(c.*).Error!void {
 fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (depth == max_depth) return C.refused;
+    if (!C.reads and v.kind == .object) return nested(c, of, @constCast(try heldBy(c, v.as.object)), depth + 1);
     const t = types.resolved(of);
     if (!C.reads and kindOf(t) != v.kind) return C.refused;
     switch (t.code.number()) {
@@ -154,6 +155,13 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
         },
         else => return C.refused,
     }
+}
+
+/// DRAFT: The value object `o` holds of a data space entry that names it: a constant's constValue, a DCO's defaultData.
+fn heldBy(c: anytype, o: *const model.Object) @TypeOf(c.*).Error!*const Value {
+    if (o.kind == .constant) return &o.as.constant.constValue;
+    if (o.kind == .dco) return &o.as.dco.defaultData;
+    return @TypeOf(c.*).refused;
 }
 
 /// DRAFT: Reads or writes a flattened variant: its version, a word count of its types, the types, a packed count

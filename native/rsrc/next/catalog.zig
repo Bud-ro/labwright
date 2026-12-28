@@ -634,7 +634,13 @@ pub const DataSpaceHeld = struct { field: FieldId, classes: []const Class, befor
 
 pub const data_space_held = [_]DataSpaceHeld{
     .{ .field = .constValue, .classes = &.{.constant}, .before = .{ .major = 10, .minor = 0 } },
+    .{ .field = .defaultData, .classes = &.{.dco}, .before = .{ .major = 10, .minor = 0 } },
 };
+
+/// DRAFT: The label of the member of the cluster a data space entry of a panel operation holds, in a file before
+/// LabVIEW 10.0, that holds the default data of the control: beside it `udf`, the control's value, `txd`, `old` and
+/// `ext`, which hold none.
+pub const default_data_member = "dfd";
 
 fn unnamed(n: u10) FieldId {
     return @fromBackingInt(n);

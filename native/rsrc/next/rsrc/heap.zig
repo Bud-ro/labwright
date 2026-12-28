@@ -1475,33 +1475,66 @@ pub const Typed = struct { value: *Value, owner: *const Object, form: catalog.Ho
 const max_typed = 9;
 
 /// DRAFT: Gives every member that holds a field of `catalog.type_defaulted`, and holds no value because the file
-/// stores none, the default value of its object's type, allocated in `arena`.
-pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry) error{OutOfMemory}!void {
+/// stores none, the default value of its object's type, allocated in `arena`; but where the data space holds the
+/// field for `version`.
+pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry, version: ?Version) error{OutOfMemory}!void {
     for (entries) |e| {
-        if (e.object.kind != .dco) continue;
+        if (e.object.kind != .dco or dataSpaceHeld(e.object.class, .defaultData, version)) continue;
         const v = &e.object.as.dco.defaultData;
         if (eql(v.*, Value.empty)) v.* = if (typeOf(e.object)) |t| try flat.default(arena, t) else .empty;
     }
 }
 
-/// DRAFT: Gives every constant whose value `catalog.data_space_held` holds in `space`, the data space of id 0, the
-/// value of the entry its tdOffset names as its constValue, allocated in `arena`.
+/// DRAFT: Moves to every constant and DCO whose value `catalog.data_space_held` holds in `space`, the data space of id
+/// 0, the value the entry its tdOffset names holds of it, as its constValue or defaultData, leaving in the entry the
+/// object that holds it.
 pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, space: *const DataSpace, version: ?Version) error{OutOfMemory}!void {
     for (entries) |e| {
-        if (e.object.kind != .constant or !dataSpaceHeld(e.object.class, .constValue, version)) continue;
+        const target = switch (e.object.kind) {
+            .constant => &e.object.as.constant.constValue,
+            .dco => &e.object.as.dco.defaultData,
+            else => continue,
+        };
+        if (!dataSpaceHeld(e.object.class, if (e.object.kind == .dco) .defaultData else .constValue, version)) continue;
         const k = for (e.object.rest.items()) |f| {
             if (f.id == .tdOffset and f.value.kind == .number) break f.value.as.number;
         } else continue;
         if (k < 0 or k >= space.values.len) continue;
         const at: usize = @intCast(k);
         const t = e.object.typeDescIndex orelse continue;
-        const entry = space.types.items()[at];
-        if (entry != t.* and !eql(entry.*, t.*.*)) continue;
-        const v = space.values.items()[at];
-        // TODO: an entry of bit_11, which holds no value, read as giving the constant the default value of its
-        // type, as the old reader read it; not established.
-        e.object.as.constant.constValue = if (space.flags.items()[at].bit_11 and eql(v, Value.empty)) try flat.default(arena, t.*) else v;
+        const entry_type, const v = heldOf(space, at) orelse continue;
+        if (!sameUnlabeled(entry_type, t.*) and !sameUnlabeled(types.resolved(entry_type), types.resolved(t.*))) continue;
+        // TODO: an entry of bit_11, which holds no value, read as giving the object the default value of its type, as
+        // the old reader read it; not established.
+        if (space.flags.items()[at].bit_11 and eql(v.*, Value.empty)) {
+            target.* = try flat.default(arena, t.*);
+            continue;
+        }
+        target.* = v.*;
+        v.* = .{ .kind = .object, .as = .{ .object = e.object } };
     }
+}
+
+/// DRAFT: The type and the value entry `at` of `space` holds of its object: the entry's own, or of a panel operation
+/// cluster those of the member that holds the default data of the control; null where it has none.
+fn heldOf(space: *const DataSpace, at: usize) ?struct { *const Type, *Value } {
+    const t = space.types.items()[at];
+    const v = &@constCast(space.values.items())[at];
+    if (!space.flags.items()[at].panel_operation) return .{ t, v };
+    const c = types.resolved(t);
+    if (c.code != .cluster or v.kind != .cluster) return null;
+    for (c.as.cluster.members.items(), @constCast(v.as.cluster.items())) |member_type, *member| {
+        if (std.mem.eql(u8, member_type.label.items(), catalog.default_data_member)) return .{ member_type, member };
+    }
+    return null;
+}
+
+/// DRAFT: Whether `a` and `b` are one type but for their labels.
+fn sameUnlabeled(a: *const Type, b: *const Type) bool {
+    if (a == b) return true;
+    var relabeled = a.*;
+    relabeled.label = b.label;
+    return eql(relabeled, b.*);
 }
 
 /// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
