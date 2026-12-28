@@ -404,6 +404,8 @@ pub const FieldId = enum(u16) {
     // TODO: named from its use.
     sourceNodes = 0x0c3,
     // TODO: named from its use.
+    propertyItems = 0x0ed,
+    // TODO: named from its use.
     rightRegister = 0x0f7,
     // TODO: named from its use.
     selectorLabel = 0x102,
@@ -528,7 +530,7 @@ pub const fields = [_]Field{
 };
 
 /// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, label, part, constant, control, dco, pane };
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane };
 
 pub const KindOf = struct { kind: Kind, classes: []const Class };
 
@@ -551,6 +553,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .tunnel, .classes = &.{ .loop_tunnel, .case_tunnel, .disable_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .in_place_border_terminal } },
     .{ .kind = .shift_register, .classes = &.{ .left_shift_register, .right_shift_register, .feedback_initializer_terminal, .feedback_terminal0144, .feedback_terminal0146 } },
     .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .conditional_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .build_array_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .compound_arithmetic_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .in_place_terminal0155, .in_place_terminal0156, .in_place_terminal0163, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
+    .{ .kind = .property_item, .classes = &.{.property_item} },
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .terminal_cluster, .item_list, .numeric_display, .case_selector_label } },
     .{ .kind = .constant, .classes = &.{.constant} },
@@ -645,7 +648,7 @@ pub const order = [_]FieldId{
     .poserRef,          unnamed(0x1c9),            .dataValRefDCORef,    unnamed(0x25b),    .parForIndexDistribution, .parForNumStaticWorkers, .debuggingEnabled,  .outputInstanceNumberFromP,
     unnamed(0x278),     unnamed(0x279),            unnamed(0x223),       unnamed(0x224),    unnamed(0x225),           unnamed(0x226),          unnamed(0x227),     .conditionRef,
     .mouseWheelSupport, unnamed(0x039),            unnamed(0x03b),       .ddoRef,           .member_list,             unnamed(0x068),          unnamed(0x085),     .method_name,
-    unnamed(0x0b5),     unnamed(0x09c),            .nRC,                 .oRC,              unnamed(0x0d9),           unnamed(0x0db),          unnamed(0x0e6),     unnamed(0x0ed),
+    unnamed(0x0b5),     unnamed(0x09c),            .nRC,                 .oRC,              unnamed(0x0d9),           unnamed(0x0db),          unnamed(0x0e6),     .propertyItems,
     unnamed(0x0ec),     .stamp,                    .oleCompoundFile,     unnamed(0x11a),    unnamed(0x11e),           .tableFlags,             unnamed(0x092),     .tdOffset,
     .cosmFgColor,       .conNum,                   unnamed(0x057),       unnamed(0x041),    .dyn_bounds,              unnamed(0x076),          unnamed(0x086),     unnamed(0x03f),
     unnamed(0x0d8),     .shortText,                .font_run_list,       unnamed(0x11d),    unnamed(0x12c),           unnamed(0x078),          unnamed(0x079),     unnamed(0x132),
@@ -683,7 +686,7 @@ pub const placements = [_]Placement{
     .{ .classes = &.{ .numeric, .slide, .enum_ring }, .field = .dsw, .side = .before, .of = unnamed(0x054) },
     .{ .classes = &.{.panel_terminal}, .field = .label, .side = .after, .of = unnamed(0x088) },
     .{ .classes = &.{.list_item}, .field = .label, .side = .after, .of = unnamed(0x0c5) },
-    .{ .classes = &.{.property_terminal}, .field = unnamed(0x0ec), .side = .before, .of = unnamed(0x0ed) },
+    .{ .classes = &.{.property_terminal}, .field = unnamed(0x0ec), .side = .before, .of = .propertyItems },
     .{ .classes = &.{.local_variable}, .field = .ddoRef, .side = .before, .of = .oMId },
     .{ .classes = &.{.xcontrol}, .field = unnamed(0x179), .side = .before, .of = unnamed(0x116) },
     .{ .classes = &.{.property_item}, .field = .tdOffset, .side = .before, .of = .typeDescIndex },

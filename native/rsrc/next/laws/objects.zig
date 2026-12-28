@@ -599,7 +599,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .document = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 141435, .reason = "objects have fields of 423 ids, and the catalog names 152 of them" },
+        .expect = .{ .documents = 10067, .violations = 139560, .reason = "objects have fields of 423 ids, and the catalog names 153 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },

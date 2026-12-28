@@ -292,6 +292,18 @@ const ByName = struct {
     }
 };
 
+const Names = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *Names, o: *const lw.Object) void {
+        if (o.kind != .terminal_holder or s.doc.heap_types.len == 0) return;
+        const d = o.as.terminal_holder.dcoRef orelse return;
+        if (d.class != .by_name_terminal and d.class != .property_terminal and d.class != .xnode_terminal) return;
+        if (o.as.terminal_holder.name.len == 0) s.ctx.fail("terminal {d} of a part of class {t} has no name", .{ o.oid, d.class });
+    }
+};
+
 const RunsAscend = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -323,5 +335,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .document = check(PanelTerminals, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (partRole 16), and where it has a caption (partRole 82) too the caption comes first", .check = .{ .document = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .document = check(ByName, true) }, .expect = .{ .documents = 98, .violations = 116, .reason = "91 nodes whose bit is clear and that have no source or several, and 25 whose bit is set and that have no sink or several" } },
+    .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .document = check(Names, true) }, .expect = .{ .documents = 83, .violations = 241, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 24 property terminals whose first property has no name or that list none" } },
     .{ .name = "text_runs_ascend", .statement = "the font runs of a text start in ascending order, none past the text's end", .check = .{ .document = check(RunsAscend, false) }, .expect = .{ .documents = 9, .violations = 11, .reason = "11 texts of 9 documents with a run that starts past their end" } },
 };

@@ -43,6 +43,7 @@ pub const Object = extern struct {
         terminal: *Terminal,
         tunnel: *Tunnel,
         shift_register: *ShiftRegister,
+        property_item: *PropertyItem,
         label: *Label,
         part: *Part,
         constant: *Constant,
@@ -252,6 +253,11 @@ pub const TerminalHolder = extern struct {
     /// DRAFT: computed: of a side of a shift register, the terminal in the same frame of its right side, or of a
     /// right side that of its first left side
     pair: ?*const Object = null,
+    /// DRAFT: computed: the name the terminal shows: of a property node, the first property it reads or writes; of
+    /// an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
+    /// bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty
+    /// where none of these is
+    name: Slice(u8) = .empty,
     /// DRAFT: computed: its place in the terminals of its node, or of the border object it is a side of
     place: u32 = 0,
     /// DRAFT: computed
@@ -306,6 +312,20 @@ pub const Terminal = extern struct {
     parmIndex: i32 = 0,
     /// DRAFT: of the indexer of a tunnel or a conditional terminal of a For Loop, the tunnel it serves
     tunnelRef: ?*const Object = null,
+    /// DRAFT: of a terminal of a Bundle or Unbundle By Name node, the place of the member of the cluster it names
+    i: i32 = 0,
+    /// DRAFT: of a terminal of an XNode, its name
+    xnode_terminal_text: Slice(u8) = .empty,
+    /// DRAFT: of a terminal of a property node, the properties it reads or writes
+    propertyItems: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: A property a terminal of a property node reads or writes.
+pub const PropertyItem = extern struct {
+    /// DRAFT: its name, such as App.UserName
+    propItemName: Slice(u8) = .empty,
+    // TODO: not decoded.
+    propItemCode: i32 = 0,
 };
 
 /// DRAFT: A tunnel through a structure's border: it owns the terminals of its outer and inner sides.

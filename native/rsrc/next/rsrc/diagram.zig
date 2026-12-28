@@ -13,6 +13,7 @@ const LinkList = @import("../model/deps.zig").LinkList;
 const model = @import("../model/tree.zig");
 const Object = model.Object;
 const Role = model.TerminalHolder.Role;
+const Slice = @import("../model/slice.zig").Slice;
 
 const label_role = 16;
 const shown_mask = 0x7fffffff;
@@ -58,7 +59,7 @@ const Walk = struct {
             },
             .wire => w.add(&w.out.wires, o),
             .control => w.add(&w.out.controls, o),
-            .other, .frame, .terminal, .tunnel, .shift_register, .label, .part, .constant, .dco, .pane => {},
+            .other, .frame, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .dco, .pane => {},
         }
         var inner = w.*;
         if (o.kind == .frame) inner.frame = o;
@@ -103,6 +104,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.wires.items) |o| wire(o);
     for (g.wires.items) |o| o.as.wire.net = net(o);
     for (g.holders.items) |o| pair(o);
+    for (g.holders.items) |o| byName(o);
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
@@ -141,6 +143,14 @@ fn terminal(o: *const Object) void {
     const h = o.as.terminal_holder;
     h.role = roleOf(o);
     h.direction = if (isSink(o)) .sink else .source;
+    if (h.dcoRef) |d| {
+        if (d.kind == .terminal or d.kind == .tunnel or d.kind == .shift_register) h.name = typeLabel(d);
+        if (d.class == .xnode_terminal) h.name = d.as.terminal.xnode_terminal_text;
+        if (d.class == .property_terminal and d.as.terminal.propertyItems.len != 0) {
+            const item = d.as.terminal.propertyItems.items()[0];
+            if (item.kind == .property_item) h.name = item.as.property_item.propItemName;
+        }
+    }
     if (h.role == .panel) {
         if (h.dcoRef) |d| {
             if (d.kind == .dco and d.as.dco.terminal == null) d.as.dco.terminal = o;
@@ -234,6 +244,30 @@ fn pair(o: *const Object) void {
 
 fn first(all: []const *const Object) ?*const Object {
     return if (all.len == 0) null else all[0];
+}
+
+/// DRAFT: The first label of the type of `o` and the bases of that type where it is a typedef; empty where
+/// none has one.
+fn typeLabel(o: *const Object) Slice(u8) {
+    var t = (o.typeDescIndex orelse return .empty).*;
+    while (t.label.len == 0 and t.code.shape() == .typedef) t = t.as.typedef.base;
+    return t.label;
+}
+
+/// DRAFT: Names a terminal of a Bundle or Unbundle By Name node whose part's type has no label after the member
+/// its `i` names of the cluster of the node's first terminal.
+fn byName(o: *const Object) void {
+    const h = o.as.terminal_holder;
+    if (h.name.len != 0) return;
+    const d = h.dcoRef orelse return;
+    const n = h.node orelse return;
+    if (d.class != .by_name_terminal or n.class != .bundle_by_name or n.as.node.terminals.len == 0) return;
+    const part = n.as.node.terminals.items()[0].as.terminal_holder.dcoRef orelse return;
+    const t = heap.typeOf(part) orelse return;
+    if (t.code.shape() != .cluster) return;
+    const members = t.as.cluster.members.items();
+    if (d.as.terminal.i < 0 or d.as.terminal.i >= members.len) return;
+    h.name = members[@intCast(d.as.terminal.i)].label;
 }
 
 /// DRAFT: The frame of `frames` at `at`, or null where `at` names none.

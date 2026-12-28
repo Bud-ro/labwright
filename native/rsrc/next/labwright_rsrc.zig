@@ -31,6 +31,7 @@ pub const Dco = tree.Dco;
 pub const Flags = tree.Flags;
 pub const Frame = tree.Frame;
 pub const Label = tree.Label;
+pub const PropertyItem = tree.PropertyItem;
 pub const SubVi = tree.SubVi;
 pub const Variable = tree.Variable;
 pub const CallLibrary = tree.CallLibrary;
