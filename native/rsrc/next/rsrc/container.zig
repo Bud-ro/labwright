@@ -3,11 +3,11 @@
 //! of descriptors per tag) and the name table. `read` gives the resources in block-list order and `write`
 //! lays out resources in the order given, computing every offset, length, count and pad byte.
 
-const assert = @import("../assert.zig").assert;
-const Kind = @import("../model/document.zig").Doc.Kind;
 const std = @import("std");
 
-/// DRAFT: The six bytes every RSRC file starts with.
+const assert = @import("../assert.zig").assert;
+const Kind = @import("../model/document.zig").Doc.Kind;
+
 pub const magic = "RSRC\r\n";
 const format: u16 = 3;
 const creator = "LBVW";
@@ -55,13 +55,13 @@ const descriptor = struct {
 pub const Resource = struct {
     tag: [4]u8,
     id: i32,
-    /// DRAFT: empty when the resource has no name
+    /// DRAFT: empty when it has none
     name: []const u8,
     body: []const u8,
 };
 
 /// DRAFT: What `read` finds in an RSRC file. The names and bodies of the resources point into the file.
-pub const Image = struct {
+pub const Contents = struct {
     kind: Kind,
     resources: []Resource,
 };
@@ -95,8 +95,7 @@ fn padLen(len: usize) usize {
     return (word - len % word) % word;
 }
 
-/// DRAFT: Reads the RSRC file `file`, allocating the list of resources with `gpa`.
-pub fn read(gpa: std.mem.Allocator, file: []const u8) Error!Image {
+pub fn read(gpa: std.mem.Allocator, file: []const u8) Error!Contents {
     if (!std.mem.startsWith(u8, file, magic)) return error.NotRsrc;
     if (file.len < header_len or be32(file, header.data_offset_at) != header_len) return error.Damaged;
     const kind = for (std.enums.values(Kind)) |k| {
@@ -216,13 +215,14 @@ const one_resource = magic ++ "\x00\x03LVINLBVW" ++ "\x00\x00\x00\x28\x00\x00\x0
     "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x01a";
 
 test read {
-    const image = try read(std.testing.allocator, one_resource);
-    defer std.testing.allocator.free(image.resources);
-    try std.testing.expectEqual(Kind.vi, image.kind);
-    try std.testing.expectEqual(1, image.resources.len);
-    try std.testing.expectEqualStrings("LVSR", &image.resources[0].tag);
-    try std.testing.expectEqualStrings("a", image.resources[0].name);
-    try std.testing.expectEqualStrings("abc", image.resources[0].body);
+    const contents = try read(std.testing.allocator, one_resource);
+    defer std.testing.allocator.free(contents.resources);
+
+    try std.testing.expectEqual(Kind.vi, contents.kind);
+    try std.testing.expectEqual(1, contents.resources.len);
+    try std.testing.expectEqualStrings("LVSR", &contents.resources[0].tag);
+    try std.testing.expectEqualStrings("a", contents.resources[0].name);
+    try std.testing.expectEqualStrings("abc", contents.resources[0].body);
     try std.testing.expectError(error.NotRsrc, read(std.testing.allocator, "PNG"));
     try std.testing.expectError(error.Damaged, read(std.testing.allocator, one_resource[0 .. one_resource.len - 1]));
 }
@@ -231,7 +231,9 @@ test write {
     const gpa = std.testing.allocator;
     const out = try write(gpa, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a", .body = "abc" }});
     defer gpa.free(out);
+
     try std.testing.expectEqualSlices(u8, one_resource, out);
+
     const resources = [_]Resource{
         .{ .tag = "BDHb".*, .id = 0, .name = "", .body = "" },
         .{ .tag = "icl8".*, .id = -1, .name = "member.vi", .body = "12345" },
@@ -239,10 +241,11 @@ test write {
     };
     const many = try write(gpa, .llb, &resources);
     defer gpa.free(many);
-    const image = try read(gpa, many);
-    defer gpa.free(image.resources);
-    try std.testing.expectEqual(Kind.llb, image.kind);
-    for (resources, image.resources) |want, got| {
+    const contents = try read(gpa, many);
+    defer gpa.free(contents.resources);
+
+    try std.testing.expectEqual(Kind.llb, contents.kind);
+    for (resources, contents.resources) |want, got| {
         try std.testing.expectEqualStrings(&want.tag, &got.tag);
         try std.testing.expectEqual(want.id, got.id);
         try std.testing.expectEqualStrings(want.name, got.name);

@@ -3,7 +3,6 @@
 
 pub const eql = @import("model/eql.zig").eql;
 pub const lw = @import("labwright_rsrc.zig");
-/// DRAFT: The files that know the RSRC format.
 pub const rsrc = struct {
     pub const compresses = @import("rsrc/resources.zig").compresses;
     pub const container = @import("rsrc/container.zig");

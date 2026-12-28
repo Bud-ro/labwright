@@ -1,14 +1,15 @@
 //! DRAFT: The laws of the RSRC container and of the resources a document holds.
 
+const std = @import("std");
+
 const internal = @import("labwright_rsrc_next");
 const law = @import("law.zig");
 const lw = internal.lw;
-const std = @import("std");
 const container = internal.rsrc.container;
 const Ctx = law.Ctx;
 
-fn read(ctx: *Ctx, image: []const u8) ?container.Image {
-    return container.read(ctx.gpa, image) catch |e| switch (e) {
+fn read(ctx: *Ctx, file: []const u8) ?container.Contents {
+    return container.read(ctx.gpa, file) catch |e| switch (e) {
         error.OutOfMemory => law.oom(),
         error.NotRsrc, error.Damaged, error.Unsupported => {
             ctx.fail("does not read: {t}", .{e});
@@ -17,31 +18,31 @@ fn read(ctx: *Ctx, image: []const u8) ?container.Image {
     };
 }
 
-fn layoutReproduces(ctx: *Ctx, image: []const u8) void {
-    const read_image = read(ctx, image) orelse return;
-    defer ctx.gpa.free(read_image.resources);
+fn layoutReproduces(ctx: *Ctx, file: []const u8) void {
+    const contents = read(ctx, file) orelse return;
+    defer ctx.gpa.free(contents.resources);
     var body_end: usize = 0;
     var name_end: usize = 0;
-    for (read_image.resources) |r| {
+    for (contents.resources) |r| {
         const body_at = @intFromPtr(r.body.ptr);
         const name_at = @intFromPtr(r.name.ptr);
         if (body_at < body_end or (r.name.len != 0 and name_at < name_end)) return ctx.skip();
         body_end = body_at + r.body.len;
         if (r.name.len != 0) name_end = name_at + r.name.len;
     }
-    const out = container.write(ctx.gpa, read_image.kind, read_image.resources) catch |e| return ctx.fail("does not write: {t}", .{e});
+    const out = container.write(ctx.gpa, contents.kind, contents.resources) catch |e| return ctx.fail("does not write: {t}", .{e});
     defer ctx.gpa.free(out);
-    if (std.mem.eql(u8, out, image)) return;
-    const at = std.mem.findDiff(u8, out, image) orelse @min(out.len, image.len);
-    ctx.fail("writes {d} bytes for {d}; they first differ at {d}", .{ out.len, image.len, at });
+    if (std.mem.eql(u8, out, file)) return;
+    const at = std.mem.findDiff(u8, out, file) orelse @min(out.len, file.len);
+    ctx.fail("writes {d} bytes for {d}; they first differ at {d}", .{ out.len, file.len, at });
 }
 
-fn compressionFollowsTag(ctx: *Ctx, image: []const u8) void {
-    const read_image = read(ctx, image) orelse return;
-    defer ctx.gpa.free(read_image.resources);
+fn compressionFollowsTag(ctx: *Ctx, file: []const u8) void {
+    const contents = read(ctx, file) orelse return;
+    defer ctx.gpa.free(contents.resources);
     var inflater: internal.rsrc.zlib.Inflater = .{};
     defer inflater.deinit();
-    for (read_image.resources) |r| {
+    for (contents.resources) |r| {
         const inflated = inflater.inflate(ctx.gpa, r.body) catch law.oom();
         defer if (inflated) |body| ctx.gpa.free(body);
         if ((inflated != null) != internal.rsrc.compresses(r.tag)) ctx.fail("{s} {d} is stored {s}", .{ &r.tag, r.id, if (inflated != null) "compressed" else "uncompressed" });
@@ -87,13 +88,13 @@ pub const laws = [_]law.Spec{
     .{
         .name = "layout_reproduces",
         .statement = "an RSRC file whose data area and name table follow its block list is what writing its resources, bodies as stored, in block-list order gives, byte for byte",
-        .check = .{ .image = layoutReproduces },
+        .check = .{ .rsrc = layoutReproduces },
         .expect = .{ .documents = 1, .violations = 1, .reason = "the last word of its descriptors holds values other than zero, which the writer does not carry" },
     },
     .{
         .name = "compression_follows_tag",
         .statement = "a resource is stored compressed exactly when the stored form of emit compresses its tag",
-        .check = .{ .image = compressionFollowsTag },
+        .check = .{ .rsrc = compressionFollowsTag },
         .expect = .{ .documents = 308, .violations = 309, .reason = "LabVIEW stores TM80 compressed only from 10.0 on, and DFDS and VICD uncompressed in 7.0; the version is not decoded yet" },
     },
     .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and its members and instances by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },

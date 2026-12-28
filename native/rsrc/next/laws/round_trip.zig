@@ -1,12 +1,13 @@
 //! DRAFT: The laws that tie `Doc.parse`, `Doc.emit` and `lw.normalized` together.
 
+const std = @import("std");
+
 const internal = @import("labwright_rsrc_next");
 const law = @import("law.zig");
 const lw = internal.lw;
-const std = @import("std");
 const Ctx = law.Ctx;
 
-fn filesParse(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*lw.Doc) void {
+fn filesParse(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     if (parsed) |_| return else |e| switch (e) {
         error.NotRsrc, error.NoFileInside => ctx.skip(),
         error.OutOfMemory => law.oom(),
@@ -14,7 +15,7 @@ fn filesParse(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*lw.Doc) vo
     }
 }
 
-fn emitIsNormalized(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*lw.Doc) void {
+fn emitIsNormalized(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     _ = parsed catch return ctx.skip();
     const want = lw.normalized(ctx.gpa, file) catch |e| return ctx.fail("normalized fails: {t}", .{e});
     defer ctx.gpa.free(want);
@@ -27,7 +28,7 @@ fn emitIsNormalized(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*lw.D
 fn reparseEqual(ctx: *Ctx, form: lw.Doc.Form) void {
     const memo = ctx.memo.?;
     const again = memo.reparse(form) orelse return ctx.fail("the {t} emission does not parse", .{form});
-    if (!internal.eql(memo.doc, again)) ctx.fail("the {t} emission parses to another model", .{form});
+    if (!internal.eql(memo.doc.*, again.*)) ctx.fail("the {t} emission parses to another model", .{form});
 }
 
 fn inflatedReparses(ctx: *Ctx, _: *const lw.Doc) void {
@@ -48,7 +49,7 @@ fn emitStable(ctx: *Ctx, _: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "files_parse", .statement = "every file that begins with the RSRC magic, or is a PNG image carrying a file, parses", .check = .{ .file = filesParse } },
+    .{ .name = "files_parse", .statement = "every file that begins with the RSRC magic, or is a PNG file carrying one, parses", .check = .{ .file = filesParse } },
     .{ .name = "emit_is_normalized", .statement = "the inflated emission of every file's document equals the file normalized: the documents it holds are emitted and normalized within it", .check = .{ .file = emitIsNormalized } },
     .{ .name = "inflated_reparses", .statement = "the inflated emission of every document parses to an equal model", .check = .{ .document = inflatedReparses } },
     .{ .name = "stored_reparses", .statement = "the stored emission of every document parses to an equal model", .check = .{ .document = storedReparses } },

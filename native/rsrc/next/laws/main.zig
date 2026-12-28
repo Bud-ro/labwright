@@ -1,10 +1,11 @@
 //! DRAFT: Holds every file under a directory to the corpus laws of the library, on every core, and prints
 //! one line per law, then the counts of files and documents, the time taken and the peak memory.
 
+const std = @import("std");
+
 const internal = @import("labwright_rsrc_next");
 const law = @import("law.zig");
 const lw = internal.lw;
-const std = @import("std");
 const container = internal.rsrc.container;
 
 const all: []const law.Spec = &(@import("round_trip.zig").laws ++ @import("container.zig").laws);
@@ -28,7 +29,7 @@ const Worker = struct {
     parsed: u64 = 0,
     documents: u64 = 0,
     nested: u64 = 0,
-    images: u64 = 0,
+    rsrc_files: u64 = 0,
     parse_ns: u64 = 0,
 
     fn now(w: *Worker) u64 {
@@ -43,12 +44,14 @@ const Worker = struct {
         const bytes = std.Io.Dir.cwd().readFileAlloc(w.io, path, w.gpa, .limited(max_file_bytes)) catch return;
         defer w.gpa.free(bytes);
         w.files += 1;
+        var arena: std.heap.ArenaAllocator = .init(w.gpa);
+        defer arena.deinit();
         const t0 = w.now();
-        const parsed = lw.Doc.parse(w.gpa, bytes);
+        const result = lw.Doc.parse(arena.allocator(), bytes);
         w.parse_ns += w.now() - t0;
+        const parsed: lw.Doc.ParseError!*const lw.Doc = if (result) |*d| d else |e| e;
         const doc = parsed catch null;
-        defer if (doc) |d| d.deinit();
-        var memo: ?law.Memo = if (doc) |d| .{ .gpa = w.gpa, .doc = d } else null;
+        var memo: ?law.Memo = if (doc) |d| .init(w.gpa, d) else null;
         defer if (memo) |*m| m.deinit();
         for (all, 0..) |spec, i| {
             if (!w.selected[i] or spec.check != .file) continue;
@@ -60,7 +63,7 @@ const Worker = struct {
         const d = doc orelse return;
         w.parsed += 1;
         w.document(d, &memo.?, path, at, 0);
-        w.image(if (std.mem.startsWith(u8, bytes, internal.rsrc.png.signature)) internal.rsrc.png.file(bytes) catch return else bytes, path, at, 0);
+        w.rsrc(if (std.mem.startsWith(u8, bytes, internal.rsrc.png.signature)) internal.rsrc.png.file(bytes) catch return else bytes, path, at, 0);
     }
 
     fn tally(w: *Worker, ctx: *law.Ctx, t0: u64) void {
@@ -88,20 +91,20 @@ const Worker = struct {
             for (held[1]) |*f| {
                 const inner = w.gpa.print("{s} {s} {d}", .{ path, held[0], f.id }) catch law.oom();
                 defer w.gpa.free(inner);
-                var inner_memo: law.Memo = .{ .gpa = w.gpa, .doc = &f.doc };
+                var inner_memo: law.Memo = .init(w.gpa, &f.doc);
                 defer inner_memo.deinit();
                 w.document(&f.doc, &inner_memo, inner, at, depth + 1);
             }
         }
     }
 
-    fn image(w: *Worker, bytes: []const u8, path: []const u8, at: u32, depth: u32) void {
-        w.images += 1;
+    fn rsrc(w: *Worker, bytes: []const u8, path: []const u8, at: u32, depth: u32) void {
+        w.rsrc_files += 1;
         for (all, 0..) |spec, i| {
-            if (!w.selected[i] or spec.check != .image) continue;
+            if (!w.selected[i] or spec.check != .rsrc) continue;
             var ctx = w.ctxFor(i, path, at, null);
             const t0 = w.now();
-            spec.check.image(&ctx, bytes);
+            spec.check.rsrc(&ctx, bytes);
             w.tally(&ctx, t0);
         }
         if (depth >= max_depth) return;
@@ -116,7 +119,7 @@ const Worker = struct {
             if (!std.mem.startsWith(u8, body, container.magic)) continue;
             const inner = w.gpa.print("{s} {s} {d}", .{ path, &r.tag, r.id }) catch law.oom();
             defer w.gpa.free(inner);
-            w.image(body, inner, at, depth + 1);
+            w.rsrc(body, inner, at, depth + 1);
         }
     }
 };
@@ -223,7 +226,7 @@ pub fn main(init: std.process.Init) !void {
     var failed = false;
     var total: Worker = .{ .gpa = gpa, .io = io, .states = &.{}, .selected = selected, .shown = shown };
     for (workers) |w| {
-        inline for (.{ "files", "parsed", "documents", "nested", "images", "parse_ns" }) |field| @field(total, field) += @field(w, field);
+        inline for (.{ "files", "parsed", "documents", "nested", "rsrc_files", "parse_ns" }) |field| @field(total, field) += @field(w, field);
     }
     var laws_ns: u64 = 0;
     for (all, 0..) |l, k| {
@@ -249,7 +252,7 @@ pub fn main(init: std.process.Init) !void {
     }
     const wall: u64 = @intCast(start.durationTo(std.Io.Timestamp.now(io, .awake)).nanoseconds);
     const peak_kib: u64 = @intCast(std.posix.getrusage(std.posix.rusage.SELF).maxrss);
-    try out.print("files {d}, parsed {d}; documents {d} (nested {d}); images {d}\n", .{ total.files, total.parsed, total.documents, total.nested, total.images });
+    try out.print("files {d}, parsed {d}; documents {d} (nested {d}); RSRC files {d}\n", .{ total.files, total.parsed, total.documents, total.nested, total.rsrc_files });
     try out.print("threads {d}  cpu: parse {d:.3} s  laws {d:.3} s  wall {d:.3} s  peak memory {d} MiB\n", .{ thread_count, seconds(total.parse_ns), seconds(laws_ns), seconds(wall), peak_kib / kib_per_mib });
     try out.flush();
     if (failed) std.process.exit(exit_violated);

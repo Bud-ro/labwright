@@ -1,5 +1,6 @@
-const Doc = @import("document.zig").Doc;
 const std = @import("std");
+
+const Doc = @import("document.zig").Doc;
 
 /// DRAFT: Whether `a` and `b` hold the same model: equal numbers, enums and booleans, equal fields, and
 /// equal items of runs and of the documents pointers reach, however they are laid out in memory.
@@ -35,18 +36,17 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
 }
 
 test eql {
-    const gpa = std.testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
     const container = @import("../rsrc/container.zig");
-    const file = try container.write(gpa, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
-    defer gpa.free(file);
-    const a = try Doc.parse(gpa, file);
-    defer a.deinit();
-    const b = try Doc.parse(gpa, file);
-    defer b.deinit();
-    try std.testing.expect(eql(a, b));
-    const other = try container.write(gpa, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abd" }});
-    defer gpa.free(other);
-    const c = try Doc.parse(gpa, other);
-    defer c.deinit();
-    try std.testing.expect(!eql(a, c));
+    const file = try container.write(a, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
+    const other = try container.write(a, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abd" }});
+
+    const first = try Doc.parse(a, file);
+    const second = try Doc.parse(a, file);
+    const third = try Doc.parse(a, other);
+
+    try std.testing.expect(eql(first, second));
+    try std.testing.expect(!eql(first, third));
 }

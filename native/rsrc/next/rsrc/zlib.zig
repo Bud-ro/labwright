@@ -25,7 +25,6 @@ extern fn libdeflate_free_compressor(c: ?*Compressor) void;
 extern fn libdeflate_zlib_compress(c: *Compressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize) usize;
 extern fn libdeflate_zlib_compress_bound(c: *Compressor, in_len: usize) usize;
 
-/// DRAFT: The inflated length `body` declares when it has the form of an envelope, or null.
 fn declared(body: []const u8) ?u32 {
     if (body.len < min_len or body[length_len] != deflate_with_32k_window) return null;
     const flags = body[length_len + 1];
@@ -69,7 +68,6 @@ pub const Deflater = struct {
         d.state = null;
     }
 
-    /// DRAFT: The envelope of `body`, allocated with `gpa`.
     pub fn deflate(d: *Deflater, gpa: std.mem.Allocator, body: []const u8) error{ OutOfMemory, TooLarge }![]u8 {
         if (body.len > std.math.maxInt(u32)) return error.TooLarge;
         const state = d.state orelse libdeflate_alloc_compressor(level) orelse return error.OutOfMemory;
@@ -94,8 +92,10 @@ test Inflater {
     defer inflater.deinit();
     const envelope = try deflater.deflate(gpa, "a body, a body, a body");
     defer gpa.free(envelope);
+
     const body = (try inflater.inflate(gpa, envelope)).?;
     defer gpa.free(body);
+
     try std.testing.expectEqualStrings("a body, a body, a body", body);
     try std.testing.expectEqual(null, try inflater.inflate(gpa, "not an envelope"));
 }

@@ -1,8 +1,7 @@
-//! DRAFT: A PNG image that carries an RSRC file in its `niVI` chunk, as a VI snippet does.
+//! DRAFT: A PNG file that carries an RSRC file in its `niVI` chunk, as a VI snippet does.
 
 const std = @import("std");
 
-/// DRAFT: The eight bytes every PNG image starts with.
 pub const signature = "\x89PNG\r\n\x1a\n";
 const file_chunk = "niVI";
 const end_chunk = "IEND";
@@ -10,7 +9,7 @@ const length_len = 4;
 const type_len = 4;
 const crc_len = 4;
 
-/// DRAFT: The RSRC file that the PNG image `png` carries, after checking its chunk's CRC.
+/// DRAFT: The RSRC file that the PNG file `png` carries, after checking its chunk's CRC.
 pub fn file(png: []const u8) error{ NotRsrc, Damaged, NoFileInside }![]const u8 {
     if (!std.mem.startsWith(u8, png, signature)) return error.NotRsrc;
     var at: u64 = signature.len;
@@ -36,6 +35,7 @@ test file {
     var crc: [crc_len]u8 = undefined;
     std.mem.writeInt(u32, &crc, std.hash.Crc32.hash(chunk_type_and_data), .big);
     const png = signature ++ "\x00\x00\x00\x04" ++ chunk_type_and_data ++ crc;
+
     try std.testing.expectEqualStrings("RSRC", try file(png));
     try std.testing.expectError(error.NoFileInside, file(signature));
     try std.testing.expectError(error.NotRsrc, file("RSRC"));

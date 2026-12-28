@@ -9,15 +9,12 @@ pub fn Slice(T: type) type {
 
         const Run = @This();
 
-        /// DRAFT: The run of no items.
         pub const empty: Run = .{ .ptr = &[0]T{}, .len = 0 };
 
-        /// DRAFT: The run that `all` is.
         pub fn of(all: []const T) Run {
             return .{ .ptr = all.ptr, .len = all.len };
         }
 
-        /// DRAFT: The items of the run.
         pub fn items(run: Run) []const T {
             return run.ptr[0..run.len];
         }
