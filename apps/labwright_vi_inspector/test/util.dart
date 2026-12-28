@@ -145,8 +145,6 @@ List<int> bounds(int t, int l, int b, int r) => [
 ];
 List<int> caption(String s) => [0xc4, 0x22, s.length, ...s.codeUnits];
 
-List<int> childRef(int oid) => [0x14, 0x19, 0x01, 0xfd, oid >> 8, oid & 0xff];
-
 DiagramScene sceneFromRecords(List<int> records) => DiagramScene.of(
   next.LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))])),
 );
@@ -154,14 +152,8 @@ DiagramScene sceneFromRecords(List<int> records) => DiagramScene.of(
 LwDocument documentFromRecords(List<int> records) =>
     LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
 
-const int _numberLead = 0x04;
-const int _nibbleShift = 4;
-const int _pageShift = 8;
 const int _byteMask = 0xff;
-const int _countedLead = 0xc4;
-const int _referenceLead = 0x14;
 const int _oidTag = 0xfd;
-const int _childRef = 0x019;
 const int _dcoRef = 0x04f;
 const int attachedObjectRef = 0x289;
 const int attachmentRef = 0x28a;
@@ -179,65 +171,6 @@ const int backgroundColorAttribute = 0x028;
 const int structColorAttribute = 0x119;
 const int signalDouble = 0x10a;
 const List<int> straightRightRoute = [2, 0x08];
-
-List<int> numberRecord(int id, int width, int value) => [
-  (width * 2) << _nibbleShift | (_numberLead + (id >> _pageShift)),
-  id & _byteMask,
-  for (var k = width - 1; k >= 0; k--) (value >> (8 * k)) & _byteMask,
-];
-
-List<int> countedRecord(int id, List<int> payload) => [
-  _countedLead + (id >> _pageShift),
-  id & _byteMask,
-  payload.length,
-  ...payload,
-];
-
-List<int> refRecord(int id, int oid) => [
-  _referenceLead + (id >> _pageShift),
-  id & _byteMask,
-  0x01,
-  _oidTag,
-  oid >> _pageShift,
-  oid & _byteMask,
-];
-
-List<int> colorRecord(int id, int rgb) => numberRecord(id, 4, rgb);
-
-List<int> _rectBytes(int t, int l, int b, int r) => [
-  for (final v in [t, l, b, r]) ...[
-    (v >> _pageShift) & _byteMask,
-    v & _byteMask,
-  ],
-];
-
-List<int> holderRecords(int oid, int terminal, int flags, int top, int left) =>
-    [
-      ...open(_terminalHolder, oid),
-      ...numberRecord(_objFlags, 4, flags),
-      ...refRecord(_dcoRef, terminal),
-      ...open(_primitiveTerminal, terminal),
-      ...countedRecord(
-        _termBounds,
-        _rectBytes(top, left, top + _terminalSize, left + _terminalSize),
-      ),
-      ...refRecord(_childRef, oid),
-      ...close(),
-      ...close(),
-    ];
-
-List<int> signalRecords(
-  int oid,
-  List<int> ends, {
-  List<int>? route,
-  int? kind = signalDouble,
-}) => [
-  ...open(_signal, oid),
-  for (final end in ends) ...refRecord(_childRef, end),
-  if (kind != null) ...numberRecord(_lastSignalKind, 2, kind),
-  if (route != null) ...countedRecord(_wireTable, route),
-  ...close(),
-];
 
 List<int> _header(
   int id,
