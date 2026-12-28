@@ -134,6 +134,28 @@ const singles = .{
     Single("HLPP", 0, "help_path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
 };
+// TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
+// FPEx and BDEx: a count, then one word per link of LIfp (of LIbd).
+// COUT: three words, the first 1.
+// IPSR: words that strictly rise, each less than the length of the body of VICD.
+// NUID: 0, then the oid of a wire; SUID and BNID: pairs led by (0, 0), held together, every oid BNID names a wire's.
+// CPMp: one number per parameter of the connector pane.
+// PRT: the float at 116 is 0.5, the word at 4 is 1 or 0x01000000.
+// CPST: one in every polymorphic VI, a text per VIVI link.
+// VINS that holds no file: the names of the instance VIs the others hold, in order.
+// BFAL: a count, then records of two words and a byte, the first words not falling.
+// GCDI: a count, then records of a lead byte 1, 2 or 3 and, but after 3, a word; 2 and 3 open and close nested scopes.
+// HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
+// FPTS and BDTS: per object an oid, a count and that many tags.
+// VITS: values that are flattened variants or bytes; NI_IconEditor values hold icon edits.
+// STR: one Pascal string filling the body, else a flattened variant.
+// STR#: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0 path.
+// HLPX and HLPU: the little-endian word 1; PALM: the little-endian word 0; GCPR: 13 zero bytes; FLAG: one byte, 0
+// or 2; HLPW: a counted text and zero fill.
+// FPRT: only in facade VIs, six half-words, the first 0x0800, the second 0, the last four a rect.
+// GTMI: a count, then pairs whose first words rise. VIMS: 0xffff, 0, a count, then pairs of which one is 0xffff.
+// ADir: a directory of version 2, one entry per UCRF, naming its id, name, kind and major version.
+// WEMF: a Windows enhanced metafile; FPHc and BDHc: heaps whose objects and references hold no oids.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 

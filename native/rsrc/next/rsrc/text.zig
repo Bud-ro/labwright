@@ -385,4 +385,20 @@ test choose {
     try std.testing.expectEqual(.shift_jis, try choose(.us, &.{&sjis}));
     try std.testing.expectEqual(.windows_1252, try choose(.us, &.{&plain}));
     try std.testing.expectEqual(.windows_1252, try choose(.japanese, &.{ &sjis, &latin }));
+
+    var controlled: Slice(u8) = .of("\x83\x81\x83\x43\x0f");
+    var kanji: Slice(u8) = .of("\x95\xb6\x8e\x9a\x97\xf1");
+    var unit: Slice(u8) = .of("Volume (m\xc2\xb3)");
+    var accented: Slice(u8) = .of("P\xc3\xa9ter");
+    var lone: Slice(u8) = .of("Cha\xeene de format");
+    var trail_in_ascii: Slice(u8) = .of("\xbc\xc6\xad\xc8\xb3\x5d\xa9\x77");
+    var hanzi: Slice(u8) = .of("\xce\xb4\xc3\xfc\xc3\xfb");
+    var unread: Slice(u8) = .of("\xef\xbb\xbf\xff");
+    var copyright: Slice(u8) = .of("Copyright \xa9 2018");
+
+    try std.testing.expectEqual(.shift_jis, try choose(.us, &.{ &controlled, &kanji }));
+    try std.testing.expectEqual(.utf_8, try choose(.us, &.{ &unit, &accented }));
+    try std.testing.expectEqual(.windows_1252, try choose(.us, &.{&lone}));
+    try std.testing.expectEqual(.big5, try choose(.us, &.{&trail_in_ascii}));
+    try std.testing.expectEqual(.windows_1252, try choose(.us, &.{ &hanzi, &unread, &copyright }));
 }

@@ -569,4 +569,18 @@ test decode {
     try std.testing.expectEqual(&read.types[1], read.types[2].as.cluster.members.items()[1]);
     try std.testing.expectEqual(&read.types[2], read.top[0]);
     try std.testing.expectEqualSlices(u8, body, try encode(a, .windows_1252, null, read.types, read.top, .list));
+
+    const classes = "\x00\x00\x00\x02" ++
+        "\x00\x14\x00\x70\x00\x1e\x00\x00\x0b\x09A.lvclass\x00" ++
+        "\x00\x18\x00\x70\x00\x1e\x00\x00\x0eLabVIEW Object\x00" ++
+        "\x00\x02\x00\x00\x00\x01";
+
+    const refs = (try decode(a, classes, null, &texts, .list)).?;
+
+    for (refs.types, [_][]const u8{ "A.lvclass", "LabVIEW Object" }) |t, name| {
+        try std.testing.expectEqual(catalog.RefnumKind.class_instance, t.as.refnum.kind);
+        try std.testing.expectEqualStrings(name, t.as.refnum.as.class.name.items()[0].items());
+        try std.testing.expectEqual(0, t.unknown.len);
+    }
+    try std.testing.expectEqualSlices(u8, classes, try encode(a, .windows_1252, null, refs.types, refs.top, .list));
 }
