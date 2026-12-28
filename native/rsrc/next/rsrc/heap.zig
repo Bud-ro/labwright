@@ -392,10 +392,11 @@ fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []cons
     var all = before;
     const info = @typeInfo(S).@"struct";
     for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
-        if (@hasField(catalog.FieldId, name)) {
-            all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .in_kind = in_kind, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
-        } else if (T == model.Node or T == model.Structure or T == model.Terminal) {
+        if (model.isComputed(S, name)) continue;
+        if (model.isBase(T)) {
             all = membersIn(T, in_kind, base + @offsetOf(S, name), all);
+        } else if (@hasField(catalog.FieldId, name)) {
+            all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .in_kind = in_kind, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
         }
     }
     return all;

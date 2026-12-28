@@ -50,7 +50,7 @@ const Walk = struct {
                 for (n.terminals.items(), 0..) |t, k| {
                     const h = t.as.terminal_holder;
                     h.node = o;
-                    h.place = @intCast(k);
+                    h.index = @intCast(k);
                 }
                 if (o.kind == .sub_vi or o.kind == .variable) w.add(&w.out.calls, o);
                 if (o.kind == .structure or o.kind == .loop or o.kind == .flat_sequence or o.kind == .case_structure) w.add(&w.out.structures, o);
@@ -182,7 +182,7 @@ fn terminal(o: *const Object) void {
         .tunnel, .sequence_tunnel, .frame_tunnel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => {
             const border = h.dcoRef.?;
             for (border.as.terminal.terminals.items(), 0..) |t, k| {
-                if (t == o) h.place = @intCast(k);
+                if (t == o) h.index = @intCast(k);
             }
             const outer = border.owner orelse return;
             if (outer.kind == .terminal_holder) h.node = outer.as.terminal_holder.node;
@@ -297,7 +297,7 @@ fn frameAt(frames: []const *const Object, at: i64) ?*const Object {
 fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void {
     const s = o.as.structure;
     const frames = s.frames.items();
-    for (frames, 0..) |f, k| f.as.frame.place = @intCast(k);
+    for (frames, 0..) |f, k| f.as.frame.index = @intCast(k);
     // TODO: the high bit of dIdx is masked as the old reader masks it; what it means is not established.
     s.shown = frameAt(frames, s.dIdx & shown_mask);
     if (o.kind != .case_structure) return;
@@ -372,7 +372,7 @@ fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link
 fn control(o: *const Object) void {
     for (o.as.control.parts.items()) |p| {
         if (p.kind == .label and p.as.label.partRole == label_role) {
-            o.as.control.labelPart = p;
+            o.as.control.label = p;
             return;
         }
     }

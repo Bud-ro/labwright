@@ -1,6 +1,5 @@
 const std = @import("std");
 
-const catalog = @import("../catalog.zig");
 const Doc = @import("document.zig").Doc;
 const Heap = tree.Heap;
 const Object = tree.Object;
@@ -90,7 +89,7 @@ fn sameMembers(a: *const Object, b: *const Object, x: anytype, y: @TypeOf(x)) bo
         const T = @FieldType(S, name);
         const p = @field(x, name);
         const q = @field(y, name);
-        const stored = @hasField(catalog.FieldId, name);
+        const stored = !tree.isComputed(S, name);
         const same = switch (T) {
             ?*const Object => if (stored) sameHeld(a, b, p, q) else eql(p, q),
             Slice(*const Object), Slice(?*const Object) => all: {

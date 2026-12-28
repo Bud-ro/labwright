@@ -67,7 +67,7 @@ const NodeTerminals = struct {
         if (!isNode(o)) return;
         for (o.as.node.terminals.items(), 0..) |t, k| {
             const h = t.as.terminal_holder;
-            if (h.node != o or h.place != k) s.ctx.fail("terminal {d} of node {d} names node {?d}, place {d}", .{ t.oid, o.oid, if (h.node) |n| n.oid else null, h.place });
+            if (h.node != o or h.index != k) s.ctx.fail("terminal {d} of node {d} names node {?d}, place {d}", .{ t.oid, o.oid, if (h.node) |n| n.oid else null, h.index });
         }
     }
 };
@@ -148,7 +148,7 @@ const Frames = struct {
         if (!isStructure(o)) return;
         const st = o.as.structure;
         for (st.frames.items(), 0..) |f, k| {
-            if (f.owner != o or f.as.frame.place != k) s.ctx.fail("frame {d} of structure {d} is not its own at place {d}", .{ f.oid, o.oid, k });
+            if (f.owner != o or f.as.frame.index != k) s.ctx.fail("frame {d} of structure {d} is not its own at place {d}", .{ f.oid, o.oid, k });
         }
         s.own(o, "shown", st.shown);
         if (o.kind == .case_structure) s.own(o, "default", o.as.case_structure.defaultFrame);
@@ -192,7 +192,7 @@ const CaseRanges = struct {
         }
         if (c.selectRangeList.len == 0) return;
         for (frames) |f| {
-            if (f.as.frame.ranges.len == 0 and c.defaultFrame != f) s.ctx.fail("frame {d} of case structure {d} has no range and is not the default", .{ f.as.frame.place, o.oid });
+            if (f.as.frame.ranges.len == 0 and c.defaultFrame != f) s.ctx.fail("frame {d} of case structure {d} has no range and is not the default", .{ f.as.frame.index, o.oid });
         }
     }
 };

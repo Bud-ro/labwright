@@ -1,5 +1,7 @@
 //! DRAFT: The objects of a front panel or a block diagram. Every type is laid out for C.
 
+const std = @import("std");
+
 const catalog = @import("../catalog.zig");
 const Link = @import("deps.zig").Link;
 const Slice = @import("slice.zig").Slice;
@@ -11,11 +13,50 @@ pub const Heap = extern struct {
     root: *const Object,
 };
 
+/// DRAFT: Whether member `name` of `S` is one `Doc.parse` works out from the others, which emit does not write
+/// and a description shows as read only: one `S.computed` names.
+pub fn isComputed(S: type, comptime name: []const u8) bool {
+    if (!@hasDecl(S, "computed")) return false;
+    for (S.computed) |c| {
+        if (std.mem.eql(u8, @tagName(c), name)) return true;
+    }
+    return false;
+}
+
+/// DRAFT: Whether `T` is the struct of the members of a more general kind, which a struct of a kind leads with.
+pub fn isBase(T: type) bool {
+    return T == Node or T == Structure or T == Terminal;
+}
+
+/// DRAFT: The members of `Object` that hold what the file stores outside its fields.
+const header = [_][]const u8{ "class", "oid", "as", "rest" };
+
+comptime {
+    checkStored(Object, &header);
+    for (@typeInfo(@FieldType(Object, "as")).@"union".field_types) |P| checkStored(@typeInfo(P).pointer.child, &.{});
+}
+
+/// DRAFT: Fails the build where a member of `S` that `S.computed` does not name holds no field: is named as no
+/// `catalog.FieldId`, is no base and is none of `others`.
+fn checkStored(S: type, comptime others: []const []const u8) void {
+    @setEvalBranchQuota(1 << 14);
+    const info = @typeInfo(S).@"struct";
+    for (info.field_names, info.field_types) |name, T| {
+        if (isComputed(S, name) or isBase(T) or @hasField(catalog.FieldId, name)) continue;
+        for (others) |o| {
+            if (std.mem.eql(u8, o, name)) break;
+        } else @compileError(@typeName(S) ++ "." ++ name ++ " is neither computed nor a stored field");
+    }
+}
+
 // zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
-/// DRAFT: An object of a front panel or block diagram. Its oid is unique in the document. A member named
-/// as a `catalog.FieldId` holds that field, and emit writes it where its value differs from the member's
-/// default or `catalog.always` says LabVIEW writes it whatever its value; `rest` holds every other field.
+/// DRAFT: An object of a front panel or block diagram. Its oid is unique in the document. A member that
+/// `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field
+/// a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's
+/// default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.
 pub const Object = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner };
+
     class: catalog.Class,
     kind: catalog.Kind,
     oid: u32,
@@ -101,25 +142,27 @@ pub const Color = packed struct(u32) {
 // zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.
 pub const Frame = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Frame){ .index, .ranges };
     objects: Slice(*const Object) = .empty,
     signals: Slice(*const Object) = .empty,
     backgroundColor: Color = .{},
-    /// DRAFT: computed: its place among the frames of its structure; 0 for a diagram's own frame
-    place: u32 = 0,
-    /// DRAFT: computed: of a frame of a case structure, the ranges of the selector values that choose it
+    /// DRAFT: its place among the frames of its structure; 0 for a diagram's own frame
+    index: u32 = 0,
+    /// DRAFT: of a frame of a case structure, the ranges of the selector values that choose it
     ranges: Slice(*const CaseRange) = .empty,
 };
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type };
     terminals: Slice(?*const Object) = .empty,
-    /// DRAFT: computed: the terminal that gives the wire its value, the one end that is no sink; null where the
+    /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
     source: ?*const Object = null,
-    /// DRAFT: computed: the wire that first carries the value this one carries: through each tunnel whose
+    /// DRAFT: the wire that first carries the value this one carries: through each tunnel whose
     /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
     net: ?*const Object = null,
-    /// DRAFT: computed: the type of its source, that of the source's part where the source names none
+    /// DRAFT: the type of its source, that of the source's part where the source names none
     type: ?*const *const Type = null,
     label: ?*const Object = null,
     // TODO: not decoded.
@@ -132,27 +175,30 @@ pub const Wire = extern struct {
 
 /// DRAFT: A node of a block diagram: its terminals and its label.
 pub const Node = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Node){.frame};
     terminals: Slice(*const Object) = .empty,
     label: ?*const Object = null,
-    /// DRAFT: computed: the frame that holds the node
+    /// DRAFT: the frame that holds the node
     frame: ?*const Object = null,
 };
 
 /// DRAFT: A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static
 /// reference to a VI.
 pub const SubVi = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(SubVi){.link};
     node: Node = .{},
-    /// DRAFT: computed: the link of the block diagram to the VI it calls; null where no link of the kind its
+    /// DRAFT: the link of the block diagram to the VI it calls; null where no link of the kind its
     /// class calls names it alone
     link: ?*const Link = null,
 };
 
 /// DRAFT: A local, global or shared variable.
 pub const Variable = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Variable){.link};
     node: Node = .{},
     /// DRAFT: of a local variable, the control of the front panel whose value it reads or writes
     ddoRef: ?*const Object = null,
-    /// DRAFT: computed: of a global variable, the link of the block diagram to the global VI it names
+    /// DRAFT: of a global variable, the link of the block diagram to the global VI it names
     link: ?*const Link = null,
 };
 
@@ -190,6 +236,7 @@ pub const Primitive = extern struct {
 
 /// DRAFT: A structure: a node whose frames hold diagrams of their own.
 pub const Structure = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Structure){.shown};
     node: Node = .{},
     frames: Slice(*const Object) = .empty,
     // TODO: the frame a structure shows, as the old reader takes it; not established.
@@ -201,7 +248,7 @@ pub const Structure = extern struct {
     selectorLabel: ?*const Object = null,
     /// DRAFT: the tunnels on the structure's border
     tunnels: Slice(*const Object) = .empty,
-    /// DRAFT: computed: the frame the diagram shows, which dIdx names; null where it names none
+    /// DRAFT: the frame the diagram shows, which dIdx names; null where it names none
     shown: ?*const Object = null,
 };
 
@@ -227,6 +274,7 @@ pub const FlatSequence = extern struct {
 };
 
 pub const CaseStructure = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(CaseStructure){.defaultFrame};
     structure: Structure = .{},
     /// DRAFT: the frame that runs when no selector value matches
     selectDefaultCase: i32 = 0,
@@ -234,36 +282,36 @@ pub const CaseStructure = extern struct {
     selectRangeList: Slice(CaseRange) = .empty,
     /// DRAFT: of a selector of strings, the strings that the ranges name by place
     selectStringList: Slice(Slice(u8)) = .empty,
-    /// DRAFT: computed: the frame selectDefaultCase names; null where it names none
+    /// DRAFT: the frame selectDefaultCase names; null where it names none
     defaultFrame: ?*const Object = null,
 };
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 pub const TerminalHolder = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(TerminalHolder){ .node, .wire, .frame, .pair, .name, .index, .direction, .role };
     dcoRef: ?*const Object = null,
     label: ?*const Object = null,
-    /// DRAFT: computed: the node whose terminal it is: the node whose terminals list it, the structure on
+    /// DRAFT: the node whose terminal it is: the node whose terminals list it, the structure on
     /// whose border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal
     /// is; null where none is found
     node: ?*const Object = null,
-    /// DRAFT: computed: the wire that ends at it; null where none does
+    /// DRAFT: the wire that ends at it; null where none does
     wire: ?*const Object = null,
-    /// DRAFT: computed: the frame it gives its value in or takes it from: for a terminal on a structure's border,
+    /// DRAFT: the frame it gives its value in or takes it from: for a terminal on a structure's border,
     /// the frame its side faces
     frame: ?*const Object = null,
-    /// DRAFT: computed: of a side of a shift register, the terminal in the same frame of its right side, or of a
+    /// DRAFT: of a side of a shift register, the terminal in the same frame of its right side, or of a
     /// right side that of its first left side
     pair: ?*const Object = null,
-    /// DRAFT: computed: the name the terminal shows: of a property node, the first property it reads or writes; of
+    /// DRAFT: the name the terminal shows: of a property node, the first property it reads or writes; of
     /// an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
     /// bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty
     /// where none of these is
     name: Slice(u8) = .empty,
-    /// DRAFT: computed: its place in the terminals of its node, or of the border object it is a side of
-    place: u32 = 0,
-    /// DRAFT: computed
+    /// DRAFT: its place in the terminals of its node, or of the border object it is a side of
+    index: u32 = 0,
     direction: Direction = .source,
-    /// DRAFT: computed: what the terminal is, by the object it holds or names
+    /// DRAFT: what the terminal is, by the object it holds or names
     role: Role = .plain,
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold
@@ -356,6 +404,7 @@ pub const ShiftRegister = extern struct {
 };
 
 pub const Label = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Label){.textRecord};
     // TODO: 16 on the label of the object that owns it and 82 on its caption; other values are not established.
     partRole: i32 = 0,
     fgColor: Color = .{},
@@ -363,7 +412,7 @@ pub const Label = extern struct {
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text and how it is drawn
     textRecField: Text = .{},
-    /// DRAFT: computed: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
+    /// DRAFT: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
     textRecord: ?*const TextRecord = null,
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
@@ -371,6 +420,7 @@ pub const Label = extern struct {
 
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Part){.textRecord};
     // TODO: what part of its control it is; the values are not established.
     partRole: i32 = 0,
     fgColor: Color = .{},
@@ -378,7 +428,7 @@ pub const Part = extern struct {
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text a part shows and how it is drawn
     textRecField: Text = .{},
-    /// DRAFT: computed: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
+    /// DRAFT: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
     textRecord: ?*const TextRecord = null,
     /// DRAFT: of the item list of a ring, an enumeration or a boolean, the texts of its items
     bufValue: Slice(Slice(u8)) = .empty,
@@ -394,16 +444,19 @@ pub const Constant = extern struct {
 };
 
 pub const Control = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Control){.label};
+
     parts: Slice(*const Object) = .empty,
-    /// DRAFT: computed: the label of the control, the first of its parts that is a text label of partRole 16
-    labelPart: ?*const Object = null,
+    /// DRAFT: the label of the control, the first of its parts that is a text label of partRole 16
+    label: ?*const Object = null,
 };
 
 /// DRAFT: The object of a front panel that holds a control's data: the control that shows it, and its
 /// place on the connector pane.
 pub const Dco = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Dco){.terminal};
     ddoRef: ?*const Object = null,
-    /// DRAFT: computed: the panel terminal of the block diagram that stands for it; null where none does
+    /// DRAFT: the panel terminal of the block diagram that stands for it; null where none does
     terminal: ?*const Object = null,
     conNum: i32 = 0,
     // TODO: of a cluster, an array and the other types whose flattened values are not decoded, the default value
