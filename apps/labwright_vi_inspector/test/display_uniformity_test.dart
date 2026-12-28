@@ -6,8 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwJunction;
+import 'package:labwright_rsrc/next.dart' show LwObject;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -16,9 +15,9 @@ import 'package:labwright_vi_inspector/src/wire_render.dart';
 
 import 'util.dart';
 
-List<Offset> _route(SceneWire w) => [
-  if (w.segments.isNotEmpty) w.segments.first.from,
-  for (final g in w.segments) g.to,
+List<Offset> _route(LwObject w) => [
+  if (wireSegments(w).isNotEmpty) wireSegments(w).first.from,
+  for (final g in wireSegments(w)) g.to,
 ];
 
 SceneObject? _constantAt(DiagramScene table, Rect? anchor) {
@@ -359,8 +358,8 @@ void main() {
       Offset? exitPt, inputPt;
       for (final w in wires) {
         final rp = _route(w);
-        if (rp.isEmpty || w.ends.length != 2) continue;
-        for (final wireEnd in w.ends) {
+        if (rp.isEmpty || wireEnds(w).length != 2) continue;
+        for (final wireEnd in wireEnds(w)) {
           if (wireEnd.anchor != u8) continue;
           double gap(Offset p) =>
               (p.dx.clamp(u8.left, u8.right) - p.dx).abs() +
@@ -425,14 +424,14 @@ void main() {
       // TODO: the structure band is not byte-faithful; its edge corridors are excluded from the surround check.
       final structureEdgeRects = [
         for (final o in drawable)
-          if (o.role == LwClassRole.structure && o.bounds != null) o.bounds!,
+          if (o.role == SceneRole.structure && o.bounds != null) o.bounds!,
       ];
       // Modeled structure-terminal boxes are excluded: which ones LabVIEW shows is not decoded.
       final modeledTerminalRects = [
-        for (final m in table.wireTerminals) m.rect,
+        for (final m in table.wireTerminals) sceneRect(m.rect),
       ];
       final borderTerminals = {
-        for (final m in table.wireTerminals) m.rect: m.object,
+        for (final m in table.wireTerminals) sceneRect(m.rect): m.object,
       };
       bool onStructureEdge(int x, int y) =>
           structureEdgeRects.any(
@@ -457,12 +456,12 @@ void main() {
       final chromeCounts = <int, int>{};
       var bandCompared = 0;
       for (final w in wires) {
-        for (final end in w.ends) {
+        for (final end in wireEnds(w)) {
           final attach = end.meets;
           if (attach == null) continue;
           final terminal = borderTerminals[attach];
           if (terminal == null) continue;
-          final objectClass = terminal.classCode;
+          final objectClass = terminal.class$.value;
           chromeCounts[objectClass] = (chromeCounts[objectClass] ?? 0) + 1;
           var mismatched = 0;
           var bleed = 0;
@@ -512,17 +511,17 @@ void main() {
 
       final leafRects = [
         for (final o in drawable)
-          if (o.role != LwClassRole.structure && o.bounds != null) o.bounds!,
+          if (o.role != SceneRole.structure && o.bounds != null) o.bounds!,
         for (final w in wires)
-          for (final end in w.ends)
+          for (final end in wireEnds(w))
             if (end.meets case final m?) m,
       ];
       bool covered(int x, int y) => leafRects.any(
         (r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom,
       );
-      int mismatchesAlong(SceneWire w, {required int minCompared}) {
+      int mismatchesAlong(LwObject w, {required int minCompared}) {
         var compared = 0, mismatched = 0;
-        for (final g in w.segments) {
+        for (final g in wireSegments(w)) {
           final a = (x: g.from.dx.toInt(), y: g.from.dy.toInt());
           final b = (x: g.to.dx.toInt(), y: g.to.dy.toInt());
           final horizontal = a.y == b.y;
@@ -562,7 +561,11 @@ void main() {
 
       for (final sig in [403, 1831, 921]) {
         final w = wires.singleWhere((w) => w.oid == sig);
-        expect(w.segments, isNotEmpty, reason: 'sig $sig must ship a route');
+        expect(
+          wireSegments(w),
+          isNotEmpty,
+          reason: 'sig $sig must ship a route',
+        );
         expect(
           mismatchesAlong(w, minCompared: 500),
           0,
@@ -668,15 +671,15 @@ void main() {
       }
 
       final w1988 = wires.singleWhere(
-        (w) => w.ends.any((end) => end.oid == 1988),
+        (w) => wireEnds(w).any((end) => end.oid == 1988),
       );
       expect(
-        w1988.segments,
+        wireSegments(w1988),
         isNotEmpty,
         reason: 'oid1988 wire must ship a route',
       );
       expect(
-        w1988.ends[1].heading,
+        wireEnds(w1988)[1].heading,
         const Offset(1, 0),
         reason: 'its implied closing run enters oid902 rightward',
       );
@@ -726,7 +729,7 @@ void main() {
       expect(wireColor, isNot(canvasWhite), reason: 'the wire leg is inked');
       bool inMask(int x, int y) =>
           mask.contains((y - ct) * raster.image.width + (x - cl));
-      final termBox = w1988.ends[0].anchor!;
+      final termBox = wireEnds(w1988)[0].anchor!;
       var wireInkCovered = 0;
       void coverAlong(int x, int y) {
         if (x >= termBox.left &&
@@ -757,10 +760,10 @@ void main() {
         }
       }
       final step = (
-        dx: w1988.ends[1].heading.dx.toInt(),
-        dy: w1988.ends[1].heading.dy.toInt(),
+        dx: wireEnds(w1988)[1].heading.dx.toInt(),
+        dy: wireEnds(w1988)[1].heading.dy.toInt(),
       );
-      final farBox = w1988.ends[1].anchor!;
+      final farBox = wireEnds(w1988)[1].anchor!;
       var cx = rp.last.x + step.dx, cy = rp.last.y + step.dy;
       var closingRun = 0;
       while (cx >= farBox.left &&
@@ -820,19 +823,22 @@ void main() {
       bool isInk(String rgb) => rgb != '255,255,255';
       for (final (sig, value) in [(375, 8), (3126, 256), (399, 256)]) {
         final w = wires.firstWhere((w) => w.oid == sig);
-        final feeder = w.ends.indexWhere(
-          (end) => _constantAt(table, end.anchor) != null,
-        );
+        final feeder = wireEnds(
+          w,
+        ).indexWhere((end) => _constantAt(table, end.anchor) != null);
         expect(
           feeder < 0
               ? null
-              : _constantAt(table, w.ends[feeder].anchor)!.constant!.numeric,
+              : _constantAt(
+                  table,
+                  wireEnds(w)[feeder].anchor,
+                )!.constant!.numeric,
           value,
           reason: 'feeder $sig must wrap the $value constant',
         );
-        final box = w.ends[feeder].anchor!;
-        final fed = w.ends[1 - feeder];
-        final term = fed.meets ?? fed.rect!;
+        final box = wireEnds(w)[feeder].anchor!;
+        final fed = wireEnds(w)[1 - feeder];
+        final term = fed.meets!;
         final row = (box.top + box.bottom) ~/ 2;
         var span = 0, refInkSpan = 0, rasterInkSpan = 0;
         for (var x = box.right.toInt(); x <= term.left.toInt(); x++) {
@@ -953,17 +959,15 @@ void main() {
 
         for (final w in wires) {
           final junctions = <({int x, int y})>{
-            for (final g in w.segments) ...[
-              if (g.fromJunction != LwJunction.none)
-                (x: g.from.dx.toInt(), y: g.from.dy.toInt()),
-              if (g.toJunction != LwJunction.none)
-                (x: g.to.dx.toInt(), y: g.to.dy.toInt()),
+            for (final g in wireSegments(w)) ...[
+              if (g.fromFork) (x: g.from.dx.toInt(), y: g.from.dy.toInt()),
+              if (g.toFork) (x: g.to.dx.toInt(), y: g.to.dy.toInt()),
             ],
           };
           if (junctions.isEmpty) continue;
           branchWires++;
           final run = <(int, int)>{};
-          for (final g in w.segments) {
+          for (final g in wireSegments(w)) {
             {
               final a = (x: g.from.dx.toInt(), y: g.from.dy.toInt());
               final b = (x: g.to.dx.toInt(), y: g.to.dy.toInt());

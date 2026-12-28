@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTypeCode;
+import 'package:labwright_rsrc/next.dart' show LwTypeCode;
 
 class BdTerminalArt {
   const BdTerminalArt(this.base, this.mid, this.light, this.rows);
@@ -480,7 +480,7 @@ const Map<(LwTypeCode, bool), BdTerminalArt> kBdArrayTerminalArt = {
 };
 
 BdTerminalArt? bdTerminalArtFor(int type, {required bool indicator}) {
-  final code = LwTypeCode.of(type);
+  final code = LwTypeCode(type);
   final folded = switch (code) {
     LwTypeCode.enumU16 || LwTypeCode.enumU32 => LwTypeCode.enumU8,
     _ => code,
@@ -491,4 +491,4 @@ BdTerminalArt? bdTerminalArtFor(int type, {required bool indicator}) {
 BdTerminalArt? bdArrayTerminalArtFor(
   int elementType, {
   required bool indicator,
-}) => kBdArrayTerminalArt[(LwTypeCode.of(elementType), indicator)];
+}) => kBdArrayTerminalArt[(LwTypeCode(elementType), indicator)];

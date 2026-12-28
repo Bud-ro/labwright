@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwStructureKind;
+import 'package:labwright_rsrc/next.dart' show LwClass;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -227,7 +227,7 @@ String? iconReviewKeyOf(
 
 bool insideDisableStructure(DiagramScene table, SceneObject o) {
   for (var a = table.parentOf(o); a != null; a = table.parentOf(a)) {
-    if (a.structure?.kind == LwStructureKind.disable) return true;
+    if (a.structure != null && a.cls == LwClass.disableStructure) return true;
   }
   return false;
 }
@@ -607,7 +607,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       final quality = placement.objects == 0 ? 0.0 : placement.excessSupport;
       final refW = reference.image.width, refH = reference.image.height;
       final name = f.uri.pathSegments.last.replaceAll('.png', '');
-      final major = table.versionMajor ?? 0;
+      final major = table.versionMajor;
       versionOfSnippet[name] = major;
       const pad = kPrimIconCropPad;
       ({Uint8List rgba, int w, int h})? cropOf(Rect bounds) {

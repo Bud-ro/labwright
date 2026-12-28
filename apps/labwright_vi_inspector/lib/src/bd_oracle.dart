@@ -8,9 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwStructureKind;
-import 'package:labwright_rsrc/next.dart' show LwDocument, LwException;
+import 'package:labwright_rsrc/next.dart' show LwClass, LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -59,7 +57,7 @@ GlobalHatchOffset deriveHatchOffset({
   final score = List.generate(4, (_) => List.filled(4, 0));
   var samples = 0;
   for (final frame in scene.drawable) {
-    if (frame.structure?.kind != LwStructureKind.case$) continue;
+    if (frame.structure == null || frame.cls != LwClass.caseStructure) continue;
     if (errorOids.contains(frame.oid) != errorStyle) continue;
     final bounds = frame.bounds;
     if (bounds == null) continue;
@@ -153,10 +151,10 @@ GlobalHatchOffset deriveWireCycleOffset({
     final stylePhase = kBdWireCyclePhase[style];
     if (cycle == null || stylePhase == null || cycle.length != 4) continue;
     final legs = [
-      for (final segment in wire.segments)
+      for (final segment in wire.wire!.segments)
         [
-          (x: segment.from.dx.toInt(), y: segment.from.dy.toInt()),
-          (x: segment.to.dx.toInt(), y: segment.to.dy.toInt()),
+          (x: segment.from.h, y: segment.from.v),
+          (x: segment.to.h, y: segment.to.v),
         ],
     ];
     for (final leg in legs) {
@@ -282,7 +280,7 @@ Future<BdRaster?> rasterizeBlockDiagram(
     return null;
   }
   final content = sceneContentRect(
-    activeScene.drawable.where((o) => o.role != LwClassRole.wire),
+    activeScene.drawable.where((o) => o.role != SceneRole.wire),
     margin: margin,
   );
   if (content.width <= 0 || content.height <= 0) {
@@ -646,12 +644,10 @@ Rect _boundsExtent(Iterable<SceneObject> objects) {
 
 List<Rect> bdStructureAnchorRects(BdScene scene, BdRaster raster) {
   final drawable = scene.drawable;
-  final extent = _boundsExtent(
-    drawable.where((o) => o.role != LwClassRole.wire),
-  );
+  final extent = _boundsExtent(drawable.where((o) => o.role != SceneRole.wire));
   final out = <Rect>[];
   for (final object in drawable) {
-    if (object.role != LwClassRole.structure) continue;
+    if (object.role != SceneRole.structure) continue;
     final bounds = object.bounds;
     if (bounds == null) continue;
     if (bounds.width < 24 || bounds.height < 24) continue;
@@ -668,7 +664,7 @@ List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   final out = <Rect>[];
   for (final object in scene.drawable) {
     final bounds = object.bounds;
-    if (bounds == null || object.role != LwClassRole.node) continue;
+    if (bounds == null || object.role != SceneRole.node) continue;
     final art = sceneIconArt(object, scene.table, raster.primIcons);
     if (art == null) continue;
     out.add(
@@ -826,18 +822,16 @@ PlacementComparison comparePlacement({
   final chance = pixels == 0 ? 0.0 : edgePixels / pixels;
 
   final drawable = scene.drawable;
-  final extent = _boundsExtent(
-    drawable.where((o) => o.role != LwClassRole.wire),
-  );
+  final extent = _boundsExtent(drawable.where((o) => o.role != SceneRole.wire));
   final perObject = <({int oid, double support})>[];
   for (final object in drawable) {
-    if (object.role != LwClassRole.structure &&
-        object.role != LwClassRole.node &&
-        object.role != LwClassRole.terminal &&
-        object.role != LwClassRole.decoration) {
+    if (object.role != SceneRole.structure &&
+        object.role != SceneRole.node &&
+        object.role != SceneRole.terminal &&
+        object.role != SceneRole.decoration) {
       continue;
     }
-    if (object.label != null) continue;
+    if (object.isLabel) continue;
     final bounds = object.bounds;
     if (bounds == null) continue;
     if (bounds.width < minSide || bounds.height < minSide) continue;

@@ -435,3 +435,50 @@ List<int> whileLoop(
 
 List<int> colorField(int id, int rgb) =>
     leaf(id, [for (var k = 3; k >= 0; k--) (rgb >> (8 * k)) & _byteMask]);
+
+typedef TestWireEnd = ({int oid, Rect? anchor, Rect? meets, Offset heading});
+
+List<TestWireEnd> wireEnds(next.LwObject wire) {
+  final ends = wire.wire!.ends;
+  return [
+    for (final t in wire.wire!.terminals)
+      if (t != null)
+        (
+          oid: t.oid,
+          anchor: sceneAnchor(t),
+          meets: switch (t.terminalHolder?.area) {
+            final a? when a.left != a.right || a.top != a.bottom => sceneRect(
+              a,
+            ),
+            _ => null,
+          },
+          heading: switch (ends.where((e) => e.terminal == t).lastOrNull) {
+            final e? => Offset(
+              e.heading.left
+                  ? -1
+                  : e.heading.right
+                  ? 1
+                  : 0,
+              e.heading.up
+                  ? -1
+                  : e.heading.down
+                  ? 1
+                  : 0,
+            ),
+            null => Offset.zero,
+          },
+        ),
+  ];
+}
+
+typedef TestSegment = ({Offset from, Offset to, bool fromFork, bool toFork});
+
+List<TestSegment> wireSegments(next.LwObject wire) => [
+  for (final g in wire.wire!.segments)
+    (
+      from: scenePoint(g.from),
+      to: scenePoint(g.to),
+      fromFork: g.fromFork != next.LwFork.none,
+      toFork: g.toFork != next.LwFork.none,
+    ),
+];

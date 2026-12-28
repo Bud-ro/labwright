@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -36,9 +35,7 @@ Uint8List sceneExclusionMask({
   for (final o in scene.drawable) {
     final b = o.bounds;
     if (b == null) continue;
-    if (o.role == LwClassRole.node ||
-        o.role == LwClassRole.terminal ||
-        o.label != null) {
+    if (o.role == SceneRole.node || o.role == SceneRole.terminal || o.isLabel) {
       fill(
         b.left.toInt() - 1 - cl,
         b.top.toInt() - 1 - ct,

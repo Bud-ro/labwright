@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -290,7 +289,7 @@ bool _nearerAnotherNode(
 
   final ownDistance = distanceTo(b);
   for (final other in drawable) {
-    if (identical(other, own) || other.role != LwClassRole.node) continue;
+    if (identical(other, own) || other.role != SceneRole.node) continue;
     final box = other.bounds;
     if (box == null || box.width <= 0 || box.height <= 0) continue;
     if (distanceTo(box) < ownDistance) return true;

@@ -5,22 +5,17 @@ import 'dart:ui' as ui;
 
 import 'package:image/image.dart' as img;
 
-import 'package:labwright_rsrc/labwright_rsrc.dart'
+import 'package:labwright_rsrc/next.dart'
     show
-        LwClassRole,
-        LwDiagramClass,
-        LwDrawFlags,
-        LwDrawPart,
-        LwEndPlacement,
-        LwJunction,
-        LwNodeKind,
-        LwStanding,
-        LwObjectFlags,
-        LwObjectTextKind,
-        LwStructureKind,
-        LwTerminalRole,
+        LwClass,
+        LwFork,
+        LwImageForm,
+        LwObject,
+        LwPaint,
+        LwPaintFlags,
+        LwPaintPart,
+        LwTerminalHolderRole,
         LwTypeCode;
-import 'package:labwright_rsrc/next.dart' show LwImageForm;
 import 'package:material_ui/material_ui.dart';
 
 import 'bd_text_font.dart';
@@ -88,9 +83,9 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   late final Map<int, ViIcon> _subViIcons = {
     if (_scene case final scene?)
       for (final object in scene.table.objects)
-        if (object.node case final node? when node.kind == LwNodeKind.subVi)
+        if (object.isSubVi)
           if (widget.subViIcons[object.text.trim()] ??
-                  widget.subViIcons[node.subViName]
+                  widget.subViIcons[object.subViName]
               case final icon?)
             object.oid: icon,
   };
@@ -102,7 +97,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   };
   List<SceneObject> get _drawable => _scene?.drawable ?? const [];
   Rect get _content => _scene?.content ?? Rect.zero;
-  late final Map<LwClassRole, int> _counts = countBy(_drawable, (o) => o.role);
+  late final Map<SceneRole, int> _counts = countBy(_drawable, (o) => o.role);
 
   late final _outline = sceneOutline(_drawable);
 
@@ -322,24 +317,21 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   }
 }
 
-Color _kindColor(LwClassRole role) => switch (role) {
-  LwClassRole.node => const Color(0xFFE8C547),
-  LwClassRole.terminal => const Color(0xFF5C9BD6),
-  LwClassRole.terminalCluster => const Color(0xFF2BB8A8),
-  LwClassRole.structure => const Color(0xFF9A6B2E),
-  LwClassRole.frame => const Color(0xFF9A6B2E),
-  LwClassRole.decoration => const Color(0xFFBDBDBD),
-  LwClassRole.wire => const Color(0xFF303030),
-  LwClassRole.unknown ||
-  LwClassRole.root ||
-  LwClassRole.pane ||
-  LwClassRole.container ||
-  LwClassRole.control ||
-  LwClassRole.part => const Color(0xFF9E9E9E),
+Color _kindColor(SceneRole role) => switch (role) {
+  SceneRole.node => const Color(0xFFE8C547),
+  SceneRole.terminal => const Color(0xFF5C9BD6),
+  SceneRole.terminalCluster => const Color(0xFF2BB8A8),
+  SceneRole.structure => const Color(0xFF9A6B2E),
+  SceneRole.frame => const Color(0xFF9A6B2E),
+  SceneRole.decoration => const Color(0xFFBDBDBD),
+  SceneRole.wire => const Color(0xFF303030),
+  SceneRole.unknown ||
+  SceneRole.control ||
+  SceneRole.part => const Color(0xFF9E9E9E),
 };
 
 Color _objectColor(SceneObject object) =>
-    object.role == LwClassRole.terminal && TypeKind.of(object).known
+    object.role == SceneRole.terminal && TypeKind.of(object).known
     ? TypeKind.of(object).swatch
     : _kindColor(object.role);
 
@@ -470,8 +462,7 @@ String? _primDetail(SceneObject object, DiagramScene scene) {
   if (scenePrimResId(object) case final primResId?) {
     final opPart = switch (primitiveName(primResId)) {
       null => 'primResID $primResId (uncataloged — numeric id only)',
-      final op =>
-        'primResID $primResId = $op (${primitiveBasis(primResId)?.name})',
+      final op => 'primResID $primResId = $op',
     };
     return '$opPart · $iconPart';
   }
@@ -788,7 +779,7 @@ Future<Map<int, ui.Image>> xnodeFacadesOf(DiagramScene scene) async {
   final out = <int, ui.Image>{};
   for (final xnode in scene.objects) {
     final b = xnode.bounds;
-    final image = xnode.node?.image;
+    final image = xnode.image;
     if (b == null || image == null || image.form != LwImageForm.png) continue;
     if (image.width != b.width || image.height != b.height) continue;
     final decoded = img.decodePng(image.data);
@@ -995,18 +986,9 @@ class BdScene {
 
   final DiagramScene table;
 
-  SceneLabel? labelOf(int oid) => table.byOid[oid]?.label;
-
-  bool labelBold(int oid) => labelOf(oid)?.bold ?? false;
-
-  bool labelCentered(int oid) => labelOf(oid)?.centered ?? false;
-
-  int labelInset(int oid) => labelOf(oid)?.inset ?? scenePlainLabelInset;
-
-  late final List<SceneMark> paint = [
+  late final List<LwPaint> paint = [
     for (final item in table.paint)
-      if (!table.wireOf.containsKey(item.object.oid) ||
-          item.object.role != LwClassRole.wire ||
+      if (item.object.wire == null ||
           (_wireOids?.contains(item.object.oid) ?? true))
         item,
   ];
@@ -1026,7 +1008,7 @@ class BdScene {
   };
 
   late final Rect content = sceneContentRect(
-    drawable.where((o) => o.role != LwClassRole.wire),
+    drawable.where((o) => o.role != SceneRole.wire),
   );
 
   final Map<BdRunKey, BdTextRun> textLayoutCache = {};
@@ -1331,61 +1313,56 @@ class BdDiagramPainter extends CustomPainter {
 
     final arrayShellOids = {
       for (final o in objects)
-        if (o.diagramClass == LwDiagramClass.numeric && o.parentOid != null)
-          o.parentOid!,
+        if (o.cls == LwClass.numeric && o.parentOid != null) o.parentOid!,
     };
     final drawnSegments = <_BdWireSeg>[];
     final stampedPrimIcons = <({Rect dst, int id})>[];
     for (final item in scene.paint) {
-      final object = item.object;
+      final object = scene.table.of(item.object)!;
       final flags = item.flags;
       switch (item.part) {
-        case LwDrawPart.backing:
+        case LwPaintPart.backing:
           _paintLabelBacking(canvas, object);
           continue;
-        case LwDrawPart.text:
+        case LwPaintPart.text:
           _paintCaption(canvas, object);
           continue;
-        case LwDrawPart.arrow:
+        case LwPaintPart.arrow:
           _paintAttachmentArrow(canvas, item);
           continue;
-        case LwDrawPart.strip:
+        case LwPaintPart.strip:
           _drawCaseSelector(canvas, _rectOf(object));
           continue;
-        case LwDrawPart.whole:
+        case LwPaintPart.whole:
       }
-      if (flags.has(LwDrawFlags.shellWrap)) continue;
-      if (flags.has(LwDrawFlags.glyph)) {
-        _paintGlyph(canvas, item);
+      if (flags.shellWrap) continue;
+      if (flags.glyph) {
+        _paintGlyph(canvas, item, object);
         continue;
       }
-      if (flags.has(LwDrawFlags.wireTerminal)) {
+      if (flags.wireTerminal) {
         _paintWireTerminal(canvas, item);
         continue;
       }
-      final wire = scene.table.wireOf[object.oid];
-      if (wire != null && object.role == LwClassRole.wire) {
-        _drawSceneWire(canvas, wire, object, drawnSegments);
+      if (item.object.wire != null) {
+        _drawSceneWire(canvas, item.object, object, drawnSegments);
         _paintWireObject(canvas, object);
         continue;
       }
       switch (object.role) {
-        case LwClassRole.decoration:
+        case SceneRole.decoration:
           _paintDecoration(canvas, object);
-        case LwClassRole.wire:
+        case SceneRole.wire:
           _paintWireObject(canvas, object);
-        case LwClassRole.structure:
+        case SceneRole.structure:
           _paintStructure(canvas, object, arrayShellOids: arrayShellOids);
-        case LwClassRole.unknown ||
-            LwClassRole.root ||
-            LwClassRole.frame ||
-            LwClassRole.node ||
-            LwClassRole.terminal ||
-            LwClassRole.terminalCluster ||
-            LwClassRole.pane ||
-            LwClassRole.container ||
-            LwClassRole.control ||
-            LwClassRole.part:
+        case SceneRole.unknown ||
+            SceneRole.frame ||
+            SceneRole.node ||
+            SceneRole.terminal ||
+            SceneRole.terminalCluster ||
+            SceneRole.control ||
+            SceneRole.part:
           _paintSolid(canvas, object, stampedPrimIcons);
       }
     }
@@ -1394,9 +1371,9 @@ class BdDiagramPainter extends CustomPainter {
   bool _isBackdrop(SceneObject deco) {
     final bounds = deco.rect;
     for (final other in objects) {
-      if (other.role != LwClassRole.node &&
-          other.role != LwClassRole.structure &&
-          other.role != LwClassRole.terminal) {
+      if (other.role != SceneRole.node &&
+          other.role != SceneRole.structure &&
+          other.role != SceneRole.terminal) {
         continue;
       }
       if (identical(other, deco)) continue;
@@ -1412,7 +1389,7 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   void _paintDecoration(Canvas canvas, SceneObject object) {
-    if (object.diagramClass == LwDiagramClass.attachmentArrow) {
+    if (object.cls == LwClass.attachmentArrow) {
       return;
     }
     final rect = _rectOf(object);
@@ -1435,48 +1412,46 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  static const Set<LwStructureKind> _glyphStructures = {
-    LwStructureKind.for$,
-    LwStructureKind.while$,
-    LwStructureKind.case$,
-    LwStructureKind.flatSequence,
-    LwStructureKind.disable,
+  static const Set<LwClass> _glyphStructures = {
+    LwClass.forLoop,
+    LwClass.whileLoop,
+    LwClass.caseStructure,
+    LwClass.flatSequence,
+    LwClass.disableStructure,
   };
 
-  void _paintGlyph(Canvas canvas, SceneMark item) {
-    var owner = scene.table.parentOf(item.object);
+  void _paintGlyph(Canvas canvas, LwPaint item, SceneObject object) {
+    var owner = scene.table.parentOf(object);
     while (owner != null && owner.structure == null) {
       owner = scene.table.parentOf(owner);
     }
-    final kind = owner?.structure?.kind;
-    final bmp = item.glyph;
-    if (kind == null || !_glyphStructures.contains(kind) || bmp == null) {
+    final bmp = item.object.terminal?.termBMPs;
+    if (owner == null || !_glyphStructures.contains(owner.cls) || bmp == null) {
       return;
     }
     _drawStructureTerminal(
       canvas,
-      item.rect.shift(-origin),
+      sceneRect(item.rect).shift(-origin),
       bmp,
-      disabled: item.flags.has(LwDrawFlags.disabled),
+      disabled: item.flags.disabled,
     );
   }
 
-  void _paintWireTerminal(Canvas canvas, SceneMark item) {
-    final rect = item.rect.shift(-origin);
+  void _paintWireTerminal(Canvas canvas, LwPaint item) {
     final wire = item.wire;
-    final object = wire == null ? null : scene.table.byOid[wire.oid];
+    final object = scene.table.of(wire);
     if (wire == null || object == null) return;
     final (:color, disabled: wireDisabled, errorBraid: _) = _wireInk(
       wire,
       object,
     );
-    final disabled = item.flags.has(LwDrawFlags.disabled);
+    final holders = item.object.terminal?.terminals ?? const <LwObject>[];
     _drawBorderTerminalChrome(
       canvas,
-      rect,
-      item.borderRole,
+      sceneRect(item.rect).shift(-origin),
+      holders.isEmpty ? null : holders.first.terminalHolder?.role,
       item.flags,
-      disabled && !wireDisabled ? bdDimDisabled(color) : color,
+      item.flags.disabled && !wireDisabled ? bdDimDisabled(color) : color,
     );
   }
 
@@ -1486,7 +1461,7 @@ class BdDiagramPainter extends CustomPainter {
     required Set<int> arrayShellOids,
   }) {
     {
-      if (object.diagramClass == LwDiagramClass.cluster) {
+      if (object.cls == LwClass.cluster) {
         final rect = _rectOf(object);
         if (rect.width <= 40 && rect.height <= 24) {
           _drawSmallClusterBox(canvas, object, rect);
@@ -1501,23 +1476,22 @@ class BdDiagramPainter extends CustomPainter {
         null => null,
         final c => _dimFor(object.oid, c),
       };
-      if (object.diagramClass == LwDiagramClass.array &&
-          arrayShellOids.contains(object.oid)) {
+      if (object.cls == LwClass.array && arrayShellOids.contains(object.oid)) {
         _drawArrayConstantShell(canvas, object);
         return;
       }
       if (object.isFrame) return;
-      switch (object.structure?.kind) {
-        case LwStructureKind.for$:
+      switch (object.structure == null ? null : object.cls) {
+        case LwClass.forLoop:
           _drawForLoopBorder(canvas, rect, disabled: structDisabled);
-        case LwStructureKind.while$:
+        case LwClass.whileLoop:
           _drawWhileLoopBand(
             canvas,
             rect,
             structColor,
             disabled: structDisabled,
           );
-        case LwStructureKind.case$:
+        case LwClass.caseStructure:
           _drawStructureHatchBorder(
             canvas,
             rect,
@@ -1526,9 +1500,7 @@ class BdDiagramPainter extends CustomPainter {
             disabled: structDisabled,
             error: errorCaseOids.contains(object.oid),
           );
-          if (LwObjectFlags(
-            object.objFlags,
-          ).has(LwObjectFlags.caseInsensitive)) {
+          if (object.objFlags.tunnelHollow) {
             _drawCaseInsensitiveBadge(
               canvas,
               rect,
@@ -1536,9 +1508,9 @@ class BdDiagramPainter extends CustomPainter {
               oid: object.oid,
             );
           }
-        case LwStructureKind.flatSequence:
+        case LwClass.flatSequence:
           _drawFlatSequenceBorder(canvas, rect, object);
-        case LwStructureKind.disable:
+        case LwClass.disableStructure:
           if (object.structure!.shownDisabled) {
             final gray = _solidNoAa(
               _dimFor(object.oid, const Color(0xFF999999)),
@@ -1598,16 +1570,10 @@ class BdDiagramPainter extends CustomPainter {
               black,
             );
           }
-        case LwStructureKind.other ||
-            LwStructureKind.stackedSequence ||
-            LwStructureKind.event ||
-            LwStructureKind.timedLoop ||
-            LwStructureKind.inPlace ||
-            LwStructureKind.mathScript ||
-            null:
+        default:
           final frame =
               structColor ??
-              _dimFor(object.oid, _kindColor(LwClassRole.structure));
+              _dimFor(object.oid, _kindColor(SceneRole.structure));
           if (structColor != null) {
             canvas.drawRect(
               rect,
@@ -1640,7 +1606,7 @@ class BdDiagramPainter extends CustomPainter {
       rect.topLeft,
       rect.bottomRight,
       Paint()
-        ..color = _kindColor(LwClassRole.wire)
+        ..color = _kindColor(SceneRole.wire)
         ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.square,
     );
@@ -1663,34 +1629,31 @@ class BdDiagramPainter extends CustomPainter {
     List<({Rect dst, int id})> stampedPrimIcons,
   ) {
     final rect = _rectOf(object);
-    if (object.diagramClass == LwDiagramClass.cluster &&
+    if (object.cls == LwClass.cluster &&
         rect.width <= 40 &&
         rect.height <= 24) {
       _drawSmallClusterBox(canvas, object, rect);
       return;
     }
     switch (object.role) {
-      case LwClassRole.terminal:
+      case SceneRole.terminal:
         _paintTerminal(canvas, object, rect);
-      case LwClassRole.node:
+      case SceneRole.node:
         _paintNode(canvas, object, rect, stampedPrimIcons);
-      case LwClassRole.unknown ||
-          LwClassRole.root ||
-          LwClassRole.structure ||
-          LwClassRole.frame ||
-          LwClassRole.terminalCluster ||
-          LwClassRole.wire ||
-          LwClassRole.decoration ||
-          LwClassRole.pane ||
-          LwClassRole.container ||
-          LwClassRole.control ||
-          LwClassRole.part:
+      case SceneRole.unknown ||
+          SceneRole.structure ||
+          SceneRole.frame ||
+          SceneRole.terminalCluster ||
+          SceneRole.wire ||
+          SceneRole.decoration ||
+          SceneRole.control ||
+          SceneRole.part:
         _paintPlainSolid(canvas, object, rect);
     }
   }
 
   String? _constValueText(SceneObject object) {
-    if (object.role != LwClassRole.terminal) return null;
+    if (object.role != SceneRole.terminal) return null;
     final bounds = object.bounds;
     if (bounds == null || bounds.width <= 0 || bounds.height <= 0) return null;
     final constant = scene.table.parentOf(object)?.constant;
@@ -1719,7 +1682,7 @@ class BdDiagramPainter extends CustomPainter {
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
-      final elementKind = LwTypeCode.of(artType) == LwTypeCode.array
+      final elementKind = LwTypeCode(artType) == LwTypeCode.array
           ? object.elementTypeCode
           : null;
       final art = elementKind != null
@@ -1743,8 +1706,7 @@ class BdDiagramPainter extends CustomPainter {
           : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill),
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
-    if (object.diagramClass == LwDiagramClass.numeric &&
-        shellParent?.diagramClass == LwDiagramClass.array) {
+    if (object.cls == LwClass.numeric && shellParent?.cls == LwClass.array) {
       return;
     }
     if (isIndicator == true) {
@@ -1769,15 +1731,13 @@ class BdDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0,
       );
-      if (object.diagramClass == LwDiagramClass.string && box.width > 8) {
+      if (object.cls == LwClass.string && box.width > 8) {
         canvas.drawRect(
           Rect.fromLTWH(box.left, box.top, 4, box.height),
           _solidNoAa(border),
         );
       }
-      if (object.diagramClass == LwDiagramClass.path &&
-          box.width > 14 &&
-          box.height >= 17) {
+      if (object.cls == LwClass.path && box.width > 14 && box.height >= 17) {
         const glyphRows = [
           '####..',
           '#..#..',
@@ -1803,8 +1763,7 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     final isConstant =
-        constValue != null ||
-        shellParent?.diagramClass == LwDiagramClass.constant;
+        constValue != null || shellParent?.cls == LwClass.constant;
     if (isIndicator != true &&
         !isConstant &&
         box.width > 10 &&
@@ -1854,8 +1813,7 @@ class BdDiagramPainter extends CustomPainter {
                 .childrenOf(object)
                 .where(
                   (part) =>
-                      part.diagramClass == LwDiagramClass.controlPart &&
-                      part.bounds != null,
+                      part.cls == LwClass.controlPart && part.bounds != null,
                 )
                 .firstOrNull;
       if (marker != null && radixPart != null) {
@@ -1890,7 +1848,7 @@ class BdDiagramPainter extends CustomPainter {
     final glyph =
         constValue != null ||
             object.typeCode == null ||
-            (shellParent?.diagramClass == LwDiagramClass.constant &&
+            (shellParent?.cls == LwClass.constant &&
                 sceneDrawnConstText(shellParent) != null)
         ? null
         : typeCodeGlyph(object.typeCode!);
@@ -1913,7 +1871,7 @@ class BdDiagramPainter extends CustomPainter {
     Rect rect,
     List<({Rect dst, int id})> stampedPrimIcons,
   ) {
-    final isSubVi = object.node?.kind == LwNodeKind.subVi;
+    final isSubVi = object.isSubVi;
     final facade = xnodeFacades[object.oid];
     if (facade != null) {
       canvas.drawImageRect(
@@ -1924,7 +1882,7 @@ class BdDiagramPainter extends CustomPainter {
       );
       return;
     }
-    if (object.diagramClass == LwDiagramClass.bundleByName) {
+    if (object.cls == LwClass.bundleByName) {
       _paintGrowableNode(canvas, object, rect);
       return;
     }
@@ -2058,10 +2016,10 @@ class BdDiagramPainter extends CustomPainter {
     final nodeH = node.height;
     final nodeW = node.width;
     for (final dco in scene.table.childrenOf(object)) {
-      if (dco.diagramClass != LwDiagramClass.terminalHolder) continue;
+      if (dco.cls != LwClass.terminalHolder) continue;
       for (final t in scene.table.childrenOf(dco)) {
         final tb = (t.terminalRect ?? dco.terminalRect)?.shift(-node.topLeft);
-        if (t.diagramClass != LwDiagramClass.byNameTerminal || tb == null) {
+        if (t.cls != LwClass.byNameTerminal || tb == null) {
           continue;
         }
         if (tb.height >= nodeH) {
@@ -2216,10 +2174,11 @@ class BdDiagramPainter extends CustomPainter {
   /// line between the two centers enters the target's drawn box, its tail the pixel where the
   /// line from that tip to the label's center leaves the label, and the shaft runs from the
   /// tail toward the target's center, stopping short of the tip.
-  void _paintAttachmentArrow(Canvas canvas, SceneMark item) {
-    final target = item.target, box = item.targetRect;
-    final lb = item.object.bounds;
-    if (target == null || box == null || lb == null || box.isEmpty) return;
+  void _paintAttachmentArrow(Canvas canvas, LwPaint item) {
+    final target = scene.table.of(item.target);
+    final box = sceneRect(item.targetRect);
+    final lb = scene.table.of(item.object)?.bounds;
+    if (target == null || lb == null || box.isEmpty) return;
     final targetRect = _attachmentArtRect(target, box.shift(-origin));
     final labelRect = lb.shift(-origin);
     final labelCenter = _pixelOf(labelRect.center);
@@ -2315,8 +2274,8 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintCaption(Canvas canvas, SceneObject object) {
     {
-      final selector = object.diagramClass == LwDiagramClass.caseSelectorLabel;
-      if (selector || object.diagramClass == LwDiagramClass.textLabel) {
+      final selector = object.cls == LwClass.caseSelectorLabel;
+      if (selector || object.cls == LwClass.textLabel) {
         String? text = selector
             ? (object.text.trim().isEmpty ? null : object.text)
             : object.text.trim();
@@ -2342,7 +2301,7 @@ class BdDiagramPainter extends CustomPainter {
         if (text == null || text.isEmpty) return;
         final rect = _rectOf(object);
         if (rect.width < 8 || rect.height < 8) return;
-        final cellHeight = object.label?.cellHeight;
+        final cellHeight = object.labelCellHeight;
         final fontSize = cellHeight == null
             ? kBdTextSize
             : bdEmForCellHeight(cellHeight);
@@ -2353,12 +2312,10 @@ class BdDiagramPainter extends CustomPainter {
             bdDecodedColor(object.foreground) ?? Colors.black,
           ),
           fontSize: fontSize,
-          fontWeight: scene.labelBold(object.oid)
-              ? FontWeight.w700
-              : FontWeight.w400,
+          fontWeight: object.labelBold ? FontWeight.w700 : FontWeight.w400,
           maxLines: math.max(1, (rect.height / bdLineBox(fontSize)).round()),
         );
-        final centered = !selector && scene.labelCentered(object.oid);
+        final centered = !selector && object.labelCentered;
         _paintText(
           canvas,
           run,
@@ -2366,8 +2323,7 @@ class BdDiagramPainter extends CustomPainter {
               ? Offset(rect.left + 1, bdCenteredTextTop(rect, run.height))
               : centered
               ? Offset(bdCenteredLabelLeft(rect, run.width), rect.top + 1)
-              : rect.topLeft +
-                    Offset(scene.labelInset(object.oid).toDouble(), 1),
+              : rect.topLeft + Offset(object.labelInset.toDouble(), 1),
           clip: selector
               ? Rect.fromLTRB(rect.left, rect.top, rect.right - 4, rect.bottom)
               : null,
@@ -2375,8 +2331,7 @@ class BdDiagramPainter extends CustomPainter {
         return;
       }
       final String? text;
-      if (object.role == LwClassRole.structure ||
-          object.role == LwClassRole.node) {
+      if (object.role == SceneRole.structure || object.role == SceneRole.node) {
         text = null;
       } else {
         final literal = sceneDrawnConstText(object);
@@ -2394,73 +2349,10 @@ class BdDiagramPainter extends CustomPainter {
       _paintText(
         canvas,
         run,
-        rect.topLeft + Offset(scene.labelInset(object.oid).toDouble(), 1),
+        rect.topLeft + Offset(object.labelInset.toDouble(), 1),
         clip: rect.deflate(1),
       );
     }
-  }
-
-  late final List<(Rect, SceneObject)> _artNodes = [
-    for (final o in objects)
-      if (sceneIconId(o, scene: scene.table) case final id?
-          when primIcons[id] != null)
-        (_rectOf(o), o),
-  ];
-
-  static bool _reversed(List<Offset> leg) =>
-      leg.first.dx > leg.last.dx || leg.first.dy > leg.last.dy;
-
-  static int _step(Offset v, bool horizontal) =>
-      (horizontal ? v.dx : v.dy).sign.toInt();
-
-  List<Offset>? _stubAcrossArt(SceneWire wire, List<Offset> leg) {
-    final lo = leg.first, hi = leg.last;
-    if (lo != hi &&
-        !wire.ends.any(
-          (e) => e.behind || e.placed == LwEndPlacement.stubBent,
-        )) {
-      return null;
-    }
-    final bool horizontal;
-    if (lo.dy == hi.dy && lo.dx != hi.dx) {
-      horizontal = true;
-    } else if (lo.dx == hi.dx && lo.dy != hi.dy) {
-      horizontal = false;
-    } else {
-      final heading = wire.ends
-          .map((e) => e.heading)
-          .firstWhere((h) => h != Offset.zero, orElse: () => Offset.zero);
-      if (heading == Offset.zero) return null;
-      horizontal = heading.dx != 0;
-    }
-    double? edge(Offset p, int sign) {
-      final end = wire.ends
-          .where((e) => _step(e.heading, horizontal) == sign)
-          .firstOrNull;
-      final art = end == null ? null : _artOf(end);
-      if (art == null) return null;
-      final (box, object) = art;
-      final probe = horizontal
-          ? p.translate(sign.toDouble(), 0)
-          : p.translate(0, sign.toDouble());
-      final face = switch ((horizontal, sign < 0)) {
-        (true, true) => box.right == p.dx,
-        (true, false) => box.left == probe.dx,
-        (false, true) => box.bottom == p.dy,
-        (false, false) => box.top == probe.dy,
-      };
-      if (!face || !box.contains(probe)) return null;
-      final found = _inkEdgeAt(object, horizontal, p, sign);
-      if (found == null) return null;
-      return (sign < 0 ? found : found - 1) -
-          (horizontal ? origin.dx : origin.dy);
-    }
-
-    final low = edge(lo, -1) ?? (horizontal ? lo.dx : lo.dy);
-    final high = edge(hi, 1) ?? (horizontal ? hi.dx : hi.dy);
-    return horizontal
-        ? [Offset(low, lo.dy), Offset(high, hi.dy)]
-        : [Offset(lo.dx, low), Offset(hi.dx, high)];
   }
 
   late final List<(Rect, SceneObject)> _iconNodes = [
@@ -2475,24 +2367,6 @@ class BdDiagramPainter extends CustomPainter {
       if (node.$1 == box) return node;
     }
     return null;
-  }
-
-  (Rect, SceneObject)? _artOf(SceneWireEnd end) {
-    final node = _artBox(end.anchor);
-    if (node == null || !_artNodes.any((a) => a.$1 == node.$1)) return null;
-    return node;
-  }
-
-  (SceneWireEnd, SceneWireEnd) _legEnds(SceneWire wire, List<Offset> leg) {
-    final first = wire.ends.first, last = wire.ends.last;
-    final step = leg.first - leg[1];
-    final travel = Offset(step.dx.sign, step.dy.sign);
-    if (travel != Offset.zero &&
-        last.heading == travel &&
-        first.heading != travel) {
-      return (last, first);
-    }
-    return (first, last);
   }
 
   Rect? _inkRect(Rect box, SceneObject object) {
@@ -2514,127 +2388,46 @@ class BdDiagramPainter extends CustomPainter {
         scene: scene.table,
       );
 
-  bool _meetStubArt(SceneWireEnd end, List<Offset> leg, int at) {
-    final art = _artOf(end);
-    if (art == null) return true;
-    final (box, object) = art;
-    final horizontal = end.heading.dx != 0;
-    if (!horizontal && end.heading.dy == 0) return true;
-    final d = _step(end.heading, horizontal);
-    final p = leg[at];
-    final q = leg[at == 0 ? 1 : at - 1];
-    final cross = horizontal ? p.dy : p.dx;
-    if (cross < (horizontal ? box.top : box.left) ||
-        cross >= (horizontal ? box.bottom : box.right)) {
-      return true;
-    }
-    final along = horizontal ? p.dx : p.dy;
-    final face = d > 0
-        ? (horizontal ? box.left : box.top) - 1
-        : (horizontal ? box.right : box.bottom) + 1;
-    if (along != face) return true;
-    final edge = _inkEdgeAt(object, horizontal, p, d);
-    if (edge == null) return true;
-    final target = edge - d - (horizontal ? origin.dx : origin.dy);
-    leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
-    return (target - (horizontal ? q.dx : q.dy)) * -d <= 0 || at == 0;
-  }
-
-  void _meetArt(SceneWire wire, List<List<Offset>> legs) {
-    if (legs.length != 1 || legs.single.length < 2 || wire.ends.length < 2) {
+  void _meetArt(LwObject wire, List<List<Offset>> legs) {
+    final ends = [
+      for (final t in wire.wire!.terminals)
+        if (t != null) t,
+    ];
+    if (legs.length != 1 || legs.single.length < 2 || ends.length < 2) {
       return;
     }
     final leg = legs.single;
-    final stub = wire.stubbed;
-    final (head, tail) = stub
-        ? _legEnds(wire, leg)
-        : (wire.ends.first, wire.ends.last);
-    for (final last in [false, true]) {
-      final end = last ? tail : head;
-      final at = last ? leg.length - 1 : 0;
-      final p = leg[at], q = leg[last ? at - 1 : 1];
-      final horizontal = p.dy == q.dy;
-      if (!horizontal && p.dx != q.dx) continue;
-      final d = (horizontal ? p.dx - q.dx : p.dy - q.dy).sign.toInt();
-      if (d == 0) continue;
-      final along = horizontal ? p.dx : p.dy;
-      if (stub && leg.length > 2) {
-        if (!_meetStubArt(end, leg, at)) {
-          legs.clear();
-          return;
-        }
-        continue;
-      }
-      if (stub) {
-        final art = _artOf(end);
-        if (art == null) continue;
-        final (box, object) = art;
-        final cross = horizontal ? p.dy : p.dx;
-        if (cross < (horizontal ? box.top : box.left) ||
-            cross >= (horizontal ? box.bottom : box.right)) {
-          continue;
-        }
-        final face = d > 0
-            ? (horizontal ? box.left : box.top) - 1
-            : (horizontal ? box.right : box.bottom);
-        if (along != face) continue;
-        final edge = _inkEdgeAt(object, horizontal, p, d);
-        if (edge == null) continue;
-        final target =
-            (d > 0 ? edge - 1 : edge) - (horizontal ? origin.dx : origin.dy);
-        leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
-        continue;
-      }
-      final node = _artBox(end.anchor);
-      if (node == null) continue;
-      final (box, object) = node;
-      if (!last) {
-        if (end.placed != LwEndPlacement.center) continue;
-        final ink = _inkRect(box, object) ?? box;
-        leg[0] = horizontal
-            ? Offset(ink.center.dx, p.dy)
-            : Offset(p.dx, ink.center.dy);
-        continue;
-      }
-      final lo = horizontal ? box.left : box.top;
-      final hi = (horizontal ? box.right : box.bottom) - 1;
-      final cross = horizontal ? p.dy : p.dx;
-      if (cross < (horizontal ? box.top : box.left) ||
-          cross >= (horizontal ? box.bottom : box.right)) {
-        continue;
-      }
-      final edge = _inkEdgeAt(object, horizontal, p, d);
-      final ink = _inkRect(box, object) ?? box;
-      final shift = horizontal ? origin.dx : origin.dy;
-      final closing = end.placed == LwEndPlacement.closing;
-      final onFace = end.placed == LwEndPlacement.face;
-      if (onFace || (!closing && along > lo && along < hi)) {
-        final faceEdge = onFace
-            ? _inkEdgeAt(object, horizontal, p, along == lo ? 1 : -1)
-            : edge;
-        final target = faceEdge != null
-            ? faceEdge - shift
-            : horizontal
-            ? ink.center.dx
-            : ink.center.dy;
-        leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
-      } else if (along > lo && along < hi) {
-        final target = edge != null
-            ? edge - shift
-            : d > 0
-            ? (horizontal ? ink.left : ink.top)
-            : (horizontal ? ink.right : ink.bottom) - 1;
-        if ((target - (horizontal ? q.dx : q.dy)) * d > 0) {
-          leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
-        } else if (end.behind) {
-          leg.removeLast();
-        }
-      }
+    final at = leg.length - 1;
+    final p = leg[at], q = leg[at - 1];
+    final horizontal = p.dy == q.dy;
+    if (!horizontal && p.dx != q.dx) return;
+    final d = (horizontal ? p.dx - q.dx : p.dy - q.dy).sign.toInt();
+    if (d == 0) return;
+    final node = _artBox(sceneAnchor(ends.last));
+    if (node == null) return;
+    final (box, object) = node;
+    final along = horizontal ? p.dx : p.dy;
+    final lo = horizontal ? box.left : box.top;
+    final hi = (horizontal ? box.right : box.bottom) - 1;
+    final cross = horizontal ? p.dy : p.dx;
+    if (cross < (horizontal ? box.top : box.left) ||
+        cross >= (horizontal ? box.bottom : box.right) ||
+        along <= lo ||
+        along >= hi) {
+      return;
     }
+    final edge = _inkEdgeAt(object, horizontal, p, d);
+    final ink = _inkRect(box, object) ?? box;
+    final target = edge != null
+        ? edge - (horizontal ? origin.dx : origin.dy)
+        : horizontal
+        ? ink.center.dx
+        : ink.center.dy;
+    leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
   }
 
   ({Color color, bool disabled, bool errorBraid}) _wireInk(
-    SceneWire wire,
+    LwObject wire,
     SceneObject object,
   ) {
     var color = wireColor(wire) ?? kBdWireColor;
@@ -2653,7 +2446,7 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawSceneWire(
     Canvas canvas,
-    SceneWire wire,
+    LwObject wire,
     SceneObject object,
     List<_BdWireSeg> drawn,
   ) {
@@ -2661,26 +2454,17 @@ class BdDiagramPainter extends CustomPainter {
     final (:color, disabled: _, :errorBraid) = _wireInk(wire, object);
     final legs = <List<Offset>>[];
     final junctions = <Offset>{};
-    for (final segment in wire.segments) {
-      final from = segment.from - origin, to = segment.to - origin;
+    for (final segment in wire.wire!.segments) {
+      final from = scenePoint(segment.from) - origin;
+      final to = scenePoint(segment.to) - origin;
       if (legs.isEmpty || legs.last.last != from) {
         legs.add([from]);
       }
       legs.last.add(to);
-      if (segment.fromJunction != LwJunction.none) junctions.add(from);
-      if (segment.toJunction != LwJunction.none) junctions.add(to);
+      if (segment.fromFork != LwFork.none) junctions.add(from);
+      if (segment.toFork != LwFork.none) junctions.add(to);
     }
-    if (wire.stubbed && legs.length == 1 && legs.single.length == 2) {
-      final leg = legs.single;
-      final across = _stubAcrossArt(wire, leg);
-      if (across != null) {
-        leg.setAll(0, across);
-        if (wire.ends.any((e) => e.behind) && _reversed(leg)) legs.clear();
-      }
-    }
-    if (!wire.stubbed) {
-      legs.removeWhere((leg) => leg.every((p) => p == leg.first));
-    }
+    legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     if (junctions.isEmpty) _meetArt(wire, legs);
     final fill = _solidNoAa(color);
     _strokeWireLegs(
@@ -2896,7 +2680,7 @@ class BdDiagramPainter extends CustomPainter {
     var elementType = TypeKind.unknown;
     SceneObject? element;
     for (final c in children) {
-      if (c.diagramClass != LwDiagramClass.numeric) continue;
+      if (c.cls != LwClass.numeric) continue;
       if (TypeKind.of(c).known) elementType = TypeKind.of(c);
       if (c.bounds != null &&
           (element == null || c.bounds!.right > element.bounds!.right)) {
@@ -2930,19 +2714,14 @@ class BdDiagramPainter extends CustomPainter {
     }
     for (final c in children) {
       final b = c.bounds;
-      if (c.diagramClass == LwDiagramClass.numeric &&
-          b != null &&
-          !identical(c, element)) {
+      if (c.cls == LwClass.numeric && b != null && !identical(c, element)) {
         for (final part in scene.table.childrenOf(c)) {
           final pb = part.bounds;
           if (pb == null) continue;
-          if (part.diagramClass == LwDiagramClass.controlPart ||
-              part.diagramClass == LwDiagramClass.chrome) {
+          if (part.cls == LwClass.controlPart || part.cls == LwClass.chrome) {
             border(pb);
           }
-          if (part.diagramClass == LwDiagramClass.chrome &&
-              pb.width >= 10 &&
-              pb.height >= 12) {
+          if (part.cls == LwClass.chrome && pb.width >= 10 && pb.height >= 12) {
             final indexText = '$firstShown';
             final run = _layoutText(
               indexText,
@@ -2958,7 +2737,7 @@ class BdDiagramPainter extends CustomPainter {
               ),
             );
           }
-          if (part.diagramClass == LwDiagramClass.controlPart) {
+          if (part.cls == LwClass.controlPart) {
             final up = pb.top == b.top;
             final cx = pb.left + 3 - origin.dx;
             for (var i = 0; i < 4; i++) {
@@ -2981,9 +2760,7 @@ class BdDiagramPainter extends CustomPainter {
     var gridArea = double.infinity;
     for (final c in children) {
       final b = c.bounds;
-      if (c.diagramClass != LwDiagramClass.chrome ||
-          b == null ||
-          !contains(b, cell)) {
+      if (c.cls != LwClass.chrome || b == null || !contains(b, cell)) {
         continue;
       }
       final area = b.width * b.height;
@@ -3001,8 +2778,7 @@ class BdDiagramPainter extends CustomPainter {
     final marker = kBdRadixMarkerGlyphs[formatConversion(format)];
     var radixDx = 2, radixDy = 3;
     for (final part in scene.table.childrenOf(element)) {
-      if (part.diagramClass == LwDiagramClass.controlPart &&
-          part.bounds != null) {
+      if (part.cls == LwClass.controlPart && part.bounds != null) {
         radixDx = (part.bounds!.left - cell.left).toInt();
         radixDy = (part.bounds!.top - cell.top).toInt();
       }
@@ -3448,21 +3224,21 @@ class BdDiagramPainter extends CustomPainter {
   void _drawBorderTerminalChrome(
     Canvas canvas,
     Rect t,
-    LwTerminalRole? role,
-    LwDrawFlags flags,
+    LwTerminalHolderRole? role,
+    LwPaintFlags flags,
     Color wireColor,
   ) {
-    final disabled = flags.has(LwDrawFlags.disabled);
+    final disabled = flags.disabled;
     final ringColor = disabled ? kBdDisabledChromeGray : kBdTunnelBorder;
     final creamColor = disabled
         ? bdDimDisabled(kBdTerminalFill)
         : kBdTerminalFill;
     final noAa = _solidNoAa(wireColor);
-    if (role == LwTerminalRole.tunnel ||
-        role == LwTerminalRole.sequenceTunnel ||
-        role == LwTerminalRole.frameTunnel) {
+    if (role == LwTerminalHolderRole.tunnel ||
+        role == LwTerminalHolderRole.sequenceTunnel ||
+        role == LwTerminalHolderRole.frameTunnel) {
       {
-        if (flags.has(LwDrawFlags.hollow)) {
+        if (flags.hollow) {
           canvas.drawRect(t, _solidNoAa(creamColor));
           if (t.width == 9 && t.height == 9) {
             const ring = ['xx.xx', 'x...x', 'x...x', 'x...x', 'xx.xx'];
@@ -3470,9 +3246,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         } else {
           canvas.drawRect(t, noAa);
-          if (flags.has(LwDrawFlags.centerDot) &&
-              t.width >= 7 &&
-              t.height >= 7) {
+          if (flags.centerDot && t.width >= 7 && t.height >= 7) {
             final cx = t.left + (t.width - 3) / 2;
             final cy = t.top + (t.height - 3) / 2;
             canvas.drawRect(
@@ -3496,13 +3270,13 @@ class BdDiagramPainter extends CustomPainter {
             ..isAntiAlias = false,
         );
       }
-    } else if (role == LwTerminalRole.shiftLeft ||
-        role == LwTerminalRole.shiftRight) {
+    } else if (role == LwTerminalHolderRole.shiftLeft ||
+        role == LwTerminalHolderRole.shiftRight) {
       {
         canvas.drawRect(t, noAa);
         canvas.drawRect(t.deflate(2), _solidNoAa(creamColor));
         if (t.width == 16 && t.height == 12) {
-          final down = role == LwTerminalRole.shiftLeft;
+          final down = role == LwTerminalHolderRole.shiftLeft;
           for (var i = 0; i < 5; i++) {
             final width = down ? 10 - 2 * i : 2 + 2 * i;
             final row = (down ? 2 + i : 1 + i).toDouble();
@@ -3518,7 +3292,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         }
       }
-    } else if (role == LwTerminalRole.selector) {
+    } else if (role == LwTerminalHolderRole.selector) {
       {
         canvas.drawRect(t, noAa);
         canvas.drawRect(t.deflate(1), _solidNoAa(creamColor));
@@ -4076,7 +3850,7 @@ class BdDiagramPainter extends CustomPainter {
     canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
     canvas.drawRect(rect.deflate(2), _solidNoAa(tint));
     canvas.drawRect(rect.deflate(3), _solidNoAa(Colors.white));
-    if (scene.table.parentOf(object)?.diagramClass != LwDiagramClass.constant) {
+    if (scene.table.parentOf(object)?.cls != LwClass.constant) {
       return;
     }
     const glyphRows = [
@@ -4237,15 +4011,20 @@ class _DetailsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bounds = object.bounds;
     final className = diagramClassName(object.classCode);
-    final standing = diagramClassStanding(object.classCode);
-    final conf = standing == LwStanding.confirmed ? '' : ' (${standing.name})';
+    final items = [
+      for (final c in table.childrenOf(object))
+        if (c.cls == LwClass.itemList) ...?c.model.part?.bufValue,
+    ];
+    final tips = [
+      for (final c in table.childrenOf(object)) ...?c.model.tipStrip?.tipTexts,
+    ];
     final kind = TypeKind.of(object);
     final label = object.text.trim();
     return HeapDetailsCard(
       swatch: _objectColor(object),
       title: label.isNotEmpty ? label : className,
       subtitle:
-          '$className$conf · class 0x${object.classCode.toRadixString(16)} · oid ${object.oid}'
+          '$className · class 0x${object.classCode.toRadixString(16)} · oid ${object.oid}'
           '${object.labelHidden ? ' · hidden' : ''}'
           '$_shownFrame'
           '${_iconStatusSuffix(object, table)}'
@@ -4255,18 +4034,14 @@ class _DetailsCard extends StatelessWidget {
       details: [
         if (_primDetail(object, table) case final prim?)
           detailLine('primitive', prim),
-        if (table.textsOf(object.oid, LwObjectTextKind.item) case final items
-            when items.isNotEmpty)
+        if (items.isNotEmpty)
           detailLine(
             'values',
             items.take(8).join(', ') + (items.length > 8 ? ', …' : ''),
           ),
-        for (final help in table.textsOf(object.oid, LwObjectTextKind.help))
-          if (stripHelpMarkup(help).isNotEmpty)
-            detailLine('help', stripHelpMarkup(help)),
-        for (final tip in table.textsOf(object.oid, LwObjectTextKind.tip))
-          if (stripHelpMarkup(tip).isNotEmpty)
-            detailLine('tip', stripHelpMarkup(tip)),
+        for (final (k, text) in tips.indexed)
+          if (stripHelpMarkup(text).isNotEmpty)
+            detailLine(k == 0 ? 'help' : 'tip', stripHelpMarkup(text)),
         if (object.constant?.string case final text? when text.isNotEmpty)
           detailLine('const', text),
         if (members.isNotEmpty)
@@ -4292,10 +4067,7 @@ class _BdOutline extends StatelessWidget {
     final structs = outline.structuresByClass.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final labeledNodes = outline.labeledNodes;
-    if (structs.isEmpty &&
-        labeledNodes.isEmpty &&
-        linkedSubVis.isEmpty &&
-        outline.standing.isEmpty) {
+    if (structs.isEmpty && labeledNodes.isEmpty && linkedSubVis.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -4341,42 +4113,6 @@ class _BdOutline extends StatelessWidget {
                 labeledNodes,
               ),
             ),
-          if (outline.standing.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text(
-                    'Class confidence:',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    '${outline.standing[LwStanding.confirmed] ?? 0} confirmed',
-                    style: muted,
-                  ),
-                  Text(
-                    '${outline.standing[LwStanding.inferred] ?? 0} inferred',
-                    style: muted,
-                  ),
-                  Text(
-                    '${(outline.standing[LwStanding.shapeOnly] ?? 0) + (outline.standing[LwStanding.unnamed] ?? 0)} guessed',
-                    style: muted,
-                  ),
-                ],
-              ),
-            ),
-            const Text(
-              '(how solid each object’s classification is — not dataflow / execution order)',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ],
         ],
       ),
     );

@@ -1,26 +1,23 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show
-        LwClassRole,
-        LwDiagramClass,
-        LwPrimitiveNameBasis,
-        LwPrimitive,
-        LwStanding;
+import 'package:labwright_rsrc/next.dart' show LwClass, lwCatalog;
 
 import 'diagram_scene.dart';
 
 const int _hexRadix = 16;
 
-String diagramClassName(int classCode) =>
-    LwDiagramClass.of(classCode)?.name ??
-    'class 0x${classCode.toRadixString(_hexRadix)}';
+final RegExp _wordStart = RegExp(r'(?<=[a-z0-9])(?=[A-Z])');
 
-LwStanding diagramClassStanding(int classCode) =>
-    LwDiagramClass.of(classCode)?.standing ?? LwStanding.unnamed;
+String diagramClassName(int classCode) {
+  final name = LwClass(classCode).name;
+  if (name == null) return 'class 0x${classCode.toRadixString(_hexRadix)}';
+  final words = name.split(_wordStart).join(' ').toLowerCase();
+  return words[0].toUpperCase() + words.substring(1);
+}
 
-String? primitiveName(int primResId) => LwPrimitive.of(primResId)?.name;
+final Map<int, String> _primitiveNames = {
+  for (final p in lwCatalog.primitives) p.id: p.name,
+};
 
-LwPrimitiveNameBasis? primitiveBasis(int primResId) =>
-    LwPrimitive.of(primResId)?.nameBasis;
+String? primitiveName(int primResId) => _primitiveNames[primResId];
 
 String primitiveSlug(String name) => name
     .toLowerCase()
@@ -31,48 +28,41 @@ typedef SceneOutline = ({
   Map<String, int> structuresByClass,
   List<String> labeledNodes,
   int nodeCount,
-  Map<LwStanding, int> standing,
 });
 
 SceneOutline sceneOutline(Iterable<SceneObject> drawn) {
   final byClass = <String, int>{};
   final labeledNodes = <String>[];
   var nodeCount = 0;
-  final standing = <LwStanding, int>{};
   for (final o in drawn) {
-    if (o.role == LwClassRole.structure) {
+    if (o.role == SceneRole.structure) {
       final name = diagramClassName(o.classCode);
       byClass[name] = (byClass[name] ?? 0) + 1;
-    } else if (o.role == LwClassRole.node) {
+    } else if (o.role == SceneRole.node) {
       nodeCount++;
       final label = o.text.trim();
       if (label.isNotEmpty && !labeledNodes.contains(label)) {
         labeledNodes.add(label);
       }
-    } else {
-      continue;
     }
-    final s = diagramClassStanding(o.classCode);
-    standing[s] = (standing[s] ?? 0) + 1;
   }
   return (
     structuresByClass: byClass,
     labeledNodes: labeledNodes,
     nodeCount: nodeCount,
-    standing: standing,
   );
 }
 
 Set<SceneObject> sceneMembersOf(DiagramScene scene, SceneObject? object) {
   if (object == null) return const {};
-  final structure = object.role == LwClassRole.structure;
+  final structure = object.role == SceneRole.structure;
   return {
     for (var i = object.index + 1; i < object.end; i++)
       if (scene.objects[i] case final m
           when m.drawn &&
               (!structure ||
-                  m.role == LwClassRole.node ||
-                  m.role == LwClassRole.structure))
+                  m.role == SceneRole.node ||
+                  m.role == SceneRole.structure))
         m,
   };
 }

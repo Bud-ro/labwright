@@ -1,5 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwConstantKind, LwTypeCode, LwTypeCodeFamily;
+import 'package:labwright_rsrc/next.dart' show LwTypeCode;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -53,22 +52,12 @@ String? sceneDrawnConstText(SceneObject? holder) {
   return trimmed.isEmpty ? null : trimmed;
 }
 
-List<num>? sceneArrayNumbers(SceneConstant? constant) {
-  if (constant == null ||
-      constant.kind != LwConstantKind.array ||
-      !_flatNumeric(constant.elementCode)) {
-    return null;
-  }
-  final out = <num>[];
-  for (final e in constant.elements) {
-    final n = e.numeric;
-    if (n == null) return null;
-    out.add(n);
-  }
-  return out;
-}
+List<num>? sceneArrayNumbers(SceneConstant? constant) =>
+    constant == null || !constant.isArray || !_flatNumeric(constant.elementCode)
+    ? null
+    : constant.numbers;
 
-String? typeCodeGlyph(int code) => switch (LwTypeCode.of(code)) {
+String? typeCodeGlyph(int code) => switch (LwTypeCode(code)) {
   LwTypeCode.i8 => 'I8',
   LwTypeCode.i16 => 'I16',
   LwTypeCode.i32 => 'I32',
@@ -89,32 +78,14 @@ String? typeCodeGlyph(int code) => switch (LwTypeCode.of(code)) {
 };
 
 bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
-  LwTypeCodeFamily.integer ||
-  LwTypeCodeFamily.enum$ ||
-  LwTypeCodeFamily.float => true,
-  LwTypeCodeFamily.other ||
-  LwTypeCodeFamily.void$ ||
-  LwTypeCodeFamily.complex ||
-  LwTypeCodeFamily.fixedPoint ||
-  LwTypeCodeFamily.boolean ||
-  LwTypeCodeFamily.string ||
-  LwTypeCodeFamily.path ||
-  LwTypeCodeFamily.picture ||
-  LwTypeCodeFamily.timestamp ||
-  LwTypeCodeFamily.array ||
-  LwTypeCodeFamily.cluster ||
-  LwTypeCodeFamily.variant ||
-  LwTypeCodeFamily.waveform ||
-  LwTypeCodeFamily.refnum ||
-  LwTypeCodeFamily.class$ ||
-  LwTypeCodeFamily.function ||
-  LwTypeCodeFamily.typedef ||
-  LwTypeCodeFamily.tag => false,
+  TypeFamily.integer || TypeFamily.enum$ || TypeFamily.float => true,
+  TypeFamily.other || TypeFamily.void$ || _ => false,
 };
 
 List<int>? sceneArrayDims(SceneConstant? constant) =>
     sceneArrayNumbers(constant) != null ||
-        (constant?.kind == LwConstantKind.array &&
-            constant?.elementCode == LwTypeCode.string.value)
+        (constant != null &&
+            constant.isArray &&
+            constant.elementCode == LwTypeCode.string.value)
     ? constant!.dims
     : null;

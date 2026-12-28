@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwDiagramClass, LwTypeCode;
+import 'package:labwright_rsrc/next.dart' show LwClass, LwTypeCode;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -318,7 +317,7 @@ void main() {
           var bestDiff = 1 << 30;
           for (final o in scene.drawable) {
             final b = o.bounds;
-            if (o.diagramClass != LwDiagramClass.panelTerminal ||
+            if (o.cls != LwClass.panelTerminal ||
                 b == null ||
                 b.width != _terminalArtWidth ||
                 b.height != _terminalArtHeight ||

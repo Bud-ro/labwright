@@ -192,13 +192,11 @@ void main() {
       ),
     );
     expect(find.text('Control flow:'), findsOneWidget);
-    expect(find.text('While Loop ×1'), findsOneWidget);
+    expect(find.text('While loop ×1'), findsOneWidget);
     expect(
       find.textContaining('Diagram-labeled nodes (1): Acquire.vi'),
       findsOneWidget,
     );
-    expect(find.text('Class confidence:'), findsOneWidget);
-    expect(find.textContaining('not dataflow'), findsOneWidget);
   });
 
   testWidgets('BD outline lists the linked subVIs from the LIbd block', (

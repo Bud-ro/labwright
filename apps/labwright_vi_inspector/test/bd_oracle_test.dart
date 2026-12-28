@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
 import 'package:labwright_rsrc/next.dart' as next;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -44,7 +43,7 @@ Future<BdRaster?> rasterRecords(
 
 bool _allWithin(Iterable<SceneObject> drawable, Rect content) {
   for (final object in drawable) {
-    if (object.role == LwClassRole.wire) continue;
+    if (object.role == SceneRole.wire) continue;
     final b = object.rect;
     if (b.left < content.left ||
         b.top < content.top ||
@@ -328,7 +327,7 @@ void main() {
     test('a diagram exposes one wire with two resolved end anchors', () {
       final wires = sceneFromRecords(wireDiagram()).wires;
       expect(wires.length, 1);
-      expect(wires.single.ends.where((e) => e.anchor != null).length, 2);
+      expect(wireEnds(wires.single).where((e) => e.anchor != null).length, 2);
     });
 
     testWidgets('a wire changes the render (vs the same diagram wire-free)', (
@@ -472,7 +471,7 @@ void main() {
     final drawable = scene.drawn;
     expect(drawable, isNotEmpty);
     final content = sceneContentRect(
-      drawable.where((o) => o.role != LwClassRole.wire),
+      drawable.where((o) => o.role != SceneRole.wire),
     );
     expect(_allWithin(drawable, content), isTrue);
     final loop = scene.byOid[2]!;
@@ -505,7 +504,7 @@ void main() {
 
       final drawable = table.drawn;
       final content = sceneContentRect(
-        drawable.where((o) => o.role != LwClassRole.wire),
+        drawable.where((o) => o.role != SceneRole.wire),
       );
       expect(_allWithin(drawable, content), isTrue);
     }, tags: 'corpus');

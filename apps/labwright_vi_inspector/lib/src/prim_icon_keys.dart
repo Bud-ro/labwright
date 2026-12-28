@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwPrimitive;
+import 'package:labwright_rsrc/next.dart' show LwFlags;
 
 const int _optionKeyBase = -0x1800000000000000;
 const int _optionShift = 8;
@@ -87,14 +87,19 @@ int? parsePrimIconName(String name) {
 }
 
 enum PrimIconOption {
-  lines(LwPrimitive.readFromTextFile, 'lines'),
-  legacyData(LwPrimitive.typeCast, '4x');
+  lines('Read from Text File', 'lines'),
+  legacyData('Type Cast', '4x');
 
   const PrimIconOption(this.primitive, this.suffix);
 
-  final LwPrimitive primitive;
+  final String primitive;
 
   final String suffix;
+
+  bool on(LwFlags flags) => switch (this) {
+    lines => flags.readLines,
+    legacyData => flags.convertLegacy,
+  };
 
   static PrimIconOption? bySuffix(String suffix) {
     for (final option in values) {
