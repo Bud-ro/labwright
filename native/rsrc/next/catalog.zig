@@ -472,6 +472,8 @@ pub const Width = enum(u8) {
 
 pub const Field = struct { id: FieldId, holds: Holds = .number, width: Width = .fewest };
 
+// TODO: cosmFgColor (0x020) and cosmColorB (0x021) of objects of class 0 hold one byte in 2,080 fields, not read as
+// colors; the old census found high bytes 0x2a to 0x80 in values of theirs it read as colors.
 /// DRAFT: The fields of objects that hold other than numbers written in the fewest bytes. A list's items
 /// take the declaration of the list's field.
 pub const fields = [_]Field{
@@ -479,6 +481,7 @@ pub const fields = [_]Field{
     .{ .id = .borderColor, .holds = .color },
     .{ .id = .bounds, .holds = .rect },
     .{ .id = .bufValue, .holds = .texts },
+    .{ .id = .contentColor, .holds = .color },
     .{ .id = .type_bounds, .holds = .rect },
     .{ .id = .d_bounds, .holds = .rect },
     .{ .id = .doc_bounds, .holds = .rect },
@@ -502,6 +505,7 @@ pub const fields = [_]Field{
     .{ .id = .oRC, .holds = .point },
     .{ .id = .origin, .holds = .point },
     .{ .id = .p_bounds, .holds = .rect },
+    .{ .id = .plotColor, .holds = .color },
     .{ .id = @fromBackingInt(@intCast(0x0fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x103)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x10d)), .holds = .rect },
