@@ -18,6 +18,8 @@ const Type = types.Type;
 const types = @import("../model/types.zig");
 const Value = model.Value;
 const eql = @import("../model/eql.zig").eql;
+const Route = @import("../model/geometry.zig").Route;
+const route = @import("route.zig");
 const Version = @import("../model/versions.zig").Version;
 
 const Header = packed struct(u16) {
@@ -425,6 +427,7 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
 }
 
 fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
+    if (m.T == Route) return v.shape == .none;
     if (m.T == Value) return eql(v.*, if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) != null) typeDefault(typeOf(o)) else Value.empty);
     if (comptime isRun(m.T) or isRecord(m.T)) return isZero(m.T, v);
     const d: *const m.T = @ptrCast(@alignCast(m.default));
@@ -773,6 +776,12 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             for (all, v.as.list.items.items()) |*x, item| x.* = if (item.value.kind == .object) item.value.as.object else undefined;
             return .of(all);
         },
+        Route => {
+            if (v.kind != .bytes) return null;
+            const r = try route.decode(d.arena, v.as.bytes.items()) orelse return null;
+            var buf: [route.max_len]u8 = undefined;
+            return if (std.mem.eql(u8, route.encode(r, &buf), v.as.bytes.items())) r else null;
+        },
         Value => return switch (v.kind) {
             .typed, .integer, .single, .double, .boolean, .text => v,
             .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => null,
@@ -873,6 +882,10 @@ fn plain(comptime m: Member) bool {
 fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
     const id: u10 = @intCast(@backingInt(m.id));
     if (comptime plain(m)) return putPlain(sink, id, m.T, get(m, o), object_decls[id]);
+    if (m.T == Route) {
+        var buf: [route.max_len]u8 = undefined;
+        return putLeaf(sink, id, route.encode(get(m, o).*, &buf));
+    }
     if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
@@ -922,6 +935,10 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) err
 
 fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
     if (comptime plain(m)) return plainValue(gpa, m.T, get(m, o));
+    if (m.T == Route) {
+        var buf: [route.max_len]u8 = undefined;
+        return .{ .kind = .bytes, .as = .{ .bytes = .of(try gpa.dupe(u8, route.encode(get(m, o).*, &buf))) } };
+    }
     if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);

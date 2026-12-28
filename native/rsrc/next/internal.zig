@@ -9,6 +9,7 @@ pub const rsrc = struct {
     pub const declared = @import("rsrc/declared.zig");
     pub const heap = @import("rsrc/heap.zig");
     pub const png = @import("rsrc/png.zig");
+    pub const route = @import("rsrc/route.zig");
     pub const text = @import("rsrc/text.zig");
     pub const zlib = @import("rsrc/zlib.zig");
 };
@@ -31,6 +32,7 @@ test {
     _ = @import("rsrc/maps.zig");
     _ = @import("rsrc/png.zig");
     _ = @import("rsrc/resources.zig");
+    _ = @import("rsrc/route.zig");
     _ = @import("rsrc/text.zig");
     _ = @import("rsrc/types.zig");
     _ = @import("rsrc/declared.zig");

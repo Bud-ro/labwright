@@ -4,6 +4,7 @@ const std = @import("std");
 
 const catalog = @import("../catalog.zig");
 const Link = @import("deps.zig").Link;
+const Route = @import("geometry.zig").Route;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
@@ -169,8 +170,8 @@ pub const Wire = extern struct {
     signalState: i32 = 0,
     // TODO: not decoded; the old reader takes the wire's type code from it.
     lastSignalKind: i32 = 0,
-    // TODO: the bends of the wire, compressed; not decoded.
-    compressedWireTable: Slice(u8) = .empty,
+    /// DRAFT: the route the wire takes
+    compressedWireTable: Route = .{},
 };
 
 /// DRAFT: A node of a block diagram: its terminals and its label.
