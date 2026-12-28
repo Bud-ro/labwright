@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
+import 'package:labwright_rsrc/next.dart' as next;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
@@ -16,19 +16,21 @@ import 'package:labwright_vi_inspector/src/type_kind.dart';
 import 'rsrc_fixture.dart';
 import 'util.dart';
 
-DiagramScene modelWithDiagram() => sceneFromRecords(<int>[
-  ...open(0x7e, 1),
-  ...bounds(0, 0, 400, 400),
-  ...open(0x2f, 2, tag: 0x1a),
-  ...bounds(10, 20, 40, 160),
-  ...caption('Acquire'),
-  ...close(0x1a),
-  ...open(0x50, 3, tag: 0x1b),
-  ...bounds(60, 20, 77, 120),
-  ...caption('Channel'),
-  ...close(0x1b),
-  ...close(),
-]);
+DiagramScene modelWithDiagram() => sceneFromRecords(
+  diagramRecords([
+    element(0x2f, 2, [
+      ...labelField(4, 'Acquire', (-17, 0, 0, 60)),
+      ...boundsField(10, 20, 40, 160),
+    ]),
+    element(0x50, 3, [
+      ...boundsField(60, 20, 77, 120),
+      ...objectNode(0x0e1, 0x0a, 5, [
+        ...boundsField(0, 0, 17, 60),
+        ...textRecord('Channel'),
+      ]),
+    ]),
+  ]),
+);
 
 Future<void> pumpView(
   WidgetTester tester,
@@ -86,18 +88,14 @@ void main() {
   testWidgets('tapping a structure with members highlights, does not crash', (
     tester,
   ) async {
-    final model = sceneFromRecords(<int>[
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 400, 400),
-      ...open(0x53, 2, tag: 0x1a),
-      ...bounds(10, 10, 200, 200),
-      ...childRef(9),
-      ...open(0x50, 9, tag: 0x1b),
-      ...bounds(20, 20, 60, 120),
-      ...close(0x1b),
-      ...close(0x1a),
-      ...close(),
-    ]);
+    final model = sceneFromRecords(
+      diagramRecords([
+        element(0x53, 2, [
+          ...boundsField(10, 10, 200, 200),
+          ...element(0x50, 9, [...boundsField(20, 20, 60, 120)]),
+        ]),
+      ]),
+    );
     await pumpView(tester, model);
     await tester.tapAt(const Offset(120, 120));
     await tester.pump();
@@ -121,21 +119,26 @@ void main() {
   testWidgets('the front panel view lists its controls and selects on tap', (
     tester,
   ) async {
-    final doc = LwDocument.parse(
+    final doc = next.LwDocument.parse(
       rsrcImage([
         FixtureSection(
           'FPHb',
-          heapBody(<int>[
-            ...open(0x7e, 1),
-            ...bounds(0, 0, 400, 400),
-            ...open(0x12, 2, tag: 0x1a),
-            ...open(0x50, 3, tag: 0x1b),
-            ...bounds(20, 20, 50, 160),
-            ...caption('Gain'),
-            ...close(0x1b),
-            ...close(0x1a),
-            ...close(),
-          ]),
+          heapBody(
+            objectNode(0x18, 0x7e, 1, [
+              ...boundsField(0, 0, 400, 400),
+              ...objectNode(0x1a, 0x12, 2, referenceNode(0x053, 3)),
+              ...objectNode(0x1b, 0x50, 3, [
+                ...boundsField(20, 20, 50, 160),
+                ...listField(0x0e1, [
+                  element(0x0a, 4, [
+                    ...numberField(0x0df, 16),
+                    ...boundsField(-17, 0, 0, 40),
+                    ...textRecord('Gain'),
+                  ]),
+                ]),
+              ]),
+            ]),
+          ),
         ),
       ]),
     );
@@ -178,18 +181,15 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      sceneFromRecords(<int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 400, 400),
-        ...open(0x21, 2, tag: 0x1a),
-        ...bounds(10, 10, 200, 200),
-        ...close(0x1a),
-        ...open(0x31, 3, tag: 0x1b),
-        ...bounds(20, 220, 50, 360),
-        ...caption('Acquire.vi'),
-        ...close(0x1b),
-        ...close(),
-      ]),
+      sceneFromRecords(
+        diagramRecords([
+          whileLoop(2, (10, 10, 200, 200)),
+          element(0x31, 3, [
+            ...labelField(4, 'Acquire.vi', (-17, 0, 0, 60)),
+            ...boundsField(20, 220, 50, 360),
+          ]),
+        ]),
+      ),
     );
     expect(find.text('Control flow:'), findsOneWidget);
     expect(find.text('While Loop ×1'), findsOneWidget);
@@ -206,14 +206,11 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      sceneFromRecords(<int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 400, 400),
-        ...open(0x2f, 2, tag: 0x1a),
-        ...bounds(10, 10, 50, 120),
-        ...close(0x1a),
-        ...close(),
-      ]),
+      sceneFromRecords(
+        diagramRecords([
+          element(0x2f, 2, [...boundsField(10, 10, 50, 120)]),
+        ]),
+      ),
       subVis: const ['Open.vi', 'Close.vi'],
     );
     expect(

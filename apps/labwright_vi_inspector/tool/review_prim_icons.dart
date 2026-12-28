@@ -10,10 +10,9 @@ import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/scene_details.dart';
-import 'package:labwright_vi_inspector/src/vi_overview.dart';
+import 'package:labwright_rsrc/next.dart' show LwDocVersion;
 import 'package:labwright_vi_inspector/src/prim_icon_catalog.dart';
 
 import '../test/util.dart';
@@ -65,9 +64,11 @@ void main() {
           final document = documentOfPng(bytes);
           if (document == null) continue;
           final table = DiagramScene.of(document);
-          final hasWatermark = document.rendersWatermark();
-          final version = ViOverview.of(document).versionText ?? '?';
-          document.dispose();
+          final status = document.doc.settings?.status;
+          final hasWatermark =
+              status != null && (status.evaluation || status.student);
+          final v = document.doc.version;
+          final version = v == null ? '?' : '${v.major}.${v.minor}';
           if (table.isEmpty) continue;
           snippets++;
           if (hasWatermark) {

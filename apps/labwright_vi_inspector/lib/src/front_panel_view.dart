@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'diagram_scene.dart';
 import 'heap_view_chrome.dart';
-import 'rsrc_facts.dart';
 
 class FrontPanelView extends StatefulWidget {
   FrontPanelView({super.key, required this.document});
@@ -20,42 +20,115 @@ const double _shelfWidth = 250;
 const int _itemCap = 8;
 const int _memberCap = 10;
 
+enum PanelRole {
+  pane(Color(0xFFB0BEC5)),
+  container(Color(0xFF9A6B2E)),
+  control(Color(0xFF5C9BD6)),
+  part(Color(0xFFBDBDBD)),
+  terminalCluster(Color(0xFF2BB8A8)),
+  root(Color(0xFF9E9E9E)),
+  unknown(Color(0xFF9E9E9E));
+
+  const PanelRole(this.color);
+
+  final Color color;
+
+  static PanelRole of(LwObject o) {
+    final c = o.class$;
+    if (o.kind == LwKind.pane || c == LwClass.splitter) return pane;
+    if (c == LwClass.array ||
+        c == LwClass.cluster ||
+        c == LwClass.controlGroup ||
+        c == LwClass.radioButtons ||
+        c == LwClass.tabControl ||
+        c == LwClass.tabPage ||
+        c == LwClass.tabPages ||
+        c == LwClass.typeDefinition) {
+      return container;
+    }
+    if (c == LwClass.terminalCluster) return terminalCluster;
+    if (c == LwClass.graphLegend) return part;
+    if (o.kind == LwKind.control || o.kind == LwKind.dco) return control;
+    if (o.kind == LwKind.part ||
+        o.kind == LwKind.label ||
+        o.kind == LwKind.tipStrip ||
+        c == LwClass.connectorTerminal ||
+        c == LwClass.listItem ||
+        c == LwClass.mixedSignalPlotArea ||
+        c == LwClass.scale) {
+      return part;
+    }
+    if (c == LwClass.panelProperties ||
+        c == LwClass.panelRecord0101 ||
+        c == LwClass.panelRoot ||
+        c == LwClass.root) {
+      return root;
+    }
+    return unknown;
+  }
+}
+
+Rect _rect(LwRect r) => Rect.fromLTRB(
+  r.left.toDouble(),
+  r.top.toDouble(),
+  r.right.toDouble(),
+  r.bottom.toDouble(),
+);
+
+Rect _contentOf(List<LwPaint> rows) {
+  Rect? box;
+  for (final p in rows) {
+    final r = _rect(p.rect);
+    box = box == null ? r : box.expandToInclude(r);
+  }
+  return box == null ? Rect.zero : box.inflate(_contentMargin.toDouble());
+}
+
+String _titleOf(LwObject o) {
+  final label = o.control?.label;
+  final text = label == null ? '' : sceneObjectText(label).trim();
+  return text.isNotEmpty ? text : 'control ${o.oid}';
+}
+
+String? _typeNameOf(LwType? t) {
+  if (t == null) return null;
+  final label = t.label.trim();
+  return label.isNotEmpty ? label : t.code.name;
+}
+
 class _FrontPanelViewState extends State<FrontPanelView> {
   final _transform = TransformationController();
 
-  int? _selected;
-  Set<int> _members = const {};
+  LwObject? _selected;
+  Set<LwObject> _members = const {};
   Size? _lastViewport;
   bool _fitted = false;
   bool _shelfOpen = true;
 
-  late final LwDocument? _doc = widget.document;
+  late final LwHeap? _panel = widget.document?.doc.frontPanel;
 
-  late final List<int> _panel = _doc == null
-      ? const []
-      : mainHeapObjects(_doc, LwHeapKind.panel);
+  late final List<LwPaint> _drawable = _panel?.paint ?? const [];
 
-  late final (List<int>, Set<int>) _drawn = _doc == null
-      ? (const <int>[], const <int>{})
-      : panelDrawRows(_doc, _panel);
+  late final Rect _content = _contentOf(_drawable);
 
-  late final List<int> _drawable = _drawn.$1;
-
-  late final Rect _content = _doc == null
-      ? Rect.zero
-      : rowContentRect(_doc.objects, _drawable, margin: _contentMargin);
-
-  late final Map<LwClassRole, int> _counts = countBy(
+  late final Map<PanelRole, int> _counts = countBy(
     _drawable,
-    (o) => _doc!.objects.role(o),
+    (p) => PanelRole.of(p.object),
   );
 
-  late final Map<int, int> _controlOf = {
-    if (_doc case final doc?)
-      for (var c = 0; c < doc.controls.length; c++) ...{
-        doc.controls.object(c): c,
-        if (doc.controls.display(c) != lwNone) doc.controls.display(c): c,
-      },
+  late final List<LwObject> _dcos = [
+    if (_panel case final panel?) ..._dcosUnder(panel.root),
+  ];
+
+  static Iterable<LwObject> _dcosUnder(LwObject o) sync* {
+    if (o.dco != null) yield o;
+    for (final c in o.children) {
+      yield* _dcosUnder(c);
+    }
+  }
+
+  late final Map<LwObject, LwObject> _dcoOf = {
+    for (final d in _dcos) ...{d: d, if (d.dco!.ddoRef case final c?) c: d},
   };
 
   @override
@@ -66,7 +139,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_doc == null || _panel.isEmpty) {
+    if (_panel == null) {
       return heapPlaceholder('No front-panel objects recovered in this file.');
     }
     if (_drawable.isEmpty) {
@@ -95,60 +168,44 @@ class _FrontPanelViewState extends State<FrontPanelView> {
     );
   }
 
-  String _controlTitle(int control) {
-    final doc = _doc!;
-    final display = doc.controls.display(control);
-    final object = display == lwNone ? doc.controls.object(control) : display;
-    final label = doc.text(doc.objects.label(object)).trim();
-    return label.isNotEmpty ? label : 'control ${doc.objects.oid(object)}';
-  }
-
-  Widget _shelf() {
-    final doc = _doc!;
-    final controls = doc.controls;
-    return SizedBox(
-      width: _shelfWidth,
-      child: ListView(
-        padding: const EdgeInsets.only(left: 8),
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final entry in _counts.entries)
-                LegendChip(
-                  color: panelRoleColor(entry.key),
-                  label: '${entry.key.name} ${entry.value}',
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (var c = 0; c < controls.length; c++)
-            ListTile(
-              dense: true,
-              leading: Icon(
-                controls.indicator(c) ? Icons.output : Icons.input,
-                size: 16,
+  Widget _shelf() => SizedBox(
+    width: _shelfWidth,
+    child: ListView(
+      padding: const EdgeInsets.only(left: 8),
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final entry in _counts.entries)
+              LegendChip(
+                color: entry.key.color,
+                label: '${entry.key.name} ${entry.value}',
               ),
-              title: Text(_controlTitle(c)),
-              subtitle: Text(
-                [
-                  if (controls.type(c) != lwNone)
-                    doc.typeName(controls.type(c)),
-                  if (controls.paneIndex(c) != lwNone)
-                    'pane ${controls.paneIndex(c)}',
-                ].join(' · '),
-              ),
-              onTap: () => _select(
-                controls.display(c) != lwNone
-                    ? controls.display(c)
-                    : controls.object(c),
-              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final d in _dcos)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              (d.dco!.ddoRef ?? d).objFlags.indicator
+                  ? Icons.output
+                  : Icons.input,
+              size: 16,
             ),
-        ],
-      ),
-    );
-  }
+            title: Text(_titleOf(d.dco!.ddoRef ?? d)),
+            subtitle: Text(
+              [
+                ?_typeNameOf(d.typeDescIndex),
+                if (d.dco!.conNum >= 0) 'pane ${d.dco!.conNum}',
+              ].join(' · '),
+            ),
+            onTap: () => _select(d.dco!.ddoRef ?? d),
+          ),
+      ],
+    ),
+  );
 
   Widget _panelStack() => Stack(
     children: [
@@ -171,9 +228,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
                 child: CustomPaint(
                   size: _content.size,
                   painter: FrontPanelPainter(
-                    document: _doc!,
-                    drawable: _drawable,
-                    labels: _drawn.$2,
+                    rows: _drawable,
                     origin: _content.topLeft,
                     selected: _selected,
                     members: _members,
@@ -190,9 +245,8 @@ class _FrontPanelViewState extends State<FrontPanelView> {
           right: 8,
           bottom: 8,
           child: _FpDetailsCard(
-            document: _doc!,
             object: selected,
-            control: _controlOf[selected],
+            dco: _dcoOf[selected],
             members: _members,
             onClose: () => _select(null),
           ),
@@ -200,42 +254,35 @@ class _FrontPanelViewState extends State<FrontPanelView> {
     ],
   );
 
-  void _select(int? object) => setState(() {
+  void _select(LwObject? object) => setState(() {
     _selected = object;
-    _members =
-        object != null && _doc!.objects.role(object) == LwClassRole.container
-        ? _membersOf(object)
+    _members = object != null && PanelRole.of(object) == PanelRole.container
+        ? {
+            for (final p in _drawable)
+              if (_holds(object, p.object)) p.object,
+          }
         : const {};
   });
 
-  Set<int> _membersOf(int container) {
-    final objects = _doc!.objects;
-    return {
-      for (final o in _drawable)
-        if (o > container && o < objects.end(container)) o,
-    };
+  static bool _holds(LwObject outer, LwObject inner) {
+    for (var at = inner.owner; at != null; at = at.owner) {
+      if (at == outer) return true;
+    }
+    return false;
   }
 
   void _selectAt(Offset local) {
-    final objects = _doc!.objects;
     final x = local.dx + _content.left;
     final y = local.dy + _content.top;
-    int? hit;
+    LwObject? hit;
     var bestArea = double.infinity;
-    for (final o in _drawable) {
-      if (x < objects.boundsLeft(o) ||
-          x > objects.boundsRight(o) ||
-          y < objects.boundsTop(o) ||
-          y > objects.boundsBottom(o)) {
-        continue;
-      }
-      final area =
-          ((objects.boundsRight(o) - objects.boundsLeft(o)) *
-                  (objects.boundsBottom(o) - objects.boundsTop(o)))
-              .toDouble();
+    for (final p in _drawable) {
+      final r = _rect(p.rect);
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      final area = r.width * r.height;
       if (area <= bestArea) {
         bestArea = area;
-        hit = o;
+        hit = p.object;
       }
     }
     _select(hit);
@@ -251,85 +298,46 @@ class _FrontPanelViewState extends State<FrontPanelView> {
   }
 }
 
-Color panelRoleColor(LwClassRole role) => switch (role) {
-  LwClassRole.pane => const Color(0xFFB0BEC5),
-  LwClassRole.container => const Color(0xFF9A6B2E),
-  LwClassRole.control => const Color(0xFF5C9BD6),
-  LwClassRole.part => const Color(0xFFBDBDBD),
-  LwClassRole.terminalCluster => const Color(0xFF2BB8A8),
-  LwClassRole.unknown ||
-  LwClassRole.root ||
-  LwClassRole.structure ||
-  LwClassRole.frame ||
-  LwClassRole.node ||
-  LwClassRole.terminal ||
-  LwClassRole.wire ||
-  LwClassRole.decoration => const Color(0xFF9E9E9E),
-};
-
-Color? _rgb(int rgb) => rgb == lwNone ? null : Color(0xFF000000 | rgb);
-
 class FrontPanelPainter extends CustomPainter {
   FrontPanelPainter({
-    required this.document,
-    required this.drawable,
-    required this.labels,
+    required this.rows,
     required this.origin,
     this.selected,
     this.members = const {},
   });
 
-  final LwDocument document;
-  final List<int> drawable;
-  final Set<int> labels;
+  final List<LwPaint> rows;
   final Offset origin;
-  final int? selected;
-  final Set<int> members;
+  final LwObject? selected;
+  final Set<LwObject> members;
 
   static const double _labelFontSize = 12;
 
-  Rect _rectOf(int o) {
-    final objects = document.objects;
-    return Rect.fromLTRB(
-      objects.boundsLeft(o) - origin.dx,
-      objects.boundsTop(o) - origin.dy,
-      objects.boundsRight(o) - origin.dx,
-      objects.boundsBottom(o) - origin.dy,
-    );
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    final objects = document.objects;
     final fill = Paint()..style = PaintingStyle.fill;
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    for (final o in drawable) {
-      final rect = _rectOf(o);
-      if (labels.contains(o)) {
+    for (final p in rows) {
+      final o = p.object;
+      final rect = _rect(p.rect).shift(-origin);
+      if (p.flags.label) {
         _paintLabel(canvas, o, rect);
         continue;
       }
-      final role = objects.role(o);
-      final roleColor = panelRoleColor(role);
-      final background = _rgb(objects.colorsBackground(o));
+      final role = PanelRole.of(o);
+      final background = _color(sceneBackground(o));
       final (Color? fillColor, Color strokeColor) = switch (role) {
-        LwClassRole.pane => (background ?? const Color(0xFFF5F5F5), roleColor),
-        LwClassRole.control => (
+        PanelRole.pane => (background ?? const Color(0xFFF5F5F5), role.color),
+        PanelRole.control => (
           background ?? Colors.white,
-          _rgb(objects.colorsChrome(o)) ?? roleColor,
+          _color(sceneBorder(o)) ?? role.color,
         ),
-        LwClassRole.container || LwClassRole.part => (background, roleColor),
-        LwClassRole.unknown ||
-        LwClassRole.root ||
-        LwClassRole.structure ||
-        LwClassRole.frame ||
-        LwClassRole.node ||
-        LwClassRole.terminal ||
-        LwClassRole.terminalCluster ||
-        LwClassRole.wire ||
-        LwClassRole.decoration => (null, roleColor),
+        PanelRole.container || PanelRole.part => (background, role.color),
+        PanelRole.terminalCluster ||
+        PanelRole.root ||
+        PanelRole.unknown => (null, role.color),
       };
       if (fillColor != null) canvas.drawRect(rect, fill..color = fillColor);
       canvas.drawRect(rect, stroke..color = strokeColor);
@@ -339,11 +347,14 @@ class FrontPanelPainter extends CustomPainter {
       ..strokeWidth = 2
       ..color = const Color(0xFFEF6C00);
     for (final member in members) {
-      canvas.drawRect(_rectOf(member).inflate(1.5), memberPaint);
-    }
-    if (selected case final o? when objects.hasBounds(o)) {
       canvas.drawRect(
-        _rectOf(o).inflate(1),
+        _rect(member.area).shift(-origin).inflate(1.5),
+        memberPaint,
+      );
+    }
+    if (selected case final o?) {
+      canvas.drawRect(
+        _rect(o.area).shift(-origin).inflate(1),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
@@ -352,18 +363,20 @@ class FrontPanelPainter extends CustomPainter {
     }
   }
 
-  void _paintLabel(Canvas canvas, int o, Rect rect) {
-    final objects = document.objects;
-    final text = document.text(objects.label(o)).trim();
+  static Color? _color(int? rgb) =>
+      rgb == null ? null : Color(0xFF000000 | rgb);
+
+  void _paintLabel(Canvas canvas, LwObject o, Rect rect) {
+    final text = sceneObjectText(o).trim();
     if (text.isEmpty) return;
-    if (_rgb(objects.colorsBackground(o)) case final color?) {
+    if (_color(sceneBackground(o)) case final color?) {
       canvas.drawRect(rect, Paint()..color = color);
     }
     final painter = TextPainter(
       text: TextSpan(
         text: text,
         style: TextStyle(
-          color: _rgb(objects.colorsForeground(o)) ?? Colors.black,
+          color: _color(sceneForeground(o)) ?? Colors.black,
           fontSize: _labelFontSize,
         ),
       ),
@@ -383,85 +396,87 @@ class FrontPanelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FrontPanelPainter old) =>
-      !identical(old.document, document) ||
-      old.drawable != drawable ||
+      !identical(old.rows, rows) ||
       old.origin != origin ||
       old.selected != selected ||
       old.members.length != members.length ||
       !old.members.containsAll(members);
 }
 
-String? formatControlRange(double minimum, double maximum, int range) {
-  final hasMin = range & LwControlFlags.hasMinimum.bits != 0;
-  final hasMax = range & LwControlFlags.hasMaximum.bits != 0;
-  if (!hasMin && !hasMax) return null;
-  String number(double v) =>
+String? formatControlRange(LwValue minimum, LwValue maximum) {
+  num? number(LwValue v) => v.double$ ?? v.single ?? v.integer ?? v.number;
+  final lo = number(minimum), hi = number(maximum);
+  if (lo == null && hi == null) return null;
+  String text(num v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
-  return '${hasMin ? number(minimum) : '−∞'} … ${hasMax ? number(maximum) : '∞'}';
+  return '${lo == null ? '−∞' : text(lo)} … ${hi == null ? '∞' : text(hi)}';
 }
 
 class _FpDetailsCard extends StatelessWidget {
   _FpDetailsCard({
-    required this.document,
     required this.object,
-    required this.control,
+    required this.dco,
     required this.members,
     required this.onClose,
   });
 
-  final LwDocument document;
-  final int object;
-  final int? control;
-  final Set<int> members;
+  final LwObject object;
+  final LwObject? dco;
+  final Set<LwObject> members;
   final VoidCallback onClose;
 
-  String _contentLabel(int o) {
-    final label = document.text(document.objects.label(o)).trim();
-    return label.isNotEmpty ? label : document.className(o);
+  static String _className(LwObject o) =>
+      o.class$.name ?? 'class 0x${o.class$.value.toRadixString(16)}';
+
+  static String _contentLabel(LwObject o) {
+    final label = sceneObjectText(o).trim();
+    return label.isNotEmpty ? label : _className(o);
   }
 
   @override
   Widget build(BuildContext context) {
-    final doc = document;
-    final objects = doc.objects;
     final o = object;
-    final cls = doc.className(o);
-    final standing = doc.classStanding(o);
-    final conf = standing == LwStanding.confirmed ? '' : ' (${standing.name})';
-    final role = objects.role(o);
-    final label = doc.text(objects.label(o)).trim();
-    final type = objects.type(o);
-    final c = control;
-    final parent = objects.parent(o);
+    final cls = _className(o);
+    final role = PanelRole.of(o);
+    final label =
+        (o.control?.label == null
+                ? sceneObjectText(o)
+                : sceneObjectText(o.control!.label!))
+            .trim();
+    final type = _typeNameOf(o.typeDescIndex);
+    final b = o.bounds;
+    final a = o.area;
+    final owner = o.owner;
+    final items = [
+      for (final p in o.control?.parts ?? const <LwObject>[])
+        if (p.class$ == LwClass.itemList) ...p.part!.bufValue,
+    ];
+    final control = o.control;
     return HeapDetailsCard(
-      swatch: panelRoleColor(role),
+      swatch: role.color,
       title: label.isNotEmpty ? label : cls,
       subtitle:
-          '$cls$conf · ${role.name} · class 0x${objects.classCode(o).toRadixString(16)} · oid ${objects.oid(o)}'
-          '${type != lwNone ? ' · ${doc.typeName(type)}' : ''}'
-          '${objects.hasBounds(o) ? ' · ${objects.boundsRight(o) - objects.boundsLeft(o)}×${objects.boundsBottom(o) - objects.boundsTop(o)} @(${objects.boundsLeft(o)},${objects.boundsTop(o)})' : ''}'
-          '${parent != lwNone ? ' · parent ${objects.oid(parent)}' : ''}',
+          '$cls · ${role.name} · class 0x${o.class$.value.toRadixString(16)} · oid ${o.oid}'
+          '${type != null ? ' · $type' : ''}'
+          '${b.left != 0 || b.top != 0 || b.right != 0 || b.bottom != 0 ? ' · ${a.right - a.left}×${a.bottom - a.top} @(${a.left},${a.top})' : ''}'
+          '${owner != null ? ' · parent ${owner.oid}' : ''}',
       details: [
-        if (c != null) ...[
+        if (dco case final d?)
           detailLine(
             'data object',
-            '${doc.controls.indicator(c) ? 'indicator' : 'control'}'
-                '${doc.controls.paneIndex(c) == lwNone ? ' · not on the pane' : ' · pane terminal ${doc.controls.paneIndex(c)}'}',
+            '${o.objFlags.indicator ? 'indicator' : 'control'}'
+                '${d.dco!.conNum < 0 ? ' · not on the pane' : ' · pane terminal ${d.dco!.conNum}'}',
           ),
-          if (doc.controls.itemsCount(c) > 0)
-            detailLine(
-              'values',
-              doc.controls.items(c).take(_itemCap).join(', ') +
-                  (doc.controls.itemsCount(c) > _itemCap ? ', …' : ''),
-            ),
-          if (formatControlRange(
-                doc.controls.minimum(c),
-                doc.controls.maximum(c),
-                doc.controls.flags(c).bits,
-              )
+        if (items.isNotEmpty)
+          detailLine(
+            'values',
+            items.take(_itemCap).join(', ') +
+                (items.length > _itemCap ? ', …' : ''),
+          ),
+        if (control != null)
+          if (formatControlRange(control.stdNumMin, control.stdNumMax)
               case final text?)
             detailLine('range', text),
-        ],
         if (members.isNotEmpty)
           detailLine(
             'contains',

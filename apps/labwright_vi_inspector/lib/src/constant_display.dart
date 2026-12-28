@@ -17,6 +17,9 @@ String? formatConversion(String? format) =>
     format == null ? null : _conversion.firstMatch(format)?.group(1);
 
 String formatConstantValue(num value, String? format) {
+  if (value is double && !value.isFinite) {
+    return value.isNaN ? 'NaN' : (value < 0 ? '-Inf' : 'Inf');
+  }
   final match = format == null ? null : _formatParts.firstMatch(format);
   final radix = switch (match?.group(3)) {
     'x' || 'X' => _hexRadix,

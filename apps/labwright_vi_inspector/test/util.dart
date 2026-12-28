@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
+import 'package:labwright_rsrc/next.dart' as next;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
@@ -146,14 +147,9 @@ List<int> caption(String s) => [0xc4, 0x22, s.length, ...s.codeUnits];
 
 List<int> childRef(int oid) => [0x14, 0x19, 0x01, 0xfd, oid >> 8, oid & 0xff];
 
-DiagramScene sceneFromRecords(List<int> records) {
-  final doc = documentFromRecords(records);
-  try {
-    return DiagramScene.of(doc);
-  } finally {
-    doc.dispose();
-  }
-}
+DiagramScene sceneFromRecords(List<int> records) => DiagramScene.of(
+  next.LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))])),
+);
 
 LwDocument documentFromRecords(List<int> records) =>
     LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
@@ -242,3 +238,200 @@ List<int> signalRecords(
   if (route != null) ...countedRecord(_wireTable, route),
   ...close(),
 ];
+
+List<int> _header(
+  int id,
+  int scope, {
+  bool attributes = false,
+  int content = 0,
+}) {
+  final v = id | scope << 10 | (attributes ? 1 : 0) << 12 | content << 13;
+  return [v >> 8, v & _byteMask];
+}
+
+const int _open = 0;
+const int _leafScope = 1;
+const int _closeScope = 2;
+const int _counted = 6;
+const int _rootTag = 0x18;
+const int _elementTag = 0x19;
+const int _rootClass = 0x7e;
+const int _frameField = 0x0f5;
+const int _frameClass = 0x1b;
+const int _objectsField = 0x14e;
+const int _signalsField = 0x108;
+const int _terminalsField = 0x12b;
+const int _labelField = 0x09e;
+const int _textField = 0x12d;
+const int _textClass = 0x001;
+const int _boundsField = 0x02d;
+const int _modeField = 0x021;
+const int _textTextField = 0x022;
+const int _textBackgroundField = 0x024;
+const int _textLabelClass = 0x0a;
+const int _frameOid = 0x7f00;
+const List<int> _noBackground = [0x01, 0x00, 0x00, 0x00];
+
+List<int> leaf(int id, List<int> bytes) => [
+  ..._header(
+    id,
+    _leafScope,
+    content: bytes.length <= 4 ? bytes.length : _counted,
+  ),
+  if (bytes.length > 4) bytes.length,
+  ...bytes,
+];
+
+List<int> fewestBytes(int v) {
+  final len = v >= -0x80 && v < 0x80
+      ? 1
+      : v >= -0x8000 && v < 0x8000
+      ? 2
+      : v >= -0x800000 && v < 0x800000
+      ? 3
+      : 4;
+  return [for (var k = len - 1; k >= 0; k--) (v >> (8 * k)) & _byteMask];
+}
+
+List<int> numberField(int id, int value) => leaf(id, fewestBytes(value));
+
+List<int> rectField(int id, int t, int l, int b, int r) => leaf(id, [
+  for (final v in [t, l, b, r]) ...[(v >> 8) & _byteMask, v & _byteMask],
+]);
+
+List<int> boundsField(int t, int l, int b, int r) =>
+    rectField(_boundsField, t, l, b, r);
+
+List<int> objectNode(int id, int cls, int oid, List<int> body) => [
+  ..._header(id, _open, attributes: true),
+  2,
+  0xfe,
+  cls >> 8,
+  cls & _byteMask,
+  _oidTag,
+  oid >> 8,
+  oid & _byteMask,
+  ...body,
+  ..._header(id, _closeScope),
+];
+
+List<int> element(int cls, int oid, List<int> body) =>
+    objectNode(_elementTag, cls, oid, body);
+
+List<int> listField(int id, List<List<int>> items) => [
+  ..._header(id, _open, attributes: true),
+  1,
+  0xfb,
+  items.length >> 8,
+  items.length & _byteMask,
+  for (final i in items) ...i,
+  ..._header(id, _closeScope),
+];
+
+List<int> referenceNode(int id, int oid) => [
+  ..._header(id, _leafScope, attributes: true),
+  1,
+  _oidTag,
+  oid >> 8,
+  oid & _byteMask,
+];
+
+List<int> textRecord(String text) => [
+  ..._header(_textField, _open, attributes: true),
+  1,
+  0xfe,
+  _textClass >> 8,
+  _textClass & _byteMask,
+  ...numberField(_modeField, 0),
+  if (text.isNotEmpty) ...leaf(_textTextField, text.codeUnits),
+  ...leaf(_textBackgroundField, _noBackground),
+  ..._header(_textField, _closeScope),
+];
+
+List<int> labelNode(
+  int id,
+  int oid,
+  String text,
+  (int, int, int, int) rect, {
+  List<int> fields = const [],
+}) => objectNode(id, _textLabelClass, oid, [
+  ...boundsField(rect.$1, rect.$2, rect.$3, rect.$4),
+  ...fields,
+  ...textRecord(text),
+]);
+
+List<int> labelField(int oid, String text, (int, int, int, int) rect) =>
+    labelNode(_labelField, oid, text, rect);
+
+List<int> terminalsField(List<List<int>> holders) =>
+    listField(_terminalsField, holders);
+
+List<int> diagramRecords(
+  List<List<int>> objects, {
+  List<List<int>> signals = const [],
+  (int, int, int, int) bounds = (0, 0, 400, 400),
+}) => objectNode(_rootTag, _rootClass, 1, [
+  ...objectNode(_frameField, _frameClass, _frameOid, [
+    ...listField(_objectsField, objects),
+    ...listField(_signalsField, signals),
+  ]),
+  ...boundsField(bounds.$1, bounds.$2, bounds.$3, bounds.$4),
+]);
+
+List<int> terminalHolder(int oid, int part, int flags, int top, int left) =>
+    element(_terminalHolder, oid, [
+      if (flags != 0) ...numberField(_objFlags, flags),
+      ...objectNode(_dcoRef, _primitiveTerminal, part, [
+        ...rectField(
+          _termBounds,
+          top,
+          left,
+          top + _terminalSize,
+          left + _terminalSize,
+        ),
+      ]),
+    ]);
+
+List<int> signal(
+  int oid,
+  List<int> ends, {
+  List<int>? route,
+  int? kind = signalDouble,
+}) => element(_signal, oid, [
+  ...listField(_terminalsField, [
+    for (final e in ends) referenceNode(_elementTag, e),
+  ]),
+  if (route != null) ...leaf(_wireTable, route),
+  if (kind != null) ...numberField(_lastSignalKind, kind),
+]);
+
+const int _tunnelsField = 0x137;
+const int _shiftRegistersField = 0x112;
+const int _tunnelConditionsField = 0x282;
+
+const int _framesField = 0x05e;
+const int _structColorField = 0x119;
+
+List<int> frameElement(int oid, List<List<int>> objects) => element(
+  _frameClass,
+  oid,
+  [...listField(_objectsField, objects), ...listField(_signalsField, const [])],
+);
+
+List<int> whileLoop(
+  int oid,
+  (int, int, int, int) rect, {
+  List<List<int>> objects = const [],
+  int? structColor,
+}) => element(0x21, oid, [
+  ...terminalsField(const []),
+  ...boundsField(rect.$1, rect.$2, rect.$3, rect.$4),
+  ...listField(_tunnelsField, const []),
+  ...listField(_framesField, [frameElement(oid + 0x7000, objects)]),
+  if (structColor != null) ...colorField(_structColorField, structColor),
+  ...listField(_shiftRegistersField, const []),
+  ...listField(_tunnelConditionsField, const []),
+]);
+
+List<int> colorField(int id, int rgb) =>
+    leaf(id, [for (var k = 3; k >= 0; k--) (rgb >> (8 * k)) & _byteMask]);

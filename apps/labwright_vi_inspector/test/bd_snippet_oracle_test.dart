@@ -141,12 +141,11 @@ void main() {
         final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: icons,
-          xnodeFacades: await loadXnodeFacades(document, table),
+          xnodeFacades: await xnodeFacadesOf(table),
           scale: 1.0,
           margin: 2,
           scene: scene,
         ))!;
-        document.dispose();
         final reference = await decodeReferenceImage(bytes);
         final result = await compareToReference(
           raster.image,
@@ -500,17 +499,18 @@ void main() {
   testWidgets('placement scores a self-reference high and a shift low', (
     tester,
   ) async {
-    final records = <int>[
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 160, 240),
-      ...open(0x21, 2, tag: 0x1a),
-      ...bounds(24, 24, 136, 216),
-      ...open(0x2f, 3, tag: 0x1b),
-      ...bounds(60, 80, 100, 120),
-      ...close(0x1b),
-      ...close(0x1a),
-      ...close(),
-    ];
+    final records = diagramRecords(
+      [
+        whileLoop(
+          2,
+          (24, 24, 136, 216),
+          objects: [
+            element(0x2f, 3, [...boundsField(36, 56, 76, 96)]),
+          ],
+        ),
+      ],
+      bounds: (0, 0, 160, 240),
+    );
     final scene = BdScene(sceneFromRecords(records));
 
     await tester.runAsync(() async {

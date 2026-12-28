@@ -9,7 +9,6 @@ import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_border.dart';
 
@@ -562,8 +561,9 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       final document = documentOfPng(f.readAsBytesSync());
       if (document == null) continue;
       final table = DiagramScene.of(document);
-      final watermarked = document.rendersWatermark();
-      document.dispose();
+      final status = document.doc.settings?.status;
+      final watermarked =
+          status != null && (status.evaluation || status.student);
       if (table.isEmpty) continue;
       if (watermarked) {
         watermarkedSnippets.add(f.uri.pathSegments.last.replaceAll('.png', ''));

@@ -19,8 +19,8 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwObjectTextKind,
         LwStructureKind,
         LwTerminalRole,
-        LwTypeCode,
-        LwDocument;
+        LwTypeCode;
+import 'package:labwright_rsrc/next.dart' show LwImageForm;
 import 'package:material_ui/material_ui.dart';
 
 import 'bd_text_font.dart';
@@ -44,7 +44,6 @@ class ViDiagramView extends StatefulWidget {
   const ViDiagramView({
     super.key,
     this.table,
-    this.loading,
     this.emptyHint = 'No decodable layout in this file.',
     this.subViNames = const [],
     this.viImages = const ViImages(),
@@ -52,10 +51,6 @@ class ViDiagramView extends StatefulWidget {
   });
 
   final DiagramScene? table;
-
-  final Future<DiagramScene>? loading;
-
-  bool get waiting => table == null && loading != null;
 
   final String emptyHint;
 
@@ -114,8 +109,8 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   @override
   void initState() {
     super.initState();
-    if (!widget.waiting && widget.table != null) {
-      xnodeFacadesOf(widget.table!, widget.viImages).then((facades) {
+    if (widget.table != null) {
+      xnodeFacadesOf(widget.table!).then((facades) {
         if (!mounted) {
           for (final image in facades.values) {
             image.dispose();
@@ -130,7 +125,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   @override
   void dispose() {
     _transform.dispose();
-    if (!widget.waiting) _scene?.dispose();
+    _scene?.dispose();
     for (final image in _xnodeFacades.values) {
       image.dispose();
     }
@@ -139,21 +134,6 @@ class _ViDiagramViewState extends State<ViDiagramView> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.waiting) {
-      return FutureBuilder(
-        future: widget.loading,
-        builder: (context, loaded) => switch (loaded.data) {
-          null => heapPlaceholder('Reading the block diagram…'),
-          final table => ViDiagramView(
-            table: table,
-            emptyHint: widget.emptyHint,
-            subViNames: widget.subViNames,
-            viImages: widget.viImages,
-            subViIcons: widget.subViIcons,
-          ),
-        },
-      );
-    }
     if (_scene == null) return heapPlaceholder(widget.emptyHint);
     if (_drawable.isEmpty) {
       return heapPlaceholder('Diagram has no positioned objects.');
@@ -804,21 +784,14 @@ Future<ui.Image> decodeImage(Uint8List bytes) {
   return completer.future;
 }
 
-Future<Map<int, ui.Image>> xnodeFacadesOf(
-  DiagramScene scene,
-  ViImages images,
-) async {
+Future<Map<int, ui.Image>> xnodeFacadesOf(DiagramScene scene) async {
   final out = <int, ui.Image>{};
-  final pngOf = {
-    for (final p in images.pngs)
-      if (p.picture != null) p.picture!: p,
-  };
   for (final xnode in scene.objects) {
     final b = xnode.bounds;
-    final png = pngOf[xnode.node?.picture];
-    if (b == null || png == null) continue;
-    if (png.width != b.width || png.height != b.height) continue;
-    final decoded = img.decodePng(png.bytes);
+    final image = xnode.node?.image;
+    if (b == null || image == null || image.form != LwImageForm.png) continue;
+    if (image.width != b.width || image.height != b.height) continue;
+    final decoded = img.decodePng(image.data);
     if (decoded == null) continue;
     final px = Uint8List.fromList(
       decoded.getBytes(order: img.ChannelOrder.rgba),
@@ -827,15 +800,10 @@ Future<Map<int, ui.Image>> xnodeFacadesOf(
       final magenta = px[i] == 255 && px[i + 1] == 0 && px[i + 2] == 255;
       px[i + 3] = magenta ? 0 : 255 - px[i + 3];
     }
-    out[xnode.oid] = await imageFromRgba(px, png.width, png.height);
+    out[xnode.oid] = await imageFromRgba(px, image.width, image.height);
   }
   return out;
 }
-
-Future<Map<int, ui.Image>> loadXnodeFacades(
-  LwDocument document,
-  DiagramScene table,
-) => xnodeFacadesOf(table, ViImages.of(document));
 
 Future<ui.Image> imageFromRgba(Uint8List rgba, int width, int height) {
   final completer = Completer<ui.Image>();

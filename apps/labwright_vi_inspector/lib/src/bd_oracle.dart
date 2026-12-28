@@ -9,7 +9,8 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwStructureKind, LwWrapper, LwDocument, LwException;
+    show LwClassRole, LwStructureKind;
+import 'package:labwright_rsrc/next.dart' show LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -682,9 +683,24 @@ List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   return out;
 }
 
+const List<int> _pngSignature = [
+  0x89,
+  0x50,
+  0x4e,
+  0x47,
+  0x0d,
+  0x0a,
+  0x1a,
+  0x0a,
+];
+
 LwDocument? documentOfPng(Uint8List png) {
+  if (png.length < _pngSignature.length) return null;
+  for (final (i, b) in _pngSignature.indexed) {
+    if (png[i] != b) return null;
+  }
   try {
-    return LwDocument.parsePng(png);
+    return LwDocument.parse(png);
   } on LwException {
     return null;
   }
@@ -692,12 +708,7 @@ LwDocument? documentOfPng(Uint8List png) {
 
 DiagramScene? tablesOfPng(Uint8List? png) {
   final document = png == null ? null : documentOfPng(png);
-  if (document == null) return null;
-  try {
-    return DiagramScene.of(document);
-  } finally {
-    document.dispose();
-  }
+  return document == null ? null : DiagramScene.of(document);
 }
 
 Future<Uint8List> imageToPng(ui.Image image) async {
@@ -718,13 +729,8 @@ const double kSnippetMinInterior = 8;
 
 bool isSnippetBytes(Uint8List bytes) {
   final document = documentOfPng(bytes);
-  if (document == null) return false;
-  try {
-    return document.file.length > 0 &&
-        document.file.wrapper(0) == LwWrapper.png;
-  } finally {
-    document.dispose();
-  }
+  document?.release();
+  return document != null;
 }
 
 Future<({ui.Image image, bool snippetCropped})> decodeReferenceImage(
@@ -1452,17 +1458,11 @@ class _BdOracleViewState extends State<BdOracleView>
     final document = bytes == null ? null : documentOfPng(bytes);
     final table =
         widget.table ?? (document == null ? null : DiagramScene.of(document));
-    if (table == null || table.isEmpty) {
-      document?.dispose();
-      return const _OracleData();
-    }
+    if (table == null || table.isEmpty) return const _OracleData();
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
     final scene = BdScene(table);
-    final facades = document == null
-        ? const <int, ui.Image>{}
-        : await loadXnodeFacades(document, table);
-    document?.dispose();
+    final facades = await xnodeFacadesOf(table);
     Future<BdRaster?> render({
       required int maxDimension,
       double? scale,

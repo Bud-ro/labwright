@@ -7,7 +7,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -33,11 +33,7 @@ void main() {
       fail('BD_REFERENCE does not exist: ${referenceFile.path}');
     }
     final bytes = viFile.readAsBytesSync();
-    final document = _viPath.toLowerCase().endsWith('.png')
-        ? LwDocument.parsePng(bytes)
-        : LwDocument.parse(bytes);
-    final table = DiagramScene.of(document);
-    document.dispose();
+    final table = DiagramScene.of(LwDocument.parse(bytes));
     if (table.drawn.isEmpty) {
       fail('no placed block diagram in ${viFile.path}');
     }

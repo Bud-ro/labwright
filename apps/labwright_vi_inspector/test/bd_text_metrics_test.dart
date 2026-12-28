@@ -51,7 +51,7 @@ void main() {
         final raster = (await rasterizeBlockDiagram(
           table,
           primIcons: loadPrimIcons(),
-          xnodeFacades: await loadXnodeFacades(document, table),
+          xnodeFacades: await xnodeFacadesOf(table),
           scale: 1.0,
           margin: 2,
           scene: scene,
@@ -59,7 +59,6 @@ void main() {
         raster.image.dispose();
       });
       addTearDown(scene.dispose);
-      addTearDown(document.dispose);
       for (final (text, left, top, width, height) in entry.value) {
         final run = scene.paintedText
             .where((r) => r.text == text)

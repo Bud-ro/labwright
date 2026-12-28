@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, LwDocument;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
+import 'package:labwright_rsrc/next.dart' as next;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -14,22 +14,26 @@ import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
 import 'util.dart';
 
-final List<int> _synthRecords = [
-  ...open(0x7e, 1),
-  ...bounds(0, 0, 300, 400),
-  ...open(0x21, 2, tag: 0x1a),
-  ...bounds(20, 20, 200, 360),
-  ...open(0x2f, 3, tag: 0x1b),
-  ...bounds(60, 80, 92, 180),
-  ...caption('Acquire.vi'),
-  ...close(0x1b),
-  ...close(0x1a),
-  ...open(0x50, 4, tag: 0x1c),
-  ...bounds(240, 40, 257, 140),
-  ...caption('count'),
-  ...close(0x1c),
-  ...close(),
-];
+final List<int> _synthRecords = diagramRecords(
+  [
+    whileLoop(
+      2,
+      (20, 20, 200, 360),
+      objects: [
+        element(0x2f, 3, [
+          ...labelField(5, 'Acquire.vi', (-17, 0, 0, 60)),
+          ...boundsField(40, 60, 72, 92),
+        ]),
+      ],
+    ),
+    element(0x50, 4, [...boundsField(240, 40, 257, 140)]),
+    element(0x0a, 6, [
+      ...boundsField(222, 40, 239, 100),
+      ...textRecord('count'),
+    ]),
+  ],
+  bounds: (0, 0, 300, 400),
+);
 
 DiagramScene _synthScene() => sceneFromRecords(_synthRecords);
 
@@ -220,36 +224,31 @@ void main() {
       expect(bdDecodedColor(0xAB010203), const Color(0xFF010203));
     });
 
-    List<int> captionDiagram({int? rgb}) => [
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 80, 220),
-      ...open(0x0a, 2, tag: 0x1a),
-      ...bounds(24, 24, 44, 200),
-      ...caption('report.txt'),
-      if (rgb != null) ...colorRecord(fgColorAttribute, rgb),
-      ...close(0x1a),
-      ...close(),
-    ];
+    List<int> captionDiagram({int? rgb}) => diagramRecords(
+      [
+        element(0x0a, 2, [
+          ...boundsField(24, 24, 44, 200),
+          if (rgb != null) ...colorField(fgColorAttribute, rgb),
+          ...textRecord('report.txt'),
+        ]),
+      ],
+      bounds: (0, 0, 80, 220),
+    );
 
-    List<int> framedDiagram({int? rgb}) => [
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 120, 160),
-      ...open(0x21, 2, tag: 0x1a),
-      ...bounds(16, 16, 104, 144),
-      if (rgb != null) ...colorRecord(structColorAttribute, rgb),
-      ...close(0x1a),
-      ...close(),
-    ];
+    List<int> framedDiagram({int? rgb}) => diagramRecords(
+      [whileLoop(2, (16, 16, 104, 144), structColor: rgb)],
+      bounds: (0, 0, 120, 160),
+    );
 
-    List<int> decorationDiagram({int? rgb}) => [
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 80, 120),
-      ...open(0xd2, 2, tag: 0x1a),
-      ...bounds(20, 20, 60, 100),
-      if (rgb != null) ...colorRecord(backgroundColorAttribute, rgb),
-      ...close(0x1a),
-      ...close(),
-    ];
+    List<int> decorationDiagram({int? rgb}) => diagramRecords(
+      [
+        element(0xd2, 2, [
+          ...boundsField(20, 20, 60, 100),
+          if (rgb != null) ...colorField(backgroundColorAttribute, rgb),
+        ]),
+      ],
+      bounds: (0, 0, 80, 120),
+    );
 
     final colorCases = <(String, int, List<int> Function({int? rgb}))>[
       ('a caption inks fgRgb', 0x1040E0, captionDiagram),
@@ -306,26 +305,25 @@ void main() {
   });
 
   group('dataflow wire rendering', () {
-    List<int> wireDiagram({bool midNode = false, bool wired = true}) => [
-      ...open(0x7e, 1),
-      ...bounds(0, 0, 160, 420),
-      ...open(0x2f, 2, tag: 0x1a),
-      ...bounds(100, 20, 140, 60),
-      ...holderRecords(10, 11, 0, 16, 32),
-      ...close(0x1a),
-      ...open(0x2f, 3, tag: 0x1a),
-      ...bounds(100, 360, 140, 400),
-      ...holderRecords(12, 13, sinkFlag, 16, 0),
-      ...close(0x1a),
-      if (midNode) ...[
-        ...open(0x2f, 5, tag: 0x1a),
-        ...bounds(100, 180, 140, 240),
-        ...close(0x1a),
-      ],
-      if (wired)
-        ...signalRecords(4, [10, 12], route: straightRightRoute, kind: null),
-      ...close(),
-    ];
+    List<int> wireDiagram({bool midNode = false, bool wired = true}) =>
+        diagramRecords(
+          [
+            element(0x2f, 2, [
+              ...terminalsField([terminalHolder(10, 11, 0, 16, 32)]),
+              ...boundsField(100, 20, 140, 60),
+            ]),
+            element(0x2f, 3, [
+              ...terminalsField([terminalHolder(12, 13, sinkFlag, 16, 0)]),
+              ...boundsField(100, 360, 140, 400),
+            ]),
+            if (midNode) element(0x2f, 5, [...boundsField(100, 180, 140, 240)]),
+          ],
+          signals: [
+            if (wired)
+              signal(4, [10, 12], route: straightRightRoute, kind: null),
+          ],
+          bounds: (0, 0, 160, 420),
+        );
 
     test('a diagram exposes one wire with two resolved end anchors', () {
       final wires = sceneFromRecords(wireDiagram()).wires;
@@ -350,7 +348,7 @@ void main() {
       await tester.runAsync(() async {
         int centerPixel(BdRaster raster) {
           final px = ((210 - raster.content.left) * raster.scale).round();
-          final py = ((120 - raster.content.top) * raster.scale).round();
+          final py = ((116 - raster.content.top) * raster.scale).round();
           return (py * raster.image.width + px) * 4;
         }
 
@@ -449,19 +447,19 @@ void main() {
       tester,
     ) async {
       await tester.runAsync(() async {
-        final records = <int>[
-          ...open(0x7e, 1),
-          ...bounds(0, 0, 300, 200),
-          ...open(0x31, 2, tag: 0x1b),
-          ...bounds(40, 40, 72, 72),
-          ...caption('Do Thing.vi'),
-          ...close(0x1b),
-          ...open(0x0a, 3, tag: 0x1c),
-          ...bounds(40, 20, 130, 37),
-          ...caption('Do Thing.vi'),
-          ...close(0x1c),
-          ...close(),
-        ];
+        final records = diagramRecords(
+          [
+            element(0x31, 2, [
+              ...labelField(4, 'Do Thing.vi', (-17, 0, 0, 70)),
+              ...boundsField(40, 40, 72, 72),
+            ]),
+            element(0x0a, 3, [
+              ...boundsField(40, 20, 130, 37),
+              ...textRecord('Do Thing.vi'),
+            ]),
+          ],
+          bounds: (0, 0, 300, 200),
+        );
         final raster = await rasterRecords(records);
         expect(raster, isNotNull);
         expect((await imageToPng(raster!.image)).length, greaterThan(0));
@@ -491,7 +489,7 @@ void main() {
       tester,
     ) async {
       final table = DiagramScene.of(
-        LwDocument.parse(File('${corpusVi.path}/$rel').readAsBytesSync()),
+        next.LwDocument.parse(File('${corpusVi.path}/$rel').readAsBytesSync()),
       );
 
       await tester.binding.setSurfaceSize(const Size(1200, 800));
@@ -542,15 +540,15 @@ void main() {
         'src/classes/Test/Define Test.vi',
       );
 
-      final records = <int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 80, 80),
-        ...open(0x31, 5, tag: 0x1a),
-        ...bounds(20, 20, 52, 52),
-        ...caption('Define Test.vi'),
-        ...close(0x1a),
-        ...close(),
-      ];
+      final records = diagramRecords(
+        [
+          element(0x31, 5, [
+            ...labelField(6, 'Define Test.vi', (-17, 0, 0, 80)),
+            ...boundsField(20, 20, 52, 52),
+          ]),
+        ],
+        bounds: (0, 0, 80, 80),
+      );
       final icon = decodeViFileIcon(target.path);
       expect(icon, isNotNull);
       final icons = {5: icon!};

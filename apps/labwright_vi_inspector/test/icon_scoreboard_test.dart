@@ -5,13 +5,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
+import 'package:labwright_rsrc/next.dart' show LwDocument, LwDocVersion;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
-import 'package:labwright_vi_inspector/src/vi_overview.dart';
 
 import 'util.dart';
 
@@ -42,8 +41,12 @@ void main() {
         final LwDocument? document = documentOfPng(bytes);
         if (document == null) continue;
         final table = DiagramScene.of(document);
-        final version = ViOverview.of(document).versionText;
-        document.dispose();
+        final v = document.doc.version;
+        final version = v == null
+            ? '?'
+            : v.patch == 0
+            ? '${v.major}.${v.minor}'
+            : '${v.major}.${v.minor}.${v.patch}';
         if (table.isEmpty) continue;
         final scene = BdScene(table);
         final raster = await rasterizeBlockDiagram(
@@ -114,7 +117,7 @@ void main() {
             }
           }
           if (total == 0) continue;
-          final v = version ?? '?';
+          final v = version;
           final seen = (byVersion[keyName] ??= {})[v] ?? (0, 0);
           byVersion[keyName]![v] = (
             seen.$1 + (mismatch == 0 ? 1 : 0),

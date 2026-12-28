@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart' as next;
 
 import 'bd_oracle.dart';
 import 'corpus_browser.dart';
@@ -59,13 +60,15 @@ final class _Opened {
       images = const ViImages(),
       snippetPng = null,
       subViIcons = const {},
-      sent = null;
+      sent = null,
+      data = null;
   const _Opened(
     this.overview,
     this.images,
     this.snippetPng,
     this.subViIcons,
     this.sent,
+    this.data,
   ) : error = null;
   final String? error;
   final ViOverview? overview;
@@ -73,6 +76,7 @@ final class _Opened {
   final Uint8List? snippetPng;
   final Map<String, ViIcon> subViIcons;
   final LwSentDocument? sent;
+  final Uint8List? data;
 }
 
 Future<_Opened> _openOffUi(
@@ -116,6 +120,7 @@ _Opened _open(
               levelsUp: levelsUp,
             ),
       doc.move(),
+      data,
     );
   } finally {
     doc.dispose();
@@ -124,7 +129,8 @@ _Opened _open(
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   LwDocument? _doc;
-  Future<DiagramScene>? _diagramScene;
+  next.LwDocument? _next;
+  DiagramScene? _diagramScene;
 
   void _setDoc(LwDocument? next) {
     final previous = _doc;
@@ -133,7 +139,14 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => retire(previous));
   }
 
-  void _loadScene(LwDocument doc) => _diagramScene = DiagramScene.load(doc);
+  void _loadScene(Uint8List bytes) {
+    try {
+      _next = next.LwDocument.parse(bytes);
+    } on next.LwException {
+      _next = null;
+    }
+    _diagramScene = _next == null ? null : DiagramScene.of(_next!);
+  }
 
   ViOverview? _overview;
   String? _error;
@@ -161,7 +174,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       _doc = doc;
       _overview = ViOverview.of(doc);
       _images = ViImages.of(doc);
-      _loadScene(doc);
+      _loadScene(doc.emit());
     }
   }
 
@@ -209,7 +222,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       _loadSerial++;
       _snippetPng = opened.snippetPng;
       _subViIcons = opened.subViIcons;
-      _loadScene(doc);
+      _loadScene(opened.data!);
     });
   }
 
@@ -453,7 +466,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                     ),
                                     FrontPanelView(
                                       key: ValueKey('fp:$_loadSerial'),
-                                      document: _doc,
+                                      document: _next,
                                     ),
                                     Column(
                                       children: [
@@ -464,7 +477,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                         Expanded(
                                           child: ViDiagramView(
                                             key: ValueKey('bd:$_loadSerial'),
-                                            loading: _diagramScene,
+                                            table: _diagramScene,
                                             emptyHint:
                                                 'No block-diagram objects recovered in this file.',
                                             subViNames:

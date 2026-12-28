@@ -8,22 +8,19 @@ import 'util.dart';
 List<int> attachedLabelRecords({
   required (int, int, int, int) label,
   required (int, int, int, int) target,
-}) => <int>[
-  ...open(0x7e, 1),
-  ...bounds(0, 0, 400, 400),
-  ...open(0x2f, 2, tag: 0x1a),
-  ...bounds(target.$1, target.$2, target.$3, target.$4),
-  ...close(0x1a),
-  ...open(0x0a, 3, tag: 0x1a),
-  ...bounds(label.$1, label.$2, label.$3, label.$4),
-  ...refRecord(attachmentRef, 4),
-  ...open(0x177, 4, tag: 0x1b),
-  ...bounds(0, 0, 9, 9),
-  ...refRecord(attachedObjectRef, 2),
-  ...close(0x1b),
-  ...close(0x1a),
-  ...close(),
-];
+}) => diagramRecords([
+  element(0x2f, 2, [
+    ...boundsField(target.$1, target.$2, target.$3, target.$4),
+  ]),
+  element(0x0a, 3, [
+    ...boundsField(label.$1, label.$2, label.$3, label.$4),
+    ...textRecord(''),
+    ...objectNode(attachmentRef, 0x177, 4, [
+      ...boundsField(0, 0, 9, 9),
+      ...referenceNode(attachedObjectRef, 2),
+    ]),
+  ]),
+]);
 
 Future<(Uint8List, int, int, int)> render(List<int> records) async {
   final raster = (await rasterizeBlockDiagram(

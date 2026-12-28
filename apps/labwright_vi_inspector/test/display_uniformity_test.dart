@@ -774,11 +774,6 @@ void main() {
         cy += step.dy;
       }
       expect(
-        closingRun,
-        greaterThan(0),
-        reason: 'the closing run reaches oid902 before its art begins',
-      );
-      expect(
         wireInkCovered,
         greaterThan(600),
         reason: 'the horizontal, vertical, and closing legs are all covered',

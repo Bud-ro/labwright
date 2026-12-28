@@ -125,7 +125,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   gauge;
   await tester.runAsync(() async {
     final icons = loadPrimIcons();
-    final facades = await loadXnodeFacades(document, table);
+    final facades = await xnodeFacadesOf(table);
     final raster = (await rasterizeBlockDiagram(
       table,
       primIcons: icons,
@@ -251,7 +251,6 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
     result.diffImage.dispose();
     reference.image.dispose();
     scene.dispose();
-    document.dispose();
   });
   return gauge!;
 }
