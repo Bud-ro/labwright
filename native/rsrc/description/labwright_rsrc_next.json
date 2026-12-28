@@ -1018,7 +1018,7 @@
    {"name":"unknown_12","bit":12,"type":"u2"},
    {"name":"unknown_14","bit":14,"type":"bool"},
    {"name":"unknown_15","bit":15,"type":"bool"}]},
-  {"kind":"enum","name":"TerminalHolderDirection","c_name":"lwn_terminal_holder_direction","backing":"u8","doc":"Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold `input` or `sink`, or where it is a panel terminal of an indicator.","values":[
+  {"kind":"enum","name":"TerminalHolderDirection","c_name":"lwn_terminal_holder_direction","backing":"u8","doc":"Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an indicator; any other terminal where its objFlags hold `sink`, or hold `input` and the part it owns is no indicator.","values":[
    {"name":"source","value":0},
    {"name":"sink","value":1}]},
   {"kind":"enum","name":"TerminalHolderRole","c_name":"lwn_terminal_holder_role","backing":"u8","values":[

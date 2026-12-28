@@ -164,12 +164,18 @@ fn roleOf(o: *const Object) Role {
     };
 }
 
-/// DRAFT: Whether `o`, a terminal, takes its wire's value.
+/// DRAFT: Whether `o`, a terminal, takes its wire's value: a panel terminal of an indicator, else one whose
+/// objFlags hold sink, or input where the part it owns is no indicator.
 fn isSink(o: *const Object) bool {
+    const d = o.as.terminal_holder.dcoRef;
     if (o.class == .panel_terminal) {
-        if (o.as.terminal_holder.dcoRef) |d| return d.objFlags.indicator;
+        if (d) |x| return x.objFlags.indicator;
     }
-    return o.objFlags.sink or o.objFlags.input;
+    if (o.objFlags.sink) return true;
+    if (d) |x| {
+        if (x.owner == o and x.objFlags.indicator) return false;
+    }
+    return o.objFlags.input;
 }
 
 fn terminal(o: *const Object) void {

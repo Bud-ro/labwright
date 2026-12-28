@@ -72,6 +72,21 @@ const NodeTerminals = struct {
     }
 };
 
+const NodeFrames = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *NodeFrames, o: *const lw.Object) void {
+        if (!isNode(o)) return;
+        const f = o.as.node.frame orelse return s.ctx.fail("node {d} of class 0x{x} lies in no frame", .{ o.oid, @backingInt(o.class) });
+        var at = o.owner;
+        while (at) |x| : (at = x.owner) {
+            if (x.kind == .frame) break;
+        }
+        if (at != f) s.ctx.fail("node {d} names frame {d}, not the nearest frame that holds it", .{ o.oid, f.oid });
+    }
+};
+
 const TerminalNodes = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -439,6 +454,74 @@ const ByName = struct {
     }
 };
 
+const InputIndicators = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *InputIndicators, o: *const lw.Object) void {
+        if (o.kind != .terminal_holder or !o.objFlags.input) return;
+        const d = o.as.terminal_holder.dcoRef orelse return;
+        if (d.owner != o or !d.objFlags.indicator) return;
+        const h = o.as.terminal_holder;
+        if (h.wire != null or h.direction != .source) s.ctx.fail("terminal {d} of class 0x{x}, an input of an indicator part, has a wire {} and is a {t}", .{ o.oid, @backingInt(o.class), h.wire != null, h.direction });
+    }
+};
+
+/// DRAFT: Whether `v` is a value whose flattened bytes are all zero.
+fn zero(v: lw.Value) bool {
+    return switch (v.kind) {
+        .number => v.as.number == 0,
+        .boolean => !v.as.boolean,
+        .integer => v.as.integer == 0,
+        .single => @as(u32, @bitCast(v.as.single)) == 0,
+        .double => @as(u64, @bitCast(v.as.double)) == 0,
+        .refnum => v.as.refnum == 0,
+        .text => v.as.text.len == 0,
+        .bytes => std.mem.allEqual(u8, v.as.bytes.items(), 0),
+        .typed => std.mem.allEqual(u8, v.as.typed.items(), 0),
+        .extended => std.mem.allEqual(u8, &v.as.extended, 0),
+        .timestamp => v.as.timestamp.seconds == 0 and v.as.timestamp.fraction == 0,
+        .array => for (v.as.array.dimensions.items()) |d| {
+            if (d != 0) break false;
+        } else true,
+        .cluster => for (v.as.cluster.items()) |m| {
+            if (!zero(m)) break false;
+        } else true,
+        .texts, .rect, .point, .color, .object, .record, .list, .reference, .type, .complex_single, .complex_double, .path => false,
+    };
+}
+
+const UnstoredDefaults = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *UnstoredDefaults, o: *const lw.Object) void {
+        if (o.class != .constant) return;
+        var held: ?lw.Value = null;
+        var at: ?i32 = null;
+        for (o.rest.items()) |f| {
+            if (f.id == .defaultData and held == null) held = f.value;
+            if (f.id == .tdOffset and f.value.kind == .number and at == null) at = f.value.as.number;
+        }
+        const v = held orelse return;
+        const k = at orelse return;
+        const space = for (s.doc.data_spaces.items()) |d| {
+            if (d.id == 0) break d;
+        } else return;
+        if (k < 0 or k >= space.flags.len) return;
+        const i: usize = @intCast(k);
+        if (!space.flags.items()[i].bit_11) return;
+        if (space.values.len != 0 and !internal.eql(space.values.items()[i], lw.Value.empty)) return;
+        if (!zero(v)) s.ctx.fail("constant {d} of type {?t} holds a defaultData of kind {t} that is not zero", .{ o.oid, if (o.typeDescIndex) |t| lw.resolved(t.*).code else null, v.kind });
+    }
+};
+
+fn unstoredDefaults(ctx: *Ctx, doc: *const lw.Doc) void {
+    const v = doc.version() orelse return ctx.skip();
+    if (v.atLeast(10, 0)) return ctx.skip();
+    check(UnstoredDefaults, true)(ctx, doc);
+}
+
 const Names = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -501,9 +584,10 @@ const RunFonts = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .document = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .document = check(NodeTerminals, true) } },
+    .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .document = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },
-    .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink: a terminal whose objFlags hold neither input nor sink and that is no panel terminal of an indicator", .check = .{ .document = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
+    .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .document = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
     .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .document = check(Indexers, true) } },
     .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a poserRef is named by exactly one pair", .check = .{ .document = check(InPlacePairs, true) } },
     .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dcoAggRef names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .document = check(InPlaceRoles, true) } },
@@ -519,7 +603,9 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .document = check(PanelTerminals, true) } },
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .document = check(PanelNames, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (partRole 16), and where it has a caption (partRole 82) too the caption comes first", .check = .{ .document = check(ControlLabels, false) } },
-    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .document = check(ByName, true) }, .expect = .{ .documents = 98, .violations = 116, .reason = "91 nodes whose bit is clear and that have no source or several, and 25 whose bit is set and that have no sink or several" } },
+    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .document = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes whose bit is clear and that have no source or several, and 20 whose bit is set and that have no sink or several" } },
+    .{ .name = "input_indicator_terminals", .statement = "a terminal whose objFlags hold input and the objFlags of the part it owns indicator has no wire and is a source", .check = .{ .document = check(InputIndicators, true) } },
+    .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a defaultData and whose tdOffset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .document = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .document = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },
     .{ .name = "text_records_decoded", .statement = "no TRec resource of a document stays undecoded", .check = .{ .document = textRecordsDecoded } },
     .{ .name = "text_records_named", .statement = "every label or part that names a text record by number names one the document holds", .check = .{ .document = check(TextRecords, false) } },

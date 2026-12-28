@@ -1392,8 +1392,9 @@ typedef uint16_t lwn_signal_kind;
 #define LWN_SIGNAL_KIND_UNKNOWN_14 0x4000u
 #define LWN_SIGNAL_KIND_UNKNOWN_15 0x8000u
 
-// Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold `input`
-// or `sink`, or where it is a panel terminal of an indicator.
+// Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
+// indicator; any other terminal where its objFlags hold `sink`, or hold `input` and the part it owns is no
+// indicator.
 typedef enum lwn_terminal_holder_direction : uint8_t {
   LWN_TERMINAL_HOLDER_DIRECTION_SOURCE = 0,
   LWN_TERMINAL_HOLDER_DIRECTION_SINK = 1,

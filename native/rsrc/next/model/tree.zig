@@ -404,8 +404,9 @@ pub const TerminalHolder = extern struct {
     /// function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
     attach: Point = .{},
 
-    /// DRAFT: Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold
-    /// `input` or `sink`, or where it is a panel terminal of an indicator.
+    /// DRAFT: Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for
+    /// an indicator; any other terminal where its objFlags hold `sink`, or hold `input` and the part it owns is no
+    /// indicator.
     pub const Direction = enum(u8) { source, sink };
 
     pub const Role = enum(u8) {
