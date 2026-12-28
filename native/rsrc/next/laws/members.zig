@@ -160,19 +160,19 @@ const Kinds = struct {
             },
             .node => s.node(o, o.as.node.*),
             .primitive => s.node(o, o.as.primitive.node),
-            .structure, .case_structure => {
+            .structure, .loop, .flat_sequence, .case_structure => {
                 s.node(o, o.as.structure.node);
                 s.each(o, "a frame", o.as.structure.frames.items(), .frame);
             },
             .terminal_holder => {
                 if (o.as.terminal_holder.dcoRef) |d| {
-                    if (d.owner == o and d.kind != .terminal and d.kind != .constant) s.ctx.fail("the part of a terminal holder is an object of class 0x{x}", .{@backingInt(d.class)});
+                    if (d.owner == o and d.kind != .terminal and d.kind != .tunnel and d.kind != .shift_register and d.kind != .constant) s.ctx.fail("the part of a terminal holder is an object of class 0x{x}", .{@backingInt(d.class)});
                 }
                 s.label(o, o.as.terminal_holder.label);
             },
             .constant => s.one(o, "the control", o.as.constant.ddoRef, .control),
             .dco => s.one(o, "the control", o.as.dco.ddoRef, .control),
-            .terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
+            .terminal, .tunnel, .shift_register => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
             .label, .part, .control, .pane => {},
         }
     }
@@ -192,7 +192,7 @@ const Constants = struct {
 };
 
 pub const laws = [_]law.Spec{
-    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 71, .violations = 14551, .reason = "71 documents keep in rest, as the numbers they store, 9712 typeDescIndex fields of documents whose heap types are not decoded and 4839 textRecField fields of files of LabVIEW 8.0 and 8.5" } },
+    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 219, .violations = 15001, .reason = "71 documents keep in rest, as the numbers they store, 9712 typeDescIndex fields of documents whose heap types are not decoded and 4839 textRecField fields of files of LabVIEW 8.0 and 8.5; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnelConditions lists of loops in rest, which those versions write in some files and not in others" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .document = visitWith(Ordered) } },
     .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .document = visitWith(Owners) } },

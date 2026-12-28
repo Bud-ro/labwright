@@ -302,7 +302,7 @@ const SignalKinds = struct {
 
     pub fn field(s: *SignalKinds, site: Site) void {
         const owner = site.owner orelse return;
-        if (site.field.id != .lastSignalKind or (owner.class != .signal and owner.class != .wire) or site.field.value.kind != .number) return;
+        if (site.field.id != .lastSignalKind or (owner.class != .signal and owner.class != .source_node) or site.field.value.kind != .number) return;
         const v = site.field.value.as.number;
         if (!s.reserved and (v < std.math.minInt(i16) or v > std.math.maxInt(u16))) s.ctx.fail("lastSignalKind {d} is wider than 16 bits", .{v});
         if (s.reserved and @as(u16, @truncate(@as(u32, @bitCast(v)))) & signal_reserved_bits != 0) s.ctx.fail("lastSignalKind {d} sets bit 12 or 13", .{v});
@@ -599,13 +599,13 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .document = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 191915, .reason = "objects have fields of 423 ids, and the catalog names 137 of them" },
+        .expect = .{ .documents = 10067, .violations = 141435, .reason = "objects have fields of 423 ids, and the catalog names 152 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },
     .{ .name = "known_blobs", .statement = "oleCompoundFile holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrolVariant frames as a flattened variant's types and top-level list on a panel xcontrol; dotNetTypeName is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .document = visitWith(Blobs) } },
     .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .document = visitWith(PlotImages) } },
-    .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or wire fits 16 bits, signed or not", .check = .{ .document = signalKindsU16 } },
-    .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or wire has bits 12 and 13 of its low 16 bits clear", .check = .{ .document = signalKindBitsClear } },
+    .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or source_node fits 16 bits, signed or not", .check = .{ .document = signalKindsU16 } },
+    .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or source_node has bits 12 and 13 of its low 16 bits clear", .check = .{ .document = signalKindBitsClear } },
     .{ .name = "const_values_on_constants", .statement = "a block diagram object has a constValue field only if it is of class constant, and at most one", .check = .{ .document = constValuesOnConstants } },
 };

@@ -30,9 +30,13 @@ pub const Object = extern struct {
         node: *Node,
         primitive: *Primitive,
         structure: *Structure,
+        loop: *Loop,
+        flat_sequence: *FlatSequence,
         case_structure: *CaseStructure,
         terminal_holder: *TerminalHolder,
         terminal: *Terminal,
+        tunnel: *Tunnel,
+        shift_register: *ShiftRegister,
         label: *Label,
         part: *Part,
         constant: *Constant,
@@ -127,6 +131,34 @@ pub const Structure = extern struct {
     frames: Slice(*const Object) = .empty,
     // TODO: the frame a structure shows, as the old reader takes it; not established.
     dIdx: i32 = 0,
+    /// DRAFT: the terminal that chooses the frame that runs: a case structure's selector, an event structure's
+    /// event data
+    selectorRef: ?*const Object = null,
+    /// DRAFT: the label that names the frame shown, on a case, disable or event structure
+    selectorLabel: ?*const Object = null,
+    /// DRAFT: the tunnels on the structure's border
+    tunnels: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: A For Loop or a While Loop.
+pub const Loop = extern struct {
+    structure: Structure = .{},
+    /// DRAFT: the terminal that gives the count of iterations done
+    iteration: ?*const Object = null,
+    /// DRAFT: of a For Loop, the terminal that takes the count of iterations to run
+    loopLimitDCORef: ?*const Object = null,
+    /// DRAFT: the terminal that stops or continues the loop
+    condition: ?*const Object = null,
+    /// DRAFT: the right sides of the loop's shift registers
+    shiftRegisters: Slice(*const Object) = .empty,
+    /// DRAFT: the terminals that decide whether a conditional tunnel takes an iteration's value
+    tunnelConditions: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: A flat sequence: its frames, each a sequence frame structure of one frame.
+pub const FlatSequence = extern struct {
+    structure: Structure = .{},
+    sequenceFrames: Slice(*const Object) = .empty,
 };
 
 pub const CaseStructure = extern struct {
@@ -159,6 +191,34 @@ pub const Terminal = extern struct {
     primIndex: i32 = 0,
     // TODO: on a primitive's terminal; what it counts is not established.
     parmIndex: i32 = 0,
+    /// DRAFT: of the indexer of a tunnel or a conditional terminal of a For Loop, the tunnel it serves
+    tunnelRef: ?*const Object = null,
+};
+
+/// DRAFT: A tunnel through a structure's border: it owns the terminals of its outer and inner sides.
+pub const Tunnel = extern struct {
+    terminal: Terminal = .{},
+    /// DRAFT: on a loop, the terminal that indexes an array per iteration
+    indexer: ?*const Object = null,
+    // TODO: not decoded.
+    tunnelType: i32 = 0,
+    // TODO: not decoded.
+    defaultTunnelType: i32 = 0,
+    // TODO: on a case or event structure; what it links is not established.
+    tunnelLinkRef: ?*const Object = null,
+    /// DRAFT: on a For Loop, the terminal that decides whether the tunnel takes an iteration's value
+    conditionRef: ?*const Object = null,
+    /// DRAFT: on a flat sequence, the tunnel of the next or previous frame it passes its value to
+    peerRef: ?*const Object = null,
+};
+
+/// DRAFT: A side of a shift register of a loop, or a terminal of a feedback node.
+pub const ShiftRegister = extern struct {
+    terminal: Terminal = .{},
+    /// DRAFT: of a right side, its left sides
+    leftRegisters: Slice(*const Object) = .empty,
+    /// DRAFT: of a left side, its right side
+    rightRegister: ?*const Object = null,
 };
 
 pub const Label = extern struct {

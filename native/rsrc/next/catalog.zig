@@ -15,7 +15,10 @@ pub const Class = enum(u16) {
     panel_terminal = 0x0016,
     signal = 0x0017,
     frame = 0x001b,
-    wire = 0x001d,
+    // TODO: named from its use: it owns the terminals that give their values inside a frame, the inner sides of
+    // the terminals on its structure's border, its constants and its panel terminals; why a frame holds several
+    // is not known.
+    source_node = 0x001d,
     for_loop = 0x0020,
     while_loop = 0x0021,
     loop_tunnel = 0x0022,
@@ -386,6 +389,36 @@ pub const FieldId = enum(u16) {
     graph_value_list = 0x28d,
     defaultValueMatchesCtlVI = 0x28f,
     fpgaEnableBoundsMux = 0x291,
+    // TODO: named from its use.
+    selectorRef = 0x034,
+    // TODO: named from its use.
+    indexer = 0x094,
+    // TODO: named from its use.
+    iteration = 0x0a8,
+    // TODO: named from its use.
+    tunnelRef = 0x0aa,
+    // TODO: named from its use.
+    leftRegisters = 0x0ab,
+    // TODO: named from its use.
+    peerRef = 0x0b0,
+    // TODO: named from its use.
+    sourceNodes = 0x0c3,
+    // TODO: named from its use.
+    rightRegister = 0x0f7,
+    // TODO: named from its use.
+    selectorLabel = 0x102,
+    // TODO: named from its use.
+    sequenceFrames = 0x105,
+    // TODO: named from its use.
+    shiftRegisters = 0x112,
+    // TODO: named from its use.
+    tunnels = 0x137,
+    // TODO: named from its use.
+    condition = 0x1be,
+    // TODO: named from its use.
+    tunnelConditions = 0x282,
+    // TODO: named from its use.
+    conditionRef = 0x283,
     _,
 };
 // zlinter-enable field_naming
@@ -494,7 +527,7 @@ pub const fields = [_]Field{
 };
 
 /// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, structure, case_structure, terminal_holder, terminal, label, part, constant, control, dco, pane };
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, label, part, constant, control, dco, pane };
 
 pub const KindOf = struct { kind: Kind, classes: []const Class };
 
@@ -502,12 +535,16 @@ pub const KindOf = struct { kind: Kind, classes: []const Class };
 pub const kinds = [_]KindOf{
     .{ .kind = .frame, .classes = &.{ .frame, .math_script_frame } },
     .{ .kind = .wire, .classes = &.{.signal} },
-    .{ .kind = .node, .classes = &.{ .wire, .sub_vi_call, .variable, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .bundle_by_name, .convert_unit, .call_library, .compound_arithmetic, .property_node, .scan_from_string, .format_into_string, .invoke_node, .call_by_reference, .matlab_script_node, .local_variable, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .polymorphic_vi_call, .waveform_node, .event_data_node, .register_for_events, .constructor_node, .event_refnum_node, .strict_static_vi_reference, .class_method_call, .initialize_array, .reshape_array, .class_method_call0124, .shared_variable, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
+    .{ .kind = .node, .classes = &.{ .source_node, .sub_vi_call, .variable, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .bundle_by_name, .convert_unit, .call_library, .compound_arithmetic, .property_node, .scan_from_string, .format_into_string, .invoke_node, .call_by_reference, .matlab_script_node, .local_variable, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .polymorphic_vi_call, .waveform_node, .event_data_node, .register_for_events, .constructor_node, .event_refnum_node, .strict_static_vi_reference, .class_method_call, .initialize_array, .reshape_array, .class_method_call0124, .shared_variable, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
     .{ .kind = .primitive, .classes = &.{.primitive} },
-    .{ .kind = .structure, .classes = &.{ .for_loop, .while_loop, .stacked_sequence, .flat_sequence, .disable_structure, .event_structure, .timed_loop, .in_place_element_structure, .math_script_node, .sequence_frame, .xnode, .timed_loop_node } },
+    .{ .kind = .loop, .classes = &.{ .for_loop, .while_loop } },
+    .{ .kind = .flat_sequence, .classes = &.{.flat_sequence} },
+    .{ .kind = .structure, .classes = &.{ .stacked_sequence, .disable_structure, .event_structure, .timed_loop, .in_place_element_structure, .math_script_node, .sequence_frame, .xnode, .timed_loop_node } },
     .{ .kind = .case_structure, .classes = &.{.case_structure} },
     .{ .kind = .terminal_holder, .classes = &.{ .terminal_holder, .panel_terminal } },
-    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .loop_tunnel, .tunnel_indexer, .iteration_terminal, .conditional_terminal, .count_terminal, .left_shift_register, .right_shift_register, .sequence_tunnel, .sequence_local, .case_tunnel, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .build_array_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .compound_arithmetic_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .sequence_frame_tunnel, .disable_tunnel, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .feedback_terminal0144, .feedback_initializer_terminal, .feedback_terminal0146, .shared_variable_terminal, .primitive_cluster_terminal, .in_place_border_terminal, .in_place_terminal0155, .in_place_terminal0156, .in_place_terminal0163, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
+    .{ .kind = .tunnel, .classes = &.{ .loop_tunnel, .case_tunnel, .disable_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .in_place_border_terminal } },
+    .{ .kind = .shift_register, .classes = &.{ .left_shift_register, .right_shift_register, .feedback_initializer_terminal, .feedback_terminal0144, .feedback_terminal0146 } },
+    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .conditional_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .build_array_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .compound_arithmetic_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .in_place_terminal0155, .in_place_terminal0156, .in_place_terminal0163, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .terminal_cluster, .item_list, .numeric_display, .case_selector_label } },
     .{ .kind = .constant, .classes = &.{.constant} },
@@ -544,15 +581,18 @@ pub const Release = struct { major: u8, minor: u8 };
 pub const Always = struct { field: FieldId, classes: []const Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
 
 pub const always = [_]Always{
-    .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .wire, .tab_pages, .control_group } },
+    .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_pages, .control_group } },
     .{ .field = .bounds, .classes = &.{.connector_terminal}, .before = .{ .major = 8, .minor = 6 } },
     .{ .field = .objects, .classes = &.{ .frame, .pane } },
     .{ .field = .signals, .classes = &.{.frame} },
-    .{ .field = .terminals, .classes = &.{ .wire, .signal, .while_loop, .disable_structure, .sequence_frame, .in_place_element_structure, .stacked_sequence } },
+    .{ .field = .terminals, .classes = &.{ .source_node, .signal, .while_loop, .disable_structure, .sequence_frame, .in_place_element_structure, .stacked_sequence } },
     .{ .field = .origin, .classes = &.{.pane}, .before = .{ .major = 8, .minor = 6 } },
     .{ .field = .selectStringList, .classes = &.{.case_structure}, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .selectRangeList, .classes = &.{.case_structure}, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .constValue, .classes = &.{.constant}, .from = .{ .major = 10, .minor = 0 } },
+    .{ .field = .tunnels, .classes = &.{ .case_structure, .disable_structure, .event_structure, .for_loop, .while_loop, .in_place_element_structure, .sequence_frame, .stacked_sequence, .timed_loop, .timed_loop_node, .xnode } },
+    .{ .field = .shiftRegisters, .classes = &.{ .for_loop, .while_loop } },
+    .{ .field = .tunnelConditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
 };
 
 /// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.
@@ -573,31 +613,31 @@ fn unnamed(n: u10) FieldId {
 /// DRAFT: The order LabVIEW writes the fields of an object in, but where `placements` moves one.
 pub const order = [_]FieldId{
     .conId,             .objFlags,                 unnamed(0x08b),       unnamed(0x087),    unnamed(0x07a),           unnamed(0x07c),          unnamed(0x0d5),     .dcoRef,
-    .partRole,          .partOrder,                .masterPart,          .howGrow,          unnamed(0x0f5),           unnamed(0x105),          unnamed(0x10d),     unnamed(0x11c),
+    .partRole,          .partOrder,                .masterPart,          .howGrow,          unnamed(0x0f5),           .sequenceFrames,         unnamed(0x10d),     unnamed(0x11c),
     unnamed(0x0ba),     unnamed(0x0e5),            unnamed(0x049),       .terminals,        .label,                   .bounds,                 unnamed(0x088),     .parts,
     unnamed(0x0c6),     unnamed(0x0c5),            .paneFlags,           .minPaneSize,      .shortCount,              .clumpNum,               .signalState,       unnamed(0x134),
     unnamed(0x02c),     unnamed(0x111),            .winFlags,            .p_bounds,         .d_bounds,                .origin,                 .doc_bounds,        .instrStyle,
-    .plotColor,         unnamed(0x0b8),            unnamed(0x0e3),       unnamed(0x0fe),    unnamed(0x147),           .objects,                unnamed(0x07b),     unnamed(0x0c3),
+    .plotColor,         unnamed(0x0b8),            unnamed(0x0e3),       unnamed(0x0fe),    unnamed(0x147),           .objects,                unnamed(0x07b),     .sourceNodes,
     .signals,           unnamed(0x155),            unnamed(0x156),       .refListLength,    .hGrowNodeListLength,     .sizeExtent,             unnamed(0x0fb),     .menu,
     unnamed(0x165),     unnamed(0x166),            unnamed(0x172),       unnamed(0x171),    unnamed(0x174),           unnamed(0x175),          unnamed(0x176),     unnamed(0x177),
     unnamed(0x173),     unnamed(0x17a),            .annexDDOFlag,        unnamed(0x196),    unnamed(0x197),           unnamed(0x19b),          unnamed(0x1a6),     unnamed(0x075),
     unnamed(0x1c7),     unnamed(0x1c8),            unnamed(0x1d1),       unnamed(0x1d3),    unnamed(0x1d6),           .compressedWireTable,    .lastSignalKind,    .flag5A,
     unnamed(0x054),     .primResID,                unnamed(0x107),       .typeDescIndex,    .dsw,                     .dcoFiller,              .omidTypeDesc,      .termBounds,
-    unnamed(0x03c),     unnamed(0x0aa),            .termHotPoint,        unnamed(0x05b),    .i,                       unnamed(0x094),          unnamed(0x0b0),     .paramIdx,
-    .primIndex,         .parmIndex,                .inplace,             .termBMPs,         unnamed(0x0ab),           unnamed(0x0d1),          unnamed(0x0f7),     unnamed(0x126),
+    unnamed(0x03c),     .tunnelRef,                .termHotPoint,        unnamed(0x05b),    .i,                       .indexer,                .peerRef,           .paramIdx,
+    .primIndex,         .parmIndex,                .inplace,             .termBMPs,         .leftRegisters,           unnamed(0x0d1),          .rightRegister,     unnamed(0x126),
     unnamed(0x13e),     unnamed(0x145),            .dataTypeDesc,        unnamed(0x1b1),    unnamed(0x1bf),           .maxWordLength,          .override,          .overflow,
     .quantize,          .tunnelLinkRef,            unnamed(0x1e4),       .propItemName,     .propItemCode,            unnamed(0x237),          unnamed(0x238),     unnamed(0x239),
     .dotNetTypeName,    unnamed(0x23b),            unnamed(0x25f),       unnamed(0x260),    unnamed(0x262),           unnamed(0x26a),          unnamed(0x26b),     unnamed(0x272),
     unnamed(0x273),     unnamed(0x276),            .connectorTM,         .type_bounds,      unnamed(0x06b),           unnamed(0x069),          .paramTableOffset,  unnamed(0x063),
-    unnamed(0x07d),     .preferredInstIndex,       unnamed(0x099),       unnamed(0x137),    .dIdx,                    .frames,                 .structColor,       unnamed(0x034),
-    unnamed(0x102),     unnamed(0x104),            unnamed(0x1c6),       unnamed(0x1e8),    unnamed(0x0a8),           .loopLimitDCORef,        unnamed(0x1be),     unnamed(0x112),
+    unnamed(0x07d),     .preferredInstIndex,       unnamed(0x099),       .tunnels,          .dIdx,                    .frames,                 .structColor,       .selectorRef,
+    .selectorLabel,     unnamed(0x104),            unnamed(0x1c6),       unnamed(0x1e8),    .iteration,               .loopLimitDCORef,        .condition,         .shiftRegisters,
     .selectDefaultCase, .selectNRightType,         .selectRangeList,     .selectRangeList2, .selectStringList,        .tunnelType,             .defaultTunnelType, unnamed(0x281),
-    unnamed(0x282),     unnamed(0x052),            unnamed(0x047),       .dcoAggRef,        unnamed(0x08e),           unnamed(0x0a2),          unnamed(0x0bb),     unnamed(0x0b9),
+    .tunnelConditions,  unnamed(0x052),            unnamed(0x047),       .dcoAggRef,        unnamed(0x08e),           unnamed(0x0a2),          unnamed(0x0bb),     unnamed(0x0b9),
     unnamed(0x0d4),     unnamed(0x0a9),            unnamed(0x0d3),       unnamed(0x0e4),    .nodeName,                unnamed(0x077),          unnamed(0x030),     .path,
     .oMId,              .srcDCORef,                unnamed(0x12e),       unnamed(0x12f),    unnamed(0x130),           .rect26,                 unnamed(0x0fd),     unnamed(0x152),
     unnamed(0x153),     unnamed(0x154),            unnamed(0x0a1),       unnamed(0x058),    unnamed(0x1a0),           unnamed(0x1a1),          unnamed(0x1a2),     unnamed(0x1a3),
     .poserRef,          unnamed(0x1c9),            .dataValRefDCORef,    unnamed(0x25b),    .parForIndexDistribution, .parForNumStaticWorkers, .debuggingEnabled,  .outputInstanceNumberFromP,
-    unnamed(0x278),     unnamed(0x279),            unnamed(0x223),       unnamed(0x224),    unnamed(0x225),           unnamed(0x226),          unnamed(0x227),     unnamed(0x283),
+    unnamed(0x278),     unnamed(0x279),            unnamed(0x223),       unnamed(0x224),    unnamed(0x225),           unnamed(0x226),          unnamed(0x227),     .conditionRef,
     .mouseWheelSupport, unnamed(0x039),            unnamed(0x03b),       .ddoRef,           .member_list,             unnamed(0x068),          unnamed(0x085),     .method_name,
     unnamed(0x0b5),     unnamed(0x09c),            .nRC,                 .oRC,              unnamed(0x0d9),           unnamed(0x0db),          unnamed(0x0e6),     unnamed(0x0ed),
     unnamed(0x0ec),     .stamp,                    .oleCompoundFile,     unnamed(0x11a),    unnamed(0x11e),           .tableFlags,             unnamed(0x092),     .tdOffset,

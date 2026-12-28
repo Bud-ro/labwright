@@ -392,7 +392,7 @@ fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []cons
     for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
         if (@hasField(catalog.FieldId, name)) {
             all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .in_kind = in_kind, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
-        } else if (T == model.Node or T == model.Structure) {
+        } else if (T == model.Node or T == model.Structure or T == model.Terminal) {
             all = membersIn(T, in_kind, base + @offsetOf(S, name), all);
         }
     }
@@ -601,7 +601,7 @@ fn blank(b: *Bump, class: catalog.Class, oid: u32, owner: ?*const Object) error{
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
-        inline .frame, .wire, .node, .primitive, .structure, .case_structure, .terminal_holder, .terminal, .label, .part, .constant, .control, .dco, .pane => |k| {
+        inline .frame, .wire, .node, .primitive, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .label, .part, .constant, .control, .dco, .pane => |k| {
             const Pair = extern struct { object: Object, members: KindOf(k) };
             const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
             pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);
@@ -1719,6 +1719,8 @@ test lifts {
     const element = @backingInt(Tag.element);
     var b: Builder = .{};
     try b.object(@backingInt(Tag.root), .case_structure, 1);
+    try b.list(.tunnels, 0);
+    try b.close(@intCast(@backingInt(catalog.FieldId.tunnels)));
     try b.list(.selectRangeList, 1);
     try b.record(element, 0x3a2);
     for ([_]u10{ 0x01f, 0x020, 0x021, 0x022, 0x023 }, [_][]const u8{ "\x00", "\x01", "\x01", "\x01", "\x01" }) |id, v| try b.leaf(@fromBackingInt(id), v);
