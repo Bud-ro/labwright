@@ -1,8 +1,9 @@
 //! DRAFT: Works out where the objects of a document lie in the coordinates of their heap, where each terminal
-//! lies and meets its wire, and the runs of each wire's route. `compute` runs inside `Doc.parse`.
+//! lies and meets its wire, and the runs of each wire's route, inside `Doc.parse`.
 
 const std = @import("std");
 
+const catalog = @import("../catalog.zig");
 const geometry = @import("../model/geometry.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
@@ -15,74 +16,39 @@ const Route = geometry.Route;
 const Segment = geometry.Segment;
 const Turn = geometry.Turn;
 
-/// DRAFT: Works out `Object.area` and `Terminal.area` of every object of `heaps`, a front panel and a block
-/// diagram saved by a LabVIEW `before86` says is older than 8.6.
-pub fn place(heaps: [2]?*const model.Heap, before86: bool) void {
-    for (heaps, [_]bool{ true, false }) |h, panel| {
-        const present = h orelse continue;
-        const p: Placer = .{ .panel = panel, .before86 = before86 and !panel };
-        p.object(present.root, .{});
-    }
-}
-
-const Placer = struct {
+/// DRAFT: How the objects of one heap are placed: of a front panel, and saved by a LabVIEW older than 8.6.
+pub const Placing = struct {
     panel: bool,
     before86: bool,
 
-    fn object(p: Placer, o: *const Object, origin: Point) void {
+    /// DRAFT: Works out `Object.area` of `o`, whose owner's objects lie from `origin`, and the `Terminal.area` of
+    /// a part, and gives the origin of the objects `o` holds.
+    pub fn object(p: Placing, o: *const Object, origin: Point) Point {
         const area = @constCast(&o.area);
         area.* = shift(o.bounds, origin);
         if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) area.* = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
         const inner = if (o.class == .source_node) origin else topLeft(area.*);
         if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.termBounds, inner);
-        const c: Children = .{ .placer = p, .owner = o, .inner = inner, .outer = origin };
-        heap.eachChild(o, c, Children.child);
-        for (o.rest.items()) |f| c.value(f.value);
-    }
-};
-
-const Children = struct {
-    placer: Placer,
-    owner: *const Object,
-    /// DRAFT: the origin of what the owner holds, and that of the owner itself
-    inner: Point,
-    outer: Point,
-
-    fn child(c: Children, o: *const Object) void {
-        c.placer.object(o, c.originOf(o));
+        return inner;
     }
 
-    fn value(c: Children, v: model.Value) void {
-        switch (v.kind) {
-            .object => c.child(v.as.object),
-            .list => for (v.as.list.items.items()) |item| c.value(item.value),
-            .record => for (v.as.record.rest.items()) |f| c.value(f.value),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
-        }
-    }
-
-    fn originOf(c: Children, o: *const Object) Point {
-        const owner = c.owner;
+    /// DRAFT: The origin of `child`, which `owner` holds in field `field`, from `inner`, the origin of what the
+    /// owner holds, and `outer`, that of the owner itself.
+    pub fn originOf(p: Placing, owner: *const Object, child: *const Object, field: catalog.FieldId, inner: Point, outer: Point) Point {
         // TODO: no route checks this rule, which the old reader followed: files of LabVIEW 8.5 store no
         // compressed wire table.
-        if (c.placer.before86 and isStructure(owner) and owner.kind != .flat_sequence and o.kind != .label) return c.outer;
-        if (!c.placer.panel or owner.class != .pane or !member(owner, o)) return c.inner;
-        const pane = owner.as.pane;
-        var at = add(c.inner, pane.origin);
+        if (p.before86 and isStructure(owner) and owner.kind != .flat_sequence and child.kind != .label) return outer;
+        if (!p.panel or owner.class != .pane or field != .objects) return inner;
+        var at = add(inner, owner.as.pane.origin);
         const holder = owner.owner orelse return at;
         if (holder.class == .cluster) {
             at = add(at, storedTopLeft(owner));
-        } else if (holder.class == .panel_root and (o.class == .chrome or o.class == .text_label)) {
+        } else if (holder.class == .panel_root and (child.class == .chrome or child.class == .text_label)) {
             at = add(at, topLeft(owner.bounds));
         }
         return at;
     }
 };
-
-/// DRAFT: Whether `o` is one of the objects of `pane`, not one of its parts.
-fn member(pane: *const Object, o: *const Object) bool {
-    return std.mem.findScalar(*const Object, pane.as.pane.objects.items(), o) != null;
-}
 
 /// DRAFT: The tops and lefts of `o` and of the objects that hold it, up to the first whose bounds are empty.
 fn storedTopLeft(o: *const Object) Point {
@@ -502,32 +468,6 @@ pub fn tree(arena: std.mem.Allocator, r: Route, start: Point) error{OutOfMemory}
         at = next;
     }
     return out;
-}
-
-test place {
-    var label_members: model.Label = .{};
-    var label: Object = .{ .class = .text_label, .kind = .label, .oid = 3, .owner = null, .bounds = .{ .top = -14, .left = 0, .bottom = 0, .right = 30 }, .as = .{ .label = &label_members }, .rest = .empty };
-    var node_members: model.Node = .{ .label = &label };
-    var node: Object = .{ .class = .bundle, .kind = .node, .oid = 2, .owner = null, .bounds = .{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, .as = .{ .node = &node_members }, .rest = .empty };
-    const objects = [_]*const Object{&node};
-    var frame_members: model.Frame = .{ .objects = .of(&objects) };
-    var frame: Object = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = null, .as = .{ .frame = &frame_members }, .rest = .empty };
-    var loop_frames = [_]*const Object{&frame};
-    var loop_members: model.Loop = .{ .structure = .{ .frames = .of(&loop_frames) } };
-    var loop: Object = .{ .class = .while_loop, .kind = .loop, .oid = 4, .owner = null, .bounds = .{ .top = 100, .left = 200, .bottom = 300, .right = 400 }, .as = .{ .loop = &loop_members }, .rest = .empty };
-    frame.owner = &loop;
-    node.owner = &frame;
-    label.owner = &node;
-    const diagram: model.Heap = .{ .root = &loop };
-
-    place(.{ null, &diagram }, false);
-
-    try std.testing.expectEqual(Rect{ .top = 110, .left = 220, .bottom = 142, .right = 252 }, node.area);
-    try std.testing.expectEqual(Rect{ .top = 96, .left = 220, .bottom = 110, .right = 250 }, label.area);
-
-    place(.{ null, &diagram }, true);
-
-    try std.testing.expectEqual(Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, node.area);
 }
 
 test path {

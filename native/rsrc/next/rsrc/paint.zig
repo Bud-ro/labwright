@@ -1,5 +1,6 @@
-//! DRAFT: Works out what a viewer paints of each heap, part by part in the order to paint it: `Heap.paint`.
-//! `compute` runs inside `Doc.parse`, after the geometry.
+//! DRAFT: Walks each heap in the order the file stores its objects, placing them, and works out from that walk
+//! what a viewer paints of the heap, part by part in the order to paint it: `Heap.paint`. Both run inside
+//! `Doc.parse`, the list after the geometry of terminals and wires.
 
 const std = @import("std");
 
@@ -7,7 +8,6 @@ const catalog = @import("../catalog.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
-const Version = @import("../model/versions.zig").Version;
 const Flags = Paint.Flags;
 const Object = model.Object;
 const Paint = @import("../model/geometry.zig").Paint;
@@ -24,11 +24,16 @@ const no_error = "No Error";
 const disabled_label = "disabled";
 
 /// DRAFT: An object of a heap in the order the file stores them, its descendants the rows after it up to `end`.
-const Row = struct {
+pub const Row = struct {
     object: *const Object,
     parent: u32,
     end: u32,
     depth: u32,
+    /// DRAFT: the nearest row above it of a constant, of a structure or a source node, and whether one above it
+    /// is a control that shows a terminal's value
+    constant: u32 = none,
+    container: u32 = none,
+    under_control_terminal: bool = false,
     hidden: bool = false,
     disabled: bool = false,
     keep: bool = false,
@@ -51,65 +56,107 @@ const none = std.math.maxInt(u32);
 /// DRAFT: The rows of a heap, and its objects sorted by address so that the row of each is found.
 const Rows = struct {
     all: std.ArrayList(Row) = .empty,
-    sorted: std.ArrayList(u32) = .empty,
+    sorted: std.ArrayList(Key) = .empty,
+
+    const Key = struct { address: usize, at: u32 };
 
     fn find(r: *const Rows, o: *const Object) ?u32 {
         const items = r.sorted.items;
+        const want = @intFromPtr(o);
         var lo: usize = 0;
         var hi = items.len;
         while (lo < hi) {
             const mid = lo + (hi - lo) / 2;
-            if (@intFromPtr(r.all.items[items[mid]].object) < @intFromPtr(o)) lo = mid + 1 else hi = mid;
+            if (items[mid].address < want) lo = mid + 1 else hi = mid;
         }
-        return if (lo < items.len and r.all.items[items[lo]].object == o) items[lo] else null;
+        return if (lo < items.len and items[lo].address == want) items[lo].at else null;
     }
 };
 
 const Walk = struct {
     gpa: std.mem.Allocator,
     rows: *std.ArrayList(Row),
-    version: ?Version,
+    placing: geometry.Placing,
     parent: u32,
     depth: u32,
+    frame: ?*const Object,
+    /// DRAFT: the origin of what the parent holds, and that of the parent itself
+    inner: model.Point,
+    outer: model.Point,
     failed: bool = false,
 
-    fn visit(w: *Walk, o: *const Object) void {
+    fn visit(w: *Walk, o: *const Object, field: catalog.FieldId) void {
         const at: u32 = @intCast(w.rows.items.len);
-        w.rows.append(w.gpa, .{ .object = o, .parent = w.parent, .end = at + 1, .depth = w.depth }) catch {
+        var row: Row = .{ .object = o, .parent = w.parent, .end = at + 1, .depth = w.depth };
+        var origin = w.inner;
+        if (w.parent != none) {
+            const p = w.rows.items[w.parent];
+            const x = p.object;
+            row.constant = if (x.class == .constant) w.parent else p.constant;
+            row.container = if (isStructure(x) or x.class == .source_node) w.parent else p.container;
+            row.under_control_terminal = p.under_control_terminal or isControlTerminal(x);
+            origin = w.placing.originOf(x, o, field, w.inner, w.outer);
+        }
+        w.rows.append(w.gpa, row) catch {
             w.failed = true;
             return;
         };
-        var inner: Walk = .{ .gpa = w.gpa, .rows = w.rows, .version = w.version, .parent = at, .depth = w.depth + 1 };
-        heap.eachInOrder(o, w.version, &inner, visit);
+        if (isNode(o)) {
+            const n = o.as.node;
+            n.frame = w.frame;
+            for (n.terminals.items(), 0..) |t, k| {
+                const h = t.as.terminal_holder;
+                h.node = o;
+                h.index = @intCast(k);
+            }
+        }
+        if (o.kind == .terminal_holder) o.as.terminal_holder.frame = w.frame;
+        var inner: Walk = .{ .gpa = w.gpa, .rows = w.rows, .placing = w.placing, .parent = at, .depth = w.depth + 1, .frame = if (o.kind == .frame) o else w.frame, .inner = w.placing.object(o, origin), .outer = origin };
+        heap.eachInOrder(o, &inner, visit);
         if (inner.failed) w.failed = true;
         w.rows.items[at].end = @intCast(w.rows.items.len);
     }
 };
 
-/// DRAFT: Works out `Heap.paint` of `heaps`, a front panel and a block diagram of a file LabVIEW of `version`
-/// saved, allocating the rows in `arena` and what it works with in `gpa`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, version: ?Version) error{OutOfMemory}!void {
-    for (heaps, [_]bool{ true, false }) |h, panel| {
-        const present = h orelse continue;
-        var rows: Rows = .{};
-        defer {
-            rows.all.deinit(gpa);
-            rows.sorted.deinit(gpa);
-        }
-        var w: Walk = .{ .gpa = gpa, .rows = &rows.all, .version = version, .parent = none, .depth = 0 };
-        w.visit(present.root);
-        if (w.failed) return error.OutOfMemory;
-        try rows.sorted.resize(gpa, rows.all.items.len);
-        for (rows.sorted.items, 0..) |*x, k| x.* = @intCast(k);
-        std.mem.sortUnstable(u32, rows.sorted.items, &rows, lessAddress);
-        var out: std.ArrayList(Paint) = .empty;
-        if (panel) try panelList(gpa, arena, &rows, &out) else try diagramList(gpa, arena, &rows, &out);
-        @constCast(present).paint = .of(out.items);
+/// DRAFT: The objects of a heap in the order the file stores them, what the viewer's list of the heap is worked
+/// out from.
+pub const Layout = struct {
+    rows: Rows = .{},
+    panel: bool,
+
+    pub fn deinit(l: *Layout, gpa: std.mem.Allocator) void {
+        l.rows.all.deinit(gpa);
+        l.rows.sorted.deinit(gpa);
     }
+
+    pub fn objects(l: *const Layout) []const Row {
+        return l.rows.all.items;
+    }
+
+    /// DRAFT: Works out `Heap.paint` of `h`, whose layout this is and whose terminals and wires are placed.
+    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, h: *const model.Heap) error{OutOfMemory}!void {
+        try l.rows.sorted.resize(gpa, l.rows.all.items.len);
+        for (l.rows.sorted.items, l.rows.all.items, 0..) |*x, r, k| x.* = .{ .address = @intFromPtr(r.object), .at = @intCast(k) };
+        std.mem.sortUnstable(Rows.Key, l.rows.sorted.items, {}, lessAddress);
+        var out: std.ArrayList(Paint) = .empty;
+        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out);
+        @constCast(h).paint = .of(out.items);
+    }
+};
+
+/// DRAFT: Walks `h` in the order the file stores its objects, `placing` them, giving each node and terminal
+/// the frame that holds it and each terminal a node lists that node and its place, and gives its layout.
+pub fn walk(gpa: std.mem.Allocator, h: *const model.Heap, placing: geometry.Placing) error{OutOfMemory}!Layout {
+    var l: Layout = .{ .panel = placing.panel };
+    errdefer l.deinit(gpa);
+    var w: Walk = .{ .gpa = gpa, .rows = &l.rows.all, .placing = placing, .parent = none, .depth = 0, .frame = null, .inner = .{}, .outer = .{} };
+    w.visit(h.root, .bounds);
+    if (w.failed) return error.OutOfMemory;
+    return l;
 }
 
-fn lessAddress(rows: *const Rows, a: u32, b: u32) bool {
-    return @intFromPtr(rows.all.items[a].object) < @intFromPtr(rows.all.items[b].object);
+fn lessAddress(_: void, a: Rows.Key, b: Rows.Key) bool {
+    return a.address < b.address;
 }
 
 fn bounded(o: *const Object) bool {
@@ -371,7 +418,7 @@ fn scaffolding(rows: []const Row, at: u32) bool {
         .chrome, .pane, .polymorphic_selector => return true,
         .connector_terminal => if (!bounded(o)) return true,
         .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
-        .numeric_display, .control_part, .terminal_cluster, .item_list => if (ancestor(rows, at, ancestor_limit, isControlTerminal) != null) return true,
+        .numeric_display, .control_part, .terminal_cluster, .item_list => if (rows[at].under_control_terminal) return true,
         else => {},
     }
     var p = rows[at].parent;
@@ -384,13 +431,10 @@ fn scaffolding(rows: []const Row, at: u32) bool {
     return false;
 }
 
-fn isConstant(o: *const Object) bool {
-    return o.class == .constant;
-}
-
 /// DRAFT: Whether an object under a constant, or one of the objects between, lies apart from the outermost of
 /// them with a positive area.
 fn escapesConstant(rows: []const Row, at: u32) bool {
+    if (rows[at].constant == none) return false;
     var chain: [ancestor_limit]u32 = undefined;
     var n: usize = 0;
     var p = rows[at].parent;
@@ -421,16 +465,14 @@ fn escapesStructure(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     if (isTextLabel(o) or isWire(o) or !bounded(o) or !geometry.isPositive(o.area)) return false;
     const b = o.area;
-    var p = rows[at].parent;
-    var left: u32 = ancestor_limit;
-    while (p != none and left > 0) : (left -= 1) {
+    var p = rows[at].container;
+    while (p != none) : (p = rows[p].container) {
         const x = rows[p].object;
         if (x.class == .source_node) return false;
-        if (isStructure(x) and bounded(x) and geometry.isPositive(x.area)) {
+        if (bounded(x) and geometry.isPositive(x.area)) {
             const box = x.area;
             return b.right <= box.left - escape_slack or b.left >= box.right + escape_slack or b.bottom <= box.top - escape_slack or b.top >= box.bottom + escape_slack;
         }
-        p = rows[p].parent;
     }
     return false;
 }
@@ -639,7 +681,7 @@ fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, ou
     for (all, 0..) |*r, k| {
         if (!r.keep and drawable(all, @intCast(k))) {
             r.keep = true;
-            if (r.rect == null and ancestor(all, @intCast(k), ancestor_limit, isConstant) != null) r.rect = geometry.body(r.object);
+            if (r.rect == null and r.constant != none) r.rect = geometry.body(r.object);
         }
         if (r.disabled) r.flags.disabled = true;
     }

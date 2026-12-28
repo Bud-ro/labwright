@@ -724,41 +724,65 @@ pub fn eachChild(o: *const Object, context: anytype, comptime visit: fn (@TypeOf
     }
 }
 
-/// DRAFT: Calls `visit(context, child)` on every object `o` holds as its own, in the order a file of LabVIEW of
-/// `version` stores them.
-pub fn eachInOrder(o: *const Object, version: ?Version, context: anytype, comptime visit: fn (@TypeOf(context), *const Object) void) void {
+/// DRAFT: The members of an object of `kind` that may hold objects as its own.
+fn holders(comptime kind: catalog.Kind) []const Member {
+    var all: []const Member = &.{};
+    for (members(kind)) |m| {
+        if (m.T == ?*const Object or m.T == Slice(*const Object) or m.T == Slice(?*const Object)) all = all ++ .{m};
+    }
+    return all;
+}
+
+/// DRAFT: Calls `visit(context, child, field)` on every object `o` holds as its own, with the field of `o` that
+/// holds it, in the order the file stores them.
+pub fn eachInOrder(o: *const Object, context: anytype, comptime visit: fn (@TypeOf(context), *const Object, catalog.FieldId) void) void {
     switch (o.kind) {
         inline else => |k| {
-            const ms = comptime members(k);
-            var buf: [ms.len]u8 = undefined;
+            const hs = comptime holders(k);
+            var order: [hs.len]u8 = undefined;
+            var n: usize = 0;
+            inline for (hs, 0..) |m, i| {
+                if (holdsOwn(o, get(m, o))) {
+                    var at = n;
+                    while (at > 0 and precedes(o.class, m.id, hs[order[at - 1]].id)) : (at -= 1) order[at] = order[at - 1];
+                    order[at] = i;
+                    n += 1;
+                }
+            }
             const rest = o.rest.items();
             var r: usize = 0;
-            for (chosen(o, ms, version, &buf)) |i| {
-                while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) eachIn(rest[r].value, context, visit);
-                inline for (ms, 0..) |m, j| {
+            for (order[0..n]) |i| {
+                inline for (hs, 0..) |m, j| {
                     if (i == j) {
+                        while (r < rest.len and precedes(o.class, rest[r].id, m.id)) : (r += 1) eachIn(rest[r].value, rest[r].id, context, visit);
                         const v = get(m, o);
                         if (m.T == ?*const Object) {
-                            if (owns(o, v.*)) visit(context, v.*.?);
-                        } else if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
-                            for (v.items()) |c| {
-                                const x: ?*const Object = c;
-                                if (owns(o, x)) visit(context, x.?);
-                            }
+                            visit(context, v.*.?, m.id);
+                        } else for (v.items()) |c| {
+                            const x: ?*const Object = c;
+                            if (owns(o, x)) visit(context, x.?, m.id);
                         }
                     }
                 }
             }
-            for (rest[r..]) |f| eachIn(f.value, context, visit);
+            for (rest[r..]) |f| eachIn(f.value, f.id, context, visit);
         },
     }
 }
 
-fn eachIn(v: Value, context: anytype, comptime visit: fn (@TypeOf(context), *const Object) void) void {
+fn holdsOwn(o: *const Object, v: anytype) bool {
+    if (@TypeOf(v) == *const ?*const Object) return owns(o, v.*);
+    for (v.items()) |c| {
+        if (owns(o, c)) return true;
+    }
+    return false;
+}
+
+fn eachIn(v: Value, id: catalog.FieldId, context: anytype, comptime visit: fn (@TypeOf(context), *const Object, catalog.FieldId) void) void {
     switch (v.kind) {
-        .object => visit(context, v.as.object),
-        .record => for (v.as.record.rest.items()) |f| eachIn(f.value, context, visit),
-        .list => for (v.as.list.items.items()) |item| eachIn(item.value, context, visit),
+        .object => visit(context, v.as.object, id),
+        .record => for (v.as.record.rest.items()) |f| eachIn(f.value, id, context, visit),
+        .list => for (v.as.list.items.items()) |item| eachIn(item.value, id, context, visit),
         .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
     }
 }

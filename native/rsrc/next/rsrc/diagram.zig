@@ -23,7 +23,7 @@ const label_role = 16;
 const shown_mask = 0x7fffffff;
 const max_steps = 1 << 16;
 
-/// DRAFT: The objects of one document that the computation works on, gathered in one walk.
+/// DRAFT: The objects of one document that the computation works on, gathered from the walks of its heaps.
 const Gathered = struct {
     holders: std.ArrayList(*const Object) = .empty,
     wires: std.ArrayList(*const Object) = .empty,
@@ -31,59 +31,16 @@ const Gathered = struct {
     calls: std.ArrayList(*const Object) = .empty,
     controls: std.ArrayList(*const Object) = .empty,
     texts: std.ArrayList(*const Object) = .empty,
-};
 
-const Walk = struct {
-    gpa: std.mem.Allocator,
-    out: *Gathered,
-    frame: ?*const Object,
-    failed: bool = false,
-
-    fn add(w: *Walk, list: *std.ArrayList(*const Object), o: *const Object) void {
-        list.append(w.gpa, o) catch {
-            w.failed = true;
-        };
-    }
-
-    fn object(w: *Walk, o: *const Object) void {
+    fn add(g: *Gathered, gpa: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void {
         switch (o.kind) {
-            .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure => {
-                const n = o.as.node;
-                n.frame = w.frame;
-                for (n.terminals.items(), 0..) |t, k| {
-                    const h = t.as.terminal_holder;
-                    h.node = o;
-                    h.index = @intCast(k);
-                }
-                if (o.kind == .sub_vi or o.kind == .variable) w.add(&w.out.calls, o);
-                if (o.kind == .structure or o.kind == .loop or o.kind == .flat_sequence or o.kind == .case_structure) w.add(&w.out.structures, o);
-            },
-            .terminal_holder => {
-                o.as.terminal_holder.frame = w.frame;
-                w.add(&w.out.holders, o);
-            },
-            .wire => w.add(&w.out.wires, o),
-            .control => w.add(&w.out.controls, o),
-            .label, .part => w.add(&w.out.texts, o),
-            .other, .frame, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane => {},
-        }
-        var inner = w.*;
-        if (o.kind == .frame) inner.frame = o;
-        heap.eachChild(o, &inner, child);
-        for (o.rest.items()) |f| inner.value(f.value);
-        if (inner.failed) w.failed = true;
-    }
-
-    fn child(w: *Walk, o: *const Object) void {
-        w.object(o);
-    }
-
-    fn value(w: *Walk, v: model.Value) void {
-        switch (v.kind) {
-            .object => w.object(v.as.object),
-            .list => for (v.as.list.items.items()) |item| w.value(item.value),
-            .record => for (v.as.record.rest.items()) |f| w.value(f.value),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+            .sub_vi, .variable => try g.calls.append(gpa, o),
+            .structure, .loop, .flat_sequence, .case_structure => try g.structures.append(gpa, o),
+            .terminal_holder => try g.holders.append(gpa, o),
+            .wire => try g.wires.append(gpa, o),
+            .control => try g.controls.append(gpa, o),
+            .label, .part => try g.texts.append(gpa, o),
+            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane => {},
         }
     }
 };
@@ -101,13 +58,15 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         g.controls.deinit(gpa);
         g.texts.deinit(gpa);
     }
-    for (heaps) |h| {
+    var layouts: [2]?paint.Layout = @splat(null);
+    defer for (&layouts) |*l| {
+        if (l.*) |*x| x.deinit(gpa);
+    };
+    for (heaps, &layouts, [_]bool{ true, false }) |h, *l, panel| {
         const present = h orelse continue;
-        var w: Walk = .{ .gpa = gpa, .out = &g, .frame = null };
-        w.object(present.root);
-        if (w.failed) return error.OutOfMemory;
+        l.* = try paint.walk(gpa, present, .{ .panel = panel, .before86 = !panel and if (version) |v| !v.atLeast(8, 6) else false });
+        for (l.*.?.objects()) |r| try g.add(gpa, r.object);
     }
-    geometry.place(heaps, if (version) |v| !v.atLeast(8, 6) else false);
     for (g.holders.items) |o| terminal(o);
     for (g.holders.items) |o| geometry.terminal(o);
     for (g.wires.items) |o| wire(o);
@@ -118,7 +77,9 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
-    try paint.compute(arena, gpa, heaps, version);
+    for (heaps, &layouts) |h, *l| {
+        if (l.*) |*x| try x.paint(gpa, arena, h.?);
+    }
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }
