@@ -10,6 +10,7 @@ const Icon = @import("pictures.zig").Icon;
 const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
 const Object = @import("tree.zig").Object;
+const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
 const Type = @import("types.zig").Type;
@@ -66,6 +67,10 @@ pub const Doc = extern struct {
     unknown_fpse: Slice(u32),
     // TODO: words of the block diagram not decoded: two from LabVIEW 8.0, one from 9.0.
     unknown_bdse: Slice(u32),
+    /// DRAFT: ascending by id
+    compiled_code: Slice(info.Code),
+    /// DRAFT: ascending by id
+    pictures: Slice(Picture),
     // TODO: digests not decoded; the first is the MD5 digest of no bytes in most files.
     password_digests: Slice([16]u8),
     // TODO: a word not decoded; 0 or 1.

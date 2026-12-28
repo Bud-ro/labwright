@@ -50,3 +50,10 @@ pub const Symbol = extern struct {
     name: Slice(u8),
     value: Slice(u8),
 };
+
+// TODO: the regions of machine code and data, the fixups and the trailer are not decoded.
+/// DRAFT: The compiled code of a VI for one target.
+pub const Code = extern struct {
+    id: i32,
+    bytes: Slice(u8),
+};

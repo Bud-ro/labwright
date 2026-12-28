@@ -67,3 +67,9 @@ pub const Icon = extern struct {
         };
     }
 };
+
+/// DRAFT: A picture of a document, a whole PNG or MNG file.
+pub const Picture = extern struct {
+    id: i32,
+    file: Slice(u8),
+};

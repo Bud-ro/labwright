@@ -124,6 +124,11 @@ pub fn word32(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
     try c.int(u32, v);
 }
 
+/// DRAFT: A value whose member `bytes` or `file` holds the whole body.
+pub fn whole(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
+    try c.rest(if (@hasField(@TypeOf(v.*), "file")) &v.file else &v.bytes);
+}
+
 /// DRAFT: Twenty bytes.
 pub fn bytes20(c: anytype, v: *[20]u8) @TypeOf(c.*).Error!void {
     try c.int([20]u8, v);

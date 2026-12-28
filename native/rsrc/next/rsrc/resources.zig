@@ -89,6 +89,22 @@ fn Single(comptime tag: *const [4]u8, comptime id: i32, comptime field: []const 
     };
 }
 
+/// DRAFT: The resources of `tag` that the member `field` of `Doc`, a run ascending by id, holds through
+/// `grammar`, each item with the id of its resource.
+fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar: anytype) type {
+    return struct {
+        const t: Tag = tag.*;
+        const name = field;
+        const g = grammar;
+        const T = @typeInfo(@FieldType(@FieldType(Doc, field), "ptr")).pointer.child;
+    };
+}
+
+const manys = .{
+    Many("VICD", "compiled_code", layouts.whole),
+    Many("MNGI", "pictures", layouts.whole),
+};
+
 const singles = .{
     Single("FTAB", 128, "fonts", layouts.fonts),
     Single("HIST", 0, "history", layouts.history),
@@ -188,6 +204,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
     var single_bodies: [singles.len]?[]const u8 = @splat(null);
     var max_oid_body: ?[]const u8 = null;
+    var many_bodies: [manys.len]std.ArrayList(struct { i32, []const u8 }) = @splat(.empty);
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
@@ -230,6 +247,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (is(r.tag, &libraries)) library_body = owned;
             if (is(r.tag, &max_oid)) max_oid_body = owned;
         }
+        inline for (manys, &many_bodies) |M, *b| {
+            if (is(r.tag, &M.t) and r.name.len == 0) try b.append(arena, .{ r.id, owned });
+        }
         inline for (singles, &single_bodies) |S, *b| {
             if (is(r.tag, &S.t) and r.id == S.at and r.name.len == 0) b.* = owned;
         }
@@ -248,6 +268,15 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var single_fixups: [singles.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     inline for (singles, single_bodies, &single_reads, &single_fixups) |S, body, *read, *f| {
         if (body) |b| read.* = try codec.decode(S.T, S.g, arena, b, saved_by, &texts, f);
+    }
+    var many_reads: [manys.len][]?*anyopaque = undefined;
+    inline for (manys, many_bodies, &many_reads) |M, bodies, *reads| {
+        reads.* = try arena.alloc(?*anyopaque, bodies.items.len);
+        for (bodies.items, reads.*) |b, *read| {
+            const v = try codec.decode(M.T, M.g, arena, b[1], saved_by, &texts, &no_fixups);
+            if (v) |x| x.id = b[0];
+            read.* = v;
+        }
     }
     var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     var read_lists: [link_lists.len]?*links.List = @splat(null);
@@ -326,6 +355,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .unknown_fpse = .empty,
         .unknown_bdse = .empty,
         .password_digests = .empty,
+        .compiled_code = .empty,
+        .pictures = .empty,
         .unknown_vpdp = null,
         .source_signature = null,
         .compiled_code_signature = null,
@@ -365,6 +396,14 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             const v: *const S.T = @ptrCast(@alignCast(p));
             if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(arena, codec.encode(S.g, arena, page, doc.version(), v), body.?)) S.keep(&doc, v);
         }
+    }
+    inline for (manys, many_bodies, many_reads) |M, bodies, reads| {
+        var kept_items: std.ArrayList(M.T) = try .initCapacity(arena, bodies.items.len);
+        for (bodies.items, reads) |b, read| {
+            const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
+            if (try reverses(arena, codec.encode(M.g, arena, page, doc.version(), v), b[1])) kept_items.appendAssumeCapacity(v.*);
+        }
+        @field(doc, M.name) = .of(kept_items.items);
     }
     const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;
     const qualified = try qualifiedName(arena, &doc);
@@ -522,6 +561,14 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
     inline for (singles) |S| {
         if (is(tag, &S.t)) return S.set(doc) != null and id == S.at;
     }
+    inline for (manys) |M| {
+        if (is(tag, &M.t)) {
+            for (@field(doc, M.name).items()) |x| {
+                if (x.id == id) return true;
+            }
+            return false;
+        }
+    }
     if (icons.depthOf(tag)) |depth| {
         for (doc.icons.items()) |i| {
             if (i.depth == depth and i.id == id) return true;
@@ -544,7 +591,7 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + singles.len + 5);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + doc.compiled_code.len + doc.pictures.len + singles.len + 5);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
@@ -561,6 +608,9 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         if (@field(doc, t.field)) |l| list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
     }
     for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });
+    inline for (manys) |M| {
+        for (@field(doc, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, doc.version(), x) });
+    }
     inline for (singles) |S| {
         if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = "", .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
     }
