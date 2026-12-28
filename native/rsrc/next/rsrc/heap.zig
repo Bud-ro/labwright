@@ -16,6 +16,7 @@ const Object = model.Object;
 const Slice = @import("../model/slice.zig").Slice;
 const Type = @import("../model/types.zig").Type;
 const Value = model.Value;
+const eql = @import("../model/eql.zig").eql;
 const Version = @import("../model/versions.zig").Version;
 
 const Header = packed struct(u16) {
@@ -420,7 +421,8 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
     return @ptrCast(@alignCast(base + m.at));
 }
 
-fn isDefault(comptime m: Member, v: *const m.T) bool {
+fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
+    if (m.T == Value) return eql(v.*, if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) != null) typeDefault(typeOf(o)) else Value.empty);
     if (comptime isRun(m.T) or isRecord(m.T)) return isZero(m.T, v);
     const d: *const m.T = @ptrCast(@alignCast(m.default));
     return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
@@ -683,7 +685,7 @@ fn inRest(o: *const Object, id: catalog.FieldId) bool {
 
 /// DRAFT: Whether emit writes member `m` of `o` for LabVIEW of `version`.
 fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
-    return (!isDefault(m, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id);
+    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id);
 }
 
 fn replaced(o: *const Object, id: catalog.FieldId) bool {
@@ -768,7 +770,12 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             for (all, v.as.list.items.items()) |*x, item| x.* = if (item.value.kind == .object) item.value.as.object else undefined;
             return .of(all);
         },
+        Value => return switch (v.kind) {
+            .typed, .integer, .single, .double, .boolean, .text => v,
+            .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => null,
+        },
         else => {
+            if (comptime holdsOf(m.id) == .texts) return if (v.kind == .texts) v.as.texts else null;
             if (comptime !isRecord(m.T) and !isRun(m.T)) @compileError("no field converts to a member of " ++ @typeName(m.T));
             _ = fits(m.T, v) orelse return null;
             return try take(d, m.T, v);
@@ -780,6 +787,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
 /// whether it did: not when the member holds a field already, no value of its type stands for `v`, or emit
 /// would not write it back.
 fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!bool {
+    @setEvalBranchQuota(1 << 14);
     switch (o.kind) {
         inline else => |k| inline for (comptime members(k), 0..) |m, i| {
             if (@backingInt(m.id) == id) {
@@ -787,14 +795,18 @@ fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!boo
                 if (taken.* & bit != 0) return false;
                 const x = try convert(d, m, v) orelse return false;
                 const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;
-                const default = if (v.kind == .reference) !named else isDefault(m, &x);
+                const default = if (v.kind == .reference) !named else isDefault(m, o, &x);
                 if (default and !always(o.class, m.id, d.version)) return false;
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
                 if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.arena, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
                 if (m.T == Slice(u8) and holdsOf(m.id) == .text) try d.texts.append(d.arena, @ptrCast(p));
-                if (comptime isRecord(m.T) or isTextRun(m.T)) adopt(d, m.T, p, &v);
+                if (comptime isRecord(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
+                if (comptime isTextRun(m.T) and holdsOf(m.id) == .texts) {
+                    for (@constCast(p.items())) |*t| try d.texts.append(d.arena, t);
+                }
+                if (m.T == Value and x.kind == .typed) try d.typed.append(d.arena, .{ .value = @ptrCast(p), .owner = o, .form = holdsOf(m.id) });
                 if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
                     const items = v.as.list.items.items();
                     var at = d.fixups.items.len - (references(v.as.list) orelse 0);
@@ -841,14 +853,23 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         i32 => .{ .kind = .number, .as = .{ .number = v } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
         ?*const Object => pointed(o, v),
+        Value => v,
+        Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
         Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
         else => @compileError("a list member has no single value"),
     };
 }
 
+/// DRAFT: Whether member `m` holds a record, or a list of records or texts, which `putPlain` writes.
+fn plain(comptime m: Member) bool {
+    if (isRecord(m.T)) return true;
+    if (!isRun(m.T) or m.T == Slice(u8) or m.T == Slice(*const Object) or m.T == Slice(?*const Object)) return false;
+    return holdsOf(m.id) != .texts;
+}
+
 fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
     const id: u10 = @intCast(@backingInt(m.id));
-    if (comptime isRecord(m.T) or isRun(m.T) and m.T != Slice(u8) and m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return putPlain(sink, id, m.T, get(m, o), object_decls[id]);
+    if (comptime plain(m)) return putPlain(sink, id, m.T, get(m, o), object_decls[id]);
     if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
@@ -897,7 +918,7 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) err
 }
 
 fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
-    if (comptime isRecord(m.T) or isRun(m.T) and m.T != Slice(u8) and m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return plainValue(gpa, m.T, get(m, o));
+    if (comptime plain(m)) return plainValue(gpa, m.T, get(m, o));
     if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);
@@ -1325,6 +1346,33 @@ pub const Typed = struct { value: *Value, owner: *const Object, form: catalog.Ho
 
 const max_typed = 9;
 
+/// DRAFT: The default value of type `t`, for the types whose values are read; a value of no bytes for the
+/// others.
+pub fn typeDefault(t: ?*const Type) Value {
+    const of = t orelse return .empty;
+    const n = of.code.number();
+    if (integerWidth(n) != null) return .{ .kind = .integer, .as = .{ .integer = 0 } };
+    return switch (n) {
+        .single => .{ .kind = .single, .as = .{ .single = 0 } },
+        .double => .{ .kind = .double, .as = .{ .double = 0 } },
+        else => switch (of.code) {
+            .boolean => .{ .kind = .boolean, .as = .{ .boolean = false } },
+            .string => .{ .kind = .text, .as = .{ .text = .empty } },
+            else => .empty,
+        },
+    };
+}
+
+/// DRAFT: Gives every member that holds a field of `catalog.type_defaulted`, and holds no value because the file
+/// stores none, the default value of its object's type.
+pub fn fillTypeDefaults(entries: []const Entry) void {
+    for (entries) |e| {
+        if (e.object.kind != .dco) continue;
+        const v = &e.object.as.dco.defaultData;
+        if (eql(v.*, Value.empty)) v.* = typeDefault(typeOf(e.object));
+    }
+}
+
 /// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
     var t = (o.typeDescIndex orelse return null).*;
@@ -1696,4 +1744,11 @@ test lifts {
     try std.testing.expectEqualStrings("longer", c.selectStringList.items()[1].items());
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
     try expectUnfitInRest();
+}
+
+test typeDefault {
+    const t: Type = .{ .code = .dbl, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+
+    try std.testing.expect(eql(typeDefault(&t), .{ .kind = .double, .as = .{ .double = 0 } }));
+    try std.testing.expect(eql(typeDefault(null), Value.empty));
 }

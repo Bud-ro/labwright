@@ -501,7 +501,7 @@ fn ringOf(checked: ?*Ctx, ring: *const lw.Object) Ring {
         if (v.kind == .list) out.values = v.as.list;
     }
     if (firstUnder(ring, .item_list)) |list| {
-        if (fieldOf(list, .bufValue)) |b| out.items = if (b.kind == .texts) b.as.texts.len else 0;
+        if (list.kind == .part) out.items = list.as.part.bufValue.len;
         if (fieldOf(list, .index)) |i| out.shown = if (i.kind == .number) i.as.number else null;
     }
     const values = out.values orelse return out;
@@ -521,7 +521,7 @@ const Rings = struct {
         const o = h.object;
         if (o.class == .enum_ring) _ = ringOf(s.ctx, o);
         if (o.class != .constant) return;
-        const held = fieldOf(o, .constValue) orelse return;
+        const held = o.as.constant.constValue;
         if (held.kind != .integer) return;
         for (h.fields) |f| {
             if (f.value.kind != .object or f.value.as.object.class != .enum_ring) continue;
@@ -579,7 +579,7 @@ fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as an integer, a float, a boolean or a text", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 4164, .violations = 13598, .reason = "flattened values of clusters (5414), arrays (4558), refnums (2003), paths (793), extended floats (319), variants (134), measures (132), pictures (86), tags (81), fixed-point numbers (33), maps (19), complex numbers (18), sets (3) and voids (2), which are not decoded yet, one of a unit extended float and one string whose text does not convert" } },
+    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as an integer, a float, a boolean or a text", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 4164, .violations = 13739, .reason = "flattened values of clusters (5419), arrays (4558), refnums (2003), paths (793), extended floats (446), variants (134), measures (132), pictures (86), tags (81), fixed-point numbers (42), maps (19), complex numbers (18), sets (3) and voids (2), which are not decoded yet, one of a unit extended float and one string whose text does not convert" } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .document = ringValues } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .document = typesInRun } },
     .{ .name = "colors_rgb", .statement = "every color of a field of an object is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },

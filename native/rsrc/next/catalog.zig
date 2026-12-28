@@ -475,6 +475,8 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x203)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x204)), .width = .four },
     .{ .id = .stdNumMin, .holds = .typed_least },
+    .{ .id = .stdNumMax, .holds = .typed_least },
+    .{ .id = .propItemName, .holds = .text },
     .{ .id = .stdNumInc, .holds = .typed_least },
     .{ .id = .defaultData, .holds = .typed_flat },
     .{ .id = .selectStringList, .holds = .text },
@@ -550,7 +552,11 @@ pub const always = [_]Always{
     .{ .field = .origin, .classes = &.{.pane}, .before = .{ .major = 8, .minor = 6 } },
     .{ .field = .selectStringList, .classes = &.{.case_structure}, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .selectRangeList, .classes = &.{.case_structure}, .from = .{ .major = 10, .minor = 0 } },
+    .{ .field = .constValue, .classes = &.{.constant}, .from = .{ .major = 10, .minor = 0 } },
 };
+
+/// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.
+pub const type_defaulted = [_]FieldId{.defaultData};
 
 /// DRAFT: A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
 /// whatever `always` says.

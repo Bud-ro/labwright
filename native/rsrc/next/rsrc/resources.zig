@@ -332,6 +332,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         const of = heap.typeOf(t.owner) orelse continue;
         if (try heap.typedValue(arena, page, t.form, of, t.value.as.typed.items())) |v| t.value.* = v;
     }
+    heap.fillTypeDefaults(read_heaps.entries);
     const decoded = try read_heaps.check(arena, page, heap_bodies);
     var doc: Doc = .{
         .kind = contents.kind,

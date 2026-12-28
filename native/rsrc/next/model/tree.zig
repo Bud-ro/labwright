@@ -162,6 +162,8 @@ pub const Terminal = extern struct {
 };
 
 pub const Label = extern struct {
+    // TODO: 16 on the label of the object that owns it and 82 on its caption; other values are not established.
+    partRole: i32 = 0,
     fgColor: Color = .{},
     backgroundColor: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
@@ -173,16 +175,24 @@ pub const Label = extern struct {
 
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
+    // TODO: what part of its control it is; the values are not established.
+    partRole: i32 = 0,
     fgColor: Color = .{},
     backgroundColor: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text a part shows and how it is drawn
     textRecField: Text = .{},
+    /// DRAFT: of the item list of a ring, an enumeration or a boolean, the texts of its items
+    bufValue: Slice(Slice(u8)) = .empty,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.
 pub const Constant = extern struct {
     ddoRef: ?*const Object = null,
+    // TODO: a file of LabVIEW before 10.0 holds the value in its data space, at the place tdOffset names, which
+    // is not decoded; the member then holds no bytes.
+    /// DRAFT: the value, of the constant's type
+    constValue: Value = .empty,
 };
 
 pub const Control = extern struct {
@@ -194,6 +204,10 @@ pub const Control = extern struct {
 pub const Dco = extern struct {
     ddoRef: ?*const Object = null,
     conNum: i32 = 0,
+    // TODO: of a cluster, an array and the other types whose flattened values are not decoded, the default value
+    // of the type is not computed: the member then holds no bytes.
+    /// DRAFT: the value the control holds when the VI is loaded, of the object's type
+    defaultData: Value = .empty,
 };
 
 pub const Pane = extern struct {
@@ -300,6 +314,9 @@ pub const Value = extern struct {
     },
 
     pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double };
+
+    /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
+    pub const empty: Value = .{ .kind = .typed, .as = .{ .typed = .empty } };
 };
 
 pub const Rect = extern struct { top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0 };
