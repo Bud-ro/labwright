@@ -5,28 +5,47 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const container = @import("container.zig");
+const declared = @import("declared.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
+const versions = @import("../model/versions.zig");
 const zlib = @import("zlib.zig");
 const Doc = model.Doc;
 const Heap = @import("../model/tree.zig").Heap;
+const Region = versions.Region;
+const Settings = versions.Settings;
+const Stamp = versions.Stamp;
+const Version = versions.Version;
 
 const Tag = [4]u8;
 
 const named_by: Tag = "LVSR".*;
+const version_tag: Tag = "vers".*;
 const member: Tag = "UCRF".*;
 const instance: Tag = "VINS".*;
 const heaps = [_]Tag{ "FPHb".*, "BDHb".* };
-// TODO: LabVIEW stores TM80 compressed only from 10.0 on, and DFDS and VICD uncompressed in 7.0; telling
-// those apart needs the version the vers resource holds.
-const compressed = [_]Tag{ "BDHb".*, "BDHc".*, "DFDS".*, "FPHb".*, "FPHc".*, "GCDI".*, "TM80".*, "VCTP".*, "VICD".* };
+/// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
+const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
+
+const compressed = [_]Compressed{
+    .{ .tag = "BDHb".* },
+    .{ .tag = "BDHc".* },
+    .{ .tag = "DFDS".*, .from = .{ 8, 0 } },
+    .{ .tag = "FPHb".* },
+    .{ .tag = "FPHc".* },
+    .{ .tag = "GCDI".* },
+    .{ .tag = "TM80".*, .from = .{ 10, 0 } },
+    .{ .tag = "VCTP".* },
+    .{ .tag = "VICD".*, .from = .{ 8, 0 } },
+};
 const max_depth = 8;
 
-/// DRAFT: Whether the stored form of `emit` compresses the resources of `tag`.
-pub fn compresses(tag: Tag) bool {
-    for (compressed) |t| {
-        if (std.mem.eql(u8, &t, &tag)) return true;
+/// DRAFT: Whether the stored form of `emit` compresses the resources of `tag` in a file that `version`
+/// saved, or that records no version when it is null.
+pub fn compresses(tag: Tag, version: ?Version) bool {
+    for (compressed) |c| {
+        if (std.mem.eql(u8, &c.tag, &tag)) return if (version) |v| v.atLeast(c.from[0], c.from[1]) else true;
     }
     return false;
 }
@@ -62,12 +81,18 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) Doc.ParseError!Doc {
     return parseFile(arena, &inflater, try rsrcFile(bytes), 0);
 }
 
+fn is(tag: Tag, name: []const u8) bool {
+    return std.mem.eql(u8, &tag, name);
+}
+
 fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u8, depth: u32) container.Error!Doc {
     const contents = try container.read(arena, file);
     if (!order(contents.resources)) return error.Damaged;
     var undecoded: std.ArrayList(model.Resource) = try .initCapacity(arena, contents.resources.len);
     var members: std.ArrayList(model.File) = .empty;
     var instances: std.ArrayList(model.File) = .empty;
+    var stamps: std.ArrayList(Candidate(declared.Stamped)) = .empty;
+    var read_settings: ?Candidate(declared.Read) = null;
     var name: []const u8 = "";
     var heap_bodies: [heaps.len]?[]const u8 = @splat(null);
     for (contents.resources) |r| {
@@ -78,38 +103,88 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             error.NotRsrc, error.Damaged, error.Unsupported => null,
         } else null;
         if (held) |doc| {
-            const files = if (std.mem.eql(u8, &r.tag, &member)) &members else &instances;
+            const files = if (is(r.tag, &member)) &members else &instances;
             try files.append(arena, .{ .id = r.id, .name = .of(try arena.dupe(u8, r.name)), .doc = doc });
             continue;
         }
-        const names_doc = std.mem.eql(u8, &r.tag, &named_by);
+        const names_doc = is(r.tag, &named_by);
         if (names_doc) name = try arena.dupe(u8, r.name);
         const owned = inflated orelse try arena.dupe(u8, r.body);
+        if (r.name.len == 0 and is(r.tag, &version_tag)) {
+            if (declared.readStamp(r.id, owned)) |s| try stamps.append(arena, .{ .read = s, .body = owned });
+        }
+        if (names_doc and r.id == 0) {
+            if (declared.readSettings(owned)) |s| read_settings = .{ .read = s, .body = owned };
+        }
         for (heaps, &heap_bodies) |t, *b| {
-            if (std.mem.eql(u8, &r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
+            if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else try arena.dupe(u8, r.name)), .body = .of(owned) });
     }
-    const decoded = try heap.decode(heaps.len, arena, heap_bodies);
-    var kept: usize = 0;
-    for (undecoded.items) |r| {
-        const k = for (heaps, 0..) |t, k| {
-            if (std.mem.eql(u8, &r.tag, &t) and r.id == 0 and r.name.len == 0) break k;
-        } else null;
-        if (k != null and decoded[k.?] != null) continue;
-        undecoded.items[kept] = r;
-        kept += 1;
+    var region: Region = if (read_settings) |s| s.read.region else .us;
+    for (stamps.items) |s| {
+        if (s.read.stamp.id == Doc.saved_by) region = s.read.region;
     }
-    undecoded.shrinkRetainingCapacity(kept);
-    return .{
+    var kept_stamps: std.ArrayList(Stamp) = try .initCapacity(arena, stamps.items.len);
+    for (stamps.items) |s| {
+        if (s.read.region == region and try reverses(arena, declared.writeStamp(arena, &s.read.stamp, region), s.body)) kept_stamps.appendAssumeCapacity(s.read.stamp);
+    }
+    var kept_settings: ?*const Settings = null;
+    if (read_settings) |s| {
+        if (s.read.region == region and try reverses(arena, declared.writeSettings(arena, &s.read.settings, region), s.body)) {
+            const own = try arena.create(Settings);
+            own.* = s.read.settings;
+            kept_settings = own;
+        }
+    }
+    const decoded = try heap.decode(heaps.len, arena, heap_bodies);
+    const doc: Doc = .{
         .kind = contents.kind,
         .name = .of(name),
+        .region = region,
+        .versions = .of(kept_stamps.items),
+        .settings = kept_settings,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
         .members = .of(members.items),
         .instances = .of(instances.items),
-        .undecoded = .of(undecoded.items),
+        .undecoded = .empty,
     };
+    var kept: usize = 0;
+    for (undecoded.items) |r| {
+        if (holds(&doc, r.tag, r.id) and r.name.len == 0) continue;
+        undecoded.items[kept] = r;
+        kept += 1;
+    }
+    var out = doc;
+    out.undecoded = .of(undecoded.items[0..kept]);
+    return out;
+}
+
+fn Candidate(T: type) type {
+    return struct { read: T, body: []const u8 };
+}
+
+/// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
+fn reverses(arena: std.mem.Allocator, encoded: error{OutOfMemory}![]u8, body: []const u8) error{OutOfMemory}!bool {
+    const bytes = try encoded;
+    defer arena.free(bytes);
+    return std.mem.eql(u8, bytes, body);
+}
+
+/// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag` and `id`.
+fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
+    if (is(tag, &version_tag)) {
+        for (doc.versions.items()) |s| {
+            if (s.id == id) return true;
+        }
+        return false;
+    }
+    if (is(tag, &named_by)) return doc.settings != null and id == 0;
+    for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
+        if (is(tag, &t)) return h != null and id == 0;
+    }
+    return false;
 }
 
 pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
@@ -121,11 +196,13 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 }
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + heaps.len);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + heaps.len + 1);
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, present) });
     }
-    var named = doc.name.len == 0;
+    for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region) });
+    if (doc.settings) |s| list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = doc.name.items(), .body = try declared.writeSettings(scratch, s, doc.region) });
+    var named = doc.name.len == 0 or doc.settings != null;
     for (doc.undecoded.items()) |r| {
         const names_doc = std.mem.eql(u8, &r.tag, &named_by);
         named = named or names_doc;
@@ -136,8 +213,9 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         for (held[1]) |*f| list.appendAssumeCapacity(.{ .tag = held[0], .id = f.id, .name = f.name.items(), .body = try emitFile(scratch, scratch, deflater, &f.doc, form) });
     }
     if (form == .stored) {
+        const saved = doc.version();
         for (list.items) |*r| {
-            if (compresses(r.tag)) r.body = try deflater.deflate(scratch, r.body);
+            if (compresses(r.tag, saved)) r.body = try deflater.deflate(scratch, r.body);
         }
     }
     assert(order(list.items));

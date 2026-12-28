@@ -6,6 +6,7 @@ pub const lw = @import("labwright_rsrc.zig");
 pub const rsrc = struct {
     pub const compresses = @import("rsrc/resources.zig").compresses;
     pub const container = @import("rsrc/container.zig");
+    pub const declared = @import("rsrc/declared.zig");
     pub const png = @import("rsrc/png.zig");
     pub const zlib = @import("rsrc/zlib.zig");
 };
@@ -20,6 +21,9 @@ test {
     _ = @import("rsrc/heap.zig");
     _ = @import("rsrc/png.zig");
     _ = @import("rsrc/resources.zig");
+    _ = @import("rsrc/declared.zig");
+    _ = @import("rsrc/fixed.zig");
+    _ = @import("model/versions.zig");
     _ = @import("rsrc/zlib.zig");
     _ = lw;
 }

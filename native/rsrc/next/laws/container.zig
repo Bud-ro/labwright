@@ -37,15 +37,20 @@ fn layoutReproduces(ctx: *Ctx, file: []const u8) void {
     ctx.fail("writes {d} bytes for {d}; they first differ at {d}", .{ out.len, file.len, at });
 }
 
-fn compressionFollowsTag(ctx: *Ctx, file: []const u8) void {
+fn compressionFollowsVersion(ctx: *Ctx, file: []const u8) void {
     const contents = read(ctx, file) orelse return;
     defer ctx.gpa.free(contents.resources);
     var inflater: internal.rsrc.zlib.Inflater = .{};
     defer inflater.deinit();
+    var saved: ?lw.Version = null;
+    for (contents.resources) |r| {
+        if (!std.mem.eql(u8, &r.tag, "vers") or r.id != lw.Doc.saved_by) continue;
+        if (internal.rsrc.declared.readStamp(r.id, r.body)) |s| saved = s.stamp.version;
+    }
     for (contents.resources) |r| {
         const inflated = inflater.inflate(ctx.gpa, r.body) catch law.oom();
         defer if (inflated) |body| ctx.gpa.free(body);
-        if ((inflated != null) != internal.rsrc.compresses(r.tag)) ctx.fail("{s} {d} is stored {s}", .{ &r.tag, r.id, if (inflated != null) "compressed" else "uncompressed" });
+        if ((inflated != null) != internal.rsrc.compresses(r.tag, saved)) ctx.fail("{s} {d} is stored {s}", .{ &r.tag, r.id, if (inflated != null) "compressed" else "uncompressed" });
     }
 }
 
@@ -92,10 +97,9 @@ pub const laws = [_]law.Spec{
         .expect = .{ .documents = 1, .violations = 1, .reason = "the last word of its descriptors holds values other than zero, which the writer does not carry" },
     },
     .{
-        .name = "compression_follows_tag",
-        .statement = "a resource is stored compressed exactly when the stored form of emit compresses its tag",
-        .check = .{ .rsrc = compressionFollowsTag },
-        .expect = .{ .documents = 308, .violations = 309, .reason = "LabVIEW stores TM80 compressed only from 10.0 on, and DFDS and VICD uncompressed in 7.0; the version is not decoded yet" },
+        .name = "compression_follows_version",
+        .statement = "a resource is stored compressed exactly when the stored form of emit compresses its tag in a file of its version",
+        .check = .{ .rsrc = compressionFollowsVersion },
     },
     .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and its members and instances by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },
     .{ .name = "files_open", .statement = "no undecoded resource holds an RSRC file", .check = .{ .document = filesOpen } },

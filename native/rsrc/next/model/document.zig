@@ -7,6 +7,7 @@ const container = @import("../rsrc/container.zig");
 const Heap = @import("tree.zig").Heap;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
+const versions = @import("versions.zig");
 
 /// DRAFT: A LabVIEW file: its kind, its name, the files it holds and the resources the library does not
 /// decode yet.
@@ -15,6 +16,12 @@ pub const Doc = extern struct {
     // TODO: UTF-8 once the file's code page is decoded; until then the bytes the file stores.
     /// DRAFT: empty when the file gives itself none
     name: Slice(u8),
+    /// DRAFT: the language of the LabVIEW that saved the file
+    region: versions.Region,
+    /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
+    versions: Slice(versions.Stamp),
+    /// DRAFT: null in an LLB or a menu
+    settings: ?*const versions.Settings,
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
     /// DRAFT: the files of an LLB, ascending by id
@@ -33,6 +40,16 @@ pub const Doc = extern struct {
         /// DRAFT: .mnu
         menu,
     };
+
+    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
+    pub fn version(doc: *const Doc) ?versions.Version {
+        for (doc.versions.items()) |s| {
+            if (s.id == saved_by) return s.version;
+        }
+        return null;
+    }
+
+    pub const saved_by = 4;
 
     /// DRAFT: How `emit` writes the resources LabVIEW stores compressed.
     pub const Form = enum(u32) {

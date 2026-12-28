@@ -9,6 +9,7 @@ const std = @import("std");
 const document = @import("model/document.zig");
 const resources = @import("rsrc/resources.zig");
 const tree = @import("model/tree.zig");
+const versions = @import("model/versions.zig");
 
 pub const assert = @import("assert.zig").assert;
 pub const catalog = @import("catalog.zig");
@@ -20,9 +21,13 @@ pub const Item = tree.Item;
 pub const List = tree.List;
 pub const Object = tree.Object;
 pub const Record = tree.Record;
+pub const Region = versions.Region;
 pub const Resource = document.Resource;
+pub const Settings = versions.Settings;
 pub const Slice = @import("model/slice.zig").Slice;
+pub const Stamp = versions.Stamp;
 pub const Value = tree.Value;
+pub const Version = versions.Version;
 pub const normalized = resources.normalized;
 
 test {
