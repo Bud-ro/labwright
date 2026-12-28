@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 
 /// Run: `dart run tool/vendor_corpus.dart <corpus-dir> owner/repo@sha[:SPDX] ...`
 Future<void> main(List<String> args) async {
@@ -406,51 +406,48 @@ Iterable<_Ref> _refsOf(File file, String path) {
 }
 
 Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
-  final LwDocument doc;
+  final LwDocument file;
   try {
-    doc = LwDocument.parse(bytes);
+    file = LwDocument.parse(bytes);
   } on Object {
     yield* _tokenRefs([latin1.decode(bytes)], {});
     return;
   }
   final seen = <String>{};
-  final paths = <(LwPathBase, List<String>)>[];
-  _pathsOf(doc, paths);
-  for (final (base, components) in paths) {
-    final ref = _pathRef(base, components);
+  final paths = <LwPath>[];
+  _pathsOf(file.doc, paths);
+  for (final path in paths) {
+    final ref = _pathRef(path);
     if (ref == null || !seen.add(ref.text.toLowerCase())) continue;
     yield ref;
   }
-  final image = doc.emit(LwEmitForm.inflated);
-  doc.dispose();
+  final image = file.emit(LwDocForm.inflated);
+  file.release();
   yield* _tokenRefs([latin1.decode(image)], seen);
 }
 
-void _pathsOf(LwDocument doc, List<(LwPathBase, List<String>)> out) {
-  final links = doc.linkPaths;
-  for (var p = 0; p < links.length; p++) {
-    out.add((links.pathBase(p), links.components(p)));
+void _pathsOf(LwDoc doc, List<LwPath> out) {
+  for (final list in [doc.viLinks, doc.panelLinks, doc.diagramLinks, doc.dataSpaceLinks]) {
+    for (final link in list?.items ?? const <LwLink>[]) {
+      out
+        ..add(link.path)
+        ..add(link.libraryPath);
+    }
   }
-  final nodes = doc.nodes;
-  for (var n = 0; n < nodes.length; n++) {
-    if (nodes.pathComponentsCount(n) == 0) continue;
-    out.add((nodes.pathBase(n), nodes.pathComponents(n)));
-  }
-  final sections = doc.sections;
-  for (var s = 0; s < sections.length; s++) {
-    if (sections.bodyTable(s) != LwTable.file) continue;
-    _pathsOf(doc.inner(s), out);
+  for (final inner in [...doc.members, ...doc.instances]) {
+    _pathsOf(inner.doc, out);
   }
 }
 
-_Ref? _pathRef(LwPathBase base, List<String> c) {
+_Ref? _pathRef(LwPath path) {
+  final c = path.components.toList();
   var empties = 0;
   while (empties < c.length && c[empties].isEmpty) {
     empties++;
   }
   final segments = c.sublist(empties);
-  switch (base) {
-    case LwPathBase.relative:
+  switch (path.kind) {
+    case LwPathKind.relative:
       if (c.isEmpty || c.length == 1 && c.first == _notAPath) return null;
       if (empties == 0) return _Ref(_RefKind.name, segments, text: c.join(r'\'));
       final up = empties - 1;
@@ -460,18 +457,16 @@ _Ref? _pathRef(LwPathBase base, List<String> c) {
         up: up,
         text: [for (var i = 0; i < up; i++) '..', ...segments].join(r'\'),
       );
-    case LwPathBase.absolute:
-      if (c.isEmpty || c.length >= 2 && c[1].startsWith('//')) return null;
-      if (c.first.startsWith('<') && c.first.endsWith('>')) {
-        return _Ref(_RefKind.external, segments, text: c.join(r'\'));
+    case LwPathKind.absolute:
+      if (path.base != LwPathBase.fileSystem) {
+        return _Ref(_RefKind.external, segments, text: [path.base.name, ...c].join(r'\'));
       }
+      if (c.isEmpty || c.length >= 2 && c[1].startsWith('//')) return null;
       final text = c.first.isEmpty ? c.join(r'\') : '${c.first}:\\${c.sublist(1).join(r'\')}';
       return _Ref(_RefKind.absolute, segments, text: text);
-    case LwPathBase.unc:
+    case LwPathKind.unc:
       return _Ref(_RefKind.absolute, segments, text: '\\\\${c.join(r'\')}');
-    case LwPathBase.notAPath:
-    case LwPathBase.other:
-    case LwPathBase.none:
+    default:
       return null;
   }
 }

@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:labwright_project/labwright_project.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 import 'package:test/test.dart';
 
 import '../../../tool/corpus.dart';
@@ -154,20 +154,22 @@ void main() {
         without.add(_relative(path));
         continue;
       }
-      final doc = LwDocument.parse(control.bytes);
+      final file = LwDocument.parse(control.bytes);
       final item = library.items.where((item) => item.type == LvItemType.classPrivateData).single;
       final fileName = File(path).uri.pathSegments.last;
       final own = [
-        for (var row = 0; row < doc.types.length; row++)
-          if (doc.types.shape(row) == LwTypeShape.typedef)
-            if (_texts(doc, row) case [..., final owner, final name] when owner == fileName && name == item.name)
-              doc.types.b(row),
+        for (final type in _reachable(file.doc))
+          if (type.typedef case final typedef?)
+            if (typedef.name.toList() case [..., final owner, final name] when owner == fileName && name == item.name)
+              typedef.base,
       ];
       expect(own, isNotEmpty, reason: '$path: the typedef named ${item.name} under the class');
-      expect(own.every((base) => doc.types.code(base) == LwTypeCode.cluster.value), isTrue, reason: path);
-      final shapes = {for (final base in own) _memberCodes(doc, base).join(',')};
+      expect(own.every((base) => base.code == LwTypeCode.cluster), isTrue, reason: path);
+      final shapes = {
+        for (final base in own) [for (final m in base.cluster!.members) m.code.value].join(','),
+      };
       expect(shapes, hasLength(1), reason: '$path: every copy of the private data agrees');
-      doc.dispose();
+      file.release();
     }
     expect(without, kClassesWithoutPrivateData);
   });
@@ -177,16 +179,15 @@ void main() {
     var root = 0, indexed = 0, elsewhere = 0, unnamed = 0;
     for (final file in corpusFiles(corpusVi, '.vi')) {
       if (!file.path.endsWith('.vi')) continue;
-      final LwDocument doc;
+      final LwDocument parsed;
       try {
-        doc = LwDocument.parse(file.readAsBytesSync());
+        parsed = LwDocument.parse(file.readAsBytesSync());
       } on Object {
         continue;
       }
-      final types = doc.types;
-      for (var row = 0; row < types.length; row++) {
-        if (types.code(row) != LwTypeCode.refnum.value || types.a(row) != LwRefnumKind.classInstance.value) continue;
-        final name = _texts(doc, row);
+      for (final type in _reachable(parsed.doc)) {
+        final name = type.refnum?.class$?.name.toList();
+        if (name == null) continue;
         if (name.isEmpty) {
           unnamed++;
         } else if (name.length == 1 && name.single == 'LabVIEW Object') {
@@ -197,7 +198,7 @@ void main() {
           elsewhere++;
         }
       }
-      doc.dispose();
+      parsed.release();
     }
     expect((root: root, indexed: indexed, elsewhere: elsewhere, unnamed: unnamed), kClassRefnumNames);
   });
@@ -213,19 +214,23 @@ void main() {
   });
 }
 
-List<String> _texts(LwDocument doc, int row) => doc.types.texts(row);
-
-List<int> _memberCodes(LwDocument doc, int row) {
-  final pools = doc.typePools;
-  for (var p = 0; p < pools.length; p++) {
-    final first = pools.typesFirst(p);
-    if (row < first || row >= first + pools.typesCount(p) + pools.nestedCount(p)) continue;
-    final words = doc.types.wordsFirst(row);
-    return [
-      for (var w = words; w < words + doc.types.wordsCount(row); w++) doc.types.code(first + doc.words.value(w)),
-    ];
+Iterable<LwType> _reachable(LwDoc doc) {
+  final seen = <LwType>{};
+  final pending = [...doc.types, for (final space in doc.dataSpaces) ...space.ownTypes];
+  while (pending.isNotEmpty) {
+    final type = pending.removeLast();
+    if (!seen.add(type)) continue;
+    pending.addAll([
+      ...?type.cluster?.members,
+      ?type.array?.element,
+      ?type.typedef?.base,
+      ?type.pointer,
+      ?type.blockOf?.of,
+      ...?type.refnum?.clients,
+      for (final p in type.function?.parameters ?? const <LwFunctionParameter>[]) p.type,
+    ]);
   }
-  return const [];
+  return seen;
 }
 
 String _relative(String path) {
