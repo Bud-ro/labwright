@@ -27,6 +27,7 @@ pub const Fork = geometry.Fork;
 pub const Headings = geometry.Headings;
 pub const Route = geometry.Route;
 pub const Segment = geometry.Segment;
+pub const SignalKind = tree.SignalKind;
 pub const Turn = geometry.Turn;
 pub const CaseRange = tree.CaseRange;
 pub const CaseStructure = tree.CaseStructure;

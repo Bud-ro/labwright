@@ -180,9 +180,25 @@ const Depths = struct {
     doc: *const lw.Doc,
 
     pub fn object(s: *Depths, o: *const lw.Object) void {
-        if (o.class != .signal or o.as.wire.lastSignalKind == 0) return;
-        const depth = @as(u32, @bitCast(o.as.wire.lastSignalKind)) >> 8 & 0xf;
+        if (o.class != .signal) return;
+        const k = o.as.wire.lastSignalKind;
+        if (@as(u16, @bitCast(k)) == 0) return;
+        const depth = k.depth;
         if (depth < 1 or depth > max_depth) s.ctx.fail("wire {d} records depth {d}", .{ o.oid, depth });
+    }
+};
+
+const DepthsCount = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *DepthsCount, o: *const lw.Object) void {
+        if (o.kind != .wire) return;
+        const w = o.as.wire;
+        const dims = internal.rsrc.paint.arrayDims(w.lastSignalKind) orelse return;
+        const t = lw.resolved((w.type orelse return).*);
+        const held: usize = if (t.code == .array) t.as.array.dimensions.len else 0;
+        if (dims != held) s.ctx.fail("wire {d} records {d} dimensions and carries {d}", .{ o.oid, dims, held });
     }
 };
 
@@ -266,6 +282,7 @@ fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
+    .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the lastSignalKind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .document = check(DepthsCount) }, .expect = .{ .documents = 2046, .violations = 6813, .reason = "5302 wires record no dimensions and carry an array of one, 1185 record one and carry no array, and 326 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .document = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .document = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
     .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 659, .violations = 1263, .reason = "808 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },

@@ -180,8 +180,8 @@ pub const Wire = extern struct {
     label: ?*const Object = null,
     // TODO: not decoded.
     signalState: i32 = 0,
-    // TODO: not decoded; the old reader takes the wire's type code from it.
-    lastSignalKind: i32 = 0,
+    /// DRAFT: what LabVIEW last drew the wire as
+    lastSignalKind: SignalKind = .{},
     /// DRAFT: the route the wire takes
     compressedWireTable: Route = .{},
     /// DRAFT: the runs of the route in the coordinates of the heap, from the point where it leaves its first
@@ -190,6 +190,21 @@ pub const Wire = extern struct {
     /// DRAFT: where the segments meet the ends, the first end first, then the others in the order the runs reach
     /// them; an end no run is found to meet is not listed
     ends: Slice(End) = .empty,
+};
+
+/// DRAFT: What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an
+/// array that of its element, and the depth of the drawing. All zero where LabVIEW records none.
+pub const SignalKind = packed struct(u16) {
+    code: catalog.TypeCode = .void,
+    // TODO: the count of dimensions of an array, plus 1 for a number or boolean, 2 for a string, path or picture
+    // and 3 for a cluster, a variant or a measure, on most wires but not all; what it counts on others is not known.
+    depth: u4 = 0,
+    // TODO: not decoded; clear on every wire.
+    unknown_12: u2 = 0,
+    // TODO: not decoded; set on some wires of numbers, booleans, strings, paths and refnums.
+    unknown_14: bool = false,
+    // TODO: not decoded; set on most wires of clusters and on some of refnums and measures.
+    unknown_15: bool = false,
 };
 
 /// DRAFT: A node of a block diagram: its terminals and its label.

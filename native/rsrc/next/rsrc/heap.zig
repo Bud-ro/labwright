@@ -816,6 +816,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         model.Color => return if (v.kind == .color) v.as.color else null,
         model.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
+        model.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
         ?*const *const Type => return if (v.kind == .type) v.as.type else null,
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
@@ -926,6 +927,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.Color => .{ .kind = .color, .as = .{ .color = v } },
         model.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
+        model.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
         ?*const Object => pointed(o, v),
         Value => v,
