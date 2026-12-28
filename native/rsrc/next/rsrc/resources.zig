@@ -9,6 +9,7 @@ const container = @import("container.zig");
 const declared = @import("declared.zig");
 const heap = @import("heap.zig");
 const icons = @import("icons.zig");
+const layouts = @import("layouts.zig");
 const links = @import("links.zig");
 const maps = @import("maps.zig");
 const model = @import("../model/document.zig");
@@ -59,6 +60,45 @@ const link_lists = [_]ListTag{
 };
 const data_space_root: Tag = "VIDS".*;
 const qualifier = ":";
+const max_oid: Tag = "MUID".*;
+
+/// DRAFT: The resource of `tag` and `id` that the member `field` of `Doc` holds whole through `grammar`: a
+/// member that is null, or a run that is empty, when the document has no such resource.
+fn Single(comptime tag: *const [4]u8, comptime id: i32, comptime field: []const u8, comptime grammar: anytype) type {
+    return struct {
+        const t: Tag = tag.*;
+        const at = id;
+        const name = field;
+        const g = grammar;
+        const Member = @FieldType(Doc, field);
+        const optional = @typeInfo(Member) == .optional;
+        const T = if (optional) @typeInfo(@typeInfo(Member).optional.child).pointer.child else Member;
+
+        fn set(doc: *const Doc) ?*const T {
+            if (optional) return @field(doc, name);
+            return if (@field(doc, name).len != 0) &@field(doc, name) else null;
+        }
+
+        fn keep(doc: *Doc, v: *const T) void {
+            if (optional) @field(doc, name) = v else @field(doc, name) = v.*;
+        }
+
+        fn present(v: *const T) bool {
+            return optional or v.len != 0;
+        }
+    };
+}
+
+const singles = .{
+    Single("FTAB", 128, "fonts", layouts.fonts),
+    Single("HIST", 0, "history", layouts.history),
+    Single("STRG", 0, "description", layouts.countedText),
+    Single("TITL", 0, "window_title", layouts.pascalText),
+    Single("HLPT", 0, "help_tag", layouts.countedText),
+    Single("RTSG", 0, "run_time_signature", layouts.digest),
+    Single("FPSE", 0, "unknown_fpse", layouts.words),
+    Single("BDSE", 0, "unknown_bdse", layouts.words),
+};
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 
@@ -136,6 +176,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var library_body: ?[]const u8 = null;
     var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
+    var single_bodies: [singles.len]?[]const u8 = @splat(null);
+    var max_oid_body: ?[]const u8 = null;
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
@@ -176,6 +218,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
                 if (is(r.tag, &t.tag)) b.* = owned;
             }
             if (is(r.tag, &libraries)) library_body = owned;
+            if (is(r.tag, &max_oid)) max_oid_body = owned;
+        }
+        inline for (singles, &single_bodies) |S, *b| {
+            if (is(r.tag, &S.t) and r.id == S.at and r.name.len == 0) b.* = owned;
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
     }
@@ -188,6 +234,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     const read_types = if (types_body) |b| try types.decode(arena, b, saved_by, &texts) else null;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
+    var single_reads: [singles.len]?*anyopaque = @splat(null);
+    inline for (singles, single_bodies, &single_reads) |S, body, *read| {
+        if (body) |b| read.* = try codec.decode(S.T, S.g, arena, b, saved_by, &texts, &no_fixups);
+    }
     var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     var read_lists: [link_lists.len]?*links.List = @splat(null);
     for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
@@ -256,6 +306,14 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
         .icons = .of(read_icons.items),
+        .fonts = null,
+        .history = null,
+        .description = .empty,
+        .window_title = null,
+        .help_tag = .empty,
+        .run_time_signature = null,
+        .unknown_fpse = .empty,
+        .unknown_bdse = .empty,
         .libraries = .empty,
         .vi_links = null,
         .panel_links = null,
@@ -281,6 +339,13 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     if (read_libraries) |l| {
         if (l.len != 0 and try reverses(arena, codec.encode(libraryNames, arena, page, doc.version(), l), library_body.?)) doc.libraries = l.*;
     }
+    inline for (singles, single_reads, single_bodies) |S, read, body| {
+        if (read) |p| {
+            const v: *const S.T = @ptrCast(@alignCast(p));
+            if (S.present(v) and try reverses(arena, codec.encode(S.g, arena, page, doc.version(), v), body.?)) S.keep(&doc, v);
+        }
+    }
+    const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;
     const qualified = try qualifiedName(arena, &doc);
     inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
         if (read) |l| {
@@ -291,6 +356,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     }
     var kept: usize = 0;
     for (undecoded.items) |r| {
+        if (max_oid_kept and is(r.tag, &max_oid) and r.id == 0) continue;
         if (holds(&doc, r.tag, r.id) and (r.name.len == 0 or icons.depthOf(r.tag) != null)) continue;
         undecoded.items[kept] = r;
         kept += 1;
@@ -348,6 +414,23 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
 fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/deps.zig").Link)) Doc.EmitError![]u8 {
     var l: links.List = .{ .root = rootOf(t, doc.kind), .qualified = .of(try qualifiedName(scratch, doc)), .links = items };
     return codec.encodeIn(links.list, .{ .gpa = scratch, .page = doc.code_page, .version = doc.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
+}
+
+/// DRAFT: Whether `emit` writes the largest oid of `doc`: when it has a front panel and a block diagram
+/// and keeps no MUID resource undecoded.
+fn writesMaxOid(doc: *const Doc) bool {
+    if (doc.front_panel == null or doc.block_diagram == null) return false;
+    for (doc.undecoded.items()) |r| {
+        if (is(r.tag, &max_oid)) return false;
+    }
+    return true;
+}
+
+/// DRAFT: The MUID body of `doc`: the largest oid of its front panel and block diagram as a word.
+fn writeMaxOid(scratch: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]u8 {
+    const out = try scratch.alloc(u8, 4);
+    std.mem.writeInt(u32, out[0..4], @max(heap.maxOid(doc.front_panel.?.root), heap.maxOid(doc.block_diagram.?.root)), .big);
+    return out;
 }
 
 /// DRAFT: `utf8`, a text in UTF-8, in `page`, allocated with `scratch`.
@@ -415,6 +498,9 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
         if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
+    inline for (singles) |S| {
+        if (is(tag, &S.t)) return S.set(doc) != null and id == S.at;
+    }
     if (icons.depthOf(tag)) |depth| {
         for (doc.icons.items()) |i| {
             if (i.depth == depth and i.id == id) return true;
@@ -437,7 +523,7 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + 4);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + singles.len + 5);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
@@ -454,6 +540,10 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         if (@field(doc, t.field)) |l| list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
     }
     for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });
+    inline for (singles) |S| {
+        if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = "", .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
+    }
+    if (writesMaxOid(doc)) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, doc) });
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, present) });

@@ -1,0 +1,46 @@
+//! DRAFT: What a document records about itself beside its panels and diagrams: its fonts, its history and
+//! its signatures. Every type is laid out for C.
+
+const Rect = @import("tree.zig").Rect;
+const Slice = @import("slice.zig").Slice;
+
+/// DRAFT: The fonts the texts of a document name by their place in `items`; the first three are the
+/// application, system and dialog fonts.
+pub const Fonts = extern struct {
+    // TODO: the platform that saved the fonts; 2 in nearly every file, else 1, 3 or 4.
+    platform: u16,
+    items: Slice(Font),
+};
+
+pub const Font = extern struct {
+    /// DRAFT: empty for a font named by its place alone
+    name: Slice(u8),
+    /// DRAFT: in points; 0x8000 when not set
+    size: u16,
+    // TODO: not decoded; 0, 4, 128 or 132 in nearly every font.
+    unknown_6: u8,
+    // TODO: the style bits are not decoded.
+    style: u8,
+    /// DRAFT: 0x8000 when not set
+    weight: u16,
+    // TODO: not decoded.
+    unknown_10: u16,
+    // TODO: not decoded.
+    unknown_12: u16,
+    // TODO: not decoded.
+    unknown_14: u16,
+};
+
+/// DRAFT: The revision history of a VI, which the History window shows.
+pub const History = extern struct {
+    // TODO: not decoded; 1024 in nearly every file.
+    flags: u32,
+    /// DRAFT: the revision number
+    revision: u32,
+    // TODO: not decoded; 0 or 4.
+    unknown_16: u32,
+    // TODO: not decoded; zero in nearly every file.
+    unknown_rect: Rect,
+    // TODO: not decoded.
+    unknown_36: u32,
+};

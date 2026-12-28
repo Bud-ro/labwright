@@ -662,6 +662,28 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
     }
 }
 
+/// DRAFT: The largest oid of `o` and the objects under it.
+pub fn maxOid(o: *const Object) u32 {
+    var m = o.oid;
+    for (o.rest.items()) |f| m = @max(m, maxIn(f.value));
+    return m;
+}
+
+fn maxIn(v: Value) u32 {
+    var m: u32 = 0;
+    switch (v.kind) {
+        .object => m = maxOid(v.as.object),
+        .record => for (v.as.record.rest.items()) |f| {
+            m = @max(m, maxIn(f.value));
+        },
+        .list => for (v.as.list.items.items()) |item| {
+            m = @max(m, maxIn(item.value));
+        },
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+    }
+    return m;
+}
+
 /// DRAFT: The Pascal strings that `bytes` holds end to end, allocated with `arena`, or null when they do not.
 fn pascals(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?[]Slice(u8) {
     var n: usize = 0;

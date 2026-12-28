@@ -7,6 +7,7 @@ const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
+const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
@@ -48,6 +49,22 @@ pub const Doc = extern struct {
     block_diagram: ?*const Heap,
     /// DRAFT: ascending by depth, then by id
     icons: Slice(Icon),
+    /// DRAFT: null in an LLB or a menu
+    fonts: ?*const info.Fonts,
+    /// DRAFT: null in an LLB or a menu
+    history: ?*const info.History,
+    /// DRAFT: the VI's description, which the Context Help window shows
+    description: Slice(u8),
+    /// DRAFT: the front panel's window title; null when the VI shows its name
+    window_title: ?*const Slice(u8),
+    /// DRAFT: the topic of the VI in its help file
+    help_tag: Slice(u8),
+    // TODO: a digest whose input is not known.
+    run_time_signature: ?*const [16]u8,
+    // TODO: words of the front panel not decoded: two from LabVIEW 8.0, one from 9.0.
+    unknown_fpse: Slice(u32),
+    // TODO: words of the block diagram not decoded: two from LabVIEW 8.0, one from 9.0.
+    unknown_bdse: Slice(u32),
     /// DRAFT: the LabVIEW libraries that own the document, outermost first
     libraries: Slice(Slice(u8)),
     /// DRAFT: what the VI as a whole links to; null in an LLB or a menu
