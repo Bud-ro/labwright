@@ -4,9 +4,11 @@
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
+const codec = @import("codec.zig");
 const container = @import("container.zig");
 const declared = @import("declared.zig");
 const heap = @import("heap.zig");
+const links = @import("links.zig");
 const maps = @import("maps.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
@@ -17,6 +19,7 @@ const zlib = @import("zlib.zig");
 const CodePage = text.CodePage;
 const Doc = model.Doc;
 const Heap = @import("../model/tree.zig").Heap;
+const LinkList = @import("../model/deps.zig").LinkList;
 const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
 const Settings = versions.Settings;
@@ -42,6 +45,18 @@ const type_refs = [_]TypeRef{
 };
 const position_len = 2;
 const type_map: Tag = "TM80".*;
+const libraries: Tag = "LIBN".*;
+/// DRAFT: A link list resource, the member of `Doc` that holds it, and the four characters it belongs to;
+/// null for those of the kind of file.
+const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag };
+const link_lists = [_]ListTag{
+    .{ .tag = "LIvi".*, .field = "vi_links", .root = null },
+    .{ .tag = "LIfp".*, .field = "panel_links", .root = "FPHP".* },
+    .{ .tag = "LIbd".*, .field = "diagram_links", .root = "BDHP".* },
+    .{ .tag = "LIds".*, .field = "data_space_links", .root = data_space_root },
+};
+const data_space_root: Tag = "VIDS".*;
+const qualifier = ":";
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 
@@ -116,6 +131,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var heap_types_body: ?[]const u8 = null;
     var ref_bodies: [type_refs.len]?[]const u8 = @splat(null);
     var map_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
+    var library_body: ?[]const u8 = null;
+    var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
@@ -149,6 +166,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             for (type_refs, &ref_bodies) |t, *b| {
                 if (is(r.tag, &t.tag)) b.* = owned;
             }
+            for (link_lists, &list_bodies) |t, *b| {
+                if (is(r.tag, &t.tag)) b.* = owned;
+            }
+            if (is(r.tag, &libraries)) library_body = owned;
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
     }
@@ -159,6 +180,13 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         if (s.read.stamp.id == Doc.saved_by) saved_by = s.read.stamp.version;
     }
     const read_types = if (types_body) |b| try types.decode(arena, b, saved_by, &texts) else null;
+    var no_fixups: std.ArrayList(codec.Fixup) = .empty;
+    const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
+    var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
+    var read_lists: [link_lists.len]?*links.List = @splat(null);
+    for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
+        if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
+    }
     try texts.ensureUnusedCapacity(arena, 1 + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
@@ -220,6 +248,11 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .data_spaces = .empty,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
+        .libraries = .empty,
+        .vi_links = null,
+        .panel_links = null,
+        .diagram_links = null,
+        .data_space_links = null,
         .members = .of(members.items),
         .instances = .of(instances.items),
         .undecoded = .empty,
@@ -235,6 +268,17 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         if (body) |b| {
             const p = if (b.len == position_len) std.mem.readInt(u16, b[0..position_len], .big) else 0;
             if (p != 0 and p <= kept_types.top.len) @field(doc, t.field) = &kept_types.top[p - 1];
+        }
+    }
+    if (read_libraries) |l| {
+        if (l.len != 0 and try reverses(arena, codec.encode(libraryNames, arena, page, doc.version(), l), library_body.?)) doc.libraries = l.*;
+    }
+    const qualified = try qualifiedName(arena, &doc);
+    inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
+        if (read) |l| {
+            if (std.mem.eql(u8, &l.root, &rootOf(t, doc.kind)) and (doc.version() == null or doc.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
+                if (try reverses(arena, writeList(arena, &doc, t, l.links), body.?)) @field(doc, t.field) = try create(arena, LinkList, .{ .items = l.links });
+            }
         }
     }
     var kept: usize = 0;
@@ -257,6 +301,45 @@ fn regionOf(resources: []const container.Resource) Region {
         }
     }
     return region;
+}
+
+fn libraryNames(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
+    try c.list(u32, Slice(u8), v, codec.pascal);
+}
+
+fn create(arena: std.mem.Allocator, T: type, v: T) error{OutOfMemory}!*const T {
+    const p = try arena.create(T);
+    p.* = v;
+    return p;
+}
+
+fn rootOf(t: ListTag, kind: Doc.Kind) Tag {
+    return t.root orelse container.fourcc(kind).*;
+}
+
+/// DRAFT: The qualified name of `doc`: the libraries that own it, outermost first, then its name, joined
+/// by colons.
+fn qualifiedName(arena: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]const u8 {
+    var parts: std.ArrayList([]const u8) = try .initCapacity(arena, doc.libraries.len + 1);
+    for (doc.libraries.items()) |l| parts.appendAssumeCapacity(l.items());
+    parts.appendAssumeCapacity(doc.name.items());
+    return std.mem.join(arena, qualifier, parts.items);
+}
+
+/// DRAFT: Points every fixup at the object of its oid, and tells whether each names an object of a heap
+/// that is decoded.
+fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept: [heaps.len]?*const Heap) bool {
+    for (fixups) |f| {
+        const e = heap.find(entries, f.oid) orelse return false;
+        if (heaps_kept[e.heap] == null) return false;
+        f.slot.* = e.object;
+    }
+    return true;
+}
+
+fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/deps.zig").Link)) Doc.EmitError![]u8 {
+    var l: links.List = .{ .root = rootOf(t, doc.kind), .qualified = .of(try qualifiedName(scratch, doc)), .links = items };
+    return codec.encodeIn(links.list, .{ .gpa = scratch, .page = doc.code_page, .version = doc.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
 }
 
 /// DRAFT: `utf8`, a text in UTF-8, in `page`, allocated with `scratch`.
@@ -320,6 +403,10 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
     inline for (type_refs) |t| {
         if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
     }
+    inline for (link_lists) |t| {
+        if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
+    }
+    if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (is(tag, &t)) return h != null and id == 0;
     }
@@ -336,7 +423,7 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + 3);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + 4);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
@@ -349,6 +436,10 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
             list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = b });
         }
     }
+    inline for (link_lists) |t| {
+        if (@field(doc, t.field)) |l| list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
+    }
+    if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, present) });
     }

@@ -108,7 +108,7 @@ const Holder = union(enum) {
 
 const Fixup = struct { value: *Value, oid: u32, heap: usize };
 
-const Entry = struct { oid: u32, object: *const Object, heap: usize };
+pub const Entry = struct { oid: u32, object: *const Object, heap: usize };
 
 /// DRAFT: Carves the model out of large blocks of the arena, so that each object and run costs no call to it.
 const Bump = struct {
@@ -387,7 +387,7 @@ fn lessOid(_: void, a: Entry, b: Entry) bool {
     return a.oid < b.oid;
 }
 
-fn find(entries: []const Entry, oid: u32) ?Entry {
+pub fn find(entries: []const Entry, oid: u32) ?Entry {
     var lo: usize = 0;
     var hi = entries.len;
     while (lo < hi) {

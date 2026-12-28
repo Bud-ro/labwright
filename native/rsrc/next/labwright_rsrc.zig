@@ -7,6 +7,7 @@
 const std = @import("std");
 
 const document = @import("model/document.zig");
+const links = @import("model/deps.zig");
 const resources = @import("rsrc/resources.zig");
 const tree = @import("model/tree.zig");
 const types = @import("model/types.zig");
@@ -20,7 +21,11 @@ pub const File = document.File;
 pub const FixedPointValue = types.FixedPointValue;
 pub const Heap = tree.Heap;
 pub const Item = tree.Item;
+pub const Link = links.Link;
+pub const LinkList = links.LinkList;
 pub const List = tree.List;
+pub const Named = links.Named;
+pub const Path = links.Path;
 pub const Object = tree.Object;
 pub const Point = tree.Point;
 pub const Record = tree.Record;

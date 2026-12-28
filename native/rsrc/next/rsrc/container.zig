@@ -70,7 +70,7 @@ pub const Contents = struct {
 /// reaches past where it may; or the header names a kind, format or creator the library does not know.
 pub const Error = error{ NotRsrc, Damaged, Unsupported, OutOfMemory };
 
-fn fourcc(kind: Kind) *const [4]u8 {
+pub fn fourcc(kind: Kind) *const [4]u8 {
     return switch (kind) {
         .vi => "LVIN",
         .control => "LVCC",

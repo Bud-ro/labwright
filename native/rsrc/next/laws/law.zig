@@ -97,3 +97,43 @@ pub const Ctx = struct {
 pub fn oom() noreturn {
     std.debug.panic("out of memory", .{});
 }
+
+/// DRAFT: Records a violation for every resource of `doc` of one of `tags` that stays undecoded, and gives
+/// how many there are.
+pub fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tags: []const []const u8) usize {
+    var n: usize = 0;
+    for (doc.undecoded.items()) |r| {
+        for (tags) |t| {
+            if (!std.mem.eql(u8, &r.tag, t)) continue;
+            n += 1;
+            ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
+        }
+    }
+    return n;
+}
+
+/// DRAFT: Whether `o` is an object of `heap`.
+pub fn inHeap(heap: *const lw.Heap, o: *const lw.Object) bool {
+    return within(heap.root, o);
+}
+
+fn within(at: *const lw.Object, o: *const lw.Object) bool {
+    if (at == o) return true;
+    for (at.rest.items()) |f| {
+        if (inValue(f.value, o)) return true;
+    }
+    return false;
+}
+
+fn inValue(v: lw.Value, o: *const lw.Object) bool {
+    return switch (v.kind) {
+        .object => within(v.as.object, o),
+        .record => for (v.as.record.rest.items()) |f| {
+            if (inValue(f.value, o)) break true;
+        } else false,
+        .list => for (v.as.list.items.items()) |item| {
+            if (inValue(item.value, o)) break true;
+        } else false,
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => false,
+    };
+}

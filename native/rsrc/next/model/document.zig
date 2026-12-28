@@ -6,6 +6,7 @@ const std = @import("std");
 const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
+const LinkList = @import("deps.zig").LinkList;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
 const Type = @import("types.zig").Type;
@@ -44,6 +45,16 @@ pub const Doc = extern struct {
     data_spaces: Slice(DataSpace),
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
+    /// DRAFT: the LabVIEW libraries that own the document, outermost first
+    libraries: Slice(Slice(u8)),
+    /// DRAFT: what the VI as a whole links to; null in an LLB or a menu
+    vi_links: ?*const LinkList,
+    /// DRAFT: what the front panel links to
+    panel_links: ?*const LinkList,
+    /// DRAFT: what the block diagram links to
+    diagram_links: ?*const LinkList,
+    /// DRAFT: what the data space links to; null when the document has no data space
+    data_space_links: ?*const LinkList,
     /// DRAFT: the files of an LLB, ascending by id
     members: Slice(File),
     /// DRAFT: the instance VIs of an Express VI, ascending by id

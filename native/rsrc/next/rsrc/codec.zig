@@ -1,0 +1,286 @@
+//! DRAFT: Big-endian layouts that a resource stores, read and written by one grammar. A grammar is a
+//! function `fn (c: anytype, v: anytype) @TypeOf(c.*).Error!void` that names the members of a model value
+//! in the order a resource stores them; handed a `Reader` it fills them, handed a `Writer` it writes them.
+//! Counts, lengths and pad bytes are computed by the writer and checked by the reader.
+
+const std = @import("std");
+
+const assert = @import("../assert.zig").assert;
+const encoding = @import("text.zig");
+const fixed = @import("fixed.zig");
+const Object = @import("../model/tree.zig").Object;
+const Slice = @import("../model/slice.zig").Slice;
+const Version = @import("../model/versions.zig").Version;
+
+const Undecodable = error{ Undecodable, OutOfMemory };
+
+/// DRAFT: A member that names an object of the document by its oid, read before the objects are known.
+pub const Fixup = struct { slot: **const Object, oid: u32 };
+
+pub const Reader = struct {
+    arena: std.mem.Allocator,
+    body: []const u8,
+    at: usize = 0,
+    version: ?Version,
+    /// DRAFT: every text read, still in the document's code page
+    texts: *std.ArrayList(*Slice(u8)),
+    /// DRAFT: every object named, by oid
+    fixups: *std.ArrayList(Fixup),
+    /// DRAFT: whether the places a link names are places of the data space rather than objects
+    data_space: bool = false,
+
+    pub const Error = Undecodable;
+    pub const reads = true;
+    /// DRAFT: what a grammar returns for bytes or a value it does not take
+    pub const refused: Error = error.Undecodable;
+
+    pub fn atLeast(r: *const Reader, major: u8, minor: u8, patch: u8) bool {
+        return reached(r.version, major, minor, patch);
+    }
+
+    pub fn take(r: *Reader, n: usize) Error![]const u8 {
+        if (r.body.len - r.at < n) return error.Undecodable;
+        defer r.at += n;
+        return r.body[r.at..][0..n];
+    }
+
+    pub fn int(r: *Reader, T: type, v: *T) Error!void {
+        v.* = fixed.get(T, try r.take(fixed.size(T)));
+    }
+
+    /// DRAFT: Checks that the next bytes are `bytes`.
+    pub fn constant(r: *Reader, b: []const u8) Error!void {
+        if (!std.mem.eql(u8, try r.take(b.len), b)) return error.Undecodable;
+    }
+
+    fn count(r: *Reader, N: type) Error!usize {
+        var n: N = undefined;
+        try r.int(N, &n);
+        if (n > r.body.len - r.at) return error.Undecodable;
+        return n;
+    }
+
+    fn keep(r: *Reader, v: *Slice(u8)) Error!void {
+        try r.texts.append(r.arena, v);
+    }
+
+    /// DRAFT: A text after a count of type `N`.
+    pub fn text(r: *Reader, N: type, v: *Slice(u8)) Error!void {
+        v.* = .of(try r.take(try r.count(N)));
+        try r.keep(v);
+    }
+
+    /// DRAFT: Bytes after a count of type `N`.
+    pub fn bytes(r: *Reader, N: type, v: *Slice(u8)) Error!void {
+        v.* = .of(try r.take(try r.count(N)));
+    }
+
+    /// DRAFT: Exactly `n` bytes.
+    pub fn run(r: *Reader, n: usize, v: *Slice(u8)) Error!void {
+        v.* = .of(try r.take(n));
+    }
+
+    /// DRAFT: The bytes to the end of the body.
+    pub fn rest(r: *Reader, v: *Slice(u8)) Error!void {
+        v.* = .of(try r.take(r.body.len - r.at));
+    }
+
+    /// DRAFT: Zero bytes up to a multiple of `alignment` from the start of the body.
+    pub fn pad(r: *Reader, alignment: usize) Error!void {
+        const over = r.at % alignment;
+        if (over != 0 and !std.mem.allEqual(u8, try r.take(alignment - over), 0)) return error.Undecodable;
+    }
+
+    /// DRAFT: A zero byte when what was read since `start` has an odd length.
+    pub fn padFrom(r: *Reader, start: usize) Error!void {
+        if ((r.at - start) & 1 != 0 and (try r.take(1))[0] != 0) return error.Undecodable;
+    }
+
+    pub fn list(r: *Reader, N: type, T: type, v: *Slice(T), each: anytype) Error!void {
+        const items = try r.arena.alloc(T, try r.count(N));
+        for (items) |*item| try each(r, item);
+        v.* = .of(items);
+    }
+
+    /// DRAFT: `n` items, their count not stored.
+    pub fn many(r: *Reader, n: usize, T: type, v: *Slice(T), each: anytype) Error!void {
+        if (n > r.body.len - r.at) return error.Undecodable;
+        const items = try r.arena.alloc(T, n);
+        for (items) |*item| try each(r, item);
+        v.* = .of(items);
+    }
+
+    pub fn object(r: *Reader, v: **const Object) Error!void {
+        var oid: u32 = undefined;
+        try r.int(u32, &oid);
+        try r.fixups.append(r.arena, .{ .slot = v, .oid = oid });
+    }
+
+    pub fn done(r: *const Reader) bool {
+        return r.at == r.body.len;
+    }
+};
+
+pub const Writer = struct {
+    gpa: std.mem.Allocator,
+    out: std.ArrayList(u8) = .empty,
+    page: encoding.CodePage,
+    version: ?Version,
+    data_space: bool = false,
+
+    pub const Error = error{ OutOfMemory, NotInCodePage, TooLarge };
+    pub const reads = false;
+    pub const refused: Error = error.TooLarge;
+
+    pub fn atLeast(w: *const Writer, major: u8, minor: u8, patch: u8) bool {
+        return reached(w.version, major, minor, patch);
+    }
+
+    pub fn int(w: *Writer, T: type, v: *const T) Error!void {
+        var b: [fixed.size(T)]u8 = undefined;
+        fixed.put(T, v.*, &b);
+        try w.out.appendSlice(w.gpa, &b);
+    }
+
+    pub fn constant(w: *Writer, b: []const u8) Error!void {
+        try w.out.appendSlice(w.gpa, b);
+    }
+
+    fn count(w: *Writer, N: type, n: usize) Error!void {
+        const c = std.math.cast(N, n) orelse return error.TooLarge;
+        try w.int(N, &c);
+    }
+
+    pub fn text(w: *Writer, N: type, v: *const Slice(u8)) Error!void {
+        const stored = try encoding.fromUtf8(w.gpa, w.page, v.items()) orelse return error.NotInCodePage;
+        try w.count(N, stored.len);
+        try w.out.appendSlice(w.gpa, stored);
+    }
+
+    pub fn bytes(w: *Writer, N: type, v: *const Slice(u8)) Error!void {
+        try w.count(N, v.len);
+        try w.out.appendSlice(w.gpa, v.items());
+    }
+
+    pub fn run(w: *Writer, n: usize, v: *const Slice(u8)) Error!void {
+        assert(v.len == n);
+        try w.out.appendSlice(w.gpa, v.items());
+    }
+
+    pub fn rest(w: *Writer, v: *const Slice(u8)) Error!void {
+        try w.out.appendSlice(w.gpa, v.items());
+    }
+
+    pub fn pad(w: *Writer, alignment: usize) Error!void {
+        const over = w.out.items.len % alignment;
+        if (over != 0) try w.out.appendNTimes(w.gpa, 0, alignment - over);
+    }
+
+    pub fn padFrom(w: *Writer, start: usize) Error!void {
+        if ((w.out.items.len - start) & 1 != 0) try w.out.append(w.gpa, 0);
+    }
+
+    pub fn list(w: *Writer, N: type, T: type, v: *const Slice(T), each: anytype) Error!void {
+        try w.count(N, v.len);
+        for (@constCast(v.items())) |*item| try each(w, item);
+    }
+
+    pub fn many(w: *Writer, n: usize, T: type, v: *const Slice(T), each: anytype) Error!void {
+        assert(v.len == n);
+        for (@constCast(v.items())) |*item| try each(w, item);
+    }
+
+    pub fn object(w: *Writer, v: *const *const Object) Error!void {
+        try w.int(u32, &v.*.oid);
+    }
+};
+
+/// DRAFT: Whether `version` is `major.minor.patch` or later; a document that records no version is
+/// read as the newest.
+fn reached(version: ?Version, major: u8, minor: u8, patch: u8) bool {
+    const v = version orelse return true;
+    if (v.major != major) return v.major > major;
+    if (v.minor != minor) return v.minor > minor;
+    return v.patch >= patch;
+}
+
+/// DRAFT: Where the reader or writer `c` stands, counted from the start of the body.
+pub fn at(c: anytype) usize {
+    return if (@TypeOf(c.*).reads) c.at else c.out.items.len;
+}
+
+/// DRAFT: A text after a count byte, padded with a zero byte to an even length.
+pub fn evenText(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
+    const start = at(c);
+    try c.text(u8, v);
+    try c.padFrom(start);
+}
+
+pub fn pascal(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
+    try c.text(u8, v);
+}
+
+/// DRAFT: Reads `body` with `grammar` into a value of `T`, allocated with `arena`; null when the body does
+/// not take the layout to its end.
+pub fn decode(T: type, grammar: anytype, arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), fixups: *std.ArrayList(Fixup)) error{OutOfMemory}!?*T {
+    return decodeIn(T, grammar, .{ .arena = arena, .body = body, .version = version, .texts = texts, .fixups = fixups });
+}
+
+/// DRAFT: As `decode`, with the reader `start`.
+pub fn decodeIn(T: type, grammar: anytype, start: Reader) error{OutOfMemory}!?*T {
+    var r = start;
+    const texts = r.texts;
+    const fixups = r.fixups;
+    const marks = .{ texts.items.len, fixups.items.len };
+    const arena = r.arena;
+    const v = try arena.create(T);
+    if (grammar(&r, v)) |_| {
+        if (r.done()) return v;
+    } else |e| if (e == error.OutOfMemory) return error.OutOfMemory;
+    texts.shrinkRetainingCapacity(marks[0]);
+    fixups.shrinkRetainingCapacity(marks[1]);
+    return null;
+}
+
+/// DRAFT: The body `grammar` writes for `v`, its texts in `page`, allocated with `gpa`. A grammar handed a
+/// writer changes nothing it is handed.
+pub fn encode(grammar: anytype, gpa: std.mem.Allocator, page: encoding.CodePage, version: ?Version, v: anytype) Writer.Error![]u8 {
+    return encodeIn(grammar, .{ .gpa = gpa, .page = page, .version = version }, v);
+}
+
+/// DRAFT: As `encode`, with the writer `start`.
+pub fn encodeIn(grammar: anytype, start: Writer, v: anytype) Writer.Error![]u8 {
+    var w = start;
+    const gpa = w.gpa;
+    errdefer w.out.deinit(gpa);
+    try grammar(&w, @constCast(v));
+    return w.out.toOwnedSlice(gpa);
+}
+
+const Example = struct { tag: u16, name: Slice(u8), words: Slice(u32) };
+
+fn example(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
+    try c.int(u16, &v.tag);
+    try evenText(c, &v.name);
+    try c.list(u16, u32, &v.words, struct {
+        fn word(cc: anytype, x: anytype) @TypeOf(cc.*).Error!void {
+            try cc.int(u32, x);
+        }
+    }.word);
+}
+
+test decode {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(Fixup) = .empty;
+    const body = "\x00\x07\x02ab\x00\x00\x01\x00\x00\x00\x09";
+
+    const v = (try decode(Example, example, a, body, null, &texts, &fixups)).?;
+
+    try std.testing.expectEqualStrings("ab", v.name.items());
+    try std.testing.expectEqual(9, v.words.items()[0]);
+    try std.testing.expectEqualSlices(u8, body, try encode(example, a, .windows_1252, null, v));
+    try std.testing.expectEqual(null, try decode(Example, example, a, body[0 .. body.len - 1], null, &texts, &fixups));
+}

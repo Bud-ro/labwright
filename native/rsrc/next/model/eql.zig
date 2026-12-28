@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const Doc = @import("document.zig").Doc;
+const Object = @import("tree.zig").Object;
 const Type = @import("types.zig").Type;
 const Value = @import("tree.zig").Value;
 
@@ -11,6 +12,7 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
     if (T == Value) return sameValue(a, b);
     if (T == Type) return sameType(a, b);
+    if (T == *const Object) return a.oid == b.oid;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
         .optional => {
