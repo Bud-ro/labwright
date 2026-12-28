@@ -102,6 +102,132 @@ const WireEnds = struct {
     }
 };
 
+const Indexers = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *Indexers, o: *const lw.Object) void {
+        if (o.kind != .tunnel) return;
+        const i = o.as.tunnel.indexer orelse return;
+        if (@as(u32, @bitCast(i.objFlags)) == 0) return;
+        const outer = lw.resolved((o.typeDescIndex orelse return).*);
+        // TODO: a tunnel that indexes a sub-array, a set or a map, whose element the law does not judge.
+        if (outer.code != .array) return;
+        const inner = lw.resolved((i.typeDescIndex orelse return s.ctx.fail("the indexer {d} of tunnel {d} has no type", .{ i.oid, o.oid })).*);
+        const a = outer.as.array;
+        const element = lw.resolved(a.element);
+        const fits = if (a.dimensions.len == 1) inner == element or inner.code == element.code or (inner.code == .sub_string and element.code == .string) else inner.code == .sub_array or (inner.code == .array and inner.as.array.dimensions.len + 1 == a.dimensions.len);
+        if (!fits) s.ctx.fail("the indexer {d} of tunnel {d} of {d} dimensions has a type of code {t}", .{ i.oid, o.oid, a.dimensions.len, inner.code });
+    }
+};
+
+fn reference(o: *const lw.Object, id: lw.catalog.FieldId) ?*const lw.Object {
+    for (o.rest.items()) |f| {
+        if (f.id == id and f.value.kind == .reference) return f.value.as.reference;
+    }
+    return null;
+}
+
+fn borderNodePairs(o: *const lw.Object) []const lw.Item {
+    for (o.rest.items()) |f| {
+        if (f.id == .border_node_pairs and f.value.kind == .list) return f.value.as.list.items.items();
+    }
+    return &.{};
+}
+
+const InPlacePairs = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *InPlacePairs, o: *const lw.Object) void {
+        if (o.class != .in_place_element_structure) return;
+        const frames = o.as.structure.frames.items();
+        if (frames.len != 1) return s.ctx.fail("In Place Element structure {d} has {d} frames", .{ o.oid, frames.len });
+        const pairs = borderNodePairs(o);
+        for (pairs) |item| {
+            if (item.value.kind != .object) return s.ctx.fail("structure {d} lists a pair that is no object", .{o.oid});
+            const p = item.value.as.object;
+            const left = reference(p, .left_border_node) orelse return s.ctx.fail("pair {d} names no left node", .{p.oid});
+            const right = reference(p, .right_border_node) orelse return s.ctx.fail("pair {d} names no right node", .{p.oid});
+            if (left.owner != frames[0] or right.owner != frames[0] or left.class != right.class) s.ctx.fail("pair {d} names nodes {d} and {d}, of classes 0x{x} and 0x{x}, not both of its frame and of one class", .{ p.oid, left.oid, right.oid, @backingInt(left.class), @backingInt(right.class) });
+        }
+        for (frames[0].as.frame.objects.items()) |n| {
+            if (reference(n, .poserRef) == null) continue;
+            var named: usize = 0;
+            for (pairs) |item| {
+                if (item.value.kind != .object) continue;
+                if (reference(item.value.as.object, .left_border_node) == n) named += 1;
+                if (reference(item.value.as.object, .right_border_node) == n) named += 1;
+            }
+            if (named != 1) s.ctx.fail("border node {d} of structure {d} is named by {d} pairs", .{ n.oid, o.oid, named });
+        }
+    }
+};
+
+const InPlaceRoles = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    fn outside(t: *const lw.Object, s: *const lw.Object) ?*const lw.Object {
+        const d = t.as.terminal_holder.dcoRef orelse return null;
+        if (d.kind != .terminal) return null;
+        for (d.as.terminal.terminals.items()) |x| {
+            if (x.owner == s) return x;
+        }
+        return null;
+    }
+
+    fn check(s: *InPlaceRoles, o: *const lw.Object, n: *const lw.Object, left: bool) usize {
+        var values: usize = 0;
+        var elements: usize = 0;
+        for (n.as.node.terminals.items()) |t| {
+            const h = t.as.terminal_holder;
+            switch (h.role) {
+                .in_place_value => {
+                    values += 1;
+                    const x = outside(t, o) orelse {
+                        s.ctx.fail("the value terminal {d} of border node {d} has no terminal outside", .{ t.oid, n.oid });
+                        continue;
+                    };
+                    if (x.as.terminal_holder.direction != if (left) lw.TerminalHolder.Direction.sink else .source) s.ctx.fail("the value terminal {d} outside border node {d} is a {t}", .{ x.oid, n.oid, x.as.terminal_holder.direction });
+                },
+                .in_place_element => {
+                    elements += 1;
+                    if (h.direction != if (left) lw.TerminalHolder.Direction.source else .sink) s.ctx.fail("the element terminal {d} of border node {d} is a {t}", .{ t.oid, n.oid, h.direction });
+                },
+                else => s.ctx.fail("terminal {d} of border node {d} has role {t}", .{ t.oid, n.oid, h.role }),
+            }
+        }
+        if (values != 1) s.ctx.fail("border node {d} has {d} value terminals", .{ n.oid, values });
+        return elements;
+    }
+
+    pub fn object(s: *InPlaceRoles, o: *const lw.Object) void {
+        if (o.class != .in_place_element_structure) return;
+        for (borderNodePairs(o)) |item| {
+            if (item.value.kind != .object) continue;
+            const left = reference(item.value.as.object, .left_border_node) orelse continue;
+            const right = reference(item.value.as.object, .right_border_node) orelse continue;
+            if (left.class != .in_place_node0150) continue;
+            const l = s.check(o, left, true);
+            const r = s.check(o, right, false);
+            if (l != r) s.ctx.fail("of pair {d}, the left node has {d} element terminals and the right {d}", .{ item.value.as.object.oid, l, r });
+        }
+    }
+};
+
+const LibraryPaths = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *LibraryPaths, o: *const lw.Object) void {
+        if (o.kind != .call_library) return;
+        const c = o.as.call_library;
+        if (c.path.len != 0 and c.library.kind == .none) s.ctx.fail("the path of call {d} holds {d} bytes that are no flattened path", .{ o.oid, c.path.len });
+        if (c.path.len == 0 and c.library.kind != .none) s.ctx.fail("call {d} names a library and holds no path", .{o.oid});
+    }
+};
+
 const OneSource = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -189,6 +315,12 @@ fn topFrames(ctx: *Ctx, doc: *const lw.Doc) void {
     if (frames != 1) ctx.fail("the root of the block diagram holds {d} frames", .{frames});
 }
 
+/// DRAFT: The ranges of a case structure: those of selectRangeList, or of selectRangeList2 that LabVIEW writes in its
+/// place.
+fn rangesOf(c: *const lw.CaseStructure) []const lw.CaseRange {
+    return if (c.selectRangeList.len != 0) c.selectRangeList.items() else c.selectRangeList2.items();
+}
+
 const CaseRanges = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -196,14 +328,16 @@ const CaseRanges = struct {
     pub fn object(s: *CaseRanges, o: *const lw.Object) void {
         if (o.kind != .case_structure) return;
         const c = o.as.case_structure;
+        if (c.selectRangeList.len != 0 and c.selectRangeList2.len != 0) s.ctx.fail("case structure {d} holds both lists of ranges", .{o.oid});
+        const ranges = rangesOf(c);
         const frames = c.structure.frames.items();
         var counted: usize = 0;
         for (frames) |f| counted += f.as.frame.ranges.len;
-        if (counted != c.selectRangeList.len) s.ctx.fail("case structure {d} has {d} ranges, {d} of them on its frames", .{ o.oid, c.selectRangeList.len, counted });
-        for (c.selectRangeList.items()) |r| {
+        if (counted != ranges.len) s.ctx.fail("case structure {d} has {d} ranges, {d} of them on its frames", .{ o.oid, ranges.len, counted });
+        for (ranges) |r| {
             if (c.selectStringList.len != 0 and (r.low < 0 or r.low >= c.selectStringList.len or r.high < 0 or r.high >= c.selectStringList.len)) s.ctx.fail("a range of case structure {d} names a string outside its {d}", .{ o.oid, c.selectStringList.len });
         }
-        if (c.selectRangeList.len == 0) return;
+        if (ranges.len == 0) return;
         for (frames) |f| {
             if (f.as.frame.ranges.len == 0 and c.defaultFrame != f) s.ctx.fail("frame {d} of case structure {d} has no range and is not the default", .{ f.as.frame.index, o.oid });
         }
@@ -216,13 +350,13 @@ const RangeCounts = struct {
 
     pub fn object(s: *RangeCounts, o: *const lw.Object) void {
         if (o.kind != .case_structure) return;
-        const c = o.as.case_structure;
+        const n = rangesOf(o.as.case_structure).len;
         for (o.rest.items()) |f| {
             if (f.id != .selectNRightType) continue;
-            if (f.value.kind != .number or f.value.as.number != c.selectRangeList.len) s.ctx.fail("case structure {d} states {d} ranges and holds {d}", .{ o.oid, f.value.as.number, c.selectRangeList.len });
+            if (f.value.kind != .number or f.value.as.number != n) s.ctx.fail("case structure {d} states {d} ranges and holds {d}", .{ o.oid, f.value.as.number, n });
             return;
         }
-        if (c.selectRangeList.len != 0) s.ctx.fail("case structure {d} holds {d} ranges and states none", .{ o.oid, c.selectRangeList.len });
+        if (n != 0) s.ctx.fail("case structure {d} holds {d} ranges and states none", .{ o.oid, n });
     }
 };
 
@@ -370,12 +504,16 @@ pub const laws = [_]law.Spec{
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },
     .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink: a terminal whose objFlags hold neither input nor sink and that is no panel terminal of an indicator", .check = .{ .document = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
+    .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .document = check(Indexers, true) } },
+    .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a poserRef is named by exactly one pair", .check = .{ .document = check(InPlacePairs, true) } },
+    .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dcoAggRef names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .document = check(InPlaceRoles, true) } },
+    .{ .name = "call_library_paths_flattened", .statement = "the path of every call of a shared library that holds bytes holds a path whole in LabVIEW's flattened form, which names its library", .check = .{ .document = check(LibraryPaths, true) } },
     .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .document = check(Nets, true) } },
     .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .document = check(Frames, true) } },
     .{ .name = "shown_frames_named", .statement = "the dIdx of a structure with frames, its high bit aside, names one of them", .check = .{ .document = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose dIdx names a frame they do not hold" } },
     .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .document = topFrames } },
-    .{ .name = "case_frames_reachable", .statement = "every range of a case structure names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .document = check(CaseRanges, true) } },
-    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts its ranges", .check = .{ .document = check(RangeCounts, true) }, .expect = .{ .documents = 10, .violations = 10, .reason = "the 10 case structures that hold their ranges in selectRangeList2" } },
+    .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in selectRangeList or selectRangeList2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .document = check(CaseRanges, true) } },
+    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts its ranges, of selectRangeList or of selectRangeList2", .check = .{ .document = check(RangeCounts, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures of OpenGDS whose selectRangeList2 stays in rest, its first two fields bytes" } },
     .{ .name = "shift_registers_paired", .statement = "every terminal of a shift register pairs with a terminal of the other side in its frame, and the left one a right one pairs with pairs back", .check = .{ .document = check(ShiftPairs, true) } },
     .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .document = callsLink }, .expect = .{ .documents = 55, .violations = 204, .reason = "199 calls of subVIs of the picotech examples, of LabVIEW 8.5 and 9.0, and 5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .document = check(PanelTerminals, true) } },

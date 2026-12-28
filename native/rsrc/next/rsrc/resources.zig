@@ -451,7 +451,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
-    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.diagram_links, doc.text_records.items(), doc.images.items());
+    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.code_page, doc.diagram_links, doc.text_records.items(), doc.images.items());
     for ([_]*?*const Heap{ &doc.front_panel, &doc.block_diagram }, paints) |slot, p| {
         if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
     }

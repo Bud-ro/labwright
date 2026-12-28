@@ -353,6 +353,14 @@ typedef enum lwn_field_id : uint16_t {
   LWN_FIELD_ID_OVERRIDE = 449,
   LWN_FIELD_ID_OVERFLOW = 450,
   LWN_FIELD_ID_QUANTIZE = 451,
+  // of an In Place Element structure, the objects that each name a pair of its border nodes
+  LWN_FIELD_ID_BORDER_NODE_PAIRS = 454,
+  // of a pair of border nodes of an In Place Element structure, the node on the left, which the value the
+  // pair works on enters by
+  LWN_FIELD_ID_LEFT_BORDER_NODE = 455,
+  // of a pair of border nodes of an In Place Element structure, the node on the right, which the value leaves
+  // by
+  LWN_FIELD_ID_RIGHT_BORDER_NODE = 456,
   LWN_FIELD_ID_POSERREF = 463,
   LWN_FIELD_ID_DATAVALREFDCOREF = 464,
   LWN_FIELD_ID_TUNNELLINKREF = 482,
@@ -1415,6 +1423,12 @@ typedef enum lwn_terminal_holder_role : uint8_t {
   LWN_TERMINAL_HOLDER_ROLE_SELECTOR = 13,
   // a terminal of a feedback node
   LWN_TERMINAL_HOLDER_ROLE_FEEDBACK = 14,
+  // of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dcoAggRef
+  // names, inside or outside the structure: the cluster the left node takes elements out of and the right
+  // node puts them back into
+  LWN_TERMINAL_HOLDER_ROLE_IN_PLACE_VALUE = 15,
+  // of such a border node, the terminal inside the structure of an element of the value
+  LWN_TERMINAL_HOLDER_ROLE_IN_PLACE_ELEMENT = 16,
 } lwn_terminal_holder_role;
 
 typedef enum lwn_route_shape : uint8_t {
@@ -2609,7 +2623,8 @@ struct lwn_wire {
   // Computed by parse: the wire that first carries the value this one carries: through each tunnel whose
   // source is the one wired side opposite, which does not index; this wire where nothing passes it a value
   const lwn_object *net;
-  // Computed by parse: the type of its source, that of the source's part where the source names none
+  // Computed by parse: the type of its source, that of the part that draws the source where the source names
+  // none: of the inner side of a tunnel that indexes, the tunnel's indexer
   const lwn_type *const *type;
   const lwn_object *label;
   int32_t signalState;
@@ -2638,6 +2653,7 @@ struct lwn_node {
   lwn_color backgroundColor;
   // Computed by parse: the frame that holds the node
   const lwn_object *frame;
+  const lwn_object *dcoAggRef;
 };
 
 // A node of a built-in function.
@@ -2671,7 +2687,11 @@ struct lwn_call_library {
   lwn_node node;
   // the function
   lwn_slice_u8 nodeName;
+  // the library as LabVIEW flattens a path
   lwn_slice_u8 path;
+  // Computed by parse: the library the function lies in, which `path` holds; `.none` where it holds no
+  // flattened path
+  lwn_path library;
 };
 
 struct lwn_property_node {
@@ -2742,6 +2762,8 @@ struct lwn_case_structure {
   int32_t selectDefaultCase;
   // the values of the selector that choose each frame
   lwn_slice_case_range selectRangeList;
+  // the values of the selector that choose each frame, where LabVIEW writes them in place of selectRangeList
+  lwn_slice_case_range selectRangeList2;
   // of a selector of strings, the strings that the ranges name by place
   lwn_slice_slice_u8 selectStringList;
   // Computed by parse: the frame selectDefaultCase names; null where it names none
@@ -2762,7 +2784,8 @@ struct lwn_terminal_holder {
   // border, the frame its side faces
   const lwn_object *frame;
   // Computed by parse: of a side of a shift register, the terminal in the same frame of its right side, or of
-  // a right side that of its first left side
+  // a right side that of its first left side; of a terminal of a border node of an In Place Element
+  // structure, the terminal of its role at its place on the other node of its pair
   const lwn_object *pair;
   // Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a
   // property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the
@@ -3789,76 +3812,79 @@ static_assert(offsetof(lwn_wire, dimensions) == 56, "lwn_wire.dimensions");
 static_assert(offsetof(lwn_wire, compressedWireTable) == 64, "lwn_wire.compressedWireTable");
 static_assert(offsetof(lwn_wire, segments) == 120, "lwn_wire.segments");
 static_assert(offsetof(lwn_wire, ends) == 136, "lwn_wire.ends");
-static_assert(sizeof(lwn_node) == 40, "lwn_node");
+static_assert(sizeof(lwn_node) == 48, "lwn_node");
 static_assert(alignof(lwn_node) == 8, "lwn_node");
 static_assert(offsetof(lwn_node, terminals) == 0, "lwn_node.terminals");
 static_assert(offsetof(lwn_node, label) == 16, "lwn_node.label");
 static_assert(offsetof(lwn_node, fgColor) == 24, "lwn_node.fgColor");
 static_assert(offsetof(lwn_node, backgroundColor) == 28, "lwn_node.backgroundColor");
 static_assert(offsetof(lwn_node, frame) == 32, "lwn_node.frame");
-static_assert(sizeof(lwn_primitive) == 48, "lwn_primitive");
+static_assert(offsetof(lwn_node, dcoAggRef) == 40, "lwn_node.dcoAggRef");
+static_assert(sizeof(lwn_primitive) == 56, "lwn_primitive");
 static_assert(alignof(lwn_primitive) == 8, "lwn_primitive");
 static_assert(offsetof(lwn_primitive, node) == 0, "lwn_primitive.node");
-static_assert(offsetof(lwn_primitive, primResID) == 40, "lwn_primitive.primResID");
-static_assert(offsetof(lwn_primitive, primIndex) == 44, "lwn_primitive.primIndex");
-static_assert(sizeof(lwn_sub_vi) == 48, "lwn_sub_vi");
+static_assert(offsetof(lwn_primitive, primResID) == 48, "lwn_primitive.primResID");
+static_assert(offsetof(lwn_primitive, primIndex) == 52, "lwn_primitive.primIndex");
+static_assert(sizeof(lwn_sub_vi) == 56, "lwn_sub_vi");
 static_assert(alignof(lwn_sub_vi) == 8, "lwn_sub_vi");
 static_assert(offsetof(lwn_sub_vi, node) == 0, "lwn_sub_vi.node");
-static_assert(offsetof(lwn_sub_vi, link) == 40, "lwn_sub_vi.link");
-static_assert(sizeof(lwn_variable) == 56, "lwn_variable");
+static_assert(offsetof(lwn_sub_vi, link) == 48, "lwn_sub_vi.link");
+static_assert(sizeof(lwn_variable) == 64, "lwn_variable");
 static_assert(alignof(lwn_variable) == 8, "lwn_variable");
 static_assert(offsetof(lwn_variable, node) == 0, "lwn_variable.node");
-static_assert(offsetof(lwn_variable, ddoRef) == 40, "lwn_variable.ddoRef");
-static_assert(offsetof(lwn_variable, link) == 48, "lwn_variable.link");
-static_assert(sizeof(lwn_call_library) == 72, "lwn_call_library");
+static_assert(offsetof(lwn_variable, ddoRef) == 48, "lwn_variable.ddoRef");
+static_assert(offsetof(lwn_variable, link) == 56, "lwn_variable.link");
+static_assert(sizeof(lwn_call_library) == 104, "lwn_call_library");
 static_assert(alignof(lwn_call_library) == 8, "lwn_call_library");
 static_assert(offsetof(lwn_call_library, node) == 0, "lwn_call_library.node");
-static_assert(offsetof(lwn_call_library, nodeName) == 40, "lwn_call_library.nodeName");
-static_assert(offsetof(lwn_call_library, path) == 56, "lwn_call_library.path");
-static_assert(sizeof(lwn_property_node) == 56, "lwn_property_node");
+static_assert(offsetof(lwn_call_library, nodeName) == 48, "lwn_call_library.nodeName");
+static_assert(offsetof(lwn_call_library, path) == 64, "lwn_call_library.path");
+static_assert(offsetof(lwn_call_library, library) == 80, "lwn_call_library.library");
+static_assert(sizeof(lwn_property_node) == 64, "lwn_property_node");
 static_assert(alignof(lwn_property_node) == 8, "lwn_property_node");
 static_assert(offsetof(lwn_property_node, node) == 0, "lwn_property_node.node");
-static_assert(offsetof(lwn_property_node, nodeName) == 40, "lwn_property_node.nodeName");
-static_assert(sizeof(lwn_invoke_node) == 72, "lwn_invoke_node");
+static_assert(offsetof(lwn_property_node, nodeName) == 48, "lwn_property_node.nodeName");
+static_assert(sizeof(lwn_invoke_node) == 80, "lwn_invoke_node");
 static_assert(alignof(lwn_invoke_node) == 8, "lwn_invoke_node");
 static_assert(offsetof(lwn_invoke_node, node) == 0, "lwn_invoke_node.node");
-static_assert(offsetof(lwn_invoke_node, nodeName) == 40, "lwn_invoke_node.nodeName");
-static_assert(offsetof(lwn_invoke_node, method_name) == 56, "lwn_invoke_node.method_name");
-static_assert(sizeof(lwn_structure) == 128, "lwn_structure");
+static_assert(offsetof(lwn_invoke_node, nodeName) == 48, "lwn_invoke_node.nodeName");
+static_assert(offsetof(lwn_invoke_node, method_name) == 64, "lwn_invoke_node.method_name");
+static_assert(sizeof(lwn_structure) == 136, "lwn_structure");
 static_assert(alignof(lwn_structure) == 8, "lwn_structure");
 static_assert(offsetof(lwn_structure, node) == 0, "lwn_structure.node");
-static_assert(offsetof(lwn_structure, frames) == 40, "lwn_structure.frames");
-static_assert(offsetof(lwn_structure, dIdx) == 56, "lwn_structure.dIdx");
-static_assert(offsetof(lwn_structure, selectorRef) == 64, "lwn_structure.selectorRef");
-static_assert(offsetof(lwn_structure, selectorLabel) == 72, "lwn_structure.selectorLabel");
-static_assert(offsetof(lwn_structure, tunnels) == 80, "lwn_structure.tunnels");
-static_assert(offsetof(lwn_structure, structColor) == 96, "lwn_structure.structColor");
-static_assert(offsetof(lwn_structure, shown) == 104, "lwn_structure.shown");
-static_assert(offsetof(lwn_structure, imageResID) == 112, "lwn_structure.imageResID");
-static_assert(offsetof(lwn_structure, image) == 120, "lwn_structure.image");
-static_assert(sizeof(lwn_loop) == 184, "lwn_loop");
+static_assert(offsetof(lwn_structure, frames) == 48, "lwn_structure.frames");
+static_assert(offsetof(lwn_structure, dIdx) == 64, "lwn_structure.dIdx");
+static_assert(offsetof(lwn_structure, selectorRef) == 72, "lwn_structure.selectorRef");
+static_assert(offsetof(lwn_structure, selectorLabel) == 80, "lwn_structure.selectorLabel");
+static_assert(offsetof(lwn_structure, tunnels) == 88, "lwn_structure.tunnels");
+static_assert(offsetof(lwn_structure, structColor) == 104, "lwn_structure.structColor");
+static_assert(offsetof(lwn_structure, shown) == 112, "lwn_structure.shown");
+static_assert(offsetof(lwn_structure, imageResID) == 120, "lwn_structure.imageResID");
+static_assert(offsetof(lwn_structure, image) == 128, "lwn_structure.image");
+static_assert(sizeof(lwn_loop) == 192, "lwn_loop");
 static_assert(alignof(lwn_loop) == 8, "lwn_loop");
 static_assert(offsetof(lwn_loop, structure) == 0, "lwn_loop.structure");
-static_assert(offsetof(lwn_loop, iteration) == 128, "lwn_loop.iteration");
-static_assert(offsetof(lwn_loop, loopLimitDCORef) == 136, "lwn_loop.loopLimitDCORef");
-static_assert(offsetof(lwn_loop, condition) == 144, "lwn_loop.condition");
-static_assert(offsetof(lwn_loop, shiftRegisters) == 152, "lwn_loop.shiftRegisters");
-static_assert(offsetof(lwn_loop, tunnelConditions) == 168, "lwn_loop.tunnelConditions");
-static_assert(sizeof(lwn_flat_sequence) == 144, "lwn_flat_sequence");
+static_assert(offsetof(lwn_loop, iteration) == 136, "lwn_loop.iteration");
+static_assert(offsetof(lwn_loop, loopLimitDCORef) == 144, "lwn_loop.loopLimitDCORef");
+static_assert(offsetof(lwn_loop, condition) == 152, "lwn_loop.condition");
+static_assert(offsetof(lwn_loop, shiftRegisters) == 160, "lwn_loop.shiftRegisters");
+static_assert(offsetof(lwn_loop, tunnelConditions) == 176, "lwn_loop.tunnelConditions");
+static_assert(sizeof(lwn_flat_sequence) == 152, "lwn_flat_sequence");
 static_assert(alignof(lwn_flat_sequence) == 8, "lwn_flat_sequence");
 static_assert(offsetof(lwn_flat_sequence, structure) == 0, "lwn_flat_sequence.structure");
-static_assert(offsetof(lwn_flat_sequence, sequenceFrames) == 128, "lwn_flat_sequence.sequenceFrames");
+static_assert(offsetof(lwn_flat_sequence, sequenceFrames) == 136, "lwn_flat_sequence.sequenceFrames");
 static_assert(sizeof(lwn_slice_case_range) == 16, "lwn_slice_case_range");
 static_assert(alignof(lwn_slice_case_range) == 8, "lwn_slice_case_range");
 static_assert(offsetof(lwn_slice_case_range, ptr) == 0, "lwn_slice_case_range.ptr");
 static_assert(offsetof(lwn_slice_case_range, len) == 8, "lwn_slice_case_range.len");
-static_assert(sizeof(lwn_case_structure) == 176, "lwn_case_structure");
+static_assert(sizeof(lwn_case_structure) == 200, "lwn_case_structure");
 static_assert(alignof(lwn_case_structure) == 8, "lwn_case_structure");
 static_assert(offsetof(lwn_case_structure, structure) == 0, "lwn_case_structure.structure");
-static_assert(offsetof(lwn_case_structure, selectDefaultCase) == 128, "lwn_case_structure.selectDefaultCase");
-static_assert(offsetof(lwn_case_structure, selectRangeList) == 136, "lwn_case_structure.selectRangeList");
-static_assert(offsetof(lwn_case_structure, selectStringList) == 152, "lwn_case_structure.selectStringList");
-static_assert(offsetof(lwn_case_structure, defaultFrame) == 168, "lwn_case_structure.defaultFrame");
+static_assert(offsetof(lwn_case_structure, selectDefaultCase) == 136, "lwn_case_structure.selectDefaultCase");
+static_assert(offsetof(lwn_case_structure, selectRangeList) == 144, "lwn_case_structure.selectRangeList");
+static_assert(offsetof(lwn_case_structure, selectRangeList2) == 160, "lwn_case_structure.selectRangeList2");
+static_assert(offsetof(lwn_case_structure, selectStringList) == 176, "lwn_case_structure.selectStringList");
+static_assert(offsetof(lwn_case_structure, defaultFrame) == 192, "lwn_case_structure.defaultFrame");
 static_assert(sizeof(lwn_terminal_holder) == 88, "lwn_terminal_holder");
 static_assert(alignof(lwn_terminal_holder) == 8, "lwn_terminal_holder");
 static_assert(offsetof(lwn_terminal_holder, dcoRef) == 0, "lwn_terminal_holder.dcoRef");

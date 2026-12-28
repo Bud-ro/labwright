@@ -7,17 +7,22 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const catalog = @import("../catalog.zig");
+const codec = @import("codec.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const Image = @import("../model/pictures.zig").Image;
 const Link = @import("../model/deps.zig").Link;
 const LinkList = @import("../model/deps.zig").LinkList;
+const links_grammar = @import("links.zig");
 const model = @import("../model/tree.zig");
 const paint = @import("paint.zig");
+const Path = @import("../model/deps.zig").Path;
 const Object = model.Object;
 const Role = model.TerminalHolder.Role;
 const Slice = @import("../model/slice.zig").Slice;
+const text = @import("text.zig");
 const TextRecord = @import("../model/info.zig").TextRecord;
+const Type = @import("../model/types.zig").Type;
 const Version = @import("../model/versions.zig").Version;
 
 const label_role = 16;
@@ -32,25 +37,27 @@ const Gathered = struct {
     calls: std.ArrayList(*const Object) = .empty,
     controls: std.ArrayList(*const Object) = .empty,
     texts: std.ArrayList(*const Object) = .empty,
+    libraries: std.ArrayList(*const Object) = .empty,
 
     fn add(g: *Gathered, gpa: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void {
         switch (o.kind) {
             .sub_vi, .variable => try g.calls.append(gpa, o),
+            .call_library => try g.libraries.append(gpa, o),
             .structure, .loop, .flat_sequence, .case_structure => try g.structures.append(gpa, o),
             .terminal_holder => try g.holders.append(gpa, o),
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip => {},
+            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip => {},
         }
     }
 };
 
 /// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram whose
 /// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
-/// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links` and the
-/// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(model.Paint) {
+/// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links`, the
+/// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`, and texts are in `page`.
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(model.Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -59,6 +66,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         g.calls.deinit(gpa);
         g.controls.deinit(gpa);
         g.texts.deinit(gpa);
+        g.libraries.deinit(gpa);
     }
     var layouts: [2]?paint.Layout = @splat(null);
     defer for (&layouts) |*l| {
@@ -71,6 +79,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         for (l.*.?.objects()) |r| try g.add(gpa, r.object);
     }
     for (g.holders.items) |o| terminal(o);
+    for (g.structures.items) |o| inPlace(o);
     for (g.holders.items) |o| geometry.terminal(o);
     for (g.wires.items) |o| wire(o);
     for (g.wires.items) |o| try geometry.wire(arena, o);
@@ -81,6 +90,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| image(o, images);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
+    for (g.libraries.items) |o| o.as.call_library.library = try library(arena, page, o.as.call_library.path.items());
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }
@@ -183,6 +193,7 @@ fn terminal(o: *const Object) void {
     switch (h.role) {
         .constant, .panel => h.node = o,
         .plain => {},
+        .in_place_value, .in_place_element => {},
         .tunnel, .sequence_tunnel, .frame_tunnel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => {
             const border = h.dcoRef.?;
             for (border.as.terminal.terminals.items(), 0..) |t, k| {
@@ -209,7 +220,19 @@ fn wire(o: *const Object) void {
     w.source = if (sources == 1) source else null;
     w.dimensions = w.lastSignalKind.dimensions() orelse 0;
     const s = w.source orelse return;
-    w.type = s.typeDescIndex orelse if (s.as.terminal_holder.dcoRef) |d| d.typeDescIndex else null;
+    w.type = s.typeDescIndex orelse partType(s);
+}
+
+/// DRAFT: The type of the part that draws `o`, a terminal: of the inner side of a tunnel that indexes, its
+/// indexer; else the part its dcoRef names.
+fn partType(o: *const Object) ?*const *const Type {
+    const d = o.as.terminal_holder.dcoRef orelse return null;
+    if (d.kind == .tunnel and d.owner != o) {
+        if (d.as.tunnel.indexer) |i| {
+            if (@as(u32, @bitCast(i.objFlags)) != 0) return i.typeDescIndex;
+        }
+    }
+    return d.typeDescIndex;
 }
 
 /// DRAFT: The wire that passes `o` its value through the tunnel its source lies on: the wire of the one side
@@ -219,7 +242,7 @@ fn upstream(o: *const Object) ?*const Object {
     const h = s.as.terminal_holder;
     switch (h.role) {
         .tunnel, .sequence_tunnel, .frame_tunnel => {},
-        .plain, .constant, .panel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => return null,
+        .plain, .constant, .panel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback, .in_place_value, .in_place_element => return null,
     }
     const border = h.dcoRef.?;
     if (border.kind == .tunnel) {
@@ -246,6 +269,76 @@ fn net(o: *const Object) ?*const Object {
         at = up;
     }
     return at;
+}
+
+/// DRAFT: The object field `id` of `o` names, or null where `o` holds no such field.
+fn named(o: *const Object, id: catalog.FieldId) ?*const Object {
+    for (o.rest.items()) |f| {
+        if (f.id == id and f.value.kind == .reference) return f.value.as.reference;
+    }
+    return null;
+}
+
+/// DRAFT: The terminal of `d`, a part on the border of structure `s`, that lies outside `s`; null where none does.
+fn outside(d: *const Object, s: *const Object) ?*const Object {
+    if (d.kind != .terminal) return null;
+    for (d.as.terminal.terminals.items()) |t| {
+        if (t.owner == s) return t;
+    }
+    return null;
+}
+
+/// DRAFT: The role of `t`, a terminal of `n`, a border node of class 0x150 of In Place Element structure `s`: of
+/// the value its dcoAggRef names, or of an element, inside `s` alone; null for a terminal whose part is no terminal.
+fn inPlaceRole(n: *const Object, t: *const Object, s: *const Object) ?Role {
+    const d = t.as.terminal_holder.dcoRef orelse return null;
+    if (d.kind != .terminal) return null;
+    if (d == n.as.node.dcoAggRef) return .in_place_value;
+    return if (outside(d, s) == null) .in_place_element else null;
+}
+
+/// DRAFT: The terminal of `role` at place `k` among those of its role on `n`, a border node of `s`: of a value or
+/// an index, the one outside `s`.
+fn nthOfRole(n: *const Object, s: *const Object, role: Role, k: usize) ?*const Object {
+    var seen: usize = 0;
+    for (n.as.node.terminals.items()) |t| {
+        if (inPlaceRole(n, t, s) != role) continue;
+        if (seen == k) return if (role == .in_place_element) t else outside(t.as.terminal_holder.dcoRef.?, s);
+        seen += 1;
+    }
+    return null;
+}
+
+/// DRAFT: Gives the terminals of the border nodes of class 0x150 of `o`, an In Place Element structure, their roles,
+/// and pairs those of the left node of each pair it lists with those at their places on the right.
+// TODO: what the terminals of the border nodes of the other classes are is not decoded.
+fn inPlace(o: *const Object) void {
+    if (o.class != .in_place_element_structure) return;
+    for (o.rest.items()) |f| {
+        if (f.id != .border_node_pairs or f.value.kind != .list) continue;
+        for (f.value.as.list.items.items()) |item| {
+            if (item.value.kind != .object) continue;
+            const left = named(item.value.as.object, .left_border_node) orelse continue;
+            const right = named(item.value.as.object, .right_border_node) orelse continue;
+            if (left.class != .in_place_node0150 or right.class != .in_place_node0150) continue;
+            for ([_]*const Object{ left, right }) |n| {
+                for (n.as.node.terminals.items()) |t| {
+                    const role = inPlaceRole(n, t, o) orelse continue;
+                    t.as.terminal_holder.role = role;
+                    if (role == .in_place_element) continue;
+                    if (outside(t.as.terminal_holder.dcoRef.?, o)) |x| x.as.terminal_holder.role = role;
+                }
+            }
+            for ([_]Role{ .in_place_value, .in_place_element }) |role| {
+                var k: usize = 0;
+                while (nthOfRole(left, o, role, k)) |l| : (k += 1) {
+                    const r = nthOfRole(right, o, role, k) orelse break;
+                    l.as.terminal_holder.pair = r;
+                    r.as.terminal_holder.pair = l;
+                }
+            }
+        }
+    }
 }
 
 /// DRAFT: Pairs a terminal of a left side of a shift register with that of its right side in the same frame,
@@ -308,7 +401,7 @@ fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void
     if (o.kind != .case_structure) return;
     const c = o.as.case_structure;
     c.defaultFrame = frameAt(frames, c.selectDefaultCase);
-    const ranges = c.selectRangeList.items();
+    const ranges = if (c.selectRangeList.len != 0) c.selectRangeList.items() else c.selectRangeList2.items();
     if (ranges.len == 0) return;
     const counts = try arena.alloc(u32, frames.len + 1);
     @memset(counts, 0);
@@ -374,6 +467,19 @@ fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link
     }
 }
 
+/// DRAFT: The path `bytes` hold whole in LabVIEW's flattened form, its texts in `page`; `.none` where they hold
+/// none.
+fn library(arena: std.mem.Allocator, page: text.CodePage, bytes: []const u8) error{OutOfMemory}!Path {
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    var r: codec.Reader = .{ .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
+    var p: Path = .{};
+    links_grammar.path(&r, &p) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .{};
+    if (!r.done()) return .{};
+    for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return .{});
+    return p;
+}
+
 /// DRAFT: Names a panel terminal after the label of the control it stands for.
 fn panelName(o: *const Object) void {
     const h = o.as.terminal_holder;
@@ -431,7 +537,7 @@ test compute {
     const diagram: model.Heap = .{ .root = &root };
 
     const order = [_]*Object{ &root, &frame, &node, &taken, &given, &constant, &signal };
-    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, .{ &.{}, &order }, null, null, &.{}, &.{});
+    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, .{ &.{}, &order }, null, .windows_1252, null, &.{}, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

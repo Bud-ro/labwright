@@ -717,7 +717,17 @@ pub fn dataSpaceHeld(class: catalog.Class, id: catalog.FieldId, version: ?Versio
 
 fn replaced(o: *const Object, id: catalog.FieldId) bool {
     for (catalog.replacements) |r| {
-        if (r.field == id and std.mem.findScalar(catalog.Class, r.classes, o.class) != null and inRest(o, r.by)) return true;
+        if (r.field == id and std.mem.findScalar(catalog.Class, r.classes, o.class) != null and (inRest(o, r.by) or held(o, r.by))) return true;
+    }
+    return false;
+}
+
+/// DRAFT: Whether a member of `o` holds field `id` with other than its default value.
+fn held(o: *const Object, id: catalog.FieldId) bool {
+    switch (o.kind) {
+        inline else => |k| inline for (comptime members(k)) |m| {
+            if (m.id == id) return !isDefault(m, o, get(m, o));
+        },
     }
     return false;
 }

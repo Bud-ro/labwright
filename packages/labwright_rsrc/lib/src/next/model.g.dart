@@ -248,6 +248,17 @@ extension type const LwFieldId(int value) {
   static const override = LwFieldId(449);
   static const overflow = LwFieldId(450);
   static const quantize = LwFieldId(451);
+
+  /// of an In Place Element structure, the objects that each name a pair of its border nodes
+  static const borderNodePairs = LwFieldId(454);
+
+  /// of a pair of border nodes of an In Place Element structure, the node on the left, which the value the pair
+  /// works on enters by
+  static const leftBorderNode = LwFieldId(455);
+
+  /// of a pair of border nodes of an In Place Element structure, the node on the right, which the value leaves
+  /// by
+  static const rightBorderNode = LwFieldId(456);
   static const poserRef = LwFieldId(463);
   static const dataValRefDCORef = LwFieldId(464);
   static const tunnelLinkRef = LwFieldId(482);
@@ -415,6 +426,9 @@ extension type const LwFieldId(int value) {
     449 => 'override',
     450 => 'overflow',
     451 => 'quantize',
+    454 => 'borderNodePairs',
+    455 => 'leftBorderNode',
+    456 => 'rightBorderNode',
     463 => 'poserRef',
     464 => 'dataValRefDCORef',
     482 => 'tunnelLinkRef',
@@ -2093,6 +2107,14 @@ enum LwTerminalHolderRole {
 
   /// a terminal of a feedback node
   feedback,
+
+  /// of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dcoAggRef
+  /// names, inside or outside the structure: the cluster the left node takes elements out of and the right node
+  /// puts them back into
+  inPlaceValue,
+
+  /// of such a border node, the terminal inside the structure of an element of the value
+  inPlaceElement,
   ;
 
   int get value => index;
@@ -4989,7 +5011,8 @@ extension type const LwWire._(int address) {
   /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
   LwObject? get net => _maybe(_ptr(address + 24), LwObject._);
 
-  /// Computed by parse: the type of its source, that of the source's part where the source names none
+  /// Computed by parse: the type of its source, that of the part that draws the source where the source names
+  /// none: of the inner side of a tunnel that indexes, the tunnel's indexer
   LwType? get type => _maybe(_ptr(address + 32), (int p) => LwType._(_ptr(p)));
   LwObject? get label => _maybe(_ptr(address + 40), LwObject._);
   int get signalState => _i32(address + 48);
@@ -5036,6 +5059,7 @@ final class LwNodeStruct extends Struct {
   @Uint32()
   external int backgroundColor;
   external Pointer<LwObjectStruct> frame;
+  external Pointer<LwObjectStruct> dcoAggRef;
 }
 
 /// A node of a block diagram: its terminals and its label.
@@ -5054,6 +5078,7 @@ extension type const LwNode._(int address) {
 
   /// Computed by parse: the frame that holds the node
   LwObject? get frame => _maybe(_ptr(address + 32), LwObject._);
+  LwObject? get dcoAggRef => _maybe(_ptr(address + 40), LwObject._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5062,6 +5087,7 @@ extension type const LwNode._(int address) {
     ('fgColor', fgColor),
     ('backgroundColor', backgroundColor),
     ('frame', _ref('Object', frame?.address)),
+    ('dcoAggRef', _ref('Object', dcoAggRef?.address)),
   ];
 }
 
@@ -5081,8 +5107,8 @@ extension type const LwPrimitive._(int address) {
   LwNode get node => LwNode._(address);
 
   /// the resource id of the function
-  int get primResID => _u32(address + 40);
-  int get primIndex => _i32(address + 44);
+  int get primResID => _u32(address + 48);
+  int get primIndex => _i32(address + 52);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5107,7 +5133,7 @@ extension type const LwSubVi._(int address) {
 
   /// Computed by parse: the link of the block diagram to the VI it calls; null where no link of the kind its
   /// class calls names it alone
-  LwLink? get link => _maybe(_ptr(address + 40), LwLink._);
+  LwLink? get link => _maybe(_ptr(address + 48), LwLink._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5130,10 +5156,10 @@ extension type const LwVariable._(int address) {
   LwNode get node => LwNode._(address);
 
   /// of a local variable, the control of the front panel whose value it reads or writes
-  LwObject? get ddoRef => _maybe(_ptr(address + 40), LwObject._);
+  LwObject? get ddoRef => _maybe(_ptr(address + 48), LwObject._);
 
   /// Computed by parse: of a global variable, the link of the block diagram to the global VI it names
-  LwLink? get link => _maybe(_ptr(address + 48), LwLink._);
+  LwLink? get link => _maybe(_ptr(address + 56), LwLink._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5147,6 +5173,7 @@ final class LwCallLibraryStruct extends Struct {
   external LwNodeStruct node;
   external LwSliceStruct nodeName;
   external LwSliceStruct path;
+  external LwPathStruct library;
 }
 
 /// A call of a function of a shared library.
@@ -5157,14 +5184,21 @@ extension type const LwCallLibrary._(int address) {
   LwNode get node => LwNode._(address);
 
   /// the function
-  String get nodeName => _text(address + 40);
-  Uint8List get path => _u8s(address + 56);
+  String get nodeName => _text(address + 48);
+
+  /// the library as LabVIEW flattens a path
+  Uint8List get path => _u8s(address + 64);
+
+  /// Computed by parse: the library the function lies in, which `path` holds; `.none` where it holds no
+  /// flattened path
+  LwPath get library => LwPath._(address + 80);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node.address)),
     ('nodeName', nodeName),
     ('path', path),
+    ('library', _ref('Path', library.address)),
   ];
 }
 
@@ -5180,7 +5214,7 @@ extension type const LwPropertyNode._(int address) {
   LwNode get node => LwNode._(address);
 
   /// the class whose properties it reads or writes
-  String get nodeName => _text(address + 40);
+  String get nodeName => _text(address + 48);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('node', _ref('Node', node.address)), ('nodeName', nodeName)];
@@ -5200,8 +5234,8 @@ extension type const LwInvokeNode._(int address) {
   LwNode get node => LwNode._(address);
 
   /// the class whose method it calls
-  String get nodeName => _text(address + 40);
-  String get methodName => _text(address + 56);
+  String get nodeName => _text(address + 48);
+  String get methodName => _text(address + 64);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5233,30 +5267,30 @@ extension type const LwStructure._(int address) {
   LwStructureStruct get ref => Pointer<LwStructureStruct>.fromAddress(address).ref;
 
   LwNode get node => LwNode._(address);
-  List<LwObject> get frames => LwSlice<LwObject>._(address + 40, 8, (int e) => LwObject._(_ptr(e)));
-  int get dIdx => _i32(address + 56);
+  List<LwObject> get frames => LwSlice<LwObject>._(address + 48, 8, (int e) => LwObject._(_ptr(e)));
+  int get dIdx => _i32(address + 64);
 
   /// the terminal that chooses the frame that runs: a case structure's selector, an event structure's event
   /// data
-  LwObject? get selectorRef => _maybe(_ptr(address + 64), LwObject._);
+  LwObject? get selectorRef => _maybe(_ptr(address + 72), LwObject._);
 
   /// the label that names the frame shown, on a case, disable or event structure
-  LwObject? get selectorLabel => _maybe(_ptr(address + 72), LwObject._);
+  LwObject? get selectorLabel => _maybe(_ptr(address + 80), LwObject._);
 
   /// the tunnels on the structure's border
-  List<LwObject> get tunnels => LwSlice<LwObject>._(address + 80, 8, (int e) => LwObject._(_ptr(e)));
+  List<LwObject> get tunnels => LwSlice<LwObject>._(address + 88, 8, (int e) => LwObject._(_ptr(e)));
 
   /// the color of its border
-  LwColor get structColor => LwColor(_u32(address + 96));
+  LwColor get structColor => LwColor(_u32(address + 104));
 
   /// Computed by parse: the frame the diagram shows, which dIdx names; null where it names none
-  LwObject? get shown => _maybe(_ptr(address + 104), LwObject._);
+  LwObject? get shown => _maybe(_ptr(address + 112), LwObject._);
 
   /// of an XNode or a timed loop node, the id of the image it is drawn with
-  int get imageResID => _i32(address + 112);
+  int get imageResID => _i32(address + 120);
 
   /// Computed by parse: the image of `Doc.images` that imageResID names; null where none is named or found
-  LwImage? get image => _maybe(_ptr(address + 120), LwImage._);
+  LwImage? get image => _maybe(_ptr(address + 128), LwImage._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5290,19 +5324,19 @@ extension type const LwLoop._(int address) {
   LwStructure get structure => LwStructure._(address);
 
   /// the terminal that gives the count of iterations done
-  LwObject? get iteration => _maybe(_ptr(address + 128), LwObject._);
+  LwObject? get iteration => _maybe(_ptr(address + 136), LwObject._);
 
   /// of a For Loop, the terminal that takes the count of iterations to run
-  LwObject? get loopLimitDCORef => _maybe(_ptr(address + 136), LwObject._);
+  LwObject? get loopLimitDCORef => _maybe(_ptr(address + 144), LwObject._);
 
   /// the terminal that stops or continues the loop
-  LwObject? get condition => _maybe(_ptr(address + 144), LwObject._);
+  LwObject? get condition => _maybe(_ptr(address + 152), LwObject._);
 
   /// the right sides of the loop's shift registers
-  List<LwObject> get shiftRegisters => LwSlice<LwObject>._(address + 152, 8, (int e) => LwObject._(_ptr(e)));
+  List<LwObject> get shiftRegisters => LwSlice<LwObject>._(address + 160, 8, (int e) => LwObject._(_ptr(e)));
 
   /// the terminals that decide whether a conditional tunnel takes an iteration's value
-  List<LwObject> get tunnelConditions => LwSlice<LwObject>._(address + 168, 8, (int e) => LwObject._(_ptr(e)));
+  List<LwObject> get tunnelConditions => LwSlice<LwObject>._(address + 176, 8, (int e) => LwObject._(_ptr(e)));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5326,7 +5360,7 @@ extension type const LwFlatSequence._(int address) {
   LwFlatSequenceStruct get ref => Pointer<LwFlatSequenceStruct>.fromAddress(address).ref;
 
   LwStructure get structure => LwStructure._(address);
-  List<LwObject> get sequenceFrames => LwSlice<LwObject>._(address + 128, 8, (int e) => LwObject._(_ptr(e)));
+  List<LwObject> get sequenceFrames => LwSlice<LwObject>._(address + 136, 8, (int e) => LwObject._(_ptr(e)));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5340,6 +5374,7 @@ final class LwCaseStructureStruct extends Struct {
   @Int32()
   external int selectDefaultCase;
   external LwSliceStruct selectRangeList;
+  external LwSliceStruct selectRangeList2;
   external LwSliceStruct selectStringList;
   external Pointer<LwObjectStruct> defaultFrame;
 }
@@ -5351,22 +5386,26 @@ extension type const LwCaseStructure._(int address) {
   LwStructure get structure => LwStructure._(address);
 
   /// the frame that runs when no selector value matches
-  int get selectDefaultCase => _i32(address + 128);
+  int get selectDefaultCase => _i32(address + 136);
 
   /// the values of the selector that choose each frame
-  List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 136, 20, LwCaseRange._);
+  List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 144, 20, LwCaseRange._);
+
+  /// the values of the selector that choose each frame, where LabVIEW writes them in place of selectRangeList
+  List<LwCaseRange> get selectRangeList2 => LwSlice<LwCaseRange>._(address + 160, 20, LwCaseRange._);
 
   /// of a selector of strings, the strings that the ranges name by place
-  List<String> get selectStringList => LwSlice<String>._(address + 152, 16, _text);
+  List<String> get selectStringList => LwSlice<String>._(address + 176, 16, _text);
 
   /// Computed by parse: the frame selectDefaultCase names; null where it names none
-  LwObject? get defaultFrame => _maybe(_ptr(address + 168), LwObject._);
+  LwObject? get defaultFrame => _maybe(_ptr(address + 192), LwObject._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure.address)),
     ('selectDefaultCase', selectDefaultCase),
     ('selectRangeList', _refs('CaseRange', selectRangeList)),
+    ('selectRangeList2', _refs('CaseRange', selectRangeList2)),
     ('selectStringList', selectStringList),
     ('defaultFrame', _ref('Object', defaultFrame?.address)),
   ];
@@ -5411,7 +5450,8 @@ extension type const LwTerminalHolder._(int address) {
   LwObject? get frame => _maybe(_ptr(address + 32), LwObject._);
 
   /// Computed by parse: of a side of a shift register, the terminal in the same frame of its right side, or of
-  /// a right side that of its first left side
+  /// a right side that of its first left side; of a terminal of a border node of an In Place Element structure,
+  /// the terminal of its role at its place on the other node of its pair
   LwObject? get pair => _maybe(_ptr(address + 40), LwObject._);
 
   /// Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a

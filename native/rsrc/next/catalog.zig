@@ -347,6 +347,14 @@ pub const FieldId = enum(u16) {
     override = 0x1c1,
     overflow = 0x1c2,
     quantize = 0x1c3,
+    /// DRAFT: of an In Place Element structure, the objects that each name a pair of its border nodes
+    border_node_pairs = 0x1c6,
+    /// DRAFT: of a pair of border nodes of an In Place Element structure, the node on the left, which the
+    /// value the pair works on enters by
+    left_border_node = 0x1c7,
+    /// DRAFT: of a pair of border nodes of an In Place Element structure, the node on the right, which the
+    /// value leaves by
+    right_border_node = 0x1c8,
     poserRef = 0x1cf,
     dataValRefDCORef = 0x1d0,
     tunnelLinkRef = 0x1e2,
@@ -368,8 +376,8 @@ pub const FieldId = enum(u16) {
     selectDefaultCase = 0x254,
     selectNRightType = 0x255,
     selectRangeList = 0x256,
-    // TODO: holds the ranges of a case structure in place of selectRangeList in a few files; its first two
-    // fields are numbers or bytes.
+    // TODO: holds the ranges of a case structure in place of selectRangeList in a few files; where its first two
+    // fields are bytes, what they hold is not decoded.
     selectRangeList2 = 0x257,
     selectStringList = 0x258,
     defaultData = 0x25a,
@@ -643,7 +651,7 @@ pub const order = [_]FieldId{
     .signals,           unnamed(0x155),            unnamed(0x156),       .refListLength,    .hGrowNodeListLength,     .sizeExtent,             unnamed(0x0fb),     .menu,
     unnamed(0x165),     unnamed(0x166),            unnamed(0x172),       unnamed(0x171),    unnamed(0x174),           unnamed(0x175),          unnamed(0x176),     unnamed(0x177),
     unnamed(0x173),     unnamed(0x17a),            .annexDDOFlag,        unnamed(0x196),    unnamed(0x197),           unnamed(0x19b),          unnamed(0x1a6),     unnamed(0x075),
-    unnamed(0x1c7),     unnamed(0x1c8),            unnamed(0x1d1),       unnamed(0x1d3),    unnamed(0x1d6),           .compressedWireTable,    .lastSignalKind,    .flag5A,
+    .left_border_node,  .right_border_node,        unnamed(0x1d1),       unnamed(0x1d3),    unnamed(0x1d6),           .compressedWireTable,    .lastSignalKind,    .flag5A,
     unnamed(0x054),     .primResID,                unnamed(0x107),       .typeDescIndex,    .dsw,                     .dcoFiller,              .omidTypeDesc,      .termBounds,
     unnamed(0x03c),     .tunnelRef,                .termHotPoint,        unnamed(0x05b),    .i,                       .indexer,                .peerRef,           .paramIdx,
     .primIndex,         .parmIndex,                .inplace,             .termBMPs,         .leftRegisters,           unnamed(0x0d1),          .rightRegister,     unnamed(0x126),
@@ -652,7 +660,7 @@ pub const order = [_]FieldId{
     .dotNetTypeName,    unnamed(0x23b),            unnamed(0x25f),       unnamed(0x260),    unnamed(0x262),           unnamed(0x26a),          unnamed(0x26b),     unnamed(0x272),
     unnamed(0x273),     unnamed(0x276),            .connectorTM,         .type_bounds,      unnamed(0x06b),           unnamed(0x069),          .paramTableOffset,  unnamed(0x063),
     unnamed(0x07d),     .preferredInstIndex,       unnamed(0x099),       .tunnels,          .dIdx,                    .frames,                 .structColor,       .selectorRef,
-    .selectorLabel,     unnamed(0x104),            unnamed(0x1c6),       unnamed(0x1e8),    .iteration,               .loopLimitDCORef,        .condition,         .shiftRegisters,
+    .selectorLabel,     unnamed(0x104),            .border_node_pairs,   unnamed(0x1e8),    .iteration,               .loopLimitDCORef,        .condition,         .shiftRegisters,
     .selectDefaultCase, .selectNRightType,         .selectRangeList,     .selectRangeList2, .selectStringList,        .tunnelType,             .defaultTunnelType, unnamed(0x281),
     .tunnelConditions,  unnamed(0x052),            unnamed(0x047),       .dcoAggRef,        unnamed(0x08e),           unnamed(0x0a2),          unnamed(0x0bb),     unnamed(0x0b9),
     unnamed(0x0d4),     unnamed(0x0a9),            unnamed(0x0d3),       unnamed(0x0e4),    .nodeName,                unnamed(0x077),          unnamed(0x030),     .path,

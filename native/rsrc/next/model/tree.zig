@@ -181,7 +181,8 @@ pub const Wire = extern struct {
     /// DRAFT: the wire that first carries the value this one carries: through each tunnel whose
     /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
     net: ?*const Object = null,
-    /// DRAFT: the type of its source, that of the source's part where the source names none
+    /// DRAFT: the type of its source, that of the part that draws the source where the source names none: of the
+    /// inner side of a tunnel that indexes, the tunnel's indexer
     type: ?*const *const Type = null,
     label: ?*const Object = null,
     // TODO: not decoded.
@@ -246,6 +247,9 @@ pub const Node = extern struct {
     backgroundColor: Color = .{},
     /// DRAFT: the frame that holds the node
     frame: ?*const Object = null,
+    // TODO: what the part a node names here is in general is not established; of a border node of class 0x150 of
+    // an In Place Element structure, the part of the terminal of the cluster it works on.
+    dcoAggRef: ?*const Object = null,
 };
 
 /// DRAFT: A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static
@@ -270,11 +274,14 @@ pub const Variable = extern struct {
 
 /// DRAFT: A call of a function of a shared library.
 pub const CallLibrary = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(CallLibrary){.library};
     node: Node = .{},
     /// DRAFT: the function
     nodeName: Slice(u8) = .empty,
-    // TODO: the flattened path of the library, not decoded.
+    /// DRAFT: the library as LabVIEW flattens a path
     path: Slice(u8) = .empty,
+    /// DRAFT: the library the function lies in, which `path` holds; `.none` where it holds no flattened path
+    library: Path = .{},
 };
 
 pub const PropertyNode = extern struct {
@@ -352,6 +359,9 @@ pub const CaseStructure = extern struct {
     selectDefaultCase: i32 = 0,
     /// DRAFT: the values of the selector that choose each frame
     selectRangeList: Slice(CaseRange) = .empty,
+    /// DRAFT: the values of the selector that choose each frame, where LabVIEW writes them in place of
+    /// selectRangeList
+    selectRangeList2: Slice(CaseRange) = .empty,
     /// DRAFT: of a selector of strings, the strings that the ranges name by place
     selectStringList: Slice(Slice(u8)) = .empty,
     /// DRAFT: the frame selectDefaultCase names; null where it names none
@@ -373,7 +383,8 @@ pub const TerminalHolder = extern struct {
     /// the frame its side faces
     frame: ?*const Object = null,
     /// DRAFT: of a side of a shift register, the terminal in the same frame of its right side, or of a
-    /// right side that of its first left side
+    /// right side that of its first left side; of a terminal of a border node of an In Place Element structure,
+    /// the terminal of its role at its place on the other node of its pair
     pair: ?*const Object = null,
     /// DRAFT: the name the terminal shows: of a panel terminal, the label of its control; of a property node,
     /// the first property it reads or writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
@@ -421,6 +432,12 @@ pub const TerminalHolder = extern struct {
         selector,
         /// DRAFT: a terminal of a feedback node
         feedback,
+        /// DRAFT: of a border node of class 0x150 of an In Place Element structure, a terminal of the value its
+        /// dcoAggRef names, inside or outside the structure: the cluster the left node takes elements out of and the
+        /// right node puts them back into
+        in_place_value,
+        /// DRAFT: of such a border node, the terminal inside the structure of an element of the value
+        in_place_element,
     };
 };
 
