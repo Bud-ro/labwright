@@ -1,13 +1,20 @@
 const std = @import("std");
 
 const Doc = @import("document.zig").Doc;
+const Value = @import("tree.zig").Value;
 
-/// DRAFT: Whether `a` and `b` hold the same model: equal numbers, enums and booleans, equal fields, and
-/// equal items of runs and of the documents pointers reach, however they are laid out in memory.
+/// DRAFT: Whether `a` and `b` hold the same model: equal numbers, enums and booleans, equal fields, the
+/// same member of a value, equal items of runs and of what pointers reach, however they are laid out in
+/// memory, except that two references are equal when they name objects of one oid.
 pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
+    if (T == Value) return sameValue(a, b);
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
+        .optional => {
+            if (a == null or b == null) return a == null and b == null;
+            return eql(a.?, b.?);
+        },
         .array => {
             for (a, b) |x, y| {
                 if (!eql(x, y)) return false;
@@ -32,6 +39,18 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
             return true;
         },
         else => @compileError("the model holds no " ++ @typeName(T)),
+    }
+}
+
+fn sameValue(a: Value, b: Value) bool {
+    if (a.kind != b.kind) return false;
+    switch (a.kind) {
+        .reference => {
+            const x = a.as.reference orelse return b.as.reference == null;
+            const y = b.as.reference orelse return false;
+            return x.oid == y.oid;
+        },
+        inline .number, .boolean, .bytes, .object, .record, .list, .typed_number => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

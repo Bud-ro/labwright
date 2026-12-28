@@ -12,10 +12,12 @@ pub const rsrc = struct {
 
 test {
     _ = @import("assert.zig");
+    _ = @import("catalog.zig");
     _ = @import("model/document.zig");
     _ = @import("model/eql.zig");
     _ = @import("model/slice.zig");
     _ = @import("rsrc/container.zig");
+    _ = @import("rsrc/heap.zig");
     _ = @import("rsrc/png.zig");
     _ = @import("rsrc/resources.zig");
     _ = @import("rsrc/zlib.zig");

@@ -4,15 +4,25 @@
 //!
 //! Neither this library nor its authors are affiliated with NI.
 
-const document = @import("model/document.zig");
-const resources = @import("rsrc/resources.zig");
 const std = @import("std");
 
+const document = @import("model/document.zig");
+const resources = @import("rsrc/resources.zig");
+const tree = @import("model/tree.zig");
+
 pub const assert = @import("assert.zig").assert;
+pub const catalog = @import("catalog.zig");
 pub const Doc = document.Doc;
+pub const Field = tree.Field;
 pub const File = document.File;
+pub const Heap = tree.Heap;
+pub const Item = tree.Item;
+pub const List = tree.List;
+pub const Object = tree.Object;
+pub const Record = tree.Record;
 pub const Resource = document.Resource;
 pub const Slice = @import("model/slice.zig").Slice;
+pub const Value = tree.Value;
 pub const normalized = resources.normalized;
 
 test {

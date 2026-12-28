@@ -4,6 +4,7 @@
 const std = @import("std");
 
 const container = @import("../rsrc/container.zig");
+const Heap = @import("tree.zig").Heap;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
 
@@ -14,6 +15,8 @@ pub const Doc = extern struct {
     // TODO: UTF-8 once the file's code page is decoded; until then the bytes the file stores.
     /// DRAFT: empty when the file gives itself none
     name: Slice(u8),
+    front_panel: ?*const Heap,
+    block_diagram: ?*const Heap,
     /// DRAFT: the files of an LLB, ascending by id
     members: Slice(File),
     /// DRAFT: the instance VIs of an Express VI, ascending by id

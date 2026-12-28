@@ -5,16 +5,19 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const container = @import("container.zig");
+const heap = @import("heap.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
 const zlib = @import("zlib.zig");
 const Doc = model.Doc;
+const Heap = @import("../model/tree.zig").Heap;
 
 const Tag = [4]u8;
 
 const named_by: Tag = "LVSR".*;
 const member: Tag = "UCRF".*;
 const instance: Tag = "VINS".*;
+const heaps = [_]Tag{ "FPHb".*, "BDHb".* };
 // TODO: LabVIEW stores TM80 compressed only from 10.0 on, and DFDS and VICD uncompressed in 7.0; telling
 // those apart needs the version the vers resource holds.
 const compressed = [_]Tag{ "BDHb".*, "BDHc".*, "DFDS".*, "FPHb".*, "FPHc".*, "GCDI".*, "TM80".*, "VCTP".*, "VICD".* };
@@ -66,6 +69,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var members: std.ArrayList(model.File) = .empty;
     var instances: std.ArrayList(model.File) = .empty;
     var name: []const u8 = "";
+    var heap_bodies: [heaps.len]?[]const u8 = @splat(null);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
         const body = inflated orelse r.body;
@@ -80,9 +84,32 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         }
         const names_doc = std.mem.eql(u8, &r.tag, &named_by);
         if (names_doc) name = try arena.dupe(u8, r.name);
-        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else try arena.dupe(u8, r.name)), .body = .of(inflated orelse try arena.dupe(u8, r.body)) });
+        const owned = inflated orelse try arena.dupe(u8, r.body);
+        for (heaps, &heap_bodies) |t, *b| {
+            if (std.mem.eql(u8, &r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
+        }
+        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else try arena.dupe(u8, r.name)), .body = .of(owned) });
     }
-    return .{ .kind = contents.kind, .name = .of(name), .members = .of(members.items), .instances = .of(instances.items), .undecoded = .of(undecoded.items) };
+    const decoded = try heap.decode(heaps.len, arena, heap_bodies);
+    var kept: usize = 0;
+    for (undecoded.items) |r| {
+        const k = for (heaps, 0..) |t, k| {
+            if (std.mem.eql(u8, &r.tag, &t) and r.id == 0 and r.name.len == 0) break k;
+        } else null;
+        if (k != null and decoded[k.?] != null) continue;
+        undecoded.items[kept] = r;
+        kept += 1;
+    }
+    undecoded.shrinkRetainingCapacity(kept);
+    return .{
+        .kind = contents.kind,
+        .name = .of(name),
+        .front_panel = decoded[0],
+        .block_diagram = decoded[1],
+        .members = .of(members.items),
+        .instances = .of(instances.items),
+        .undecoded = .of(undecoded.items),
+    };
 }
 
 pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
@@ -94,7 +121,10 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 }
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + heaps.len);
+    for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
+        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, present) });
+    }
     var named = doc.name.len == 0;
     for (doc.undecoded.items()) |r| {
         const names_doc = std.mem.eql(u8, &r.tag, &named_by);
