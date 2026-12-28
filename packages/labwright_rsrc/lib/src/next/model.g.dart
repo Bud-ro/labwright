@@ -2304,7 +2304,7 @@ extension type const LwDoc._(int address) {
   LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 520), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members$ => LwSlice<LwFile>._(address + 528, 600, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 528, 600, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
   List<LwFile> get instances => LwSlice<LwFile>._(address + 544, 600, LwFile._);
@@ -2312,8 +2312,8 @@ extension type const LwDoc._(int address) {
   /// ascending by tag, then by id
   List<LwResource> get undecoded => LwSlice<LwResource>._(address + 560, 40, LwResource._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('kind', kind),
     ('name', name),
     ('region', region),
@@ -2361,7 +2361,7 @@ extension type const LwDoc._(int address) {
     ('panel_links', _ref('LinkList', panelLinks?.address)),
     ('diagram_links', _ref('LinkList', diagramLinks?.address)),
     ('data_space_links', _ref('LinkList', dataSpaceLinks?.address)),
-    ('members', _refs('File', members$)),
+    ('members', _refs('File', members)),
     ('instances', _refs('File', instances)),
     ('undecoded', _refs('Resource', undecoded)),
   ];
@@ -2431,8 +2431,8 @@ extension type const LwCatalog._(int address) {
   /// not span their icon
   List<LwCatalogIconOffset> get iconOffsets => LwSlice<LwCatalogIconOffset>._(address + 184, 8, LwCatalogIconOffset._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
     ('kinds', _refs('CatalogKindOf', kinds)),
     ('always', _refs('CatalogAlways', always)),
@@ -2473,8 +2473,8 @@ extension type const LwVersion._(int address) {
   LwVersionStage get stage => LwVersionStage(_u8(address + 3));
   int get build => _u16(address + 4);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('major', major),
     ('minor', minor),
     ('patch', patch),
@@ -2501,8 +2501,12 @@ extension type const LwStamp._(int address) {
   /// empty in nearly every file
   String get note => _text(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('version', _ref('Version', version.address)), ('note', note)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('version', _ref('Version', version.address)),
+    ('note', note),
+  ];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -2602,8 +2606,8 @@ extension type const LwSettings._(int address) {
   Uint8List get digest144 => _u8n(address + 144, 16);
   int get storedLen => _u32(address + 160);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('version', _ref('Version', version.address)),
     ('status', status),
     ('options', options),
@@ -2646,8 +2650,8 @@ extension type const LwNumeric._(int address) {
 
   int get property => _u8(address);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('property', property)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('property', property)];
 }
 
 final class LwUnitStruct extends Struct {
@@ -2663,8 +2667,8 @@ extension type const LwUnit._(int address) {
   List<LwUnitTerm> get units => LwSlice<LwUnitTerm>._(address, 4, LwUnitTerm._);
   int get property => _u8(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('units', _refs('UnitTerm', units)), ('property', property)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('units', _refs('UnitTerm', units)), ('property', property)];
 }
 
 final class LwEnumerationStruct extends Struct {
@@ -2680,8 +2684,8 @@ extension type const LwEnumeration._(int address) {
   List<String> get items => LwSlice<String>._(address, 16, _text);
   int get property => _u8(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('items', items), ('property', property)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('items', items), ('property', property)];
 }
 
 final class LwStringStruct extends Struct {
@@ -2696,8 +2700,8 @@ extension type const LwString._(int address) {
   /// -1 when the length is not fixed
   int get size => _i32(address);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('size', size)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('size', size)];
 }
 
 final class LwPolyStruct extends Struct {
@@ -2711,8 +2715,8 @@ extension type const LwPoly._(int address) {
 
   int get id => _u32(address);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id)];
 }
 
 final class LwTagStruct extends Struct {
@@ -2729,8 +2733,8 @@ extension type const LwTag._(int address) {
   int get unknown0 => _u32(address);
   int get kind => _u16(address + 4);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('unknown_0', unknown0), ('kind', kind)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('kind', kind)];
 }
 
 final class LwArrayStruct extends Struct {
@@ -2746,8 +2750,8 @@ extension type const LwArray._(int address) {
   Int32List get dimensions => _i32s(address);
   LwType get element => LwType._(_ptr(address + 16));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('dimensions', dimensions), ('element', _ref('Type', element.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('dimensions', dimensions), ('element', _ref('Type', element.address))];
 }
 
 final class LwClusterStruct extends Struct {
@@ -2758,10 +2762,10 @@ extension type const LwCluster._(int address) {
   /// The struct as dart:ffi lays it out.
   LwClusterStruct get ref => Pointer<LwClusterStruct>.fromAddress(address).ref;
 
-  List<LwType> get members$ => LwSlice<LwType>._(address, 8, (int e) => LwType._(_ptr(e)));
+  List<LwType> get members => LwSlice<LwType>._(address, 8, (int e) => LwType._(_ptr(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('members', _refs('Type', members$))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('members', _refs('Type', members))];
 }
 
 final class LwFunctionStruct extends Struct {
@@ -2783,8 +2787,8 @@ extension type const LwFunction._(int address) {
   LwFunctionConnector get connector => LwFunctionConnector(_u16(address + 18));
   Uint8List get unknownList => _u8s(address + 24);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('parameters', _refs('FunctionParameter', parameters)),
     ('flags', flags),
     ('connector', connector),
@@ -2813,8 +2817,13 @@ extension type const LwRefnumControl._(int address) {
   /// the parts of the item's name, held when `item` is not 0
   List<String> get parts => LwSlice<String>._(address + 8, 16, _text);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('flags', flags), ('item', item), ('item_code', itemCode), ('parts', parts)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('flags', flags),
+    ('item', item),
+    ('item_code', itemCode),
+    ('parts', parts),
+  ];
 }
 
 final class LwRefnumClassStruct extends Struct {
@@ -2828,8 +2837,8 @@ extension type const LwRefnumClass._(int address) {
   /// the parts of the qualified name of the LabVIEW class
   List<String> get name => LwSlice<String>._(address, 16, _text);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('name', name)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name)];
 }
 
 final class LwRefnumEventRegistrationStruct extends Struct {
@@ -2846,8 +2855,8 @@ extension type const LwRefnumEventRegistration._(int address) {
   List<LwRefnumEventRegistrationEvent> get events =>
       LwSlice<LwRefnumEventRegistrationEvent>._(address + 8, 12, LwRefnumEventRegistrationEvent._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('unknown_lead', unknownLead),
     ('events', _refs('RefnumEventRegistrationEvent', events)),
   ];
@@ -2866,8 +2875,8 @@ extension type const LwRefnumDotNet._(int address) {
   int get unknownLead => _u32(address);
   String get typeName => _text(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('unknown_lead', unknownLead), ('type_name', typeName)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_lead', unknownLead), ('type_name', typeName)];
 }
 
 final class LwRefnumAutoRefStruct extends Struct {
@@ -2886,8 +2895,8 @@ extension type const LwRefnumAutoRef._(int address) {
   List<Uint32List> get entries => LwSlice<Uint32List>._(address + 8, 20, (int e) => _u32n(e, 5));
   Uint32List get unknownTail => _u32n(address + 24, 2);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('unknown_lead', unknownLead),
     ('entries', entries),
     ('unknown_tail', unknownTail),
@@ -2913,8 +2922,8 @@ extension type const LwRefnumTagged._(int address) {
   /// the version the document's settings follow
   LwVersion get version => LwVersion._(address + 48);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('name', name),
     ('values', values),
     ('library', library),
@@ -2969,8 +2978,8 @@ extension type const LwRefnum._(int address) {
     _ => null,
   };
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('kind', kind),
     ('clients', _refs('Type', clients)),
     ('control', _ref('RefnumControl', control?.address)),
@@ -2994,8 +3003,8 @@ extension type const LwBlock._(int address) {
   /// the size of its value in bytes
   int get size => _u32(address);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('size', size)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('size', size)];
 }
 
 final class LwBlockOfStruct extends Struct {
@@ -3012,8 +3021,8 @@ extension type const LwBlockOf._(int address) {
   int get count => _u32(address);
   LwType get of => LwType._(_ptr(address + 8));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('count', count), ('of', _ref('Type', of.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('count', count), ('of', _ref('Type', of.address))];
 }
 
 final class LwTypedefStruct extends Struct {
@@ -3032,8 +3041,8 @@ extension type const LwTypedef._(int address) {
   List<String> get name => LwSlice<String>._(address + 8, 16, _text);
   LwType get base => LwType._(_ptr(address + 24));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('flags', flags), ('name', name), ('base', _ref('Type', base.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('flags', flags), ('name', name), ('base', _ref('Type', base.address))];
 }
 
 final class LwFixedPointValueStruct extends Struct {
@@ -3057,8 +3066,8 @@ extension type const LwFixedPointValue._(int address) {
   int get integerWordLength => _i32(address + 4);
   int get mantissa => _i64(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('lead', lead),
     ('word_length', wordLength),
     ('integer_word_length', integerWordLength),
@@ -3093,8 +3102,8 @@ extension type const LwFixedPoint._(int address) {
   LwFixedPointValue get maximum => LwFixedPointValue._(address + 24);
   LwFixedPointValue get delta => LwFixedPointValue._(address + 40);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('unknown_0', unknown0),
     ('encoding', encoding),
     ('word_length', wordLength),
@@ -3220,8 +3229,8 @@ extension type const LwType._(int address) {
   LwFixedPoint? get fixedPoint => _u8(address) == 95 ? LwFixedPoint._(address + 24) : null;
   Uint8List get unknown => _u8s(address + 104);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('code', code),
     ('flags', flags),
     ('label', label),
@@ -3267,8 +3276,8 @@ extension type const LwDataSpace._(int address) {
   List<LwDataSpaceFlags> get flags =>
       LwSlice<LwDataSpaceFlags>._(address + 24, 4, (int e) => LwDataSpaceFlags(_u32(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('types', _refs('Type', types)), ('flags', flags)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('types', _refs('Type', types)), ('flags', flags)];
 }
 
 final class LwHeapStruct extends Struct {
@@ -3286,8 +3295,11 @@ extension type const LwHeap._(int address) {
   /// Computed by parse: what a viewer paints of the heap, in the order to paint it
   List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('root', _ref('Object', root.address)), ('paint', _refs('Paint', paint))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('root', _ref('Object', root.address)),
+    ('paint', _refs('Paint', paint)),
+  ];
 }
 
 final class LwIconStruct extends Struct {
@@ -3316,8 +3328,8 @@ extension type const LwIcon._(int address) {
   /// `rgb`
   Uint8List get pixels => _u8n(address + 28, 1024);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
 }
 
 final class LwFontsStruct extends Struct {
@@ -3334,8 +3346,8 @@ extension type const LwFonts._(int address) {
   int get platform => _u16(address);
   List<LwFont> get items => LwSlice<LwFont>._(address + 8, 32, LwFont._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('platform', platform), ('items', _refs('Font', items))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('platform', platform), ('items', _refs('Font', items))];
 }
 
 final class LwRectStruct extends Struct {
@@ -3358,8 +3370,8 @@ extension type const LwRect._(int address) {
   int get bottom => _i16(address + 4);
   int get right => _i16(address + 6);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
 }
 
 final class LwHistoryStruct extends Struct {
@@ -3387,8 +3399,8 @@ extension type const LwHistory._(int address) {
   LwRect get unknownRect => LwRect._(address + 12);
   int get unknown36 => _u32(address + 20);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('flags', flags),
     ('revision', revision),
     ('unknown_16', unknown16),
@@ -3411,8 +3423,8 @@ extension type const LwPath._(int address) {
   LwPathKind get kind => LwPathKind(_u32(address));
   List<String> get components => LwSlice<String>._(address + 8, 16, _text);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('kind', kind), ('components', components)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('kind', kind), ('components', components)];
 }
 
 final class LwCodeStruct extends Struct {
@@ -3429,8 +3441,8 @@ extension type const LwCode._(int address) {
   int get id => _i32(address);
   Uint8List get bytes => _u8s(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('bytes', bytes)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('bytes', bytes)];
 }
 
 final class LwPictureStruct extends Struct {
@@ -3447,8 +3459,8 @@ extension type const LwPicture._(int address) {
   int get id => _i32(address);
   Uint8List get file => _u8s(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('file', file)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('file', file)];
 }
 
 final class LwImageStruct extends Struct {
@@ -3499,8 +3511,8 @@ extension type const LwImage._(int address) {
   Uint8List get data => _u8s(address + 32);
   Uint8List get unknown => _u8s(address + 48);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('id', id),
     ('width', width),
     ('height', height),
@@ -3530,8 +3542,8 @@ extension type const LwPicc._(int address) {
   int get id => _i32(address);
   Uint16List get unknown => _u16n(address + 4, 6);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('unknown', unknown)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('unknown', unknown)];
 }
 
 final class LwTextRecordStruct extends Struct {
@@ -3571,8 +3583,8 @@ extension type const LwTextRecord._(int address) {
   /// the texts of its runs, in order
   List<String> get runs => LwSlice<String>._(address + 80, 16, _text);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('id', id),
     ('unknown_0', unknown0),
     ('unknown_4', unknown4),
@@ -3596,8 +3608,8 @@ extension type const LwLinkList._(int address) {
 
   List<LwLink> get items => LwSlice<LwLink>._(address, 368, LwLink._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('items', _refs('Link', items))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('items', _refs('Link', items))];
 }
 
 final class LwFileStruct extends Struct {
@@ -3619,8 +3631,8 @@ extension type const LwFile._(int address) {
   String get name => _text(address + 8);
   LwDoc get doc => LwDoc._(address + 24);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('name', name), ('doc', _ref('Doc', doc.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('doc', _ref('Doc', doc.address))];
 }
 
 final class LwResourceStruct extends Struct {
@@ -3644,8 +3656,8 @@ extension type const LwResource._(int address) {
   String get name => _text(address + 8);
   Uint8List get body => _u8s(address + 24);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('tag', tag), ('id', id), ('name', name), ('body', body)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('tag', tag), ('id', id), ('name', name), ('body', body)];
 }
 
 final class LwCatalogFieldStruct extends Struct {
@@ -3665,8 +3677,8 @@ extension type const LwCatalogField._(int address) {
   LwHolds get holds => LwHolds.of(_u8(address + 2));
   LwWidth get width => LwWidth.of(_u8(address + 3));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('holds', holds), ('width', width)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('holds', holds), ('width', width)];
 }
 
 final class LwCatalogKindOfStruct extends Struct {
@@ -3682,8 +3694,8 @@ extension type const LwCatalogKindOf._(int address) {
   LwKind get kind => LwKind.of(_u8(address));
   List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('kind', kind), ('classes', classes)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('kind', kind), ('classes', classes)];
 }
 
 final class LwCatalogReleaseStruct extends Struct {
@@ -3701,8 +3713,8 @@ extension type const LwCatalogRelease._(int address) {
   int get major => _u8(address);
   int get minor => _u8(address + 1);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('major', major), ('minor', minor)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('major', major), ('minor', minor)];
 }
 
 final class LwCatalogAlwaysStruct extends Struct {
@@ -3725,8 +3737,8 @@ extension type const LwCatalogAlways._(int address) {
   LwCatalogRelease get from => LwCatalogRelease._(address + 24);
   LwCatalogRelease get before => LwCatalogRelease._(address + 26);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('field', field),
     ('classes', classes),
     ('from', _ref('CatalogRelease', from.address)),
@@ -3752,8 +3764,8 @@ extension type const LwCatalogReplacement._(int address) {
   LwFieldId get by => LwFieldId(_u16(address + 2));
   List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('field', field), ('by', by), ('classes', classes)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('field', field), ('by', by), ('classes', classes)];
 }
 
 final class LwCatalogPlacementStruct extends Struct {
@@ -3776,8 +3788,8 @@ extension type const LwCatalogPlacement._(int address) {
   LwSide get side => LwSide.of(_u8(address + 18));
   LwFieldId get of => LwFieldId(_u16(address + 20));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('classes', classes), ('field', field), ('side', side), ('of', of)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('classes', classes), ('field', field), ('side', side), ('of', of)];
 }
 
 final class LwCatalogRecordFieldStruct extends Struct {
@@ -3800,8 +3812,8 @@ extension type const LwCatalogRecordField._(int address) {
   LwHolds get holds => LwHolds.of(_u8(address + 4));
   LwWidth get width => LwWidth.of(_u8(address + 5));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('class', class$), ('id', id), ('holds', holds), ('width', width)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', class$), ('id', id), ('holds', holds), ('width', width)];
 }
 
 final class LwCatalogTypeCodeStruct extends Struct {
@@ -3826,8 +3838,8 @@ extension type const LwCatalogTypeCode._(int address) {
   /// how a number of the type is held
   LwNumber get number => LwNumber.of(_u8(address + 2));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('code', code), ('shape', shape), ('number', number)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('code', code), ('shape', shape), ('number', number)];
 }
 
 final class LwCatalogRefnumKindStruct extends Struct {
@@ -3857,8 +3869,13 @@ extension type const LwCatalogRefnumKind._(int address) {
   /// whether a tag refnum of the kind names a library after its values
   bool get library => _u8(address + 4) != 0;
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('kind', kind), ('holds', holds), ('clients', clients), ('library', library)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('holds', holds),
+    ('clients', clients),
+    ('library', library),
+  ];
 }
 
 final class LwCatalogPrimitiveStruct extends Struct {
@@ -3875,8 +3892,8 @@ extension type const LwCatalogPrimitive._(int address) {
   int get id => _u32(address);
   String get name => _text(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('name', name)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name)];
 }
 
 final class LwCatalogIconOffsetStruct extends Struct {
@@ -3900,8 +3917,8 @@ extension type const LwCatalogIconOffset._(int address) {
   LwAxis get axis => LwAxis.of(_u8(address + 4));
   int get at => _i16(address + 6);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('axis', axis), ('at', at)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('axis', axis), ('at', at)];
 }
 
 final class LwSymbolStruct extends Struct {
@@ -3917,8 +3934,8 @@ extension type const LwSymbol._(int address) {
   String get name => _text(address);
   String get value => _text(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('name', name), ('value', value)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('value', value)];
 }
 
 final class LwObjectAsUnion extends Union {
@@ -4082,8 +4099,8 @@ extension type const LwObject._(int address) {
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 56, 32, LwField._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('class', class$),
     ('kind', kind),
     ('oid', oid),
@@ -4157,8 +4174,8 @@ extension type const LwPaint._(int address) {
   /// of an arrow, where the object it points at lies
   LwRect get targetRect => LwRect._(address + 40);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('object', _ref('Object', object.address)),
     ('part', part),
     ('flags', flags),
@@ -4205,8 +4222,8 @@ extension type const LwFont._(int address) {
   int get unknown12 => _u16(address + 24);
   int get unknown14 => _u16(address + 26);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('name', name),
     ('size', size),
     ('unknown_6', unknown6),
@@ -4231,8 +4248,8 @@ extension type const LwNamed._(int address) {
   List<String> get name => LwSlice<String>._(address, 16, _text);
   LwPath get path => LwPath._(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('name', name), ('path', _ref('Path', path.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path.address))];
 }
 
 final class LwLinkApiStruct extends Struct {
@@ -4259,8 +4276,8 @@ extension type const LwLinkApi._(int address) {
   /// from LabVIEW 20
   List<LwLinkApiAncestor> get ancestry => LwSlice<LwLinkApiAncestor>._(address + 56, 56, LwLinkApiAncestor._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('unknown_head', unknownHead),
     ('unknown_data', unknownData),
     ('classes', _refs('LinkApiClass', classes)),
@@ -4347,8 +4364,8 @@ extension type const LwLink._(int address) {
   LwNamed get unknownTarget => LwNamed._(address + 256);
   LwLinkApi get api => LwLinkApi._(address + 296);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('kind', kind),
     ('name', name),
     ('member', member),
@@ -4388,8 +4405,8 @@ extension type const LwUnitTerm._(int address) {
   int get unknown0 => _u16(address);
   int get unknown2 => _u16(address + 2);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('unknown_0', unknown0), ('unknown_2', unknown2)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_2', unknown2)];
 }
 
 final class LwFunctionParameterStruct extends Struct {
@@ -4407,8 +4424,8 @@ extension type const LwFunctionParameter._(int address) {
   /// LabVIEW before 10.0 stores the low 16 bits only
   LwFunctionParameterFlags get flags => LwFunctionParameterFlags(_u32(address + 8));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('type', _ref('Type', type.address)), ('flags', flags)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('type', _ref('Type', type.address)), ('flags', flags)];
 }
 
 final class LwPointStruct extends Struct {
@@ -4426,8 +4443,8 @@ extension type const LwPoint._(int address) {
   int get v => _i16(address);
   int get h => _i16(address + 2);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('v', v), ('h', h)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
 }
 
 final class LwTimestampStruct extends Struct {
@@ -4446,8 +4463,8 @@ extension type const LwTimestamp._(int address) {
   int get seconds => _i64(address);
   int get fraction => _u64(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('seconds', seconds), ('fraction', fraction)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('seconds', seconds), ('fraction', fraction)];
 }
 
 final class LwValueAsUnion extends Union {
@@ -4527,10 +4544,7 @@ extension type const LwValue._(int address) {
   LwColor? get color => _u32(address) == 7 ? LwColor(_u32(address + 8)) : null;
 
   /// Null unless `kind` selects it.
-  LwObject? get object => switch (_u32(address)) {
-    8 || 11 => LwObject._(_ptr(address + 8)),
-    _ => null,
-  };
+  LwObject? get object => _u32(address) == 8 ? LwObject._(_ptr(address + 8)) : null;
 
   /// Null unless `kind` selects it.
   LwRecord? get record => _u32(address) == 9 ? LwRecord._(_ptr(address + 8)) : null;
@@ -4539,10 +4553,7 @@ extension type const LwValue._(int address) {
   LwList? get list => _u32(address) == 10 ? LwList._(_ptr(address + 8)) : null;
 
   /// Null unless `kind` selects it: null where the file names no object
-  LwObject? get reference => switch (_u32(address)) {
-    8 || 11 => _maybe(_ptr(address + 8), LwObject._),
-    _ => null,
-  };
+  LwObject? get reference => _u32(address) == 11 ? _maybe(_ptr(address + 8), LwObject._) : null;
 
   /// Null unless `kind` selects it.
   Uint8List? get typed => _u32(address) == 12 ? _u8s(address + 8) : null;
@@ -4587,8 +4598,8 @@ extension type const LwValue._(int address) {
   /// Null unless `kind` selects it: a value of a cluster type: the value of each member, in order
   List<LwValue>? get cluster => _u32(address) == 24 ? LwSlice<LwValue>._(address + 8, 24, LwValue._) : null;
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('kind', kind),
     ('number', number),
     ('boolean', boolean),
@@ -4631,8 +4642,8 @@ extension type const LwField._(int address) {
   LwFieldId get id => LwFieldId(_u16(address));
   LwValue get value => LwValue._(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('id', id), ('value', _ref('Value', value.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Value', value.address))];
 }
 
 final class LwFrameStruct extends Struct {
@@ -4660,8 +4671,8 @@ extension type const LwFrame._(int address) {
   /// Computed by parse: of a frame of a case structure, the ranges of the selector values that choose it
   List<LwCaseRange> get ranges => LwSlice<LwCaseRange>._(address + 40, 8, (int e) => LwCaseRange._(_ptr(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('objects', _refs('Object', objects)),
     ('signals', _refs('Object', signals)),
     ('backgroundColor', backgroundColor),
@@ -4699,8 +4710,8 @@ extension type const LwRoute._(int address) {
   /// the length of each run, in pixels
   Uint16List get lengths => _u16s(address + 40);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('shape', shape),
     ('start', start),
     ('marks', marks),
@@ -4758,8 +4769,8 @@ extension type const LwWire._(int address) {
   /// runs reach them; an end no run is found to meet is not listed
   List<LwEnd> get ends => LwSlice<LwEnd>._(address + 128, 24, LwEnd._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
     ('source', _ref('Object', source?.address)),
     ('net', _ref('Object', net?.address)),
@@ -4800,8 +4811,8 @@ extension type const LwNode._(int address) {
   /// Computed by parse: the frame that holds the node
   LwObject? get frame => _maybe(_ptr(address + 32), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
     ('label', _ref('Object', label?.address)),
     ('fgColor', fgColor),
@@ -4829,8 +4840,8 @@ extension type const LwPrimitive._(int address) {
   int get primResID => _u32(address + 40);
   int get primIndex => _i32(address + 44);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node.address)),
     ('primResID', primResID),
     ('primIndex', primIndex),
@@ -4854,8 +4865,11 @@ extension type const LwSubVi._(int address) {
   /// class calls names it alone
   LwLink? get link => _maybe(_ptr(address + 40), LwLink._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('node', _ref('Node', node.address)), ('link', _ref('Link', link?.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('node', _ref('Node', node.address)),
+    ('link', _ref('Link', link?.address)),
+  ];
 }
 
 final class LwVariableStruct extends Struct {
@@ -4877,8 +4891,8 @@ extension type const LwVariable._(int address) {
   /// Computed by parse: of a global variable, the link of the block diagram to the global VI it names
   LwLink? get link => _maybe(_ptr(address + 48), LwLink._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node.address)),
     ('ddoRef', _ref('Object', ddoRef?.address)),
     ('link', _ref('Link', link?.address)),
@@ -4902,8 +4916,12 @@ extension type const LwCallLibrary._(int address) {
   String get nodeName => _text(address + 40);
   Uint8List get path => _u8s(address + 56);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('node', _ref('Node', node.address)), ('nodeName', nodeName), ('path', path)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('node', _ref('Node', node.address)),
+    ('nodeName', nodeName),
+    ('path', path),
+  ];
 }
 
 final class LwPropertyNodeStruct extends Struct {
@@ -4920,8 +4938,8 @@ extension type const LwPropertyNode._(int address) {
   /// the class whose properties it reads or writes
   String get nodeName => _text(address + 40);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('node', _ref('Node', node.address)), ('nodeName', nodeName)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node.address)), ('nodeName', nodeName)];
 }
 
 final class LwInvokeNodeStruct extends Struct {
@@ -4941,8 +4959,8 @@ extension type const LwInvokeNode._(int address) {
   String get nodeName => _text(address + 40);
   String get methodName => _text(address + 56);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node.address)),
     ('nodeName', nodeName),
     ('method_name', methodName),
@@ -4996,8 +5014,8 @@ extension type const LwStructure._(int address) {
   /// Computed by parse: the image of `Doc.images` that imageResID names; null where none is named or found
   LwImage? get image => _maybe(_ptr(address + 120), LwImage._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node.address)),
     ('frames', _refs('Object', frames)),
     ('dIdx', dIdx),
@@ -5042,8 +5060,8 @@ extension type const LwLoop._(int address) {
   /// the terminals that decide whether a conditional tunnel takes an iteration's value
   List<LwObject> get tunnelConditions => LwSlice<LwObject>._(address + 168, 8, (int e) => LwObject._(_ptr(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure.address)),
     ('iteration', _ref('Object', iteration?.address)),
     ('loopLimitDCORef', _ref('Object', loopLimitDCORef?.address)),
@@ -5066,8 +5084,8 @@ extension type const LwFlatSequence._(int address) {
   LwStructure get structure => LwStructure._(address);
   List<LwObject> get sequenceFrames => LwSlice<LwObject>._(address + 128, 8, (int e) => LwObject._(_ptr(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure.address)),
     ('sequenceFrames', _refs('Object', sequenceFrames)),
   ];
@@ -5100,8 +5118,8 @@ extension type const LwCaseStructure._(int address) {
   /// Computed by parse: the frame selectDefaultCase names; null where it names none
   LwObject? get defaultFrame => _maybe(_ptr(address + 168), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure.address)),
     ('selectDefaultCase', selectDefaultCase),
     ('selectRangeList', _refs('CaseRange', selectRangeList)),
@@ -5176,8 +5194,8 @@ extension type const LwTerminalHolder._(int address) {
   /// built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
   LwPoint get attach => LwPoint._(address + 78);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('dcoRef', _ref('Object', dcoRef?.address)),
     ('label', _ref('Object', label?.address)),
     ('node', _ref('Object', node?.address)),
@@ -5246,8 +5264,8 @@ extension type const LwTerminal._(int address) {
   /// of a terminal of a property node, the properties it reads or writes
   List<LwObject> get propertyItems => LwSlice<LwObject>._(address + 88, 8, (int e) => LwObject._(_ptr(e)));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
     ('termBounds', _ref('Rect', termBounds.address)),
     ('area', _ref('Rect', area.address)),
@@ -5294,8 +5312,8 @@ extension type const LwTunnel._(int address) {
   /// on a flat sequence, the tunnel of the next or previous frame it passes its value to
   LwObject? get peerRef => _maybe(_ptr(address + 136), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Terminal', terminal.address)),
     ('indexer', _ref('Object', indexer?.address)),
     ('tunnelType', tunnelType),
@@ -5325,8 +5343,8 @@ extension type const LwShiftRegister._(int address) {
   /// of a left side, its right side
   LwObject? get rightRegister => _maybe(_ptr(address + 120), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Terminal', terminal.address)),
     ('leftRegisters', _refs('Object', leftRegisters)),
     ('rightRegister', _ref('Object', rightRegister?.address)),
@@ -5348,8 +5366,8 @@ extension type const LwPropertyItem._(int address) {
   String get propItemName => _text(address);
   int get propItemCode => _i32(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('propItemName', propItemName), ('propItemCode', propItemCode)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('propItemName', propItemName), ('propItemCode', propItemCode)];
 }
 
 final class LwTextStruct extends Struct {
@@ -5378,8 +5396,8 @@ extension type const LwText._(int address) {
   /// the runs of characters drawn in one font and color, ascending by start
   List<LwFontRun> get runs => LwSlice<LwFontRun>._(address + 40, 12, LwFontRun._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('unknown_20', unknown20),
     ('mode', mode),
     ('text', text),
@@ -5418,8 +5436,8 @@ extension type const LwLabel._(int address) {
   /// the object a comment is attached to
   LwObject? get attachmentRef => _maybe(_ptr(address + 80), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('partRole', partRole),
     ('fgColor', fgColor),
     ('backgroundColor', backgroundColor),
@@ -5463,8 +5481,8 @@ extension type const LwPart._(int address) {
   /// of the display of a number, the format it shows the number in, such as %.2f
   String get formatStyle => _text(address + 96);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('partRole', partRole),
     ('fgColor', fgColor),
     ('backgroundColor', backgroundColor),
@@ -5490,8 +5508,8 @@ extension type const LwConstant._(int address) {
   /// the value, of the constant's type
   LwValue get constValue => LwValue._(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('ddoRef', _ref('Object', ddoRef?.address)),
     ('constValue', _ref('Value', constValue.address)),
   ];
@@ -5529,8 +5547,8 @@ extension type const LwControl._(int address) {
   /// Computed by parse: the label of the control, the first of its parts that is a text label of partRole 16
   LwObject? get label => _maybe(_ptr(address + 96), LwObject._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('parts', _refs('Object', parts)),
     ('borderColor', borderColor),
     ('stdNumMin', _ref('Value', stdNumMin.address)),
@@ -5563,8 +5581,8 @@ extension type const LwDco._(int address) {
   /// the value the control holds when the VI is loaded, of the object's type
   LwValue get defaultData => LwValue._(address + 24);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('ddoRef', _ref('Object', ddoRef?.address)),
     ('terminal', _ref('Object', terminal?.address)),
     ('conNum', conNum),
@@ -5586,8 +5604,8 @@ extension type const LwPane._(int address) {
   List<LwObject> get objects => LwSlice<LwObject>._(address + 16, 8, (int e) => LwObject._(_ptr(e)));
   LwPoint get origin => LwPoint._(address + 32);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('parts', _refs('Object', parts)),
     ('objects', _refs('Object', objects)),
     ('origin', _ref('Point', origin.address)),
@@ -5609,8 +5627,8 @@ extension type const LwArrow._(int address) {
   LwColor get fgColor => LwColor(_u32(address));
   LwColor get backgroundColor => LwColor(_u32(address + 4));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('fgColor', fgColor), ('backgroundColor', backgroundColor)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('fgColor', fgColor), ('backgroundColor', backgroundColor)];
 }
 
 final class LwTipStripStruct extends Struct {
@@ -5624,8 +5642,8 @@ extension type const LwTipStrip._(int address) {
 
   List<String> get tipTexts => LwSlice<String>._(address, 16, _text);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('tip_texts', tipTexts)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('tip_texts', tipTexts)];
 }
 
 final class LwLinkApiClassStruct extends Struct {
@@ -5643,8 +5661,12 @@ extension type const LwLinkApiClass._(int address) {
   LwPath get path => LwPath._(address + 16);
   int get unknown => _u8(address + 40);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('name', name), ('path', _ref('Path', path.address)), ('unknown', unknown)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('name', name),
+    ('path', _ref('Path', path.address)),
+    ('unknown', unknown),
+  ];
 }
 
 final class LwLinkApiAncestorStruct extends Struct {
@@ -5659,13 +5681,13 @@ extension type const LwLinkApiAncestor._(int address) {
 
   List<String> get name => LwSlice<String>._(address, 16, _text);
   LwPath get path => LwPath._(address + 16);
-  List<LwNamed> get members$ => LwSlice<LwNamed>._(address + 40, 40, LwNamed._);
+  List<LwNamed> get members => LwSlice<LwNamed>._(address + 40, 40, LwNamed._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('name', name),
     ('path', _ref('Path', path.address)),
-    ('members', _refs('Named', members$)),
+    ('members', _refs('Named', members)),
   ];
 }
 
@@ -5687,8 +5709,12 @@ extension type const LwRefnumEventRegistrationEvent._(int address) {
   int get unknown2 => _u32(address + 4);
   int get unknown6 => _u16(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('unknown_0', unknown0), ('unknown_2', unknown2), ('unknown_6', unknown6)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('unknown_0', unknown0),
+    ('unknown_2', unknown2),
+    ('unknown_6', unknown6),
+  ];
 }
 
 final class LwSegmentStruct extends Struct {
@@ -5714,8 +5740,8 @@ extension type const LwSegment._(int address) {
   /// the fork of the route at `to`
   LwFork get toFork => LwFork.of(_u8(address + 9));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('from', _ref('Point', from.address)),
     ('to', _ref('Point', to.address)),
     ('from_fork', fromFork),
@@ -5747,8 +5773,8 @@ extension type const LwEnd._(int address) {
   /// the direction the wire travels as it comes to the end; none where the run has no length
   LwHeadings get heading => LwHeadings(_u8(address + 16));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Object', terminal.address)),
     ('segment', segment),
     ('point', _ref('Point', point.address)),
@@ -5783,8 +5809,8 @@ extension type const LwCaseRange._(int address) {
   /// the place of the frame among the structure's frames
   int get frame => _u32(address + 16);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('low', low),
     ('high', high),
     ('lowBound', lowBound),
@@ -5813,8 +5839,8 @@ extension type const LwFontRun._(int address) {
   int get font => _u32(address + 4);
   LwColor get color => LwColor(_u32(address + 8));
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('start', start), ('font', font), ('color', color)];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('start', start), ('font', font), ('color', color)];
 }
 
 final class LwRecordStruct extends Struct {
@@ -5833,8 +5859,8 @@ extension type const LwRecord._(int address) {
   /// its fields in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 8, 32, LwField._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('class', class$), ('rest', _refs('Field', rest))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', class$), ('rest', _refs('Field', rest))];
 }
 
 final class LwListStruct extends Struct {
@@ -5853,8 +5879,8 @@ extension type const LwList._(int address) {
   /// ascending by index
   List<LwItem> get items => LwSlice<LwItem>._(address + 8, 32, LwItem._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('len', len), ('items', _refs('Item', items))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('len', len), ('items', _refs('Item', items))];
 }
 
 final class LwElementsStruct extends Struct {
@@ -5877,8 +5903,8 @@ extension type const LwElements._(int address) {
   /// of an array of any other type, the elements; else empty
   List<LwValue> get elements => LwSlice<LwValue>._(address + 32, 24, LwValue._);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
     ('dimensions', dimensions),
     ('numbers', numbers),
     ('elements', _refs('Value', elements)),
@@ -5898,116 +5924,116 @@ extension type const LwItem._(int address) {
   int get index => _u32(address);
   LwValue get value => LwValue._(address + 8);
 
-  /// The name and value of each member, as [LwRef.members] gives them.
-  List<(String, Object?)> get members => [('index', index), ('value', _ref('Value', value.address))];
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('index', index), ('value', _ref('Value', value.address))];
 }
 
 List<(String, Object?)> _members(String type, int address) => switch (type) {
-  'Doc' => LwDoc._(address).members,
-  'Catalog' => LwCatalog._(address).members,
-  'Version' => LwVersion._(address).members,
-  'Stamp' => LwStamp._(address).members,
-  'Settings' => LwSettings._(address).members,
-  'Numeric' => LwNumeric._(address).members,
-  'Unit' => LwUnit._(address).members,
-  'Enumeration' => LwEnumeration._(address).members,
-  'String' => LwString._(address).members,
-  'Poly' => LwPoly._(address).members,
-  'Tag' => LwTag._(address).members,
-  'Array' => LwArray._(address).members,
-  'Cluster' => LwCluster._(address).members,
-  'Function' => LwFunction._(address).members,
-  'RefnumControl' => LwRefnumControl._(address).members,
-  'RefnumClass' => LwRefnumClass._(address).members,
-  'RefnumEventRegistration' => LwRefnumEventRegistration._(address).members,
-  'RefnumDotNet' => LwRefnumDotNet._(address).members,
-  'RefnumAutoRef' => LwRefnumAutoRef._(address).members,
-  'RefnumTagged' => LwRefnumTagged._(address).members,
-  'Refnum' => LwRefnum._(address).members,
-  'Block' => LwBlock._(address).members,
-  'BlockOf' => LwBlockOf._(address).members,
-  'Typedef' => LwTypedef._(address).members,
-  'FixedPointValue' => LwFixedPointValue._(address).members,
-  'FixedPoint' => LwFixedPoint._(address).members,
-  'Type' => LwType._(address).members,
-  'DataSpace' => LwDataSpace._(address).members,
-  'Heap' => LwHeap._(address).members,
-  'Icon' => LwIcon._(address).members,
-  'Fonts' => LwFonts._(address).members,
-  'Rect' => LwRect._(address).members,
-  'History' => LwHistory._(address).members,
-  'Path' => LwPath._(address).members,
-  'Code' => LwCode._(address).members,
-  'Picture' => LwPicture._(address).members,
-  'Image' => LwImage._(address).members,
-  'Picc' => LwPicc._(address).members,
-  'TextRecord' => LwTextRecord._(address).members,
-  'LinkList' => LwLinkList._(address).members,
-  'File' => LwFile._(address).members,
-  'Resource' => LwResource._(address).members,
-  'CatalogField' => LwCatalogField._(address).members,
-  'CatalogKindOf' => LwCatalogKindOf._(address).members,
-  'CatalogRelease' => LwCatalogRelease._(address).members,
-  'CatalogAlways' => LwCatalogAlways._(address).members,
-  'CatalogReplacement' => LwCatalogReplacement._(address).members,
-  'CatalogPlacement' => LwCatalogPlacement._(address).members,
-  'CatalogRecordField' => LwCatalogRecordField._(address).members,
-  'CatalogTypeCode' => LwCatalogTypeCode._(address).members,
-  'CatalogRefnumKind' => LwCatalogRefnumKind._(address).members,
-  'CatalogPrimitive' => LwCatalogPrimitive._(address).members,
-  'CatalogIconOffset' => LwCatalogIconOffset._(address).members,
-  'Symbol' => LwSymbol._(address).members,
-  'Object' => LwObject._(address).members,
-  'Paint' => LwPaint._(address).members,
-  'Font' => LwFont._(address).members,
-  'Named' => LwNamed._(address).members,
-  'LinkApi' => LwLinkApi._(address).members,
-  'Link' => LwLink._(address).members,
-  'UnitTerm' => LwUnitTerm._(address).members,
-  'FunctionParameter' => LwFunctionParameter._(address).members,
-  'Point' => LwPoint._(address).members,
-  'Timestamp' => LwTimestamp._(address).members,
-  'Value' => LwValue._(address).members,
-  'Field' => LwField._(address).members,
-  'Frame' => LwFrame._(address).members,
-  'Route' => LwRoute._(address).members,
-  'Wire' => LwWire._(address).members,
-  'Node' => LwNode._(address).members,
-  'Primitive' => LwPrimitive._(address).members,
-  'SubVi' => LwSubVi._(address).members,
-  'Variable' => LwVariable._(address).members,
-  'CallLibrary' => LwCallLibrary._(address).members,
-  'PropertyNode' => LwPropertyNode._(address).members,
-  'InvokeNode' => LwInvokeNode._(address).members,
-  'Structure' => LwStructure._(address).members,
-  'Loop' => LwLoop._(address).members,
-  'FlatSequence' => LwFlatSequence._(address).members,
-  'CaseStructure' => LwCaseStructure._(address).members,
-  'TerminalHolder' => LwTerminalHolder._(address).members,
-  'Terminal' => LwTerminal._(address).members,
-  'Tunnel' => LwTunnel._(address).members,
-  'ShiftRegister' => LwShiftRegister._(address).members,
-  'PropertyItem' => LwPropertyItem._(address).members,
-  'Text' => LwText._(address).members,
-  'Label' => LwLabel._(address).members,
-  'Part' => LwPart._(address).members,
-  'Constant' => LwConstant._(address).members,
-  'Control' => LwControl._(address).members,
-  'Dco' => LwDco._(address).members,
-  'Pane' => LwPane._(address).members,
-  'Arrow' => LwArrow._(address).members,
-  'TipStrip' => LwTipStrip._(address).members,
-  'LinkApiClass' => LwLinkApiClass._(address).members,
-  'LinkApiAncestor' => LwLinkApiAncestor._(address).members,
-  'RefnumEventRegistrationEvent' => LwRefnumEventRegistrationEvent._(address).members,
-  'Segment' => LwSegment._(address).members,
-  'End' => LwEnd._(address).members,
-  'CaseRange' => LwCaseRange._(address).members,
-  'FontRun' => LwFontRun._(address).members,
-  'Record' => LwRecord._(address).members,
-  'List' => LwList._(address).members,
-  'Elements' => LwElements._(address).members,
-  'Item' => LwItem._(address).members,
+  'Doc' => LwDoc._(address).memberValues,
+  'Catalog' => LwCatalog._(address).memberValues,
+  'Version' => LwVersion._(address).memberValues,
+  'Stamp' => LwStamp._(address).memberValues,
+  'Settings' => LwSettings._(address).memberValues,
+  'Numeric' => LwNumeric._(address).memberValues,
+  'Unit' => LwUnit._(address).memberValues,
+  'Enumeration' => LwEnumeration._(address).memberValues,
+  'String' => LwString._(address).memberValues,
+  'Poly' => LwPoly._(address).memberValues,
+  'Tag' => LwTag._(address).memberValues,
+  'Array' => LwArray._(address).memberValues,
+  'Cluster' => LwCluster._(address).memberValues,
+  'Function' => LwFunction._(address).memberValues,
+  'RefnumControl' => LwRefnumControl._(address).memberValues,
+  'RefnumClass' => LwRefnumClass._(address).memberValues,
+  'RefnumEventRegistration' => LwRefnumEventRegistration._(address).memberValues,
+  'RefnumDotNet' => LwRefnumDotNet._(address).memberValues,
+  'RefnumAutoRef' => LwRefnumAutoRef._(address).memberValues,
+  'RefnumTagged' => LwRefnumTagged._(address).memberValues,
+  'Refnum' => LwRefnum._(address).memberValues,
+  'Block' => LwBlock._(address).memberValues,
+  'BlockOf' => LwBlockOf._(address).memberValues,
+  'Typedef' => LwTypedef._(address).memberValues,
+  'FixedPointValue' => LwFixedPointValue._(address).memberValues,
+  'FixedPoint' => LwFixedPoint._(address).memberValues,
+  'Type' => LwType._(address).memberValues,
+  'DataSpace' => LwDataSpace._(address).memberValues,
+  'Heap' => LwHeap._(address).memberValues,
+  'Icon' => LwIcon._(address).memberValues,
+  'Fonts' => LwFonts._(address).memberValues,
+  'Rect' => LwRect._(address).memberValues,
+  'History' => LwHistory._(address).memberValues,
+  'Path' => LwPath._(address).memberValues,
+  'Code' => LwCode._(address).memberValues,
+  'Picture' => LwPicture._(address).memberValues,
+  'Image' => LwImage._(address).memberValues,
+  'Picc' => LwPicc._(address).memberValues,
+  'TextRecord' => LwTextRecord._(address).memberValues,
+  'LinkList' => LwLinkList._(address).memberValues,
+  'File' => LwFile._(address).memberValues,
+  'Resource' => LwResource._(address).memberValues,
+  'CatalogField' => LwCatalogField._(address).memberValues,
+  'CatalogKindOf' => LwCatalogKindOf._(address).memberValues,
+  'CatalogRelease' => LwCatalogRelease._(address).memberValues,
+  'CatalogAlways' => LwCatalogAlways._(address).memberValues,
+  'CatalogReplacement' => LwCatalogReplacement._(address).memberValues,
+  'CatalogPlacement' => LwCatalogPlacement._(address).memberValues,
+  'CatalogRecordField' => LwCatalogRecordField._(address).memberValues,
+  'CatalogTypeCode' => LwCatalogTypeCode._(address).memberValues,
+  'CatalogRefnumKind' => LwCatalogRefnumKind._(address).memberValues,
+  'CatalogPrimitive' => LwCatalogPrimitive._(address).memberValues,
+  'CatalogIconOffset' => LwCatalogIconOffset._(address).memberValues,
+  'Symbol' => LwSymbol._(address).memberValues,
+  'Object' => LwObject._(address).memberValues,
+  'Paint' => LwPaint._(address).memberValues,
+  'Font' => LwFont._(address).memberValues,
+  'Named' => LwNamed._(address).memberValues,
+  'LinkApi' => LwLinkApi._(address).memberValues,
+  'Link' => LwLink._(address).memberValues,
+  'UnitTerm' => LwUnitTerm._(address).memberValues,
+  'FunctionParameter' => LwFunctionParameter._(address).memberValues,
+  'Point' => LwPoint._(address).memberValues,
+  'Timestamp' => LwTimestamp._(address).memberValues,
+  'Value' => LwValue._(address).memberValues,
+  'Field' => LwField._(address).memberValues,
+  'Frame' => LwFrame._(address).memberValues,
+  'Route' => LwRoute._(address).memberValues,
+  'Wire' => LwWire._(address).memberValues,
+  'Node' => LwNode._(address).memberValues,
+  'Primitive' => LwPrimitive._(address).memberValues,
+  'SubVi' => LwSubVi._(address).memberValues,
+  'Variable' => LwVariable._(address).memberValues,
+  'CallLibrary' => LwCallLibrary._(address).memberValues,
+  'PropertyNode' => LwPropertyNode._(address).memberValues,
+  'InvokeNode' => LwInvokeNode._(address).memberValues,
+  'Structure' => LwStructure._(address).memberValues,
+  'Loop' => LwLoop._(address).memberValues,
+  'FlatSequence' => LwFlatSequence._(address).memberValues,
+  'CaseStructure' => LwCaseStructure._(address).memberValues,
+  'TerminalHolder' => LwTerminalHolder._(address).memberValues,
+  'Terminal' => LwTerminal._(address).memberValues,
+  'Tunnel' => LwTunnel._(address).memberValues,
+  'ShiftRegister' => LwShiftRegister._(address).memberValues,
+  'PropertyItem' => LwPropertyItem._(address).memberValues,
+  'Text' => LwText._(address).memberValues,
+  'Label' => LwLabel._(address).memberValues,
+  'Part' => LwPart._(address).memberValues,
+  'Constant' => LwConstant._(address).memberValues,
+  'Control' => LwControl._(address).memberValues,
+  'Dco' => LwDco._(address).memberValues,
+  'Pane' => LwPane._(address).memberValues,
+  'Arrow' => LwArrow._(address).memberValues,
+  'TipStrip' => LwTipStrip._(address).memberValues,
+  'LinkApiClass' => LwLinkApiClass._(address).memberValues,
+  'LinkApiAncestor' => LwLinkApiAncestor._(address).memberValues,
+  'RefnumEventRegistrationEvent' => LwRefnumEventRegistrationEvent._(address).memberValues,
+  'Segment' => LwSegment._(address).memberValues,
+  'End' => LwEnd._(address).memberValues,
+  'CaseRange' => LwCaseRange._(address).memberValues,
+  'FontRun' => LwFontRun._(address).memberValues,
+  'Record' => LwRecord._(address).memberValues,
+  'List' => LwList._(address).memberValues,
+  'Elements' => LwElements._(address).memberValues,
+  'Item' => LwItem._(address).memberValues,
   _ => throw ArgumentError.value(type, 'type', 'no struct of the description'),
 };
 

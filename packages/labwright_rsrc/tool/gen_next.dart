@@ -10,7 +10,7 @@ const _keywords = {
   'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with', 'hashCode', 'runtimeType', 'toString', //
   'noSuchMethod', 'int', 'double', 'bool', 'num', 'String', 'List', 'Object', 'dynamic', 'Type',
 };
-const _viewMembers = {'address', 'ref', 'members'};
+const _viewMembers = {'address', 'ref', 'memberValues'};
 const _enumMembers = {'values', 'index', 'name', 'value', 'of'};
 const _openEnumMembers = {'value', 'name'};
 const _flagsMembers = {'bits'};
@@ -172,7 +172,7 @@ final class _Generator {
 
   String _scalar(Object? backing) => backing == 'usize' ? 'u64' : backing! as String;
 
-  /// The member's value as [LwRef.members] gives it: a view as an [LwRef], a list of views as a list of them.
+  /// The member's value as [LwRef.memberValues] gives it: a view as an [LwRef], a list of views as a list of them.
   String _boxed(Object? type, String getter) {
     final (t, _) = _read(type, 'a');
     final view = RegExp(r'^(List<)?Lw(\w+)\??>?\??$').firstMatch(t);
@@ -211,7 +211,7 @@ final class _Generator {
     }
     out.writeln('List<(String, Object?)> _members(String type, int address) => switch (type) {');
     for (final t in types.values.where((t) => t['kind'] == 'struct')) {
-      out.writeln("  '${t['name']}' => Lw${t['name']}._(address).members,");
+      out.writeln("  '${t['name']}' => Lw${t['name']}._(address).memberValues,");
     }
     out.writeln("  _ => throw ArgumentError.value(type, 'type', 'no struct of the description'),\n};");
     out.writeln(
@@ -360,18 +360,21 @@ final class _Generator {
       out.writeln('$type get $field => $read;');
       listed.add((m['name']! as String, _boxed(m['type'], field)));
     }
-    out.writeln('\n  /// The name and value of each member, as [LwRef.members] gives them.');
-    out.writeln('  List<(String, Object?)> get members => [${listed.map((e) => "('${e.$1}', ${e.$2})").join(', ')}];');
+    out.writeln('\n  /// The name and value of each member, as [LwRef.memberValues] gives them.');
+    out.writeln(
+      '  List<(String, Object?)> get memberValues => [${listed.map((e) => "('${e.$1}', ${e.$2})").join(', ')}];',
+    );
     out.writeln('}\n');
   }
 
-  /// The tags that select union member `u`: its own, and those of each member whose struct leads with `u`'s
-  /// as its base, which a pointer to it is also a pointer to.
+  /// The tags that select union member `u`: its own, and those of each member of another struct that leads with
+  /// `u`'s as its base, which a pointer to it is also a pointer to.
   List<int> _tags(_Json union, _Json u) {
     final target = _structOf(u['type']);
     return [
       for (final other in (union['members']! as List).cast<_Json>())
-        if (other == u || (target != null && _leadsWith(_structOf(other['type']), target)))
+        if (other == u ||
+            (target != null && _structOf(other['type']) != target && _leadsWith(_structOf(other['type']), target)))
           ...(other['tags']! as List).cast<int>(),
     ]..sort();
   }

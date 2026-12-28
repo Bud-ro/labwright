@@ -23,8 +23,9 @@ final class LwDocument implements Finalizable {
 
   /// Parses an RSRC file, or the one a PNG file carries. Throws [LwException] when the bytes are neither.
   factory LwDocument.parse(Uint8List bytes) {
-    if (_lwnAbiVersion() != lwAbiVersion)
+    if (_lwnAbiVersion() != lwAbiVersion) {
       throw StateError('the native library is not the one the binding was generated for');
+    }
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     final out = malloc<Pointer<LwDocStruct>>();
     try {
@@ -84,6 +85,36 @@ extension LwDocVersion on LwDoc {
 
 const _savedBy = 4;
 
+/// The tree of the objects of a heap.
+extension LwObjectTree on LwObject {
+  /// The objects this object holds as its own, in its members and its fields: each it reaches whose owner it is.
+  List<LwObject> get children {
+    final seen = <int>{};
+    final out = <LwObject>[];
+    void scan(Object? v) {
+      switch (v) {
+        case LwRef(type: 'Object', :final address):
+          if (LwObject._(address).owner == this && seen.add(address)) out.add(LwObject._(address));
+        case LwRef(type: 'Type' || 'Link'):
+          break;
+        case LwRef():
+          for (final (_, m) in v.memberValues) {
+            scan(m);
+          }
+        case TypedData() || String():
+          break;
+        case List<Object?>():
+          v.forEach(scan);
+      }
+    }
+
+    for (final (_, m) in memberValues) {
+      scan(m);
+    }
+    return out;
+  }
+}
+
 /// What the library knows of the format, static data that lives as long as the process.
 LwCatalog get lwCatalog => LwCatalog._(_lwnGetCatalog().address);
 
@@ -100,7 +131,7 @@ final class LwException implements Exception {
   String toString() => 'LwException: $operation returned ${status.name}';
 }
 
-/// A struct of the model by its name in the description and its address, which [members] reads generically.
+/// A struct of the model by its name in the description and its address, which [memberValues] reads generically.
 final class LwRef {
   const LwRef(this.type, this.address);
 
@@ -109,7 +140,7 @@ final class LwRef {
 
   /// The name and value of each member of the struct, a struct as an [LwRef] and a list of structs as a list
   /// of them.
-  List<(String, Object?)> get members => _members(type, address);
+  List<(String, Object?)> get memberValues => _members(type, address);
 
   @override
   bool operator ==(Object other) => other is LwRef && other.type == type && other.address == address;
