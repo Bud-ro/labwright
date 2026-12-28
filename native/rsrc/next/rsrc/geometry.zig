@@ -38,7 +38,8 @@ pub const Placing = struct {
         // TODO: no route checks this rule, which the old reader followed: files of LabVIEW 8.5 store no
         // compressed wire table.
         if (p.before86 and isStructure(owner) and owner.kind != .flat_sequence and child.kind != .label) return outer;
-        if (!p.panel or owner.class != .pane or field != .objects) return inner;
+        if (owner.class != .pane or field != .objects) return inner;
+        if (!p.panel) return if (child.class == .chrome) inner else add(inner, negate(membersTopLeft(owner)));
         var at = add(inner, owner.as.pane.origin);
         const holder = owner.owner orelse return at;
         if (holder.class == .cluster) {
@@ -49,6 +50,22 @@ pub const Placing = struct {
         return at;
     }
 };
+
+/// DRAFT: The least top and left of the bounds of the members of pane `o`, decorations aside, which a pane of a
+/// block diagram lays out from its top left.
+fn membersTopLeft(o: *const Object) Point {
+    var at: ?Point = null;
+    for (o.as.pane.objects.items()) |m| {
+        if (m.class == .chrome or std.meta.eql(m.bounds, Rect{})) continue;
+        const t = topLeft(m.bounds);
+        at = if (at) |a| .{ .v = @min(a.v, t.v), .h = @min(a.h, t.h) } else t;
+    }
+    return at orelse .{};
+}
+
+fn negate(a: Point) Point {
+    return .{ .v = -%a.v, .h = -%a.h };
+}
 
 /// DRAFT: The tops and lefts of `o` and of the objects that hold it, up to the first whose bounds are empty.
 fn storedTopLeft(o: *const Object) Point {
@@ -101,11 +118,29 @@ pub fn terminal(o: *const Object) void {
         },
         .constant => {
             const c = d.as.constant.ddoRef orelse return;
-            h.area = body(c);
+            h.area = elementFrame(c) orelse body(c);
             h.attach = middle(h.area);
         },
         else => {},
     }
+}
+
+/// DRAFT: Of an array control `c`, the decoration that frames the element it shows: of the decorations it holds,
+/// the one that shares the bottom right corner of them all and not their top left; null for any other control.
+fn elementFrame(c: *const Object) ?Rect {
+    if (c.class != .array) return null;
+    var all: ?Rect = null;
+    for (c.children.items()) |x| {
+        if (x.class != .chrome or std.meta.eql(x.bounds, Rect{})) continue;
+        all = if (all) |u| join(u, x.area) else x.area;
+    }
+    const box = all orelse return null;
+    for (c.children.items()) |x| {
+        if (x.class != .chrome or std.meta.eql(x.bounds, Rect{})) continue;
+        const a = x.area;
+        if (a.right == box.right and a.bottom == box.bottom and (a.left != box.left or a.top != box.top)) return a;
+    }
+    return null;
 }
 
 /// DRAFT: The area of `c` but its label: where the first text label it holds that has text is shown and lies

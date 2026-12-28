@@ -67,6 +67,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (heaps, order, &layouts, [_]bool{ true, false }) |h, objects, *l, panel| {
         const present = h orelse continue;
         l.* = try paint.walk(gpa, present, objects, .{ .panel = panel, .before86 = !panel and if (version) |v| !v.atLeast(8, 6) else false });
+        try children(arena, l.*.?.objects(), objects);
         for (l.*.?.objects()) |r| try g.add(gpa, r.object);
     }
     for (g.holders.items) |o| terminal(o);
@@ -83,11 +84,33 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }
+    for (g.holders.items) |o| panelName(o);
     var paints: [2]Slice(model.Paint) = @splat(.empty);
     for (&paints, &layouts) |*p, *l| {
         if (l.*) |*x| p.* = try x.paint(gpa, arena);
     }
     return paints;
+}
+
+/// DRAFT: Gives each object of a heap, whose rows in the order the file stores them `rows` and `order` hold, the
+/// objects it holds as its own: the rows whose parent it is.
+fn children(arena: std.mem.Allocator, rows: []const paint.Row, order: []const *Object) error{OutOfMemory}!void {
+    var count: usize = 0;
+    for (rows) |r| {
+        if (r.parent != paint.none) count += 1;
+    }
+    const all = try arena.alloc(*const Object, count);
+    var at: usize = 0;
+    for (rows, order, 0..) |r, o, k| {
+        const begin = at;
+        var c: usize = k + 1;
+        while (c < r.end) : (c = rows[c].end) {
+            all[at] = order[c];
+            at += 1;
+        }
+        o.children = .of(all[begin..at]);
+    }
+    assert(at == count);
 }
 
 fn image(o: *const Object, images: []const Image) void {
@@ -348,6 +371,26 @@ fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link
             else => assert(false),
         }
     }
+}
+
+/// DRAFT: Names a panel terminal after the label of the control it stands for.
+fn panelName(o: *const Object) void {
+    const h = o.as.terminal_holder;
+    if (h.role != .panel) return;
+    const d = h.dcoRef orelse return;
+    if (d.kind != .dco) return;
+    const c = d.as.dco.ddoRef orelse return;
+    if (c.kind != .control) return;
+    const label = c.as.control.label orelse return;
+    h.name = labelText(label.as.label);
+}
+
+/// DRAFT: The text of a label: its own, or of a file of LabVIEW 8.5 or earlier that of the one run of the text
+/// record it names.
+pub fn labelText(l: *const model.Label) Slice(u8) {
+    if (l.textRecField.text.len != 0) return l.textRecField.text;
+    const r = l.textRecord orelse return .empty;
+    return if (r.runs.len == 1) r.runs.items()[0] else .empty;
 }
 
 fn control(o: *const Object) void {

@@ -167,6 +167,19 @@ const Shown = struct {
     }
 };
 
+const PanelNames = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *PanelNames, o: *const lw.Object) void {
+        if (o.class != .panel_terminal) return;
+        const label = o.as.terminal_holder.label orelse return;
+        if (label.kind != .label) return s.ctx.fail("the label of panel terminal {d} is of class 0x{x}", .{ o.oid, @backingInt(label.class) });
+        const text = internal.rsrc.diagram.labelText(label.as.label).items();
+        if (text.len != 0) s.ctx.fail("the label of panel terminal {d} holds '{s}'", .{ o.oid, text });
+    }
+};
+
 fn topFrames(ctx: *Ctx, doc: *const lw.Doc) void {
     const diagram = doc.block_diagram orelse return ctx.skip();
     var frames: usize = 0;
@@ -366,6 +379,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "shift_registers_paired", .statement = "every terminal of a shift register pairs with a terminal of the other side in its frame, and the left one a right one pairs with pairs back", .check = .{ .document = check(ShiftPairs, true) } },
     .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .document = callsLink }, .expect = .{ .documents = 55, .violations = 204, .reason = "199 calls of subVIs of the picotech examples, of LabVIEW 8.5 and 9.0, and 5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .document = check(PanelTerminals, true) } },
+    .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .document = check(PanelNames, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (partRole 16), and where it has a caption (partRole 82) too the caption comes first", .check = .{ .document = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .document = check(ByName, true) }, .expect = .{ .documents = 98, .violations = 116, .reason = "91 nodes whose bit is clear and that have no source or several, and 25 whose bit is set and that have no sink or several" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .document = check(Names, true) }, .expect = .{ .documents = 83, .violations = 241, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 24 property terminals whose first property has no name or that list none" } },

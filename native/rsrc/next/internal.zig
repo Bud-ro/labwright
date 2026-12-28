@@ -8,6 +8,7 @@ pub const rsrc = struct {
     pub const compresses = @import("rsrc/resources.zig").compresses;
     pub const container = @import("rsrc/container.zig");
     pub const declared = @import("rsrc/declared.zig");
+    pub const diagram = @import("rsrc/diagram.zig");
     pub const geometry = @import("rsrc/geometry.zig");
     pub const heap = @import("rsrc/heap.zig");
     pub const paint = @import("rsrc/paint.zig");

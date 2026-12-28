@@ -53,7 +53,7 @@ pub const Row = struct {
     wire: ?*const Object = null,
 };
 
-const none = std.math.maxInt(u32);
+pub const none = std.math.maxInt(u32);
 
 /// DRAFT: The rows of a heap, and its objects sorted by address so that the row of each is found.
 const Rows = struct {
@@ -295,6 +295,11 @@ fn mark(rows: []Row) void {
 /// DRAFT: The area of the object an end of a wire lies on: the box of the control of a constant, else the area of
 /// the nearest object that holds it or is it and has bounds.
 fn anchor(e: *const Object) ?Rect {
+    return anchorPast(e, null);
+}
+
+/// DRAFT: `anchor`, passing over the objects of class `skip`.
+fn anchorPast(e: *const Object, skip: ?catalog.Class) ?Rect {
     if (e.kind == .terminal_holder) {
         if (e.as.terminal_holder.dcoRef) |d| {
             if (d.kind == .constant) return e.as.terminal_holder.area;
@@ -302,7 +307,7 @@ fn anchor(e: *const Object) ?Rect {
     }
     var at: ?*const Object = e;
     while (at) |x| : (at = x.owner) {
-        if (bounded(x)) return x.area;
+        if (bounded(x) and x.class != skip) return x.area;
     }
     return null;
 }
@@ -404,7 +409,7 @@ fn borders(rows: *Rows, visible: []const u32) void {
             r.flags.wire_terminal = true;
             r.keep = true;
             if (r.rect == null) r.rect = box;
-            if (anchor(e)) |a| {
+            if (anchorPast(e, .source_node)) |a| {
                 if (width(a) > 0 or height(a) > 0) r.wire = w;
             }
         }
@@ -466,6 +471,8 @@ fn escapesConstant(rows: []const Row, at: u32) bool {
     return geometry.isPositive(o.area) and disjoint(o.area, box);
 }
 
+const Rect32 = struct { top: i32, left: i32, bottom: i32, right: i32 };
+
 fn escapesStructure(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     if (isTextLabel(o) or isWire(o) or !bounded(o) or !geometry.isPositive(o.area)) return false;
@@ -476,7 +483,8 @@ fn escapesStructure(rows: []const Row, at: u32) bool {
         if (x.class == .source_node) return false;
         if (bounded(x) and geometry.isPositive(x.area)) {
             const box = x.area;
-            return b.right <= box.left - escape_slack or b.left >= box.right + escape_slack or b.bottom <= box.top - escape_slack or b.top >= box.bottom + escape_slack;
+            const slack: Rect32 = .{ .top = @as(i32, box.top) - escape_slack, .left = @as(i32, box.left) - escape_slack, .bottom = @as(i32, box.bottom) + escape_slack, .right = @as(i32, box.right) + escape_slack };
+            return b.right <= slack.left or b.left >= slack.right or b.bottom <= slack.top or b.top >= slack.bottom;
         }
     }
     return false;
@@ -510,8 +518,12 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
         const t = o.as.terminal;
         if (t.termBMPs == 0 or !geometry.isPositive(t.termBounds)) continue;
         if (o.owner) |h| {
-            if (h.kind == .terminal_holder and h.as.terminal_holder.dcoRef == o and h.objFlags.glyph_hidden) continue;
+            if (glyphHiddenBy(h, o)) continue;
         }
+        const hidden = for (t.terminals.items()) |h| {
+            if (glyphHiddenBy(h, o)) break true;
+        } else false;
+        if (hidden) continue;
         const p = ancestor(rows, @intCast(k), terminal_limit, isStructure) orelse continue;
         if (!rows[p].keep) continue;
         const covered = for (squares.items) |q| {
@@ -520,6 +532,11 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
         if (covered) continue;
         rows[k].glyph_of = p;
     }
+}
+
+/// DRAFT: Whether `h` is a terminal whose part `o` is, and which hides the picture of its part.
+fn glyphHiddenBy(h: *const Object, o: *const Object) bool {
+    return h.kind == .terminal_holder and h.as.terminal_holder.dcoRef == o and h.objFlags.glyph_hidden;
 }
 
 const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };

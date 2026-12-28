@@ -85,36 +85,6 @@ extension LwDocVersion on LwDoc {
 
 const _savedBy = 4;
 
-/// The tree of the objects of a heap.
-extension LwObjectTree on LwObject {
-  /// The objects this object holds as its own, in its members and its fields: each it reaches whose owner it is.
-  List<LwObject> get children {
-    final seen = <int>{};
-    final out = <LwObject>[];
-    void scan(Object? v) {
-      switch (v) {
-        case LwRef(type: 'Object', :final address):
-          if (LwObject._(address).owner == this && seen.add(address)) out.add(LwObject._(address));
-        case LwRef(type: 'Type' || 'Link'):
-          break;
-        case LwRef():
-          for (final (_, m) in v.memberValues) {
-            scan(m);
-          }
-        case TypedData() || String():
-          break;
-        case List<Object?>():
-          v.forEach(scan);
-      }
-    }
-
-    for (final (_, m) in memberValues) {
-      scan(m);
-    }
-    return out;
-  }
-}
-
 /// What the library knows of the format, static data that lives as long as the process.
 LwCatalog get lwCatalog => LwCatalog._(_lwnGetCatalog().address);
 

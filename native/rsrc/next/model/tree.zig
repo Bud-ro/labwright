@@ -66,13 +66,15 @@ fn checkStored(S: type, comptime others: []const []const u8) void {
 /// a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's
 /// default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.
 pub const Object = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner, .area };
+    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner, .children, .area };
 
     class: catalog.Class,
     kind: catalog.Kind,
     oid: u32,
     /// DRAFT: the object whose field holds it; null for a heap's root
     owner: ?*const Object,
+    /// DRAFT: the objects it holds as its own, in the order the file stores them
+    children: Slice(*const Object) = .empty,
     objFlags: Flags = .{},
     bounds: Rect = .{},
     /// DRAFT: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but
@@ -351,8 +353,8 @@ pub const TerminalHolder = extern struct {
     /// DRAFT: of a side of a shift register, the terminal in the same frame of its right side, or of a
     /// right side that of its first left side
     pair: ?*const Object = null,
-    /// DRAFT: the name the terminal shows: of a property node, the first property it reads or writes; of
-    /// an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
+    /// DRAFT: the name the terminal shows: of a panel terminal, the label of its control; of a property node,
+    /// the first property it reads or writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
     /// bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty
     /// where none of these is
     name: Slice(u8) = .empty,

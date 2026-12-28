@@ -3975,6 +3975,7 @@ final class LwObjectStruct extends Struct {
   @Uint32()
   external int oid;
   external Pointer<LwObjectStruct> owner;
+  external LwSliceStruct children;
   @Uint32()
   external int objFlags;
   external LwRectStruct bounds;
@@ -4000,104 +4001,107 @@ extension type const LwObject._(int address) {
 
   /// Computed by parse: the object whose field holds it; null for a heap's root
   LwObject? get owner => _maybe(_ptr(address + 8), LwObject._);
-  LwFlags get objFlags => LwFlags(_u32(address + 16));
-  LwRect get bounds => LwRect._(address + 20);
+
+  /// Computed by parse: the objects it holds as its own, in the order the file stores them
+  List<LwObject> get children => LwSlice<LwObject>._(address + 16, 8, (int e) => LwObject._(_ptr(e)));
+  LwFlags get objFlags => LwFlags(_u32(address + 32));
+  LwRect get bounds => LwRect._(address + 36);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
   /// it, but those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a
   /// flat sequence for what it holds but its labels
-  LwRect get area => LwRect._(address + 28);
-  LwType? get typeDescIndex => _maybe(_ptr(address + 40), (int p) => LwType._(_ptr(p)));
+  LwRect get area => LwRect._(address + 44);
+  LwType? get typeDescIndex => _maybe(_ptr(address + 56), (int p) => LwType._(_ptr(p)));
 
   /// Null unless `kind` selects it.
-  LwFrame? get frame => _u8(address + 2) == 1 ? LwFrame._(_ptr(address + 48)) : null;
+  LwFrame? get frame => _u8(address + 2) == 1 ? LwFrame._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwWire? get wire => _u8(address + 2) == 2 ? LwWire._(_ptr(address + 48)) : null;
+  LwWire? get wire => _u8(address + 2) == 2 ? LwWire._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
   LwNode? get node => switch (_u8(address + 2)) {
-    3 || 4 || 5 || 6 || 7 || 8 || 9 || 10 || 11 || 12 || 13 => LwNode._(_ptr(address + 48)),
+    3 || 4 || 5 || 6 || 7 || 8 || 9 || 10 || 11 || 12 || 13 => LwNode._(_ptr(address + 64)),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
-  LwPrimitive? get primitive => _u8(address + 2) == 4 ? LwPrimitive._(_ptr(address + 48)) : null;
+  LwPrimitive? get primitive => _u8(address + 2) == 4 ? LwPrimitive._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwSubVi? get subVi => _u8(address + 2) == 5 ? LwSubVi._(_ptr(address + 48)) : null;
+  LwSubVi? get subVi => _u8(address + 2) == 5 ? LwSubVi._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwVariable? get variable => _u8(address + 2) == 6 ? LwVariable._(_ptr(address + 48)) : null;
+  LwVariable? get variable => _u8(address + 2) == 6 ? LwVariable._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwCallLibrary? get callLibrary => _u8(address + 2) == 7 ? LwCallLibrary._(_ptr(address + 48)) : null;
+  LwCallLibrary? get callLibrary => _u8(address + 2) == 7 ? LwCallLibrary._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwPropertyNode? get propertyNode => _u8(address + 2) == 8 ? LwPropertyNode._(_ptr(address + 48)) : null;
+  LwPropertyNode? get propertyNode => _u8(address + 2) == 8 ? LwPropertyNode._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwInvokeNode? get invokeNode => _u8(address + 2) == 9 ? LwInvokeNode._(_ptr(address + 48)) : null;
+  LwInvokeNode? get invokeNode => _u8(address + 2) == 9 ? LwInvokeNode._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
   LwStructure? get structure => switch (_u8(address + 2)) {
-    10 || 11 || 12 || 13 => LwStructure._(_ptr(address + 48)),
+    10 || 11 || 12 || 13 => LwStructure._(_ptr(address + 64)),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
-  LwLoop? get loop => _u8(address + 2) == 11 ? LwLoop._(_ptr(address + 48)) : null;
+  LwLoop? get loop => _u8(address + 2) == 11 ? LwLoop._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwFlatSequence? get flatSequence => _u8(address + 2) == 12 ? LwFlatSequence._(_ptr(address + 48)) : null;
+  LwFlatSequence? get flatSequence => _u8(address + 2) == 12 ? LwFlatSequence._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwCaseStructure? get caseStructure => _u8(address + 2) == 13 ? LwCaseStructure._(_ptr(address + 48)) : null;
+  LwCaseStructure? get caseStructure => _u8(address + 2) == 13 ? LwCaseStructure._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwTerminalHolder? get terminalHolder => _u8(address + 2) == 14 ? LwTerminalHolder._(_ptr(address + 48)) : null;
+  LwTerminalHolder? get terminalHolder => _u8(address + 2) == 14 ? LwTerminalHolder._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
   LwTerminal? get terminal => switch (_u8(address + 2)) {
-    15 || 16 || 17 => LwTerminal._(_ptr(address + 48)),
+    15 || 16 || 17 => LwTerminal._(_ptr(address + 64)),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
-  LwTunnel? get tunnel => _u8(address + 2) == 16 ? LwTunnel._(_ptr(address + 48)) : null;
+  LwTunnel? get tunnel => _u8(address + 2) == 16 ? LwTunnel._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwShiftRegister? get shiftRegister => _u8(address + 2) == 17 ? LwShiftRegister._(_ptr(address + 48)) : null;
+  LwShiftRegister? get shiftRegister => _u8(address + 2) == 17 ? LwShiftRegister._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwPropertyItem? get propertyItem => _u8(address + 2) == 18 ? LwPropertyItem._(_ptr(address + 48)) : null;
+  LwPropertyItem? get propertyItem => _u8(address + 2) == 18 ? LwPropertyItem._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwLabel? get label => _u8(address + 2) == 19 ? LwLabel._(_ptr(address + 48)) : null;
+  LwLabel? get label => _u8(address + 2) == 19 ? LwLabel._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwPart? get part => _u8(address + 2) == 20 ? LwPart._(_ptr(address + 48)) : null;
+  LwPart? get part => _u8(address + 2) == 20 ? LwPart._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwConstant? get constant => _u8(address + 2) == 21 ? LwConstant._(_ptr(address + 48)) : null;
+  LwConstant? get constant => _u8(address + 2) == 21 ? LwConstant._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwControl? get control => _u8(address + 2) == 22 ? LwControl._(_ptr(address + 48)) : null;
+  LwControl? get control => _u8(address + 2) == 22 ? LwControl._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwDco? get dco => _u8(address + 2) == 23 ? LwDco._(_ptr(address + 48)) : null;
+  LwDco? get dco => _u8(address + 2) == 23 ? LwDco._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwPane? get pane => _u8(address + 2) == 24 ? LwPane._(_ptr(address + 48)) : null;
+  LwPane? get pane => _u8(address + 2) == 24 ? LwPane._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwArrow? get arrow => _u8(address + 2) == 25 ? LwArrow._(_ptr(address + 48)) : null;
+  LwArrow? get arrow => _u8(address + 2) == 25 ? LwArrow._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwTipStrip? get tipStrip => _u8(address + 2) == 26 ? LwTipStrip._(_ptr(address + 48)) : null;
+  LwTipStrip? get tipStrip => _u8(address + 2) == 26 ? LwTipStrip._(_ptr(address + 64)) : null;
 
   /// the fields no member holds, in the order the file stores them
-  List<LwField> get rest => LwSlice<LwField>._(address + 56, 32, LwField._);
+  List<LwField> get rest => LwSlice<LwField>._(address + 72, 32, LwField._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4105,6 +4109,7 @@ extension type const LwObject._(int address) {
     ('kind', kind),
     ('oid', oid),
     ('owner', _ref('Object', owner?.address)),
+    ('children', _refs('Object', children)),
     ('objFlags', objFlags),
     ('bounds', _ref('Rect', bounds.address)),
     ('area', _ref('Rect', area.address)),
@@ -5170,10 +5175,10 @@ extension type const LwTerminalHolder._(int address) {
   /// a right side that of its first left side
   LwObject? get pair => _maybe(_ptr(address + 40), LwObject._);
 
-  /// Computed by parse: the name the terminal shows: of a property node, the first property it reads or writes;
-  /// of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and
-  /// of the bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names;
-  /// empty where none of these is
+  /// Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a
+  /// property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the
+  /// first label of the type of the part that draws it and of the bases of that type, which is the member a
+  /// terminal of a Bundle or Unbundle By Name node names; empty where none of these is
   String get name => _text(address + 48);
 
   /// Computed by parse: its place in the terminals of its node, or of the border object it is a side of

@@ -281,12 +281,31 @@ fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc) void {
     if (v.at != basic_segments.len) ctx.fail("{d} segments, not {d}", .{ v.at, basic_segments.len });
 }
 
+const PaneMembers = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *PaneMembers, o: *const lw.Object) void {
+        if (o.class != .pane or o.owner == null or !law.inHeap(s.doc.block_diagram.?, o)) return;
+        const a = o.area;
+        if (@as(i32, a.right) - a.left <= collapsed or @as(i32, a.bottom) - a.top <= collapsed) return;
+        for (o.as.pane.objects.items()) |m| {
+            if (m.class == .chrome or std.meta.eql(m.bounds, lw.Rect{})) continue;
+            const b = m.area;
+            if (b.left < a.left or b.top < a.top or b.right > a.right or b.bottom > a.bottom) s.ctx.fail("member {d} of pane {d} lies at {any}, outside {any}", .{ m.oid, o.oid, b, a });
+        }
+    }
+};
+
+const collapsed = 32;
+
 pub const laws = [_]law.Spec{
+    .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .document = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
     .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the lastSignalKind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .document = check(DepthsCount) }, .expect = .{ .documents = 2046, .violations = 6813, .reason = "5302 wires record no dimensions and carry an array of one, 1185 record one and carry no array, and 326 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .document = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .document = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
-    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 659, .violations = 1263, .reason = "808 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
-    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .document = check(TreesReach) }, .expect = .{ .documents = 698, .violations = 1984, .reason = "680 ends of trees from shared library calls, 476 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 86 of trees from terminals of built-in functions and 213 of trees from other terminals" } },
+    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 430, .violations = 863, .reason = "408 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
+    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .document = check(TreesReach) }, .expect = .{ .documents = 581, .violations = 1565, .reason = "680 ends of trees from shared library calls, 57 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 61 of trees from terminals of built-in functions and 238 of trees from other terminals" } },
     .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .document = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
     .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .document = check(EndsOnSegments) } },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records a lastSignalKind records a depth from 1 to 6", .check = .{ .document = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" } },

@@ -97,6 +97,34 @@ fn oidsUnique(ctx: *Ctx, doc: *const lw.Doc) void {
     if (oids.duplicates != 0) ctx.fail("{d} objects share the oid of another", .{oids.duplicates});
 }
 
+const Count = struct {
+    objects: usize = 0,
+
+    pub fn object(s: *Count, _: Held) void {
+        s.objects += 1;
+    }
+};
+
+fn childrenOwned(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (!anyHeap(ctx, doc)) return;
+    var count: Count = .{};
+    walk(ctx.gpa, doc, &count);
+    var reached: usize = 0;
+    var stack: std.ArrayList(*const lw.Object) = .empty;
+    defer stack.deinit(ctx.gpa);
+    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+        stack.append(ctx.gpa, (h orelse continue).root) catch law.oom();
+    }
+    while (stack.pop()) |o| {
+        reached += 1;
+        for (o.children.items()) |c| {
+            if (c.owner != o) ctx.fail("object {d} lists object {d}, whose owner it is not, as a child", .{ o.oid, c.oid });
+            stack.append(ctx.gpa, c) catch law.oom();
+        }
+    }
+    if (reached != count.objects) ctx.fail("the children reach {d} objects of the {d} the heaps hold", .{ reached, count.objects });
+}
+
 const References = struct {
     oids: *const Oids,
     ctx: *Ctx,
@@ -615,6 +643,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .document = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .document = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a document stays undecoded", .check = .{ .document = undecodedNone } },
+    .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .document = childrenOwned } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },
     .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .document = referencesResolve } },
     .{ .name = "roots_are_roots", .statement = "the root object of every heap is of class root", .check = .{ .document = rootsAreRoots } },

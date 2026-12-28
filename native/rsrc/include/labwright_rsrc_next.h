@@ -2245,6 +2245,8 @@ struct lwn_object {
   uint32_t oid;
   // Computed by parse: the object whose field holds it; null for a heap's root
   const lwn_object *owner;
+  // Computed by parse: the objects it holds as its own, in the order the file stores them
+  lwn_slice_object_ptr children;
   lwn_flags objFlags;
   lwn_rect bounds;
   // Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that
@@ -2638,10 +2640,10 @@ struct lwn_terminal_holder {
   // Computed by parse: of a side of a shift register, the terminal in the same frame of its right side, or of
   // a right side that of its first left side
   const lwn_object *pair;
-  // Computed by parse: the name the terminal shows: of a property node, the first property it reads or
-  // writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws
-  // it and of the bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node
-  // names; empty where none of these is
+  // Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a
+  // property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the
+  // first label of the type of the part that draws it and of the bases of that type, which is the member a
+  // terminal of a Bundle or Unbundle By Name node names; empty where none of these is
   lwn_slice_u8 name;
   // Computed by parse: its place in the terminals of its node, or of the border object it is a side of
   uint32_t index;
@@ -3501,18 +3503,19 @@ static_assert(sizeof(lwn_slice_field) == 16, "lwn_slice_field");
 static_assert(alignof(lwn_slice_field) == 8, "lwn_slice_field");
 static_assert(offsetof(lwn_slice_field, ptr) == 0, "lwn_slice_field.ptr");
 static_assert(offsetof(lwn_slice_field, len) == 8, "lwn_slice_field.len");
-static_assert(sizeof(lwn_object) == 72, "lwn_object");
+static_assert(sizeof(lwn_object) == 88, "lwn_object");
 static_assert(alignof(lwn_object) == 8, "lwn_object");
 static_assert(offsetof(lwn_object, class_) == 0, "lwn_object.class");
 static_assert(offsetof(lwn_object, kind) == 2, "lwn_object.kind");
 static_assert(offsetof(lwn_object, oid) == 4, "lwn_object.oid");
 static_assert(offsetof(lwn_object, owner) == 8, "lwn_object.owner");
-static_assert(offsetof(lwn_object, objFlags) == 16, "lwn_object.objFlags");
-static_assert(offsetof(lwn_object, bounds) == 20, "lwn_object.bounds");
-static_assert(offsetof(lwn_object, area) == 28, "lwn_object.area");
-static_assert(offsetof(lwn_object, typeDescIndex) == 40, "lwn_object.typeDescIndex");
-static_assert(offsetof(lwn_object, as) == 48, "lwn_object.as");
-static_assert(offsetof(lwn_object, rest) == 56, "lwn_object.rest");
+static_assert(offsetof(lwn_object, children) == 16, "lwn_object.children");
+static_assert(offsetof(lwn_object, objFlags) == 32, "lwn_object.objFlags");
+static_assert(offsetof(lwn_object, bounds) == 36, "lwn_object.bounds");
+static_assert(offsetof(lwn_object, area) == 44, "lwn_object.area");
+static_assert(offsetof(lwn_object, typeDescIndex) == 56, "lwn_object.typeDescIndex");
+static_assert(offsetof(lwn_object, as) == 64, "lwn_object.as");
+static_assert(offsetof(lwn_object, rest) == 72, "lwn_object.rest");
 static_assert(sizeof(lwn_paint) == 48, "lwn_paint");
 static_assert(alignof(lwn_paint) == 8, "lwn_paint");
 static_assert(offsetof(lwn_paint, object) == 0, "lwn_paint.object");
