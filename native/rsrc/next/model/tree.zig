@@ -509,6 +509,13 @@ pub const Control = extern struct {
     parts: Slice(*const Object) = .empty,
     /// DRAFT: of a table, a listbox or a graph legend, the color of its border
     borderColor: Color = .{},
+    /// DRAFT: of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where
+    /// the file stores none
+    stdNumMin: Value = .empty,
+    /// DRAFT: the greatest value it takes
+    stdNumMax: Value = .empty,
+    /// DRAFT: the step by which it changes its value
+    stdNumInc: Value = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of partRole 16
     label: ?*const Object = null,
 };
