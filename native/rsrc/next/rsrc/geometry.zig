@@ -26,6 +26,7 @@ pub const Placing = struct {
     pub fn object(p: Placing, o: *Object, origin: Point) Point {
         o.area = shift(o.bounds, origin);
         if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) o.area = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
+        // TODO: the bounds of a source node do not move what it holds; what they record is not established.
         const inner = if (o.class == .source_node) origin else topLeft(o.area);
         if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.termBounds, inner);
         return inner;
