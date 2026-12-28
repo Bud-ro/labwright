@@ -1,6 +1,7 @@
 //! DRAFT: The objects of a front panel or a block diagram. Every type is laid out for C.
 
 const catalog = @import("../catalog.zig");
+const Link = @import("deps.zig").Link;
 const Slice = @import("slice.zig").Slice;
 const Type = @import("types.zig").Type;
 
@@ -29,6 +30,11 @@ pub const Object = extern struct {
         wire: *Wire,
         node: *Node,
         primitive: *Primitive,
+        sub_vi: *SubVi,
+        variable: *Variable,
+        call_library: *CallLibrary,
+        property_node: *PropertyNode,
+        invoke_node: *InvokeNode,
         structure: *Structure,
         loop: *Loop,
         flat_sequence: *FlatSequence,
@@ -96,11 +102,18 @@ pub const Frame = extern struct {
     objects: Slice(*const Object) = .empty,
     signals: Slice(*const Object) = .empty,
     backgroundColor: Color = .{},
+    /// DRAFT: computed: its place among the frames of its structure; 0 for a diagram's own frame
+    place: u32 = 0,
+    /// DRAFT: computed: of a frame of a case structure, the ranges of the selector values that choose it
+    ranges: Slice(*const CaseRange) = .empty,
 };
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
     terminals: Slice(?*const Object) = .empty,
+    /// DRAFT: computed: the terminal that gives the wire its value, the one end that is no sink; null where the
+    /// wire has none or several, as a broken wire has
+    source: ?*const Object = null,
     label: ?*const Object = null,
     // TODO: not decoded.
     signalState: i32 = 0,
@@ -114,6 +127,49 @@ pub const Wire = extern struct {
 pub const Node = extern struct {
     terminals: Slice(*const Object) = .empty,
     label: ?*const Object = null,
+    /// DRAFT: computed: the frame that holds the node
+    frame: ?*const Object = null,
+};
+
+/// DRAFT: A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static
+/// reference to a VI.
+pub const SubVi = extern struct {
+    node: Node = .{},
+    /// DRAFT: computed: the link of the block diagram to the VI it calls; null where no link of the kind its
+    /// class calls names it alone
+    link: ?*const Link = null,
+};
+
+/// DRAFT: A local, global or shared variable.
+pub const Variable = extern struct {
+    node: Node = .{},
+    /// DRAFT: of a local variable, the control of the front panel whose value it reads or writes
+    ddoRef: ?*const Object = null,
+    /// DRAFT: computed: of a global variable, the link of the block diagram to the global VI it names
+    link: ?*const Link = null,
+};
+
+/// DRAFT: A call of a function of a shared library.
+pub const CallLibrary = extern struct {
+    node: Node = .{},
+    /// DRAFT: the function
+    nodeName: Slice(u8) = .empty,
+    // TODO: the flattened path of the library, not decoded.
+    path: Slice(u8) = .empty,
+};
+
+pub const PropertyNode = extern struct {
+    node: Node = .{},
+    /// DRAFT: the class whose properties it reads or writes
+    nodeName: Slice(u8) = .empty,
+};
+
+/// DRAFT: An invoke node, or a constructor node of .NET.
+pub const InvokeNode = extern struct {
+    node: Node = .{},
+    /// DRAFT: the class whose method it calls
+    nodeName: Slice(u8) = .empty,
+    method_name: Slice(u8) = .empty,
 };
 
 /// DRAFT: A node of a built-in function.
@@ -138,6 +194,8 @@ pub const Structure = extern struct {
     selectorLabel: ?*const Object = null,
     /// DRAFT: the tunnels on the structure's border
     tunnels: Slice(*const Object) = .empty,
+    /// DRAFT: computed: the frame the diagram shows, which dIdx names; null where it names none
+    shown: ?*const Object = null,
 };
 
 /// DRAFT: A For Loop or a While Loop.
@@ -169,12 +227,62 @@ pub const CaseStructure = extern struct {
     selectRangeList: Slice(CaseRange) = .empty,
     /// DRAFT: of a selector of strings, the strings that the ranges name by place
     selectStringList: Slice(Slice(u8)) = .empty,
+    /// DRAFT: computed: the frame selectDefaultCase names; null where it names none
+    defaultFrame: ?*const Object = null,
 };
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 pub const TerminalHolder = extern struct {
     dcoRef: ?*const Object = null,
     label: ?*const Object = null,
+    /// DRAFT: computed: the node whose terminal it is: the node whose terminals list it, the structure on
+    /// whose border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal
+    /// is; null where none is found
+    node: ?*const Object = null,
+    /// DRAFT: computed: the wire that ends at it; null where none does
+    wire: ?*const Object = null,
+    /// DRAFT: computed: the frame it gives its value in or takes it from: for a terminal on a structure's border,
+    /// the frame its side faces
+    frame: ?*const Object = null,
+    /// DRAFT: computed: of a side of a shift register, the terminal in the same frame of its right side, or of a
+    /// right side that of its first left side
+    pair: ?*const Object = null,
+    /// DRAFT: computed: its place in the terminals of its node, or of the border object it is a side of
+    place: u32 = 0,
+    /// DRAFT: computed
+    direction: Direction = .source,
+    /// DRAFT: computed: what the terminal is, by the object it holds or names
+    role: Role = .plain,
+
+    /// DRAFT: Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold
+    /// `input` or `sink`, or where it is a panel terminal of an indicator.
+    pub const Direction = enum(u8) { source, sink };
+
+    pub const Role = enum(u8) {
+        /// DRAFT: a terminal of a node
+        plain,
+        constant,
+        /// DRAFT: a terminal of a control or indicator of the front panel
+        panel,
+        tunnel,
+        /// DRAFT: a tunnel of a stacked sequence
+        sequence_tunnel,
+        /// DRAFT: a tunnel between the frames of a flat sequence
+        frame_tunnel,
+        /// DRAFT: a sequence local of a stacked sequence
+        sequence_local,
+        shift_left,
+        shift_right,
+        iteration,
+        count,
+        /// DRAFT: the terminal that stops or continues a loop
+        loop_condition,
+        /// DRAFT: the terminal that decides whether a conditional tunnel takes an iteration's value
+        tunnel_condition,
+        selector,
+        /// DRAFT: a terminal of a feedback node
+        feedback,
+    };
 };
 
 /// DRAFT: The part that draws a terminal. On a structure's border, a tunnel or shift register owns the
@@ -257,12 +365,16 @@ pub const Constant = extern struct {
 
 pub const Control = extern struct {
     parts: Slice(*const Object) = .empty,
+    /// DRAFT: computed: the label of the control, the first of its parts that is a text label of partRole 16
+    labelPart: ?*const Object = null,
 };
 
 /// DRAFT: The object of a front panel that holds a control's data: the control that shows it, and its
 /// place on the connector pane.
 pub const Dco = extern struct {
     ddoRef: ?*const Object = null,
+    /// DRAFT: computed: the panel terminal of the block diagram that stands for it; null where none does
+    terminal: ?*const Object = null,
     conNum: i32 = 0,
     // TODO: of a cluster, an array and the other types whose flattened values are not decoded, the default value
     // of the type is not computed: the member then holds no bytes.

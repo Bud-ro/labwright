@@ -1,0 +1,325 @@
+//! DRAFT: Works out the members of the objects of a document that the file does not store: the node, wire,
+//! frame, role and direction of each terminal, the source of each wire, the frames a structure shows and
+//! defaults to, the selector ranges of each frame, the links a call names, and the panel terminal and label
+//! of each control. `compute` runs inside `Doc.parse`.
+
+const std = @import("std");
+
+const assert = @import("../assert.zig").assert;
+const catalog = @import("../catalog.zig");
+const heap = @import("heap.zig");
+const Link = @import("../model/deps.zig").Link;
+const LinkList = @import("../model/deps.zig").LinkList;
+const model = @import("../model/tree.zig");
+const Object = model.Object;
+const Role = model.TerminalHolder.Role;
+
+const label_role = 16;
+const shown_mask = 0x7fffffff;
+
+/// DRAFT: The objects of one document that the computation works on, gathered in one walk.
+const Gathered = struct {
+    holders: std.ArrayList(*const Object) = .empty,
+    wires: std.ArrayList(*const Object) = .empty,
+    structures: std.ArrayList(*const Object) = .empty,
+    calls: std.ArrayList(*const Object) = .empty,
+    controls: std.ArrayList(*const Object) = .empty,
+};
+
+const Walk = struct {
+    gpa: std.mem.Allocator,
+    out: *Gathered,
+    frame: ?*const Object,
+    failed: bool = false,
+
+    fn add(w: *Walk, list: *std.ArrayList(*const Object), o: *const Object) void {
+        list.append(w.gpa, o) catch {
+            w.failed = true;
+        };
+    }
+
+    fn object(w: *Walk, o: *const Object) void {
+        switch (o.kind) {
+            .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure => {
+                const n = o.as.node;
+                n.frame = w.frame;
+                for (n.terminals.items(), 0..) |t, k| {
+                    const h = t.as.terminal_holder;
+                    h.node = o;
+                    h.place = @intCast(k);
+                }
+                if (o.kind == .sub_vi or o.kind == .variable) w.add(&w.out.calls, o);
+                if (o.kind == .structure or o.kind == .loop or o.kind == .flat_sequence or o.kind == .case_structure) w.add(&w.out.structures, o);
+            },
+            .terminal_holder => {
+                o.as.terminal_holder.frame = w.frame;
+                w.add(&w.out.holders, o);
+            },
+            .wire => w.add(&w.out.wires, o),
+            .control => w.add(&w.out.controls, o),
+            .other, .frame, .terminal, .tunnel, .shift_register, .label, .part, .constant, .dco, .pane => {},
+        }
+        var inner = w.*;
+        if (o.kind == .frame) inner.frame = o;
+        heap.eachChild(o, &inner, child);
+        for (o.rest.items()) |f| inner.value(f.value);
+        if (inner.failed) w.failed = true;
+    }
+
+    fn child(w: *Walk, o: *const Object) void {
+        w.object(o);
+    }
+
+    fn value(w: *Walk, v: model.Value) void {
+        switch (v.kind) {
+            .object => w.object(v.as.object),
+            .list => for (v.as.list.items.items()) |item| w.value(item.value),
+            .record => for (v.as.record.rest.items()) |f| w.value(f.value),
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        }
+    }
+};
+
+/// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram,
+/// allocating the runs they hold in `arena` and what it works with in `gpa`; the calls name links of
+/// `diagram_links`.
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, diagram_links: ?*const LinkList) error{OutOfMemory}!void {
+    var g: Gathered = .{};
+    defer {
+        g.holders.deinit(gpa);
+        g.wires.deinit(gpa);
+        g.structures.deinit(gpa);
+        g.calls.deinit(gpa);
+        g.controls.deinit(gpa);
+    }
+    for (heaps) |h| {
+        const present = h orelse continue;
+        var w: Walk = .{ .gpa = gpa, .out = &g, .frame = null };
+        w.object(present.root);
+        if (w.failed) return error.OutOfMemory;
+    }
+    for (g.holders.items) |o| terminal(o);
+    for (g.wires.items) |o| wire(o);
+    for (g.holders.items) |o| pair(o);
+    for (g.structures.items) |o| try structure(arena, o);
+    if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
+    for (g.controls.items) |o| control(o);
+}
+
+fn roleOf(o: *const Object) Role {
+    if (o.class == .panel_terminal) return .panel;
+    const d = o.as.terminal_holder.dcoRef orelse return .plain;
+    return switch (d.class) {
+        .constant => .constant,
+        .loop_tunnel, .case_tunnel, .disable_tunnel, .in_place_border_terminal => .tunnel,
+        .sequence_tunnel => .sequence_tunnel,
+        .sequence_frame_tunnel => .frame_tunnel,
+        .sequence_local => .sequence_local,
+        .left_shift_register => .shift_left,
+        .right_shift_register => .shift_right,
+        .iteration_terminal => .iteration,
+        .count_terminal => .count,
+        .conditional_terminal => .loop_condition,
+        .for_loop_conditional_terminal => .tunnel_condition,
+        .case_selector_terminal => .selector,
+        .feedback_initializer_terminal, .feedback_terminal0144, .feedback_terminal0146 => .feedback,
+        else => .plain,
+    };
+}
+
+/// DRAFT: Whether `o`, a terminal, takes its wire's value.
+fn isSink(o: *const Object) bool {
+    if (o.class == .panel_terminal) {
+        if (o.as.terminal_holder.dcoRef) |d| return d.objFlags.indicator;
+    }
+    return o.objFlags.sink or o.objFlags.input;
+}
+
+fn terminal(o: *const Object) void {
+    const h = o.as.terminal_holder;
+    h.role = roleOf(o);
+    h.direction = if (isSink(o)) .sink else .source;
+    if (h.role == .panel) {
+        if (h.dcoRef) |d| {
+            if (d.kind == .dco and d.as.dco.terminal == null) d.as.dco.terminal = o;
+        }
+    }
+    if (h.node != null) return;
+    switch (h.role) {
+        .constant, .panel => h.node = o,
+        .plain => {},
+        .tunnel, .sequence_tunnel, .frame_tunnel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => {
+            const border = h.dcoRef.?;
+            for (border.as.terminal.terminals.items(), 0..) |t, k| {
+                if (t == o) h.place = @intCast(k);
+            }
+            const outer = border.owner orelse return;
+            if (outer.kind == .terminal_holder) h.node = outer.as.terminal_holder.node;
+        },
+    }
+}
+
+fn wire(o: *const Object) void {
+    const w = o.as.wire;
+    var source: ?*const Object = null;
+    var sources: usize = 0;
+    for (w.terminals.items()) |end| {
+        const t = end orelse continue;
+        t.as.terminal_holder.wire = o;
+        if (t.as.terminal_holder.direction == .source) {
+            sources += 1;
+            source = t;
+        }
+    }
+    w.source = if (sources == 1) source else null;
+}
+
+/// DRAFT: Pairs a terminal of a left side of a shift register with that of its right side in the same frame,
+/// and one of a right side with that of its first left side, the left sides of a stacked shift register all
+/// pairing with the one right side.
+fn pair(o: *const Object) void {
+    const h = o.as.terminal_holder;
+    const other = switch (h.role) {
+        .shift_left => h.dcoRef.?.as.shift_register.rightRegister,
+        .shift_right => first(h.dcoRef.?.as.shift_register.leftRegisters.items()),
+        else => return,
+    } orelse return;
+    if (other.kind != .shift_register) return;
+    for (other.as.terminal.terminals.items()) |t| {
+        if (t.as.terminal_holder.frame != h.frame) continue;
+        h.pair = t;
+        return;
+    }
+}
+
+fn first(all: []const *const Object) ?*const Object {
+    return if (all.len == 0) null else all[0];
+}
+
+/// DRAFT: The frame of `frames` at `at`, or null where `at` names none.
+fn frameAt(frames: []const *const Object, at: i64) ?*const Object {
+    return if (at >= 0 and at < frames.len) frames[@intCast(at)] else null;
+}
+
+fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void {
+    const s = o.as.structure;
+    const frames = s.frames.items();
+    for (frames, 0..) |f, k| f.as.frame.place = @intCast(k);
+    // TODO: the high bit of dIdx is masked as the old reader masks it; what it means is not established.
+    s.shown = frameAt(frames, s.dIdx & shown_mask);
+    if (o.kind != .case_structure) return;
+    const c = o.as.case_structure;
+    c.defaultFrame = frameAt(frames, c.selectDefaultCase);
+    const ranges = c.selectRangeList.items();
+    if (ranges.len == 0) return;
+    const counts = try arena.alloc(u32, frames.len + 1);
+    @memset(counts, 0);
+    for (ranges) |r| {
+        if (r.frame < frames.len) counts[r.frame + 1] += 1;
+    }
+    for (1..counts.len) |k| counts[k] += counts[k - 1];
+    const all = try arena.alloc(*const model.CaseRange, counts[frames.len]);
+    for (frames, 0..) |f, k| f.as.frame.ranges = .of(all[counts[k]..counts[k + 1]]);
+    for (ranges) |*r| {
+        if (r.frame >= frames.len) continue;
+        all[counts[r.frame]] = r;
+        counts[r.frame] += 1;
+    }
+    assert(counts[frames.len - 1] == all.len);
+}
+
+/// DRAFT: The kinds of link a call of `class` names, the first preferred.
+fn callees(class: catalog.Class) []const Link.Kind {
+    return switch (class) {
+        .polymorphic_vi_call => &.{ .pupv, .iuvi },
+        .strict_static_vi_reference => &.{ .svvi, .iuvi },
+        .class_method_call, .class_method_call0124 => &.{ .dyom, .iuvi },
+        else => &.{.iuvi},
+    };
+}
+
+/// DRAFT: The call of `calls` that `o` is or lies under, or null.
+fn callOf(calls: []const *const Object, o: *const Object) ?usize {
+    var at: ?*const Object = o;
+    while (at) |x| : (at = x.owner) {
+        if (x.kind == .frame) return null;
+        if (x.kind == .sub_vi or x.kind == .variable) return std.mem.findScalar(*const Object, calls, x);
+    }
+    return null;
+}
+
+/// DRAFT: Points each call at the link whose users name it or an object under it, where one link of the kind
+/// its class prefers most among those found does so.
+fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link) error{OutOfMemory}!void {
+    const Best = struct { rank: usize, link: ?*const Link, count: u32 };
+    const best = try gpa.alloc(Best, calls.len);
+    defer gpa.free(best);
+    @memset(best, .{ .rank = std.math.maxInt(usize), .link = null, .count = 0 });
+    for (all) |*l| {
+        for (l.users.items()) |u| {
+            const k = callOf(calls, u) orelse continue;
+            const rank = std.mem.findScalar(Link.Kind, callees(calls[k].class), l.kind) orelse continue;
+            const b = &best[k];
+            if (rank > b.rank or b.link == l) continue;
+            b.count = if (rank < b.rank) 1 else b.count + 1;
+            b.rank = rank;
+            b.link = l;
+        }
+    }
+    for (calls, best) |c, b| {
+        const found = if (b.count == 1) b.link else null;
+        switch (c.kind) {
+            .sub_vi => c.as.sub_vi.link = found,
+            .variable => c.as.variable.link = found,
+            else => assert(false),
+        }
+    }
+}
+
+fn control(o: *const Object) void {
+    for (o.as.control.parts.items()) |p| {
+        if (p.kind == .label and p.as.label.partRole == label_role) {
+            o.as.control.labelPart = p;
+            return;
+        }
+    }
+}
+
+test compute {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var constant_members: model.Constant = .{};
+    var constant: Object = .{ .class = .constant, .kind = .constant, .oid = 5, .owner = null, .as = .{ .constant = &constant_members }, .rest = .empty };
+    var given_members: model.TerminalHolder = .{ .dcoRef = &constant };
+    var given: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 4, .owner = null, .as = .{ .terminal_holder = &given_members }, .rest = .empty };
+    var taken_members: model.TerminalHolder = .{};
+    var taken: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 3, .owner = null, .objFlags = .{ .sink = true }, .as = .{ .terminal_holder = &taken_members }, .rest = .empty };
+    const ends = [_]?*const Object{ &given, &taken };
+    var wire_members: model.Wire = .{ .terminals = .of(&ends) };
+    var signal: Object = .{ .class = .signal, .kind = .wire, .oid = 6, .owner = null, .as = .{ .wire = &wire_members }, .rest = .empty };
+    const terminals = [_]*const Object{&taken};
+    var node_members: model.Primitive = .{ .node = .{ .terminals = .of(&terminals) } };
+    var node: Object = .{ .class = .primitive, .kind = .primitive, .oid = 2, .owner = null, .as = .{ .primitive = &node_members }, .rest = .empty };
+    const objects = [_]*const Object{ &node, &given };
+    const signals = [_]*const Object{&signal};
+    var frame_members: model.Frame = .{ .objects = .of(&objects), .signals = .of(&signals) };
+    var frame: Object = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = null, .as = .{ .frame = &frame_members }, .rest = .empty };
+    const fields = [_]model.Field{.{ .id = @fromBackingInt(0x0f5), .value = .{ .kind = .object, .as = .{ .object = &frame } } }};
+    var root: Object = .{ .class = .root, .kind = .other, .oid = 7, .owner = null, .as = undefined, .rest = .of(&fields) };
+    for ([_]*Object{ &node, &given, &signal }) |o| o.owner = &frame;
+    taken.owner = &node;
+    constant.owner = &given;
+    frame.owner = &root;
+    const diagram: model.Heap = .{ .root = &root };
+
+    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null);
+
+    try std.testing.expectEqual(&frame, node_members.node.frame.?);
+    try std.testing.expectEqual(&node, taken_members.node.?);
+    try std.testing.expectEqual(&given, given_members.node.?);
+    try std.testing.expectEqual(Role.constant, given_members.role);
+    try std.testing.expectEqual(model.TerminalHolder.Direction.sink, taken_members.direction);
+    try std.testing.expectEqual(&signal, taken_members.wire.?);
+    try std.testing.expectEqual(&given, wire_members.source.?);
+    try std.testing.expectEqual(&frame, given_members.frame.?);
+}

@@ -5,6 +5,7 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const codec = @import("codec.zig");
+const computed = @import("diagram.zig");
 const container = @import("container.zig");
 const declared = @import("declared.zig");
 const heap = @import("heap.zig");
@@ -430,6 +431,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
+    try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, doc.diagram_links);
     return doc;
 }
 

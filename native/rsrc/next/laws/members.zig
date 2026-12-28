@@ -143,6 +143,7 @@ const Kinds = struct {
 
     fn node(s: *Kinds, o: *const lw.Object, n: lw.Node) void {
         for (n.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder);
+        s.one(o, "the frame", n.frame, .frame);
         s.label(o, n.label);
     }
 
@@ -158,7 +159,7 @@ const Kinds = struct {
                 }
                 s.label(o, o.as.wire.label);
             },
-            .node => s.node(o, o.as.node.*),
+            .node, .sub_vi, .variable, .call_library, .property_node, .invoke_node => s.node(o, o.as.node.*),
             .primitive => s.node(o, o.as.primitive.node),
             .structure, .loop, .flat_sequence, .case_structure => {
                 s.node(o, o.as.structure.node);

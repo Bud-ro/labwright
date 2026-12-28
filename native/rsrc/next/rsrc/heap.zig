@@ -601,7 +601,7 @@ fn blank(b: *Bump, class: catalog.Class, oid: u32, owner: ?*const Object) error{
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
-        inline .frame, .wire, .node, .primitive, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .label, .part, .constant, .control, .dco, .pane => |k| {
+        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .label, .part, .constant, .control, .dco, .pane => |k| {
             const Pair = extern struct { object: Object, members: KindOf(k) };
             const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
             pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);

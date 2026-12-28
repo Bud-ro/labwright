@@ -33,6 +33,7 @@ test {
     _ = @import("rsrc/text.zig");
     _ = @import("rsrc/types.zig");
     _ = @import("rsrc/declared.zig");
+    _ = @import("rsrc/diagram.zig");
     _ = @import("rsrc/fixed.zig");
     _ = @import("model/versions.zig");
     _ = @import("rsrc/zlib.zig");

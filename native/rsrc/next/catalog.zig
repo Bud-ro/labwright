@@ -484,6 +484,7 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x0b8)), .width = .four },
     .{ .id = .nRC, .holds = .point },
     .{ .id = .nodeName, .holds = .text },
+    .{ .id = .path, .holds = .bytes },
     .{ .id = .omidTypeDesc, .holds = .type },
     .{ .id = .oMId, .width = .two },
     .{ .id = .oRC, .holds = .point },
@@ -527,7 +528,7 @@ pub const fields = [_]Field{
 };
 
 /// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, label, part, constant, control, dco, pane };
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, label, part, constant, control, dco, pane };
 
 pub const KindOf = struct { kind: Kind, classes: []const Class };
 
@@ -535,7 +536,12 @@ pub const KindOf = struct { kind: Kind, classes: []const Class };
 pub const kinds = [_]KindOf{
     .{ .kind = .frame, .classes = &.{ .frame, .math_script_frame } },
     .{ .kind = .wire, .classes = &.{.signal} },
-    .{ .kind = .node, .classes = &.{ .source_node, .sub_vi_call, .variable, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .bundle_by_name, .convert_unit, .call_library, .compound_arithmetic, .property_node, .scan_from_string, .format_into_string, .invoke_node, .call_by_reference, .matlab_script_node, .local_variable, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .polymorphic_vi_call, .waveform_node, .event_data_node, .register_for_events, .constructor_node, .event_refnum_node, .strict_static_vi_reference, .class_method_call, .initialize_array, .reshape_array, .class_method_call0124, .shared_variable, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
+    .{ .kind = .sub_vi, .classes = &.{ .sub_vi_call, .polymorphic_vi_call, .class_method_call, .class_method_call0124, .strict_static_vi_reference } },
+    .{ .kind = .variable, .classes = &.{ .variable, .local_variable, .shared_variable } },
+    .{ .kind = .call_library, .classes = &.{.call_library} },
+    .{ .kind = .property_node, .classes = &.{.property_node} },
+    .{ .kind = .invoke_node, .classes = &.{ .invoke_node, .constructor_node } },
+    .{ .kind = .node, .classes = &.{ .source_node, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .bundle_by_name, .convert_unit, .compound_arithmetic, .scan_from_string, .format_into_string, .call_by_reference, .matlab_script_node, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .waveform_node, .event_data_node, .register_for_events, .event_refnum_node, .initialize_array, .reshape_array, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
     .{ .kind = .primitive, .classes = &.{.primitive} },
     .{ .kind = .loop, .classes = &.{ .for_loop, .while_loop } },
     .{ .kind = .flat_sequence, .classes = &.{.flat_sequence} },
