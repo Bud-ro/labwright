@@ -17,11 +17,11 @@ pub const Held = struct { object: *const lw.Object, fields: []const lw.Field, ho
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
 /// that it declares on every part of the heaps of `doc`.
 pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const w: Walker = .{ .arena = arena.allocator(), .doc = doc };
+    var depths: law.Depths = .{ .gpa = gpa, .doc = doc };
+    defer depths.deinit();
+    const w: Walker = .{ .depths = &depths };
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
-        if (h) |heap| w.object(heap.root, null, panel, visit);
+        if (h) |heap| w.object(heap.root, null, panel, 0, visit);
     }
 }
 
@@ -30,33 +30,32 @@ fn call(visit: anytype, comptime name: []const u8, part: anytype) void {
 }
 
 const Walker = struct {
-    arena: std.mem.Allocator,
-    doc: *const lw.Doc,
+    depths: *law.Depths,
 
-    fn object(w: Walker, o: *const lw.Object, holder: ?*const lw.Object, panel: bool, visit: anytype) void {
-        const all = law.fieldsOf(w.arena, w.doc, o);
+    fn object(w: Walker, o: *const lw.Object, holder: ?*const lw.Object, panel: bool, depth: usize, visit: anytype) void {
+        const all = w.depths.fields(depth, o);
         call(visit, "object", Held{ .object = o, .fields = all, .holder = holder });
-        w.fields(all, panel, o, o, visit);
+        w.fields(all, panel, o, o, depth, visit);
     }
 
-    fn fields(w: Walker, all: []const lw.Field, panel: bool, owner: ?*const lw.Object, holder: *const lw.Object, visit: anytype) void {
+    fn fields(w: Walker, all: []const lw.Field, panel: bool, owner: ?*const lw.Object, holder: *const lw.Object, depth: usize, visit: anytype) void {
         for (all) |f| {
             call(visit, "field", Site{ .panel = panel, .owner = owner, .field = f });
-            w.value(f.value, panel, holder, visit);
+            w.value(f.value, panel, holder, depth, visit);
         }
     }
 
-    fn value(w: Walker, v: lw.Value, panel: bool, holder: *const lw.Object, visit: anytype) void {
+    fn value(w: Walker, v: lw.Value, panel: bool, holder: *const lw.Object, depth: usize, visit: anytype) void {
         call(visit, "value", v);
         switch (v.kind) {
-            .object => w.object(v.as.object, holder, panel, visit),
+            .object => w.object(v.as.object, holder, panel, depth + 1, visit),
             .record => {
                 call(visit, "record", v.as.record);
-                w.fields(v.as.record.rest.items(), panel, null, holder, visit);
+                w.fields(v.as.record.rest.items(), panel, null, holder, depth, visit);
             },
             .list => {
                 call(visit, "list", v.as.list);
-                for (v.as.list.items.items()) |item| w.value(item.value, panel, holder, visit);
+                for (v.as.list.items.items()) |item| w.value(item.value, panel, holder, depth, visit);
             },
             .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
         }
@@ -346,10 +345,10 @@ fn signalKindBitsClear(ctx: *Ctx, doc: *const lw.Doc) void {
 fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var v: ConstValues = .{ .ctx = ctx };
-    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
-    defer arena.deinit();
-    const w: Walker = .{ .arena = arena.allocator(), .doc = doc };
-    if (doc.block_diagram) |heap| w.object(heap.root, null, false, &v);
+    var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
+    defer depths.deinit();
+    const w: Walker = .{ .depths = &depths };
+    if (doc.block_diagram) |heap| w.object(heap.root, null, false, 0, &v);
 }
 
 fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds {
@@ -374,20 +373,19 @@ fn kindOf(holds: lw.catalog.Holds) lw.Value.Kind {
 
 const Holding = struct {
     ctx: *Ctx,
-    arena: std.mem.Allocator,
-    doc: *const lw.Doc,
+    depths: *law.Depths,
     typeless: bool,
 
-    fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class) void {
-        for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder);
+    fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class, depth: usize) void {
+        for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder, depth);
     }
 
-    fn value(s: *Holding, v: lw.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class) void {
+    fn value(s: *Holding, v: lw.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class, depth: usize) void {
         switch (v.kind) {
-            .object => return s.fields(law.fieldsOf(s.arena, s.doc, v.as.object), null),
-            .record => return s.fields(v.as.record.rest.items(), v.as.record.class),
+            .object => return s.fields(s.depths.fields(depth + 1, v.as.object), null, depth + 1),
+            .record => return s.fields(v.as.record.rest.items(), v.as.record.class, depth),
             .list => {
-                for (v.as.list.items.items()) |item| s.value(item.value, holds, id, holder);
+                for (v.as.list.items.items()) |item| s.value(item.value, holds, id, holder, depth);
                 return;
             },
             .reference => return,
@@ -404,11 +402,11 @@ const Holding = struct {
 
 fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
-    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
-    defer arena.deinit();
-    var h: Holding = .{ .ctx = ctx, .arena = arena.allocator(), .doc = doc, .typeless = doc.types.len == 0 };
+    var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
+    defer depths.deinit();
+    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = doc.types.len == 0 };
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
-        if (heap) |present| h.fields(law.fieldsOf(h.arena, doc, present.root), null);
+        if (heap) |present| h.fields(depths.fields(0, present.root), null, 0);
     }
 }
 
@@ -550,17 +548,17 @@ fn ringValues(ctx: *Ctx, doc: *const lw.Doc) void {
 const objectType = internal.rsrc.heap.typeOf;
 
 /// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under `o`, `owner` the
-/// innermost object, with the fields of each object as the file stores them, allocated with `arena`.
-fn eachUnder(ctx: *Ctx, arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
-    for (law.fieldsOf(arena, doc, o)) |f| underValue(ctx, arena, doc, o, f.id, f.value, check);
+/// innermost object, with the fields of each object as the file stores them.
+fn eachUnder(ctx: *Ctx, depths: *law.Depths, depth: usize, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+    for (depths.fields(depth, o)) |f| underValue(ctx, depths, depth, o, f.id, f.value, check);
 }
 
-fn underValue(ctx: *Ctx, arena: std.mem.Allocator, doc: *const lw.Doc, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
     check(ctx, owner, id, v);
     switch (v.kind) {
-        .object => eachUnder(ctx, arena, doc, v.as.object, check),
-        .record => for (v.as.record.rest.items()) |f| underValue(ctx, arena, doc, owner, f.id, f.value, check),
-        .list => for (v.as.list.items.items()) |item| underValue(ctx, arena, doc, owner, id, item.value, check),
+        .object => eachUnder(ctx, depths, depth + 1, v.as.object, check),
+        .record => for (v.as.record.rest.items()) |f| underValue(ctx, depths, depth, owner, f.id, f.value, check),
+        .list => for (v.as.list.items.items()) |item| underValue(ctx, depths, depth, owner, id, item.value, check),
         .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
     }
 }
@@ -573,10 +571,10 @@ fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.V
 
 fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
-    var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
-    defer arena.deinit();
+    var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
+    defer depths.deinit();
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
-        if (h) |heap| eachUnder(ctx, arena.allocator(), doc, heap.root, typedRead);
+        if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, typedRead);
     }
 }
 

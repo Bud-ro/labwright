@@ -75,17 +75,15 @@ const Lifted = struct {
 const Ordered = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
-    scratch: ?std.heap.ArenaAllocator = null,
+    depths: ?law.Depths = null,
 
     fn deinit(s: *Ordered) void {
-        if (s.scratch) |*a| a.deinit();
+        if (s.depths) |*d| d.deinit();
     }
 
     pub fn object(s: *Ordered, held: objects.Held) void {
-        if (s.scratch == null) s.scratch = .init(s.ctx.gpa);
-        const scratch = &s.scratch.?;
-        defer _ = scratch.reset(.retain_capacity);
-        const all = law.fieldsOf(scratch.allocator(), s.doc, held.object);
+        if (s.depths == null) s.depths = .{ .gpa = s.ctx.gpa, .doc = s.doc };
+        const all = s.depths.?.fields(0, held.object);
         if (all.len < 2) return;
         for (all[0 .. all.len - 1], all[1..]) |a, b| {
             if (a.id != b.id and !heap.precedes(held.object.class, a.id, b.id)) s.ctx.fail("an object of class 0x{x} writes field 0x{x} before 0x{x}", .{ @backingInt(held.object.class), @backingInt(a.id), @backingInt(b.id) });

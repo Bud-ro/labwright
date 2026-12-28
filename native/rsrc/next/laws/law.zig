@@ -117,6 +117,26 @@ pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.Objec
     return internal.rsrc.heap.fieldsOf(arena, o, doc.version()) catch oom();
 }
 
+/// DRAFT: The fields of the objects along one path of a walk down a heap: those of the object at each depth
+/// in an arena of their own, which the next object at that depth takes over.
+pub const Depths = struct {
+    gpa: std.mem.Allocator,
+    doc: *const lw.Doc,
+    arenas: std.ArrayList(std.heap.ArenaAllocator) = .empty,
+
+    pub fn fields(d: *Depths, depth: usize, o: *const lw.Object) []const lw.Field {
+        while (d.arenas.items.len <= depth) d.arenas.append(d.gpa, .init(d.gpa)) catch oom();
+        const arena = &d.arenas.items[depth];
+        _ = arena.reset(.retain_capacity);
+        return fieldsOf(arena.allocator(), d.doc, o);
+    }
+
+    pub fn deinit(d: *Depths) void {
+        for (d.arenas.items) |*a| a.deinit();
+        d.arenas.deinit(d.gpa);
+    }
+};
+
 /// DRAFT: Whether `o` is an object of `heap`.
 pub fn inHeap(heap: *const lw.Heap, o: *const lw.Object) bool {
     var at: ?*const lw.Object = o;
