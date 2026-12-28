@@ -23,20 +23,22 @@ pub const Object = extern struct {
     bounds: Rect = .{},
     // TODO: a document whose types are not decoded keeps typeDescIndex in `rest`, as the number it stores.
     typeDescIndex: ?*const *const Type = null,
-    /// DRAFT: the member `kind` names; none for kind `other`
+    /// DRAFT: the member `kind` names, the object's members of its kind; none for kind `other`
     as: extern union {
-        frame: Frame,
-        wire: Wire,
-        node: Node,
-        primitive: Primitive,
-        structure: Structure,
-        terminal_holder: TerminalHolder,
-        terminal: Terminal,
-        label: Label,
-        constant: Constant,
-        control: Control,
-        dco: Dco,
-        pane: Pane,
+        frame: *Frame,
+        wire: *Wire,
+        node: *Node,
+        primitive: *Primitive,
+        structure: *Structure,
+        case_structure: *CaseStructure,
+        terminal_holder: *TerminalHolder,
+        terminal: *Terminal,
+        label: *Label,
+        part: *Part,
+        constant: *Constant,
+        control: *Control,
+        dco: *Dco,
+        pane: *Pane,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -122,6 +124,14 @@ pub const Primitive = extern struct {
 pub const Structure = extern struct {
     node: Node = .{},
     frames: Slice(*const Object) = .empty,
+    // TODO: the frame a structure shows, as the old reader takes it; not established.
+    dIdx: i32 = 0,
+};
+
+pub const CaseStructure = extern struct {
+    structure: Structure = .{},
+    /// DRAFT: the frame that runs when no selector value matches
+    selectDefaultCase: i32 = 0,
 };
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
@@ -134,6 +144,8 @@ pub const TerminalHolder = extern struct {
 pub const Terminal = extern struct {
     termBounds: Rect = .{},
     termHotPoint: Point = .{},
+    /// DRAFT: the picture drawn for the terminal
+    termBMPs: u32 = 0,
 };
 
 pub const Label = extern struct {
@@ -141,6 +153,12 @@ pub const Label = extern struct {
     backgroundColor: Color = .{},
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
+};
+
+/// DRAFT: A part of a control, which draws some of it.
+pub const Part = extern struct {
+    fgColor: Color = .{},
+    backgroundColor: Color = .{},
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.

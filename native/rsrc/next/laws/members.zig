@@ -21,9 +21,39 @@ fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
         fn check(ctx: *Ctx, doc: *const lw.Doc) void {
             if (!anyHeap(ctx, doc)) return;
             var v: T = .{ .ctx = ctx, .doc = doc };
-            objects.walk(ctx.gpa, doc, &v);
+            for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+                if (h) |present| Walk(T).object(&v, present.root, null);
+            }
+            if (@hasDecl(T, "deinit")) v.deinit();
         }
     }.check;
+}
+
+/// DRAFT: Visits every object under a root, reading the model alone: the objects of `rest` and those its
+/// members hold as their own.
+fn Walk(T: type) type {
+    return struct {
+        const Child = struct { visit: *T, holder: *const lw.Object };
+
+        fn object(visit: *T, o: *const lw.Object, holder: ?*const lw.Object) void {
+            visit.object(.{ .object = o, .fields = &.{}, .holder = holder });
+            for (o.rest.items()) |f| value(visit, f.value, o);
+            heap.eachChild(o, Child{ .visit = visit, .holder = o }, child);
+        }
+
+        fn child(c: Child, o: *const lw.Object) void {
+            object(c.visit, o, c.holder);
+        }
+
+        fn value(visit: *T, v: lw.Value, holder: *const lw.Object) void {
+            switch (v.kind) {
+                .object => object(visit, v.as.object, holder),
+                .record => for (v.as.record.rest.items()) |f| value(visit, f.value, holder),
+                .list => for (v.as.list.items.items()) |item| value(visit, item.value, holder),
+                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+            }
+        }
+    };
 }
 
 const Lifted = struct {
@@ -43,9 +73,17 @@ const Lifted = struct {
 const Ordered = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    scratch: ?std.heap.ArenaAllocator = null,
+
+    fn deinit(s: *Ordered) void {
+        if (s.scratch) |*a| a.deinit();
+    }
 
     pub fn object(s: *Ordered, held: objects.Held) void {
-        const all = held.fields;
+        if (s.scratch == null) s.scratch = .init(s.ctx.gpa);
+        const scratch = &s.scratch.?;
+        defer _ = scratch.reset(.retain_capacity);
+        const all = law.fieldsOf(scratch.allocator(), s.doc, held.object);
         if (all.len < 2) return;
         for (all[0 .. all.len - 1], all[1..]) |a, b| {
             if (a.id != b.id and !heap.precedes(held.object.class, a.id, b.id)) s.ctx.fail("an object of class 0x{x} writes field 0x{x} before 0x{x}", .{ @backingInt(held.object.class), @backingInt(a.id), @backingInt(b.id) });
@@ -120,9 +158,9 @@ const Kinds = struct {
                 }
                 s.label(o, o.as.wire.label);
             },
-            .node => s.node(o, o.as.node),
+            .node => s.node(o, o.as.node.*),
             .primitive => s.node(o, o.as.primitive.node),
-            .structure => {
+            .structure, .case_structure => {
                 s.node(o, o.as.structure.node);
                 s.each(o, "a frame", o.as.structure.frames.items(), .frame);
             },
@@ -134,7 +172,7 @@ const Kinds = struct {
             },
             .constant => s.one(o, "the control", o.as.constant.ddoRef, .control),
             .dco => s.one(o, "the control", o.as.dco.ddoRef, .control),
-            .terminal, .label, .control, .pane => {},
+            .terminal, .label, .part, .control, .pane => {},
         }
     }
 };

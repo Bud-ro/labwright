@@ -213,7 +213,7 @@ const Decoder = struct {
             .open => {
                 if (a.are(.{ .class = true, .uid = true })) {
                     const c = try class(a.class);
-                    const o = try d.bump.create(Object, blank(c, a.uid, d.object));
+                    const o = try blank(&d.bump, c, a.uid, d.object);
                     try d.objects.append(d.arena, .{ .oid = o.oid, .object = o, .heap = d.which });
                     const outer = d.object;
                     d.object = o;
@@ -370,27 +370,32 @@ const Decoder = struct {
 };
 
 /// DRAFT: A member of an object that holds a field: the field, the member's type, where it sits in the
-/// object and its default.
-const Member = struct { id: catalog.FieldId, T: type, at: usize, default: *const anyopaque };
+/// object, or in the struct of its kind when `in_kind`, and its default.
+const Member = struct { id: catalog.FieldId, T: type, in_kind: bool, at: usize, default: *const anyopaque };
 
-fn membersIn(S: type, base: usize, before: []const Member) []const Member {
+fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []const Member {
     var all = before;
     const info = @typeInfo(S).@"struct";
     for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
         if (@hasField(catalog.FieldId, name)) {
-            all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
-        } else if (T == model.Node) {
-            all = membersIn(T, base + @offsetOf(S, name), all);
+            all = all ++ .{Member{ .id = @field(catalog.FieldId, name), .T = T, .in_kind = in_kind, .at = base + @offsetOf(S, name), .default = attrs.default_value_ptr.? }};
+        } else if (T == model.Node or T == model.Structure) {
+            all = membersIn(T, in_kind, base + @offsetOf(S, name), all);
         }
     }
     return all;
 }
 
+/// DRAFT: The struct that holds the members of an object of `kind` beyond those of every object.
+fn KindOf(comptime kind: catalog.Kind) type {
+    return @typeInfo(@FieldType(@FieldType(Object, "as"), @tagName(kind))).pointer.child;
+}
+
 /// DRAFT: The members of an object of `kind` that hold fields: those of every object, then those of its kind.
 fn members(comptime kind: catalog.Kind) []const Member {
-    const common = membersIn(Object, 0, &.{});
+    const common = membersIn(Object, false, 0, &.{});
     if (kind == .other) return common;
-    return membersIn(@FieldType(@FieldType(Object, "as"), @tagName(kind)), @offsetOf(Object, "as"), common);
+    return membersIn(KindOf(kind), true, 0, common);
 }
 
 const max_members = max: {
@@ -400,11 +405,13 @@ const max_members = max: {
 };
 
 fn slot(comptime m: Member, o: *Object) *m.T {
-    return @ptrCast(@alignCast(@as([*]u8, @ptrCast(o)) + m.at));
+    const base: [*]u8 = if (m.in_kind) @ptrCast(o.as.frame) else @ptrCast(o);
+    return @ptrCast(@alignCast(base + m.at));
 }
 
 fn get(comptime m: Member, o: *const Object) *const m.T {
-    return @ptrCast(@alignCast(@as([*]const u8, @ptrCast(o)) + m.at));
+    const base: [*]const u8 = if (m.in_kind) @ptrCast(o.as.frame) else @ptrCast(o);
+    return @ptrCast(@alignCast(base + m.at));
 }
 
 fn isDefault(comptime m: Member, v: *const m.T) bool {
@@ -413,13 +420,19 @@ fn isDefault(comptime m: Member, v: *const m.T) bool {
     return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
 }
 
-fn blank(class: catalog.Class, oid: u32, owner: ?*const Object) Object {
-    var o: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
-    switch (o.kind) {
-        .other => {},
-        inline .frame, .wire, .node, .primitive, .structure, .terminal_holder, .terminal, .label, .constant, .control, .dco, .pane => |k| o.as = @unionInit(@FieldType(Object, "as"), @tagName(k), .{}),
+/// DRAFT: A new object of `class` with every member at its default, and the struct of its kind beside it in
+/// one allocation.
+fn blank(b: *Bump, class: catalog.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
+    const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
+    switch (fixed.kind) {
+        .other => return b.create(Object, fixed),
+        inline .frame, .wire, .node, .primitive, .structure, .case_structure, .terminal_holder, .terminal, .label, .part, .constant, .control, .dco, .pane => |k| {
+            const Pair = extern struct { object: Object, members: KindOf(k) };
+            const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
+            pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);
+            return &pair.object;
+        },
     }
-    return o;
 }
 
 const has_always = all: {
