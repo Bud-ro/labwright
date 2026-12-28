@@ -1,5 +1,7 @@
 //! DRAFT: The types of a document: what LabVIEW calls type descriptors. Every type is laid out for C.
 
+const std = @import("std");
+
 const catalog = @import("../catalog.zig");
 const Slice = @import("slice.zig").Slice;
 const Version = @import("versions.zig").Version;
@@ -274,3 +276,32 @@ pub const DataSpace = extern struct {
         _31: u1 = 0,
     };
 };
+
+/// DRAFT: The type `t` comes to once the bases of typedefs are followed.
+pub fn resolved(t: *const Type) *const Type {
+    var at = t;
+    while (at.code.shape() == .typedef) at = at.as.typedef.base;
+    return at;
+}
+
+/// DRAFT: Whether `t` is LabVIEW's error cluster: a cluster of a boolean, a 32-bit integer and a string, in that
+/// order, each after its typedefs.
+pub fn isErrorCluster(t: *const Type) bool {
+    const c = resolved(t);
+    if (c.code != .cluster) return false;
+    const m = c.as.cluster.members.items();
+    return m.len == 3 and resolved(m[0]).code == .boolean and resolved(m[1]).code == .i32 and resolved(m[2]).code == .string;
+}
+
+test isErrorCluster {
+    const status: Type = .{ .code = .boolean, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const code: Type = .{ .code = .i32, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const source: Type = .{ .code = .string, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .string = .{ .size = -1 } } };
+    const members = [_]*const Type{ &status, &code, &source };
+    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
+    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster } } };
+
+    try std.testing.expect(isErrorCluster(&named));
+    try std.testing.expect(!isErrorCluster(&code));
+    try std.testing.expectEqual(&cluster, resolved(&named));
+}

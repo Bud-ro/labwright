@@ -14,7 +14,8 @@ const Field = model.Field;
 const Item = model.Item;
 const Object = model.Object;
 const Slice = @import("../model/slice.zig").Slice;
-const Type = @import("../model/types.zig").Type;
+const Type = types.Type;
+const types = @import("../model/types.zig");
 const Value = model.Value;
 const eql = @import("../model/eql.zig").eql;
 const Version = @import("../model/versions.zig").Version;
@@ -1376,9 +1377,7 @@ pub fn fillTypeDefaults(entries: []const Entry) void {
 
 /// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
-    var t = (o.typeDescIndex orelse return null).*;
-    while (t.code.shape() == .typedef) t = t.as.typedef.base;
-    return t;
+    return types.resolved((o.typeDescIndex orelse return null).*);
 }
 
 const Width = struct { len: u4, signed: bool };

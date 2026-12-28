@@ -19,6 +19,7 @@ test {
     _ = @import("model/document.zig");
     _ = @import("model/eql.zig");
     _ = @import("model/slice.zig");
+    _ = @import("model/types.zig");
     _ = @import("rsrc/codec.zig");
     _ = @import("rsrc/container.zig");
     _ = @import("rsrc/icons.zig");
