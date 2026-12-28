@@ -95,6 +95,9 @@ pub fn terminal(o: *const Object) void {
         .terminal, .tunnel, .shift_register => {
             h.area = d.as.terminal.area;
             h.attach = add(add(middle(h.area), d.as.terminal.termHotPoint), hotPoint(d, h.direction));
+            if (h.node) |n| {
+                if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
+            }
         },
         .constant => {
             const c = d.as.constant.ddoRef orelse return;
@@ -163,24 +166,41 @@ fn join(a: Rect, b: Rect) Rect {
 }
 
 /// DRAFT: Where a part that draws a terminal meets its wire when it stores no termHotPoint, from the middle of
-/// its area: 8 to the left on the strip of 8 wide by which a cluster enters a Bundle or Bundle By Name node, and
-/// 6 right and 6 down on a terminal of a built-in function that takes or gives a cluster.
+/// its area: 8 to the left on the strip of 8 wide by which a cluster enters a Bundle or Bundle By Name node.
 fn hotPoint(d: *const Object, direction: model.TerminalHolder.Direction) Point {
     const a = d.as.terminal.area;
     return switch (d.class) {
         .by_name_terminal, .bundle_terminal => if (direction == .sink and a.right -% a.left == strip_width) .{ .h = -strip_width } else .{},
-        .primitive_cluster_terminal => .{ .v = 6, .h = 6 },
         else => .{},
     };
 }
 
 const strip_width = 8;
 
-/// DRAFT: Whether LabVIEW meets terminal `o` where the icon of its built-in function places it, which the file
-/// does not hold.
-pub fn iconPlaced(o: *const Object) bool {
-    const d = o.as.terminal_holder.dcoRef orelse return false;
-    return d.class == .primitive_terminal;
+/// DRAFT: Where the termBounds of the terminals of `n`, a node of a built-in function, count from in the node:
+/// the offset `catalog.icon_offsets` gives, else that which centers the box of their termBounds in the node.
+pub fn iconOffset(n: *const Object) Point {
+    var box: ?Rect = null;
+    for (n.as.primitive.node.terminals.items()) |t| {
+        const d = t.as.terminal_holder.dcoRef orelse continue;
+        if (d.kind != .terminal) continue;
+        const r = d.as.terminal.termBounds;
+        box = if (box) |b| join(b, r) else r;
+    }
+    const b = box orelse return .{};
+    var at: Point = .{ .v = centered(b.top, b.bottom), .h = centered(b.left, b.right) };
+    for (catalog.icon_offsets) |o| {
+        if (o.id != n.as.primitive.primResID) continue;
+        switch (o.axis) {
+            .v => at.v = o.at,
+            .h => at.h = o.at,
+        }
+    }
+    return at;
+}
+
+fn centered(low: i16, high: i16) i16 {
+    return @divFloor(catalog.primitive_side - (high -% low) + 1, 2) -% low;
 }
 
 /// DRAFT: The attach of terminal `end` where its area is placed.
@@ -205,7 +225,7 @@ pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void 
         .path => runs: {
             if (terminals.len != 2) return;
             const end = placed(terminals[1]) orelse return;
-            break :runs try path(arena, r, start, end, iconPlaced(terminals[0].?) and !iconPlaced(terminals[1].?)) orelse return;
+            break :runs try path(arena, r, start, end) orelse return;
         },
         .tree => runs: {
             const walked = try tree(arena, r, start) orelse return;
@@ -217,13 +237,11 @@ pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void 
     w.ends = .of(try ends(arena, terminals, runs, r.shape));
 }
 
-/// DRAFT: Whether a leaf of `runs` meets each end of `terminals` but the first that is placed and not placed by
-/// the icon of a built-in function.
+/// DRAFT: Whether a leaf of `runs` meets each end of `terminals` but the first that is placed.
 fn meetsAll(terminals: []const ?*const Object, runs: []const Segment) bool {
     for (terminals[1..]) |end| {
         const t = end orelse continue;
         const at = placed(t) orelse continue;
-        if (iconPlaced(t)) continue;
         for (runs, 0..) |run, k| {
             if (std.meta.eql(run.to, at) and (k + 1 == runs.len or !std.meta.eql(runs[k + 1].from, run.to))) break;
         } else return false;
@@ -236,7 +254,7 @@ fn meetsAll(terminals: []const ?*const Object, runs: []const Segment) bool {
 fn solve(terminals: []const ?*const Object, runs: []Segment) void {
     const seed = for (terminals[1..]) |end| {
         const t = end orelse continue;
-        if (placed(t) != null and !iconPlaced(t)) break t.as.terminal_holder.attach;
+        if (placed(t) != null) break t.as.terminal_holder.attach;
     } else return;
     var found: ?Point = null;
     var by: Point = .{};
@@ -283,23 +301,14 @@ fn ends(arena: std.mem.Allocator, terminals: []const ?*const Object, runs: []con
     return out[0..n];
 }
 
-/// DRAFT: The end of `terminals` not yet in `found` that a leaf at `p` meets: the one whose attach is `p`, else
-/// the one terminal placed by its function's icon whose area holds `p`.
+/// DRAFT: The end of `terminals` not yet in `found` that a leaf at `p` meets: the one whose attach is `p`.
 fn leafEnd(terminals: []const ?*const Object, found: []const End, p: Point) ?*const Object {
-    var held: ?*const Object = null;
-    var count: usize = 0;
     for (terminals[1..]) |end| {
         const t = end orelse continue;
-        if (taken(found, t)) continue;
-        const h = t.as.terminal_holder;
-        if (placed(t) == null) continue;
-        if (std.meta.eql(h.attach, p) and !iconPlaced(t)) return t;
-        if (iconPlaced(t) and holds(h.area, p)) {
-            held = t;
-            count += 1;
-        }
+        if (taken(found, t) or placed(t) == null) continue;
+        if (std.meta.eql(t.as.terminal_holder.attach, p)) return t;
     }
-    return if (count == 1) held else null;
+    return null;
 }
 
 fn taken(found: []const End, t: *const Object) bool {
@@ -307,10 +316,6 @@ fn taken(found: []const End, t: *const Object) bool {
         if (e.terminal == t) return true;
     }
     return false;
-}
-
-fn holds(r: Rect, p: Point) bool {
-    return p.h >= r.left and p.h < r.right and p.v >= r.top and p.v < r.bottom;
 }
 
 /// DRAFT: One of the four directions, as a step of one pixel.
@@ -356,10 +361,9 @@ const left: Step = .{ .v = 0, .h = -1 };
 const right: Step = .{ .v = 0, .h = 1 };
 
 /// DRAFT: The segments of a path from `start` whose far end meets `end`: one per stored run, then the last run
-/// along its axis to the coordinate of `end` on that axis. Where `pinned`, the coordinate of `start` across the
-/// last run is not known and is taken from `end`, which the last run meets. Null where the path turns other
-/// than positive or negative.
-pub fn path(arena: std.mem.Allocator, r: Route, start: Point, end: Point, pinned: bool) error{OutOfMemory}!?[]Segment {
+/// along its axis to the coordinate of `end` on that axis. Null where the path turns other than positive or
+/// negative.
+pub fn path(arena: std.mem.Allocator, r: Route, start: Point, end: Point) error{OutOfMemory}!?[]Segment {
     var step = Step.of(r.start) orelse return null;
     const lengths = r.lengths.items();
     const turns = r.turns.items();
@@ -377,11 +381,6 @@ pub fn path(arena: std.mem.Allocator, r: Route, start: Point, end: Point, pinned
         at = next;
     }
     if (turns.len != 0) step = step.turned(turns[turns.len - 1] == .positive);
-    if (pinned) {
-        const by: Point = if (step.horizontal()) .{ .v = end.v -% at.v } else .{ .h = end.h -% at.h };
-        for (out[0..n]) |*x| x.* = .{ .from = add(x.from, by), .to = add(x.to, by) };
-        at = add(at, by);
-    }
     const last: Point = if (step.horizontal()) .{ .v = at.v, .h = end.h } else .{ .v = end.v, .h = at.h };
     if (!std.meta.eql(last, at) or n == 0) {
         out[n] = .{ .from = at, .to = last };
@@ -475,14 +474,12 @@ test path {
     defer arena.deinit();
     const r: Route = .{ .shape = .path, .start = .{ .right = true }, .turns = .of(&[_]Turn{ .positive, .negative }), .lengths = .of(&[_]u16{ 10, 5 }) };
 
-    const segments = (try path(arena.allocator(), r, .{ .v = 0, .h = 0 }, .{ .v = 5, .h = -3 }, false)).?;
-    const moved = (try path(arena.allocator(), r, .{ .v = 0, .h = 0 }, .{ .v = 7, .h = -3 }, true)).?;
+    const segments = (try path(arena.allocator(), r, .{ .v = 0, .h = 0 }, .{ .v = 5, .h = -3 })).?;
 
     try std.testing.expectEqual(3, segments.len);
     try std.testing.expectEqual(Point{ .v = 0, .h = 10 }, segments[0].to);
     try std.testing.expectEqual(Point{ .v = 5, .h = 10 }, segments[1].to);
     try std.testing.expectEqual(Point{ .v = 5, .h = -3 }, segments[2].to);
-    try std.testing.expectEqual(Point{ .v = 2, .h = 0 }, moved[0].from);
 }
 
 test tree {

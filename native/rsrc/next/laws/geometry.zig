@@ -8,7 +8,6 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
-const geometry = internal.rsrc.geometry;
 const route = internal.rsrc.route;
 
 /// DRAFT: Calls `visit.object(o)` on every object of the block diagram of `doc`.
@@ -96,7 +95,7 @@ const PathsClose = struct {
         if (w.compressedWireTable.shape != .path or w.terminals.len != 2) return;
         const a = w.terminals.items()[0] orelse return;
         const b = w.terminals.items()[1] orelse return;
-        if (!placed(a) or !placed(b) or geometry.iconPlaced(a) or geometry.iconPlaced(b)) return;
+        if (!placed(a) or !placed(b)) return;
         const segs = w.segments.items();
         if (segs.len == 0) return s.ctx.fail("the path of wire {d} is not walked", .{o.oid});
         const at = b.as.terminal_holder.attach;
@@ -115,7 +114,7 @@ const TreesReach = struct {
         if (w.compressedWireTable.shape != .tree or w.segments.len == 0) return;
         for (w.terminals.items()[1..]) |end| {
             const t = end orelse continue;
-            if (!placed(t) or geometry.iconPlaced(t)) continue;
+            if (!placed(t)) continue;
             for (w.ends.items()) |e| {
                 if (e.terminal == t) break;
             } else s.ctx.fail("no leaf of the tree of wire {d} from {s}{s} meets its end {d}, a part of class {s}", .{ o.oid, partClass(w.terminals.items()[0].?), if (w.compressedWireTable.marks.len != 0) " with marks" else "", t.oid, partClass(t) });
@@ -187,6 +186,31 @@ const Depths = struct {
     }
 };
 
+const Square = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *Square, o: *const lw.Object) void {
+        if (o.kind != .primitive) return;
+        const side = lw.catalog.primitive_side;
+        if (o.bounds.right -% o.bounds.left != side or o.bounds.bottom -% o.bounds.top != side) s.ctx.fail("the node {d} of built-in function {d} is not {d} by {d}", .{ o.oid, o.as.primitive.primResID, side, side });
+    }
+};
+
+const Named = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *Named, o: *const lw.Object) void {
+        if (o.kind != .primitive) return;
+        const id = o.as.primitive.primResID;
+        for (lw.catalog.primitives) |p| {
+            if (p.id == id) return;
+        }
+        s.ctx.fail("built-in function {d} has no name", .{id});
+    }
+};
+
 const Indexing = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -211,10 +235,10 @@ const basic_snippet = "/rcpacini__LabVIEW-VI-Snippet/Examples/Snippets/basic.png
 const basic_segments = [_][2]lw.Point{
     .{ .{ .h = 74, .v = 9 }, .{ .h = 102, .v = 9 } },
     .{ .{ .h = 102, .v = 9 }, .{ .h = 102, .v = 21 } },
-    .{ .{ .h = 102, .v = 21 }, .{ .h = 111, .v = 21 } },
+    .{ .{ .h = 102, .v = 21 }, .{ .h = 117, .v = 21 } },
     .{ .{ .h = 74, .v = 43 }, .{ .h = 102, .v = 43 } },
     .{ .{ .h = 102, .v = 43 }, .{ .h = 102, .v = 31 } },
-    .{ .{ .h = 102, .v = 31 }, .{ .h = 111, .v = 31 } },
+    .{ .{ .h = 102, .v = 31 }, .{ .h = 117, .v = 31 } },
     .{ .{ .h = 127, .v = 26 }, .{ .h = 159, .v = 26 } },
 };
 
@@ -242,8 +266,10 @@ fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second, where neither is placed by the icon of a built-in function", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 482, .violations = 871, .reason = "574 paths from constants, 179 from feedback nodes (class 0x144) and 77 from shared library calls, whose first point no rule found places, 13 from cluster terminals of built-in functions, 12 from Scan From String, 10 others, and 6 paths that turn other than positive or negative" } },
-    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed and not placed by the icon of a built-in function", .check = .{ .document = check(TreesReach) }, .expect = .{ .documents = 920, .violations = 2979, .reason = "1586 ends of trees from terminals of built-in functions, 487 from shared library calls and 390 from constants, whose first point is not where the middle of their part puts it and is not found from the other ends alone, 410 of trees that store marks, and 106 of trees from other terminals" } },
+    .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .document = check(Square) } },
+    .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .document = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
+    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 659, .violations = 1263, .reason = "808 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
+    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .document = check(TreesReach) }, .expect = .{ .documents = 698, .violations = 1984, .reason = "680 ends of trees from shared library calls, 476 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 86 of trees from terminals of built-in functions and 213 of trees from other terminals" } },
     .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .document = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
     .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .document = check(EndsOnSegments) } },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records a lastSignalKind records a depth from 1 to 6", .check = .{ .document = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" } },

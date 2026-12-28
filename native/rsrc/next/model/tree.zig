@@ -336,10 +336,8 @@ pub const TerminalHolder = extern struct {
     /// terminal its own, of a constant's terminal that of the control that shows the value
     area: Rect = .{},
     /// DRAFT: the point a wire meets it at: the middle of `area`, moved by the termHotPoint of the part that
-    /// draws it, 8 left on the strip by which a cluster enters a Bundle node, and 6 right and down on a cluster
-    /// terminal of a built-in function
-    // TODO: of a terminal of a built-in function (primitive_terminal), LabVIEW meets it where the function's icon
-    // places it, which the file does not hold; the member then holds the middle of `area`.
+    /// draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a built-in
+    /// function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
     attach: Point = .{},
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold

@@ -956,3 +956,300 @@ pub const MeasureFlavor = enum(u16) {
     uint64_waveform = 0x14,
     _,
 };
+
+/// DRAFT: A built-in function: the primResID of its nodes and its name.
+pub const Primitive = struct { id: u32, name: []const u8 };
+
+/// DRAFT: Ascending by id.
+pub const primitives = [_]Primitive{
+    .{ .id = 1045, .name = "Complex To Polar" }, // TODO: named from its icon
+    .{ .id = 1046, .name = "Re/Im To Complex" }, // TODO: named from its icon
+    .{ .id = 1050, .name = "Add" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1051, .name = "Subtract" },
+    .{ .id = 1052, .name = "Multiply" },
+    .{ .id = 1053, .name = "Divide" },
+    .{ .id = 1055, .name = "Round To Nearest" },
+    .{ .id = 1056, .name = "Quotient & Remainder" }, // TODO: named from its icon
+    .{ .id = 1057, .name = "Increment" },
+    .{ .id = 1058, .name = "Decrement" },
+    .{ .id = 1059, .name = "Reciprocal" },
+    .{ .id = 1060, .name = "Square Root" },
+    .{ .id = 1061, .name = "And" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1062, .name = "Or" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1063, .name = "Exclusive Or" },
+    .{ .id = 1064, .name = "Not" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1069, .name = "Negate" },
+    .{ .id = 1070, .name = "Random Number (0-1)" },
+    .{ .id = 1075, .name = "Round Toward -Infinity" },
+    .{ .id = 1076, .name = "Round Toward +Infinity" },
+    .{ .id = 1077, .name = "Path To String" },
+    .{ .id = 1078, .name = "String To Path" },
+    .{ .id = 1081, .name = "Logical Shift" },
+    .{ .id = 1082, .name = "Rotate" }, // TODO: named from its icon
+    .{ .id = 1083, .name = "First Call?" },
+    .{ .id = 1086, .name = "DataSocket Read" }, // TODO: named from the names files give its terminals
+    .{ .id = 1102, .name = "Equal?" },
+    .{ .id = 1103, .name = "Greater Or Equal?" }, // TODO: named from its icon
+    .{ .id = 1104, .name = "Less Or Equal?" }, // TODO: named from its icon
+    .{ .id = 1105, .name = "Not Equal?" },
+    .{ .id = 1108, .name = "Max & Min" },
+    .{ .id = 1110, .name = "Greater?" },
+    .{ .id = 1111, .name = "Less?" },
+    .{ .id = 1112, .name = "Empty String/Path?" },
+    .{ .id = 1113, .name = "Equal To 0?" },
+    .{ .id = 1114, .name = "Greater Or Equal To 0?" },
+    .{ .id = 1115, .name = "Less Or Equal To 0?" },
+    .{ .id = 1116, .name = "Not Equal To 0?" },
+    .{ .id = 1117, .name = "Greater Than 0?" },
+    .{ .id = 1118, .name = "Less Than 0?" },
+    .{ .id = 1120, .name = "Sort 1D Array" },
+    .{ .id = 1127, .name = "In Range and Coerce" },
+    .{ .id = 1128, .name = "Not A Number/Path/Refnum?" },
+    .{ .id = 1140, .name = "To Byte Integer" },
+    .{ .id = 1141, .name = "To Word Integer" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1142, .name = "To Long Integer" },
+    .{ .id = 1143, .name = "To Unsigned Byte Integer" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1144, .name = "To Unsigned Word Integer" },
+    .{ .id = 1145, .name = "To Unsigned Long Integer" },
+    .{ .id = 1146, .name = "To Single Precision Float" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1147, .name = "To Double Precision Float" },
+    .{ .id = 1150, .name = "Mantissa & Exponent" }, // TODO: named from its icon
+    .{ .id = 1155, .name = "To Quad Integer" }, // TODO: named from its icon
+    .{ .id = 1156, .name = "To Unsigned Quad Integer" }, // TODO: named from its icon
+    .{ .id = 1162, .name = "Swap Bytes" }, // TODO: named from its icon
+    .{ .id = 1163, .name = "Swap Words" }, // TODO: named from its icon
+    .{ .id = 1164, .name = "Flatten To String" },
+    .{ .id = 1165, .name = "Unflatten From String" }, // TODO: named from its icon
+    .{ .id = 1166, .name = "Type Cast" },
+    .{ .id = 1167, .name = "Boolean To (0,1)" },
+    .{ .id = 1168, .name = "Array To Cluster" }, // TODO: named from its icon
+    .{ .id = 1169, .name = "Cluster To Array" },
+    .{ .id = 1170, .name = "Split Number" }, // TODO: named from its icon
+    .{ .id = 1171, .name = "Join Numbers" },
+    .{ .id = 1180, .name = "Number To Decimal String" },
+    .{ .id = 1181, .name = "Number To Hexadecimal String" }, // TODO: named from its icon
+    .{ .id = 1184, .name = "Decimal String To Number" },
+    .{ .id = 1185, .name = "Hexadecimal String To Number" }, // TODO: named from its icon
+    .{ .id = 1187, .name = "Fract/Exp String To Number" }, // TODO: named from its icon
+    .{ .id = 1188, .name = "To Upper Case" }, // TODO: named from its icon
+    .{ .id = 1189, .name = "To Lower Case" },
+    .{ .id = 1200, .name = "Sine" }, // TODO: named from its icon
+    .{ .id = 1201, .name = "Cosine" }, // TODO: named from its icon
+    .{ .id = 1209, .name = "Natural Logarithm" },
+    .{ .id = 1210, .name = "Logarithm Base 10" }, // TODO: named from its icon
+    .{ .id = 1212, .name = "Power Of 10" }, // TODO: named from its icon
+    .{ .id = 1213, .name = "Power Of X" }, // TODO: named from its icon
+    .{ .id = 1300, .name = "Tick Count (ms)" },
+    .{ .id = 1302, .name = "Wait (ms)" },
+    .{ .id = 1303, .name = "Get Date/Time In Seconds" },
+    .{ .id = 1308, .name = "Date/Time To Seconds" }, // TODO: named from its icon
+    .{ .id = 1309, .name = "Seconds To Date/Time" }, // TODO: named from its icon
+    .{ .id = 1327, .name = "Wait Until Next ms Multiple" },
+    .{ .id = 1328, .name = "Wait For Front Panel Activity" }, // TODO: named from the names files give its terminals
+    .{ .id = 1340, .name = "One Button Dialog" },
+    .{ .id = 1341, .name = "Two Button Dialog" },
+    .{ .id = 1350, .name = "Stop" }, // TODO: named from its icon
+    .{ .id = 1352, .name = "Quit LabVIEW" }, // TODO: named from its icon
+    .{ .id = 1355, .name = "Control Online Help" }, // TODO: named from the names files give its terminals
+    .{ .id = 1419, .name = "Build Path" },
+    .{ .id = 1420, .name = "Strip Path" },
+    .{ .id = 1421, .name = "Is Path And Not Empty?" }, // TODO: named from its icon
+    .{ .id = 1422, .name = "Array Of Strings To Path" }, // TODO: named from its icon
+    .{ .id = 1423, .name = "Path To Array Of Strings" }, // TODO: named from its icon
+    .{ .id = 1425, .name = "VI Library" },
+    .{ .id = 1426, .name = "Current VI's Path" },
+    .{ .id = 1502, .name = "String Length" },
+    .{ .id = 1503, .name = "String Subset" },
+    .{ .id = 1506, .name = "Number To Fractional String" }, // TODO: named from its icon
+    .{ .id = 1510, .name = "Pick Line" },
+    .{ .id = 1511, .name = "Append True/False String" }, // TODO: named from the names files give its terminals
+    .{ .id = 1512, .name = "Format Value" }, // TODO: named from the names files give its terminals
+    .{ .id = 1516, .name = "Select" },
+    .{ .id = 1533, .name = "Match True/False String" }, // TODO: named from the names files give its terminals
+    .{ .id = 1534, .name = "Scan Value" }, // TODO: named from its icon
+    .{ .id = 1535, .name = "Match Pattern" },
+    .{ .id = 1537, .name = "Reverse String" }, // TODO: named from its icon
+    .{ .id = 1538, .name = "Search/Split String" },
+    .{ .id = 1539, .name = "Spreadsheet String To Array" },
+    .{ .id = 1540, .name = "Array To Spreadsheet String" },
+    .{ .id = 1600, .name = "Get Date/Time String" }, // TODO: named from the names files give its terminals
+    .{ .id = 1606, .name = "Rotate Left With Carry" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1607, .name = "Rotate Right With Carry" },
+    .{ .id = 1608, .name = "String To Byte Array" },
+    .{ .id = 1609, .name = "Byte Array To String" },
+    .{ .id = 1610, .name = "Request Deallocation" }, // TODO: named from the names files give its terminals
+    .{ .id = 1701, .name = "Wait on Occurrence" }, // TODO: named from the names files give its terminals
+    .{ .id = 1710, .name = "IP To String" }, // TODO: named from its icon
+    .{ .id = 1711, .name = "String To IP" }, // TODO: named from its icon
+    .{ .id = 1712, .name = "TCP Wait On Listener" }, // TODO: named from the names files give its terminals
+    .{ .id = 1713, .name = "TCP Close Connection" }, // TODO: named from its icon
+    .{ .id = 1714, .name = "TCP Write" }, // TODO: named from its icon
+    .{ .id = 1715, .name = "TCP Open Connection" }, // TODO: named from its icon
+    .{ .id = 1716, .name = "TCP Read" }, // TODO: named from its icon
+    .{ .id = 1717, .name = "TCP Create Listener" }, // TODO: named from the names files give its terminals
+    .{ .id = 1723, .name = "UDP Open" }, // TODO: named from its icon
+    .{ .id = 1724, .name = "UDP Read" }, // TODO: named from its icon
+    .{ .id = 1725, .name = "UDP Write" }, // TODO: named from its icon
+    .{ .id = 1726, .name = "UDP Close" }, // TODO: named from its icon
+    .{ .id = 1809, .name = "Array Size" },
+    .{ .id = 1814, .name = "Number To Boolean Array" }, // TODO: named from the ids of its neighbors
+    .{ .id = 1815, .name = "Boolean Array To Number" },
+    .{ .id = 1900, .name = "Reverse 1D Array" },
+    .{ .id = 1901, .name = "Search 1D Array" },
+    .{ .id = 1902, .name = "Transpose 2D Array" },
+    .{ .id = 1903, .name = "Add Array Elements" },
+    .{ .id = 1904, .name = "Multiply Array Elements" }, // TODO: named from its icon
+    .{ .id = 1905, .name = "Interpolate 1D Array" },
+    .{ .id = 1906, .name = "Rotate 1D Array" },
+    .{ .id = 1907, .name = "Array Max & Min" },
+    .{ .id = 1908, .name = "Split 1D Array" }, // TODO: named from its icon
+    .{ .id = 1909, .name = "Threshold 1D Array" }, // TODO: named from its icon
+    .{ .id = 1910, .name = "Or Array Elements" },
+    .{ .id = 1911, .name = "And Array Elements" },
+    .{ .id = 1922, .name = "VISA Close" }, // TODO: named from its icon
+    .{ .id = 1925, .name = "VISA Read" },
+    .{ .id = 1926, .name = "VISA Write" }, // TODO: named from the names files give its terminals
+    .{ .id = 1927, .name = "VISA Clear" }, // TODO: named from its icon
+    .{ .id = 1942, .name = "VISA Enable Event" }, // TODO: named from the names files give its terminals
+    .{ .id = 1993, .name = "VISA Lock" },
+    .{ .id = 1999, .name = "Call Chain" },
+    .{ .id = 2010, .name = "TDMS Write" }, // TODO: named from its icon
+    .{ .id = 2011, .name = "TDMS Read" }, // TODO: named from its icon
+    .{ .id = 2012, .name = "TDMS Open" }, // TODO: named from its icon
+    .{ .id = 2013, .name = "TDMS Close" }, // TODO: named from its icon
+    .{ .id = 2014, .name = "TDMS Set Properties" }, // TODO: named from its icon
+    .{ .id = 2016, .name = "TDMS List Contents" }, // TODO: named from its icon
+    .{ .id = 2073, .name = "Create User Event" },
+    .{ .id = 2074, .name = "Generate User Event" },
+    .{ .id = 2075, .name = "Destroy User Event" },
+    .{ .id = 2076, .name = "Unregister For Events" },
+    .{ .id = 2302, .name = "VISA Flush I/O Buffer" }, // TODO: named from the names files give its terminals
+    .{ .id = 2401, .name = "Swap Values" }, // TODO: named from the names files give its terminals
+    .{ .id = 2402, .name = "Coerce To Type" },
+    .{ .id = 2408, .name = "New Data Value Reference" },
+    .{ .id = 2409, .name = "Delete Data Value Reference" },
+    .{ .id = 2416, .name = "Assert Structural Type Match" },
+    .{ .id = 2451, .name = "Empty Collection?" },
+    .{ .id = 2452, .name = "Insert Into Set" },
+    .{ .id = 2456, .name = "Insert Into Map" }, // TODO: named from the names files give its terminals
+    .{ .id = 2457, .name = "Remove From Map" }, // TODO: named from the names files give its terminals
+    .{ .id = 2458, .name = "Look In Map" }, // TODO: named from the names files give its terminals
+    .{ .id = 3913, .name = "Replace Substring" }, // TODO: named from the names files give its terminals
+    .{ .id = 3914, .name = "Search and Replace String" },
+    .{ .id = 5560, .name = "To Time Stamp" }, // TODO: named from its icon
+    .{ .id = 5561, .name = "To Fixed-Point" },
+    .{ .id = 5566, .name = "Fixed-Point To Integer Cast" }, // TODO: named from its icon
+    .{ .id = 5567, .name = "Integer To Fixed-Point Cast" }, // TODO: named from its icon
+    .{ .id = 8000, .name = "Automation Open" },
+    .{ .id = 8003, .name = "Variant To Data" },
+    .{ .id = 8010, .name = "Open VI Reference" },
+    .{ .id = 8011, .name = "Close Reference" },
+    .{ .id = 8012, .name = "Open Application Reference" }, // TODO: named from the names files give its terminals
+    .{ .id = 8013, .name = "Open VI Object Reference" }, // TODO: named from the names files give its terminals
+    .{ .id = 8015, .name = "New VI Object" },
+    .{ .id = 8016, .name = "To More Specific Class" },
+    .{ .id = 8017, .name = "To More Generic Class" }, // TODO: named from its icon
+    .{ .id = 8018, .name = "Preserve Run-Time Class" }, // TODO: named from its icon
+    .{ .id = 8050, .name = "Open/Create/Replace File" },
+    .{ .id = 8051, .name = "Read From Binary File" }, // TODO: named from its icon
+    .{ .id = 8052, .name = "Close File" },
+    .{ .id = 8053, .name = "Copy" }, // TODO: named from its icon
+    .{ .id = 8055, .name = "Create Folder" },
+    .{ .id = 8056, .name = "Delete" },
+    .{ .id = 8058, .name = "File Dialog" },
+    .{ .id = 8062, .name = "Get File Position" }, // TODO: named from its icon
+    .{ .id = 8063, .name = "Get File Size" },
+    .{ .id = 8065, .name = "Get Permissions" }, // TODO: named from its icon
+    .{ .id = 8068, .name = "Move" }, // TODO: named from its icon
+    .{ .id = 8070, .name = "Read from Text File" },
+    .{ .id = 8073, .name = "Set File Position" },
+    .{ .id = 8074, .name = "Set File Size" }, // TODO: named from its icon
+    .{ .id = 8076, .name = "Set Permissions" }, // TODO: named from its icon
+    .{ .id = 8078, .name = "Write To Binary File" }, // TODO: named from its icon
+    .{ .id = 8080, .name = "Write to Text File" },
+    .{ .id = 8082, .name = "File/Directory Info" },
+    .{ .id = 8083, .name = "List Folder" }, // TODO: named from its icon
+    .{ .id = 8100, .name = "Format Date/Time String" },
+    .{ .id = 8101, .name = "Scan String For Tokens" }, // TODO: named from the names files give its terminals
+    .{ .id = 8201, .name = "To Variant" },
+    .{ .id = 8202, .name = "Flattened String To Variant" }, // TODO: named from its icon
+    .{ .id = 8203, .name = "Variant To Flattened String" },
+    .{ .id = 8204, .name = "Set Variant Attribute" },
+    .{ .id = 8205, .name = "Get Variant Attribute" },
+    .{ .id = 8206, .name = "Delete Variant Attribute" }, // TODO: named from the names files give its terminals
+    .{ .id = 8401, .name = "Unflatten From XML" },
+    .{ .id = 8402, .name = "Flatten To XML" },
+    .{ .id = 8507, .name = "Matrix Size" }, // TODO: named from its icon
+    .{ .id = 8509, .name = "Transpose Matrix" },
+    .{ .id = 9000, .name = "Current VI's Menubar" },
+    .{ .id = 9003, .name = "Insert Menu Items" },
+    .{ .id = 9004, .name = "Delete Menu Items" }, // TODO: named from the names files give its terminals
+    .{ .id = 9005, .name = "Get Menu Item Info" }, // TODO: named from the names files give its terminals
+    .{ .id = 9006, .name = "Set Menu Item Info" }, // TODO: named from the names files give its terminals
+    .{ .id = 9101, .name = "Obtain Notifier" },
+    .{ .id = 9102, .name = "Release Notifier" },
+    .{ .id = 9103, .name = "Get Notifier Status" }, // TODO: named from the names files give its terminals
+    .{ .id = 9104, .name = "Send Notification" },
+    .{ .id = 9105, .name = "Wait on Notification" },
+    .{ .id = 9108, .name = "Obtain Queue" },
+    .{ .id = 9109, .name = "Release Queue" },
+    .{ .id = 9110, .name = "Get Queue Status" },
+    .{ .id = 9111, .name = "Enqueue Element" },
+    .{ .id = 9113, .name = "Dequeue Element" },
+    .{ .id = 9114, .name = "Flush Queue" }, // TODO: named from the names files give its terminals
+    .{ .id = 9129, .name = "Enqueue Element At Opposite End" },
+    .{ .id = 9130, .name = "Lossy Enqueue Element" }, // TODO: named from the names files give its terminals
+    .{ .id = 23059, .name = "Square" }, // TODO: named from its icon
+    .{ .id = 23063, .name = "Empty Array?" },
+    .{ .id = 23783, .name = "Close Variable Connection" },
+    .{ .id = 24001, .name = "RT FIFO Read" },
+    .{ .id = 24002, .name = "RT FIFO Write" },
+    .{ .id = 24130, .name = "CPU Information" }, // TODO: named from the names files give its terminals
+    .{ .id = 24201, .name = "Flatten To JSON" },
+    .{ .id = 24202, .name = "Unflatten From JSON" }, // TODO: named from its icon
+    .{ .id = 24206, .name = "Open Python Session" }, // TODO: named from its icon
+    .{ .id = 24207, .name = "Close Python Session" }, // TODO: named from its icon
+    .{ .id = 24208, .name = "Open MATLAB Session" },
+    .{ .id = 24209, .name = "Close MATLAB Session" },
+};
+
+/// DRAFT: The side of the square node of a built-in function, in pixels.
+pub const primitive_side = 32;
+
+/// DRAFT: One of the two axes of the heap's coordinates.
+pub const Axis = enum(u8) { v, h };
+
+// TODO: measured from the wires of the corpus; whether a connector pattern gives these offsets is not known.
+/// DRAFT: Where the termBounds of the terminals of a built-in function count from in its node, along one axis,
+/// for the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
+/// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
+/// the box leaves an odd count of pixels.
+pub const IconOffset = struct { id: u32, axis: Axis, at: i16 };
+
+pub const icon_offsets = [_]IconOffset{
+    .{ .id = 1062, .axis = .h, .at = 6 },
+    .{ .id = 1070, .axis = .h, .at = 8 },
+    .{ .id = 1070, .axis = .v, .at = 5 },
+    .{ .id = 1083, .axis = .h, .at = 10 },
+    .{ .id = 1083, .axis = .v, .at = 8 },
+    .{ .id = 1435, .axis = .v, .at = 8 },
+    .{ .id = 1502, .axis = .v, .at = 7 },
+    .{ .id = 1516, .axis = .h, .at = 2 },
+    .{ .id = 1516, .axis = .v, .at = 2 },
+    .{ .id = 1537, .axis = .h, .at = 1 },
+    .{ .id = 1608, .axis = .h, .at = 3 },
+    .{ .id = 1609, .axis = .h, .at = 3 },
+    .{ .id = 1701, .axis = .h, .at = 6 },
+    .{ .id = 1809, .axis = .v, .at = 5 },
+    .{ .id = 2452, .axis = .v, .at = 0 },
+    .{ .id = 2456, .axis = .v, .at = 0 },
+    .{ .id = 2457, .axis = .v, .at = 0 },
+    .{ .id = 2458, .axis = .v, .at = 0 },
+    .{ .id = 3915, .axis = .v, .at = 2 },
+    .{ .id = 5567, .axis = .v, .at = 1 },
+    .{ .id = 8016, .axis = .v, .at = 0 },
+    .{ .id = 8018, .axis = .v, .at = 0 },
+    .{ .id = 8401, .axis = .v, .at = 0 },
+    .{ .id = 8402, .axis = .v, .at = 0 },
+    .{ .id = 23059, .axis = .v, .at = 5 },
+};
