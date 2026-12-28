@@ -70,6 +70,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "symbols_decoded", .statement = "no CCST or CPSP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "CCST", "CPSP" }) } },
     .{ .name = "folded_objects_decoded", .statement = "no CNST or LPIN resource of a document stays undecoded: each names objects of the document", .check = .{ .document = decodedAll(&.{ "CNST", "LPIN" }) } },
     .{ .name = "folded_objects_on_diagram", .statement = "the objects CNST and LPIN name are objects of the block diagram", .check = .{ .document = foldedOnDiagram } },
+    .{ .name = "paths_decoded", .statement = "no HLPP or RTMP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPP", "RTMP" }) } },
     .{ .name = "max_oid_with_heaps", .statement = "every document whose front panel and block diagram are decoded keeps no MUID resource undecoded", .check = .{ .document = maxOidWithHeaps } },
     .{ .name = "info_by_kind", .statement = "every VI and control with settings has fonts, a history and the FPSE and BDSE words, and no LLB or menu has fonts, a history or a description", .check = .{ .document = byKind }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds no FPSE or BDSE" } },
     .{ .name = "section_words_by_version", .statement = "FPSE and BDSE hold two words in a file of LabVIEW 8 and one from 9.0", .check = .{ .document = sectionWords } },

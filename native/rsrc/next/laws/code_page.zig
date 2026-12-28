@@ -36,6 +36,9 @@ fn texts(doc: *const lw.Doc, visit: anytype) void {
     if (doc.window_title) |t| visit.text(t.items());
     visit.text(doc.help_tag.items());
     each(doc.selector_names, visit);
+    for ([_]?*const lw.Path{ doc.help_path, doc.run_time_menu }) |p| {
+        if (p) |x| each(x.components, visit);
+    }
     if (doc.symbols) |all| {
         for (all.items()) |x| {
             visit.text(x.name.items());

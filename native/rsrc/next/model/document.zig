@@ -10,6 +10,7 @@ const Icon = @import("pictures.zig").Icon;
 const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
 const Object = @import("tree.zig").Object;
+const Path = @import("deps.zig").Path;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
@@ -61,6 +62,10 @@ pub const Doc = extern struct {
     window_title: ?*const Slice(u8),
     /// DRAFT: the topic of the VI in its help file
     help_tag: Slice(u8),
+    /// DRAFT: the help file of the VI
+    help_path: ?*const Path,
+    /// DRAFT: the file of the run-time menu of the VI
+    run_time_menu: ?*const Path,
     // TODO: a digest whose input is not known.
     run_time_signature: ?*const [16]u8,
     // TODO: words of the front panel not decoded: two from LabVIEW 8.0, one from 9.0.

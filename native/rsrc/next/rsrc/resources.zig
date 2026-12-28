@@ -124,6 +124,8 @@ const singles = .{
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
+    Single("HLPP", 0, "help_path", links.path),
+    Single("RTMP", 0, "run_time_menu", links.path),
 };
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
@@ -366,6 +368,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .selector_names = .empty,
         .constant_folded = null,
         .loop_invariant = null,
+        .help_path = null,
+        .run_time_menu = null,
         .libraries = .empty,
         .vi_links = null,
         .panel_links = null,
