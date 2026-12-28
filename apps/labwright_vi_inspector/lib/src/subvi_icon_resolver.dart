@@ -1,12 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:labwright_project/labwright_project.dart'
     show LvProjectIndex, kLvProjectScanDirectoryBudget, resolveViPath;
 import 'package:labwright_rsrc/next.dart';
 
 import 'diagram_scene.dart';
-import 'mac_palette.dart';
 import 'vi_icon.dart';
 
 /// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
@@ -157,15 +154,8 @@ ViIcon? decodeViFileIcon(String path) {
   try {
     final doc = LwDocument.parse(File(path).readAsBytesSync());
     try {
-      LwIcon? best;
-      for (final icon in doc.doc.icons) {
-        if (best == null || icon.depth.value > best.depth.value) best = icon;
-      }
-      if (best == null) return null;
-      return ViIcon(
-        IconDepth.ofBits(best.depth.value)!,
-        Uint8List.fromList(best.pixels),
-      );
+      final best = doc.doc.icons.lastOrNull;
+      return best == null ? null : ViIcon.of(best);
     } finally {
       doc.release();
     }
@@ -181,8 +171,8 @@ bool _isViFileName(String name) {
   return _viFileSuffixes.any(lower.endsWith);
 }
 
-Set<String> subViWantedNamesOf(LwDocument doc) => {
-  for (final o in DiagramScene.of(doc).objects)
+Set<String> subViWantedNamesOf(DiagramScene scene) => {
+  for (final o in scene.objects)
     if (o.isSubVi) ...[
       if (o.text.trim() case final label when _isViFileName(label)) label,
       if (o.subViName case final name? when _isViFileName(name)) name,

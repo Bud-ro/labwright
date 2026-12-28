@@ -4132,7 +4132,7 @@ class _ViImageStrip extends StatelessWidget {
         children: [
           if (icon != null)
             _tile(
-              'VI icon (${icon.tag})',
+              'VI icon (${icon.depth.bits}-bit)',
               CustomPaint(
                 size: const Size(36, 36),
                 painter: LegacyIconPainter(icon),

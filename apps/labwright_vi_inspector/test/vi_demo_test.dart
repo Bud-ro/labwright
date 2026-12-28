@@ -4,21 +4,19 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_vi_inspector/src/demo_vi.dart';
 import 'package:labwright_vi_inspector/src/vi_demo.dart';
+import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/vi_overview.dart';
 
 void main() {
-  test('the demo VI opens as a VI with a panel and a diagram', () {
+  test('the demo VI opens as a VI of its name', () {
     final load = openVi(kDemoVi);
     expect(load.isOk, isTrue);
-    final overview = ViOverview.of(load.document!);
+    final file = load.document!;
+    addTearDown(file.release);
+    final overview = ViOverview.of(file.doc, DiagramScene.of(file));
     expect(overview.name, 'demo.vi');
-    expect(overview.kind, 'LVIN');
-    expect(overview.hasBlockDiagram, isTrue);
-    expect(overview.hasFrontPanel, isTrue);
-    expect(
-      overview.tags,
-      containsAll(<String>['BDHb', 'FPHb', 'CONP', 'LIvi']),
-    );
+    expect(overview.kind, LwDocKind.vi);
   });
 
   test('openVi reports a friendly error on non-VI bytes (never throws)', () {

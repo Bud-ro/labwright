@@ -117,33 +117,6 @@ Uint8List spliceNiVi(Uint8List png, Uint8List vi) {
   ]);
 }
 
-List<int> open(int kind, int oid, {int tag = 0x19}) => [
-  0x10,
-  tag,
-  0x02,
-  0xfe,
-  kind >> 8,
-  kind & 0xff,
-  0xfd,
-  oid >> 8,
-  oid & 0xff,
-];
-List<int> close([int tag = 0x19]) => [0x08, tag];
-List<int> bounds(int t, int l, int b, int r) => [
-  0xc4,
-  0x2d,
-  0x08,
-  t >> 8,
-  t & 0xff,
-  l >> 8,
-  l & 0xff,
-  b >> 8,
-  b & 0xff,
-  r >> 8,
-  r & 0xff,
-];
-List<int> caption(String s) => [0xc4, 0x22, s.length, ...s.codeUnits];
-
 DiagramScene sceneFromRecords(List<int> records) =>
     DiagramScene.of(nextDocumentFromRecords(records));
 

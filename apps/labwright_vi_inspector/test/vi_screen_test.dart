@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
@@ -15,13 +14,11 @@ import 'rsrc_fixture.dart';
 import 'util.dart';
 
 Future<void> _pump(WidgetTester tester, Widget home) async {
-  tester.view.physicalSize = const Size(1000, 2000);
+  tester.view.physicalSize = const Size(1400, 2000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: home));
 }
-
-const int _componentBytes = 78000;
 
 void main() {
   testWidgets('starts empty, loads the demo VI, and shows its details', (
@@ -37,11 +34,10 @@ void main() {
     await pumpUntilFound(tester, find.text('demo.vi'));
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Block diagram (logic)'), findsOneWidget);
-    expect(find.text('BDHb'), findsWidgets);
     expect(find.byKey(const Key('copy-path')), findsOneWidget);
   });
 
-  testWidgets('the Coverage tab surfaces decoded coverage for the demo VI', (
+  testWidgets('the Coverage tab lists what the demo VI leaves undecoded', (
     tester,
   ) async {
     await _pump(tester, ViInspectorScreen());
@@ -49,56 +45,57 @@ void main() {
     await pumpUntilFound(tester, find.text('Coverage'));
     await tester.tap(find.text('Coverage'));
     await tester.pumpAndSettle();
-    expect(find.text('Decoded coverage'), findsOneWidget);
-    expect(find.text('Content decoded'), findsOneWidget);
-    expect(find.text('Deviations'), findsOneWidget);
+    expect(find.text('Not yet decoded'), findsOneWidget);
   });
 
-  testWidgets('shows decoded version/title and the component summary', (
+  testWidgets('the Hex tab dumps the file the demo VI was read from', (
     tester,
   ) async {
-    final doc = LwDocument.parse(
-      rsrcImage([
-        FixtureSection('LVSR', Uint8List(96), name: 'My VI.vi'),
-        FixtureSection('vers', [
-          0x10,
-          0x00,
-          0x80,
-          0x00,
-          0,
-          0,
-          ...pascal('10.0'),
-          0,
-        ]),
-        FixtureSection('TITL', pascal('My Example')),
-        FixtureSection('BDEx', Uint8List(_componentBytes)),
-        FixtureSection('FPHb', heapBody(const [])),
-      ]),
-    );
+    await _pump(tester, ViInspectorScreen());
+    await tester.tap(find.byKey(const Key('demo')));
+    await pumpUntilFound(tester, find.text('Hex'));
+    await tester.tap(find.text('Hex'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('00000000  52 53 52 43 0d 0a'), findsOneWidget);
+  });
+
+  testWidgets('shows the version and the window title', (tester) async {
     await _pump(
       tester,
-      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
+      ViInspectorScreen(
+        initialBytes: rsrcImage([
+          FixtureSection('LVSR', Uint8List(96), name: 'My VI.vi'),
+          FixtureSection('vers', [
+            0x10,
+            0x00,
+            0x80,
+            0x00,
+            0,
+            0,
+            ...pascal('10.0'),
+            0,
+          ], id: 4),
+          FixtureSection('TITL', pascal('My Example')),
+          FixtureSection('FPHb', heapBody(const [])),
+        ]),
+        initialSource: 'test',
+      ),
     );
     expect(find.text('LabVIEW version'), findsOneWidget);
-    expect(find.text('10.0'), findsWidgets);
+    expect(find.text('10.0'), findsOneWidget);
     expect(find.text('My Example'), findsOneWidget);
-    expect(find.text('Components (by decompressed size)'), findsOneWidget);
-    expect(find.text('BDEx'), findsWidgets);
-    expect(find.textContaining('76.2 KB'), findsWidgets);
-    expect(find.text('Block inventory'), findsOneWidget);
-    expect(find.textContaining('Front-panel object heap'), findsOneWidget);
   });
 
   testWidgets('surfaces the owning library (LIBN)', (tester) async {
-    final doc = LwDocument.parse(
-      rsrcImage([
-        FixtureSection('LVSR', Uint8List(96), name: 'Library Member.vi'),
-        FixtureSection('LIBN', [0, 0, 0, 1, ...pascal('MQTT Server.lvlib')]),
-      ]),
-    );
     await _pump(
       tester,
-      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
+      ViInspectorScreen(
+        initialBytes: rsrcImage([
+          FixtureSection('LVSR', Uint8List(96), name: 'Library Member.vi'),
+          FixtureSection('LIBN', [0, 0, 0, 1, ...pascal('MQTT Server.lvlib')]),
+        ]),
+        initialSource: 'test',
+      ),
     );
     expect(find.text('Owning library'), findsOneWidget);
     expect(find.text('MQTT Server.lvlib'), findsOneWidget);
@@ -107,19 +104,19 @@ void main() {
   testWidgets('tapping an embedded file opens it in the inspector', (
     tester,
   ) async {
-    final doc = LwDocument.parse(
-      rsrcImage([
-        FixtureSection('LVSR', Uint8List(96), name: 'Outer.vi'),
-        FixtureSection(
-          'XVIN',
-          demoViImage(name: 'NestedDemo.vi'),
-          name: 'inner.vi',
-        ),
-      ]),
-    );
     await _pump(
       tester,
-      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
+      ViInspectorScreen(
+        initialBytes: rsrcImage([
+          FixtureSection('LVSR', Uint8List(96), name: 'Outer.vi'),
+          FixtureSection(
+            'VINS',
+            demoViImage(name: 'NestedDemo.vi'),
+            name: 'inner.vi',
+          ),
+        ]),
+        initialSource: 'test',
+      ),
     );
     expect(find.text('Embedded VIs (1)'), findsOneWidget);
     expect(find.text('inner.vi'), findsOneWidget);

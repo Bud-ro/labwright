@@ -76,7 +76,7 @@ class ViImagesView extends StatelessWidget {
                     context,
                     clipboard,
                     png.bytes,
-                    '${png.tag} image',
+                    '${png.label} image',
                   ),
                 ),
             ],
@@ -105,7 +105,7 @@ class ViImagesView extends StatelessWidget {
                     context,
                     clipboard,
                     encodeLegacyIconPng(icon),
-                    '${icon.tag} icon',
+                    '${icon.depth.bits}-bit icon',
                   ),
                 ),
             ],
@@ -118,7 +118,7 @@ class ViImagesView extends StatelessWidget {
   String? _matchNote(ViIcon icon, List<ViIcon> icons) {
     for (final other in icons) {
       if (identical(other, icon)) break;
-      if (other.sameGrid(icon)) return other.tag;
+      if (other.sameGrid(icon)) return '${other.depth.bits}-bit';
     }
     return null;
   }
@@ -189,14 +189,13 @@ class _PngTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ImageTile(
     onCopy: onCopy,
-    caption:
-        '${png.tag} · ${png.width}×${png.height} · ${_fmtSize(png.bytes.length)}',
+    caption: '${png.label} · ${_fmtSize(png.bytes.length)}',
     child: Image.memory(
       png.bytes,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.none,
       gaplessPlayback: true,
-      errorBuilder: (context, error, stack) => _Failed(tag: png.tag),
+      errorBuilder: (context, error, stack) => _Failed(label: png.label),
     ),
   );
 }
@@ -212,7 +211,7 @@ class _LegacyIconTile extends StatelessWidget {
   Widget build(BuildContext context) => _ImageTile(
     onCopy: onCopy,
     caption:
-        'VI icon · ${icon.depth.bits}-bit (${icon.tag})'
+        'VI icon · ${icon.depth.bits}-bit'
         '${sameAs != null ? ' · identical grid to $sameAs' : ''}',
     child: CustomPaint(
       size: const Size(128, 128),
@@ -222,8 +221,8 @@ class _LegacyIconTile extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const _Failed({required this.tag});
-  final String tag;
+  const _Failed({required this.label});
+  final String label;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -234,7 +233,7 @@ class _Failed extends StatelessWidget {
         const Icon(Icons.broken_image_outlined, color: Colors.grey),
         const SizedBox(height: 6),
         Text(
-          '$tag image failed to render',
+          '$label failed to render',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 11, color: Colors.grey),
         ),

@@ -5,8 +5,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
-import 'package:labwright_rsrc/next.dart' as next;
+import 'package:labwright_rsrc/next.dart';
 
 import 'bd_oracle.dart';
 import 'corpus_browser.dart';
@@ -14,12 +13,10 @@ import 'coverage_view.dart';
 import 'demo_vi.dart';
 import 'diagram_scene.dart';
 import 'diagram_view.dart';
-import 'document_loans.dart';
 import 'front_panel_view.dart';
 import 'hex_view.dart';
 import 'images_view.dart';
 import 'representative_vis.dart';
-import 'rsrc_facts.dart';
 import 'span_annotations.dart';
 import 'subvi_icon_resolver.dart';
 import 'types_view.dart';
@@ -31,7 +28,7 @@ import 'vi_overview.dart';
 class ViInspectorScreen extends StatefulWidget {
   ViInspectorScreen({
     super.key,
-    this.initialDocument,
+    this.initialBytes,
     this.initialSource,
     this.fetchBytes = fetchViBytes,
     this.loadCorpus = _loadCorpusLibrary,
@@ -39,12 +36,9 @@ class ViInspectorScreen extends StatefulWidget {
 
   final Future<Uint8List> Function(Uri) fetchBytes;
 
-  /// Loads the fetched corpus for the Examples browser; null when none is fetched.
   final Future<CorpusLibrary> Function() loadCorpus;
 
-  /// A document to show first, which the screen owns from then on and disposes once it is replaced or
-  /// the screen goes away.
-  final LwDocument? initialDocument;
+  final Uint8List? initialBytes;
 
   final String? initialSource;
 
@@ -54,120 +48,37 @@ class ViInspectorScreen extends StatefulWidget {
 
 Future<CorpusLibrary> _loadCorpusLibrary() async => CorpusLibrary.open();
 
-final class _Opened {
-  const _Opened.failed(String this.error)
-    : overview = null,
-      images = const ViImages(),
-      snippetPng = null,
-      subViIcons = const {},
-      sent = null,
-      data = null;
-  const _Opened(
-    this.overview,
-    this.images,
-    this.snippetPng,
-    this.subViIcons,
-    this.sent,
-    this.data,
-  ) : error = null;
-  final String? error;
-  final ViOverview? overview;
-  final ViImages images;
-  final Uint8List? snippetPng;
-  final Map<String, ViIcon> subViIcons;
-  final LwSentDocument? sent;
-  final Uint8List? data;
-}
+Future<({Uint8List? bytes, String? error})> _readOffUi(String path) =>
+    Isolate.run(() {
+      if (!File(path).existsSync()) {
+        return (bytes: null, error: 'No such file: $path');
+      }
+      try {
+        return (bytes: File(path).readAsBytesSync(), error: null);
+      } on FileSystemException catch (e) {
+        return (bytes: null, error: 'Could not read $path: ${e.message}');
+      }
+    });
 
-Future<_Opened> _openOffUi(
-  Uint8List? bytes,
-  String? fileName,
-  String? viPath,
+Future<Map<String, ViIcon>> _subViIconsOffUi(
+  String viPath,
+  Set<String> wanted,
   int levelsUp,
-) => Isolate.run(() => _open(bytes, fileName, viPath, levelsUp));
-
-_Opened _open(
-  Uint8List? bytes,
-  String? fileName,
-  String? viPath,
-  int levelsUp,
-) {
-  final Uint8List data;
-  if (bytes != null) {
-    data = bytes;
-  } else if (!File(viPath!).existsSync()) {
-    return _Opened.failed('No such file: $viPath');
-  } else {
-    try {
-      data = File(viPath).readAsBytesSync();
-    } on FileSystemException catch (e) {
-      return _Opened.failed('Could not read $viPath: ${e.message}');
-    }
-  }
-  final load = openVi(data, fileName: fileName);
-  final doc = load.document;
-  if (doc == null) return _Opened.failed(load.error!);
-  try {
-    return _Opened(
-      ViOverview.of(doc),
-      ViImages.of(doc),
-      doc.file.wrapper(0) == LwWrapper.png ? data : null,
-      viPath == null
-          ? const {}
-          : resolveSubViIcons(viPath, _wantedOf(data), levelsUp: levelsUp),
-      doc.move(),
-      data,
-    );
-  } finally {
-    doc.dispose();
-  }
-}
-
-Set<String> _wantedOf(Uint8List data) {
-  final next.LwDocument doc;
-  try {
-    doc = next.LwDocument.parse(data);
-  } on next.LwException {
-    return const {};
-  }
-  try {
-    return subViWantedNamesOf(doc);
-  } finally {
-    doc.release();
-  }
-}
+) => Isolate.run(() => resolveSubViIcons(viPath, wanted, levelsUp: levelsUp));
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   LwDocument? _doc;
-  next.LwDocument? _next;
-  DiagramScene? _diagramScene;
-
-  void _setDoc(LwDocument? next) {
-    final previous = _doc;
-    _doc = next;
-    if (previous == null || identical(previous, next)) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => retire(previous));
-  }
-
-  void _loadScene(Uint8List bytes) {
-    try {
-      _next = next.LwDocument.parse(bytes);
-    } on next.LwException {
-      _next = null;
-    }
-    _diagramScene = _next == null ? null : DiagramScene.of(_next!);
-  }
-
+  Uint8List? _bytes;
+  DiagramScene? _scene;
   ViOverview? _overview;
+  ViImages _images = const ViImages();
+  bool _snippet = false;
+  Map<String, ViIcon> _subViIcons = const {};
   String? _error;
   String _source = '';
   bool _dragging = false;
 
-  /// Counts loads; every tab body is keyed by it so a new file gets fresh tab state.
   int _loadSerial = 0;
-  ViImages _images = const ViImages();
-
-  Uint8List? _snippetPng;
 
   String? _fetchingRep;
 
@@ -175,65 +86,90 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
 
   Future<CorpusLibrary>? _corpus;
 
-  Map<String, ViIcon> _subViIcons = const {};
+  int _opening = 0;
+
+  void _setDoc(LwDocument? next) {
+    final previous = _doc;
+    _doc = next;
+    if (previous == null || identical(previous, next)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.release());
+  }
+
+  void _show(
+    LwDocument doc,
+    Uint8List bytes,
+    String source,
+    Map<String, ViIcon> subViIcons, {
+    DiagramScene? scene,
+  }) {
+    _setDoc(doc);
+    final shown = scene ?? DiagramScene.of(doc);
+    _bytes = bytes;
+    _scene = shown;
+    _overview = ViOverview.of(doc.doc, shown);
+    _images = ViImages.of(doc.doc);
+    _snippet = isPngBytes(bytes);
+    _subViIcons = subViIcons;
+    _error = null;
+    _source = _snippet ? 'snippet: $source' : source;
+    _loadSerial++;
+  }
+
+  void _fail(String error, String source) {
+    _setDoc(null);
+    _bytes = null;
+    _scene = null;
+    _overview = null;
+    _error = error;
+    _source = source;
+  }
+
   @override
   void initState() {
     super.initState();
     _source = widget.initialSource ?? '';
-    if (widget.initialDocument case final doc?) {
-      _doc = doc;
-      _overview = ViOverview.of(doc);
-      _images = ViImages.of(doc);
-      _loadScene(doc.emit());
+    if (widget.initialBytes case final bytes?) {
+      final load = openVi(bytes);
+      if (load.document case final doc?) {
+        _show(doc, bytes, _source, const {});
+      } else {
+        _error = load.error;
+      }
     }
   }
-
-  int _opening = 0;
 
   Future<void> _load(
     String source, {
     Uint8List? bytes,
     String? viPath,
-    String? fileName,
     int levelsUp = kSubViLevelsUp,
   }) async {
     final ticket = ++_opening;
-    final opened = await _openOffUi(
-      bytes,
-      fileName ?? viPath,
-      viPath,
-      levelsUp,
-    );
+    final read = bytes != null
+        ? (bytes: bytes, error: null)
+        : await _readOffUi(viPath!);
+    if (!mounted || ticket != _opening) return;
+    final data = read.bytes;
+    if (data == null) {
+      setState(() => _fail(read.error!, source));
+      return;
+    }
+    final load = openVi(data);
+    final doc = load.document;
+    if (doc == null) {
+      setState(() => _fail(load.error!, source));
+      return;
+    }
+    final scene = DiagramScene.of(doc);
+    final wanted = subViWantedNamesOf(scene);
+    final icons = viPath == null || wanted.isEmpty
+        ? const <String, ViIcon>{}
+        : await _subViIconsOffUi(viPath, wanted, levelsUp);
     if (!mounted || ticket != _opening) {
-      if (opened.sent case final sent?) {
-        LwDocument.receive(sent).dispose();
-      }
+      doc.release();
       return;
     }
-    final sent = opened.sent;
-    if (sent == null) {
-      setState(() {
-        _setDoc(null);
-        _overview = null;
-        _error = opened.error;
-        _source = source;
-        _snippetPng = null;
-      });
-      return;
-    }
-    final doc = LwDocument.receive(sent);
-    final snippet = opened.snippetPng != null;
-    setState(() {
-      _setDoc(doc);
-      _overview = opened.overview;
-      _images = opened.images;
-      _error = null;
-      _source = snippet ? 'snippet: $source' : source;
-      _loadSerial++;
-      _snippetPng = opened.snippetPng;
-      _subViIcons = opened.subViIcons;
-      _loadScene(opened.data!);
-    });
+    setState(() => _show(doc, data, source, icons, scene: scene));
   }
 
   void _loadPath(String path) {
@@ -253,21 +189,18 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
           ? ''
           : ' (+${fetched.fetchedDeps} subVIs'
                 '${fetched.failedDeps > 0 ? ', ${fetched.failedDeps} failed' : ''})';
-      final mainPath = fetched.mainPath;
       final levelsUp = vi.path.split('/').length - 1;
       await _load(
         'GitHub: ${vi.repo} · ${vi.name}${deps}',
         bytes: fetched.bytes,
-        viPath: mainPath,
+        viPath: fetched.mainPath,
         levelsUp: levelsUp,
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _setDoc(null);
-        _error = 'Could not fetch ${vi.name}: $e';
-        _source = vi.rawUrl.toString();
-      });
+      setState(
+        () => _fail('Could not fetch ${vi.name}: $e', vi.rawUrl.toString()),
+      );
     } finally {
       if (mounted) setState(() => _fetchingRep = null);
       try {
@@ -298,21 +231,16 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     );
   }
 
-  /// Loads a corpus file that is not checked out from its repository on GitHub.
   Future<void> _openRemote(Uri url, String label) async {
     if (_fetchingRep != null) return;
     setState(() => _fetchingRep = label);
     try {
       final bytes = await widget.fetchBytes(url);
       if (!mounted) return;
-      await _load('GitHub: $label', bytes: bytes, fileName: url.path);
+      await _load('GitHub: $label', bytes: bytes);
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _setDoc(null);
-        _error = 'Could not fetch $label: $e';
-        _source = url.toString();
-      });
+      setState(() => _fail('Could not fetch $label: $e', url.toString()));
     } finally {
       if (mounted) setState(() => _fetchingRep = null);
     }
@@ -339,6 +267,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   @override
   Widget build(BuildContext context) {
     final icon = _images.bestIcon;
+    final overview = _overview;
     return Scaffold(
       body: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -367,9 +296,9 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                           ),
                         ),
                 ),
-                if (_overview?.name != null)
+                if (overview != null && overview.name.isNotEmpty)
                   Text(
-                    _overview!.name!,
+                    overview.name,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -441,10 +370,10 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                   padding: const EdgeInsets.all(8),
                   child: _error != null
                       ? _ErrorCard(_error!)
-                      : _overview == null
+                      : overview == null
                       ? _Empty(dragging: _dragging)
                       : DefaultTabController(
-                          length: _snippetPng == null ? 6 : 7,
+                          length: _snippet ? 8 : 7,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -457,8 +386,8 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                   const Tab(text: 'Types'),
                                   const Tab(text: 'Images'),
                                   const Tab(text: 'Coverage'),
-                                  if (_snippetPng != null)
-                                    const Tab(text: 'Oracle'),
+                                  const Tab(text: 'Hex'),
+                                  if (_snippet) const Tab(text: 'Oracle'),
                                 ],
                               ),
                               const SizedBox(height: 8),
@@ -466,42 +395,31 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                 child: TabBarView(
                                   children: [
                                     _SummaryView(
-                                      document: _doc!,
-                                      overview: _overview!,
-                                      source: _source,
-                                      onOpenEmbedded: (vi) => _load(
-                                        'embedded: ${vi.name ?? 'sub-VI'}',
-                                        bytes: _doc!.inner(vi.section).emit(),
+                                      overview: overview,
+                                      onOpenEmbedded: (file) => _load(
+                                        'embedded: ${file.name}',
+                                        bytes: _doc!.emit(
+                                          LwDocForm.stored,
+                                          of: file.doc,
+                                        ),
                                       ),
                                     ),
                                     FrontPanelView(
                                       key: ValueKey('fp:$_loadSerial'),
-                                      document: _next,
+                                      document: _doc,
                                     ),
-                                    Column(
-                                      children: [
-                                        if (_doc case final doc?) ...[
-                                          _RecoverySummary(doc, _overview!),
-                                          const Divider(height: 1),
-                                        ],
-                                        Expanded(
-                                          child: ViDiagramView(
-                                            key: ValueKey('bd:$_loadSerial'),
-                                            table: _diagramScene,
-                                            emptyHint:
-                                                'No block-diagram objects recovered in this file.',
-                                            subViNames:
-                                                _overview?.subViNames ??
-                                                const [],
-                                            viImages: _images,
-                                            subViIcons: _subViIcons,
-                                          ),
-                                        ),
-                                      ],
+                                    ViDiagramView(
+                                      key: ValueKey('bd:$_loadSerial'),
+                                      table: _scene,
+                                      emptyHint:
+                                          'No block-diagram objects in this file.',
+                                      subViNames: overview.subViNames,
+                                      viImages: _images,
+                                      subViIcons: _subViIcons,
                                     ),
                                     ViTypesView(
                                       key: ValueKey('types:$_loadSerial'),
-                                      document: _doc,
+                                      document: _doc?.doc,
                                     ),
                                     ViImagesView(
                                       key: ValueKey('img:$_loadSerial'),
@@ -509,12 +427,17 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                     ),
                                     ViCoverageView(
                                       key: ValueKey('cov:$_loadSerial'),
-                                      document: _doc,
+                                      document: _doc?.doc,
                                     ),
-                                    if (_snippetPng != null)
+                                    HexView(
+                                      key: ValueKey('hex:$_loadSerial'),
+                                      bytes: _bytes!,
+                                    ),
+                                    if (_snippet)
                                       BdOracleView(
                                         key: ValueKey('oracle:$_loadSerial'),
-                                        referenceBytes: _snippetPng,
+                                        table: _scene,
+                                        referenceBytes: _bytes,
                                       ),
                                   ],
                                 ),
@@ -576,79 +499,33 @@ class _ErrorCard extends StatelessWidget {
   );
 }
 
-class _SummaryView extends StatefulWidget {
-  _SummaryView({
-    required this.document,
-    required this.overview,
-    required this.source,
-    this.onOpenEmbedded,
-  });
-  final LwDocument document;
+class _SummaryView extends StatelessWidget {
+  const _SummaryView({required this.overview, required this.onOpenEmbedded});
   final ViOverview overview;
-  final String source;
+  final void Function(EmbeddedFile) onOpenEmbedded;
 
-  final void Function(EmbeddedFile)? onOpenEmbedded;
-
-  @override
-  State<_SummaryView> createState() => _SummaryViewState();
-}
-
-enum _FileKind {
-  vi('LVIN', 'VI'),
-  control('LVCC', 'Control / typedef'),
-  library('LVAR', 'Library'),
-  menu('LMNU', 'Menu');
-
-  const _FileKind(this.fourcc, this.label);
-  final String fourcc;
-  final String label;
-
-  static String labelOf(String fourcc) {
-    for (final kind in values) {
-      if (kind.fourcc == fourcc) return kind.label;
-    }
-    return fourcc;
-  }
-}
-
-class _SummaryViewState extends State<_SummaryView> {
   static const int _subViCap = 40;
   static const int _embeddedCap = 60;
 
+  static const Map<LwDocKind, String> _kindLabels = {
+    LwDocKind.vi: 'VI',
+    LwDocKind.control: 'Control / typedef',
+    LwDocKind.llb: 'Library',
+    LwDocKind.menu: 'Menu',
+  };
+
   @override
   Widget build(BuildContext context) {
-    final overview = widget.overview;
     final embedded = overview.embedded;
     return ListView(
       children: [
-        Text(
-          '${_FileKind.labelOf(overview.kind)} · ${overview.tags.length} resource blocks',
-          style: const TextStyle(color: Colors.grey),
-        ),
-        const SizedBox(height: 16),
-
         _Section('Identity', [
-          _kv('Kind', _FileKind.labelOf(overview.kind)),
-          _kv('File type', overview.kind),
-          _kv('Creator', overview.creator),
-          _kv('Format version', '${overview.format}'),
-          _kv('Resource blocks', '${overview.tags.length}'),
+          _kv('Kind', _kindLabels[overview.kind]!),
+          if (overview.version case final version?)
+            _kv('LabVIEW version', version),
+          if (overview.title case final title?) _kv('Title', title),
         ]),
         const SizedBox(height: 16),
-
-        if (overview.versionText != null ||
-            overview.savingVersion != null ||
-            overview.title != null) ...[
-          _Section('Decoded', [
-            if (overview.versionText != null)
-              _kv('LabVIEW version', overview.versionText!),
-            if (overview.savingVersion != null)
-              _kv('Saved by', overview.savingVersion!),
-            if (overview.title != null) _kv('Title', overview.title!),
-          ]),
-          const SizedBox(height: 16),
-        ],
-
         if (overview.subViNames.isNotEmpty) ...[
           Text(
             'SubVIs called (${overview.subViNames.length})',
@@ -664,7 +541,6 @@ class _SummaryViewState extends State<_SummaryView> {
           ),
           const SizedBox(height: 16),
         ],
-
         if (overview.typeCount > 0) ...[
           Text(
             'Data types (${overview.typeCount}${overview.namedTypeCount > 0 ? ', ${overview.namedTypeCount} named' : ''})',
@@ -679,7 +555,6 @@ class _SummaryViewState extends State<_SummaryView> {
           ),
           const SizedBox(height: 16),
         ],
-
         if (overview.libraryNames.isNotEmpty) ...[
           const Text(
             'Owning library',
@@ -692,7 +567,6 @@ class _SummaryViewState extends State<_SummaryView> {
           ),
           const SizedBox(height: 16),
         ],
-
         if (embedded.isNotEmpty) ...[
           Text(
             'Embedded VIs (${embedded.length})',
@@ -704,51 +578,29 @@ class _SummaryViewState extends State<_SummaryView> {
             style: TextStyle(color: Colors.grey, fontSize: 12),
           ),
           const SizedBox(height: 4),
-          for (final vi in embedded.take(_embeddedCap))
-            Builder(
-              builder: (context) {
-                final label = vi.name ?? '(name not recovered)';
-                final openable = widget.onOpenEmbedded != null;
-                return InkWell(
-                  onTap: openable ? () => widget.onOpenEmbedded!(vi) : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Icon(
-                          openable
-                              ? Icons.open_in_new
-                              : Icons.insert_drive_file,
-                          size: 14,
-                          color: openable
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.grey,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: vi.name != null ? null : Colors.grey,
-                              decoration: openable
-                                  ? TextDecoration.underline
-                                  : null,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          _fmtSize(vi.sizeBytes),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
+          for (final file in embedded.take(_embeddedCap))
+            InkWell(
+              onTap: () => onOpenEmbedded(file),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.open_in_new,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
-                  ),
-                );
-              },
+                    const SizedBox(width: 6),
+                    Text(
+                      file.name.isEmpty ? '(unnamed)' : file.name,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           if (embedded.length > _embeddedCap)
             Text(
@@ -757,7 +609,6 @@ class _SummaryViewState extends State<_SummaryView> {
             ),
           const SizedBox(height: 16),
         ],
-
         const Text(
           'Capabilities',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -770,104 +621,10 @@ class _SummaryViewState extends State<_SummaryView> {
             _cap('Front panel', overview.hasFrontPanel),
             _cap('Block diagram (logic)', overview.hasBlockDiagram),
             _cap('Connector pane', overview.hasConnectorPane),
-            _cap('Sub-VI links', overview.hasLinks),
+            _cap('Links', overview.hasLinks),
           ],
         ),
-        const SizedBox(height: 16),
-
-        const Text(
-          'Resource-block inventory',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Click a block to inspect its bytes and the rows the library reads from them (hex view).',
-          style: TextStyle(color: Colors.grey, fontSize: 12),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final block in overview.tags)
-              Tooltip(
-                message: _tagTitle(block),
-                child: ActionChip(
-                  label: Text(block),
-                  avatar: const Icon(Icons.data_object, size: 16),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _openHex(context, block),
-                ),
-              ),
-          ],
-        ),
-
-        if (overview.components.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'Components (by decompressed size)',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          for (final component in overview.components.take(_componentCap))
-            _kv(
-              component.sectionCount > 1
-                  ? '${component.tag} ×${component.sectionCount}'
-                  : component.tag,
-              component.compressed
-                  ? '${_fmtSize(component.inflatedBytes)}  (zlib)'
-                  : _fmtSize(component.inflatedBytes),
-            ),
-
-          const SizedBox(height: 16),
-          const Text(
-            'Block inventory',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Every resource block, identified via the clean-room catalog (name · size).',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          ..._blockInventory(),
-        ],
       ],
-    );
-  }
-
-  static const int _componentCap = 20;
-
-  static String _tagTitle(String tag) =>
-      tagDoc(lwFourccOf(tag)) ?? 'resource block';
-
-  List<Widget> _blockInventory() {
-    final order = {for (final (i, tag) in widget.overview.tags.indexed) tag: i};
-    final items = [...widget.overview.components]
-      ..sort((a, b) => order[a.tag]!.compareTo(order[b.tag]!));
-    return [
-      for (final item in items)
-        _kv(
-          '${item.sectionCount > 1 ? '${item.tag} ×${item.sectionCount}' : item.tag}  '
-          '${tagDoc(lwFourccOf(item.tag)) ?? 'Unknown (${item.tag})'}',
-          _fmtSize(item.inflatedBytes),
-        ),
-    ];
-  }
-
-  void _openHex(BuildContext context, String tag) {
-    final doc = widget.document;
-    final matches = [
-      for (var s = 0; s < doc.sections.length; s++)
-        if (doc.sectionTag(s) == tag) s,
-    ]..sort((a, b) => doc.bodyLength(b).compareTo(doc.bodyLength(a)));
-    if (matches.isEmpty) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: _HexDialog(document: doc, section: matches.first),
-      ),
     );
   }
 
@@ -885,10 +642,6 @@ class _SummaryViewState extends State<_SummaryView> {
     ),
   );
 
-  static String _fmtSize(int byteCount) => byteCount >= 1024
-      ? '${(byteCount / 1024).toStringAsFixed(1)} KB'
-      : '$byteCount B';
-
   static Widget _cap(String label, bool on) => Chip(
     avatar: Icon(
       on ? Icons.check_circle : Icons.remove_circle_outline,
@@ -897,47 +650,6 @@ class _SummaryViewState extends State<_SummaryView> {
     ),
     label: Text(label),
     backgroundColor: on ? Colors.green.withValues(alpha: 0.12) : null,
-  );
-}
-
-class _HexDialog extends StatelessWidget {
-  _HexDialog({required this.document, required this.section});
-  final LwDocument document;
-  final int section;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-        child: Row(
-          children: [
-            Icon(
-              Icons.data_object,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Byte inspector',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close),
-            ),
-          ],
-        ),
-      ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: BlockHexView(document: document, section: section),
-        ),
-      ),
-    ],
   );
 }
 
@@ -955,52 +667,4 @@ class _Section extends StatelessWidget {
       ...rows,
     ],
   );
-}
-
-class _RecoverySummary extends StatelessWidget {
-  _RecoverySummary(this.doc, this.overview);
-  final LwDocument doc;
-  final ViOverview overview;
-
-  @override
-  Widget build(BuildContext context) {
-    final objects = doc.objects;
-    var diagramObjects = 0, classified = 0, subViCalls = 0;
-    for (var o = 0; o < objects.length; o++) {
-      if (objects.heap(o) != LwHeapKind.diagram) continue;
-      diagramObjects++;
-      if (objects.role(o) != LwClassRole.unknown) classified++;
-    }
-    for (var n = 0; n < doc.nodes.length; n++) {
-      if (doc.nodes.kind(n) == LwNodeKind.subVi) subViCalls++;
-    }
-    final parts = <String>[
-      '$diagramObjects BD objects',
-      '$classified classified / ${diagramObjects - classified} unknown',
-      '${doc.structures.length} structures',
-      '${doc.nodes.length} nodes',
-      '$subViCalls subVI calls',
-      '${overview.typeCount} types',
-    ];
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Recovered: ${parts.join('  ·  ')}',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Dataflow wires are drawn from decoded signal endpoints; the wire '
-            'datatype and packed route geometry are not decoded.',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
 }

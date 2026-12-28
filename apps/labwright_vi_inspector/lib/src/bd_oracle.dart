@@ -690,11 +690,16 @@ const List<int> _pngSignature = [
   0x0a,
 ];
 
-LwDocument? documentOfPng(Uint8List png) {
-  if (png.length < _pngSignature.length) return null;
+bool isPngBytes(Uint8List bytes) {
+  if (bytes.length < _pngSignature.length) return false;
   for (final (i, b) in _pngSignature.indexed) {
-    if (png[i] != b) return null;
+    if (bytes[i] != b) return false;
   }
+  return true;
+}
+
+LwDocument? documentOfPng(Uint8List png) {
+  if (!isPngBytes(png)) return null;
   try {
     return LwDocument.parse(png);
   } on LwException {
@@ -1449,9 +1454,7 @@ class _BdOracleViewState extends State<BdOracleView>
 
   Future<_OracleData> _build() async {
     final bytes = widget.referenceBytes;
-    final document = bytes == null ? null : documentOfPng(bytes);
-    final table =
-        widget.table ?? (document == null ? null : DiagramScene.of(document));
+    final table = widget.table ?? tablesOfPng(bytes);
     if (table == null || table.isEmpty) return const _OracleData();
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;

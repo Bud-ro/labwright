@@ -532,7 +532,10 @@ void main() {
         ),
       );
       addTearDown(doc.release);
-      expect(subViWantedNamesOf(doc), {'Define Test.vi', 'Not In Corpus.vi'});
+      expect(subViWantedNamesOf(DiagramScene.of(doc)), {
+        'Define Test.vi',
+        'Not In Corpus.vi',
+      });
     });
 
     testWidgets('rasterizing with subVI icons stamps the node', (tester) async {

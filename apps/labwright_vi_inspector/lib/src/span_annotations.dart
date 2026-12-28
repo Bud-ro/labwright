@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'vi_icon.dart';
 
-const spanColorObject = Color(0xFF9E7BE0);
-
 const String monospace = 'Cascadia Mono';
 
 class LegacyIconPainter extends CustomPainter {

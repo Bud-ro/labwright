@@ -2,13 +2,12 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 import 'package:labwright_vi_inspector/src/types_view.dart';
-import 'package:labwright_vi_inspector/src/vctp_view.dart';
 
 import 'rsrc_fixture.dart';
 
-LwDocument _docWithTypes() => LwDocument.parse(
+LwDoc _docWithTypes() => LwDocument.parse(
   rsrcImage([
     FixtureSection(
       'VCTP',
@@ -31,8 +30,9 @@ LwDocument _docWithTypes() => LwDocument.parse(
         0, 0,
       ]),
     ),
+    const FixtureSection('DTHP', [0, 0]),
   ]),
-);
+).doc;
 
 Future<void> _pump(WidgetTester tester, Widget child) =>
     tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
@@ -45,10 +45,10 @@ void main() {
     final text = tester
         .widget<SelectableText>(find.byType(SelectableText))
         .data!;
-    expect(text, contains('enum Direction { Rising, Falling }'));
-    expect(text, contains('error out {'));
-    expect(text, contains('boolean status;'));
-    expect(text, contains('i32 code;'));
+    expect(text, contains("#3 enumU16 'Direction' { Rising, Falling }"));
+    expect(text, contains("#2 cluster 'error out' { #0, #1 }"));
+    expect(text, contains("#0 boolean 'status'"));
+    expect(text, contains("#1 i32 'code'"));
   });
 
   testWidgets('font size can be increased and decreased', (tester) async {
@@ -70,21 +70,6 @@ void main() {
     tester,
   ) async {
     await _pump(tester, ViTypesView(document: null));
-    expect(find.textContaining('No data types recovered'), findsOneWidget);
-  });
-
-  testWidgets('with a VCTP body, the toggle switches to the correlation view', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    await _pump(tester, ViTypesView(document: _docWithTypes()));
-    expect(find.byType(SelectableText), findsOneWidget);
-    expect(find.byType(VctpCorrelationView), findsNothing);
-
-    await tester.tap(find.text('Bytes ↔ types'));
-    await tester.pumpAndSettle();
-    expect(find.byType(VctpCorrelationView), findsOneWidget);
+    expect(find.textContaining('holds no data types'), findsOneWidget);
   });
 }

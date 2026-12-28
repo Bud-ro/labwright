@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectRows;
 import 'package:material_ui/material_ui.dart';
 
 /// A gray centered message in place of a view with nothing to draw.
@@ -196,29 +195,5 @@ class HeapDetailsCard extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-Rect rowContentRect(
-  LwObjectRows objects,
-  Iterable<int> rows, {
-  int margin = 40,
-}) {
-  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
-  var any = false;
-  for (final o in rows) {
-    if (!objects.hasBounds(o)) continue;
-    any = true;
-    minX = math.min(minX, objects.boundsLeft(o));
-    minY = math.min(minY, objects.boundsTop(o));
-    maxX = math.max(maxX, objects.boundsRight(o));
-    maxY = math.max(maxY, objects.boundsBottom(o));
-  }
-  if (!any) return Rect.zero;
-  return Rect.fromLTRB(
-    (minX - margin).toDouble(),
-    (minY - margin).toDouble(),
-    (maxX + margin).toDouble(),
-    (maxY + margin).toDouble(),
   );
 }
