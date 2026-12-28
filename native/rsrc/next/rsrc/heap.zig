@@ -398,12 +398,6 @@ fn members(comptime kind: catalog.Kind) []const Member {
     return membersIn(KindOf(kind), true, 0, common);
 }
 
-const max_members = max: {
-    var m = 0;
-    for (std.enums.values(catalog.Kind)) |k| m = @max(m, members(k).len);
-    break :max m;
-};
-
 fn slot(comptime m: Member, o: *Object) *m.T {
     const base: [*]u8 = if (m.in_kind) @ptrCast(o.as.frame) else @ptrCast(o);
     return @ptrCast(@alignCast(base + m.at));
@@ -692,10 +686,11 @@ fn chosen(o: *const Object, comptime ms: []const Member, version: ?Version, out:
 
 /// DRAFT: The fields of `o` as emit writes them for LabVIEW of `version`, in order, allocated with `gpa`.
 pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) error{OutOfMemory}![]Field {
-    var out: std.ArrayList(Field) = try .initCapacity(gpa, o.rest.len + max_members);
+    var out: std.ArrayList(Field) = .empty;
     switch (o.kind) {
         inline else => |k| {
             const ms = comptime members(k);
+            try out.ensureTotalCapacity(gpa, o.rest.len + ms.len);
             var buf: [ms.len]u8 = undefined;
             const rest = o.rest.items();
             var r: usize = 0;
