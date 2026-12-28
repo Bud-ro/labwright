@@ -1,0 +1,73 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/testing.dart';
+import 'package:test/test.dart';
+
+import '../tool/gen_next.dart';
+
+Uint8List fixture() => rsrcImage([
+  FixtureSection('STRG', counted('A description')),
+  FixtureSection('TITL', pascal('Caf\xe9 window')),
+  FixtureSection('XTXT', latin1.encode('opaque bytes'), id: 3, name: 'a name'),
+]);
+
+void main() {
+  test('the generated binding is what tool/gen_next.dart writes from the description', () async {
+    expect(await formatted(generate()), File(output).readAsStringSync(), reason: 'run dart run tool/gen_next.dart');
+  });
+
+  test('dart:ffi lays out every struct and union as the description gives it', () {
+    final described = jsonDecode(File(description).readAsStringSync()) as Map<String, Object?>;
+    final sizes = {
+      for (final t in (described['types']! as List).cast<Map<String, Object?>>())
+        if (t['size'] case final int size) t['name']! as String: size,
+    };
+    expect(lwStructSizes, sizes);
+  });
+
+  test('a parsed file reads its texts as strings and its undecoded resources as bytes', () {
+    final file = LwDocument.parse(fixture());
+    final doc = file.doc;
+    expect(doc.kind, LwDocKind.vi);
+    expect(doc.description, 'A description');
+    expect(doc.windowTitle, 'Café window');
+    expect(doc.blockDiagram, isNull);
+    expect(
+      [for (final r in doc.undecoded) '${ascii.decode(r.tag)}:${r.id}:${r.name}:${latin1.decode(r.body)}'],
+      [
+        'XTXT:3:a name:opaque bytes',
+      ],
+    );
+    file.release();
+  });
+
+  test('emit writes a file that parses to the same document', () {
+    final file = LwDocument.parse(fixture());
+    final inflated = file.emit(LwDocForm.inflated);
+    final again = LwDocument.parse(file.emit(LwDocForm.stored));
+    expect(again.emit(LwDocForm.inflated), inflated);
+    expect(again.doc.windowTitle, file.doc.windowTitle);
+    file.release();
+    again.release();
+  });
+
+  test('bytes that are no RSRC file throw', () {
+    expect(
+      () => LwDocument.parse(Uint8List.fromList(utf8.encode('not a file'))),
+      throwsA(isA<LwException>().having((e) => e.status, 'status', LwStatus.notRsrc)),
+    );
+  });
+
+  test('the catalog gives its rows as views', () {
+    final catalog = lwCatalog;
+    expect(catalog.primitiveSide, 32);
+    expect(catalog.primitives.firstWhere((p) => p.id == 1050).name, 'Add');
+    expect(catalog.kinds.firstWhere((k) => k.kind == LwKind.frame).classes, contains(LwClass.frame));
+    expect(catalog.typeCodes.firstWhere((c) => c.code == LwTypeCode.cluster).shape, LwShape.cluster);
+    expect(LwClass.frame.name, 'frame');
+    expect(const LwClass(0x1ff).name, isNull);
+  });
+}
