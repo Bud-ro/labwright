@@ -395,10 +395,12 @@ test choose {
     var hanzi: Slice(u8) = .of("\xce\xb4\xc3\xfc\xc3\xfb");
     var unread: Slice(u8) = .of("\xef\xbb\xbf\xff");
     var copyright: Slice(u8) = .of("Copyright \xa9 2018");
+    var swedish: Slice(u8) = .of("[A-Z\xc5\xc4\xd60-9]");
 
     try std.testing.expectEqual(.shift_jis, try choose(.us, &.{ &controlled, &kanji }));
     try std.testing.expectEqual(.utf_8, try choose(.us, &.{ &unit, &accented }));
     try std.testing.expectEqual(.windows_1252, try choose(.us, &.{&lone}));
     try std.testing.expectEqual(.big5, try choose(.us, &.{&trail_in_ascii}));
     try std.testing.expectEqual(.windows_1252, try choose(.us, &.{ &hanzi, &unread, &copyright }));
+    try std.testing.expectEqual(.windows_1252, try choose(.us, &.{&swedish}));
 }
