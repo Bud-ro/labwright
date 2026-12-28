@@ -89,6 +89,21 @@ fn named(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
+fn textsUtf8(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (!std.unicode.utf8ValidateSlice(doc.name.items())) ctx.fail("the name is not UTF-8", .{});
+    for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
+        for (files) |f| {
+            if (!std.unicode.utf8ValidateSlice(f.name.items())) ctx.fail("the name of the file of id {d} is not UTF-8", .{f.id});
+        }
+    }
+    for (doc.undecoded.items()) |r| {
+        if (!std.unicode.utf8ValidateSlice(r.name.items())) ctx.fail("the name of {s} {d} is not UTF-8", .{ &r.tag, r.id });
+    }
+    for (doc.versions.items()) |s| {
+        if (!std.unicode.utf8ValidateSlice(s.note.items())) ctx.fail("the note of vers {d} is not UTF-8", .{s.id});
+    }
+}
+
 pub const laws = [_]law.Spec{
     .{
         .name = "layout_reproduces",
@@ -102,6 +117,7 @@ pub const laws = [_]law.Spec{
         .check = .{ .rsrc = compressionFollowsVersion },
     },
     .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and its members and instances by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },
+    .{ .name = "texts_utf8", .statement = "the name of every document, of every file it holds and of every undecoded resource, and the note of every version, is UTF-8", .check = .{ .document = textsUtf8 } },
     .{ .name = "files_open", .statement = "no undecoded resource holds an RSRC file", .check = .{ .document = filesOpen } },
     .{
         .name = "named",

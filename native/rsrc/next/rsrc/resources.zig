@@ -9,8 +9,10 @@ const declared = @import("declared.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
+const text = @import("text.zig");
 const versions = @import("../model/versions.zig");
 const zlib = @import("zlib.zig");
+const CodePage = text.CodePage;
 const Doc = model.Doc;
 const Heap = @import("../model/tree.zig").Heap;
 const Region = versions.Region;
@@ -95,6 +97,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var read_settings: ?Candidate(declared.Read) = null;
     var name: []const u8 = "";
     var heap_bodies: [heaps.len]?[]const u8 = @splat(null);
+    const region = regionOf(contents.resources);
+    const page: CodePage = .ofRegion(region);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
         const body = inflated orelse r.body;
@@ -104,14 +108,20 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         } else null;
         if (held) |doc| {
             const files = if (is(r.tag, &member)) &members else &instances;
-            try files.append(arena, .{ .id = r.id, .name = .of(try arena.dupe(u8, r.name)), .doc = doc });
+            try files.append(arena, .{ .id = r.id, .name = .of(try utf8(arena, page, r.name)), .doc = doc });
             continue;
         }
         const names_doc = is(r.tag, &named_by);
-        if (names_doc) name = try arena.dupe(u8, r.name);
+        if (names_doc) name = try utf8(arena, page, r.name);
         const owned = inflated orelse try arena.dupe(u8, r.body);
         if (r.name.len == 0 and is(r.tag, &version_tag)) {
-            if (declared.readStamp(r.id, owned)) |s| try stamps.append(arena, .{ .read = s, .body = owned });
+            if (declared.readStamp(r.id, owned)) |read| {
+                var s = read;
+                if (try text.toUtf8(arena, page, s.stamp.note.items())) |note| {
+                    s.stamp.note = .of(note);
+                    try stamps.append(arena, .{ .read = s, .body = owned });
+                }
+            }
         }
         if (names_doc and r.id == 0) {
             if (declared.readSettings(owned)) |s| read_settings = .{ .read = s, .body = owned };
@@ -119,11 +129,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         for (heaps, &heap_bodies) |t, *b| {
             if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
         }
-        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else try arena.dupe(u8, r.name)), .body = .of(owned) });
-    }
-    var region: Region = if (read_settings) |s| s.read.region else .us;
-    for (stamps.items) |s| {
-        if (s.read.stamp.id == Doc.saved_by) region = s.read.region;
+        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else try utf8(arena, page, r.name)), .body = .of(owned) });
     }
     var kept_stamps: std.ArrayList(Stamp) = try .initCapacity(arena, stamps.items.len);
     for (stamps.items) |s| {
@@ -161,13 +167,36 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     return out;
 }
 
+/// DRAFT: The region the vers resource of id 4 records, else the one the LVSR resource of id 0 records.
+fn regionOf(resources: []const container.Resource) Region {
+    var region: Region = .us;
+    for (resources) |r| {
+        if (is(r.tag, &version_tag) and r.id == Doc.saved_by) return if (declared.readStamp(r.id, r.body)) |s| s.region else region;
+        if (is(r.tag, &named_by) and r.id == 0) {
+            if (declared.readSettings(r.body)) |s| region = s.region;
+        }
+    }
+    return region;
+}
+
+/// DRAFT: `bytes`, a text in `page`, in UTF-8, allocated with `arena`.
+fn utf8(arena: std.mem.Allocator, page: CodePage, bytes: []const u8) container.Error![]const u8 {
+    const out = try text.toUtf8(arena, page, bytes) orelse return error.Unsupported;
+    return if (out.ptr == bytes.ptr) arena.dupe(u8, out) else out;
+}
+
+/// DRAFT: `utf8`, a text in UTF-8, in `page`, allocated with `scratch`.
+fn stored(scratch: std.mem.Allocator, page: CodePage, utf8_text: []const u8) Doc.EmitError![]const u8 {
+    return try text.fromUtf8(scratch, page, utf8_text) orelse error.NotInCodePage;
+}
+
 fn Candidate(T: type) type {
     return struct { read: T, body: []const u8 };
 }
 
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
-fn reverses(arena: std.mem.Allocator, encoded: error{OutOfMemory}![]u8, body: []const u8) error{OutOfMemory}!bool {
-    const bytes = try encoded;
+fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
+    const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
     defer arena.free(bytes);
     return std.mem.eql(u8, bytes, body);
 }
@@ -196,21 +225,23 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 }
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
+    const page: CodePage = .ofRegion(doc.region);
     var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + heaps.len + 1);
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, present) });
     }
     for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region) });
-    if (doc.settings) |s| list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = doc.name.items(), .body = try declared.writeSettings(scratch, s, doc.region) });
+    const name = try stored(scratch, page, doc.name.items());
+    if (doc.settings) |s| list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, s, doc.region) });
     var named = doc.name.len == 0 or doc.settings != null;
     for (doc.undecoded.items()) |r| {
         const names_doc = std.mem.eql(u8, &r.tag, &named_by);
         named = named or names_doc;
-        list.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = if (names_doc) doc.name.items() else r.name.items(), .body = r.body.items() });
+        list.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = if (names_doc) name else try stored(scratch, page, r.name.items()), .body = r.body.items() });
     }
     assert(named);
     for ([_]struct { Tag, []const model.File }{ .{ member, doc.members.items() }, .{ instance, doc.instances.items() } }) |held| {
-        for (held[1]) |*f| list.appendAssumeCapacity(.{ .tag = held[0], .id = f.id, .name = f.name.items(), .body = try emitFile(scratch, scratch, deflater, &f.doc, form) });
+        for (held[1]) |*f| list.appendAssumeCapacity(.{ .tag = held[0], .id = f.id, .name = try stored(scratch, page, f.name.items()), .body = try emitFile(scratch, scratch, deflater, &f.doc, form) });
     }
     if (form == .stored) {
         const saved = doc.version();

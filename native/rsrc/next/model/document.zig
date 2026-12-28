@@ -13,8 +13,7 @@ const versions = @import("versions.zig");
 /// decode yet.
 pub const Doc = extern struct {
     kind: Kind,
-    // TODO: UTF-8 once the file's code page is decoded; until then the bytes the file stores.
-    /// DRAFT: empty when the file gives itself none
+    /// DRAFT: in UTF-8, like every text of the model; empty when the file gives itself none
     name: Slice(u8),
     /// DRAFT: the language of the LabVIEW that saved the file
     region: versions.Region,
@@ -62,11 +61,13 @@ pub const Doc = extern struct {
     /// DRAFT: Why `parse` fails: `error.NotRsrc` for bytes that are neither an RSRC file nor a PNG file,
     /// `error.NoFileInside` for a PNG file that carries no RSRC file, `error.Damaged` for a file whose
     /// container breaks its own lengths and offsets or holds two resources of one tag and id, and
-    /// `error.Unsupported` for a header that names a kind, format or creator the library does not know.
+    /// `error.Unsupported` for a header that names a kind, format or creator the library does not know, or a
+    /// name that does not convert to UTF-8 and back.
     pub const ParseError = error{ NotRsrc, NoFileInside, Damaged, Unsupported, OutOfMemory };
 
-    /// DRAFT: Why `emit` fails: `error.TooLarge` when the file would pass 4 GiB.
-    pub const EmitError = error{ OutOfMemory, TooLarge };
+    /// DRAFT: Why `emit` fails: `error.TooLarge` when the file would pass 4 GiB, `error.NotInCodePage` when a
+    /// text holds a character the code page of the document's region has no code for.
+    pub const EmitError = error{ OutOfMemory, TooLarge, NotInCodePage };
 
     /// DRAFT: Parses an RSRC file, or the one a PNG file carries. Everything the document reaches is
     /// allocated in `arena`, which the caller frees whole, and nothing refers to `bytes`.
@@ -120,7 +121,6 @@ pub const Doc = extern struct {
 pub const File = extern struct {
     /// DRAFT: the id that ties the file to the other resources about it
     id: i32,
-    // TODO: UTF-8 once the file's code page is decoded; until then the bytes the file stores.
     /// DRAFT: empty when it has none
     name: Slice(u8),
     doc: Doc,

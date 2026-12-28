@@ -68,7 +68,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&code_pages.producer.?.step);
     const write_code_pages = b.addUpdateSourceFiles();
     write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), "src/text/code_pages.zig");
-    b.step("code-pages", "Rewrite src/text/code_pages.zig from the WHATWG encoding indexes: zig build code-pages -- INDEX_DIR, which holds index-<name>.txt from https://encoding.spec.whatwg.org/").dependOn(&write_code_pages.step);
+    write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), "next/rsrc/code_pages.zig");
+    b.step("code-pages", "Rewrite src/text/code_pages.zig and next/rsrc/code_pages.zig from the WHATWG encoding indexes: zig build code-pages -- INDEX_DIR, which holds index-<name>.txt from https://encoding.spec.whatwg.org/").dependOn(&write_code_pages.step);
     const update = b.addUpdateSourceFiles();
     const fixture_tool = b.addExecutable(.{ .name = "gen_fixture", .root_module = configure(b, b.createModule(.{ .root_source_file = b.path("test/fixtures/gen.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true })) });
     fixture_tool.root_module.addOptions("fixtures", fixture_names);
@@ -167,7 +168,7 @@ fn lint(b: *std.Build) void {
     builder.addPaths(.{
         .include_dirs = &.{ b.path("src"), b.path("next"), b.path("tool"), b.path("test"), b.path("corpus_test"), b.path("lint") },
         .include_files = &.{b.path("build.zig")},
-        .exclude_files = &.{b.path("src/text/code_pages.zig")},
+        .exclude_files = &.{ b.path("src/text/code_pages.zig"), b.path("next/rsrc/code_pages.zig") },
     });
     step.dependOn(builder.build());
 }

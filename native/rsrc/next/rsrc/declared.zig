@@ -7,6 +7,7 @@ const std = @import("std");
 const assert = @import("../assert.zig").assert;
 const fixed = @import("fixed.zig");
 const model = @import("../model/versions.zig");
+const text = @import("text.zig");
 const Region = model.Region;
 const Settings = model.Settings;
 const Stamp = model.Stamp;
@@ -49,14 +50,14 @@ fn printText(w: *std.Io.Writer, v: Version) std.Io.Writer.Error!void {
     try w.print("{c}{d}", .{ letter, v.build });
 }
 
-pub fn writeStamp(gpa: std.mem.Allocator, stamp: *const Stamp, region: Region) error{OutOfMemory}![]u8 {
+pub fn writeStamp(gpa: std.mem.Allocator, stamp: *const Stamp, region: Region) error{ OutOfMemory, NotInCodePage }![]u8 {
     var out: std.Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
     const w = &out.writer;
     var head_bytes: [word + @sizeOf(Region) + 1]u8 = undefined;
     fixed.write(Stamp, &.{.version}, stamp, &head_bytes);
     std.mem.writeInt(u16, head_bytes[word..][0..2], @backingInt(region), .big);
-    const note = stamp.note.items();
+    const note = try text.fromUtf8(gpa, .ofRegion(region), stamp.note.items()) orelse return error.NotInCodePage;
     assert(note.len <= max_text_len);
     w.writeAll(&head_bytes) catch return error.OutOfMemory;
     printText(w, stamp.version) catch return error.OutOfMemory;
