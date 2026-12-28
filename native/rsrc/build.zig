@@ -36,7 +36,7 @@ pub fn build(b: *std.Build) void {
     run_laws.addPassthruArgs();
     b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR; re-pin corpus_test/digests.zig: zig build laws -- --pin-digests $PWD/corpus_test/digests.zig CORPUS_DIR").dependOn(&run_laws.step);
     b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-    next(b, target, optimize);
+    next(b, target, optimize, laws_optimize);
     const unit_module = b.createModule(.{ .root_source_file = b.path("test/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true });
     unit_module.addImport(internal_module, library(b, internal_root, target, optimize));
     const fixture_names = b.addOptions();
@@ -182,12 +182,19 @@ fn fetched(comptime name: []const u8) bool {
 }
 
 const next_internal_root = "next/internal.zig";
+const next_internal_module = "labwright_rsrc_next";
 
-fn next(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
+fn next(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, laws_optimize: std.lang.Optimize) void {
     const options = b.addOptions();
     options.addOption(bool, "assertions", b.option(bool, "assertions", "Check every lw.assert of the library under next/ (default true)") orelse true);
     const tests = b.addTest(.{ .root_module = nextLibrary(b, target, optimize, options) });
     b.step("next-test", "Run the unit tests of the library under next/").dependOn(&b.addRunArtifact(tests).step);
+    const laws_module = b.createModule(.{ .root_source_file = b.path("next/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
+    laws_module.addImport(next_internal_module, nextLibrary(b, target, laws_optimize, options));
+    const laws = b.addExecutable(.{ .name = "next-laws", .root_module = laws_module });
+    const run_laws = b.addRunArtifact(laws);
+    run_laws.addPassthruArgs();
+    b.step("next-laws", "Hold a directory of files to the corpus laws of the library under next/: zig build next-laws -- CORPUS_DIR").dependOn(&run_laws.step);
 }
 
 fn nextLibrary(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
