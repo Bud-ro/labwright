@@ -104,6 +104,74 @@ pub fn countedText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u32, v);
 }
 
+const text_unit = 32;
+
+/// DRAFT: A text after a word that counts its bytes, then, where it is padded, zero bytes up to a multiple of 32.
+pub fn storedText(c: anytype, v: *info.StoredText) @TypeOf(c.*).Error!void {
+    const start = codec.at(c);
+    try countedText(c, &v.text);
+    if (@TypeOf(c.*).reads) {
+        v.padded = c.at != c.body.len;
+        if (v.padded and ((c.body.len - start - 4) % text_unit != 0 or !std.mem.allEqual(u8, c.body[c.at..], 0))) return error.Undecodable;
+        c.at = c.body.len;
+    } else if (v.padded) {
+        const over = (c.out.items.len - start - 4) % text_unit;
+        if (over != 0) try c.out.appendNTimes(c.gpa, 0, text_unit - over);
+    }
+}
+
+/// DRAFT: A little-endian word.
+pub fn littleWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
+    try c.little(u32, v);
+}
+
+/// DRAFT: COUT: a word 1, then two words.
+pub fn cout(c: anytype, v: *[2]u32) @TypeOf(c.*).Error!void {
+    try c.constant("\x00\x00\x00\x01");
+    for (v) |*w| try c.int(u32, w);
+}
+
+/// DRAFT: GTMI: pairs of words after a word that counts them.
+pub fn wordPairs(c: anytype, v: *Slice(info.WordPair)) @TypeOf(c.*).Error!void {
+    try c.list(u32, info.WordPair, v, wordPair);
+}
+
+fn wordPair(c: anytype, v: *info.WordPair) @TypeOf(c.*).Error!void {
+    try c.int(u32, &v.unknown_0);
+    try c.int(u32, &v.unknown_4);
+}
+
+/// DRAFT: VIMS: the half-words 0xffff and 0, then pairs of half-words after a half-word that counts them.
+pub fn halfPairs(c: anytype, v: *Slice(info.HalfPair)) @TypeOf(c.*).Error!void {
+    try c.constant("\xff\xff\x00\x00");
+    try c.list(u16, info.HalfPair, v, halfPair);
+}
+
+fn halfPair(c: anytype, v: *info.HalfPair) @TypeOf(c.*).Error!void {
+    try c.int(u16, &v.unknown_0);
+    try c.int(u16, &v.unknown_2);
+}
+
+/// DRAFT: FPRT: a half-word, a zero half-word, then a rect as four half-words.
+pub fn facadeRect(c: anytype, v: *info.FacadeRect) @TypeOf(c.*).Error!void {
+    try c.int(u16, &v.unknown_0);
+    try c.constant("\x00\x00");
+    try c.int(i16, &v.bounds.top);
+    try c.int(i16, &v.bounds.left);
+    try c.int(i16, &v.bounds.bottom);
+    try c.int(i16, &v.bounds.right);
+}
+
+/// DRAFT: STR of a VI: a flattened variant.
+pub fn idVariant(c: anytype, v: *info.IdVariant) @TypeOf(c.*).Error!void {
+    try flat.variant(c, &v.value, 0);
+}
+
+/// DRAFT: Big-endian words to the end of the body, which may be none.
+pub fn allWords(c: anytype, v: *Slice(u32)) @TypeOf(c.*).Error!void {
+    try words(c, v);
+}
+
 /// DRAFT: A text after a byte that counts its bytes.
 pub fn pascalText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u8, v);

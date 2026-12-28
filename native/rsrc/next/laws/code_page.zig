@@ -32,7 +32,7 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     if (doc.fonts) |f| {
         for (f.items.items()) |x| visit.text(x.name.items());
     }
-    visit.text(doc.description.items());
+    if (doc.description) |d| visit.text(d.text.items());
     if (doc.window_title) |t| visit.text(t.items());
     visit.text(doc.help_tag.items());
     each(doc.selector_names, visit);

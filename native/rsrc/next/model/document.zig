@@ -67,11 +67,17 @@ pub const Doc = extern struct {
     /// DRAFT: null in an LLB or a menu
     history: ?*const info.History,
     /// DRAFT: the VI's description, which the Context Help window shows
-    description: Slice(u8),
+    description: ?*const info.StoredText,
     /// DRAFT: the front panel's window title; null when the VI shows its name
     window_title: ?*const Slice(u8),
     /// DRAFT: the topic of the VI in its help file
     help_tag: Slice(u8),
+    /// DRAFT: the address of the VI's help on the web
+    help_url: ?*const info.StoredText,
+    // TODO: the little-endian word 1 in every file; not decoded.
+    unknown_hlpx: ?*const u32,
+    // TODO: the little-endian word 1 in every file; not decoded.
+    unknown_hlpu: ?*const u32,
     /// DRAFT: the help file of the VI
     help_path: ?*const Path,
     /// DRAFT: the file of the run-time menu of the VI
@@ -122,6 +128,19 @@ pub const Doc = extern struct {
     unknown_bnid: ?*const Slice(info.NumberedObject),
     unknown_bfal: ?*const Slice(info.BfalRecord),
     unknown_gcdi: ?*const Slice(info.GcdiRecord),
+    // TODO: words that strictly rise, each less than the length of the compiled code; not decoded.
+    unknown_ipsr: ?*const Slice(u32),
+    // TODO: two words after a word 1; not decoded.
+    unknown_cout: ?*const [2]u32,
+    // TODO: pairs whose first words rise; not decoded.
+    unknown_gtmi: ?*const Slice(info.WordPair),
+    // TODO: pairs of which exactly one half-word is 0xffff; not decoded.
+    unknown_vims: ?*const Slice(info.HalfPair),
+    unknown_fprt: ?*const info.FacadeRect,
+    // TODO: a path not decoded.
+    unknown_dllp: ?*const Path,
+    // TODO: flattened variants by id; what holds them is not known.
+    unknown_str: Slice(info.IdVariant),
     /// DRAFT: the named values the document keeps, in the order the file stores them
     tags: ?*const Slice(info.NamedValue),
     /// DRAFT: of a polymorphic VI, the names its selector shows

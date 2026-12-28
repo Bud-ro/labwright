@@ -102,7 +102,7 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
     const has = doc.fonts != null and doc.history != null and doc.unknown_fpse.len != 0 and doc.unknown_bdse.len != 0;
     switch (doc.kind) {
         .vi, .control => if (doc.settings != null and !has) ctx.fail("a {t} without fonts, history or FPSE and BDSE", .{doc.kind}),
-        .llb, .menu => if (doc.fonts != null or doc.history != null or doc.description.len != 0) ctx.fail("a {t} with fonts, history or a description", .{doc.kind}),
+        .llb, .menu => if (doc.fonts != null or doc.history != null or doc.description != null) ctx.fail("a {t} with fonts, history or a description", .{doc.kind}),
     }
 }
 
@@ -198,7 +198,52 @@ fn check(ctx: *Ctx, bd: *const lw.Heap, b: lw.Bookmark) void {
     if (std.mem.findScalar(u8, b.name.items(), '#') == null) ctx.fail("bookmark {s} holds no #", .{b.name.items()});
 }
 
+fn strDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.kind != .vi and doc.kind != .control) return ctx.skip();
+    if (law.undecoded(ctx, doc, &.{"STR "}) == 0 and doc.unknown_str.len == 0) ctx.skip();
+}
+
+fn smallWords(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.unknown_hlpx == null and doc.unknown_hlpu == null and doc.unknown_cout == null) return ctx.skip();
+    for ([_]?*const u32{ doc.unknown_hlpx, doc.unknown_hlpu }, [_][]const u8{ "HLPX", "HLPU" }) |w, tag| {
+        if (w != null and w.?.* != 1) ctx.fail("{s} holds {d}", .{ tag, w.?.* });
+    }
+}
+
+fn ipsrRising(ctx: *Ctx, doc: *const lw.Doc) void {
+    const w = (doc.unknown_ipsr orelse return ctx.skip()).items();
+    var code_len: usize = 0;
+    for (doc.compiled_code.items()) |c| code_len = @max(code_len, c.bytes.len);
+    for (w, 0..) |x, k| {
+        if (k > 0 and x <= w[k - 1]) ctx.fail("word {d} does not rise", .{k});
+        if (x >= code_len) ctx.fail("word {d} is {d}, past {d} bytes of compiled code", .{ k, x, code_len });
+    }
+}
+
+fn pairsHold(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.unknown_gtmi == null and doc.unknown_vims == null) return ctx.skip();
+    if (doc.unknown_gtmi) |g| for (g.items(), 0..) |p, k| {
+        if (k > 0 and p.unknown_0 <= g.items()[k - 1].unknown_0) ctx.fail("GTMI pair {d} does not rise", .{k});
+    };
+    if (doc.unknown_vims) |v| for (v.items(), 0..) |p, k| {
+        if ((p.unknown_0 == 0xffff) == (p.unknown_2 == 0xffff)) ctx.fail("VIMS pair {d} is {x} {x}", .{ k, p.unknown_0, p.unknown_2 });
+    };
+}
+
+fn facadeRects(ctx: *Ctx, doc: *const lw.Doc) void {
+    const r = doc.unknown_fprt orelse return ctx.skip();
+    if (doc.settings == null or doc.settings.?.kind != .facade) ctx.fail("FPRT in a VI not a facade", .{});
+    if (r.unknown_0 != 0x0800) ctx.fail("FPRT leads with 0x{x}", .{r.unknown_0});
+    if (r.bounds.top > r.bounds.bottom or r.bounds.left > r.bounds.right) ctx.fail("FPRT holds no rect", .{});
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "small_resources_decoded", .statement = "no HLPW, HLPX, HLPU, IPSR, COUT, GTMI, VIMS, FPRT or DLLP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPW", "HLPX", "HLPU", "IPSR", "COUT", "GTMI", "VIMS", "FPRT", "DLLP" }) } },
+    .{ .name = "small_words", .statement = "HLPX and HLPU hold the little-endian word 1", .check = .{ .document = smallWords } },
+    .{ .name = "ipsr_rising", .statement = "the words of IPSR strictly rise and are less than the length of the compiled code", .check = .{ .document = ipsrRising } },
+    .{ .name = "word_pairs_hold", .statement = "the first words of the GTMI pairs rise, and exactly one half-word of each VIMS pair is 0xffff", .check = .{ .document = pairsHold } },
+    .{ .name = "facade_rects", .statement = "FPRT is held only by a facade VI, leads with 0x0800 and holds a rect", .check = .{ .document = facadeRects } },
+    .{ .name = "vi_variants_decoded", .statement = "no STR resource of a VI or control stays undecoded", .check = .{ .document = strDecoded }, .expect = .{ .documents = 19, .violations = 25, .reason = "24 STR resources of snippets that hold an image display, led by the bytes 74 03, hold no flattened variant, nor does one of LABORATORIOS.vi of LabVIEW 7.0; the old reader read none of them" } },
     .{ .name = "bookmarks_decoded", .statement = "no BKMK resource of a document stays undecoded", .check = .{ .document = decoded("BKMK") } },
     .{ .name = "bookmarks_on_labels", .statement = "every bookmark names a label of the block diagram, and its name holds #", .check = .{ .document = bookmarksOnDiagram } },
     .{ .name = "uid_lists_decoded", .statement = "no NUID, SUID, BNID, BFAL or GCDI resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "NUID", "SUID", "BNID", "BFAL", "GCDI" }) }, .expect = .{ .documents = 102, .violations = 126, .reason = "96 NUID, 24 SUID and 6 BNID resources name an oid that is no object of the document" } },
@@ -213,7 +258,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "gcpr_zero", .statement = "every GCPR resource is thirteen zero bytes", .check = .{ .document = gcprZero } },
     .{ .name = "fonts_decoded", .statement = "no FTAB resource of a document stays undecoded", .check = .{ .document = decoded("FTAB") } },
     .{ .name = "history_decoded", .statement = "no HIST resource of a document stays undecoded", .check = .{ .document = decoded("HIST") } },
-    .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 86, .violations = 495, .reason = "66 descriptions end in zero bytes past the count of their text, how many is not known; 19 LLBs and one menu hold 429 named descriptions of many ids, which the model does not hold yet" } },
+    .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 20, .violations = 429, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known, and 19 LLBs hold 111 descriptions of their members, which the model does not hold yet" } },
     .{ .name = "window_title_decoded", .statement = "no TITL resource of a document stays undecoded", .check = .{ .document = decoded("TITL") }, .expect = .{ .documents = 19, .violations = 55, .reason = "19 LLBs hold 55 named window titles of many ids, which the model does not hold yet" } },
     .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a document stays undecoded", .check = .{ .document = decoded("HLPT") }, .expect = .{ .documents = 1, .violations = 1, .reason = "a menu holds a named help tag of id -1, which the model does not hold yet" } },
     .{ .name = "signatures_decoded", .statement = "no RTSG resource of a document stays undecoded", .check = .{ .document = decoded("RTSG") } },

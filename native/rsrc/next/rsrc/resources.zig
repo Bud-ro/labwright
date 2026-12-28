@@ -71,9 +71,15 @@ const max_oid: Tag = "MUID".*;
 /// DRAFT: The resource of `tag` and `id` that the member `field` of `Doc` holds whole through `grammar`: a
 /// member that is null, or a run that is empty, when the document has no such resource.
 fn Single(comptime tag: *const [4]u8, comptime id: i32, comptime field: []const u8, comptime grammar: anytype) type {
+    return Named(tag, id, "", field, grammar);
+}
+
+/// DRAFT: As `Single`, for a resource of the name `label`.
+fn Named(comptime tag: *const [4]u8, comptime id: i32, comptime label: []const u8, comptime field: []const u8, comptime grammar: anytype) type {
     return struct {
         const t: Tag = tag.*;
         const at = id;
+        const stored_name = label;
         const name = field;
         const g = grammar;
         const Member = @FieldType(Doc, field);
@@ -112,12 +118,22 @@ const manys = .{
     Many("DSIM", "images", layouts.image),
     Many("PICC", "unknown_picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
+    Many("STR ", "unknown_str", layouts.idVariant),
 };
 
 const singles = .{
     Single("FTAB", 128, "fonts", layouts.fonts),
     Single("HIST", 0, "history", layouts.history),
-    Single("STRG", 0, "description", layouts.countedText),
+    Single("STRG", 0, "description", layouts.storedText),
+    Single("HLPW", 0, "help_url", layouts.storedText),
+    Single("HLPX", 0, "unknown_hlpx", layouts.littleWord),
+    Single("HLPU", 0, "unknown_hlpu", layouts.littleWord),
+    Single("IPSR", 0, "unknown_ipsr", layouts.allWords),
+    Single("COUT", 0, "unknown_cout", layouts.cout),
+    Single("GTMI", 0, "unknown_gtmi", layouts.wordPairs),
+    Single("VIMS", 0, "unknown_vims", layouts.halfPairs),
+    Named("FPRT", 0, "FP Rect", "unknown_fprt", layouts.facadeRect),
+    Single("DLLP", 0, "unknown_dllp", links.path),
     Single("TITL", 0, "window_title", layouts.pascalText),
     Single("HLPT", 0, "help_tag", layouts.countedText),
     Single("RTSG", 0, "run_time_signature", layouts.digest),
@@ -147,18 +163,13 @@ const singles = .{
     Single("RTMP", 0, "run_time_menu", links.path),
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
-// COUT: three words, the first 1.
-// IPSR: words that strictly rise, each less than the length of the body of VICD.
 // CPST: one in every polymorphic VI, a text per VIVI link.
 // VINS that holds no file: the names of the instance VIs the others hold, in order.
 // HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
 // FPTS and BDTS: per object an oid, a count and that many tags.
-// STR: one Pascal string filling the body, else a flattened variant.
+// STR of an LLB: one Pascal string filling the body, of the member of its id.
 // STR#: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0 path.
-// HLPX and HLPU: the little-endian word 1; PALM: the little-endian word 0; FLAG: one byte, 0
-// or 2; HLPW: a counted text and zero fill.
-// FPRT: only in facade VIs, six half-words, the first 0x0800, the second 0, the last four a rect.
-// GTMI: a count, then pairs whose first words rise. VIMS: 0xffff, 0, a count, then pairs of which one is 0xffff.
+// PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
 // ADir: a directory of version 2, one entry per UCRF, naming its id, name, kind and major version.
 // WEMF: a Windows enhanced metafile; FPHc and BDHc: heaps whose objects and references hold no oids.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
@@ -291,7 +302,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (is(r.tag, &M.t) and r.name.len == 0) try b.append(arena, .{ r.id, owned });
         }
         inline for (singles, &single_bodies) |S, *b| {
-            if (is(r.tag, &S.t) and r.id == S.at and r.name.len == 0) b.* = owned;
+            if (is(r.tag, &S.t) and r.id == S.at and std.mem.eql(u8, r.name, S.stored_name)) b.* = owned;
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
     }
@@ -397,7 +408,17 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .icons = .of(read_icons.items),
         .fonts = null,
         .history = null,
-        .description = .empty,
+        .description = null,
+        .help_url = null,
+        .unknown_hlpx = null,
+        .unknown_hlpu = null,
+        .unknown_ipsr = null,
+        .unknown_cout = null,
+        .unknown_gtmi = null,
+        .unknown_vims = null,
+        .unknown_fprt = null,
+        .unknown_dllp = null,
+        .unknown_str = .empty,
         .window_title = null,
         .help_tag = .empty,
         .run_time_signature = null,
@@ -500,7 +521,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var kept: usize = 0;
     for (undecoded.items) |r| {
         if (max_oid_kept and is(r.tag, &max_oid) and r.id == 0) continue;
-        if (holds(&doc, r.tag, r.id) and (r.name.len == 0 or icons.depthOf(r.tag) != null)) continue;
+        if (holds(&doc, r.tag, r.id, r.name.items())) continue;
         undecoded.items[kept] = r;
         kept += 1;
     }
@@ -681,8 +702,12 @@ fn place(doc: *const Doc, entry: *const *const types.Type) usize {
     return at;
 }
 
-/// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag` and `id`.
-fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
+/// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag`, `id` and `name`.
+fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
+    inline for (singles) |S| {
+        if (is(tag, &S.t)) return S.set(doc) != null and id == S.at and std.mem.eql(u8, name, S.stored_name);
+    }
+    if (name.len != 0 and icons.depthOf(tag) == null) return false;
     if (is(tag, &version_tag)) {
         for (doc.versions.items()) |s| {
             if (s.id == id) return true;
@@ -706,9 +731,6 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
         if (t.extra != null and is(tag, &t.extra.?)) return if (@field(doc, t.field)) |l| l.holds_extra and id == 0 else false;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
-    inline for (singles) |S| {
-        if (is(tag, &S.t)) return S.set(doc) != null and id == S.at;
-    }
     inline for (manys) |M| {
         if (is(tag, &M.t)) {
             for (@field(doc, M.name).items()) |x| {
@@ -775,7 +797,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         for (@field(doc, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, doc.version(), x) });
     }
     inline for (singles) |S| {
-        if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = "", .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
+        if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
     }
     if (writesMaxOid(doc)) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, doc) });
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });

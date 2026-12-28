@@ -112,7 +112,9 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
         },
         .block => return block(c, t.as.block.size, v),
         .aligned_block => return block(c, t.as.block_of.count, v),
-        .void_block, .alignment_marker => if (!C.reads and v.as.typed.len != 0) return C.refused,
+        .void, .void_block, .alignment_marker => if (C.reads) {
+            v.* = .empty;
+        } else if (v.as.typed.len != 0) return C.refused,
         // TODO: a pointer held as a handle of 4 bytes before LabVIEW 8.6 and as none from 8.6, as the old reader
         // read it; what the handle holds is not decoded.
         .ptr => return block(c, if (c.atLeast(8, 6, 0)) 0 else handle_len, v),
@@ -180,12 +182,12 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
         try heldValue(c, v.type.?, &v.value, depth);
     }
     try c.list(u32, Variant.Attribute, &v.attributes, attribute);
-    if (depth > 0 and v.attributes.len != 0) return C.refused;
 }
 
 fn attribute(c: anytype, a: *Variant.Attribute) @TypeOf(c.*).Error!void {
     try c.text(u32, &a.name);
-    try variant(c, &a.value, max_depth - 1);
+    try variant(c, &a.value, 1);
+    if (a.value.attributes.len != 0) return @TypeOf(c.*).refused;
 }
 
 /// DRAFT: The value a variant holds: as `value` reads it, but a string holding a control character but tab, line

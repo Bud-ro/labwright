@@ -32,7 +32,7 @@ void main() {
     final file = LwDocument.parse(fixture());
     final doc = file.doc;
     expect(doc.kind, LwDocKind.vi);
-    expect(doc.description, 'A description');
+    expect(doc.description?.text, 'A description');
     expect(doc.windowTitle, 'Café window');
     expect(doc.blockDiagram, isNull);
     expect(

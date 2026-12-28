@@ -73,6 +73,39 @@ pub const History = extern struct {
     unknown_36: u32,
 };
 
+/// DRAFT: A text after a word that counts its bytes, as STRG and HLPW store one.
+pub const StoredText = extern struct {
+    text: Slice(u8),
+    // TODO: whether zero bytes follow the text up to a multiple of 32 bytes, as in some files; what decides it is not
+    // known.
+    padded: bool,
+};
+
+/// DRAFT: A flattened variant a VI stores by id.
+pub const IdVariant = extern struct {
+    id: i32,
+    value: Variant,
+};
+
+/// DRAFT: Two words whose meaning is not known.
+pub const WordPair = extern struct {
+    unknown_0: u32,
+    unknown_4: u32,
+};
+
+/// DRAFT: Two half-words whose meaning is not known.
+pub const HalfPair = extern struct {
+    unknown_0: u16,
+    unknown_2: u16,
+};
+
+// TODO: a record stored only in facade VIs; what it means is not known.
+pub const FacadeRect = extern struct {
+    // TODO: 0x0800 in every file.
+    unknown_0: u16,
+    bounds: Rect,
+};
+
 /// DRAFT: A named value a VI or control keeps beside its panels and diagrams.
 pub const NamedValue = extern struct {
     name: Slice(u8),
