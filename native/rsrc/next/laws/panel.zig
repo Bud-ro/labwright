@@ -60,7 +60,7 @@ const Collect = struct {
             .object => c.object(v.as.object),
             .record => for (v.as.record.rest.items()) |f| c.value(f.value),
             .list => for (v.as.list.items.items()) |item| c.value(item.value),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
         }
     }
 };

@@ -184,6 +184,14 @@ fn ascii(text: []const u8) bool {
     return true;
 }
 
+/// DRAFT: Whether `bytes` hold a control character but tab, line feed and carriage return: bytes no text holds.
+pub fn binary(bytes: []const u8) bool {
+    for (bytes) |b| {
+        if (b < ' ' and b != '\t' and b != '\n' and b != '\r') return true;
+    }
+    return false;
+}
+
 /// DRAFT: Whether `text`, stored in `page`, converts to UTF-8 and back to the same bytes.
 pub fn reads(page: CodePage, text: []const u8) error{OutOfMemory}!bool {
     if (ascii(text)) return true;

@@ -31,7 +31,7 @@ fn Walk(V: type) type {
                 .object => object(visit, v.as.object),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value),
                 .list => for (v.as.list.items.items()) |item| value(visit, item.value),
-                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
+                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
             }
         }
     };
@@ -487,7 +487,7 @@ fn zero(v: lw.Value) bool {
         .cluster => for (v.as.cluster.items()) |m| {
             if (!zero(m)) break false;
         } else true,
-        .texts, .rect, .point, .color, .object, .record, .list, .reference, .type, .complex_single, .complex_double, .path => false,
+        .texts, .rect, .point, .color, .object, .record, .list, .reference, .type, .complex_single, .complex_double, .path, .variant => false,
     };
 }
 

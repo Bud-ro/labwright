@@ -904,7 +904,8 @@
    {"name":"path","value":21},
    {"name":"refnum","value":22},
    {"name":"array","value":23},
-   {"name":"cluster","value":24}]},
+   {"name":"cluster","value":24},
+   {"name":"variant","value":25}]},
   {"kind":"flags","name":"Flags","c_name":"lwn_flags","backing":"u32","doc":"The flags of an object.","fields":[
    {"name":"indicator","bit":0,"type":"bool","doc":"a control that shows a value and takes none"},
    {"name":"unknown_1","bit":1,"type":"u2"},
@@ -1076,7 +1077,7 @@
    {"name":"single","value":0,"doc":"one value, not a range"},
    {"name":"inclusive","value":1},
    {"name":"open","value":3,"doc":"the range has no bound at this end"}]},
-  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":576,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
+  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":584,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
    {"name":"kind","type":{"ref":"DocKind"},"offset":0},
    {"name":"name","type":"text","offset":8,"doc":"in UTF-8, like every text of the model; empty when the file gives itself none"},
    {"name":"region","type":{"ref":"Region"},"offset":24,"doc":"the language of the LabVIEW that saved the file"},
@@ -1116,17 +1117,18 @@
    {"name":"object_signature","type":{"pointer":{"array":"u8","len":16},"nullable":true},"offset":416},
    {"name":"unknown_dldr","type":{"slice":"u32"},"offset":424},
    {"name":"symbols","type":{"pointer":{"slice":{"ref":"Symbol"}},"nullable":true},"offset":440,"doc":"the conditional compilation symbols and their values when the VI was saved"},
-   {"name":"selector_names","type":{"slice":"text"},"offset":448,"doc":"of a polymorphic VI, the names its selector shows"},
-   {"name":"constant_folded","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":464,"doc":"the objects of the block diagram LabVIEW folded into constants"},
-   {"name":"loop_invariant","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":472,"doc":"the objects of the block diagram LabVIEW found invariant in their loops"},
-   {"name":"libraries","type":{"slice":"text"},"offset":480,"doc":"the LabVIEW libraries that own the document, outermost first"},
-   {"name":"vi_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":496,"doc":"what the VI as a whole links to; null in an LLB or a menu"},
-   {"name":"panel_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":504,"doc":"what the front panel links to"},
-   {"name":"diagram_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":512,"doc":"what the block diagram links to"},
-   {"name":"data_space_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":520,"doc":"what the data space links to; null when the document has no data space"},
-   {"name":"members","type":{"slice":{"ref":"File"}},"offset":528,"doc":"the files of an LLB, ascending by id"},
-   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":544,"doc":"the instance VIs of an Express VI, ascending by id"},
-   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":560,"doc":"ascending by tag, then by id"}]},
+   {"name":"tags","type":{"pointer":{"slice":{"ref":"NamedValue"}},"nullable":true},"offset":448,"doc":"the named values the document keeps, in the order the file stores them"},
+   {"name":"selector_names","type":{"slice":"text"},"offset":456,"doc":"of a polymorphic VI, the names its selector shows"},
+   {"name":"constant_folded","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":472,"doc":"the objects of the block diagram LabVIEW folded into constants"},
+   {"name":"loop_invariant","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":480,"doc":"the objects of the block diagram LabVIEW found invariant in their loops"},
+   {"name":"libraries","type":{"slice":"text"},"offset":488,"doc":"the LabVIEW libraries that own the document, outermost first"},
+   {"name":"vi_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":504,"doc":"what the VI as a whole links to; null in an LLB or a menu"},
+   {"name":"panel_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":512,"doc":"what the front panel links to"},
+   {"name":"diagram_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":520,"doc":"what the block diagram links to"},
+   {"name":"data_space_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":528,"doc":"what the data space links to; null when the document has no data space"},
+   {"name":"members","type":{"slice":{"ref":"File"}},"offset":536,"doc":"the files of an LLB, ascending by id"},
+   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":552,"doc":"the instance VIs of an Express VI, ascending by id"},
+   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":568,"doc":"ascending by tag, then by id"}]},
   {"kind":"struct","name":"Catalog","c_name":"lwn_catalog","size":216,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
@@ -1352,7 +1354,7 @@
    {"name":"runs","type":{"slice":"text"},"offset":80,"doc":"the texts of its runs, in order"}]},
   {"kind":"struct","name":"LinkList","c_name":"lwn_link_list","size":16,"align":8,"doc":"The links of a VI as a whole, of its front panel, of its block diagram or of its data space.","members":[
    {"name":"items","type":{"slice":{"ref":"Link"}},"offset":0}]},
-  {"kind":"struct","name":"File","c_name":"lwn_file","size":600,"align":8,"doc":"A whole file that a document holds.","members":[
+  {"kind":"struct","name":"File","c_name":"lwn_file","size":608,"align":8,"doc":"A whole file that a document holds.","members":[
    {"name":"id","type":"i32","offset":0,"doc":"the id that ties the file to the other resources about it"},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"doc","type":{"ref":"Doc"},"offset":24}]},
@@ -1445,10 +1447,20 @@
    {"name":"path","type":{"pointer":{"ref":"Path"}},"tags":[21]},
    {"name":"refnum","type":"u32","tags":[22],"doc":"a value of a refnum type: the word that names the object it refers to while the VI runs"},
    {"name":"array","type":{"pointer":{"ref":"Elements"}},"tags":[23]},
-   {"name":"cluster","type":{"slice":{"ref":"Value"}},"tags":[24],"doc":"a value of a cluster type: the value of each member, in order"}]},
+   {"name":"cluster","type":{"slice":{"ref":"Value"}},"tags":[24],"doc":"a value of a cluster type: the value of each member, in order"},
+   {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[25]}]},
   {"kind":"struct","name":"Value","c_name":"lwn_value","size":24,"align":8,"doc":"What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each field holds; a value the declaration does not fit is a number or bytes.","members":[
    {"name":"kind","type":{"ref":"ValueKind"},"offset":0},
    {"name":"as","type":{"ref":"ValueAs"},"offset":8,"tag":"kind"}]},
+  {"kind":"struct","name":"Variant","c_name":"lwn_variant","size":72,"align":8,"doc":"A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types it holds, the one of them its value is of, and its named attributes. A string value holding a control character but tab, line feed and carriage return is held as bytes.","members":[
+   {"name":"version","type":{"ref":"Version"},"offset":0},
+   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":8},
+   {"name":"type","type":{"pointer":{"ref":"Type"},"nullable":true},"offset":24,"doc":"null when the variant holds no value"},
+   {"name":"value","type":{"ref":"Value"},"offset":32},
+   {"name":"attributes","type":{"slice":{"ref":"VariantAttribute"}},"offset":56}]},
+  {"kind":"struct","name":"NamedValue","c_name":"lwn_named_value","size":88,"align":8,"doc":"A named value a VI or control keeps beside its panels and diagrams.","members":[
+   {"name":"name","type":"text","offset":0},
+   {"name":"value","type":{"ref":"Variant"},"offset":16}]},
   {"kind":"union","name":"ObjectAs","c_name":"lwn_object_as","size":8,"align":8,"doc":"the member `kind` names, the object's members of its kind; none for kind `other`","members":[
    {"name":"frame","type":{"pointer":{"ref":"Frame"}},"tags":[1]},
    {"name":"wire","type":{"pointer":{"ref":"Wire"}},"tags":[2]},
@@ -1546,6 +1558,9 @@
   {"kind":"struct","name":"Field","c_name":"lwn_field","size":32,"align":8,"members":[
    {"name":"id","type":{"ref":"FieldId"},"offset":0},
    {"name":"value","type":{"ref":"Value"},"offset":8}]},
+  {"kind":"struct","name":"VariantAttribute","c_name":"lwn_variant_attribute","size":88,"align":8,"members":[
+   {"name":"name","type":"text","offset":0},
+   {"name":"value","type":{"ref":"Variant"},"offset":16}]},
   {"kind":"struct","name":"Record","c_name":"lwn_record","size":24,"align":8,"doc":"A value that has a class but, unlike an object, no oid.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"Class"},"offset":0},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":8,"doc":"its fields in the order the file stores them"}]},

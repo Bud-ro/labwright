@@ -10,6 +10,7 @@ const Path = @import("deps.zig").Path;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
+const Version = @import("versions.zig").Version;
 const End = geometry.End;
 pub const Paint = geometry.Paint;
 const Route = geometry.Route;
@@ -719,9 +720,10 @@ pub const Value = extern struct {
         array: *const Elements,
         /// DRAFT: a value of a cluster type: the value of each member, in order
         cluster: Slice(Value),
+        variant: *const Variant,
     },
 
-    pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double, extended, complex_single, complex_double, timestamp, path, refnum, array, cluster };
+    pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double, extended, complex_single, complex_double, timestamp, path, refnum, array, cluster, variant };
 
     /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
     pub const empty: Value = .{ .kind = .typed, .as = .{ .typed = .empty } };
@@ -736,6 +738,23 @@ pub const Elements = extern struct {
     numbers: Slice(u8),
     /// DRAFT: of an array of any other type, the elements; else empty
     elements: Slice(Value),
+};
+
+/// DRAFT: A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the
+/// types it holds, the one of them its value is of, and its named attributes. A string value holding a control
+/// character but tab, line feed and carriage return is held as bytes.
+pub const Variant = extern struct {
+    version: Version,
+    types: Slice(Type),
+    /// DRAFT: null when the variant holds no value
+    type: ?*const Type,
+    value: Value,
+    attributes: Slice(Attribute),
+
+    pub const Attribute = extern struct {
+        name: Slice(u8),
+        value: Variant,
+    };
 };
 
 /// DRAFT: A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction

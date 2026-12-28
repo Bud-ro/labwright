@@ -3,6 +3,7 @@
 const std = @import("std");
 
 const codec = @import("codec.zig");
+const flat = @import("flat.zig");
 const Image = @import("../model/pictures.zig").Image;
 const info = @import("../model/info.zig");
 const Object = @import("../model/tree.zig").Object;
@@ -126,6 +127,25 @@ pub fn symbols(c: anytype, v: *Slice(info.Symbol)) @TypeOf(c.*).Error!void {
 fn symbol(c: anytype, v: *info.Symbol) @TypeOf(c.*).Error!void {
     try countedText(c, &v.name);
     try countedText(c, &v.value);
+}
+
+// TODO: the tags of a file before LabVIEW 8.0, each value a word that counts its bytes with itself, a type and a
+// value, are not decoded.
+/// DRAFT: VITS: the tags after a word that counts them, each a name after a word that counts its bytes, then a
+/// flattened variant, from LabVIEW 15.0 after a word that counts its bytes.
+pub fn tags(c: anytype, v: *Slice(info.NamedValue)) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 0)) return @TypeOf(c.*).refused;
+    try c.list(u32, info.NamedValue, v, tag);
+}
+
+fn tag(c: anytype, t: *info.NamedValue) @TypeOf(c.*).Error!void {
+    try c.text(u32, &t.name);
+    if (c.atLeast(15, 0, 0)) return c.sized(@TypeOf(t.value), &t.value, topVariant);
+    try topVariant(c, &t.value);
+}
+
+fn topVariant(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
+    try flat.variant(c, v, 0);
 }
 
 /// DRAFT: Pascal strings after a word that counts them.
@@ -293,4 +313,22 @@ test image {
     try std.testing.expectEqualSlices(u8, "\x05\x06", p.unknown.items());
     try std.testing.expectEqualSlices(u8, raster, try codec.encode(image, a, .windows_1252, null, r));
     try std.testing.expectEqualSlices(u8, png, try codec.encode(image, a, .windows_1252, null, p));
+}
+
+test tags {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    const body = "\x00\x00\x00\x02" ++
+        "\x00\x00\x00\x01a" ++ "\x00\x00\x00\x15" ++ "\x19\x00\x80\x00\x00\x00\x00\x01\x00\x04\x00\x21\x00\x01\x00\x00\x01\x00\x00\x00\x00" ++
+        "\x00\x00\x00\x01b" ++ "\x00\x00\x00\x1e" ++ "\x19\x00\x80\x00\x00\x00\x00\x01\x00\x08\x00\x30\xff\xff\xff\xff\x00\x01\x00\x00\x00\x00\x00\x02\x01\x02\x00\x00\x00\x00";
+
+    const v = (try codec.decode(Slice(info.NamedValue), tags, a, body, null, &texts, &fixups)).?;
+
+    try std.testing.expectEqualStrings("a", v.items()[0].name.items());
+    try std.testing.expect(v.items()[0].value.value.as.boolean);
+    try std.testing.expectEqual(.bytes, v.items()[1].value.value.kind);
+    try std.testing.expectEqualSlices(u8, body, try codec.encode(tags, a, .windows_1252, null, v));
 }

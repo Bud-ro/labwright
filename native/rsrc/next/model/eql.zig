@@ -64,7 +64,7 @@ fn sameValue(a: Value, b: Value) bool {
             return x.oid == y.oid;
         },
         .object => return sameObject(a.as.object, b.as.object),
-        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .extended, .timestamp, .path, .refnum, .array, .cluster => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .extended, .timestamp, .path, .refnum, .array, .cluster, .variant => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

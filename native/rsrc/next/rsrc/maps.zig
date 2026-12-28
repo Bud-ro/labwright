@@ -63,7 +63,7 @@ pub fn decode(arena: std.mem.Allocator, id: i32, top: []const *const Type, body:
 /// document's code page, their places appended to `texts`; null when the body does not take the form.
 pub fn decodeOwn(arena: std.mem.Allocator, id: i32, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?DataSpace {
     if (body.len < own_head_len or std.mem.readInt(u16, body[0..2], .big) != 0) return null;
-    const own, var at = try types.decodeOwn(arena, body, own_head_len, std.mem.readInt(u16, body[2..4], .big), version, texts) orelse return null;
+    const own, var at = try types.decodeOwn(arena, body, own_head_len, std.mem.readInt(u16, body[2..4], .big), version, texts, .own) orelse return null;
     const n = take(body, &at) orelse return null;
     if (n > body.len) return null;
     const entries = try arena.alloc(*const Type, n);
@@ -89,7 +89,7 @@ pub fn encode(gpa: std.mem.Allocator, page: CodePage, version: ?Version, top: []
         var head: [own_head_len]u8 = @splat(0);
         std.mem.writeInt(u16, head[2..4], std.math.cast(u16, own.len) orelse return error.TooLarge, .big);
         try out.appendSlice(gpa, &head);
-        try types.encodeOwn(gpa, &out, page, version, own);
+        try types.encodeOwn(gpa, &out, page, version, own, .own);
         try put(&out, gpa, @intCast(map.types.len));
         for (map.types.items(), map.flags.items()) |t, f| {
             try put(&out, gpa, @intCast((@intFromPtr(t) - @intFromPtr(own.ptr)) / @sizeOf(Type)));

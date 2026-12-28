@@ -105,6 +105,7 @@ typedef struct lwn_image lwn_image;
 typedef struct lwn_picc lwn_picc;
 typedef struct lwn_text_record lwn_text_record;
 typedef struct lwn_slice_symbol lwn_slice_symbol;
+typedef struct lwn_slice_named_value lwn_slice_named_value;
 typedef struct lwn_slice_object_ptr lwn_slice_object_ptr;
 typedef struct lwn_slice_link lwn_slice_link;
 typedef struct lwn_link_list lwn_link_list;
@@ -128,6 +129,9 @@ typedef struct lwn_point lwn_point;
 typedef struct lwn_timestamp lwn_timestamp;
 typedef union lwn_value_as lwn_value_as;
 typedef struct lwn_value lwn_value;
+typedef struct lwn_slice_variant_attribute lwn_slice_variant_attribute;
+typedef struct lwn_variant lwn_variant;
+typedef struct lwn_named_value lwn_named_value;
 typedef union lwn_object_as lwn_object_as;
 typedef struct lwn_slice_field lwn_slice_field;
 typedef struct lwn_object lwn_object;
@@ -141,6 +145,7 @@ typedef struct lwn_link lwn_link;
 typedef struct lwn_unit_term lwn_unit_term;
 typedef struct lwn_function_parameter lwn_function_parameter;
 typedef struct lwn_field lwn_field;
+typedef struct lwn_variant_attribute lwn_variant_attribute;
 typedef struct lwn_record lwn_record;
 typedef struct lwn_slice_item lwn_slice_item;
 typedef struct lwn_list lwn_list;
@@ -1221,6 +1226,7 @@ typedef enum lwn_value_kind : uint32_t {
   LWN_VALUE_KIND_REFNUM = 22,
   LWN_VALUE_KIND_ARRAY = 23,
   LWN_VALUE_KIND_CLUSTER = 24,
+  LWN_VALUE_KIND_VARIANT = 25,
 } lwn_value_kind;
 
 // The flags of an object.
@@ -1653,6 +1659,8 @@ struct lwn_doc {
   lwn_slice_u32 unknown_dldr;
   // the conditional compilation symbols and their values when the VI was saved
   const lwn_slice_symbol *symbols;
+  // the named values the document keeps, in the order the file stores them
+  const lwn_slice_named_value *tags;
   // of a polymorphic VI, the names its selector shows
   lwn_slice_slice_u8 selector_names;
   // the objects of the block diagram LabVIEW folded into constants
@@ -2171,6 +2179,11 @@ struct lwn_slice_symbol {
   size_t len;
 };
 
+struct lwn_slice_named_value {
+  const lwn_named_value *ptr;
+  size_t len;
+};
+
 struct lwn_slice_object_ptr {
   const lwn_object *const *ptr;
   size_t len;
@@ -2362,6 +2375,7 @@ union lwn_value_as {
   const lwn_elements *array;
   // a value of a cluster type: the value of each member, in order
   lwn_slice_value cluster;
+  const lwn_variant *variant;
 };
 
 // What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares what each
@@ -2369,6 +2383,29 @@ union lwn_value_as {
 struct lwn_value {
   lwn_value_kind kind;
   lwn_value_as as;
+};
+
+struct lwn_slice_variant_attribute {
+  const lwn_variant_attribute *ptr;
+  size_t len;
+};
+
+// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
+// it holds, the one of them its value is of, and its named attributes. A string value holding a control
+// character but tab, line feed and carriage return is held as bytes.
+struct lwn_variant {
+  lwn_version version;
+  lwn_slice_type types;
+  // null when the variant holds no value
+  const lwn_type *type;
+  lwn_value value;
+  lwn_slice_variant_attribute attributes;
+};
+
+// A named value a VI or control keeps beside its panels and diagrams.
+struct lwn_named_value {
+  lwn_slice_u8 name;
+  lwn_variant value;
 };
 
 // the member `kind` names, the object's members of its kind; none for kind `other`
@@ -2539,6 +2576,11 @@ struct lwn_function_parameter {
 struct lwn_field {
   lwn_field_id id;
   lwn_value value;
+};
+
+struct lwn_variant_attribute {
+  lwn_slice_u8 name;
+  lwn_variant value;
 };
 
 // A value that has a class but, unlike an object, no oid.
@@ -3165,7 +3207,7 @@ static_assert(sizeof(lwn_slice_resource) == 16, "lwn_slice_resource");
 static_assert(alignof(lwn_slice_resource) == 8, "lwn_slice_resource");
 static_assert(offsetof(lwn_slice_resource, ptr) == 0, "lwn_slice_resource.ptr");
 static_assert(offsetof(lwn_slice_resource, len) == 8, "lwn_slice_resource.len");
-static_assert(sizeof(lwn_doc) == 576, "lwn_doc");
+static_assert(sizeof(lwn_doc) == 584, "lwn_doc");
 static_assert(alignof(lwn_doc) == 8, "lwn_doc");
 static_assert(offsetof(lwn_doc, kind) == 0, "lwn_doc.kind");
 static_assert(offsetof(lwn_doc, name) == 8, "lwn_doc.name");
@@ -3206,17 +3248,18 @@ static_assert(offsetof(lwn_doc, compiled_code_signature) == 408, "lwn_doc.compil
 static_assert(offsetof(lwn_doc, object_signature) == 416, "lwn_doc.object_signature");
 static_assert(offsetof(lwn_doc, unknown_dldr) == 424, "lwn_doc.unknown_dldr");
 static_assert(offsetof(lwn_doc, symbols) == 440, "lwn_doc.symbols");
-static_assert(offsetof(lwn_doc, selector_names) == 448, "lwn_doc.selector_names");
-static_assert(offsetof(lwn_doc, constant_folded) == 464, "lwn_doc.constant_folded");
-static_assert(offsetof(lwn_doc, loop_invariant) == 472, "lwn_doc.loop_invariant");
-static_assert(offsetof(lwn_doc, libraries) == 480, "lwn_doc.libraries");
-static_assert(offsetof(lwn_doc, vi_links) == 496, "lwn_doc.vi_links");
-static_assert(offsetof(lwn_doc, panel_links) == 504, "lwn_doc.panel_links");
-static_assert(offsetof(lwn_doc, diagram_links) == 512, "lwn_doc.diagram_links");
-static_assert(offsetof(lwn_doc, data_space_links) == 520, "lwn_doc.data_space_links");
-static_assert(offsetof(lwn_doc, members) == 528, "lwn_doc.members");
-static_assert(offsetof(lwn_doc, instances) == 544, "lwn_doc.instances");
-static_assert(offsetof(lwn_doc, undecoded) == 560, "lwn_doc.undecoded");
+static_assert(offsetof(lwn_doc, tags) == 448, "lwn_doc.tags");
+static_assert(offsetof(lwn_doc, selector_names) == 456, "lwn_doc.selector_names");
+static_assert(offsetof(lwn_doc, constant_folded) == 472, "lwn_doc.constant_folded");
+static_assert(offsetof(lwn_doc, loop_invariant) == 480, "lwn_doc.loop_invariant");
+static_assert(offsetof(lwn_doc, libraries) == 488, "lwn_doc.libraries");
+static_assert(offsetof(lwn_doc, vi_links) == 504, "lwn_doc.vi_links");
+static_assert(offsetof(lwn_doc, panel_links) == 512, "lwn_doc.panel_links");
+static_assert(offsetof(lwn_doc, diagram_links) == 520, "lwn_doc.diagram_links");
+static_assert(offsetof(lwn_doc, data_space_links) == 528, "lwn_doc.data_space_links");
+static_assert(offsetof(lwn_doc, members) == 536, "lwn_doc.members");
+static_assert(offsetof(lwn_doc, instances) == 552, "lwn_doc.instances");
+static_assert(offsetof(lwn_doc, undecoded) == 568, "lwn_doc.undecoded");
 static_assert(sizeof(lwn_slice_catalog_field) == 16, "lwn_slice_catalog_field");
 static_assert(alignof(lwn_slice_catalog_field) == 8, "lwn_slice_catalog_field");
 static_assert(offsetof(lwn_slice_catalog_field, ptr) == 0, "lwn_slice_catalog_field.ptr");
@@ -3550,6 +3593,10 @@ static_assert(sizeof(lwn_slice_symbol) == 16, "lwn_slice_symbol");
 static_assert(alignof(lwn_slice_symbol) == 8, "lwn_slice_symbol");
 static_assert(offsetof(lwn_slice_symbol, ptr) == 0, "lwn_slice_symbol.ptr");
 static_assert(offsetof(lwn_slice_symbol, len) == 8, "lwn_slice_symbol.len");
+static_assert(sizeof(lwn_slice_named_value) == 16, "lwn_slice_named_value");
+static_assert(alignof(lwn_slice_named_value) == 8, "lwn_slice_named_value");
+static_assert(offsetof(lwn_slice_named_value, ptr) == 0, "lwn_slice_named_value.ptr");
+static_assert(offsetof(lwn_slice_named_value, len) == 8, "lwn_slice_named_value.len");
 static_assert(sizeof(lwn_slice_object_ptr) == 16, "lwn_slice_object_ptr");
 static_assert(alignof(lwn_slice_object_ptr) == 8, "lwn_slice_object_ptr");
 static_assert(offsetof(lwn_slice_object_ptr, ptr) == 0, "lwn_slice_object_ptr.ptr");
@@ -3561,7 +3608,7 @@ static_assert(offsetof(lwn_slice_link, len) == 8, "lwn_slice_link.len");
 static_assert(sizeof(lwn_link_list) == 16, "lwn_link_list");
 static_assert(alignof(lwn_link_list) == 8, "lwn_link_list");
 static_assert(offsetof(lwn_link_list, items) == 0, "lwn_link_list.items");
-static_assert(sizeof(lwn_file) == 600, "lwn_file");
+static_assert(sizeof(lwn_file) == 608, "lwn_file");
 static_assert(alignof(lwn_file) == 8, "lwn_file");
 static_assert(offsetof(lwn_file, id) == 0, "lwn_file.id");
 static_assert(offsetof(lwn_file, name) == 8, "lwn_file.name");
@@ -3656,6 +3703,21 @@ static_assert(sizeof(lwn_value) == 24, "lwn_value");
 static_assert(alignof(lwn_value) == 8, "lwn_value");
 static_assert(offsetof(lwn_value, kind) == 0, "lwn_value.kind");
 static_assert(offsetof(lwn_value, as) == 8, "lwn_value.as");
+static_assert(sizeof(lwn_slice_variant_attribute) == 16, "lwn_slice_variant_attribute");
+static_assert(alignof(lwn_slice_variant_attribute) == 8, "lwn_slice_variant_attribute");
+static_assert(offsetof(lwn_slice_variant_attribute, ptr) == 0, "lwn_slice_variant_attribute.ptr");
+static_assert(offsetof(lwn_slice_variant_attribute, len) == 8, "lwn_slice_variant_attribute.len");
+static_assert(sizeof(lwn_variant) == 72, "lwn_variant");
+static_assert(alignof(lwn_variant) == 8, "lwn_variant");
+static_assert(offsetof(lwn_variant, version) == 0, "lwn_variant.version");
+static_assert(offsetof(lwn_variant, types) == 8, "lwn_variant.types");
+static_assert(offsetof(lwn_variant, type) == 24, "lwn_variant.type");
+static_assert(offsetof(lwn_variant, value) == 32, "lwn_variant.value");
+static_assert(offsetof(lwn_variant, attributes) == 56, "lwn_variant.attributes");
+static_assert(sizeof(lwn_named_value) == 88, "lwn_named_value");
+static_assert(alignof(lwn_named_value) == 8, "lwn_named_value");
+static_assert(offsetof(lwn_named_value, name) == 0, "lwn_named_value.name");
+static_assert(offsetof(lwn_named_value, value) == 16, "lwn_named_value.value");
 static_assert(sizeof(lwn_object_as) == 8, "lwn_object_as");
 static_assert(alignof(lwn_object_as) == 8, "lwn_object_as");
 static_assert(sizeof(lwn_slice_field) == 16, "lwn_slice_field");
@@ -3749,6 +3811,10 @@ static_assert(sizeof(lwn_field) == 32, "lwn_field");
 static_assert(alignof(lwn_field) == 8, "lwn_field");
 static_assert(offsetof(lwn_field, id) == 0, "lwn_field.id");
 static_assert(offsetof(lwn_field, value) == 8, "lwn_field.value");
+static_assert(sizeof(lwn_variant_attribute) == 88, "lwn_variant_attribute");
+static_assert(alignof(lwn_variant_attribute) == 8, "lwn_variant_attribute");
+static_assert(offsetof(lwn_variant_attribute, name) == 0, "lwn_variant_attribute.name");
+static_assert(offsetof(lwn_variant_attribute, value) == 16, "lwn_variant_attribute.value");
 static_assert(sizeof(lwn_record) == 24, "lwn_record");
 static_assert(alignof(lwn_record) == 8, "lwn_record");
 static_assert(offsetof(lwn_record, class_) == 0, "lwn_record.class");

@@ -28,6 +28,9 @@ pub const Reader = struct {
     fixups: *std.ArrayList(Fixup),
     /// DRAFT: whether the places a link names are places of the data space rather than objects
     data_space: bool = false,
+    /// DRAFT: whether a variant flattened by LabVIEW 8.6 or later names its type among the document's top types
+    /// rather than holding its own, as one in a data space does
+    named_variants: bool = false,
 
     pub const Error = Undecodable;
     pub const reads = true;
@@ -110,6 +113,18 @@ pub const Reader = struct {
         v.* = .of(items);
     }
 
+    /// DRAFT: What `each` reads of `v` after a word that counts its bytes, which must be all it reads.
+    pub fn sized(r: *Reader, T: type, v: *T, each: anytype) Error!void {
+        var n: u32 = undefined;
+        try r.int(u32, &n);
+        if (n > r.body.len - r.at) return error.Undecodable;
+        const whole = r.body;
+        r.body = whole[0 .. r.at + n];
+        defer r.body = whole;
+        try each(r, v);
+        if (!r.done()) return error.Undecodable;
+    }
+
     pub fn object(r: *Reader, v: **const Object) Error!void {
         var oid: u32 = undefined;
         try r.int(u32, &oid);
@@ -190,6 +205,14 @@ pub const Writer = struct {
         for (@constCast(v.items())) |*item| try each(w, item);
     }
 
+    pub fn sized(w: *Writer, T: type, v: *const T, each: anytype) Error!void {
+        const at_len = w.out.items.len;
+        try w.out.appendNTimes(w.gpa, 0, 4);
+        try each(w, @constCast(v));
+        const n = std.math.cast(u32, w.out.items.len - at_len - 4) orelse return error.TooLarge;
+        std.mem.writeInt(u32, w.out.items[at_len..][0..4], n, .big);
+    }
+
     pub fn object(w: *Writer, v: *const *const Object) Error!void {
         try w.int(u32, &v.*.oid);
     }
@@ -214,6 +237,29 @@ pub fn evenText(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     const start = at(c);
     try c.text(u8, v);
     try c.padFrom(start);
+}
+
+const long_bit = 0x8000;
+const long_word_bit = 0x80000000;
+
+/// DRAFT: A packed word: a big-endian half-word when it is below 0x8000, else a big-endian word with its high bit set.
+pub fn packedWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (C.reads) {
+        if (c.body.len - c.at < 2) return C.refused;
+        if (std.mem.readInt(u16, c.body[c.at..][0..2], .big) & long_bit == 0) {
+            var half: u16 = undefined;
+            try c.int(u16, &half);
+            v.* = half;
+            return;
+        }
+        try c.int(u32, v);
+        v.* &= ~@as(u32, long_word_bit);
+        if (v.* < long_bit) return C.refused;
+        return;
+    }
+    if (v.* < long_bit) return c.int(u16, &@as(u16, @intCast(v.*)));
+    try c.int(u32, &(v.* | long_word_bit));
 }
 
 pub fn pascal(c: anytype, v: anytype) @TypeOf(c.*).Error!void {

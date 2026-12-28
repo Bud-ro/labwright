@@ -183,7 +183,7 @@ const Body = struct {
             .object => visit(b, v.as.object),
             .list => for (v.as.list.items.items()) |item| b.value(item.value, visit),
             .record => for (v.as.record.rest.items()) |f| b.value(f.value, visit),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
         }
     }
 };

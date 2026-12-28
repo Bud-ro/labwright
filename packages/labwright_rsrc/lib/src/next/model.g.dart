@@ -1803,6 +1803,7 @@ enum LwValueKind {
   refnum,
   array,
   cluster,
+  variant,
   ;
 
   int get value => index;
@@ -2275,6 +2276,7 @@ final class LwDocStruct extends Struct {
   external Pointer<Uint8> objectSignature;
   external LwSliceStruct unknownDldr;
   external Pointer<LwSliceStruct> symbols;
+  external Pointer<LwSliceStruct> tags;
   external LwSliceStruct selectorNames;
   external Pointer<LwSliceStruct> constantFolded;
   external Pointer<LwSliceStruct> loopInvariant;
@@ -2385,40 +2387,44 @@ extension type const LwDoc._(int address) {
   /// the conditional compilation symbols and their values when the VI was saved
   List<LwSymbol>? get symbols => _maybe(_ptr(address + 440), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
 
+  /// the named values the document keeps, in the order the file stores them
+  List<LwNamedValue>? get tags =>
+      _maybe(_ptr(address + 448), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
+
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 448, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 456, 16, _text);
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 464), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 472), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 472), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 480), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 480, 16, _text);
+  List<String> get libraries => LwSlice<String>._(address + 488, 16, _text);
 
   /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 496), LwLinkList._);
+  LwLinkList? get viLinks => _maybe(_ptr(address + 504), LwLinkList._);
 
   /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 504), LwLinkList._);
+  LwLinkList? get panelLinks => _maybe(_ptr(address + 512), LwLinkList._);
 
   /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 512), LwLinkList._);
+  LwLinkList? get diagramLinks => _maybe(_ptr(address + 520), LwLinkList._);
 
   /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 520), LwLinkList._);
+  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 528), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 528, 600, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 536, 608, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 544, 600, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 552, 608, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 560, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 568, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2461,6 +2467,7 @@ extension type const LwDoc._(int address) {
     ('object_signature', objectSignature),
     ('unknown_dldr', unknownDldr),
     ('symbols', _refs('Symbol', symbols)),
+    ('tags', _refs('NamedValue', tags)),
     ('selector_names', selectorNames),
     ('constant_folded', _refs('Object', constantFolded)),
     ('loop_invariant', _refs('Object', loopInvariant)),
@@ -4202,6 +4209,7 @@ final class LwValueAsUnion extends Union {
   external int refnum;
   external Pointer<LwElementsStruct> array;
   external LwSliceStruct cluster;
+  external Pointer<LwVariantStruct> variant;
 }
 
 final class LwValueStruct extends Struct {
@@ -4297,6 +4305,9 @@ extension type const LwValue._(int address) {
   /// Null unless `kind` selects it: a value of a cluster type: the value of each member, in order
   List<LwValue>? get cluster => _u32(address) == 24 ? LwSlice<LwValue>._(address + 8, 24, LwValue._) : null;
 
+  /// Null unless `kind` selects it.
+  LwVariant? get variant => _u32(address) == 25 ? LwVariant._(_ptr(address + 8)) : null;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('kind', kind),
@@ -4325,7 +4336,58 @@ extension type const LwValue._(int address) {
     ('refnum', refnum),
     ('array', _ref('Elements', array?.address)),
     ('cluster', _refs('Value', cluster)),
+    ('variant', _ref('Variant', variant?.address)),
   ];
+}
+
+final class LwVariantStruct extends Struct {
+  external LwVersionStruct version;
+  external LwSliceStruct types;
+  external Pointer<LwTypeStruct> type;
+  external LwValueStruct value;
+  external LwSliceStruct attributes;
+}
+
+/// A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the types
+/// it holds, the one of them its value is of, and its named attributes. A string value holding a control
+/// character but tab, line feed and carriage return is held as bytes.
+extension type const LwVariant._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwVariantStruct get ref => Pointer<LwVariantStruct>.fromAddress(address).ref;
+
+  LwVersion get version => LwVersion._(address);
+  List<LwType> get types => LwSlice<LwType>._(address + 8, 120, LwType._);
+
+  /// null when the variant holds no value
+  LwType? get type => _maybe(_ptr(address + 24), LwType._);
+  LwValue get value => LwValue._(address + 32);
+  List<LwVariantAttribute> get attributes => LwSlice<LwVariantAttribute>._(address + 56, 88, LwVariantAttribute._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('version', _ref('Version', version.address)),
+    ('types', _refs('Type', types)),
+    ('type', _ref('Type', type?.address)),
+    ('value', _ref('Value', value.address)),
+    ('attributes', _refs('VariantAttribute', attributes)),
+  ];
+}
+
+final class LwNamedValueStruct extends Struct {
+  external LwSliceStruct name;
+  external LwVariantStruct value;
+}
+
+/// A named value a VI or control keeps beside its panels and diagrams.
+extension type const LwNamedValue._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwNamedValueStruct get ref => Pointer<LwNamedValueStruct>.fromAddress(address).ref;
+
+  String get name => _text(address);
+  LwVariant get value => LwVariant._(address + 16);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
 }
 
 final class LwObjectAsUnion extends Union {
@@ -4836,6 +4898,22 @@ extension type const LwField._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Value', value.address))];
+}
+
+final class LwVariantAttributeStruct extends Struct {
+  external LwSliceStruct name;
+  external LwVariantStruct value;
+}
+
+extension type const LwVariantAttribute._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwVariantAttributeStruct get ref => Pointer<LwVariantAttributeStruct>.fromAddress(address).ref;
+
+  String get name => _text(address);
+  LwVariant get value => LwVariant._(address + 16);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
 }
 
 final class LwRecordStruct extends Struct {
@@ -6207,6 +6285,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Point' => LwPoint._(address).memberValues,
   'Timestamp' => LwTimestamp._(address).memberValues,
   'Value' => LwValue._(address).memberValues,
+  'Variant' => LwVariant._(address).memberValues,
+  'NamedValue' => LwNamedValue._(address).memberValues,
   'Object' => LwObject._(address).memberValues,
   'Paint' => LwPaint._(address).memberValues,
   'Font' => LwFont._(address).memberValues,
@@ -6216,6 +6296,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'UnitTerm' => LwUnitTerm._(address).memberValues,
   'FunctionParameter' => LwFunctionParameter._(address).memberValues,
   'Field' => LwField._(address).memberValues,
+  'VariantAttribute' => LwVariantAttribute._(address).memberValues,
   'Record' => LwRecord._(address).memberValues,
   'List' => LwList._(address).memberValues,
   'Elements' => LwElements._(address).memberValues,
@@ -6321,6 +6402,8 @@ Map<String, int> get lwStructSizes => {
   'Timestamp': sizeOf<LwTimestampStruct>(),
   'ValueAs': sizeOf<LwValueAsUnion>(),
   'Value': sizeOf<LwValueStruct>(),
+  'Variant': sizeOf<LwVariantStruct>(),
+  'NamedValue': sizeOf<LwNamedValueStruct>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
@@ -6331,6 +6414,7 @@ Map<String, int> get lwStructSizes => {
   'UnitTerm': sizeOf<LwUnitTermStruct>(),
   'FunctionParameter': sizeOf<LwFunctionParameterStruct>(),
   'Field': sizeOf<LwFieldStruct>(),
+  'VariantAttribute': sizeOf<LwVariantAttributeStruct>(),
   'Record': sizeOf<LwRecordStruct>(),
   'List': sizeOf<LwListStruct>(),
   'Elements': sizeOf<LwElementsStruct>(),

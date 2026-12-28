@@ -3,6 +3,7 @@
 
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
+const Variant = @import("tree.zig").Variant;
 
 // TODO: which texts name which font, and the roles of the three predefined fonts, are not decoded.
 /// DRAFT: The fonts of a document; the first three are predefined.
@@ -69,6 +70,12 @@ pub const History = extern struct {
     unknown_rect: Rect,
     // TODO: not decoded.
     unknown_36: u32,
+};
+
+/// DRAFT: A named value a VI or control keeps beside its panels and diagrams.
+pub const NamedValue = extern struct {
+    name: Slice(u8),
+    value: Variant,
 };
 
 /// DRAFT: A conditional compilation symbol and its value when the VI was saved.

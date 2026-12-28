@@ -128,6 +128,7 @@ const singles = .{
     Single("OBSG", 0, "object_signature", layouts.digest),
     Single("DLDR", 0, "unknown_dldr", layouts.words),
     Single("CCST", 0, "symbols", layouts.symbols),
+    Single("VITS", 0, "tags", layouts.tags),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
@@ -147,7 +148,6 @@ const singles = .{
 // GCDI: a count, then records of a lead byte 1, 2 or 3 and, but after 3, a word; 2 and 3 open and close nested scopes.
 // HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
 // FPTS and BDTS: per object an oid, a count and that many tags.
-// VITS: values that are flattened variants or bytes; NI_IconEditor values hold icon edits.
 // STR: one Pascal string filling the body, else a flattened variant.
 // STR#: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0 path.
 // HLPX and HLPU: the little-endian word 1; PALM: the little-endian word 0; GCPR: 13 zero bytes; FLAG: one byte, 0
@@ -405,6 +405,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .object_signature = null,
         .unknown_dldr = .empty,
         .symbols = null,
+        .tags = null,
         .selector_names = .empty,
         .constant_folded = null,
         .loop_invariant = null,

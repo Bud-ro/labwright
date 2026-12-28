@@ -814,7 +814,7 @@ fn eachIn(v: Value, id: catalog.FieldId, context: anytype, comptime visit: fn (@
         .object => visit(context, v.as.object, id),
         .record => for (v.as.record.rest.items()) |f| eachIn(f.value, id, context, visit),
         .list => for (v.as.list.items.items()) |item| eachIn(item.value, id, context, visit),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
     }
 }
 
@@ -852,7 +852,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => null,
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => null,
         },
         Slice(u8) => return switch (comptime holdsOf(m.id)) {
             .bytes => if (v.kind == .bytes) v.as.bytes else null,
@@ -878,7 +878,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             return if (std.mem.eql(u8, route.encode(r, &buf), v.as.bytes.items())) r else null;
         },
         Value => return switch (v.kind) {
-            .typed, .integer, .single, .double, .boolean, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => v,
+            .typed, .integer, .single, .double, .boolean, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => v,
             .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => null,
         },
         else => {
@@ -1370,7 +1370,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putHeader(sink, id, .leaf, true, .none);
             putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }});
         },
-        .boolean, .integer, .single, .double, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {
+        .boolean, .integer, .single, .double, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {
             switch (holder.decl(id).holds) {
                 .typed_flat => {
                     const bytes = flatBytes(sink.gpa, sink.page, sink.owner.?, &v) catch null orelse return sink.refuse();
@@ -1449,7 +1449,7 @@ fn maxIn(v: Value) u32 {
         .list => for (v.as.list.items.items()) |item| {
             m = @max(m, maxIn(item.value));
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
     }
     return m;
 }
@@ -1597,7 +1597,7 @@ fn leastBytes(t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
             std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
             return buf[0..8];
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => return null,
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => return null,
     }
 }
 

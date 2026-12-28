@@ -99,6 +99,8 @@ pub const Doc = extern struct {
     unknown_dldr: Slice(u32),
     /// DRAFT: the conditional compilation symbols and their values when the VI was saved
     symbols: ?*const Slice(info.Symbol),
+    /// DRAFT: the named values the document keeps, in the order the file stores them
+    tags: ?*const Slice(info.NamedValue),
     /// DRAFT: of a polymorphic VI, the names its selector shows
     selector_names: Slice(Slice(u8)),
     /// DRAFT: the objects of the block diagram LabVIEW folded into constants

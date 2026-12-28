@@ -12,9 +12,12 @@ const model = @import("../model/tree.zig");
 const Path = @import("../model/deps.zig").Path;
 const Slice = @import("../model/slice.zig").Slice;
 const text = @import("text.zig");
+const type_list = @import("types.zig");
 const types = @import("../model/types.zig");
 const Type = types.Type;
 const Value = model.Value;
+const Variant = model.Variant;
+const Version = @import("../model/versions.zig").Version;
 
 const max_depth = 64;
 const extended_len = 16;
@@ -134,6 +137,10 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
             } else if (v.as.array.dimensions.len != 0) return C.refused;
             return elements(c, t.as.block_of.of, n, &@constCast(v.as.array).elements, depth);
         },
+        .variant => {
+            if (C.reads) v.* = .{ .kind = .variant, .as = .{ .variant = try c.arena.create(Variant) } };
+            try variant(c, @constCast(v.as.variant), depth + 1);
+        },
         .refnum => {
             if (named(t.as.refnum.kind)) {
                 if (C.reads) v.kind = .text;
@@ -145,6 +152,54 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
         },
         else => return C.refused,
     }
+}
+
+/// DRAFT: Reads or writes a flattened variant: its version, a word count of its types, the types, a packed count
+/// of the types its value is of, 0 or 1, the packed place of that type among them and the value, then a word
+/// count of its attributes, each a name after a word count of its bytes and a variant that has none.
+pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (depth >= max_depth) return C.refused;
+    try c.int(Version, &v.version);
+    if (C.reads and c.named_variants and v.version.atLeast(8, 6)) return C.refused;
+    var n: u32 = if (C.reads) 0 else @intCast(v.types.len);
+    try c.int(u32, &n);
+    if (C.reads) {
+        const own, c.at = try type_list.decodeOwn(c.arena, c.body, c.at, n, v.version, c.texts, .variant) orelse return C.refused;
+        v.types = .of(own);
+    } else try type_list.encodeOwn(c.gpa, &c.out, c.page, v.version, v.types.items(), .variant);
+    var held: u32 = if (C.reads) 0 else @intFromBool(v.type != null);
+    try codec.packedWord(c, &held);
+    if (held > 1) return C.refused;
+    if (C.reads) v.* = .{ .version = v.version, .types = v.types, .type = null, .value = .empty, .attributes = .empty };
+    if (held == 1) {
+        var place: u32 = if (C.reads) 0 else @intCast((@intFromPtr(v.type.?) - @intFromPtr(v.types.ptr)) / @sizeOf(Type));
+        try codec.packedWord(c, &place);
+        if (place >= v.types.len) return C.refused;
+        v.type = &v.types.items()[place];
+        try heldValue(c, v.type.?, &v.value, depth);
+    }
+    try c.list(u32, Variant.Attribute, &v.attributes, attribute);
+    if (depth > 0 and v.attributes.len != 0) return C.refused;
+}
+
+fn attribute(c: anytype, a: *Variant.Attribute) @TypeOf(c.*).Error!void {
+    try c.text(u32, &a.name);
+    try variant(c, &a.value, max_depth - 1);
+}
+
+/// DRAFT: The value a variant holds: as `value` reads it, but a string holding a control character but tab, line
+/// feed and carriage return, which is held as bytes.
+fn heldValue(c: anytype, t: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (types.resolved(t).code == .string) {
+        if (C.reads and c.body.len - c.at >= count_len) {
+            const n = std.mem.readInt(u32, c.body[c.at..][0..count_len], .big);
+            if (n <= c.body.len - c.at - count_len and text.binary(c.body[c.at + count_len ..][0..n])) v.kind = .bytes;
+        }
+        if (v.kind == .bytes) return c.bytes(u32, &v.as.bytes);
+    }
+    try nested(c, t, v, depth + 1);
 }
 
 /// DRAFT: Reads or writes the `n` bytes of a block, whose layout the type does not give.
@@ -315,7 +370,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Val
             for (members, all) |m, *x| x.* = try default(arena, m);
             v.as = .{ .cluster = .of(all) };
         },
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum => return .empty,
+        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => return .empty,
     }
     return v;
 }
@@ -338,7 +393,7 @@ pub fn isDefault(of: *const Type, v: Value) bool {
         .cluster => for (t.as.cluster.members.items(), v.as.cluster.items()) |m, x| {
             if (!isDefault(m, x)) break false;
         } else true,
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum => false,
+        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => false,
     };
 }
 
@@ -353,7 +408,7 @@ fn hasDefault(of: *const Type) bool {
         .cluster => for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
         } else true,
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum => false,
+        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => false,
     };
 }
 
@@ -375,7 +430,8 @@ fn kindOf(t: *const Type) Value.Kind {
             .cluster => .cluster,
             .measure_data => if (t.as.measure == .time_stamp) .timestamp else .typed,
             .refnum => if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
-            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
+            .variant => .variant,
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
         },
     };
 }
