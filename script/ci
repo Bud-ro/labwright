@@ -36,7 +36,7 @@ dart_section() {
 }
 
 # The Zig library: the lint, unit tests in two optimize modes (which also fail on stale
-# generated files), the documentation, the C header and C binding tests, and
+# generated files and run the C binding tests), the documentation, the C headers and
 # the cross-builds.
 native_section() {
   cd native/rsrc
@@ -61,6 +61,8 @@ native_section() {
   zig build docs
   echo '#include "labwright_rsrc.h"' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null
   echo '#include "labwright_rsrc.h"' | c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -x c++ -c - -o /dev/null
+  printf '#define LWN_ASSERT_LAYOUT\n#include "labwright_rsrc_next.h"\n' | cc -std=c2x -Wall -Wextra -Werror -Iinclude -x c -c - -o /dev/null
+  printf '#define LWN_ASSERT_LAYOUT\n#include "labwright_rsrc_next.h"\n' | c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -x c++ -c - -o /dev/null
   for target in x86_64-windows aarch64-macos x86_64-macos; do
     zig build -Dtarget="$target" --prefix "$scratch/$target"
   done
@@ -86,6 +88,7 @@ corpus_section() {
   (cd native/rsrc && zig build laws -Dlaws-optimize=safe -- "$root/corpus/vi")
   (cd native/rsrc && zig build next-laws -- "$root/corpus/vi")
   (cd native/rsrc && zig build next-laws -Dlaws-optimize=safe -- "$root/corpus/vi")
+  (cd native/rsrc && zig build next-c-binding -- "$root/corpus/vi/vi-corpus/sources/rtoenniges__LabVNA/calc_vswr.vi")
   for p in packages/labwright_rsrc packages/labwright_project packages/labwright_seq packages/labwright_vi_transpile; do
     echo "== $p =="
     (cd "$p" && dart test -t corpus)

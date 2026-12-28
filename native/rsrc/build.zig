@@ -189,7 +189,40 @@ fn next(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Opti
     const options = b.addOptions();
     options.addOption(bool, "assertions", b.option(bool, "assertions", "Check every lw.assert of the library under next/ (default true)") orelse true);
     const tests = b.addTest(.{ .root_module = nextLibrary(b, target, optimize, options) });
-    b.step("next-test", "Run the unit tests of the library under next/").dependOn(&b.addRunArtifact(tests).step);
+    const test_step = b.step("next-test", "Run the unit tests of the library under next/, its C binding tests and the checks that its generated header and description are current");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+    const static = b.addLibrary(.{ .name = next_name, .linkage = .static, .root_module = nextModule(b, next_c_root, target, optimize, options) });
+    const shared = b.addLibrary(.{ .name = next_name, .linkage = .dynamic, .root_module = nextModule(b, next_c_root, target, optimize, options) });
+    static.bundle_compiler_rt = true;
+    static.bundle_ubsan_rt = true;
+    if (target.result.ofmt == .elf) shared.setVersionScript(b.path("next/exports.map"));
+    b.installArtifact(static);
+    b.installArtifact(shared);
+    b.installFile(next_header, "include/" ++ next_name ++ ".h");
+    const gen = b.addExecutable(.{ .name = "gen_abi", .root_module = nextModule(b, "next/gen_abi.zig", b.graph.host, .Debug, options) });
+    const update = b.addUpdateSourceFiles();
+    for ([_][2][]const u8{ .{ "header", next_header }, .{ "json", next_description } }) |out| {
+        const check = b.addRunArtifact(gen);
+        check.addDirectoryArg(b.path("next"));
+        check.addArg(out[0]);
+        check.addFileArg(b.path(out[1]));
+        test_step.dependOn(&check.step);
+        const run = b.addRunArtifact(gen);
+        run.addDirectoryArg(b.path("next"));
+        run.addArg(out[0]);
+        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
+    }
+    b.step("next-gen", "Regenerate " ++ next_header ++ " and " ++ next_description ++ " from next/c.zig").dependOn(&update.step);
+    const c_binding = b.addExecutable(.{ .name = "c_binding_next", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
+    c_binding.root_module.addCSourceFile(.{ .file = b.path("c_binding/c_binding_next.c"), .flags = &c_flags });
+    c_binding.root_module.addIncludePath(b.path("include"));
+    c_binding.root_module.linkLibrary(static);
+    const run_c_binding = b.addRunArtifact(c_binding);
+    for (fixtures) |name| run_c_binding.addFileArg(b.path(b.fmt("test/fixtures/{s}.syntheticvi", .{name})));
+    test_step.dependOn(&run_c_binding.step);
+    const run_c_binding_on = b.addRunArtifact(c_binding);
+    run_c_binding_on.addPassthruArgs();
+    b.step("next-c-binding", "Run the C binding test of the library under next/ on files: zig build next-c-binding -- FILE...").dependOn(&run_c_binding_on.step);
     const laws_module = b.createModule(.{ .root_source_file = b.path("next/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
     laws_module.addImport(next_internal_module, nextLibrary(b, target, laws_optimize, options));
     const laws = b.addExecutable(.{ .name = "next-laws", .root_module = laws_module });
@@ -198,8 +231,17 @@ fn next(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Opti
     b.step("next-laws", "Hold a directory of files to the corpus laws of the library under next/: zig build next-laws -- CORPUS_DIR").dependOn(&run_laws.step);
 }
 
+const next_name = "labwright_rsrc_next";
+const next_c_root = "next/c.zig";
+const next_header = "include/" ++ next_name ++ ".h";
+const next_description = "description/" ++ next_name ++ ".json";
+
 fn nextLibrary(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
-    const module = library(b, next_internal_root, target, optimize);
+    return nextModule(b, next_internal_root, target, optimize, options);
+}
+
+fn nextModule(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
+    const module = library(b, root, target, optimize);
     module.addOptions("lw_options", options);
     return module;
 }

@@ -1,6 +1,7 @@
 //! DRAFT: The root the corpus laws and the unit tests build from: the library as `lw`, the deep equality
 //! of its model, and the files that know the format, which the laws reach into.
 
+pub const c = @import("c.zig");
 pub const eql = @import("model/eql.zig").eql;
 pub const lw = @import("labwright_rsrc.zig");
 pub const rsrc = struct {
@@ -18,6 +19,7 @@ pub const rsrc = struct {
 
 test {
     _ = @import("assert.zig");
+    _ = @import("c.zig");
     _ = @import("catalog.zig");
     _ = @import("model/document.zig");
     _ = @import("model/eql.zig");
