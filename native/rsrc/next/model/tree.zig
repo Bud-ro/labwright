@@ -105,6 +105,7 @@ pub const Object = extern struct {
         control: *Control,
         dco: *Dco,
         pane: *Pane,
+        arrow: *Arrow,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -212,6 +213,10 @@ pub const Node = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Node){.frame};
     terminals: Slice(*const Object) = .empty,
     label: ?*const Object = null,
+    /// DRAFT: of a formula node or a script node, the color of its text
+    fgColor: Color = .{},
+    /// DRAFT: of a formula node or a script node, the color behind its text
+    backgroundColor: Color = .{},
     /// DRAFT: the frame that holds the node
     frame: ?*const Object = null,
 };
@@ -282,6 +287,8 @@ pub const Structure = extern struct {
     selectorLabel: ?*const Object = null,
     /// DRAFT: the tunnels on the structure's border
     tunnels: Slice(*const Object) = .empty,
+    /// DRAFT: the color of its border
+    structColor: Color = .{},
     /// DRAFT: the frame the diagram shows, which dIdx names; null where it names none
     shown: ?*const Object = null,
 };
@@ -491,6 +498,8 @@ pub const Control = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Control){.label};
 
     parts: Slice(*const Object) = .empty,
+    /// DRAFT: of a table, a listbox or a graph legend, the color of its border
+    borderColor: Color = .{},
     /// DRAFT: the label of the control, the first of its parts that is a text label of partRole 16
     label: ?*const Object = null,
 };
@@ -507,6 +516,12 @@ pub const Dco = extern struct {
     // of the type is not computed: the member then holds no bytes.
     /// DRAFT: the value the control holds when the VI is loaded, of the object's type
     defaultData: Value = .empty,
+};
+
+/// DRAFT: The arrow from a comment to the object it is attached to.
+pub const Arrow = extern struct {
+    fgColor: Color = .{},
+    backgroundColor: Color = .{},
 };
 
 pub const Pane = extern struct {
@@ -539,9 +554,12 @@ pub const FontRun = extern struct {
 
     /// DRAFT: the character the run begins at, counted from 0
     start: u32 = 0,
-    // TODO: read by the old reader as the place in `Doc.fonts` less 3; not established.
+    /// DRAFT: the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts
     font: u32 = 0,
     color: Color = .{},
+
+    /// DRAFT: How many predefined fonts lead `Doc.fonts`.
+    pub const predefined = 3;
 };
 
 /// DRAFT: A value of a case structure's selector, or a range of them, that chooses a frame. For a selector of

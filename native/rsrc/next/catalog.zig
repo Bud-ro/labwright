@@ -530,7 +530,7 @@ pub const fields = [_]Field{
 };
 
 /// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane };
+pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane, arrow };
 
 pub const KindOf = struct { kind: Kind, classes: []const Class };
 
@@ -560,6 +560,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .control, .classes = &.{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend } },
     .{ .kind = .dco, .classes = &.{.dco} },
     .{ .kind = .pane, .classes = &.{.pane} },
+    .{ .kind = .arrow, .classes = &.{.attachment_arrow} },
 };
 
 const max_class = 1 << 9;

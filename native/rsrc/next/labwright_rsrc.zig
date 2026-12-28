@@ -51,6 +51,7 @@ pub const ShiftRegister = tree.ShiftRegister;
 pub const Tunnel = tree.Tunnel;
 pub const Node = tree.Node;
 pub const Pane = tree.Pane;
+pub const Arrow = tree.Arrow;
 pub const Paint = geometry.Paint;
 pub const Part = tree.Part;
 pub const Primitive = tree.Primitive;

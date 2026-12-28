@@ -40,7 +40,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane => {},
+            .other, .frame, .node, .primitive, .call_library, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow => {},
         }
     }
 };

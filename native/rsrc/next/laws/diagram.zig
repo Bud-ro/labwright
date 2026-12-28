@@ -337,7 +337,22 @@ const RunsAscend = struct {
     }
 };
 
+const RunFonts = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *RunFonts, o: *const lw.Object) void {
+        if (o.kind != .label and o.kind != .part) return;
+        const t = if (o.kind == .label) o.as.label.textRecField else o.as.part.textRecField;
+        const count = if (s.doc.fonts) |f| f.items.len else 0;
+        for (t.runs.items()) |r| {
+            if (r.font + lw.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
+        }
+    }
+};
+
 pub const laws = [_]law.Spec{
+    .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .document = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .document = check(NodeTerminals, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },
