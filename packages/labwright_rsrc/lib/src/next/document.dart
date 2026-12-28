@@ -52,14 +52,15 @@ final class LwDocument implements Finalizable {
   /// The model of the file.
   final LwDoc doc;
 
-  /// The RSRC file of the document, its compressed resources written as [form] says. The bytes are native
-  /// memory that the garbage collector frees.
-  Uint8List emit(LwDocForm form) {
+  /// The RSRC file of the document, or of [of], a file it holds, its compressed resources written as [form]
+  /// says. The bytes are native memory that the garbage collector frees.
+  Uint8List emit(LwDocForm form, {LwDoc? of}) {
     if (_released) throw StateError('the document is released');
     final bytes = malloc<Pointer<Uint8>>();
     final len = malloc<Size>();
     try {
-      final status = LwStatus.of(_lwnEmit(_handle, form.value, bytes, len));
+      final doc = of == null ? _handle : Pointer<LwDocStruct>.fromAddress(of.address);
+      final status = LwStatus.of(_lwnEmit(doc, form.value, bytes, len));
       if (status != LwStatus.ok) throw LwException(status, 'lwn_emit');
       return bytes.value.asTypedList(len.value, finalizer: _bytesFree);
     } finally {

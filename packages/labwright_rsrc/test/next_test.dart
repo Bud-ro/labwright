@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc/next.dart';
-import 'package:labwright_rsrc/testing.dart';
+import 'package:labwright_rsrc/next_testing.dart';
 import 'package:test/test.dart';
 
 import '../tool/gen_next.dart';
@@ -52,6 +52,17 @@ void main() {
     expect(again.doc.windowTitle, file.doc.windowTitle);
     file.release();
     again.release();
+  });
+
+  test('emit writes a file the document holds as a file of its own', () {
+    final member = rsrcImage([const FixtureSection('LVSR', [], name: 'member.vi')]);
+    final llb = LwDocument.parse(rsrcImage([FixtureSection('UCRF', member, id: 2, name: 'member.vi')], kind: 'LVAR'));
+    final held = llb.doc.members.single.doc;
+    final alone = LwDocument.parse(llb.emit(LwDocForm.inflated, of: held));
+    expect(alone.doc.name, 'member.vi');
+    expect(alone.emit(LwDocForm.inflated), llb.emit(LwDocForm.inflated, of: held));
+    alone.release();
+    llb.release();
   });
 
   test('bytes that are no RSRC file throw', () {
