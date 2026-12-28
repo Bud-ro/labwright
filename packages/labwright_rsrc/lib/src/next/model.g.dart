@@ -917,6 +917,33 @@ extension type const LwPathKind(int value) {
   };
 }
 
+enum LwPathBase {
+  fileSystem,
+
+  /// `<vilib>`, the vi.lib folder
+  viLib,
+
+  /// `<userlib>`, the user.lib folder
+  userLib,
+
+  /// `<instrlib>`, the instr.lib folder
+  instrLib,
+
+  /// `<resource>`, the resource folder
+  resource,
+
+  /// `<extravilib>`
+  extraViLib,
+
+  /// `<libdir>`
+  libDir,
+  ;
+
+  int get value => index;
+
+  static LwPathBase of(int value) => values[value];
+}
+
 enum LwImageForm {
   png,
   raster,
@@ -3479,19 +3506,28 @@ extension type const LwHistory._(int address) {
 final class LwPathStruct extends Struct {
   @Uint32()
   external int kind;
+  @Uint32()
+  external int base;
   external LwSliceStruct components;
 }
 
-/// A path to a file or folder, as LabVIEW stores it: its kind and its components.
+/// A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its
+/// components.
 extension type const LwPath._(int address) {
   /// The struct as dart:ffi lays it out.
   LwPathStruct get ref => Pointer<LwPathStruct>.fromAddress(address).ref;
 
   LwPathKind get kind => LwPathKind(_u32(address));
+
+  /// of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first
+  /// component, such as `<vilib>`; `file_system` for a path that names none
+  LwPathBase get base => LwPathBase.of(_u32(address + 4));
+
+  /// the components after `base`
   List<String> get components => LwSlice<String>._(address + 8, 16, _text);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('kind', kind), ('components', components)];
+  List<(String, Object?)> get memberValues => [('kind', kind), ('base', base), ('components', components)];
 }
 
 final class LwCodeStruct extends Struct {

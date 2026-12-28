@@ -156,10 +156,44 @@ pub const Named = extern struct {
     path: Path = .{},
 };
 
-/// DRAFT: A path to a file or folder, as LabVIEW stores it: its kind and its components.
+/// DRAFT: A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its
+/// components.
 pub const Path = extern struct {
     kind: Kind = .none,
+    /// DRAFT: of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its
+    /// first component, such as `<vilib>`; `file_system` for a path that names none
+    base: Base = .file_system,
+    /// DRAFT: the components after `base`
     components: Slice(Slice(u8)) = .empty,
+
+    pub const Base = enum(u32) {
+        file_system,
+        /// DRAFT: `<vilib>`, the vi.lib folder
+        vi_lib,
+        /// DRAFT: `<userlib>`, the user.lib folder
+        user_lib,
+        /// DRAFT: `<instrlib>`, the instr.lib folder
+        instr_lib,
+        /// DRAFT: `<resource>`, the resource folder
+        resource,
+        /// DRAFT: `<extravilib>`
+        extra_vi_lib,
+        /// DRAFT: `<libdir>`
+        lib_dir,
+
+        /// DRAFT: The first component LabVIEW stores for `base`.
+        pub fn marker(base: Base) []const u8 {
+            return switch (base) {
+                .file_system => "",
+                .vi_lib => "<vilib>",
+                .user_lib => "<userlib>",
+                .instr_lib => "<instrlib>",
+                .resource => "<resource>",
+                .extra_vi_lib => "<extravilib>",
+                .lib_dir => "<libdir>",
+            };
+        }
+    };
 
     pub const Kind = enum(u32) {
         absolute,

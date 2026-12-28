@@ -703,6 +703,22 @@ typedef enum lwn_path_kind : uint32_t {
   LWN_PATH_KIND_NONE = 4294967295,
 } lwn_path_kind;
 
+typedef enum lwn_path_base : uint32_t {
+  LWN_PATH_BASE_FILE_SYSTEM = 0,
+  // `<vilib>`, the vi.lib folder
+  LWN_PATH_BASE_VI_LIB = 1,
+  // `<userlib>`, the user.lib folder
+  LWN_PATH_BASE_USER_LIB = 2,
+  // `<instrlib>`, the instr.lib folder
+  LWN_PATH_BASE_INSTR_LIB = 3,
+  // `<resource>`, the resource folder
+  LWN_PATH_BASE_RESOURCE = 4,
+  // `<extravilib>`
+  LWN_PATH_BASE_EXTRA_VI_LIB = 5,
+  // `<libdir>`
+  LWN_PATH_BASE_LIB_DIR = 6,
+} lwn_path_base;
+
 typedef enum lwn_image_form : uint32_t {
   LWN_IMAGE_FORM_PNG = 0,
   LWN_IMAGE_FORM_RASTER = 1,
@@ -2051,9 +2067,14 @@ struct lwn_history {
   uint32_t unknown_36;
 };
 
-// A path to a file or folder, as LabVIEW stores it: its kind and its components.
+// A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its
+// components.
 struct lwn_path {
   lwn_path_kind kind;
+  // of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first
+  // component, such as `<vilib>`; `file_system` for a path that names none
+  lwn_path_base base;
+  // the components after `base`
   lwn_slice_slice_u8 components;
 };
 
@@ -2998,6 +3019,7 @@ static_assert(sizeof(lwn_type_code) == 1, "lwn_type_code");
 static_assert(sizeof(lwn_type_flags) == 1, "lwn_type_flags");
 static_assert(sizeof(lwn_icon_depth) == 4, "lwn_icon_depth");
 static_assert(sizeof(lwn_path_kind) == 4, "lwn_path_kind");
+static_assert(sizeof(lwn_path_base) == 4, "lwn_path_base");
 static_assert(sizeof(lwn_image_form) == 4, "lwn_image_form");
 static_assert(sizeof(lwn_holds) == 1, "lwn_holds");
 static_assert(sizeof(lwn_width) == 1, "lwn_width");
@@ -3436,6 +3458,7 @@ static_assert(offsetof(lwn_history, unknown_36) == 20, "lwn_history.unknown_36")
 static_assert(sizeof(lwn_path) == 24, "lwn_path");
 static_assert(alignof(lwn_path) == 8, "lwn_path");
 static_assert(offsetof(lwn_path, kind) == 0, "lwn_path.kind");
+static_assert(offsetof(lwn_path, base) == 4, "lwn_path.base");
 static_assert(offsetof(lwn_path, components) == 8, "lwn_path.components");
 static_assert(sizeof(lwn_code) == 24, "lwn_code");
 static_assert(alignof(lwn_code) == 8, "lwn_code");

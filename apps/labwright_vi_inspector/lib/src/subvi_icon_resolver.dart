@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:labwright_project/labwright_project.dart'
     show LvProjectIndex, kLvProjectScanDirectoryBudget, resolveViPath;
-import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/next.dart';
 
-import 'rsrc_facts.dart';
+import 'diagram_scene.dart';
+import 'mac_palette.dart';
 import 'vi_icon.dart';
 
 /// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
@@ -31,36 +33,39 @@ Map<String, ViIcon> resolveSubViIcons(
     doc = LwDocument.parse(File(viPath).readAsBytesSync());
   } catch (_) {}
   if (doc != null) {
-    final linkPaths = doc.linkPaths;
-    final pathsOf = <int, List<int>>{};
-    for (var p = 0; p < linkPaths.length; p++) {
-      (pathsOf[linkPaths.link(p)] ??= []).add(p);
+    final model = doc.doc;
+    for (final list in [
+      model.viLinks,
+      model.panelLinks,
+      model.diagramLinks,
+      model.dataSpaceLinks,
+    ]) {
+      for (final link in list?.items ?? const <LwLink>[]) {
+        final qualifiedName = link.name;
+        final fileName = qualifiedName.lastOrNull;
+        final name = fileName == null
+            ? null
+            : remaining[fileName.toLowerCase()];
+        if (name == null) continue;
+        final path = link.path;
+        final file = path.kind == LwPathKind.relative
+            ? resolveViPath(viPath, path.components)
+            : null;
+        final icon = file == null ? null : decodeViFileIcon(file);
+        if (icon != null) {
+          out[name] = icon;
+          remaining.remove(fileName!.toLowerCase());
+          continue;
+        }
+        if (path.base == LwPathBase.viLib ||
+            link.libraryPath.base == LwPathBase.viLib) {
+          remaining.remove(fileName!.toLowerCase());
+          continue;
+        }
+        if (qualifiedName.length > 1) byQualifiedName.add(qualifiedName);
+      }
     }
-    for (var link = 0; link < doc.links.length; link++) {
-      final qualifiedName = doc.linkName(link);
-      final fileName = qualifiedName.lastOrNull;
-      final name = fileName == null ? null : remaining[fileName.toLowerCase()];
-      if (name == null) continue;
-      final paths = pathsOf[link] ?? const <int>[];
-      ViIcon? icon;
-      for (final path in paths) {
-        if (linkPaths.pathBase(path) != LwPathBase.relative) continue;
-        final file = resolveViPath(viPath, linkPaths.components(path));
-        icon = file == null ? null : decodeViFileIcon(file);
-        if (icon != null) break;
-      }
-      if (icon != null) {
-        out[name] = icon;
-        remaining.remove(fileName!.toLowerCase());
-        continue;
-      }
-      if (paths.any(linkPaths.inViLib)) {
-        remaining.remove(fileName!.toLowerCase());
-        continue;
-      }
-      if (qualifiedName.length > 1) byQualifiedName.add(qualifiedName);
-    }
-    doc.dispose();
+    doc.release();
   }
   if (byQualifiedName.isNotEmpty) {
     final index = LvProjectIndex.scan(
@@ -151,9 +156,19 @@ int _searchRing(
 ViIcon? decodeViFileIcon(String path) {
   try {
     final doc = LwDocument.parse(File(path).readAsBytesSync());
-    final icon = bestIcon(doc);
-    doc.dispose();
-    return icon;
+    try {
+      LwIcon? best;
+      for (final icon in doc.doc.icons) {
+        if (best == null || icon.depth.value > best.depth.value) best = icon;
+      }
+      if (best == null) return null;
+      return ViIcon(
+        IconDepth.ofBits(best.depth.value)!,
+        Uint8List.fromList(best.pixels),
+      );
+    } finally {
+      doc.release();
+    }
   } catch (_) {
     return null;
   }
@@ -166,19 +181,10 @@ bool _isViFileName(String name) {
   return _viFileSuffixes.any(lower.endsWith);
 }
 
-Set<String> subViWantedNamesOf(LwDocument doc) {
-  final nodes = doc.nodes;
-  final objects = doc.objects;
-  return {
-    for (var n = 0; n < nodes.length; n++)
-      if (nodes.kind(n) == LwNodeKind.subVi) ...[
-        if (doc.text(objects.label(nodes.object(n))).trim() case final label
-            when _isViFileName(label))
-          label,
-        if (nodes.what(n) != lwNone)
-          if (doc.linkName(nodes.what(n)).lastOrNull case final name?
-              when _isViFileName(name))
-            name,
-      ],
-  };
-}
+Set<String> subViWantedNamesOf(LwDocument doc) => {
+  for (final o in DiagramScene.of(doc).objects)
+    if (o.isSubVi) ...[
+      if (o.text.trim() case final label when _isViFileName(label)) label,
+      if (o.subViName case final name? when _isViFileName(name)) name,
+    ],
+};

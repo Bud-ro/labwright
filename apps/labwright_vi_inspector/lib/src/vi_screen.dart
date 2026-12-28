@@ -114,16 +114,26 @@ _Opened _open(
       doc.file.wrapper(0) == LwWrapper.png ? data : null,
       viPath == null
           ? const {}
-          : resolveSubViIcons(
-              viPath,
-              subViWantedNamesOf(doc),
-              levelsUp: levelsUp,
-            ),
+          : resolveSubViIcons(viPath, _wantedOf(data), levelsUp: levelsUp),
       doc.move(),
       data,
     );
   } finally {
     doc.dispose();
+  }
+}
+
+Set<String> _wantedOf(Uint8List data) {
+  final next.LwDocument doc;
+  try {
+    doc = next.LwDocument.parse(data);
+  } on next.LwException {
+    return const {};
+  }
+  try {
+    return subViWantedNamesOf(doc);
+  } finally {
+    doc.release();
   }
 }
 

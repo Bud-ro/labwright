@@ -75,11 +75,28 @@ fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
+fn bracketed(ctx: *Ctx, p: lw.Path) void {
+    for (p.components.items()) |c| {
+        const t = c.items();
+        if (t.len > 1 and t[0] == '<' and t[t.len - 1] == '>') ctx.fail("a path of kind {t} and base {t} holds the component {s}", .{ p.kind, p.base, t });
+    }
+}
+
+fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
+    for (lists(doc)) |l| {
+        for ((l orelse continue).items.items()) |k| {
+            bracketed(ctx, k.path);
+            bracketed(ctx, k.library_path);
+        }
+    }
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "links_decoded", .statement = "no LIvi, LIfp, LIbd or LIds resource of a document stays undecoded", .check = .{ .document = listsDecoded }, .expect = .{ .documents = 69, .violations = 114, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
     .{ .name = "libraries_decoded", .statement = "no LIBN resource of a document stays undecoded", .check = .{ .document = librariesDecoded } },
     .{ .name = "links_by_kind", .statement = "every VI and control with settings has the links of the VI, its front panel and its block diagram, and no LLB or menu has links", .check = .{ .document = byKind }, .expect = .{ .documents = 69, .violations = 69, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
     .{ .name = "link_users_in_own_heap", .statement = "the users of a link of the front panel are objects of the front panel, and of the block diagram of the block diagram", .check = .{ .document = usersInOwnHeap } },
     .{ .name = "link_path_kinds_named", .statement = "every path of a link has a named kind", .check = .{ .document = pathKindsNamed } },
+    .{ .name = "link_path_bases", .statement = "no component of the path of a link or of its library is a name in angle brackets: each such first component of an absolute path, as `<vilib>`, is its base", .check = .{ .document = pathBases } },
     .{ .name = "link_guids", .statement = "every GUID of a link is 36 characters: hex digits with dashes after the 8th, 12th, 16th and 20th", .check = .{ .document = guids } },
 };

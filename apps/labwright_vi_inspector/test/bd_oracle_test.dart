@@ -512,24 +512,26 @@ void main() {
 
   group('subVI icon rendering', () {
     test('subViWantedNamesOf picks subVI-call node filenames only', () {
-      final doc = documentFromRecords(<int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 200, 200),
-        ...open(0x31, 5, tag: 0x1a),
-        ...bounds(20, 20, 52, 52),
-        ...caption('Define Test.vi'),
-        ...close(0x1a),
-        ...open(0x31, 6, tag: 0x1a),
-        ...bounds(20, 80, 52, 112),
-        ...caption('Not In Corpus.vi'),
-        ...close(0x1a),
-        ...open(0x2f, 7, tag: 0x1a),
-        ...bounds(80, 20, 112, 52),
-        ...caption('Add'),
-        ...close(0x1a),
-        ...close(),
-      ]);
-      addTearDown(doc.dispose);
+      final doc = nextDocumentFromRecords(
+        diagramRecords(
+          [
+            element(0x31, 5, [
+              ...labelField(6, 'Define Test.vi', (-17, 0, 0, 80)),
+              ...boundsField(20, 20, 52, 52),
+            ]),
+            element(0x31, 7, [
+              ...labelField(8, 'Not In Corpus.vi', (-17, 0, 0, 80)),
+              ...boundsField(20, 80, 52, 112),
+            ]),
+            element(0x2f, 9, [
+              ...labelField(10, 'Add', (-17, 0, 0, 40)),
+              ...boundsField(80, 20, 112, 52),
+            ]),
+          ],
+          bounds: (0, 0, 200, 200),
+        ),
+      );
+      addTearDown(doc.release);
       expect(subViWantedNamesOf(doc), {'Define Test.vi', 'Not In Corpus.vi'});
     });
 

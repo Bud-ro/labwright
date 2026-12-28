@@ -262,13 +262,29 @@ pub fn path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
         p.kind = @fromBackingInt(@intCast(kind));
         try c.list(u16, Slice(u8), &p.components, codec.pascal);
         if (c.at != end or p.kind == .none) return @TypeOf(c.*).refused;
+        p.base = .file_system;
+        if (p.kind != .absolute or p.components.len == 0) return;
+        for (std.enums.values(Path.Base)[1..]) |b| {
+            if (!std.mem.eql(u8, p.components.items()[0].items(), b.marker())) continue;
+            p.base = b;
+            p.components = .of(p.components.items()[1..]);
+        }
     } else {
         const len_at = c.out.items.len;
         try c.constant(&@as([4]u8, @splat(0)));
         if (p.kind == .none) return c.constant(empty_path_tail);
         const kind = std.math.cast(u16, @backingInt(p.kind)) orelse return @TypeOf(c.*).refused;
         try c.int(u16, &kind);
-        try c.list(u16, Slice(u8), &p.components, codec.pascal);
+        if (p.base == .file_system) {
+            try c.list(u16, Slice(u8), &p.components, codec.pascal);
+        } else {
+            if (p.kind != .absolute) return @TypeOf(c.*).refused;
+            const n = std.math.cast(u16, p.components.len + 1) orelse return @TypeOf(c.*).refused;
+            try c.int(u16, &n);
+            var marker: Slice(u8) = .of(p.base.marker());
+            try codec.pascal(c, &marker);
+            for (p.components.items()) |*x| try codec.pascal(c, x);
+        }
         const len = std.math.cast(u32, c.out.items.len - len_at - word) orelse return @TypeOf(c.*).refused;
         std.mem.writeInt(u32, c.out.items[len_at..][0..word], len, .big);
     }

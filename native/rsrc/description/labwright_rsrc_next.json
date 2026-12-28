@@ -461,6 +461,14 @@
    {"name":"not_a_path","value":2},
    {"name":"unc","value":3,"doc":"a network path"},
    {"name":"none","value":4294967295,"doc":"no path is recorded"}]},
+  {"kind":"enum","name":"PathBase","c_name":"lwn_path_base","backing":"u32","values":[
+   {"name":"file_system","value":0},
+   {"name":"vi_lib","value":1,"doc":"`<vilib>`, the vi.lib folder"},
+   {"name":"user_lib","value":2,"doc":"`<userlib>`, the user.lib folder"},
+   {"name":"instr_lib","value":3,"doc":"`<instrlib>`, the instr.lib folder"},
+   {"name":"resource","value":4,"doc":"`<resource>`, the resource folder"},
+   {"name":"extra_vi_lib","value":5,"doc":"`<extravilib>`"},
+   {"name":"lib_dir","value":6,"doc":"`<libdir>`"}]},
   {"kind":"enum","name":"ImageForm","c_name":"lwn_image_form","backing":"u32","values":[
    {"name":"png","value":0},
    {"name":"raster","value":1}]},
@@ -1282,9 +1290,10 @@
    {"name":"unknown_16","type":"u32","offset":8},
    {"name":"unknown_rect","type":{"ref":"Rect"},"offset":12},
    {"name":"unknown_36","type":"u32","offset":20}]},
-  {"kind":"struct","name":"Path","c_name":"lwn_path","size":24,"align":8,"doc":"A path to a file or folder, as LabVIEW stores it: its kind and its components.","members":[
+  {"kind":"struct","name":"Path","c_name":"lwn_path","size":24,"align":8,"doc":"A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its components.","members":[
    {"name":"kind","type":{"ref":"PathKind"},"offset":0},
-   {"name":"components","type":{"slice":"text"},"offset":8}]},
+   {"name":"base","type":{"ref":"PathBase"},"offset":4,"doc":"of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first component, such as `<vilib>`; `file_system` for a path that names none"},
+   {"name":"components","type":{"slice":"text"},"offset":8,"doc":"the components after `base`"}]},
   {"kind":"struct","name":"Code","c_name":"lwn_code","size":24,"align":8,"doc":"The compiled code of a VI for one target.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"bytes","type":{"slice":"u8"},"offset":8}]},

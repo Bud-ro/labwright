@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_rsrc/next.dart' as next;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -145,12 +144,13 @@ List<int> bounds(int t, int l, int b, int r) => [
 ];
 List<int> caption(String s) => [0xc4, 0x22, s.length, ...s.codeUnits];
 
-DiagramScene sceneFromRecords(List<int> records) => DiagramScene.of(
-  next.LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))])),
-);
+DiagramScene sceneFromRecords(List<int> records) =>
+    DiagramScene.of(nextDocumentFromRecords(records));
 
-LwDocument documentFromRecords(List<int> records) =>
-    LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
+next.LwDocument nextDocumentFromRecords(List<int> records) =>
+    next.LwDocument.parse(
+      rsrcImage([FixtureSection('BDHb', heapBody(records))]),
+    );
 
 const int _byteMask = 0xff;
 const int _oidTag = 0xfd;
