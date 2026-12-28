@@ -1,6 +1,8 @@
-//! DRAFT: The geometry of a block diagram: the routes of its wires as LabVIEW stores them. Every type is laid
-//! out for C.
+//! DRAFT: The geometry of a block diagram: the routes of its wires as LabVIEW stores them and the runs they
+//! give. Every type is laid out for C.
 
+const Object = @import("tree.zig").Object;
+const Point = @import("tree.zig").Point;
 const Slice = @import("slice.zig").Slice;
 
 /// DRAFT: The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn
@@ -60,4 +62,36 @@ pub const Turn = enum(u8) {
     up_right = 6,
     /// DRAFT: fork up and down
     up_down = 7,
+};
+
+/// DRAFT: A straight run of a wire between two points of the heap's coordinates.
+pub const Segment = extern struct {
+    from: Point,
+    to: Point,
+    /// DRAFT: the fork of the route at `from`
+    from_fork: Fork = .none,
+    /// DRAFT: the fork of the route at `to`
+    to_fork: Fork = .none,
+};
+
+/// DRAFT: How a route forks at a point: by a turn that forks, or at its first point by starting in several
+/// directions.
+pub const Fork = enum(u8) {
+    none,
+    cross,
+    down_right,
+    up_right,
+    up_down,
+    start,
+};
+
+/// DRAFT: Where the runs of a wire meet one of its ends.
+pub const End = extern struct {
+    terminal: *const Object,
+    /// DRAFT: the place in the wire's segments of the run that meets it: the first run, which leaves the first
+    /// end, or the run whose `to` meets it
+    segment: u32,
+    point: Point,
+    /// DRAFT: the direction the wire travels as it comes to the end; none where the run has no length
+    heading: Headings,
 };

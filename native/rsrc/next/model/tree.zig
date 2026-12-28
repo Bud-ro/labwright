@@ -3,11 +3,14 @@
 const std = @import("std");
 
 const catalog = @import("../catalog.zig");
+const geometry = @import("geometry.zig");
 const Link = @import("deps.zig").Link;
-const Route = @import("geometry.zig").Route;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
+const End = geometry.End;
+const Route = geometry.Route;
+const Segment = geometry.Segment;
 
 /// DRAFT: A front panel or a block diagram: a tree of objects under one root.
 pub const Heap = extern struct {
@@ -56,7 +59,7 @@ fn checkStored(S: type, comptime others: []const []const u8) void {
 /// a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's
 /// default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.
 pub const Object = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner };
+    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner, .area };
 
     class: catalog.Class,
     kind: catalog.Kind,
@@ -65,6 +68,10 @@ pub const Object = extern struct {
     owner: ?*const Object,
     objFlags: Flags = .{},
     bounds: Rect = .{},
+    /// DRAFT: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but
+    /// those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a flat
+    /// sequence for what it holds but its labels
+    area: Rect = .{},
     // TODO: a document whose types are not decoded keeps typeDescIndex in `rest`, as the number it stores.
     typeDescIndex: ?*const *const Type = null,
     /// DRAFT: the member `kind` names, the object's members of its kind; none for kind `other`
@@ -155,7 +162,7 @@ pub const Frame = extern struct {
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type };
+    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .segments, .ends };
     terminals: Slice(?*const Object) = .empty,
     /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
@@ -172,6 +179,12 @@ pub const Wire = extern struct {
     lastSignalKind: i32 = 0,
     /// DRAFT: the route the wire takes
     compressedWireTable: Route = .{},
+    /// DRAFT: the runs of the route in the coordinates of the heap, from the point where it leaves its first
+    /// end; none where that point is not known or the route is not walked
+    segments: Slice(Segment) = .empty,
+    /// DRAFT: where the segments meet the ends, the first end first, then the others in the order the runs reach
+    /// them; an end no run is found to meet is not listed
+    ends: Slice(End) = .empty,
 };
 
 /// DRAFT: A node of a block diagram: its terminals and its label.
@@ -289,7 +302,7 @@ pub const CaseStructure = extern struct {
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 pub const TerminalHolder = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(TerminalHolder){ .node, .wire, .frame, .pair, .name, .index, .direction, .role };
+    pub const computed = [_]std.meta.FieldEnum(TerminalHolder){ .node, .wire, .frame, .pair, .name, .index, .direction, .role, .area, .attach };
     dcoRef: ?*const Object = null,
     label: ?*const Object = null,
     /// DRAFT: the node whose terminal it is: the node whose terminals list it, the structure on
@@ -314,6 +327,12 @@ pub const TerminalHolder = extern struct {
     direction: Direction = .source,
     /// DRAFT: what the terminal is, by the object it holds or names
     role: Role = .plain,
+    /// DRAFT: where it lies in the coordinates of its heap: the area of the part that draws it, of a panel
+    /// terminal its own, of a constant's terminal that of the control that shows the value
+    area: Rect = .{},
+    /// DRAFT: the point a wire meets it at: the middle of `area`, moved by the termHotPoint of the part that
+    /// draws it
+    attach: Point = .{},
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it. A terminal is a sink where its objFlags hold
     /// `input` or `sink`, or where it is a panel terminal of an indicator.
@@ -349,8 +368,11 @@ pub const TerminalHolder = extern struct {
 /// DRAFT: The part that draws a terminal. On a structure's border, a tunnel or shift register owns the
 /// terminals of its outer and inner sides.
 pub const Terminal = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Terminal){.area};
     terminals: Slice(*const Object) = .empty,
     termBounds: Rect = .{},
+    /// DRAFT: termBounds in the coordinates of the heap
+    area: Rect = .{},
     termHotPoint: Point = .{},
     /// DRAFT: the picture drawn for the terminal
     termBMPs: u32 = 0,

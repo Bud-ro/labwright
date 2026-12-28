@@ -7,6 +7,7 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const catalog = @import("../catalog.zig");
+const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const Link = @import("../model/deps.zig").Link;
 const LinkList = @import("../model/deps.zig").LinkList;
@@ -15,6 +16,7 @@ const Object = model.Object;
 const Role = model.TerminalHolder.Role;
 const Slice = @import("../model/slice.zig").Slice;
 const TextRecord = @import("../model/info.zig").TextRecord;
+const Version = @import("../model/versions.zig").Version;
 
 const label_role = 16;
 const shown_mask = 0x7fffffff;
@@ -88,7 +90,7 @@ const Walk = struct {
 /// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram,
 /// allocating the runs they hold in `arena` and what it works with in `gpa`; the calls name links of
 /// `diagram_links` and the labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}!void {
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}!void {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -104,8 +106,11 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         w.object(present.root);
         if (w.failed) return error.OutOfMemory;
     }
+    geometry.place(heaps, if (version) |v| !v.atLeast(8, 6) else false);
     for (g.holders.items) |o| terminal(o);
+    for (g.holders.items) |o| geometry.terminal(o);
     for (g.wires.items) |o| wire(o);
+    for (g.wires.items) |o| try geometry.wire(arena, o);
     for (g.wires.items) |o| o.as.wire.net = net(o);
     for (g.holders.items) |o| pair(o);
     for (g.holders.items) |o| byName(o);
@@ -405,7 +410,7 @@ test compute {
     frame.owner = &root;
     const diagram: model.Heap = .{ .root = &root };
 
-    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null, &.{});
+    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null, null, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

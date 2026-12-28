@@ -433,7 +433,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
-    try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, doc.diagram_links, doc.text_records.items());
+    try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, doc.version(), doc.diagram_links, doc.text_records.items());
     return doc;
 }
 
