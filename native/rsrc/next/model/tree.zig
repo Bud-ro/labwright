@@ -117,7 +117,8 @@ pub const Primitive = extern struct {
     node: Node = .{},
     /// DRAFT: the resource id of the function
     primResID: u32 = 0,
-    primIndex: u32 = 0,
+    // TODO: what it counts is not established.
+    primIndex: i32 = 0,
 };
 
 /// DRAFT: A structure: a node whose frames hold diagrams of their own.
@@ -140,17 +141,28 @@ pub const TerminalHolder = extern struct {
     label: ?*const Object = null,
 };
 
-/// DRAFT: The part that draws a terminal.
+/// DRAFT: The part that draws a terminal. On a structure's border, a tunnel or shift register owns the
+/// terminals of its outer and inner sides.
 pub const Terminal = extern struct {
+    terminals: Slice(*const Object) = .empty,
     termBounds: Rect = .{},
     termHotPoint: Point = .{},
     /// DRAFT: the picture drawn for the terminal
     termBMPs: u32 = 0,
+    /// DRAFT: on a sub-VI call, the slot of the callee's connector pane
+    paramIdx: i32 = 0,
+    // TODO: on a primitive's terminal; what it counts is not established.
+    primIndex: i32 = 0,
+    // TODO: on a primitive's terminal; what it counts is not established.
+    parmIndex: i32 = 0,
 };
 
 pub const Label = extern struct {
     fgColor: Color = .{},
     backgroundColor: Color = .{},
+    // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
+    /// DRAFT: the text and how it is drawn
+    textRecField: ?*const Record = null,
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
 };
@@ -159,6 +171,9 @@ pub const Label = extern struct {
 pub const Part = extern struct {
     fgColor: Color = .{},
     backgroundColor: Color = .{},
+    // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
+    /// DRAFT: the text a part shows and how it is drawn
+    textRecField: ?*const Record = null,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.

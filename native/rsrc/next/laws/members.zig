@@ -65,6 +65,8 @@ const Lifted = struct {
             if (!heap.lifts(held.object.kind, f.id)) continue;
             if (f.id == .typeDescIndex and f.value.kind == .number and s.doc.heap_types.len == 0) {
                 s.ctx.fail("typeDescIndex {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
+            } else if (f.id == .textRecField and f.value.kind == .number) {
+                s.ctx.fail("textRecField {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });
             } else s.ctx.fail("field {t} of an object of class 0x{x} stays in rest, holding {t}", .{ f.id, @backingInt(held.object.class), f.value.kind });
         }
     }
@@ -172,7 +174,8 @@ const Kinds = struct {
             },
             .constant => s.one(o, "the control", o.as.constant.ddoRef, .control),
             .dco => s.one(o, "the control", o.as.dco.ddoRef, .control),
-            .terminal, .label, .part, .control, .pane => {},
+            .terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
+            .label, .part, .control, .pane => {},
         }
     }
 };
@@ -191,10 +194,10 @@ const Constants = struct {
 };
 
 pub const laws = [_]law.Spec{
-    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 71, .violations = 9712, .reason = "71 documents whose heap types are not decoded keep 9712 typeDescIndex fields in rest, as the numbers they store" } },
+    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 71, .violations = 14551, .reason = "71 documents keep in rest, as the numbers they store, 9712 typeDescIndex fields of documents whose heap types are not decoded and 4839 textRecField fields of files of LabVIEW 8.0 and 8.5" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .document = visitWith(Ordered) } },
     .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .document = visitWith(Owners) } },
-    .{ .name = "members_name_kinds", .statement = "the terminals of a node or structure are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .document = visitWith(Kinds) } },
+    .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .document = visitWith(Kinds) } },
     .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has", .check = .{ .document = visitWith(Constants) } },
 };

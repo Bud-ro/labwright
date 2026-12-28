@@ -566,6 +566,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         model.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
         ?*const *const Type => return if (v.kind == .type) v.as.type else null,
+        ?*const model.Record => return if (v.kind == .record) v.as.record else null,
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
@@ -655,6 +656,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
+        ?*const model.Record => .{ .kind = .record, .as = .{ .record = v.? } },
         ?*const Object => pointed(o, v),
         Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
         else => @compileError("a list member has no single value"),
