@@ -516,3 +516,176 @@ pub const record_fields = [_]RecordField{
     record(0x39d, 0x023, .number, .four),
     record(0x39d, 0x026, .rect, .fewest),
 };
+
+/// DRAFT: The code of a type descriptor, which says what the type is.
+pub const TypeCode = enum(u8) {
+    void = 0x00,
+    i8 = 0x01,
+    i16 = 0x02,
+    i32 = 0x03,
+    i64 = 0x04,
+    u8 = 0x05,
+    u16 = 0x06,
+    u32 = 0x07,
+    u64 = 0x08,
+    sgl = 0x09,
+    dbl = 0x0a,
+    ext = 0x0b,
+    complex_sgl = 0x0c,
+    complex_dbl = 0x0d,
+    complex_ext = 0x0e,
+    enum_u8 = 0x15,
+    enum_u16 = 0x16,
+    enum_u32 = 0x17,
+    unit_sgl = 0x19,
+    unit_dbl = 0x1a,
+    unit_ext = 0x1b,
+    unit_complex_sgl = 0x1c,
+    unit_complex_dbl = 0x1d,
+    unit_complex_ext = 0x1e,
+    boolean_u16 = 0x20,
+    boolean = 0x21,
+    string = 0x30,
+    path = 0x32,
+    picture = 0x33,
+    c_string = 0x34,
+    pascal_string = 0x35,
+    tag = 0x37,
+    sub_string = 0x3f,
+    array = 0x40,
+    array_data_pointer = 0x41,
+    sub_array = 0x4f,
+    cluster = 0x50,
+    cluster_variant = 0x51,
+    variant = 0x53,
+    measure_data = 0x54,
+    complex_fixed_point = 0x5e,
+    fixed_point = 0x5f,
+    block = 0x60,
+    type_block = 0x61,
+    void_block = 0x62,
+    aligned_block = 0x63,
+    repeated_block = 0x64,
+    alignment_marker = 0x65,
+    refnum = 0x70,
+    typed_refnum = 0x71,
+    set = 0x73,
+    map = 0x74,
+    ptr = 0x80,
+    ptr_to = 0x83,
+    function = 0xf0,
+    typedef = 0xf1,
+    poly_vi = 0xf2,
+    untyped = 0xff,
+    _,
+
+    /// DRAFT: Which member of `Type.as` a type of the code holds.
+    pub fn shape(code: TypeCode) Shape {
+        return switch (code) {
+            .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext => .numeric,
+            .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .unit,
+            .enum_u8, .enum_u16, .enum_u32 => .enumeration,
+            .string, .path, .picture, .sub_string => .string,
+            .poly_vi => .poly,
+            .tag => .tag,
+            .array, .array_data_pointer, .sub_array => .array,
+            .cluster, .map => .cluster,
+            .function => .function,
+            .measure_data => .measure,
+            .refnum => .refnum,
+            .ptr_to, .void_block, .alignment_marker, .set => .pointer,
+            .block => .block,
+            .aligned_block, .repeated_block => .block_of,
+            .typedef => .typedef,
+            .fixed_point => .fixed_point,
+            .void, .boolean_u16, .boolean, .c_string, .variant, .ptr => .none,
+            .pascal_string, .cluster_variant, .complex_fixed_point, .type_block, .typed_refnum, .untyped, _ => .unknown,
+        };
+    }
+};
+
+/// DRAFT: What a type holds beyond its code and label.
+pub const Shape = enum(u8) { none, numeric, unit, enumeration, string, poly, tag, array, cluster, function, measure, refnum, pointer, block, block_of, typedef, fixed_point, unknown };
+
+/// DRAFT: The kind of a refnum type.
+pub const RefnumKind = enum(u16) {
+    generic = 0x00,
+    data_log = 0x01,
+    byte_stream = 0x02,
+    device = 0x03,
+    occurrence = 0x04,
+    tcp_connection = 0x05,
+    auto_ref = 0x07,
+    lv_object_control = 0x08,
+    menu = 0x09,
+    imaq = 0x0b,
+    data_socket = 0x0d,
+    visa = 0x0e,
+    ivi = 0x0f,
+    udp_connection = 0x10,
+    notifier = 0x11,
+    queue = 0x12,
+    irda_connection = 0x13,
+    user_defined = 0x14,
+    user_defined_tag = 0x15,
+    event_registration = 0x17,
+    dot_net = 0x18,
+    user_event = 0x19,
+    callback = 0x1b,
+    user_defined_tag_flattened = 0x1d,
+    class_instance = 0x1e,
+    bluetooth_connection = 0x1f,
+    data_value_reference = 0x20,
+    fifo = 0x21,
+    tdms_file = 0x22,
+    _,
+
+    /// DRAFT: Whether a refnum of the kind lists the types of its clients after its kind, and which member of
+    /// `Refnum.as` it holds.
+    pub fn layout(kind: RefnumKind) RefnumLayout {
+        return switch (kind) {
+            .data_log, .notifier, .queue, .user_event, .data_value_reference, .fifo => .{ .clients = true },
+            .lv_object_control => .{ .clients = true, .holds = .control },
+            .class_instance => .{ .clients = true, .holds = .class },
+            .event_registration => .{ .holds = .event_registration },
+            .dot_net => .{ .holds = .dot_net },
+            .auto_ref => .{ .holds = .auto_ref },
+            .visa => .{ .holds = .tag, .library = false },
+            .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => .{ .holds = .tag },
+            .generic, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .imaq, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file, _ => .{},
+        };
+    }
+};
+
+pub const RefnumLayout = struct {
+    clients: bool = false,
+    holds: Member = .none,
+    /// DRAFT: whether a tag refnum names a library after its values
+    library: bool = true,
+
+    pub const Member = enum(u8) { none, control, class, event_registration, dot_net, auto_ref, tag };
+};
+
+/// DRAFT: The flavor of a measure type: which waveform or other measure it is.
+pub const MeasureFlavor = enum(u16) {
+    old_float64_waveform = 0x01,
+    int16_waveform = 0x02,
+    float64_waveform = 0x03,
+    float32_waveform = 0x05,
+    time_stamp = 0x06,
+    digital_data = 0x07,
+    digital_waveform = 0x08,
+    dynamic_data = 0x09,
+    float_ext_waveform = 0x0a,
+    uint8_waveform = 0x0b,
+    uint16_waveform = 0x0c,
+    uint32_waveform = 0x0d,
+    int8_waveform = 0x0e,
+    int32_waveform = 0x0f,
+    complex64_waveform = 0x10,
+    complex128_waveform = 0x11,
+    complex_ext_waveform = 0x12,
+    int64_waveform = 0x13,
+    uint64_waveform = 0x14,
+    _,
+};

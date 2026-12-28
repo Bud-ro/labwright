@@ -7,6 +7,7 @@ const container = @import("../rsrc/container.zig");
 const Heap = @import("tree.zig").Heap;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
+const Type = @import("types.zig").Type;
 const versions = @import("versions.zig");
 
 /// DRAFT: A LabVIEW file: its kind, its name, the files it holds and the resources the library does not
@@ -23,6 +24,21 @@ pub const Doc = extern struct {
     versions: Slice(versions.Stamp),
     /// DRAFT: null in an LLB or a menu
     settings: ?*const versions.Settings,
+    /// DRAFT: the types of the document, in the order of its type list resource
+    types: Slice(Type),
+    /// DRAFT: the types the document names by place: its data space, its heaps and its connector pane name
+    /// entries of this list; two entries may name one type
+    top_types: Slice(*const Type),
+    /// DRAFT: the run of `top_types` that the heaps name types from
+    heap_types: Slice(*const Type),
+    /// DRAFT: the entry of `top_types` that is the type of the connector pane
+    connector_pane: ?*const *const Type,
+    // TODO: an entry of `top_types` beside the connector pane's, whose role is not known.
+    unknown_cpc2: ?*const *const Type,
+    // TODO: an entry of `top_types` whose role is not known.
+    unknown_cpd2: ?*const *const Type,
+    /// DRAFT: the entry of `top_types` that is the type of the front panel's datalog record
+    datalog_type: ?*const *const Type,
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
     /// DRAFT: the files of an LLB, ascending by id

@@ -8,7 +8,7 @@ const std = @import("std");
 
 const Version = @import("../model/versions.zig").Version;
 
-fn size(T: type) usize {
+pub fn size(T: type) usize {
     if (T == Version) return 4;
     return switch (@typeInfo(T)) {
         .array => |a| a.len,
@@ -43,7 +43,7 @@ fn nibbles(v: u32, comptime count: u5) u32 {
     return out;
 }
 
-fn get(T: type, b: []const u8) T {
+pub fn get(T: type, b: []const u8) T {
     if (T == Version) {
         const w = std.mem.readInt(u32, b[0..4], .big);
         return .{ .major = @intCast(digits(w >> 24, 2)), .minor = @intCast(w >> 20 & 0xf), .patch = @intCast(w >> 16 & 0xf), .stage = @fromBackingInt(@as(u8, @intCast(w >> 12 & 0xf))), .build = @intCast(digits(w & 0xfff, 3)) };
@@ -57,7 +57,7 @@ fn get(T: type, b: []const u8) T {
     };
 }
 
-fn put(T: type, v: T, b: []u8) void {
+pub fn put(T: type, v: T, b: []u8) void {
     if (T == Version) {
         const w = nibbles(v.major, 2) << 24 | @as(u32, v.minor & 0xf) << 20 | @as(u32, v.patch & 0xf) << 16 | @as(u32, @backingInt(v.stage) & 0xf) << 12 | nibbles(v.build, 3);
         return std.mem.writeInt(u32, b[0..4], w, .big);

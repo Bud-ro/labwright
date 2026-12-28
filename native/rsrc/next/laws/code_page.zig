@@ -23,6 +23,34 @@ fn texts(doc: *const lw.Doc, visit: anytype) void {
     };
     var heaps: Heaps = .{ .inner = visit };
     @import("objects.zig").walk(doc, &heaps);
+    for (doc.types.items()) |*t| typeTexts(t, visit);
+}
+
+fn each(all: lw.Slice(lw.Slice(u8)), visit: anytype) void {
+    for (all.items()) |x| visit.text(x.items());
+}
+
+/// DRAFT: Calls `visit.text` on every text of `t` and of the base of a typedef.
+pub fn typeTexts(t: *const lw.Type, visit: anytype) void {
+    visit.text(t.label.items());
+    switch (t.code.shape()) {
+        .enumeration => each(t.as.enumeration.items, visit),
+        .typedef => {
+            each(t.as.typedef.name, visit);
+            typeTexts(t.as.typedef.base, visit);
+        },
+        .refnum => switch (t.as.refnum.kind.layout().holds) {
+            .control => each(t.as.refnum.as.control.parts, visit),
+            .class => each(t.as.refnum.as.class.name, visit),
+            .dot_net => visit.text(t.as.refnum.as.dot_net.type_name.items()),
+            .tag => {
+                visit.text(t.as.refnum.as.tag.name.items());
+                visit.text(t.as.refnum.as.tag.library.items());
+            },
+            .none, .event_registration, .auto_ref => {},
+        },
+        .none, .numeric, .unit, .string, .poly, .tag, .array, .cluster, .function, .measure, .pointer, .block, .block_of, .fixed_point, .unknown => {},
+    }
 }
 
 const RoundTrip = struct {

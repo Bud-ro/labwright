@@ -23,6 +23,7 @@ test {
     _ = @import("rsrc/png.zig");
     _ = @import("rsrc/resources.zig");
     _ = @import("rsrc/text.zig");
+    _ = @import("rsrc/types.zig");
     _ = @import("rsrc/declared.zig");
     _ = @import("rsrc/fixed.zig");
     _ = @import("model/versions.zig");

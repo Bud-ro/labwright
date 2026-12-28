@@ -10,6 +10,7 @@ const heap = @import("heap.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
 const text = @import("text.zig");
+const types = @import("types.zig");
 const versions = @import("../model/versions.zig");
 const zlib = @import("zlib.zig");
 const CodePage = text.CodePage;
@@ -28,6 +29,17 @@ const version_tag: Tag = "vers".*;
 const member: Tag = "UCRF".*;
 const instance: Tag = "VINS".*;
 const heaps = [_]Tag{ "FPHb".*, "BDHb".* };
+const type_list: Tag = "VCTP".*;
+const heap_type_run: Tag = "DTHP".*;
+/// DRAFT: A resource that names an entry of the top types by its place, counted from 1, as a half-word.
+const TypeRef = struct { tag: Tag, field: []const u8 };
+const type_refs = [_]TypeRef{
+    .{ .tag = "CONP".*, .field = "connector_pane" },
+    .{ .tag = "CPC2".*, .field = "unknown_cpc2" },
+    .{ .tag = "CPD2".*, .field = "unknown_cpd2" },
+    .{ .tag = "FPTD".*, .field = "datalog_type" },
+};
+const position_len = 2;
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 
@@ -98,6 +110,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var read_settings: ?Candidate(declared.Read) = null;
     var name: Slice(u8) = .empty;
     var heap_bodies: [heaps.len]?[]const u8 = @splat(null);
+    var types_body: ?[]const u8 = null;
+    var heap_types_body: ?[]const u8 = null;
+    var ref_bodies: [type_refs.len]?[]const u8 = @splat(null);
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
         const inflated = try inflater.inflate(arena, r.body);
@@ -124,10 +139,23 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         for (heaps, &heap_bodies) |t, *b| {
             if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
         }
+        if (r.id == 0 and r.name.len == 0) {
+            if (is(r.tag, &type_list)) types_body = owned;
+            if (is(r.tag, &heap_type_run)) heap_types_body = owned;
+            for (type_refs, &ref_bodies) |t, *b| {
+                if (is(r.tag, &t.tag)) b.* = owned;
+            }
+        }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
     }
     const read_heaps = try heap.decode(heaps.len, arena, heap_bodies);
-    var texts: std.ArrayList(*Slice(u8)) = try .initCapacity(arena, 1 + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var saved_by: ?Version = null;
+    for (stamps.items) |s| {
+        if (s.read.stamp.id == Doc.saved_by) saved_by = s.read.stamp.version;
+    }
+    const read_types = if (types_body) |b| try types.decode(arena, b, saved_by, &texts) else null;
+    try texts.ensureUnusedCapacity(arena, 1 + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
     for ([_][]model.File{ members.items, instances.items }) |files| {
@@ -150,28 +178,53 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         }
     }
     const decoded = try read_heaps.check(arena, page, heap_bodies);
-    const doc: Doc = .{
+    var kept_types: types.Read = .{ .types = &.{}, .top = &.{} };
+    var heap_types: Slice(*const types.Type) = .empty;
+    if (read_types) |t| {
+        const version = for (kept_stamps.items) |s| {
+            if (s.id == Doc.saved_by) break s.version;
+        } else null;
+        if (t.types.len != 0 and heap_types_body != null and try reverses(arena, types.encode(arena, page, version, t.types, t.top), types_body.?)) {
+            if (heapTypes(t.top, heap_types_body.?)) |run| {
+                kept_types = t;
+                heap_types = run;
+            }
+        }
+    }
+    var doc: Doc = .{
         .kind = contents.kind,
         .name = name,
         .region = region,
         .code_page = page,
         .versions = .of(kept_stamps.items),
         .settings = kept_settings,
+        .types = .of(kept_types.types),
+        .top_types = .of(kept_types.top),
+        .heap_types = heap_types,
+        .connector_pane = null,
+        .unknown_cpc2 = null,
+        .unknown_cpd2 = null,
+        .datalog_type = null,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
         .members = .of(members.items),
         .instances = .of(instances.items),
         .undecoded = .empty,
     };
+    inline for (type_refs, ref_bodies) |t, body| {
+        if (body) |b| {
+            const p = if (b.len == position_len) std.mem.readInt(u16, b[0..position_len], .big) else 0;
+            if (p != 0 and p <= kept_types.top.len) @field(doc, t.field) = &kept_types.top[p - 1];
+        }
+    }
     var kept: usize = 0;
     for (undecoded.items) |r| {
         if (holds(&doc, r.tag, r.id) and r.name.len == 0) continue;
         undecoded.items[kept] = r;
         kept += 1;
     }
-    var out = doc;
-    out.undecoded = .of(undecoded.items[0..kept]);
-    return out;
+    doc.undecoded = .of(undecoded.items[0..kept]);
+    return doc;
 }
 
 /// DRAFT: The region the vers resource of id 4 records, else the one the LVSR resource of id 0 records.
@@ -202,6 +255,32 @@ fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const
     return std.mem.eql(u8, bytes, body);
 }
 
+/// DRAFT: The run of `top` that a DTHP body names: a half-word count, then, when it is not 0, the place of
+/// the first of the run in `top`, counted from 1. Null when the body does not take that form.
+fn heapTypes(top: []const *const types.Type, body: []const u8) ?Slice(*const types.Type) {
+    if (body.len == position_len) return if (std.mem.readInt(u16, body[0..2], .big) == 0) .of(top[0..0]) else null;
+    if (body.len != 2 * position_len) return null;
+    const n = std.mem.readInt(u16, body[0..2], .big);
+    const first = std.mem.readInt(u16, body[2..4], .big);
+    if (n == 0 or first == 0 or first - 1 + @as(usize, n) > top.len) return null;
+    return .of(top[first - 1 ..][0..n]);
+}
+
+fn writeHeapTypes(scratch: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]u8 {
+    const run = doc.heap_types;
+    const out = try scratch.alloc(u8, if (run.len == 0) position_len else 2 * position_len);
+    std.mem.writeInt(u16, out[0..2], @intCast(run.len), .big);
+    if (run.len != 0) std.mem.writeInt(u16, out[2..4], @intCast(place(doc, &run.items()[0]) + 1), .big);
+    return out;
+}
+
+/// DRAFT: The place in the top types of `doc` of `entry`, one of them.
+fn place(doc: *const Doc, entry: *const *const types.Type) usize {
+    const at = (@intFromPtr(entry) - @intFromPtr(doc.top_types.ptr)) / @sizeOf(*const types.Type);
+    assert(at < doc.top_types.len);
+    return at;
+}
+
 /// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag` and `id`.
 fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
     if (is(tag, &version_tag)) {
@@ -211,6 +290,10 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
         return false;
     }
     if (is(tag, &named_by)) return doc.settings != null and id == 0;
+    if (is(tag, &type_list) or is(tag, &heap_type_run)) return doc.types.len != 0 and id == 0;
+    inline for (type_refs) |t| {
+        if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
+    }
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (is(tag, &t)) return h != null and id == 0;
     }
@@ -227,7 +310,18 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + heaps.len + 1);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + heaps.len + type_refs.len + 3);
+    if (doc.types.len != 0) {
+        list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
+        list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
+    }
+    inline for (type_refs) |t| {
+        if (@field(doc, t.field)) |entry| {
+            const b = try scratch.alloc(u8, position_len);
+            std.mem.writeInt(u16, b[0..position_len], @intCast(place(doc, entry) + 1), .big);
+            list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = b });
+        }
+    }
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, present) });
     }

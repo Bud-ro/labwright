@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const Doc = @import("document.zig").Doc;
+const Type = @import("types.zig").Type;
 const Value = @import("tree.zig").Value;
 
 /// DRAFT: Whether `a` and `b` hold the same model: equal numbers, enums and booleans, equal fields, the
@@ -9,6 +10,7 @@ const Value = @import("tree.zig").Value;
 pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
     if (T == Value) return sameValue(a, b);
+    if (T == Type) return sameType(a, b);
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
         .optional => {
@@ -52,6 +54,23 @@ fn sameValue(a: Value, b: Value) bool {
         },
         inline .number, .boolean, .bytes, .text, .rect, .point, .color, .object, .record, .list, .typed => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
+}
+
+fn sameType(a: Type, b: Type) bool {
+    if (a.code != b.code or a.flags != b.flags or !eql(a.label, b.label) or !eql(a.unknown, b.unknown)) return false;
+    return switch (a.code.shape()) {
+        .none, .unknown => true,
+        .refnum => sameRefnum(a.as.refnum, b.as.refnum),
+        inline .numeric, .unit, .enumeration, .string, .poly, .tag, .array, .cluster, .function, .measure, .pointer, .block, .block_of, .typedef, .fixed_point => |s| eql(@field(a.as, @tagName(s)), @field(b.as, @tagName(s))),
+    };
+}
+
+fn sameRefnum(a: @import("types.zig").Refnum, b: @import("types.zig").Refnum) bool {
+    if (a.kind != b.kind or !eql(a.clients, b.clients)) return false;
+    return switch (a.kind.layout().holds) {
+        .none => true,
+        inline .control, .class, .event_registration, .dot_net, .auto_ref, .tag => |h| eql(@field(a.as, @tagName(h)), @field(b.as, @tagName(h))),
+    };
 }
 
 test eql {
