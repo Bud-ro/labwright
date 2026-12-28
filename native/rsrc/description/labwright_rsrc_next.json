@@ -907,7 +907,12 @@
    {"name":"glyph","bit":5,"type":"bool","doc":"a terminal on a structure's border painted as the picture its termBMPs names"},
    {"name":"shell_wrap","bit":6,"type":"bool","doc":"one of the boxes in which an array shell wraps its elements; `rect` is the box"},
    {"name":"label","bit":7,"type":"bool","doc":"a label of a front panel, whose text the row of the whole paints"},
-   {"name":"unused_8","bit":8,"type":"u24"}]},
+   {"name":"shows_disabled","bit":8,"type":"bool","doc":"a disable structure that shows a disabled frame"},
+   {"name":"unused_9","bit":9,"type":"u23"}]},
+  {"kind":"enum","name":"FontWeight","c_name":"lwn_font_weight","backing":"u16","open":true,"values":[
+   {"name":"normal","value":0},
+   {"name":"bold","value":1000},
+   {"name":"not_set","value":32768}]},
   {"kind":"enum","name":"LinkKind","c_name":"lwn_link_kind","backing":"u32","doc":"The kind of a link, named by the four characters the file stores.","values":[
    {"name":"iuvi","value":1230329417,"doc":"a call of a subVI"},
    {"name":"vivi","value":1447646793,"doc":"of a polymorphic VI, each of its instances"},
@@ -1013,6 +1018,12 @@
    {"name":"down","bit":2,"type":"bool"},
    {"name":"right","bit":3,"type":"bool"},
    {"name":"unknown_4","bit":4,"type":"u4"}]},
+  {"kind":"flags","name":"Mode","c_name":"lwn_mode","backing":"u32","fields":[
+   {"name":"unknown_0","bit":0,"type":"u5"},
+   {"name":"centered","bit":5,"type":"bool","doc":"the text is centered in its bounds"},
+   {"name":"unknown_6","bit":6,"type":"u17"},
+   {"name":"inset","bit":23,"type":"bool","doc":"the text is drawn two pixels in from its bounds, not one"},
+   {"name":"unknown_24","bit":24,"type":"u8"}]},
   {"kind":"enum","name":"Turn","c_name":"lwn_turn","backing":"u8","doc":"What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others left for `back`, a direction that goes back the way the route came becoming left.","values":[
    {"name":"positive","value":0,"doc":"turn toward the right or down"},
    {"name":"negative","value":1,"doc":"turn toward the left or up"},
@@ -1239,6 +1250,7 @@
   {"kind":"struct","name":"Type","c_name":"lwn_type","size":120,"align":8,"doc":"A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape` names the member, none for a code whose type holds nothing more or whose layout is not decoded.","members":[
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
    {"name":"flags","type":{"ref":"TypeFlags"},"offset":1},
+   {"name":"error_cluster","type":"bool","offset":2,"computed":true,"doc":"whether the type is LabVIEW's error cluster, as `isErrorCluster` says"},
    {"name":"label","type":"text","offset":8,"doc":"empty when the type has none"},
    {"name":"as","type":{"ref":"TypeAs"},"offset":24,"tag":"code"},
    {"name":"unknown","type":{"slice":"u8"},"offset":104}]},
@@ -1455,8 +1467,8 @@
    {"name":"size","type":"u16","offset":16,"doc":"in points; 0x8000 when not set"},
    {"name":"unknown_6","type":"u8","offset":18},
    {"name":"style","type":"u8","offset":19},
-   {"name":"weight","type":"u16","offset":20,"doc":"0x8000 when not set"},
-   {"name":"unknown_10","type":"u16","offset":22},
+   {"name":"weight","type":{"ref":"FontWeight"},"offset":20},
+   {"name":"cell_height","type":"u16","offset":22},
    {"name":"unknown_12","type":"u16","offset":24},
    {"name":"unknown_14","type":"u16","offset":26}]},
   {"kind":"struct","name":"Named","c_name":"lwn_named","size":40,"align":8,"doc":"A file by its qualified name and its path.","members":[
@@ -1522,7 +1534,7 @@
    {"name":"marks","type":{"slice":"u8"},"offset":8},
    {"name":"turns","type":{"slice":{"ref":"Turn"}},"offset":24,"doc":"what the route does at the end of each run but the last"},
    {"name":"lengths","type":{"slice":"u16"},"offset":40,"doc":"the length of each run, in pixels"}]},
-  {"kind":"struct","name":"Wire","c_name":"lwn_wire","size":144,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[
+  {"kind":"struct","name":"Wire","c_name":"lwn_wire","size":152,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"},"nullable":true}},"offset":0},
    {"name":"source","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16,"computed":true,"doc":"the terminal that gives the wire its value, the one end that is no sink; null where the wire has none or several, as a broken wire has"},
    {"name":"net","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"computed":true,"doc":"the wire that first carries the value this one carries: through each tunnel whose source is the one wired side opposite, which does not index; this wire where nothing passes it a value"},
@@ -1530,9 +1542,10 @@
    {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40},
    {"name":"signalState","type":"i32","offset":48},
    {"name":"lastSignalKind","type":{"ref":"SignalKind"},"offset":52,"doc":"what LabVIEW last drew the wire as"},
-   {"name":"compressedWireTable","type":{"ref":"Route"},"offset":56,"doc":"the route the wire takes"},
-   {"name":"segments","type":{"slice":{"ref":"Segment"}},"offset":112,"computed":true,"doc":"the runs of the route in the coordinates of the heap, from the point where it leaves its first end; none where that point is not known or the route is not walked"},
-   {"name":"ends","type":{"slice":{"ref":"End"}},"offset":128,"computed":true,"doc":"where the segments meet the ends, the first end first, then the others in the order the runs reach them; an end no run is found to meet is not listed"}]},
+   {"name":"dimensions","type":"u32","offset":56,"computed":true,"doc":"the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where it gives none"},
+   {"name":"compressedWireTable","type":{"ref":"Route"},"offset":64,"doc":"the route the wire takes"},
+   {"name":"segments","type":{"slice":{"ref":"Segment"}},"offset":120,"computed":true,"doc":"the runs of the route in the coordinates of the heap, from the point where it leaves its first end; none where that point is not known or the route is not walked"},
+   {"name":"ends","type":{"slice":{"ref":"End"}},"offset":136,"computed":true,"doc":"where the segments meet the ends, the first end first, then the others in the order the runs reach them; an end no run is found to meet is not listed"}]},
   {"kind":"struct","name":"Node","c_name":"lwn_node","size":40,"align":8,"doc":"A node of a block diagram: its terminals and its label.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
    {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16},
@@ -1631,7 +1644,7 @@
    {"name":"propItemCode","type":"i32","offset":16}]},
   {"kind":"struct","name":"Text","c_name":"lwn_text","size":56,"align":8,"doc":"A text and how it is drawn.","members":[
    {"name":"unknown_20","type":"u32","offset":0},
-   {"name":"mode","type":"u32","offset":4},
+   {"name":"mode","type":{"ref":"Mode"},"offset":4,"doc":"how the text is laid out in its bounds"},
    {"name":"text","type":"text","offset":8},
    {"name":"bounds","type":{"ref":"Rect"},"offset":24},
    {"name":"backgroundColor","type":{"ref":"Color"},"offset":32},

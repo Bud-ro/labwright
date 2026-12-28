@@ -1817,7 +1817,25 @@ extension type const LwPaintFlags(int bits) {
 
   /// a label of a front panel, whose text the row of the whole paints
   bool get label => bits & 128 != 0;
-  int get unused8 => bits >> 8 & 16777215;
+
+  /// a disable structure that shows a disabled frame
+  bool get showsDisabled => bits & 256 != 0;
+  int get unused9 => bits >> 9 & 8388607;
+}
+
+/// Values not named here are kept as they are.
+extension type const LwFontWeight(int value) {
+  static const normal = LwFontWeight(0);
+  static const bold = LwFontWeight(1000);
+  static const notSet = LwFontWeight(32768);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    0 => 'normal',
+    1000 => 'bold',
+    32768 => 'notSet',
+    _ => null,
+  };
 }
 
 /// The kind of a link, named by the four characters the file stores.
@@ -2054,6 +2072,18 @@ extension type const LwHeadings(int bits) {
   bool get down => bits & 4 != 0;
   bool get right => bits & 8 != 0;
   int get unknown4 => bits >> 4 & 15;
+}
+
+extension type const LwMode(int bits) {
+  int get unknown0 => bits >> 0 & 31;
+
+  /// the text is centered in its bounds
+  bool get centered => bits & 32 != 0;
+  int get unknown6 => bits >> 6 & 131071;
+
+  /// the text is drawn two pixels in from its bounds, not one
+  bool get inset => bits & 8388608 != 0;
+  int get unknown24 => bits >> 24 & 255;
 }
 
 /// What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of
@@ -3154,6 +3184,8 @@ final class LwTypeStruct extends Struct {
   external int code;
   @Uint8()
   external int flags;
+  @Bool()
+  external bool errorCluster;
   external LwSliceStruct label;
   external LwTypeAsUnion as;
   external LwSliceStruct unknown;
@@ -3167,6 +3199,9 @@ extension type const LwType._(int address) {
 
   LwTypeCode get code => LwTypeCode(_u8(address));
   LwTypeFlags get flags => LwTypeFlags(_u8(address + 1));
+
+  /// Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
+  bool get errorCluster => _u8(address + 2) != 0;
 
   /// empty when the type has none
   String get label => _text(address + 8);
@@ -3248,6 +3283,7 @@ extension type const LwType._(int address) {
   List<(String, Object?)> get memberValues => [
     ('code', code),
     ('flags', flags),
+    ('error_cluster', errorCluster),
     ('label', label),
     ('numeric', _ref('Numeric', numeric?.address)),
     ('unit', _ref('Unit', unit?.address)),
@@ -4460,7 +4496,7 @@ final class LwFontStruct extends Struct {
   @Uint16()
   external int weight;
   @Uint16()
-  external int unknown10;
+  external int cellHeight;
   @Uint16()
   external int unknown12;
   @Uint16()
@@ -4478,10 +4514,8 @@ extension type const LwFont._(int address) {
   int get size => _u16(address + 16);
   int get unknown6 => _u8(address + 18);
   int get style => _u8(address + 19);
-
-  /// 0x8000 when not set
-  int get weight => _u16(address + 20);
-  int get unknown10 => _u16(address + 22);
+  LwFontWeight get weight => LwFontWeight(_u16(address + 20));
+  int get cellHeight => _u16(address + 22);
   int get unknown12 => _u16(address + 24);
   int get unknown14 => _u16(address + 26);
 
@@ -4492,7 +4526,7 @@ extension type const LwFont._(int address) {
     ('unknown_6', unknown6),
     ('style', style),
     ('weight', weight),
-    ('unknown_10', unknown10),
+    ('cell_height', cellHeight),
     ('unknown_12', unknown12),
     ('unknown_14', unknown14),
   ];
@@ -4860,6 +4894,8 @@ final class LwWireStruct extends Struct {
   external int signalState;
   @Uint16()
   external int lastSignalKind;
+  @Uint32()
+  external int dimensions;
   external LwRouteStruct compressedWireTable;
   external LwSliceStruct segments;
   external LwSliceStruct ends;
@@ -4888,16 +4924,20 @@ extension type const LwWire._(int address) {
   /// what LabVIEW last drew the wire as
   LwSignalKind get lastSignalKind => LwSignalKind(_u16(address + 52));
 
+  /// Computed by parse: the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where it
+  /// gives none
+  int get dimensions => _u32(address + 56);
+
   /// the route the wire takes
-  LwRoute get compressedWireTable => LwRoute._(address + 56);
+  LwRoute get compressedWireTable => LwRoute._(address + 64);
 
   /// Computed by parse: the runs of the route in the coordinates of the heap, from the point where it leaves
   /// its first end; none where that point is not known or the route is not walked
-  List<LwSegment> get segments => LwSlice<LwSegment>._(address + 112, 10, LwSegment._);
+  List<LwSegment> get segments => LwSlice<LwSegment>._(address + 120, 10, LwSegment._);
 
   /// Computed by parse: where the segments meet the ends, the first end first, then the others in the order the
   /// runs reach them; an end no run is found to meet is not listed
-  List<LwEnd> get ends => LwSlice<LwEnd>._(address + 128, 24, LwEnd._);
+  List<LwEnd> get ends => LwSlice<LwEnd>._(address + 136, 24, LwEnd._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4908,6 +4948,7 @@ extension type const LwWire._(int address) {
     ('label', _ref('Object', label?.address)),
     ('signalState', signalState),
     ('lastSignalKind', lastSignalKind),
+    ('dimensions', dimensions),
     ('compressedWireTable', _ref('Route', compressedWireTable.address)),
     ('segments', _refs('Segment', segments)),
     ('ends', _refs('End', ends)),
@@ -5518,7 +5559,9 @@ extension type const LwText._(int address) {
   LwTextStruct get ref => Pointer<LwTextStruct>.fromAddress(address).ref;
 
   int get unknown20 => _u32(address);
-  int get mode => _u32(address + 4);
+
+  /// how the text is laid out in its bounds
+  LwMode get mode => LwMode(_u32(address + 4));
   String get text => _text(address + 8);
   LwRect get bounds => LwRect._(address + 24);
   LwColor get backgroundColor => LwColor(_u32(address + 32));

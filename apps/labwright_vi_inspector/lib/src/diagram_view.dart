@@ -1511,7 +1511,7 @@ class BdDiagramPainter extends CustomPainter {
         case LwClass.flatSequence:
           _drawFlatSequenceBorder(canvas, rect, object);
         case LwClass.disableStructure:
-          if (object.structure!.shownDisabled) {
+          if (object.flags.showsDisabled) {
             final gray = _solidNoAa(
               _dimFor(object.oid, const Color(0xFF999999)),
             );

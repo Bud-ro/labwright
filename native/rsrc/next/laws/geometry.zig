@@ -195,7 +195,7 @@ const DepthsCount = struct {
     pub fn object(s: *DepthsCount, o: *const lw.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
-        const dims = internal.rsrc.paint.arrayDims(w.lastSignalKind) orelse return;
+        const dims = w.lastSignalKind.dimensions() orelse return;
         const t = lw.resolved((w.type orelse return).*);
         const held: usize = if (t.code == .array) t.as.array.dimensions.len else 0;
         if (dims != held) s.ctx.fail("wire {d} records {d} dimensions and carries {d}", .{ o.oid, dims, held });

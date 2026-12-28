@@ -49,8 +49,8 @@ fn font(c: anytype, f: *info.Font) @TypeOf(c.*).Error!void {
     try c.int(u16, &f.size);
     try c.int(u8, &f.unknown_6);
     try c.int(u8, &f.style);
-    try c.int(u16, &f.weight);
-    try c.int(u16, &f.unknown_10);
+    try c.int(info.Font.Weight, &f.weight);
+    try c.int(u16, &f.cell_height);
     try c.int(u16, &f.unknown_12);
     try c.int(u16, &f.unknown_14);
 }

@@ -143,6 +143,8 @@ pub const Paint = extern struct {
         shell_wrap: bool = false,
         /// DRAFT: a label of a front panel, whose text the row of the whole paints
         label: bool = false,
-        unused_8: u24 = 0,
+        /// DRAFT: a disable structure that shows a disabled frame
+        shows_disabled: bool = false,
+        unused_9: u23 = 0,
     };
 };

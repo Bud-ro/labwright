@@ -506,6 +506,14 @@ fn pool(r: *Reader, n: usize) Undecodable!void {
     if (n > (r.body.len - r.at) / head_len) return error.Undecodable;
     r.pool = try r.arena.alloc(Type, n);
     for (r.pool) |*t| try descriptor(r, t, 0);
+    for (r.pool) |*t| {
+        var x: *Type = t;
+        while (true) {
+            x.error_cluster = model.isErrorCluster(x);
+            if (x.code.shape() != .typedef) break;
+            x = @constCast(x.as.typedef.base);
+        }
+    }
 }
 
 /// DRAFT: The `n` own types that `body` holds from `start`, of a resource of a file before LabVIEW 8.6, and where

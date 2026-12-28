@@ -207,6 +207,7 @@ fn wire(o: *const Object) void {
         }
     }
     w.source = if (sources == 1) source else null;
+    w.dimensions = w.lastSignalKind.dimensions() orelse 0;
     const s = w.source orelse return;
     w.type = s.typeDescIndex orelse if (s.as.terminal_holder.dcoRef) |d| d.typeDescIndex else null;
 }

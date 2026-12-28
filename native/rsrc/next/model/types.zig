@@ -10,8 +10,12 @@ const Version = @import("versions.zig").Version;
 /// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
 /// names the member, none for a code whose type holds nothing more or whose layout is not decoded.
 pub const Type = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Type){.error_cluster};
+
     code: catalog.TypeCode,
     flags: Flags,
+    /// DRAFT: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
+    error_cluster: bool = false,
     /// DRAFT: empty when the type has none
     label: Slice(u8),
     as: extern union {

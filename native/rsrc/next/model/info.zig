@@ -13,6 +13,10 @@ pub const Fonts = extern struct {
 };
 
 pub const Font = extern struct {
+    // TODO: bold is read as the inspector draws labels to match LabVIEW's renders of snippets, which no corpus law
+    // establishes; three fonts hold a weight of 1, whose meaning is not known.
+    pub const Weight = enum(u16) { normal = 0, bold = 1000, not_set = 0x8000, _ };
+
     /// DRAFT: empty for a font named by its place alone
     name: Slice(u8),
     /// DRAFT: in points; 0x8000 when not set
@@ -21,10 +25,10 @@ pub const Font = extern struct {
     unknown_6: u8,
     // TODO: the style bits are not decoded.
     style: u8,
-    /// DRAFT: 0x8000 when not set
-    weight: u16,
-    // TODO: not decoded.
-    unknown_10: u16,
+    weight: Weight,
+    // TODO: equal to `size` in most fonts that set one; the inspector lays out a line of text this many pixels
+    // high to match LabVIEW's renders of snippets, which no corpus law establishes.
+    cell_height: u16,
     // TODO: not decoded.
     unknown_12: u16,
     // TODO: not decoded.

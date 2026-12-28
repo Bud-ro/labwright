@@ -1236,8 +1236,16 @@ typedef uint32_t lwn_paint_flags;
 #define LWN_PAINT_FLAGS_SHELL_WRAP 0x40u
 // a label of a front panel, whose text the row of the whole paints
 #define LWN_PAINT_FLAGS_LABEL 0x80u
-#define LWN_PAINT_FLAGS_UNUSED_8 0xffffff00u
-#define LWN_PAINT_FLAGS_UNUSED_8_SHIFT 8
+// a disable structure that shows a disabled frame
+#define LWN_PAINT_FLAGS_SHOWS_DISABLED 0x100u
+#define LWN_PAINT_FLAGS_UNUSED_9 0xfffffe00u
+#define LWN_PAINT_FLAGS_UNUSED_9_SHIFT 9
+
+typedef enum lwn_font_weight : uint16_t {
+  LWN_FONT_WEIGHT_NORMAL = 0,
+  LWN_FONT_WEIGHT_BOLD = 1000,
+  LWN_FONT_WEIGHT_NOT_SET = 32768,
+} lwn_font_weight;
 
 // The kind of a link, named by the four characters the file stores.
 typedef enum lwn_link_kind : uint32_t {
@@ -1390,6 +1398,18 @@ typedef uint8_t lwn_headings;
 #define LWN_HEADINGS_RIGHT 0x8u
 #define LWN_HEADINGS_UNKNOWN_4 0xf0u
 #define LWN_HEADINGS_UNKNOWN_4_SHIFT 4
+
+typedef uint32_t lwn_mode;
+#define LWN_MODE_UNKNOWN_0 0x1fu
+#define LWN_MODE_UNKNOWN_0_SHIFT 0
+// the text is centered in its bounds
+#define LWN_MODE_CENTERED 0x20u
+#define LWN_MODE_UNKNOWN_6 0x7fffc0u
+#define LWN_MODE_UNKNOWN_6_SHIFT 6
+// the text is drawn two pixels in from its bounds, not one
+#define LWN_MODE_INSET 0x800000u
+#define LWN_MODE_UNKNOWN_24 0xff000000u
+#define LWN_MODE_UNKNOWN_24_SHIFT 24
 
 // What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of
 // the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
@@ -1945,6 +1965,8 @@ union lwn_type_as {
 struct lwn_type {
   lwn_type_code code;
   lwn_type_flags flags;
+  // Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
+  bool error_cluster;
   // empty when the type has none
   lwn_slice_u8 label;
   lwn_type_as as;
@@ -2374,9 +2396,8 @@ struct lwn_font {
   uint16_t size;
   uint8_t unknown_6;
   uint8_t style;
-  // 0x8000 when not set
-  uint16_t weight;
-  uint16_t unknown_10;
+  lwn_font_weight weight;
+  uint16_t cell_height;
   uint16_t unknown_12;
   uint16_t unknown_14;
 };
@@ -2549,6 +2570,9 @@ struct lwn_wire {
   int32_t signalState;
   // what LabVIEW last drew the wire as
   lwn_signal_kind lastSignalKind;
+  // Computed by parse: the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where
+  // it gives none
+  uint32_t dimensions;
   // the route the wire takes
   lwn_route compressedWireTable;
   // Computed by parse: the runs of the route in the coordinates of the heap, from the point where it leaves
@@ -2777,7 +2801,8 @@ struct lwn_slice_font_run {
 // A text and how it is drawn.
 struct lwn_text {
   uint32_t unknown_20;
-  uint32_t mode;
+  // how the text is laid out in its bounds
+  lwn_mode mode;
   lwn_slice_u8 text;
   lwn_rect bounds;
   lwn_color backgroundColor;
@@ -2992,6 +3017,7 @@ static_assert(sizeof(lwn_value_kind) == 4, "lwn_value_kind");
 static_assert(sizeof(lwn_flags) == 4, "lwn_flags");
 static_assert(sizeof(lwn_paint_part) == 1, "lwn_paint_part");
 static_assert(sizeof(lwn_paint_flags) == 4, "lwn_paint_flags");
+static_assert(sizeof(lwn_font_weight) == 2, "lwn_font_weight");
 static_assert(sizeof(lwn_link_kind) == 4, "lwn_link_kind");
 static_assert(sizeof(lwn_color) == 4, "lwn_color");
 static_assert(sizeof(lwn_function_parameter_flags) == 4, "lwn_function_parameter_flags");
@@ -3000,6 +3026,7 @@ static_assert(sizeof(lwn_terminal_holder_direction) == 1, "lwn_terminal_holder_d
 static_assert(sizeof(lwn_terminal_holder_role) == 1, "lwn_terminal_holder_role");
 static_assert(sizeof(lwn_route_shape) == 1, "lwn_route_shape");
 static_assert(sizeof(lwn_headings) == 1, "lwn_headings");
+static_assert(sizeof(lwn_mode) == 4, "lwn_mode");
 static_assert(sizeof(lwn_turn) == 1, "lwn_turn");
 static_assert(sizeof(lwn_fork) == 1, "lwn_fork");
 static_assert(sizeof(lwn_case_range_bound) == 4, "lwn_case_range_bound");
@@ -3352,6 +3379,7 @@ static_assert(sizeof(lwn_type) == 120, "lwn_type");
 static_assert(alignof(lwn_type) == 8, "lwn_type");
 static_assert(offsetof(lwn_type, code) == 0, "lwn_type.code");
 static_assert(offsetof(lwn_type, flags) == 1, "lwn_type.flags");
+static_assert(offsetof(lwn_type, error_cluster) == 2, "lwn_type.error_cluster");
 static_assert(offsetof(lwn_type, label) == 8, "lwn_type.label");
 static_assert(offsetof(lwn_type, as) == 24, "lwn_type.as");
 static_assert(offsetof(lwn_type, unknown) == 104, "lwn_type.unknown");
@@ -3590,7 +3618,7 @@ static_assert(offsetof(lwn_font, size) == 16, "lwn_font.size");
 static_assert(offsetof(lwn_font, unknown_6) == 18, "lwn_font.unknown_6");
 static_assert(offsetof(lwn_font, style) == 19, "lwn_font.style");
 static_assert(offsetof(lwn_font, weight) == 20, "lwn_font.weight");
-static_assert(offsetof(lwn_font, unknown_10) == 22, "lwn_font.unknown_10");
+static_assert(offsetof(lwn_font, cell_height) == 22, "lwn_font.cell_height");
 static_assert(offsetof(lwn_font, unknown_12) == 24, "lwn_font.unknown_12");
 static_assert(offsetof(lwn_font, unknown_14) == 26, "lwn_font.unknown_14");
 static_assert(sizeof(lwn_named) == 40, "lwn_named");
@@ -3699,7 +3727,7 @@ static_assert(sizeof(lwn_slice_end) == 16, "lwn_slice_end");
 static_assert(alignof(lwn_slice_end) == 8, "lwn_slice_end");
 static_assert(offsetof(lwn_slice_end, ptr) == 0, "lwn_slice_end.ptr");
 static_assert(offsetof(lwn_slice_end, len) == 8, "lwn_slice_end.len");
-static_assert(sizeof(lwn_wire) == 144, "lwn_wire");
+static_assert(sizeof(lwn_wire) == 152, "lwn_wire");
 static_assert(alignof(lwn_wire) == 8, "lwn_wire");
 static_assert(offsetof(lwn_wire, terminals) == 0, "lwn_wire.terminals");
 static_assert(offsetof(lwn_wire, source) == 16, "lwn_wire.source");
@@ -3708,9 +3736,10 @@ static_assert(offsetof(lwn_wire, type) == 32, "lwn_wire.type");
 static_assert(offsetof(lwn_wire, label) == 40, "lwn_wire.label");
 static_assert(offsetof(lwn_wire, signalState) == 48, "lwn_wire.signalState");
 static_assert(offsetof(lwn_wire, lastSignalKind) == 52, "lwn_wire.lastSignalKind");
-static_assert(offsetof(lwn_wire, compressedWireTable) == 56, "lwn_wire.compressedWireTable");
-static_assert(offsetof(lwn_wire, segments) == 112, "lwn_wire.segments");
-static_assert(offsetof(lwn_wire, ends) == 128, "lwn_wire.ends");
+static_assert(offsetof(lwn_wire, dimensions) == 56, "lwn_wire.dimensions");
+static_assert(offsetof(lwn_wire, compressedWireTable) == 64, "lwn_wire.compressedWireTable");
+static_assert(offsetof(lwn_wire, segments) == 120, "lwn_wire.segments");
+static_assert(offsetof(lwn_wire, ends) == 136, "lwn_wire.ends");
 static_assert(sizeof(lwn_node) == 40, "lwn_node");
 static_assert(alignof(lwn_node) == 8, "lwn_node");
 static_assert(offsetof(lwn_node, terminals) == 0, "lwn_node.terminals");

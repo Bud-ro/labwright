@@ -173,7 +173,7 @@ pub const Frame = extern struct {
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .segments, .ends };
+    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .dimensions, .segments, .ends };
     terminals: Slice(?*const Object) = .empty,
     /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
@@ -188,6 +188,8 @@ pub const Wire = extern struct {
     signalState: i32 = 0,
     /// DRAFT: what LabVIEW last drew the wire as
     lastSignalKind: SignalKind = .{},
+    /// DRAFT: the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where it gives none
+    dimensions: u32 = 0,
     /// DRAFT: the route the wire takes
     compressedWireTable: Route = .{},
     /// DRAFT: the runs of the route in the coordinates of the heap, from the point where it leaves its first
@@ -211,6 +213,26 @@ pub const SignalKind = packed struct(u16) {
     unknown_14: bool = false,
     // TODO: not decoded; set on most wires of clusters and on some of refnums and measures.
     unknown_15: bool = false,
+
+    /// DRAFT: How many array dimensions surround the type `code` names: `depth` less that of the type, 1 for a
+    /// number or boolean, 2 for a string, path or picture and 3 for a cluster, variant or measure; 0 for another
+    /// code at depth 1; null where the depth gives none.
+    pub fn dimensions(kind: SignalKind) ?u32 {
+        const base: u32 = switch (kind.code) {
+            .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
+            .string, .path, .picture => 2,
+            .cluster, .cluster_variant, .variant, .measure_data => 3,
+            .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => return if (kind.depth == 1) 0 else null,
+        };
+        return if (kind.depth < base) null else kind.depth - base;
+    }
+
+    test dimensions {
+        try std.testing.expectEqual(0, dimensions(.{ .code = .dbl, .depth = 1 }));
+        try std.testing.expectEqual(2, dimensions(.{ .code = .dbl, .depth = 3 }));
+        try std.testing.expectEqual(1, dimensions(.{ .code = .cluster, .depth = 4 }));
+        try std.testing.expectEqual(null, dimensions(.{ .code = .cluster, .depth = 2 }));
+    }
 };
 
 /// DRAFT: A node of a block diagram: its terminals and its label.
@@ -563,14 +585,26 @@ pub const Text = extern struct {
 
     // TODO: not decoded; 512, 1536, 1024 and 32768 in most texts.
     unknown_20: u32 = 0,
-    // TODO: not decoded; bit 0x20 is read as centered and bit 0x800000 as inset by the old reader, which is not established.
-    mode: u32 = 0,
+    /// DRAFT: how the text is laid out in its bounds
+    mode: Mode = .{},
     text: Slice(u8) = .empty,
     // TODO: not decoded; set on few texts.
     bounds: Rect = .{},
     backgroundColor: Color = .{},
     /// DRAFT: the runs of characters drawn in one font and color, ascending by start
     runs: Slice(FontRun) = .empty,
+};
+
+// TODO: what the bits named unknown_N mean is not known; centered and inset are read as the inspector draws
+// labels to match LabVIEW's renders of snippets, which no corpus law establishes.
+pub const Mode = packed struct(u32) {
+    unknown_0: u5 = 0,
+    /// DRAFT: the text is centered in its bounds
+    centered: bool = false,
+    unknown_6: u17 = 0,
+    /// DRAFT: the text is drawn two pixels in from its bounds, not one
+    inset: bool = false,
+    unknown_24: u8 = 0,
 };
 
 pub const FontRun = extern struct {

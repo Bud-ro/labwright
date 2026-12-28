@@ -282,8 +282,11 @@ fn mark(rows: []Row) void {
         }
         if (o.class != .disable_structure) continue;
         const s = selector orelse continue;
+        // TODO: which frames of a disable structure are disabled is read from the text of its selector label; no
+        // stored field is found to say it (its field 0x228 holds the conditions of a conditional disable structure).
         if (!std.ascii.eqlIgnoreCase(textOf(s), disabled_label)) continue;
         const shown = o.as.structure.shown orelse continue;
+        rows[k].flags.shows_disabled = true;
         for (rows[k + 1 .. row.end], k + 1..) |r, at| {
             if (r.object != shown) continue;
             for (rows[at + 1 .. r.end]) |*x| x.disabled = true;
@@ -374,25 +377,13 @@ fn placedArea(e: *const Object) ?Rect {
 
 const center_dot_bits = 0x3 << 20;
 
-/// DRAFT: How many array dimensions surround the type a wire's lastSignalKind names, or null where the code and
-/// depth it holds give none.
-pub fn arrayDims(kind: model.SignalKind) ?u32 {
-    const base: u32 = switch (kind.code) {
-        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
-        .string, .path, .picture => 2,
-        .cluster, .cluster_variant, .variant, .measure_data => 3,
-        .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => return if (kind.depth == 1) 0 else null,
-    };
-    return if (kind.depth < base) null else kind.depth - base;
-}
-
 /// DRAFT: Marks each terminal on a structure's border that a shown wire meets as a wire terminal, hollow where it
 /// says so or the wires it meets carry arrays of different dimensions.
 fn borders(rows: *Rows, visible: []const u32) void {
     var appear: u32 = 0;
     for (visible) |at| {
         const w = rows.all.items[at].object;
-        const d = arrayDims(w.as.wire.lastSignalKind);
+        const d = w.as.wire.lastSignalKind.dimensions();
         for (w.as.wire.terminals.items()) |end| {
             const e = end orelse continue;
             const t = part(e) orelse continue;
@@ -837,13 +828,6 @@ fn panelDrawable(rows: []const Row, at: u32) bool {
         .numeric_display, .control_part, .terminal_cluster, .item_list => !underControl(rows, at),
         else => true,
     };
-}
-
-test arrayDims {
-    try std.testing.expectEqual(0, arrayDims(.{ .code = .dbl, .depth = 1 }));
-    try std.testing.expectEqual(2, arrayDims(.{ .code = .dbl, .depth = 3 }));
-    try std.testing.expectEqual(1, arrayDims(.{ .code = .cluster, .depth = 4 }));
-    try std.testing.expectEqual(null, arrayDims(.{ .code = .cluster, .depth = 2 }));
 }
 
 /// DRAFT: A loop holding a frame that holds a node with a label, for the tests.

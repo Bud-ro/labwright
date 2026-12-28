@@ -6,9 +6,6 @@ import 'package:labwright_rsrc/next.dart';
 
 const int scenePlainLabelInset = 1;
 const int _wideLabelInset = 2;
-const int _centeredMode = 0x20;
-const int _insetMode = 0x800000;
-const int _boldWeight = 1000;
 const int _predefinedFonts = 3;
 const int _shownMask = 0x7fffffff;
 const int _typedefLimit = 16;
@@ -17,7 +14,6 @@ const int _wordMask = 0xffffffff;
 const int _transparentFlag = 0x01;
 const int _flagShift = 24;
 const int _arrayIndexField = 0x215;
-const String _disabledLabel = 'disabled';
 const String _pathSeparator = r'\';
 
 enum SceneRole {
@@ -172,16 +168,6 @@ LwType sceneResolved(LwType t) {
   return at;
 }
 
-bool sceneErrorCluster(LwType t) {
-  final r = sceneResolved(t);
-  final m = r.cluster?.members;
-  if (r.code != LwTypeCode.cluster || m == null || m.length != 3) return false;
-  final status = sceneResolved(m[0]).code;
-  return (status == LwTypeCode.boolean || status == LwTypeCode.booleanU16) &&
-      sceneResolved(m[1]).code == LwTypeCode.i32 &&
-      sceneResolved(m[2]).code == LwTypeCode.string;
-}
-
 List<int> sceneMemberCodes(LwType t) => [
   for (final m in t.cluster?.members ?? const <LwType>[])
     sceneResolved(m).code.value,
@@ -293,14 +279,9 @@ final class SceneConstant {
 }
 
 final class SceneStructure {
-  const SceneStructure({
-    required this.frames,
-    required this.shownDisabled,
-    this.shown,
-  });
+  const SceneStructure({required this.frames, this.shown});
 
   final List<int> frames;
-  final bool shownDisabled;
   final int? shown;
 }
 
@@ -369,10 +350,10 @@ final class SceneObject {
 
   bool get _textLabel => cls == LwClass.textLabel;
   bool get isLabel => _textLabel || cls == LwClass.caseSelectorLabel;
-  int get _mode => _textOf(model)?.mode ?? 0;
+  LwMode? get _mode => _textOf(model)?.mode;
   bool get labelHidden => _textLabel && objFlags.labelHidden;
-  bool get labelCentered => _textLabel && _mode & _centeredMode != 0;
-  int get labelInset => _textLabel && _mode & _insetMode != 0
+  bool get labelCentered => _textLabel && (_mode?.centered ?? false);
+  int get labelInset => _textLabel && (_mode?.inset ?? false)
       ? _wideLabelInset
       : scenePlainLabelInset;
 
@@ -385,8 +366,8 @@ final class SceneObject {
     return at < fonts.length ? fonts[at] : null;
   }
 
-  bool get labelBold => _font?.weight == _boldWeight;
-  int? get labelCellHeight => _font?.unknown10;
+  bool get labelBold => _font?.weight == LwFontWeight.bold;
+  int? get labelCellHeight => _font?.cellHeight;
 
   late final LwType? type =
       model.typeDescIndex ??
@@ -396,7 +377,7 @@ final class SceneObject {
   int? get typeCode => type?.code.value;
   int? get elementTypeCode => type?.array?.element.code.value;
   List<int> get members => type == null ? const [] : sceneMemberCodes(type!);
-  bool get errorCluster => type != null && sceneErrorCluster(type!);
+  bool get errorCluster => type?.errorCluster ?? false;
   late final int carries =
       (type ?? (model.kind == LwKind.part ? model.owner?.typeDescIndex : null))
           ?.code
@@ -582,10 +563,6 @@ final class _SceneBuilder {
     }
     o.structure = SceneStructure(
       frames: [for (final f in frames) _index[f]!],
-      shownDisabled:
-          shown != null &&
-          o.cls == LwClass.disableStructure &&
-          _showsDisabled(o.model),
       shown: shown,
     );
     for (final f in frames) {
@@ -613,15 +590,6 @@ final class _SceneBuilder {
       c == LwClass.disableStructure ||
       c == LwClass.eventStructure ||
       c == LwClass.stackedSequence;
-
-  static bool _showsDisabled(LwObject o) {
-    for (final c in o.children) {
-      if (c.class$ == LwClass.caseSelectorLabel) {
-        return sceneObjectText(c).trim().toLowerCase() == _disabledLabel;
-      }
-    }
-    return false;
-  }
 
   void _members(int at, SceneConstant c) {
     final values = c.members;

@@ -440,6 +440,11 @@ fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
     return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
 }
 
+/// DRAFT: Whether `T` is a word of flags of a record, a packed struct of 32 bits.
+fn isWord(T: type) bool {
+    return T != model.Color and @typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed" and @bitSizeOf(T) == 32;
+}
+
 fn isRun(T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasField(T, "ptr") and @hasField(T, "len");
 }
@@ -498,6 +503,7 @@ fn fits(T: type, v: Value) ?bool {
         Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
         else => {},
     }
+    if (comptime isWord(T)) return if (v.kind == .number) v.as.number == 0 else null;
     if (@typeInfo(T) == .@"enum") {
         if (v.kind != .number) return null;
         _ = std.enums.fromInt(T, v.as.number) orelse return null;
@@ -567,6 +573,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
         Slice(u8) => return v.as.text,
         else => {},
     }
+    if (comptime isWord(T)) return @bitCast(v.as.number);
     if (@typeInfo(T) == .@"enum") return std.enums.fromInt(T, v.as.number).?;
     if (comptime isRecord(T)) {
         var out: T = .{};
@@ -1036,6 +1043,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         Slice(u8) => return .{ .kind = .text, .as = .{ .text = v.* } },
         else => {},
     }
+    if (comptime isWord(T)) return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } };
     if (@typeInfo(T) == .@"enum") return .{ .kind = .number, .as = .{ .number = @intCast(@backingInt(v.*)) } };
     if (comptime isRecord(T)) {
         const spec = comptime catalog.recordSpec(T.record);
@@ -1079,7 +1087,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
         model.Color => .{ .kind = .color, .as = .{ .color = v.* } },
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v.* } },
         Slice(u8) => .{ .kind = .text, .as = .{ .text = v.* } },
-        else => .{ .kind = .number, .as = .{ .number = @intCast(@backingInt(v.*)) } },
+        else => .{ .kind = .number, .as = .{ .number = if (comptime isWord(T)) @bitCast(v.*) else @intCast(@backingInt(v.*)) } },
     };
     encodeValue(sink, id, value, .{ .list = decl }, null);
 }
@@ -1796,7 +1804,7 @@ test Read {
 
     const t = heap.root.as.label.textRecField;
     try std.testing.expectEqual(0, heap.root.rest.len);
-    try std.testing.expectEqual(4, t.mode);
+    try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());
     try std.testing.expectEqual(model.Color{ .high = 1 }, t.backgroundColor);
     try std.testing.expectEqual(2, t.runs.len);

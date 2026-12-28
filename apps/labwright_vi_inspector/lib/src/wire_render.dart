@@ -121,35 +121,6 @@ WireStyle? _estimate(int code, int depth) {
   return null;
 }
 
-const int _depthOfScalar = 1;
-const int _depthOfText = 2;
-const int _depthOfCluster = 3;
-
-int? _arrayDims(LwSignalKind k) {
-  final code = k.code;
-  final base =
-      code.value >= LwTypeCode.i8.value &&
-          code.value <= LwTypeCode.complexExt.value
-      ? _depthOfScalar
-      : switch (code) {
-          LwTypeCode.enumU8 ||
-          LwTypeCode.enumU16 ||
-          LwTypeCode.enumU32 ||
-          LwTypeCode.booleanU16 ||
-          LwTypeCode.boolean => _depthOfScalar,
-          LwTypeCode.string ||
-          LwTypeCode.path ||
-          LwTypeCode.picture => _depthOfText,
-          LwTypeCode.cluster ||
-          LwTypeCode.clusterVariant ||
-          LwTypeCode.variant ||
-          LwTypeCode.measureData => _depthOfCluster,
-          _ => null,
-        };
-  if (base == null) return k.depth == _depthOfScalar ? 0 : null;
-  return k.depth < base ? null : k.depth - base;
-}
-
 LwSignalKind _kind(LwObject wire) => wire.wire!.lastSignalKind;
 
 WireStyle? measuredWireStyle(LwObject wire) {
@@ -171,7 +142,7 @@ WireStyle wireStyle(LwObject wire) {
       style = estimate;
     }
   }
-  final dims = typed ? _arrayDims(kind) ?? 0 : 0;
+  final dims = wire.wire!.dimensions;
   return style ??
       (typed && _boolean(code) && dims == 0
           ? WireStyle.dotted
@@ -212,13 +183,13 @@ Color _typeColor(LwType type, {bool element = true}) {
   if (e != null) {
     final members = sceneMemberCodes(sceneResolved(e));
     if (members.isNotEmpty) {
-      return clusterTint(members, errorCluster: sceneErrorCluster(e));
+      return clusterTint(members, errorCluster: e.errorCluster);
     }
     return typeCodeColor(sceneResolved(e).code.value);
   }
   final members = sceneMemberCodes(r);
   if (members.isNotEmpty) {
-    return clusterTint(members, errorCluster: sceneErrorCluster(type));
+    return clusterTint(members, errorCluster: type.errorCluster);
   }
   return typeCodeColor(r.code.value);
 }
@@ -245,7 +216,7 @@ bool wireCarriesErrorCluster(LwObject wire) {
   final w = wire.wire!;
   for (final t in [...w.terminals, ...?w.net?.wire?.terminals]) {
     final type = t?.typeDescIndex ?? t?.terminalHolder?.dcoRef?.typeDescIndex;
-    if (type != null && sceneErrorCluster(type)) return true;
+    if (type != null && type.errorCluster) return true;
   }
   return false;
 }
