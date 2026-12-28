@@ -190,7 +190,7 @@ pub const Refnum = extern struct {
         values: Slice(u16),
         // TODO: a second name whose role is not known; a VISA refnum holds none.
         library: Slice(u8),
-        /// DRAFT: the version of LabVIEW that saved the document
+        /// DRAFT: the version the document's settings follow
         version: Version,
     };
 };
@@ -234,4 +234,43 @@ pub const FixedPointValue = extern struct {
     word_length: u16,
     integer_word_length: i32,
     mantissa: i64,
+};
+
+/// DRAFT: A data space: the run of the top types it holds values of, and how it holds each.
+pub const DataSpace = extern struct {
+    /// DRAFT: the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of
+    /// id 0
+    id: i32,
+    /// DRAFT: a run of the document's top types
+    types: Slice(*const Type),
+    /// DRAFT: one for each of `types`
+    flags: Slice(Flags),
+
+    // TODO: what the bits named bit_N mean is not known, and the meanings of the others are not yet checked
+    // against the values DFDS holds; no value is observed for an entry with bit_3, bit_10 or bit_11.
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the entry's whole value is held
+        whole_value: bool = false,
+        bit_1: bool = false,
+        /// DRAFT: of a cluster, one member is held: member 2 before LabVIEW 10.0, member 1 from 10.0
+        panel_operation: bool = false,
+        bit_3: bool = false,
+        /// DRAFT: of a cluster, members 1 to 3 are held
+        chart_history: bool = false,
+        bit_5: bool = false,
+        bit_6: bool = false,
+        bit_7: bool = false,
+        bit_8: bool = false,
+        bit_9: bool = false,
+        bit_10: bool = false,
+        bit_11: bool = false,
+        bit_12: bool = false,
+        /// DRAFT: the entry's whole value is held, unless it has bit_3, bit_10 or bit_11
+        has_save_data: bool = false,
+        bit_14: bool = false,
+        bit_15: bool = false,
+        high: u15 = 0,
+        /// DRAFT: the bit a packed word cannot hold
+        _31: u1 = 0,
+    };
 };

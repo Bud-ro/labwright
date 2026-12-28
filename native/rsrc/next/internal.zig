@@ -20,6 +20,7 @@ test {
     _ = @import("model/slice.zig");
     _ = @import("rsrc/container.zig");
     _ = @import("rsrc/heap.zig");
+    _ = @import("rsrc/maps.zig");
     _ = @import("rsrc/png.zig");
     _ = @import("rsrc/resources.zig");
     _ = @import("rsrc/text.zig");

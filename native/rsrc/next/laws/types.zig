@@ -197,7 +197,22 @@ fn visit(comptime check: fn (*Ctx, *const lw.Type) void) fn (*Ctx, *const lw.Doc
     }.run;
 }
 
+fn mapsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
+    undecoded(ctx, doc, &.{"TM80"});
+}
+
+fn dataSpaceMapped(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (!anyDecoded(ctx, doc)) return;
+    var dfds = false;
+    for (doc.undecoded.items()) |r| dfds = dfds or (std.mem.eql(u8, &r.tag, "DFDS") and r.id == 0);
+    var mapped = false;
+    for (doc.data_spaces.items()) |m| mapped = mapped or m.id == 0;
+    if (dfds != mapped) ctx.fail("DFDS {} and the type map of id 0 {}", .{ dfds, mapped });
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "data_spaces_decoded", .statement = "no TM80 resource of a document stays undecoded", .check = .{ .document = mapsDecoded }, .expect = .{ .documents = 92, .violations = 92, .reason = "63 documents of LabVIEW 8.5 and earlier hold their own types in TM80, and 29 documents keep VCTP undecoded" } },
+    .{ .name = "data_space_mapped", .statement = "a document whose types are decoded holds DFDS of id 0 exactly when it holds the type map of id 0", .check = .{ .document = dataSpaceMapped } },
     .{ .name = "types_decoded", .statement = "no VCTP resource of a document stays undecoded", .check = .{ .document = vctpDecoded }, .expect = .{ .documents = 29, .violations = 29, .reason = "a typedef's base whose length counts other than four bytes more than it holds" } },
     .{ .name = "heap_types_decoded", .statement = "no DTHP resource of a document stays undecoded", .check = .{ .document = dthpDecoded }, .expect = .{ .documents = 93, .violations = 93, .reason = "64 files of LabVIEW 8.5 and earlier hold their own types in DTHP, and 29 documents keep VCTP undecoded" } },
     .{ .name = "type_refs_decoded", .statement = "no CONP, CPC2, CPD2 or FPTD resource of a document stays undecoded", .check = .{ .document = refsDecoded }, .expect = .{ .documents = 127, .violations = 963, .reason = "63 documents of LabVIEW 8.5 and earlier and 35 libraries that hold resources of many ids name types of their own in these resources, and 29 documents keep VCTP undecoded" } },

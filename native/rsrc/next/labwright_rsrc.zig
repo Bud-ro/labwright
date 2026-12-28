@@ -32,6 +32,7 @@ pub const Settings = versions.Settings;
 pub const Slice = @import("model/slice.zig").Slice;
 pub const Stamp = versions.Stamp;
 pub const Type = types.Type;
+pub const DataSpace = types.DataSpace;
 pub const Value = tree.Value;
 pub const Version = versions.Version;
 pub const normalized = resources.normalized;

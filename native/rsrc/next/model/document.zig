@@ -4,6 +4,7 @@
 const std = @import("std");
 
 const container = @import("../rsrc/container.zig");
+const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
@@ -39,6 +40,8 @@ pub const Doc = extern struct {
     unknown_cpd2: ?*const *const Type,
     /// DRAFT: the entry of `top_types` that is the type of the front panel's datalog record
     datalog_type: ?*const *const Type,
+    /// DRAFT: ascending by id
+    data_spaces: Slice(DataSpace),
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
     /// DRAFT: the files of an LLB, ascending by id
