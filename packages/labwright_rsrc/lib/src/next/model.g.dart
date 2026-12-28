@@ -2262,9 +2262,12 @@ final class LwDocStruct extends Struct {
   external LwSliceStruct topTypes;
   external LwSliceStruct heapTypes;
   external Pointer<Pointer<LwTypeStruct>> connectorPane;
+  external LwSliceStruct connectorPaneTypes;
   external Pointer<Pointer<LwTypeStruct>> unknownCpc2;
+  external LwSliceStruct unknownCpc2Types;
   external Pointer<Pointer<LwTypeStruct>> unknownCpd2;
   external Pointer<Pointer<LwTypeStruct>> datalogType;
+  external LwSliceStruct datalogTypeTypes;
   external LwSliceStruct dataSpaces;
   external Pointer<LwHeapStruct> frontPanel;
   external Pointer<LwHeapStruct> blockDiagram;
@@ -2347,126 +2350,133 @@ extension type const LwDoc._(int address) {
   /// the run of `top_types` that the heaps name types from
   List<LwType> get heapTypes => LwSlice<LwType>._(address + 88, 8, (int e) => LwType._(_ptr(e)));
 
-  /// the entry of `top_types` that is the type of the connector pane
+  /// the entry of `top_types` that is the type of the connector pane; in a file before LabVIEW 8.6, the type
+  /// last of `connector_pane_types`
   LwType? get connectorPane => _maybe(_ptr(address + 104), (int p) => LwType._(_ptr(p)));
-  LwType? get unknownCpc2 => _maybe(_ptr(address + 112), (int p) => LwType._(_ptr(p)));
-  LwType? get unknownCpd2 => _maybe(_ptr(address + 120), (int p) => LwType._(_ptr(p)));
 
-  /// the entry of `top_types` that is the type of the front panel's datalog record
-  LwType? get datalogType => _maybe(_ptr(address + 128), (int p) => LwType._(_ptr(p)));
+  /// in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
+  List<LwType> get connectorPaneTypes => LwSlice<LwType>._(address + 112, 120, LwType._);
+  LwType? get unknownCpc2 => _maybe(_ptr(address + 128), (int p) => LwType._(_ptr(p)));
+  List<LwType> get unknownCpc2Types => LwSlice<LwType>._(address + 136, 120, LwType._);
+  LwType? get unknownCpd2 => _maybe(_ptr(address + 152), (int p) => LwType._(_ptr(p)));
+
+  /// the entry of `top_types` that is the type of the front panel's datalog record; held as the connector pane
+  /// is
+  LwType? get datalogType => _maybe(_ptr(address + 160), (int p) => LwType._(_ptr(p)));
+  List<LwType> get datalogTypeTypes => LwSlice<LwType>._(address + 168, 120, LwType._);
 
   /// ascending by id
-  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 136, 72, LwDataSpace._);
-  LwHeap? get frontPanel => _maybe(_ptr(address + 152), LwHeap._);
-  LwHeap? get blockDiagram => _maybe(_ptr(address + 160), LwHeap._);
+  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 184, 72, LwDataSpace._);
+  LwHeap? get frontPanel => _maybe(_ptr(address + 200), LwHeap._);
+  LwHeap? get blockDiagram => _maybe(_ptr(address + 208), LwHeap._);
 
   /// ascending by depth, then by id
-  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 168, 1056, LwIcon._);
+  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 216, 1056, LwIcon._);
 
   /// null in an LLB or a menu
-  LwFonts? get fonts => _maybe(_ptr(address + 184), LwFonts._);
+  LwFonts? get fonts => _maybe(_ptr(address + 232), LwFonts._);
 
   /// null in an LLB or a menu
-  LwHistory? get history => _maybe(_ptr(address + 192), LwHistory._);
+  LwHistory? get history => _maybe(_ptr(address + 240), LwHistory._);
 
   /// the VI's description, which the Context Help window shows
-  String get description => _text(address + 200);
+  String get description => _text(address + 248);
 
   /// the front panel's window title; null when the VI shows its name
-  String? get windowTitle => _maybe(_ptr(address + 216), _text);
+  String? get windowTitle => _maybe(_ptr(address + 264), _text);
 
   /// the topic of the VI in its help file
-  String get helpTag => _text(address + 224);
+  String get helpTag => _text(address + 272);
 
   /// the help file of the VI
-  LwPath? get helpPath => _maybe(_ptr(address + 240), LwPath._);
+  LwPath? get helpPath => _maybe(_ptr(address + 288), LwPath._);
 
   /// the file of the run-time menu of the VI
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 248), LwPath._);
-  Uint8List? get runTimeSignature => _maybe(_ptr(address + 256), (int p) => _u8n(p, 16));
-  Uint32List get unknownFpse => _u32s(address + 264);
-  Uint32List get unknownBdse => _u32s(address + 280);
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 296), LwPath._);
+  Uint8List? get runTimeSignature => _maybe(_ptr(address + 304), (int p) => _u8n(p, 16));
+  Uint32List get unknownFpse => _u32s(address + 312);
+  Uint32List get unknownBdse => _u32s(address + 328);
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 296, 24, LwCode._);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 344, 24, LwCode._);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 312, 24, LwPicture._);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 360, 24, LwPicture._);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 328, 64, LwImage._);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 376, 64, LwImage._);
 
   /// ascending by id
-  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 344, 16, LwPicc._);
+  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 392, 16, LwPicc._);
 
   /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 360, 96, LwTextRecord._);
-  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 376, 16, (int e) => _u8n(e, 16));
-  int? get unknownVpdp => _maybe(_ptr(address + 392), _u32);
-  Uint8List? get sourceSignature => _maybe(_ptr(address + 400), (int p) => _u8n(p, 20));
-  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 408), (int p) => _u8n(p, 16));
-  Uint8List? get objectSignature => _maybe(_ptr(address + 416), (int p) => _u8n(p, 16));
-  Uint32List get unknownDldr => _u32s(address + 424);
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 408, 96, LwTextRecord._);
+  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 424, 16, (int e) => _u8n(e, 16));
+  int? get unknownVpdp => _maybe(_ptr(address + 440), _u32);
+  Uint8List? get sourceSignature => _maybe(_ptr(address + 448), (int p) => _u8n(p, 20));
+  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 456), (int p) => _u8n(p, 16));
+  Uint8List? get objectSignature => _maybe(_ptr(address + 464), (int p) => _u8n(p, 16));
+  Uint32List get unknownDldr => _u32s(address + 472);
 
   /// the conditional compilation symbols and their values when the VI was saved
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 440), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 488), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
 
   /// the page setup for printing the VI
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 448), LwPageSetup._);
-  Uint16List? get unknownCpmp => _maybe(_ptr(address + 456), _u16s);
-  Uint8List? get unknownGcpr => _maybe(_ptr(address + 464), (int p) => _u8n(p, 13));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 496), LwPageSetup._);
+  Uint16List? get unknownCpmp => _maybe(_ptr(address + 504), _u16s);
+  Uint8List? get unknownGcpr => _maybe(_ptr(address + 512), (int p) => _u8n(p, 13));
 
   /// the bookmarks of the block diagram
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 472), LwBookmarks._);
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 520), LwBookmarks._);
   List<LwObject>? get unknownNuid =>
-      _maybe(_ptr(address + 480), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 528), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
   List<LwNumberedObject>? get unknownSuid =>
-      _maybe(_ptr(address + 488), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+      _maybe(_ptr(address + 536), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
   List<LwNumberedObject>? get unknownBnid =>
-      _maybe(_ptr(address + 496), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+      _maybe(_ptr(address + 544), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
   List<LwBfalRecord>? get unknownBfal =>
-      _maybe(_ptr(address + 504), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
+      _maybe(_ptr(address + 552), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
   List<LwGcdiRecord>? get unknownGcdi =>
-      _maybe(_ptr(address + 512), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
+      _maybe(_ptr(address + 560), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 520), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
+      _maybe(_ptr(address + 568), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 528, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 576, 16, _text);
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 544), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 592), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 552), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 600), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 560, 16, _text);
+  List<String> get libraries => LwSlice<String>._(address + 608, 16, _text);
 
   /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 576), LwLinkList._);
+  LwLinkList? get viLinks => _maybe(_ptr(address + 624), LwLinkList._);
 
   /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 584), LwLinkList._);
+  LwLinkList? get panelLinks => _maybe(_ptr(address + 632), LwLinkList._);
 
   /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 592), LwLinkList._);
+  LwLinkList? get diagramLinks => _maybe(_ptr(address + 640), LwLinkList._);
 
   /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 600), LwLinkList._);
+  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 648), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 608, 680, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 656, 728, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 624, 680, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 672, 728, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 640, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 688, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2480,9 +2490,12 @@ extension type const LwDoc._(int address) {
     ('top_types', _refs('Type', topTypes)),
     ('heap_types', _refs('Type', heapTypes)),
     ('connector_pane', _ref('Type', connectorPane?.address)),
+    ('connector_pane_types', _refs('Type', connectorPaneTypes)),
     ('unknown_cpc2', _ref('Type', unknownCpc2?.address)),
+    ('unknown_cpc2_types', _refs('Type', unknownCpc2Types)),
     ('unknown_cpd2', _ref('Type', unknownCpd2?.address)),
     ('datalog_type', _ref('Type', datalogType?.address)),
+    ('datalog_type_types', _refs('Type', datalogTypeTypes)),
     ('data_spaces', _refs('DataSpace', dataSpaces)),
     ('front_panel', _ref('Heap', frontPanel?.address)),
     ('block_diagram', _ref('Heap', blockDiagram?.address)),

@@ -41,14 +41,21 @@ pub const Doc = extern struct {
     top_types: Slice(*const Type),
     /// DRAFT: the run of `top_types` that the heaps name types from
     heap_types: Slice(*const Type),
-    /// DRAFT: the entry of `top_types` that is the type of the connector pane
+    /// DRAFT: the entry of `top_types` that is the type of the connector pane; in a file before LabVIEW 8.6, the type
+    /// last of `connector_pane_types`
     connector_pane: ?*const *const Type,
-    // TODO: an entry of `top_types` beside the connector pane's, whose role is not known.
+    /// DRAFT: in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
+    connector_pane_types: Slice(Type),
+    // TODO: an entry of `top_types` beside the connector pane's, whose role is not known; held as the connector pane
+    // is.
     unknown_cpc2: ?*const *const Type,
+    unknown_cpc2_types: Slice(Type),
     // TODO: an entry of `top_types` whose role is not known.
     unknown_cpd2: ?*const *const Type,
-    /// DRAFT: the entry of `top_types` that is the type of the front panel's datalog record
+    /// DRAFT: the entry of `top_types` that is the type of the front panel's datalog record; held as the connector pane
+    /// is
     datalog_type: ?*const *const Type,
+    datalog_type_types: Slice(Type),
     /// DRAFT: ascending by id
     data_spaces: Slice(DataSpace),
     front_panel: ?*const Heap,

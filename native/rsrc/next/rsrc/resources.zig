@@ -41,13 +41,15 @@ const instance: Tag = "VINS".*;
 const heaps = [_]Tag{ "FPHb".*, "BDHb".* };
 const type_list: Tag = "VCTP".*;
 const heap_type_run: Tag = "DTHP".*;
-/// DRAFT: A resource that names an entry of the top types by its place, counted from 1, as a half-word.
-const TypeRef = struct { tag: Tag, field: []const u8 };
+/// DRAFT: A resource that names an entry of the top types by its place, counted from 1, as a half-word; in a file
+/// before LabVIEW 8.6 it holds, where `own` names the member of `Doc` that keeps them, types of its own, the one it
+/// names last.
+const TypeRef = struct { tag: Tag, field: []const u8, own: ?[]const u8 = null };
 const type_refs = [_]TypeRef{
-    .{ .tag = "CONP".*, .field = "connector_pane" },
-    .{ .tag = "CPC2".*, .field = "unknown_cpc2" },
+    .{ .tag = "CONP".*, .field = "connector_pane", .own = "connector_pane_types" },
+    .{ .tag = "CPC2".*, .field = "unknown_cpc2", .own = "unknown_cpc2_types" },
     .{ .tag = "CPD2".*, .field = "unknown_cpd2" },
-    .{ .tag = "FPTD".*, .field = "datalog_type" },
+    .{ .tag = "FPTD".*, .field = "datalog_type", .own = "datalog_type_types" },
 };
 const position_len = 2;
 const type_map: Tag = "TM80".*;
@@ -383,9 +385,12 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .top_types = .of(kept_types.top),
         .heap_types = heap_types,
         .connector_pane = null,
+        .connector_pane_types = .empty,
         .unknown_cpc2 = null,
+        .unknown_cpc2_types = .empty,
         .unknown_cpd2 = null,
         .datalog_type = null,
+        .datalog_type_types = .empty,
         .data_spaces = .empty,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
@@ -452,6 +457,14 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         if (body) |b| {
             const p = if (b.len == position_len) std.mem.readInt(u16, b[0..position_len], .big) else 0;
             if (p != 0 and p <= kept_types.top.len) @field(doc, t.field) = &kept_types.top[p - 1];
+            if (t.own) |own| {
+                if (b.len != position_len and ownTypes(version)) {
+                    if (try ownTypeList(arena, page, version, b)) |read| {
+                        @field(doc, t.field) = &read.top[0];
+                        @field(doc, own) = .of(read.types);
+                    }
+                }
+            }
         }
     }
     if (read_libraries) |l| {
@@ -609,6 +622,16 @@ fn ownDataSpace(arena: std.mem.Allocator, page: CodePage, version: ?Version, id:
     return if (try reverses(arena, maps.encode(arena, page, version, &.{}, &space), body)) space else null;
 }
 
+/// DRAFT: The types `body`, a resource that names a type, holds of its own, its texts in `page`; null where it does not
+/// hold them with the one it names last and alone in its list, or does not encode back to `body`.
+fn ownTypeList(arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?types.Read {
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    const read = try types.decode(arena, body, version, &texts, .own) orelse return null;
+    if (read.types.len == 0 or read.top.len != 1 or read.top[0] != &read.types[read.types.len - 1]) return null;
+    for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
+    return if (try reverses(arena, types.encode(arena, page, version, read.types, read.top, .own), body)) read else null;
+}
+
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
 fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
@@ -735,8 +758,9 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     inline for (type_refs) |t| {
         if (@field(doc, t.field)) |entry| {
-            const b = try scratch.alloc(u8, position_len);
-            std.mem.writeInt(u16, b[0..position_len], @intCast(place(doc, entry) + 1), .big);
+            const own: Slice(types.Type) = if (t.own) |o| @field(doc, o) else .empty;
+            const b = if (own.len != 0) try types.encode(scratch, page, doc.version(), own.items(), &.{entry.*}, .own) else try scratch.alloc(u8, position_len);
+            if (own.len == 0) std.mem.writeInt(u16, b[0..position_len], @intCast(place(doc, entry) + 1), .big);
             list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = b });
         }
     }

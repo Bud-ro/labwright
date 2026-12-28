@@ -31,6 +31,19 @@ fn refsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
     undecoded(ctx, doc, &.{ "CONP", "CPC2", "CPD2", "FPTD" });
 }
 
+fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
+    const v = doc.version() orelse return ctx.skip();
+    const before = !v.atLeast(8, 6);
+    var any = false;
+    for ([_]?*const *const lw.Type{ doc.connector_pane, doc.unknown_cpc2, doc.datalog_type }, [_]lw.Slice(lw.Type){ doc.connector_pane_types, doc.unknown_cpc2_types, doc.datalog_type_types }, [_][]const u8{ "CONP", "CPC2", "FPTD" }) |entry, own, tag| {
+        const e = entry orelse continue;
+        any = true;
+        if (before != (own.len != 0)) ctx.fail("{s} holds {d} types of its own in a file of LabVIEW {d}.{d}", .{ tag, own.len, v.major, v.minor });
+        if (own.len != 0 and e.* != &own.items()[own.len - 1]) ctx.fail("{s} names a type not last of its own", .{tag});
+    }
+    if (!any) ctx.skip();
+}
+
 fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
     if (doc.types.len != 0) return true;
     ctx.skip();
@@ -223,7 +236,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "data_space_mapped", .statement = "a document whose types are decoded holds DFDS of id 0 exactly when it holds the type map of id 0", .check = .{ .document = dataSpaceMapped } },
     .{ .name = "types_decoded", .statement = "no VCTP resource of a document stays undecoded", .check = .{ .document = vctpDecoded } },
     .{ .name = "heap_types_decoded", .statement = "no DTHP resource of a document stays undecoded", .check = .{ .document = dthpDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose DTHP takes a form of its own, not decoded" } },
-    .{ .name = "type_refs_decoded", .statement = "no CONP, CPC2, CPD2 or FPTD resource of a document stays undecoded", .check = .{ .document = refsDecoded }, .expect = .{ .documents = 98, .violations = 900, .reason = "63 documents of LabVIEW 8.5 and earlier and 35 libraries that hold resources of many ids name types of their own in these resources" } },
+    .{ .name = "type_refs_decoded", .statement = "no CONP, CPC2, CPD2 or FPTD resource of a document stays undecoded", .check = .{ .document = refsDecoded }, .expect = .{ .documents = 35, .violations = 714, .reason = "35 libraries hold a CONP and a CPC2 resource for each member, which name types of their own in a file that records no version; the old reader read them neither" } },
+    .{ .name = "type_refs_own_types", .statement = "the connector pane, unknown_cpc2 and the datalog type of a file before LabVIEW 8.6, and only of one, are the last of types their resources hold of their own", .check = .{ .document = ownRefs } },
     .{ .name = "enum_types_have_items", .statement = "every enumeration type has items", .check = .{ .document = visit(enumItems) } },
     .{ .name = "type_codes_named", .statement = "the code of every type, the kind of every refnum and the flavor of every measure is named in the catalog", .check = .{ .document = visit(codesNamed) }, .expect = .{ .documents = 19, .violations = 42, .reason = "refnums of kinds 0x23, 0x25, 0x26 and 0x27, which the catalog does not name" } },
     .{ .name = "types_decoded_whole", .statement = "no type holds bytes not decoded", .check = .{ .document = visit(unknownBytes) }, .expect = .{ .documents = 1501, .violations = 4513, .reason = "the byte after the client of a data value reference (2698), the 16 bytes after the version of a tag refnum (1160 of kinds visa, ivi, user_defined, user_defined_tag and user_defined_tag_flattened, and 3 longer), what follows the kind of a tag type (610), and 42 refnums of kinds lv_object_control, callback, 0x27, class_instance and user_event" } },
