@@ -20,6 +20,7 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     if (T == *const Object) return a.oid == b.oid;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
+        .float => |f| return @as(@Int(.unsigned, f.bits), @bitCast(a)) == @as(@Int(.unsigned, f.bits), @bitCast(b)),
         .optional => {
             if (a == null or b == null) return a == null and b == null;
             return eql(a.?, b.?);

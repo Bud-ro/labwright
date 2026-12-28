@@ -7,6 +7,9 @@ const Slice = @import("slice.zig").Slice;
 /// DRAFT: The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
 pub const LinkList = extern struct {
     items: Slice(Link),
+    // TODO: whether the file stores a word per link of the front panel (FPEx) or block diagram (BDEx); what decides
+    // it is not known.
+    holds_extra: bool = false,
 };
 
 /// DRAFT: A file a document depends on. Every kind holds the members its layout stores; a member it does
@@ -33,6 +36,8 @@ pub const Link = extern struct {
     unknown_reference_2: [12]u8 = @splat(0),
     // TODO: not decoded; stored from LabVIEW 12.
     unknown_typed_tail: u32 = 0,
+    // TODO: of a link of the front panel or block diagram, the word FPEx or BDEx holds for it; 0 or 1, not decoded.
+    unknown_extra: u32 = 0,
     /// DRAFT: the objects of the front panel or block diagram that use the target
     users: Slice(*const Object) = .empty,
     /// DRAFT: of a link of the data space, the places in the data space that use the target, in bytes

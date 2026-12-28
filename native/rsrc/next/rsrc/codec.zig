@@ -51,6 +51,11 @@ pub const Reader = struct {
         v.* = fixed.get(T, try r.take(fixed.size(T)));
     }
 
+    /// DRAFT: A little-endian integer.
+    pub fn little(r: *Reader, T: type, v: *T) Error!void {
+        v.* = std.mem.readInt(T, (try r.take(@sizeOf(T)))[0..@sizeOf(T)], .little);
+    }
+
     /// DRAFT: Checks that the next bytes are `bytes`.
     pub fn constant(r: *Reader, b: []const u8) Error!void {
         if (!std.mem.eql(u8, try r.take(b.len), b)) return error.Undecodable;
@@ -154,6 +159,12 @@ pub const Writer = struct {
     pub fn int(w: *Writer, T: type, v: *const T) Error!void {
         var b: [fixed.size(T)]u8 = undefined;
         fixed.put(T, v.*, &b);
+        try w.out.appendSlice(w.gpa, &b);
+    }
+
+    pub fn little(w: *Writer, T: type, v: *const T) Error!void {
+        var b: [@sizeOf(T)]u8 = undefined;
+        std.mem.writeInt(T, &b, v.*, .little);
         try w.out.appendSlice(w.gpa, &b);
     }
 

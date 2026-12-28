@@ -55,11 +55,11 @@ const data_space_values: Tag = "DFDS".*;
 const libraries: Tag = "LIBN".*;
 /// DRAFT: A link list resource, the member of `Doc` that holds it, and the four characters it belongs to;
 /// null for those of the kind of file.
-const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag };
+const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, extra: ?Tag = null };
 const link_lists = [_]ListTag{
     .{ .tag = "LIvi".*, .field = "vi_links", .root = null },
-    .{ .tag = "LIfp".*, .field = "panel_links", .root = "FPHP".* },
-    .{ .tag = "LIbd".*, .field = "diagram_links", .root = "BDHP".* },
+    .{ .tag = "LIfp".*, .field = "panel_links", .root = "FPHP".*, .extra = "FPEx".* },
+    .{ .tag = "LIbd".*, .field = "diagram_links", .root = "BDHP".*, .extra = "BDEx".* },
     .{ .tag = "LIds".*, .field = "data_space_links", .root = data_space_root },
 };
 const data_space_root: Tag = "VIDS".*;
@@ -129,6 +129,15 @@ const singles = .{
     Single("DLDR", 0, "unknown_dldr", layouts.words),
     Single("CCST", 0, "symbols", layouts.symbols),
     Single("VITS", 0, "tags", layouts.tags),
+    Single("PRT ", 0, "page_setup", layouts.pageSetup),
+    Single("CPMp", 0, "unknown_cpmp", layouts.littleHalves),
+    Single("GCPR", 0, "unknown_gcpr", layouts.bytes13),
+    Single("BKMK", 0, "bookmarks", layouts.bookmarks),
+    Single("NUID", 0, "unknown_nuid", layouts.objectList),
+    Single("SUID", 0, "unknown_suid", layouts.numberedObjects),
+    Single("BNID", 0, "unknown_bnid", layouts.numberedObjects),
+    Single("BFAL", 0, "unknown_bfal", layouts.bfal),
+    Single("GCDI", 0, "unknown_gcdi", layouts.gcdi),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
@@ -136,21 +145,15 @@ const singles = .{
     Single("RTMP", 0, "run_time_menu", links.path),
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
-// FPEx and BDEx: a count, then one word per link of LIfp (of LIbd).
 // COUT: three words, the first 1.
 // IPSR: words that strictly rise, each less than the length of the body of VICD.
-// NUID: 0, then the oid of a wire; SUID and BNID: pairs led by (0, 0), held together, every oid BNID names a wire's.
-// CPMp: one number per parameter of the connector pane.
-// PRT: the float at 116 is 0.5, the word at 4 is 1 or 0x01000000.
 // CPST: one in every polymorphic VI, a text per VIVI link.
 // VINS that holds no file: the names of the instance VIs the others hold, in order.
-// BFAL: a count, then records of two words and a byte, the first words not falling.
-// GCDI: a count, then records of a lead byte 1, 2 or 3 and, but after 3, a word; 2 and 3 open and close nested scopes.
 // HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
 // FPTS and BDTS: per object an oid, a count and that many tags.
 // STR: one Pascal string filling the body, else a flattened variant.
 // STR#: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0 path.
-// HLPX and HLPU: the little-endian word 1; PALM: the little-endian word 0; GCPR: 13 zero bytes; FLAG: one byte, 0
+// HLPX and HLPU: the little-endian word 1; PALM: the little-endian word 0; FLAG: one byte, 0
 // or 2; HLPW: a counted text and zero fill.
 // FPRT: only in facade VIs, six half-words, the first 0x0800, the second 0, the last four a rect.
 // GTMI: a count, then pairs whose first words rise. VIMS: 0xffff, 0, a count, then pairs of which one is 0xffff.
@@ -234,6 +237,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var library_body: ?[]const u8 = null;
     var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
+    var extra_bodies: [link_lists.len]?[]const u8 = @splat(null);
     var single_bodies: [singles.len]?[]const u8 = @splat(null);
     var max_oid_body: ?[]const u8 = null;
     var many_bodies: [manys.len]std.ArrayList(struct { i32, []const u8 }) = @splat(.empty);
@@ -274,8 +278,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             for (type_refs, &ref_bodies) |t, *b| {
                 if (is(r.tag, &t.tag)) b.* = owned;
             }
-            for (link_lists, &list_bodies) |t, *b| {
+            for (link_lists, &list_bodies, &extra_bodies) |t, *b, *e| {
                 if (is(r.tag, &t.tag)) b.* = owned;
+                if (t.extra != null and is(r.tag, &t.extra.?)) e.* = owned;
             }
             if (is(r.tag, &libraries)) library_body = owned;
             if (is(r.tag, &max_oid)) max_oid_body = owned;
@@ -406,6 +411,15 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .unknown_dldr = .empty,
         .symbols = null,
         .tags = null,
+        .page_setup = null,
+        .unknown_cpmp = null,
+        .unknown_gcpr = null,
+        .bookmarks = null,
+        .unknown_nuid = null,
+        .unknown_suid = null,
+        .unknown_bnid = null,
+        .unknown_bfal = null,
+        .unknown_gcdi = null,
         .selector_names = .empty,
         .constant_folded = null,
         .loop_invariant = null,
@@ -459,10 +473,14 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     }
     const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;
     const qualified = try qualifiedName(arena, &doc);
-    inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
+    inline for (link_lists, read_lists, list_fixups, list_bodies, extra_bodies) |t, read, fixups, body, extra| {
         if (read) |l| {
             if (std.mem.eql(u8, &l.root, &rootOf(t, doc.kind)) and (doc.version() == null or doc.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
-                if (try reverses(arena, writeList(arena, &doc, t, l.links), body.?)) @field(doc, t.field) = try create(arena, LinkList, .{ .items = l.links });
+                if (try reverses(arena, writeList(arena, &doc, t, l.links), body.?)) {
+                    var kept_list: LinkList = .{ .items = l.links };
+                    if (extra) |e| kept_list.holds_extra = try readExtra(arena, &kept_list, e, doc.version());
+                    @field(doc, t.field) = try create(arena, LinkList, kept_list);
+                }
             }
         }
     }
@@ -525,6 +543,15 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
         f.slot.* = e.object;
     }
     return true;
+}
+
+/// DRAFT: Whether `body`, an FPEx or BDEx resource, holds a word for each link of `list`, which it sets.
+fn readExtra(arena: std.mem.Allocator, list: *LinkList, body: []const u8, version: ?Version) error{OutOfMemory}!bool {
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var no_fixups: std.ArrayList(codec.Fixup) = .empty;
+    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
+    links.extra(&r, &list.items) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
+    return r.done();
 }
 
 fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/deps.zig").Link)) Doc.EmitError![]u8 {
@@ -653,6 +680,7 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
     }
     inline for (link_lists) |t| {
         if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
+        if (t.extra != null and is(tag, &t.extra.?)) return if (@field(doc, t.field)) |l| l.holds_extra and id == 0 else false;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
     inline for (singles) |S| {
@@ -694,7 +722,7 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
     if (doc.types.len != 0 and ownTypes(doc.version())) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
     } else if (doc.types.len != 0) {
@@ -713,7 +741,10 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         }
     }
     inline for (link_lists) |t| {
-        if (@field(doc, t.field)) |l| list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
+        if (@field(doc, t.field)) |l| {
+            list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
+            if (l.holds_extra) list.appendAssumeCapacity(.{ .tag = t.extra.?, .id = 0, .name = "", .body = try codec.encode(links.extra, scratch, page, doc.version(), &l.items) });
+        }
     }
     for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });
     inline for (manys) |M| {

@@ -251,6 +251,118 @@ pub fn picc(c: anytype, v: *Picc) @TypeOf(c.*).Error!void {
     for (&v.unknown) |*h| try c.int(u16, h);
 }
 
+/// DRAFT: PRT: the page setup: little-endian words and half-words, a zero word at 0, 16 and 24, 28 zero bytes at
+/// 48 and 8 at 120, then big-endian words to the end of the body.
+pub fn pageSetup(c: anytype, v: *info.PageSetup) @TypeOf(c.*).Error!void {
+    try c.constant(zero_word);
+    for ([_]*u32{ &v.unknown_4, &v.unknown_8, &v.unknown_12 }) |w| try c.little(u32, w);
+    try c.constant(zero_word);
+    try c.little(u16, &v.printable_height_pixels);
+    try c.little(u16, &v.printable_width_pixels);
+    try c.constant(zero_word);
+    try c.little(u16, &v.printable_height_points);
+    try c.little(u16, &v.printable_width_points);
+    try c.little(u32, &v.pixels_per_point);
+    try c.little(u32, &v.unknown_36);
+    try c.int(u32, &v.unknown_40);
+    try c.int(u32, &v.unknown_44);
+    try c.constant(&@as([28]u8, @splat(0)));
+    for (&v.unknown_76) |*w| try c.little(u32, w);
+    for (&v.margins) |*w| try c.little(u32, w);
+    try c.little(u32, &v.unknown_108);
+    for (&v.unknown_112) |*h| try c.little(u16, h);
+    var half: u32 = @bitCast(v.unknown_116);
+    try c.little(u32, &half);
+    if (@TypeOf(c.*).reads) v.unknown_116 = @bitCast(half);
+    try c.constant(zero_word ++ zero_word);
+    try words(c, &v.unknown_tail);
+}
+
+/// DRAFT: Little-endian half-words after a little-endian half-word that counts them.
+pub fn littleHalves(c: anytype, v: *Slice(u16)) @TypeOf(c.*).Error!void {
+    var n: u16 = if (@TypeOf(c.*).reads) 0 else @intCast(v.len);
+    try c.little(u16, &n);
+    try c.many(n, u16, v, littleHalf);
+}
+
+fn littleHalf(c: anytype, v: *u16) @TypeOf(c.*).Error!void {
+    try c.little(u16, v);
+}
+
+/// DRAFT: NUID: a word that counts the words after it, a zero word, then objects named by their oids.
+pub fn objectList(c: anytype, v: *Slice(*const Object)) @TypeOf(c.*).Error!void {
+    var n: u32 = if (@TypeOf(c.*).reads) 0 else @intCast(v.len + 1);
+    try c.int(u32, &n);
+    if (n == 0) return @TypeOf(c.*).refused;
+    try c.constant(zero_word);
+    try c.many(n - 1, *const Object, v, object);
+}
+
+/// DRAFT: SUID and BNID: a word that counts the words after it, two zero words, then pairs of an object named by its
+/// oid and a word.
+pub fn numberedObjects(c: anytype, v: *Slice(info.NumberedObject)) @TypeOf(c.*).Error!void {
+    var n: u32 = if (@TypeOf(c.*).reads) 0 else @intCast(2 * v.len + 2);
+    try c.int(u32, &n);
+    if (n < 2 or n % 2 != 0) return @TypeOf(c.*).refused;
+    try c.constant(zero_word ++ zero_word);
+    try c.many(n / 2 - 1, info.NumberedObject, v, numberedObject);
+}
+
+fn numberedObject(c: anytype, v: *info.NumberedObject) @TypeOf(c.*).Error!void {
+    try c.object(&v.object);
+    try c.int(u32, &v.number);
+}
+
+/// DRAFT: BKMK: the numbered bookmarks after a word that counts them, then the bookmarks after one; each a number,
+/// in the first list, then the label named by its oid and the name after a word that counts its bytes.
+pub fn bookmarks(c: anytype, v: *info.Bookmarks) @TypeOf(c.*).Error!void {
+    try c.list(u32, info.NumberedBookmark, &v.unknown_numbered, numberedBookmark);
+    try c.list(u32, info.Bookmark, &v.items, bookmark);
+}
+
+fn numberedBookmark(c: anytype, v: *info.NumberedBookmark) @TypeOf(c.*).Error!void {
+    try c.int(u32, &v.number);
+    try bookmark(c, &v.bookmark);
+}
+
+fn bookmark(c: anytype, v: *info.Bookmark) @TypeOf(c.*).Error!void {
+    try c.object(&v.label);
+    try countedText(c, &v.name);
+}
+
+/// DRAFT: BFAL: records after a word that counts them, each two words and a byte.
+pub fn bfal(c: anytype, v: *Slice(info.BfalRecord)) @TypeOf(c.*).Error!void {
+    try c.list(u32, info.BfalRecord, v, bfalRecord);
+}
+
+fn bfalRecord(c: anytype, v: *info.BfalRecord) @TypeOf(c.*).Error!void {
+    try c.int(u32, &v.unknown_0);
+    try c.int(u32, &v.unknown_4);
+    try c.int(u8, &v.unknown_8);
+}
+
+/// DRAFT: GCDI: records after a word that counts them, each a byte of its kind and, but for one that closes a scope,
+/// a word.
+pub fn gcdi(c: anytype, v: *Slice(info.GcdiRecord)) @TypeOf(c.*).Error!void {
+    try c.list(u32, info.GcdiRecord, v, gcdiRecord);
+}
+
+fn gcdiRecord(c: anytype, v: *info.GcdiRecord) @TypeOf(c.*).Error!void {
+    try c.int(info.GcdiRecord.Kind, &v.kind);
+    switch (v.kind) {
+        .item, .open => try c.int(u32, &v.word),
+        .close => if (@TypeOf(c.*).reads) {
+            v.word = 0;
+        } else if (v.word != 0) return @TypeOf(c.*).refused,
+        _ => return @TypeOf(c.*).refused,
+    }
+}
+
+/// DRAFT: Thirteen bytes.
+pub fn bytes13(c: anytype, v: *[13]u8) @TypeOf(c.*).Error!void {
+    try c.int([13]u8, v);
+}
+
 /// DRAFT: Twenty bytes.
 pub fn bytes20(c: anytype, v: *[20]u8) @TypeOf(c.*).Error!void {
     try c.int([20]u8, v);

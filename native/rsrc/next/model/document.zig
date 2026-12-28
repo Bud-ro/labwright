@@ -99,6 +99,22 @@ pub const Doc = extern struct {
     unknown_dldr: Slice(u32),
     /// DRAFT: the conditional compilation symbols and their values when the VI was saved
     symbols: ?*const Slice(info.Symbol),
+    /// DRAFT: the page setup for printing the VI
+    page_setup: ?*const info.PageSetup,
+    // TODO: one number per parameter of the connector pane, 0xffff or a small number; not decoded.
+    unknown_cpmp: ?*const Slice(u16),
+    // TODO: thirteen bytes, zero in every file; not decoded.
+    unknown_gcpr: ?*const [13]u8,
+    /// DRAFT: the bookmarks of the block diagram
+    bookmarks: ?*const info.Bookmarks,
+    // TODO: objects of the block diagram, nodes in nearly every list; what the list means is not known.
+    unknown_nuid: ?*const Slice(*const Object),
+    // TODO: terminal holders of the block diagram and numbers; what the list means is not known.
+    unknown_suid: ?*const Slice(info.NumberedObject),
+    // TODO: nodes of the block diagram and numbers; what the list means is not known.
+    unknown_bnid: ?*const Slice(info.NumberedObject),
+    unknown_bfal: ?*const Slice(info.BfalRecord),
+    unknown_gcdi: ?*const Slice(info.GcdiRecord),
     /// DRAFT: the named values the document keeps, in the order the file stores them
     tags: ?*const Slice(info.NamedValue),
     /// DRAFT: of a polymorphic VI, the names its selector shows

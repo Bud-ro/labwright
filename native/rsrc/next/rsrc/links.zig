@@ -42,6 +42,14 @@ pub fn list(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.constant(end_mark);
 }
 
+/// DRAFT: FPEx and BDEx: the count of the links of the list, then the extra word of each.
+pub fn extra(c: anytype, v: *Slice(Link)) @TypeOf(c.*).Error!void {
+    var n: u32 = @intCast(v.len);
+    try c.int(u32, &n);
+    if (n != v.len) return @TypeOf(c.*).refused;
+    for (@constCast(v.items())) |*l| try c.int(u32, &l.unknown_extra);
+}
+
 fn link(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
     try c.constant(entry_mark);
     if (@TypeOf(c.*).reads) {

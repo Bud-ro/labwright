@@ -105,8 +105,15 @@ typedef struct lwn_image lwn_image;
 typedef struct lwn_picc lwn_picc;
 typedef struct lwn_text_record lwn_text_record;
 typedef struct lwn_slice_symbol lwn_slice_symbol;
-typedef struct lwn_slice_named_value lwn_slice_named_value;
+typedef struct lwn_page_setup lwn_page_setup;
+typedef struct lwn_slice_numbered_bookmark lwn_slice_numbered_bookmark;
+typedef struct lwn_slice_bookmark lwn_slice_bookmark;
+typedef struct lwn_bookmarks lwn_bookmarks;
 typedef struct lwn_slice_object_ptr lwn_slice_object_ptr;
+typedef struct lwn_slice_numbered_object lwn_slice_numbered_object;
+typedef struct lwn_slice_bfal_record lwn_slice_bfal_record;
+typedef struct lwn_slice_gcdi_record lwn_slice_gcdi_record;
+typedef struct lwn_slice_named_value lwn_slice_named_value;
 typedef struct lwn_slice_link lwn_slice_link;
 typedef struct lwn_link_list lwn_link_list;
 typedef struct lwn_file lwn_file;
@@ -125,6 +132,9 @@ typedef struct lwn_catalog_refnum_kind lwn_catalog_refnum_kind;
 typedef struct lwn_catalog_primitive lwn_catalog_primitive;
 typedef struct lwn_catalog_icon_offset lwn_catalog_icon_offset;
 typedef struct lwn_symbol lwn_symbol;
+typedef struct lwn_numbered_object lwn_numbered_object;
+typedef struct lwn_bfal_record lwn_bfal_record;
+typedef struct lwn_gcdi_record lwn_gcdi_record;
 typedef struct lwn_point lwn_point;
 typedef struct lwn_timestamp lwn_timestamp;
 typedef union lwn_value_as lwn_value_as;
@@ -137,6 +147,8 @@ typedef struct lwn_slice_field lwn_slice_field;
 typedef struct lwn_object lwn_object;
 typedef struct lwn_paint lwn_paint;
 typedef struct lwn_font lwn_font;
+typedef struct lwn_bookmark lwn_bookmark;
+typedef struct lwn_numbered_bookmark lwn_numbered_bookmark;
 typedef struct lwn_named lwn_named;
 typedef struct lwn_slice_link_api_class lwn_slice_link_api_class;
 typedef struct lwn_slice_link_api_ancestor lwn_slice_link_api_ancestor;
@@ -1193,6 +1205,12 @@ typedef uint32_t lwn_data_space_flags;
 #define LWN_DATA_SPACE_FLAGS_HIGH 0x7fff0000u
 #define LWN_DATA_SPACE_FLAGS_HIGH_SHIFT 16
 
+typedef enum lwn_gcdi_record_kind : uint8_t {
+  LWN_GCDI_RECORD_KIND_ITEM = 1,
+  LWN_GCDI_RECORD_KIND_OPEN = 2,
+  LWN_GCDI_RECORD_KIND_CLOSE = 3,
+} lwn_gcdi_record_kind;
+
 // The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.
 typedef uint16_t lwn_function_connector;
 #define LWN_FUNCTION_CONNECTOR_TURN 0x7u
@@ -1659,6 +1677,17 @@ struct lwn_doc {
   lwn_slice_u32 unknown_dldr;
   // the conditional compilation symbols and their values when the VI was saved
   const lwn_slice_symbol *symbols;
+  // the page setup for printing the VI
+  const lwn_page_setup *page_setup;
+  const lwn_slice_u16 *unknown_cpmp;
+  const uint8_t (*unknown_gcpr)[13];
+  // the bookmarks of the block diagram
+  const lwn_bookmarks *bookmarks;
+  const lwn_slice_object_ptr *unknown_nuid;
+  const lwn_slice_numbered_object *unknown_suid;
+  const lwn_slice_numbered_object *unknown_bnid;
+  const lwn_slice_bfal_record *unknown_bfal;
+  const lwn_slice_gcdi_record *unknown_gcdi;
   // the named values the document keeps, in the order the file stores them
   const lwn_slice_named_value *tags;
   // of a polymorphic VI, the names its selector shows
@@ -2179,13 +2208,65 @@ struct lwn_slice_symbol {
   size_t len;
 };
 
-struct lwn_slice_named_value {
-  const lwn_named_value *ptr;
+// The page setup of a VI for printing.
+struct lwn_page_setup {
+  uint32_t unknown_4;
+  uint32_t unknown_8;
+  uint32_t unknown_12;
+  uint16_t printable_height_pixels;
+  uint16_t printable_width_pixels;
+  uint16_t printable_height_points;
+  uint16_t printable_width_points;
+  uint32_t pixels_per_point;
+  uint32_t unknown_36;
+  uint32_t unknown_40;
+  uint32_t unknown_44;
+  uint32_t unknown_76[4];
+  uint32_t margins[4];
+  uint32_t unknown_108;
+  uint16_t unknown_112[2];
+  float unknown_116;
+  lwn_slice_u32 unknown_tail;
+};
+
+struct lwn_slice_numbered_bookmark {
+  const lwn_numbered_bookmark *ptr;
   size_t len;
+};
+
+struct lwn_slice_bookmark {
+  const lwn_bookmark *ptr;
+  size_t len;
+};
+
+// The bookmarks of the block diagram: free labels whose text holds a word led by '#'.
+struct lwn_bookmarks {
+  lwn_slice_numbered_bookmark unknown_numbered;
+  lwn_slice_bookmark items;
 };
 
 struct lwn_slice_object_ptr {
   const lwn_object *const *ptr;
+  size_t len;
+};
+
+struct lwn_slice_numbered_object {
+  const lwn_numbered_object *ptr;
+  size_t len;
+};
+
+struct lwn_slice_bfal_record {
+  const lwn_bfal_record *ptr;
+  size_t len;
+};
+
+struct lwn_slice_gcdi_record {
+  const lwn_gcdi_record *ptr;
+  size_t len;
+};
+
+struct lwn_slice_named_value {
+  const lwn_named_value *ptr;
   size_t len;
 };
 
@@ -2197,6 +2278,7 @@ struct lwn_slice_link {
 // The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
 struct lwn_link_list {
   lwn_slice_link items;
+  bool holds_extra;
 };
 
 // A whole file that a document holds.
@@ -2323,6 +2405,24 @@ struct lwn_catalog_icon_offset {
 struct lwn_symbol {
   lwn_slice_u8 name;
   lwn_slice_u8 value;
+};
+
+// An object of the block diagram and a number beside it, as SUID and BNID pair them.
+struct lwn_numbered_object {
+  const lwn_object *object;
+  uint32_t number;
+};
+
+struct lwn_bfal_record {
+  uint32_t unknown_0;
+  uint32_t unknown_4;
+  uint8_t unknown_8;
+};
+
+struct lwn_gcdi_record {
+  lwn_gcdi_record_kind kind;
+  // 0 in a record that closes a scope, which stores none
+  uint32_t word;
 };
 
 // A point, vertical first as LabVIEW orders it.
@@ -2499,6 +2599,17 @@ struct lwn_font {
   uint16_t unknown_14;
 };
 
+struct lwn_bookmark {
+  const lwn_object *label;
+  // a word of the label's text led by '#', or in some files a line of the text that holds one
+  lwn_slice_u8 name;
+};
+
+struct lwn_numbered_bookmark {
+  uint32_t number;
+  lwn_bookmark bookmark;
+};
+
 // A file by its qualified name and its path.
 struct lwn_named {
   lwn_slice_slice_u8 name;
@@ -2543,6 +2654,7 @@ struct lwn_link {
   uint8_t unknown_reference[12];
   uint8_t unknown_reference_2[12];
   uint32_t unknown_typed_tail;
+  uint32_t unknown_extra;
   // the objects of the front panel or block diagram that use the target
   lwn_slice_object_ptr users;
   // of a link of the data space, the places in the data space that use the target, in bytes
@@ -3125,6 +3237,7 @@ static_assert(sizeof(lwn_axis) == 1, "lwn_axis");
 static_assert(sizeof(lwn_version_stage) == 1, "lwn_version_stage");
 static_assert(sizeof(lwn_measure_flavor) == 2, "lwn_measure_flavor");
 static_assert(sizeof(lwn_data_space_flags) == 4, "lwn_data_space_flags");
+static_assert(sizeof(lwn_gcdi_record_kind) == 1, "lwn_gcdi_record_kind");
 static_assert(sizeof(lwn_function_connector) == 2, "lwn_function_connector");
 static_assert(sizeof(lwn_value_kind) == 4, "lwn_value_kind");
 static_assert(sizeof(lwn_flags) == 4, "lwn_flags");
@@ -3207,7 +3320,7 @@ static_assert(sizeof(lwn_slice_resource) == 16, "lwn_slice_resource");
 static_assert(alignof(lwn_slice_resource) == 8, "lwn_slice_resource");
 static_assert(offsetof(lwn_slice_resource, ptr) == 0, "lwn_slice_resource.ptr");
 static_assert(offsetof(lwn_slice_resource, len) == 8, "lwn_slice_resource.len");
-static_assert(sizeof(lwn_doc) == 584, "lwn_doc");
+static_assert(sizeof(lwn_doc) == 656, "lwn_doc");
 static_assert(alignof(lwn_doc) == 8, "lwn_doc");
 static_assert(offsetof(lwn_doc, kind) == 0, "lwn_doc.kind");
 static_assert(offsetof(lwn_doc, name) == 8, "lwn_doc.name");
@@ -3248,18 +3361,27 @@ static_assert(offsetof(lwn_doc, compiled_code_signature) == 408, "lwn_doc.compil
 static_assert(offsetof(lwn_doc, object_signature) == 416, "lwn_doc.object_signature");
 static_assert(offsetof(lwn_doc, unknown_dldr) == 424, "lwn_doc.unknown_dldr");
 static_assert(offsetof(lwn_doc, symbols) == 440, "lwn_doc.symbols");
-static_assert(offsetof(lwn_doc, tags) == 448, "lwn_doc.tags");
-static_assert(offsetof(lwn_doc, selector_names) == 456, "lwn_doc.selector_names");
-static_assert(offsetof(lwn_doc, constant_folded) == 472, "lwn_doc.constant_folded");
-static_assert(offsetof(lwn_doc, loop_invariant) == 480, "lwn_doc.loop_invariant");
-static_assert(offsetof(lwn_doc, libraries) == 488, "lwn_doc.libraries");
-static_assert(offsetof(lwn_doc, vi_links) == 504, "lwn_doc.vi_links");
-static_assert(offsetof(lwn_doc, panel_links) == 512, "lwn_doc.panel_links");
-static_assert(offsetof(lwn_doc, diagram_links) == 520, "lwn_doc.diagram_links");
-static_assert(offsetof(lwn_doc, data_space_links) == 528, "lwn_doc.data_space_links");
-static_assert(offsetof(lwn_doc, members) == 536, "lwn_doc.members");
-static_assert(offsetof(lwn_doc, instances) == 552, "lwn_doc.instances");
-static_assert(offsetof(lwn_doc, undecoded) == 568, "lwn_doc.undecoded");
+static_assert(offsetof(lwn_doc, page_setup) == 448, "lwn_doc.page_setup");
+static_assert(offsetof(lwn_doc, unknown_cpmp) == 456, "lwn_doc.unknown_cpmp");
+static_assert(offsetof(lwn_doc, unknown_gcpr) == 464, "lwn_doc.unknown_gcpr");
+static_assert(offsetof(lwn_doc, bookmarks) == 472, "lwn_doc.bookmarks");
+static_assert(offsetof(lwn_doc, unknown_nuid) == 480, "lwn_doc.unknown_nuid");
+static_assert(offsetof(lwn_doc, unknown_suid) == 488, "lwn_doc.unknown_suid");
+static_assert(offsetof(lwn_doc, unknown_bnid) == 496, "lwn_doc.unknown_bnid");
+static_assert(offsetof(lwn_doc, unknown_bfal) == 504, "lwn_doc.unknown_bfal");
+static_assert(offsetof(lwn_doc, unknown_gcdi) == 512, "lwn_doc.unknown_gcdi");
+static_assert(offsetof(lwn_doc, tags) == 520, "lwn_doc.tags");
+static_assert(offsetof(lwn_doc, selector_names) == 528, "lwn_doc.selector_names");
+static_assert(offsetof(lwn_doc, constant_folded) == 544, "lwn_doc.constant_folded");
+static_assert(offsetof(lwn_doc, loop_invariant) == 552, "lwn_doc.loop_invariant");
+static_assert(offsetof(lwn_doc, libraries) == 560, "lwn_doc.libraries");
+static_assert(offsetof(lwn_doc, vi_links) == 576, "lwn_doc.vi_links");
+static_assert(offsetof(lwn_doc, panel_links) == 584, "lwn_doc.panel_links");
+static_assert(offsetof(lwn_doc, diagram_links) == 592, "lwn_doc.diagram_links");
+static_assert(offsetof(lwn_doc, data_space_links) == 600, "lwn_doc.data_space_links");
+static_assert(offsetof(lwn_doc, members) == 608, "lwn_doc.members");
+static_assert(offsetof(lwn_doc, instances) == 624, "lwn_doc.instances");
+static_assert(offsetof(lwn_doc, undecoded) == 640, "lwn_doc.undecoded");
 static_assert(sizeof(lwn_slice_catalog_field) == 16, "lwn_slice_catalog_field");
 static_assert(alignof(lwn_slice_catalog_field) == 8, "lwn_slice_catalog_field");
 static_assert(offsetof(lwn_slice_catalog_field, ptr) == 0, "lwn_slice_catalog_field.ptr");
@@ -3593,22 +3715,66 @@ static_assert(sizeof(lwn_slice_symbol) == 16, "lwn_slice_symbol");
 static_assert(alignof(lwn_slice_symbol) == 8, "lwn_slice_symbol");
 static_assert(offsetof(lwn_slice_symbol, ptr) == 0, "lwn_slice_symbol.ptr");
 static_assert(offsetof(lwn_slice_symbol, len) == 8, "lwn_slice_symbol.len");
-static_assert(sizeof(lwn_slice_named_value) == 16, "lwn_slice_named_value");
-static_assert(alignof(lwn_slice_named_value) == 8, "lwn_slice_named_value");
-static_assert(offsetof(lwn_slice_named_value, ptr) == 0, "lwn_slice_named_value.ptr");
-static_assert(offsetof(lwn_slice_named_value, len) == 8, "lwn_slice_named_value.len");
+static_assert(sizeof(lwn_page_setup) == 96, "lwn_page_setup");
+static_assert(alignof(lwn_page_setup) == 8, "lwn_page_setup");
+static_assert(offsetof(lwn_page_setup, unknown_4) == 0, "lwn_page_setup.unknown_4");
+static_assert(offsetof(lwn_page_setup, unknown_8) == 4, "lwn_page_setup.unknown_8");
+static_assert(offsetof(lwn_page_setup, unknown_12) == 8, "lwn_page_setup.unknown_12");
+static_assert(offsetof(lwn_page_setup, printable_height_pixels) == 12, "lwn_page_setup.printable_height_pixels");
+static_assert(offsetof(lwn_page_setup, printable_width_pixels) == 14, "lwn_page_setup.printable_width_pixels");
+static_assert(offsetof(lwn_page_setup, printable_height_points) == 16, "lwn_page_setup.printable_height_points");
+static_assert(offsetof(lwn_page_setup, printable_width_points) == 18, "lwn_page_setup.printable_width_points");
+static_assert(offsetof(lwn_page_setup, pixels_per_point) == 20, "lwn_page_setup.pixels_per_point");
+static_assert(offsetof(lwn_page_setup, unknown_36) == 24, "lwn_page_setup.unknown_36");
+static_assert(offsetof(lwn_page_setup, unknown_40) == 28, "lwn_page_setup.unknown_40");
+static_assert(offsetof(lwn_page_setup, unknown_44) == 32, "lwn_page_setup.unknown_44");
+static_assert(offsetof(lwn_page_setup, unknown_76) == 36, "lwn_page_setup.unknown_76");
+static_assert(offsetof(lwn_page_setup, margins) == 52, "lwn_page_setup.margins");
+static_assert(offsetof(lwn_page_setup, unknown_108) == 68, "lwn_page_setup.unknown_108");
+static_assert(offsetof(lwn_page_setup, unknown_112) == 72, "lwn_page_setup.unknown_112");
+static_assert(offsetof(lwn_page_setup, unknown_116) == 76, "lwn_page_setup.unknown_116");
+static_assert(offsetof(lwn_page_setup, unknown_tail) == 80, "lwn_page_setup.unknown_tail");
+static_assert(sizeof(lwn_slice_numbered_bookmark) == 16, "lwn_slice_numbered_bookmark");
+static_assert(alignof(lwn_slice_numbered_bookmark) == 8, "lwn_slice_numbered_bookmark");
+static_assert(offsetof(lwn_slice_numbered_bookmark, ptr) == 0, "lwn_slice_numbered_bookmark.ptr");
+static_assert(offsetof(lwn_slice_numbered_bookmark, len) == 8, "lwn_slice_numbered_bookmark.len");
+static_assert(sizeof(lwn_slice_bookmark) == 16, "lwn_slice_bookmark");
+static_assert(alignof(lwn_slice_bookmark) == 8, "lwn_slice_bookmark");
+static_assert(offsetof(lwn_slice_bookmark, ptr) == 0, "lwn_slice_bookmark.ptr");
+static_assert(offsetof(lwn_slice_bookmark, len) == 8, "lwn_slice_bookmark.len");
+static_assert(sizeof(lwn_bookmarks) == 32, "lwn_bookmarks");
+static_assert(alignof(lwn_bookmarks) == 8, "lwn_bookmarks");
+static_assert(offsetof(lwn_bookmarks, unknown_numbered) == 0, "lwn_bookmarks.unknown_numbered");
+static_assert(offsetof(lwn_bookmarks, items) == 16, "lwn_bookmarks.items");
 static_assert(sizeof(lwn_slice_object_ptr) == 16, "lwn_slice_object_ptr");
 static_assert(alignof(lwn_slice_object_ptr) == 8, "lwn_slice_object_ptr");
 static_assert(offsetof(lwn_slice_object_ptr, ptr) == 0, "lwn_slice_object_ptr.ptr");
 static_assert(offsetof(lwn_slice_object_ptr, len) == 8, "lwn_slice_object_ptr.len");
+static_assert(sizeof(lwn_slice_numbered_object) == 16, "lwn_slice_numbered_object");
+static_assert(alignof(lwn_slice_numbered_object) == 8, "lwn_slice_numbered_object");
+static_assert(offsetof(lwn_slice_numbered_object, ptr) == 0, "lwn_slice_numbered_object.ptr");
+static_assert(offsetof(lwn_slice_numbered_object, len) == 8, "lwn_slice_numbered_object.len");
+static_assert(sizeof(lwn_slice_bfal_record) == 16, "lwn_slice_bfal_record");
+static_assert(alignof(lwn_slice_bfal_record) == 8, "lwn_slice_bfal_record");
+static_assert(offsetof(lwn_slice_bfal_record, ptr) == 0, "lwn_slice_bfal_record.ptr");
+static_assert(offsetof(lwn_slice_bfal_record, len) == 8, "lwn_slice_bfal_record.len");
+static_assert(sizeof(lwn_slice_gcdi_record) == 16, "lwn_slice_gcdi_record");
+static_assert(alignof(lwn_slice_gcdi_record) == 8, "lwn_slice_gcdi_record");
+static_assert(offsetof(lwn_slice_gcdi_record, ptr) == 0, "lwn_slice_gcdi_record.ptr");
+static_assert(offsetof(lwn_slice_gcdi_record, len) == 8, "lwn_slice_gcdi_record.len");
+static_assert(sizeof(lwn_slice_named_value) == 16, "lwn_slice_named_value");
+static_assert(alignof(lwn_slice_named_value) == 8, "lwn_slice_named_value");
+static_assert(offsetof(lwn_slice_named_value, ptr) == 0, "lwn_slice_named_value.ptr");
+static_assert(offsetof(lwn_slice_named_value, len) == 8, "lwn_slice_named_value.len");
 static_assert(sizeof(lwn_slice_link) == 16, "lwn_slice_link");
 static_assert(alignof(lwn_slice_link) == 8, "lwn_slice_link");
 static_assert(offsetof(lwn_slice_link, ptr) == 0, "lwn_slice_link.ptr");
 static_assert(offsetof(lwn_slice_link, len) == 8, "lwn_slice_link.len");
-static_assert(sizeof(lwn_link_list) == 16, "lwn_link_list");
+static_assert(sizeof(lwn_link_list) == 24, "lwn_link_list");
 static_assert(alignof(lwn_link_list) == 8, "lwn_link_list");
 static_assert(offsetof(lwn_link_list, items) == 0, "lwn_link_list.items");
-static_assert(sizeof(lwn_file) == 608, "lwn_file");
+static_assert(offsetof(lwn_link_list, holds_extra) == 16, "lwn_link_list.holds_extra");
+static_assert(sizeof(lwn_file) == 680, "lwn_file");
 static_assert(alignof(lwn_file) == 8, "lwn_file");
 static_assert(offsetof(lwn_file, id) == 0, "lwn_file.id");
 static_assert(offsetof(lwn_file, name) == 8, "lwn_file.name");
@@ -3689,6 +3855,19 @@ static_assert(sizeof(lwn_symbol) == 32, "lwn_symbol");
 static_assert(alignof(lwn_symbol) == 8, "lwn_symbol");
 static_assert(offsetof(lwn_symbol, name) == 0, "lwn_symbol.name");
 static_assert(offsetof(lwn_symbol, value) == 16, "lwn_symbol.value");
+static_assert(sizeof(lwn_numbered_object) == 16, "lwn_numbered_object");
+static_assert(alignof(lwn_numbered_object) == 8, "lwn_numbered_object");
+static_assert(offsetof(lwn_numbered_object, object) == 0, "lwn_numbered_object.object");
+static_assert(offsetof(lwn_numbered_object, number) == 8, "lwn_numbered_object.number");
+static_assert(sizeof(lwn_bfal_record) == 12, "lwn_bfal_record");
+static_assert(alignof(lwn_bfal_record) == 4, "lwn_bfal_record");
+static_assert(offsetof(lwn_bfal_record, unknown_0) == 0, "lwn_bfal_record.unknown_0");
+static_assert(offsetof(lwn_bfal_record, unknown_4) == 4, "lwn_bfal_record.unknown_4");
+static_assert(offsetof(lwn_bfal_record, unknown_8) == 8, "lwn_bfal_record.unknown_8");
+static_assert(sizeof(lwn_gcdi_record) == 8, "lwn_gcdi_record");
+static_assert(alignof(lwn_gcdi_record) == 4, "lwn_gcdi_record");
+static_assert(offsetof(lwn_gcdi_record, kind) == 0, "lwn_gcdi_record.kind");
+static_assert(offsetof(lwn_gcdi_record, word) == 4, "lwn_gcdi_record.word");
 static_assert(sizeof(lwn_point) == 4, "lwn_point");
 static_assert(alignof(lwn_point) == 2, "lwn_point");
 static_assert(offsetof(lwn_point, v) == 0, "lwn_point.v");
@@ -3756,6 +3935,14 @@ static_assert(offsetof(lwn_font, weight) == 20, "lwn_font.weight");
 static_assert(offsetof(lwn_font, cell_height) == 22, "lwn_font.cell_height");
 static_assert(offsetof(lwn_font, unknown_12) == 24, "lwn_font.unknown_12");
 static_assert(offsetof(lwn_font, unknown_14) == 26, "lwn_font.unknown_14");
+static_assert(sizeof(lwn_bookmark) == 24, "lwn_bookmark");
+static_assert(alignof(lwn_bookmark) == 8, "lwn_bookmark");
+static_assert(offsetof(lwn_bookmark, label) == 0, "lwn_bookmark.label");
+static_assert(offsetof(lwn_bookmark, name) == 8, "lwn_bookmark.name");
+static_assert(sizeof(lwn_numbered_bookmark) == 32, "lwn_numbered_bookmark");
+static_assert(alignof(lwn_numbered_bookmark) == 8, "lwn_numbered_bookmark");
+static_assert(offsetof(lwn_numbered_bookmark, number) == 0, "lwn_numbered_bookmark.number");
+static_assert(offsetof(lwn_numbered_bookmark, bookmark) == 8, "lwn_numbered_bookmark.bookmark");
 static_assert(sizeof(lwn_named) == 40, "lwn_named");
 static_assert(alignof(lwn_named) == 8, "lwn_named");
 static_assert(offsetof(lwn_named, name) == 0, "lwn_named.name");
@@ -3775,7 +3962,7 @@ static_assert(offsetof(lwn_link_api, unknown_data) == 16, "lwn_link_api.unknown_
 static_assert(offsetof(lwn_link_api, classes) == 32, "lwn_link_api.classes");
 static_assert(offsetof(lwn_link_api, unknown_end) == 48, "lwn_link_api.unknown_end");
 static_assert(offsetof(lwn_link_api, ancestry) == 56, "lwn_link_api.ancestry");
-static_assert(sizeof(lwn_link) == 368, "lwn_link");
+static_assert(sizeof(lwn_link) == 376, "lwn_link");
 static_assert(alignof(lwn_link) == 8, "lwn_link");
 static_assert(offsetof(lwn_link, kind) == 0, "lwn_link.kind");
 static_assert(offsetof(lwn_link, name) == 8, "lwn_link.name");
@@ -3788,17 +3975,18 @@ static_assert(offsetof(lwn_link, unknown_reference_flags) == 80, "lwn_link.unkno
 static_assert(offsetof(lwn_link, unknown_reference) == 81, "lwn_link.unknown_reference");
 static_assert(offsetof(lwn_link, unknown_reference_2) == 93, "lwn_link.unknown_reference_2");
 static_assert(offsetof(lwn_link, unknown_typed_tail) == 108, "lwn_link.unknown_typed_tail");
-static_assert(offsetof(lwn_link, users) == 112, "lwn_link.users");
-static_assert(offsetof(lwn_link, data_offsets) == 128, "lwn_link.data_offsets");
-static_assert(offsetof(lwn_link, unknown_words) == 144, "lwn_link.unknown_words");
-static_assert(offsetof(lwn_link, library_path) == 160, "lwn_link.library_path");
-static_assert(offsetof(lwn_link, entry) == 184, "lwn_link.entry");
-static_assert(offsetof(lwn_link, guid) == 200, "lwn_link.guid");
-static_assert(offsetof(lwn_link, texts) == 216, "lwn_link.texts");
-static_assert(offsetof(lwn_link, unknown_boolean) == 232, "lwn_link.unknown_boolean");
-static_assert(offsetof(lwn_link, unknown) == 240, "lwn_link.unknown");
-static_assert(offsetof(lwn_link, unknown_target) == 256, "lwn_link.unknown_target");
-static_assert(offsetof(lwn_link, api) == 296, "lwn_link.api");
+static_assert(offsetof(lwn_link, unknown_extra) == 112, "lwn_link.unknown_extra");
+static_assert(offsetof(lwn_link, users) == 120, "lwn_link.users");
+static_assert(offsetof(lwn_link, data_offsets) == 136, "lwn_link.data_offsets");
+static_assert(offsetof(lwn_link, unknown_words) == 152, "lwn_link.unknown_words");
+static_assert(offsetof(lwn_link, library_path) == 168, "lwn_link.library_path");
+static_assert(offsetof(lwn_link, entry) == 192, "lwn_link.entry");
+static_assert(offsetof(lwn_link, guid) == 208, "lwn_link.guid");
+static_assert(offsetof(lwn_link, texts) == 224, "lwn_link.texts");
+static_assert(offsetof(lwn_link, unknown_boolean) == 240, "lwn_link.unknown_boolean");
+static_assert(offsetof(lwn_link, unknown) == 248, "lwn_link.unknown");
+static_assert(offsetof(lwn_link, unknown_target) == 264, "lwn_link.unknown_target");
+static_assert(offsetof(lwn_link, api) == 304, "lwn_link.api");
 static_assert(sizeof(lwn_unit_term) == 4, "lwn_unit_term");
 static_assert(alignof(lwn_unit_term) == 2, "lwn_unit_term");
 static_assert(offsetof(lwn_unit_term, unknown_0) == 0, "lwn_unit_term.unknown_0");

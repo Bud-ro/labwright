@@ -1,6 +1,7 @@
 //! DRAFT: What a document records about itself beside its panels and diagrams: its fonts, its history and
 //! its signatures. Every type is laid out for C.
 
+const Object = @import("tree.zig").Object;
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 const Variant = @import("tree.zig").Variant;
@@ -76,6 +77,78 @@ pub const History = extern struct {
 pub const NamedValue = extern struct {
     name: Slice(u8),
     value: Variant,
+};
+
+// TODO: what LabVIEW keeps of the page setup for printing is not decoded. The names are those the old reader gave,
+// which no corpus law establishes; the words are little-endian, in a few files byte-swapped.
+/// DRAFT: The page setup of a VI for printing.
+pub const PageSetup = extern struct {
+    // TODO: 1, or 0x01000000 in a few files.
+    unknown_4: u32,
+    unknown_8: u32,
+    unknown_12: u32,
+    printable_height_pixels: u16,
+    printable_width_pixels: u16,
+    printable_height_points: u16,
+    printable_width_points: u16,
+    pixels_per_point: u32,
+    unknown_36: u32,
+    // TODO: big-endian; 2 in nearly every file.
+    unknown_40: u32,
+    // TODO: big-endian; 0 or 1.
+    unknown_44: u32,
+    unknown_76: [4]u32,
+    margins: [4]u32,
+    unknown_108: u32,
+    // TODO: equal to the printable height and width in points in every file but one.
+    unknown_112: [2]u16,
+    // TODO: one half in every file.
+    unknown_116: f32,
+    // TODO: big-endian words after the record; one file holds two.
+    unknown_tail: Slice(u32),
+};
+
+/// DRAFT: The bookmarks of the block diagram: free labels whose text holds a word led by '#'.
+pub const Bookmarks = extern struct {
+    // TODO: a list of the bookmarks each after a number, beside the plain list; what the number means is not known.
+    unknown_numbered: Slice(NumberedBookmark),
+    items: Slice(Bookmark),
+};
+
+pub const Bookmark = extern struct {
+    label: *const Object,
+    /// DRAFT: a word of the label's text led by '#', or in some files a line of the text that holds one
+    name: Slice(u8),
+};
+
+pub const NumberedBookmark = extern struct {
+    number: u32,
+    bookmark: Bookmark,
+};
+
+/// DRAFT: An object of the block diagram and a number beside it, as SUID and BNID pair them.
+pub const NumberedObject = extern struct {
+    object: *const Object,
+    // TODO: not decoded; it does not fall from one pair to the next in most lists.
+    number: u32,
+};
+
+// TODO: what a BFAL record means is not decoded.
+pub const BfalRecord = extern struct {
+    // TODO: the oid of an object of the block diagram in nearly every record, not falling from one record to the next.
+    unknown_0: u32,
+    unknown_4: u32,
+    // TODO: odd in nearly every record.
+    unknown_8: u8,
+};
+
+// TODO: what a GCDI record means is not decoded.
+pub const GcdiRecord = extern struct {
+    kind: Kind,
+    /// DRAFT: 0 in a record that closes a scope, which stores none
+    word: u32,
+
+    pub const Kind = enum(u8) { item = 1, open = 2, close = 3, _ };
 };
 
 /// DRAFT: A conditional compilation symbol and its value when the VI was saved.

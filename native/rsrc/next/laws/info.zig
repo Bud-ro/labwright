@@ -119,7 +119,98 @@ fn fontsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     if (f.items.len < 3) ctx.fail("{d} fonts", .{f.items.len});
 }
 
+fn pageSetupWords(ctx: *Ctx, doc: *const lw.Doc) void {
+    const p = doc.page_setup orelse return ctx.skip();
+    if (p.unknown_116 != 0.5) ctx.fail("the float at 116 is {d}", .{p.unknown_116});
+    if (p.unknown_4 != 1 and p.unknown_4 != 0x01000000) ctx.fail("the word at 4 is 0x{x}", .{p.unknown_4});
+}
+
+fn paneNumbers(ctx: *Ctx, doc: *const lw.Doc) void {
+    const numbers = doc.unknown_cpmp orelse return ctx.skip();
+    const pane = doc.connector_pane orelse return ctx.skip();
+    if (pane.*.code != .function) return ctx.fail("the connector pane is of code {t}", .{pane.*.code});
+    const n = pane.*.as.function.parameters.len;
+    if (numbers.len != n) ctx.fail("{d} numbers for {d} parameters", .{ numbers.len, n });
+}
+
+fn gcprZero(ctx: *Ctx, doc: *const lw.Doc) void {
+    const b = doc.unknown_gcpr orelse return ctx.skip();
+    if (!std.mem.allEqual(u8, b, 0)) ctx.fail("GCPR holds a byte not zero", .{});
+}
+
+fn uidLists(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.unknown_nuid == null and doc.unknown_suid == null and doc.unknown_bnid == null) return ctx.skip();
+    const bd = doc.block_diagram orelse return ctx.fail("lists without a block diagram", .{});
+    if (doc.unknown_nuid) |l| for (l.items()) |o| {
+        if (!law.inHeap(bd, o)) ctx.fail("NUID names object {d}, not of the block diagram", .{o.oid});
+    };
+    for ([_]?*const lw.Slice(lw.NumberedObject){ doc.unknown_suid, doc.unknown_bnid }) |list| {
+        for ((list orelse continue).items()) |p| {
+            if (!law.inHeap(bd, p.object)) ctx.fail("object {d} is not of the block diagram", .{p.object.oid});
+        }
+    }
+}
+
+fn uidsTogether(ctx: *Ctx, doc: *const lw.Doc) void {
+    const suid = doc.unknown_suid != null or holds(doc, "SUID");
+    const bnid = doc.unknown_bnid != null or holds(doc, "BNID");
+    if (!suid and !bnid) return ctx.skip();
+    if (suid != bnid) ctx.fail("SUID and BNID apart", .{});
+}
+
+fn holds(doc: *const lw.Doc, tag: []const u8) bool {
+    for (doc.undecoded.items()) |r| {
+        if (std.mem.eql(u8, &r.tag, tag)) return true;
+    }
+    return false;
+}
+
+fn bfalRising(ctx: *Ctx, doc: *const lw.Doc) void {
+    const records = (doc.unknown_bfal orelse return ctx.skip()).items();
+    for (records[@min(1, records.len)..], 0..) |r, k| {
+        if (r.unknown_0 < records[k].unknown_0) return ctx.fail("record {d} falls from {d} to {d}", .{ k + 1, records[k].unknown_0, r.unknown_0 });
+    }
+}
+
+fn gcdiNests(ctx: *Ctx, doc: *const lw.Doc) void {
+    const records = (doc.unknown_gcdi orelse return ctx.skip()).items();
+    var depth: usize = 0;
+    for (records, 0..) |r, k| switch (r.kind) {
+        .open => depth += 1,
+        .close => {
+            if (depth == 0) return ctx.fail("record {d} closes no scope", .{k});
+            depth -= 1;
+        },
+        .item, _ => {},
+    };
+    if (depth != 0) ctx.fail("{d} scopes left open", .{depth});
+}
+
+fn bookmarksOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
+    const b = doc.bookmarks orelse return ctx.skip();
+    const bd = doc.block_diagram orelse return ctx.fail("bookmarks without a block diagram", .{});
+    for (b.unknown_numbered.items()) |n| check(ctx, bd, n.bookmark);
+    for (b.items.items()) |x| check(ctx, bd, x);
+}
+
+fn check(ctx: *Ctx, bd: *const lw.Heap, b: lw.Bookmark) void {
+    if (b.label.kind != .label or !law.inHeap(bd, b.label)) ctx.fail("bookmark {s} names object {d}, no label of the block diagram", .{ b.name.items(), b.label.oid });
+    if (std.mem.findScalar(u8, b.name.items(), '#') == null) ctx.fail("bookmark {s} holds no #", .{b.name.items()});
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "bookmarks_decoded", .statement = "no BKMK resource of a document stays undecoded", .check = .{ .document = decoded("BKMK") } },
+    .{ .name = "bookmarks_on_labels", .statement = "every bookmark names a label of the block diagram, and its name holds #", .check = .{ .document = bookmarksOnDiagram } },
+    .{ .name = "uid_lists_decoded", .statement = "no NUID, SUID, BNID, BFAL or GCDI resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "NUID", "SUID", "BNID", "BFAL", "GCDI" }) }, .expect = .{ .documents = 102, .violations = 126, .reason = "96 NUID, 24 SUID and 6 BNID resources name an oid that is no object of the document" } },
+    .{ .name = "uid_lists_on_diagram", .statement = "every object NUID, SUID and BNID name is of the block diagram", .check = .{ .document = uidLists } },
+    .{ .name = "uid_lists_together", .statement = "a document holds SUID exactly when it holds BNID", .check = .{ .document = uidsTogether } },
+    .{ .name = "bfal_rising", .statement = "the first word of every BFAL record is no less than that of the record before", .check = .{ .document = bfalRising } },
+    .{ .name = "gcdi_scopes_nest", .statement = "the GCDI records that open and close scopes nest as brackets", .check = .{ .document = gcdiNests } },
+    .{ .name = "page_setup_decoded", .statement = "no PRT resource of a document stays undecoded", .check = .{ .document = decoded("PRT ") } },
+    .{ .name = "page_setup_words", .statement = "the float at offset 116 of every page setup is one half and its word at 4 is 1 or 0x01000000", .check = .{ .document = pageSetupWords } },
+    .{ .name = "pane_numbers_decoded", .statement = "no CPMp or GCPR resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "CPMp", "GCPR" }) } },
+    .{ .name = "pane_numbers_per_parameter", .statement = "a document with a connector pane holds, where it holds CPMp, one number per parameter of the pane", .check = .{ .document = paneNumbers } },
+    .{ .name = "gcpr_zero", .statement = "every GCPR resource is thirteen zero bytes", .check = .{ .document = gcprZero } },
     .{ .name = "fonts_decoded", .statement = "no FTAB resource of a document stays undecoded", .check = .{ .document = decoded("FTAB") } },
     .{ .name = "history_decoded", .statement = "no HIST resource of a document stays undecoded", .check = .{ .document = decoded("HIST") } },
     .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 86, .violations = 495, .reason = "66 descriptions end in zero bytes past the count of their text, how many is not known; 19 LLBs and one menu hold 429 named descriptions of many ids, which the model does not hold yet" } },
