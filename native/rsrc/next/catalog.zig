@@ -619,6 +619,15 @@ pub const replacements = [_]Replacement{
     .{ .field = .selectRangeList, .by = .selectRangeList2, .classes = &.{.case_structure} },
 };
 
+/// DRAFT: A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
+/// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and the
+/// field is written with no bytes or not at all.
+pub const DataSpaceHeld = struct { field: FieldId, classes: []const Class, before: Release };
+
+pub const data_space_held = [_]DataSpaceHeld{
+    .{ .field = .constValue, .classes = &.{.constant}, .before = .{ .major = 10, .minor = 0 } },
+};
+
 fn unnamed(n: u10) FieldId {
     return @fromBackingInt(n);
 }

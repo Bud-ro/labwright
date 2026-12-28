@@ -21,6 +21,7 @@ const versions = @import("../model/versions.zig");
 const zlib = @import("zlib.zig");
 const CodePage = text.CodePage;
 const Doc = model.Doc;
+const DataSpace = @import("../model/types.zig").DataSpace;
 const Heap = @import("../model/tree.zig").Heap;
 const Icon = @import("../model/pictures.zig").Icon;
 const LinkList = @import("../model/deps.zig").LinkList;
@@ -28,6 +29,7 @@ const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
 const Settings = versions.Settings;
 const Stamp = versions.Stamp;
+const Value = @import("../model/tree.zig").Value;
 const Version = versions.Version;
 
 const Tag = [4]u8;
@@ -49,6 +51,7 @@ const type_refs = [_]TypeRef{
 };
 const position_len = 2;
 const type_map: Tag = "TM80".*;
+const data_space_values: Tag = "DFDS".*;
 const libraries: Tag = "LIBN".*;
 /// DRAFT: A link list resource, the member of `Doc` that holds it, and the four characters it belongs to;
 /// null for those of the kind of file.
@@ -205,6 +208,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var heap_types_body: ?[]const u8 = null;
     var ref_bodies: [type_refs.len]?[]const u8 = @splat(null);
     var map_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
+    var value_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
     var library_body: ?[]const u8 = null;
     var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
@@ -241,6 +245,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (icons.decode(d, owned)) |pixels| try read_icons.append(arena, .{ .id = r.id, .name = .of(own_name), .depth = d, .pixels = pixels });
         }
         if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(arena, .{ r.id, owned });
+        if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(arena, .{ r.id, owned });
         if (r.id == 0 and r.name.len == 0) {
             if (is(r.tag, &type_list)) types_body = owned;
             if (is(r.tag, &heap_type_run)) heap_types_body = owned;
@@ -391,11 +396,18 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .undecoded = .empty,
     };
     if (kept_types.types.len != 0) {
-        var spaces: std.ArrayList(@import("../model/types.zig").DataSpace) = try .initCapacity(arena, map_bodies.items.len);
+        var spaces: std.ArrayList(DataSpace) = try .initCapacity(arena, map_bodies.items.len);
         for (map_bodies.items) |m| {
-            if (try maps.decode(arena, m[0], kept_types.top, m[1])) |space| spaces.appendAssumeCapacity(space);
+            var space = try maps.decode(arena, m[0], kept_types.top, m[1]) orelse continue;
+            for (value_bodies.items) |b| {
+                if (b[0] == space.id) space.values = try dataSpaceValues(arena, page, version, space, b[1]);
+            }
+            spaces.appendAssumeCapacity(space);
         }
         doc.data_spaces = .of(spaces.items);
+        for (spaces.items) |*space| {
+            if (space.id == 0 and space.values.len != 0) try heap.fillDataSpaceValues(arena, read_heaps.entries, space, version);
+        }
     }
     inline for (type_refs, ref_bodies) |t, body| {
         if (body) |b| {
@@ -521,6 +533,21 @@ fn Candidate(T: type) type {
     return struct { read: T, body: []const u8 };
 }
 
+/// DRAFT: The values `body`, a DFDS resource, holds of `space`, their texts in `page`; empty where it does not
+/// hold them in the form `maps.values` reads and writes.
+fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Value) {
+    if (space.types.len == 0) return .empty;
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var no_fixups: std.ArrayList(codec.Fixup) = .empty;
+    var own = space;
+    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
+    maps.values(&r, &own) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .empty;
+    if (!r.done()) return .empty;
+    for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return .empty);
+    if (!try reverses(arena, codec.encode(maps.values, arena, page, version, &own), body)) return .empty;
+    return own.values;
+}
+
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
 fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
@@ -572,9 +599,9 @@ fn holds(doc: *const Doc, tag: Tag, id: i32) bool {
     }
     if (is(tag, &named_by)) return doc.settings != null and id == 0;
     if (is(tag, &type_list) or is(tag, &heap_type_run)) return doc.types.len != 0 and id == 0;
-    if (is(tag, &type_map)) {
+    if (is(tag, &type_map) or is(tag, &data_space_values)) {
         for (doc.data_spaces.items()) |m| {
-            if (m.id == id) return true;
+            if (m.id == id) return is(tag, &type_map) or m.values.len != 0;
         }
         return false;
     }
@@ -624,12 +651,15 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + link_lists.len + doc.icons.len + manyCount(doc) + singles.len + 5);
     if (doc.types.len != 0) {
         list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items()) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
     }
-    for (doc.data_spaces.items()) |*m| list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, doc.top_types.items(), m) });
+    for (doc.data_spaces.items()) |*m| {
+        list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, doc.top_types.items(), m) });
+        if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encode(maps.values, scratch, page, doc.version(), m) });
+    }
     inline for (type_refs) |t| {
         if (@field(doc, t.field)) |entry| {
             const b = try scratch.alloc(u8, position_len);

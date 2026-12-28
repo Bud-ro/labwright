@@ -10,6 +10,7 @@ const catalog = @import("../catalog.zig");
 const model = @import("../model/tree.zig");
 const text = @import("text.zig");
 const CodePage = text.CodePage;
+const DataSpace = types.DataSpace;
 const Field = model.Field;
 const Item = model.Item;
 const Object = model.Object;
@@ -696,7 +697,15 @@ fn inRest(o: *const Object, id: catalog.FieldId) bool {
 
 /// DRAFT: Whether emit writes member `m` of `o` for LabVIEW of `version`.
 fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
-    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id);
+    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id) and !dataSpaceHeld(o.class, m.id, version);
+}
+
+/// DRAFT: Whether LabVIEW of `version` holds field `id` of an object of `class` in the data space.
+pub fn dataSpaceHeld(class: catalog.Class, id: catalog.FieldId, version: ?Version) bool {
+    for (catalog.data_space_held) |h| {
+        if (h.field == id and std.mem.findScalar(catalog.Class, h.classes, class) != null and !atLeast(version, h.before)) return true;
+    }
+    return false;
 }
 
 fn replaced(o: *const Object, id: catalog.FieldId) bool {
@@ -877,7 +886,7 @@ fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!boo
                 const x = try convert(d, m, v) orelse return false;
                 const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;
                 const default = if (v.kind == .reference) !named else isDefault(m, o, &x);
-                if (default and !always(o.class, m.id, d.version)) return false;
+                if (default and !always(o.class, m.id, d.version) or dataSpaceHeld(o.class, m.id, d.version)) return false;
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
@@ -1457,6 +1466,25 @@ pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry) error{
     }
 }
 
+/// DRAFT: Gives every constant whose value `catalog.data_space_held` holds in `space`, the data space of id 0, the
+/// value of the entry its tdOffset names as its constValue, allocated in `arena`.
+pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, space: *const DataSpace, version: ?Version) error{OutOfMemory}!void {
+    for (entries) |e| {
+        if (e.object.kind != .constant or !dataSpaceHeld(e.object.class, .constValue, version)) continue;
+        const k = for (e.object.rest.items()) |f| {
+            if (f.id == .tdOffset and f.value.kind == .number) break f.value.as.number;
+        } else continue;
+        if (k < 0 or k >= space.values.len) continue;
+        const at: usize = @intCast(k);
+        const t = e.object.typeDescIndex orelse continue;
+        if (space.types.items()[at] != t.*) continue;
+        const v = space.values.items()[at];
+        // TODO: an entry of bit_11, which holds no value, read as giving the constant the default value of its
+        // type, as the old reader read it; not established.
+        e.object.as.constant.constValue = if (space.flags.items()[at].bit_11 and eql(v, Value.empty)) try flat.default(arena, t.*) else v;
+    }
+}
+
 /// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
     return types.resolved((o.typeDescIndex orelse return null).*);
@@ -1490,6 +1518,7 @@ pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds,
     if (form == .typed_flat) {
         const b = if (stored.len != 0 and std.mem.allEqual(u8, stored, 0)) stored[0 .. stored.len - 1] else stored;
         const v = try flat.read(arena, page, t, b) orelse return null;
+        if (v.kind == .typed) return null;
         const back = try flatBytes(arena, page, t, &v) orelse return null;
         return if (std.mem.eql(u8, back, stored)) v else null;
     }

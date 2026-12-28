@@ -499,9 +499,8 @@ pub const Part = extern struct {
 /// DRAFT: A constant of a block diagram: the control that shows its value.
 pub const Constant = extern struct {
     ddoRef: ?*const Object = null,
-    // TODO: a file of LabVIEW before 10.0 holds the value in its data space, at the place tdOffset names, which
-    // is not decoded; the member then holds no bytes.
-    /// DRAFT: the value, of the constant's type
+    /// DRAFT: the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data
+    /// space its tdOffset names, which emit writes there, and no bytes where that data space is not decoded
     constValue: Value = .empty,
 };
 
@@ -644,7 +643,7 @@ pub const Value = extern struct {
         reference: ?*const Object,
         // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
         // number, a variant, a picture, a refnum of a kind whose flattened form is not decoded or a type that holds
-        // one, or of an object whose type is not known.
+        // one, or of an object whose type is not known; in a data space, also of a block or a pointer.
         typed: Slice(u8),
         /// DRAFT: the entry of the document's top types that names the type
         type: *const *const Type,

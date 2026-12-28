@@ -1,13 +1,18 @@
 //! DRAFT: The data spaces of a document, each a type map resource (TM80): packed words, each a big-endian half-word when it is below 0x8000, else a
 //! big-endian word with its high bit set: the count of entries, the place in the top types of the first,
-//! counted from 1, then the flags of each entry.
+//! counted from 1, then the flags of each entry. Its values are a data space resource (DFDS): what each entry
+//! holds, in LabVIEW's flattened form, end to end.
 
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
+const codec = @import("codec.zig");
+const flat = @import("flat.zig");
 const model = @import("../model/types.zig");
 const Type = model.Type;
 const DataSpace = model.DataSpace;
+const Slice = @import("../model/slice.zig").Slice;
+const Value = @import("../model/tree.zig").Value;
 
 const long_bit = 0x8000;
 const long_word_bit = 0x80000000;
@@ -61,6 +66,57 @@ pub fn encode(gpa: std.mem.Allocator, top: []const *const Type, map: *const Data
     return out.toOwnedSlice(gpa);
 }
 
+/// DRAFT: Reads or writes the values of `space` that its DFDS resource holds.
+pub fn values(c: anytype, space: *DataSpace) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (C.reads) {
+        const all = try c.arena.alloc(Value, space.types.len);
+        @memset(all, .empty);
+        space.values = .of(all);
+    } else if (space.values.len != space.types.len) return C.refused;
+    for (space.types.items(), space.flags.items(), @constCast(space.values.items())) |t, f, *v| try entry(c, t, f, v);
+}
+
+fn entry(c: anytype, t: *const Type, f: DataSpace.Flags, v: *Value) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (f.bit_3 or f.bit_10 or f.bit_11) return nothing(c, v);
+    if (f.whole_value or f.has_save_data) return flat.value(c, t, v);
+    const cluster = model.resolved(t);
+    const held = heldMembers(f, c.atLeast(10, 0, 0));
+    if (held.len == 0 or cluster.code != .cluster) return nothing(c, v);
+    const members = cluster.as.cluster.members.items();
+    if (C.reads) {
+        const all = try c.arena.alloc(Value, members.len);
+        @memset(all, .empty);
+        v.* = .{ .kind = .cluster, .as = .{ .cluster = .of(all) } };
+    } else if (v.kind != .cluster or v.as.cluster.len != members.len) return C.refused;
+    const all = @constCast(v.as.cluster.items());
+    var skip = f.bit_9;
+    for (held) |k| {
+        if (k >= members.len) continue;
+        if (skip) {
+            skip = false;
+            continue;
+        }
+        try flat.value(c, members[k], &all[k]);
+    }
+}
+
+fn nothing(c: anytype, v: *const Value) @TypeOf(c.*).Error!void {
+    if (!@TypeOf(c.*).reads and !(v.kind == .typed and v.as.typed.len == 0)) return @TypeOf(c.*).refused;
+}
+
+/// DRAFT: The members of a cluster whose value an entry of `flags` holds, where it holds no whole value.
+fn heldMembers(f: DataSpace.Flags, from_10: bool) []const u8 {
+    if (f.panel_operation) return if (from_10) &.{1} else &.{2};
+    if (f.chart_history) return &.{ 1, 2, 3 };
+    // TODO: bit_5 read as holding member 3 and bit_6 as holding member 2, and bit_9 as leaving out the first
+    // member held, as the old reader read them; not established.
+    if (f.bit_5) return &.{3};
+    if (f.bit_6) return &.{2};
+    return &.{};
+}
+
 test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -73,4 +129,29 @@ test decode {
     try std.testing.expect(map.flags.items()[0].whole_value);
     try std.testing.expect(map.flags.items()[1].has_save_data);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), &top, &map));
+}
+
+test values {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const number: Type = .{ .code = .i16, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const members = [_]*const Type{ &number, &number, &number };
+    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
+    const top = [_]*const Type{ &number, &cluster, &number };
+    const flags = [_]DataSpace.Flags{ .{ .has_save_data = true }, .{ .panel_operation = true }, .{ .bit_11 = true } };
+    var space: DataSpace = .{ .id = 0, .types = .of(&top), .flags = .of(&flags) };
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    const body = "\x00\x07\xff\xfe";
+    var r: codec.Reader = .{ .arena = a, .body = body, .version = .{ .major = 9, .minor = 0, .patch = 0, .stage = .release, .build = 0 }, .texts = &texts, .fixups = &fixups };
+
+    try values(&r, &space);
+
+    try std.testing.expect(r.done());
+    try std.testing.expectEqual(7, space.values.items()[0].as.integer);
+    try std.testing.expectEqual(-2, space.values.items()[1].as.cluster.items()[2].as.integer);
+    try std.testing.expectEqual(Value.Kind.typed, space.values.items()[1].as.cluster.items()[1].kind);
+    try std.testing.expectEqual(Value.Kind.typed, space.values.items()[2].kind);
+    try std.testing.expectEqualSlices(u8, body, try codec.encode(values, a, .windows_1252, r.version, &space));
 }

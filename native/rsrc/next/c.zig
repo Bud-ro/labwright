@@ -45,6 +45,8 @@ pub const Catalog = extern struct {
     type_defaulted: Slice(catalog.FieldId),
     /// DRAFT: the fields LabVIEW writes on some classes in place of others
     replacements: Slice(Row(catalog.Replacement)),
+    /// DRAFT: the fields LabVIEW holds in the data space in files of early releases
+    data_space_held: Slice(Row(catalog.DataSpaceHeld)),
     /// DRAFT: the order LabVIEW writes the fields of an object in, but where a placement moves one
     order: Slice(catalog.FieldId),
     /// DRAFT: the fields that some classes write just before or just after another
@@ -85,7 +87,7 @@ pub const CatalogRefnumKind = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -143,6 +145,7 @@ const the_catalog: Catalog = blk: {
         .always = rows(catalog.Always, &catalog.always),
         .type_defaulted = .of(&catalog.type_defaulted),
         .replacements = rows(catalog.Replacement, &catalog.replacements),
+        .data_space_held = rows(catalog.DataSpaceHeld, &catalog.data_space_held),
         .order = .of(&catalog.order),
         .placements = rows(catalog.Placement, &catalog.placements),
         .record_fields = rows(catalog.RecordField, &catalog.record_fields),

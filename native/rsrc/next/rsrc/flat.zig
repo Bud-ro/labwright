@@ -18,6 +18,8 @@ const Value = model.Value;
 
 const max_depth = 64;
 const extended_len = 16;
+const handle_len = 4;
+const count_len = 4;
 
 /// DRAFT: Reads or writes `v`, a value of type `t`.
 pub fn value(c: anytype, t: *const Type, v: *Value) @TypeOf(c.*).Error!void {
@@ -105,6 +107,33 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
             try c.int(i64, &v.as.timestamp.seconds);
             try c.int(u64, &v.as.timestamp.fraction);
         },
+        .block => return block(c, t.as.block.size, v),
+        .aligned_block => return block(c, t.as.block_of.count, v),
+        .void_block, .alignment_marker => if (!C.reads and v.as.typed.len != 0) return C.refused,
+        // TODO: a pointer held as a handle of 4 bytes before LabVIEW 8.6 and as none from 8.6, as the old reader
+        // read it; what the handle holds is not decoded.
+        .ptr => return block(c, if (c.atLeast(8, 6, 0)) 0 else handle_len, v),
+        .ptr_to => return block(c, handle_len, v),
+        // TODO: a picture held as a count of bytes and the bytes, kept whole; the drawing they hold is not decoded.
+        .picture => {
+            if (!C.reads) return c.run(v.as.typed.len, &v.as.typed);
+            const start = c.at;
+            var n: u32 = undefined;
+            try c.int(u32, &n);
+            c.at = start;
+            v.* = .{ .kind = .typed, .as = .{ .typed = .empty } };
+            try c.run(@as(usize, n) + count_len, &v.as.typed);
+        },
+        .repeated_block => {
+            const n = t.as.block_of.count;
+            if (C.reads) {
+                if (n > c.body.len - c.at and leastLen(t.as.block_of.of) != 0) return C.refused;
+                const e = try c.arena.create(model.Elements);
+                e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
+                v.* = .{ .kind = .array, .as = .{ .array = e } };
+            } else if (v.as.array.dimensions.len != 0) return C.refused;
+            return elements(c, t.as.block_of.of, n, &@constCast(v.as.array).elements, depth);
+        },
         .refnum => {
             if (named(t.as.refnum.kind)) {
                 if (C.reads) v.kind = .text;
@@ -118,17 +147,23 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
     }
 }
 
+/// DRAFT: Reads or writes the `n` bytes of a block, whose layout the type does not give.
+fn block(c: anytype, n: usize, v: *Value) @TypeOf(c.*).Error!void {
+    if (@TypeOf(c.*).reads) v.* = .{ .kind = .typed, .as = .{ .typed = .empty } };
+    try c.run(n, &v.as.typed);
+}
+
 // TODO: the kinds of refnum the old reader read as a counted text, the name of what they refer to; no law holds
 // the list.
 fn named(kind: catalog.RefnumKind) bool {
-    return kind == .visa or kind == .ivi or kind == .user_defined_tag;
+    return kind == .visa or kind == .ivi or kind == .user_defined_tag or kind == .imaq;
 }
 
 // TODO: the kinds of refnum the old reader read as one word; no law holds the list.
 fn word(kind: catalog.RefnumKind) bool {
     return switch (kind) {
-        .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo => true,
-        .byte_stream, .device, .occurrence, .tcp_connection, .menu, .imaq, .data_socket, .visa, .ivi, .udp_connection, .irda_connection, .user_defined_tag, .callback, .user_defined_tag_flattened, .class_instance, .bluetooth_connection, .tdms_file, _ => false,
+        .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file => true,
+        .imaq, .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened, .class_instance, _ => false,
     };
 }
 
@@ -312,7 +347,8 @@ pub fn isDefault(of: *const Type, v: Value) bool {
 fn hasDefault(of: *const Type) bool {
     const t = types.resolved(of);
     return switch (kindOf(t)) {
-        .integer, .single, .double, .extended, .complex_single, .complex_double, .boolean, .array => true,
+        .integer, .single, .double, .extended, .complex_single, .complex_double, .boolean => true,
+        .array => t.code == .array,
         .text => t.code == .string,
         .cluster => for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
@@ -335,11 +371,11 @@ fn kindOf(t: *const Type) Value.Kind {
             .boolean => .boolean,
             .string, .tag => .text,
             .path => .path,
-            .array => .array,
+            .array, .repeated_block => .array,
             .cluster => .cluster,
             .measure_data => if (t.as.measure == .time_stamp) .timestamp else .typed,
             .refnum => if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
-            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
         },
     };
 }

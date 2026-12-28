@@ -4,6 +4,7 @@ const std = @import("std");
 
 const catalog = @import("../catalog.zig");
 const Slice = @import("slice.zig").Slice;
+const Value = @import("tree.zig").Value;
 const Version = @import("versions.zig").Version;
 
 /// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
@@ -247,9 +248,13 @@ pub const DataSpace = extern struct {
     types: Slice(*const Type),
     /// DRAFT: one for each of `types`
     flags: Slice(Flags),
+    /// DRAFT: the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags
+    /// hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
+    /// other members hold no bytes; else a value of no bytes. Empty where that resource is not decoded.
+    values: Slice(Value) = .empty,
 
-    // TODO: what the bits named bit_N mean is not known, and the meanings of the others are not yet checked
-    // against the values DFDS holds; no value is observed for an entry with bit_3, bit_10 or bit_11.
+    // TODO: what the bits named bit_N mean is not known; an entry of bit_3, bit_10 or bit_11 holds no value, and
+    // bit_5, bit_6 and bit_9 are read as the old reader read them, which is not established.
     pub const Flags = packed struct(u32) {
         /// DRAFT: the entry's whole value is held
         whole_value: bool = false,
