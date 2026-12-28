@@ -23,11 +23,10 @@ pub const Placing = struct {
 
     /// DRAFT: Works out `Object.area` of `o`, whose owner's objects lie from `origin`, and the `Terminal.area` of
     /// a part, and gives the origin of the objects `o` holds.
-    pub fn object(p: Placing, o: *const Object, origin: Point) Point {
-        const area = @constCast(&o.area);
-        area.* = shift(o.bounds, origin);
-        if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) area.* = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
-        const inner = if (o.class == .source_node) origin else topLeft(area.*);
+    pub fn object(p: Placing, o: *Object, origin: Point) Point {
+        o.area = shift(o.bounds, origin);
+        if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) o.area = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
+        const inner = if (o.class == .source_node) origin else topLeft(o.area);
         if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.termBounds, inner);
         return inner;
     }

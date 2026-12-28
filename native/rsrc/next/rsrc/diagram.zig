@@ -45,10 +45,11 @@ const Gathered = struct {
     }
 };
 
-/// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram,
-/// allocating the runs they hold in `arena` and what it works with in `gpa`; the calls name links of
-/// `diagram_links` and the labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}!void {
+/// DRAFT: Works out the computed members of the objects of `heaps`, a front panel and a block diagram whose
+/// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
+/// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links` and the
+/// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`.
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, diagram_links: ?*const LinkList, text_records: []const TextRecord) error{OutOfMemory}![2]Slice(model.Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -62,9 +63,9 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     defer for (&layouts) |*l| {
         if (l.*) |*x| x.deinit(gpa);
     };
-    for (heaps, &layouts, [_]bool{ true, false }) |h, *l, panel| {
+    for (heaps, order, &layouts, [_]bool{ true, false }) |h, objects, *l, panel| {
         const present = h orelse continue;
-        l.* = try paint.walk(gpa, present, .{ .panel = panel, .before86 = !panel and if (version) |v| !v.atLeast(8, 6) else false });
+        l.* = try paint.walk(gpa, present, objects, .{ .panel = panel, .before86 = !panel and if (version) |v| !v.atLeast(8, 6) else false });
         for (l.*.?.objects()) |r| try g.add(gpa, r.object);
     }
     for (g.holders.items) |o| terminal(o);
@@ -77,12 +78,14 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| try structure(arena, o);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
-    for (heaps, &layouts) |h, *l| {
-        if (l.*) |*x| try x.paint(gpa, arena, h.?);
-    }
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }
+    var paints: [2]Slice(model.Paint) = @splat(.empty);
+    for (&paints, &layouts) |*p, *l| {
+        if (l.*) |*x| p.* = try x.paint(gpa, arena);
+    }
+    return paints;
 }
 
 /// DRAFT: Points a label or part that names a text record by its number at the record of that id.
@@ -373,7 +376,8 @@ test compute {
     frame.owner = &root;
     const diagram: model.Heap = .{ .root = &root };
 
-    try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, null, null, &.{});
+    const order = [_]*Object{ &root, &frame, &node, &taken, &given, &constant, &signal };
+    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &diagram }, .{ &.{}, &order }, null, null, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

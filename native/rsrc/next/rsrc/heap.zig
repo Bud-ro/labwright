@@ -1119,6 +1119,9 @@ pub fn Read(comptime n: usize) type {
         heaps: [n]?*const model.Heap,
         fixups: []const Fixup,
         entries: []const Entry,
+        /// DRAFT: the objects of each heap in the order the file stores them, through which parse works out
+        /// the members of an object that every kind has
+        order: [n][]const *Object,
         /// DRAFT: where each text of the heaps sits
         texts: []const *Slice(u8),
         /// DRAFT: where each value of a field that holds a value of its object's type sits
@@ -1152,10 +1155,12 @@ pub fn Read(comptime n: usize) type {
 /// null.
 pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u8, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const model.Heap = @splat(null);
+    var ranges: [n][2]usize = @splat(.{ 0, 0 });
     var d: Decoder = .{ .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0, .version = version, .run = run };
-    for (bodies, 0..) |body, k| {
+    for (bodies, &ranges, 0..) |body, *range, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
+        defer range.* = .{ objects, d.objects.items.len };
         const fixups = d.fixups.items.len;
         const texts = d.texts.items.len;
         const typed = d.typed.items.len;
@@ -1172,12 +1177,16 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u
         };
     }
     const entries = d.objects.items;
+    const all = try arena.alloc(*Object, entries.len);
+    for (all, entries) |*o, e| o.* = e.object;
+    var order: [n][]const *Object = undefined;
+    for (&order, ranges) |*o, r| o.* = all[r[0]..r[1]];
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{}, .typed = &.{}, .version = version, .run = run };
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run };
     }
     settle(n, &heaps, d.fixups.items, entries);
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run };
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run };
 }
 
 const Comparer = struct {

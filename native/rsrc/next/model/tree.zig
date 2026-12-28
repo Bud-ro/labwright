@@ -9,7 +9,7 @@ const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
 const End = geometry.End;
-const Paint = geometry.Paint;
+pub const Paint = geometry.Paint;
 const Route = geometry.Route;
 const Segment = geometry.Segment;
 
