@@ -160,6 +160,18 @@ const Decoder = struct {
     /// DRAFT: the innermost object being read
     object: ?*Object = null,
 
+    /// DRAFT: Moves the entry of `d.texts` that names `old`, searching back from the last, to name `new`.
+    fn repoint(d: *Decoder, old: *const Slice(u8), new: *Slice(u8)) void {
+        var k = d.texts.items.len;
+        while (k > 0) {
+            k -= 1;
+            if (d.texts.items[k] != old) continue;
+            d.texts.items[k] = new;
+            return;
+        }
+        assert(false);
+    }
+
     fn need(d: *Decoder, len: usize) Undecodable![]const u8 {
         if (d.body.len - d.at < len) return error.Undecodable;
         defer d.at += len;
@@ -262,7 +274,7 @@ const Decoder = struct {
             .texts => if (try pascals(d.arena, bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
-            .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = be(u32, bytes[0..4]) } },
+            .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = @bitCast(be(u32, bytes[0..4])) } },
         }
         return .{ .kind = .bytes, .as = .{ .bytes = .of(bytes) } };
     }
@@ -409,9 +421,176 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
 }
 
 fn isDefault(comptime m: Member, v: *const m.T) bool {
-    if (@typeInfo(m.T) == .@"struct" and @hasField(m.T, "ptr")) return v.len == 0;
+    if (comptime isRun(m.T) or isRecord(m.T)) return isZero(m.T, v);
     const d: *const m.T = @ptrCast(@alignCast(m.default));
     return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
+}
+
+fn isRun(T: type) bool {
+    return @typeInfo(T) == .@"struct" and @hasField(T, "ptr") and @hasField(T, "len");
+}
+
+/// DRAFT: Whether `T` is a struct of the model that holds a record of a kind `catalog.recordSpec` names.
+fn isRecord(T: type) bool {
+    return @typeInfo(T) == .@"struct" and @hasDecl(T, "record");
+}
+
+fn isTextRun(T: type) bool {
+    return T == Slice(Slice(u8));
+}
+
+/// DRAFT: Whether `v` holds the default of every member of `T`: no items for a run.
+fn isZero(T: type, v: *const T) bool {
+    if (comptime isRun(T)) return v.len == 0;
+    if (comptime isRecord(T)) {
+        inline for (@typeInfo(T).@"struct".field_names) |name| {
+            if (!isZero(@FieldType(T, name), &@field(v, name))) return false;
+        }
+        return true;
+    }
+    const zero: T = switch (@typeInfo(T)) {
+        .@"enum" => @fromBackingInt(@intCast(0)),
+        .int => 0,
+        else => .{},
+    };
+    return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(&zero));
+}
+
+fn recordAlways(comptime spec: catalog.RecordSpec, id: u16) bool {
+    return std.mem.findScalar(u16, spec.always, id) != null;
+}
+
+fn recordId(R: type, comptime name: []const u8) u16 {
+    return @backingInt(@field(catalog.recordSpec(R.record).ids, name));
+}
+
+comptime {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange }) |R| {
+        var last: i32 = -1;
+        for (@typeInfo(R).@"struct".field_names) |name| {
+            if (recordId(R, name) <= last) @compileError("the members of " ++ @typeName(R) ++ " are not in ascending order of field id");
+            last = recordId(R, name);
+        }
+    }
+}
+
+/// DRAFT: Whether `v`, a value read, stands for a value of `T`, a member of a struct of a record kind, and
+/// whether that value is the member's default.
+fn fits(T: type, v: Value) ?bool {
+    switch (T) {
+        u32, i32 => return if (v.kind == .number) v.as.number == 0 else null,
+        model.Color => return if (v.kind == .color) @as(u32, @bitCast(v.as.color)) == 0 else null,
+        model.Rect => return if (v.kind == .rect) std.meta.eql(v.as.rect, model.Rect{}) else null,
+        Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
+        else => {},
+    }
+    if (@typeInfo(T) == .@"enum") {
+        if (v.kind != .number) return null;
+        _ = std.enums.fromInt(T, v.as.number) orelse return null;
+        return v.as.number == 0;
+    }
+    if (comptime isRecord(T)) return if (v.kind == .record and recordFits(T, v.as.record)) false else null;
+    if (comptime isTextRun(T)) {
+        if (v.kind != .list or !whole(v.as.list)) return null;
+        for (v.as.list.items.items()) |item| {
+            if (item.value.kind != .text) return null;
+        }
+        return v.as.list.len == 0;
+    }
+    if (comptime isRun(T)) {
+        const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
+        if (v.kind != .list or !whole(v.as.list)) return null;
+        for (v.as.list.items.items()) |item| {
+            if (item.value.kind != .record or !recordFits(R, item.value.as.record)) return null;
+        }
+        return v.as.list.len == 0;
+    }
+    @compileError("no field converts to a member of a record of " ++ @typeName(T));
+}
+
+/// DRAFT: Whether the items of `l` are all there, each at its place.
+fn whole(l: *const model.List) bool {
+    if (l.len != l.items.len) return false;
+    for (l.items.items(), 0..) |item, k| {
+        if (item.index != k) return false;
+    }
+    return true;
+}
+
+/// DRAFT: Whether `r` is a record of kind `R.record` whose fields its members hold: of its class, each field
+/// once, in ascending order of id, those LabVIEW writes whatever their value present, and the others not at
+/// their defaults.
+fn recordFits(R: type, r: *const model.Record) bool {
+    const spec = comptime catalog.recordSpec(R.record);
+    if (@backingInt(r.class) != spec.class) return false;
+    var last: i32 = -1;
+    var always_seen: usize = 0;
+    for (r.rest.items()) |f| {
+        const id = @backingInt(f.id);
+        if (id <= last) return false;
+        last = id;
+        const known = inline for (@typeInfo(R).@"struct".field_names) |name| {
+            if (recordId(R, name) == id) {
+                const default = fits(@FieldType(R, name), f.value) orelse return false;
+                if (recordAlways(spec, id)) {
+                    always_seen += 1;
+                } else if (default) return false;
+                break true;
+            }
+        } else false;
+        if (!known) return false;
+    }
+    return always_seen == spec.always.len;
+}
+
+/// DRAFT: The value of `T` that `v` stands for, which `fits` accepts, its runs allocated in the arena.
+fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
+    switch (T) {
+        u32 => return @bitCast(v.as.number),
+        i32 => return v.as.number,
+        model.Color => return v.as.color,
+        model.Rect => return v.as.rect,
+        Slice(u8) => return v.as.text,
+        else => {},
+    }
+    if (@typeInfo(T) == .@"enum") return std.enums.fromInt(T, v.as.number).?;
+    if (comptime isRecord(T)) {
+        var out: T = .{};
+        for (v.as.record.rest.items()) |f| {
+            inline for (@typeInfo(T).@"struct".field_names) |name| {
+                if (recordId(T, name) == @backingInt(f.id)) @field(out, name) = try take(d, @FieldType(T, name), f.value);
+            }
+        }
+        return out;
+    }
+    const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
+    const all = try d.bump.alloc(R, v.as.list.len);
+    for (all, v.as.list.items.items()) |*x, item| x.* = try take(d, R, item.value);
+    return .of(all);
+}
+
+/// DRAFT: Points the entries of `d.texts` that name the texts of `v`, a value read, at the members of `dest`
+/// that now hold them.
+fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
+    if (T == Slice(u8)) return d.repoint(&v.as.text, @constCast(dest));
+    if (comptime isRecord(T)) {
+        for (v.as.record.rest.items()) |*f| {
+            inline for (@typeInfo(T).@"struct".field_names) |name| {
+                if (recordId(T, name) == @backingInt(f.id)) adopt(d, @FieldType(T, name), &@field(dest, name), &f.value);
+            }
+        }
+        return;
+    }
+    if (comptime isRun(T)) {
+        const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
+        if (R != Slice(u8) and !isRecord(R)) return;
+        const items = v.as.list.items.items();
+        var k = items.len;
+        while (k > 0) {
+            k -= 1;
+            adopt(d, R, &dest.items()[k], &items[k].value);
+        }
+    }
 }
 
 /// DRAFT: A new object of `class` with every member at its default, and the struct of its kind beside it in
@@ -504,7 +683,14 @@ fn inRest(o: *const Object, id: catalog.FieldId) bool {
 
 /// DRAFT: Whether emit writes member `m` of `o` for LabVIEW of `version`.
 fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
-    return (!isDefault(m, get(m, o)) or always(o.class, m.id, version)) and !inRest(o, m.id);
+    return (!isDefault(m, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id);
+}
+
+fn replaced(o: *const Object, id: catalog.FieldId) bool {
+    for (catalog.replacements) |r| {
+        if (r.field == id and std.mem.findScalar(catalog.Class, r.classes, o.class) != null and inRest(o, r.by)) return true;
+    }
+    return false;
 }
 
 /// DRAFT: Whether `p`, a pointer a member of `o` holds, names an object `o` holds as its own.
@@ -556,11 +742,10 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
     switch (m.T) {
         model.Rect => return if (v.kind == .rect) v.as.rect else null,
         model.Point => return if (v.kind == .point) v.as.point else null,
-        model.Color => return if (v.kind == .color) @bitCast(v.as.color) else null,
+        model.Color => return if (v.kind == .color) v.as.color else null,
         model.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
         ?*const *const Type => return if (v.kind == .type) v.as.type else null,
-        ?*const model.Record => return if (v.kind == .record) v.as.record else null,
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
@@ -583,7 +768,11 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             for (all, v.as.list.items.items()) |*x, item| x.* = if (item.value.kind == .object) item.value.as.object else undefined;
             return .of(all);
         },
-        else => @compileError("no field converts to a member of " ++ @typeName(m.T)),
+        else => {
+            if (comptime !isRecord(m.T) and !isRun(m.T)) @compileError("no field converts to a member of " ++ @typeName(m.T));
+            _ = fits(m.T, v) orelse return null;
+            return try take(d, m.T, v);
+        },
     }
 }
 
@@ -605,6 +794,7 @@ fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!boo
                 taken.* |= bit;
                 if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.arena, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
                 if (m.T == Slice(u8) and holdsOf(m.id) == .text) try d.texts.append(d.arena, @ptrCast(p));
+                if (comptime isRecord(m.T) or isTextRun(m.T)) adopt(d, m.T, p, &v);
                 if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
                     const items = v.as.list.items.items();
                     var at = d.fixups.items.len - (references(v.as.list) orelse 0);
@@ -646,11 +836,10 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
     return switch (m.T) {
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v } },
         model.Point => .{ .kind = .point, .as = .{ .point = v } },
-        model.Color => .{ .kind = .color, .as = .{ .color = @bitCast(v) } },
+        model.Color => .{ .kind = .color, .as = .{ .color = v } },
         model.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
-        ?*const model.Record => .{ .kind = .record, .as = .{ .record = v.? } },
         ?*const Object => pointed(o, v),
         Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
         else => @compileError("a list member has no single value"),
@@ -659,6 +848,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
 
 fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
     const id: u10 = @intCast(@backingInt(m.id));
+    if (comptime isRecord(m.T) or isRun(m.T) and m.T != Slice(u8) and m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return putPlain(sink, id, m.T, get(m, o), object_decls[id]);
     if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
@@ -707,11 +897,71 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) err
 }
 
 fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
+    if (comptime isRecord(m.T) or isRun(m.T) and m.T != Slice(u8) and m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return plainValue(gpa, m.T, get(m, o));
     if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);
     for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, p) };
     return .{ .kind = .list, .as = .{ .list = try create(gpa, model.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
+}
+
+/// DRAFT: The value of `v`, of `T`, a member of a struct of a record kind, a record or a run of records or
+/// texts, as a value read; its parts allocated with `gpa`.
+fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!Value {
+    switch (T) {
+        u32 => return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } },
+        i32 => return .{ .kind = .number, .as = .{ .number = v.* } },
+        model.Color => return .{ .kind = .color, .as = .{ .color = v.* } },
+        model.Rect => return .{ .kind = .rect, .as = .{ .rect = v.* } },
+        Slice(u8) => return .{ .kind = .text, .as = .{ .text = v.* } },
+        else => {},
+    }
+    if (@typeInfo(T) == .@"enum") return .{ .kind = .number, .as = .{ .number = @intCast(@backingInt(v.*)) } };
+    if (comptime isRecord(T)) {
+        const spec = comptime catalog.recordSpec(T.record);
+        var fields: std.ArrayList(Field) = .empty;
+        inline for (@typeInfo(T).@"struct".field_names) |name| {
+            const id = recordId(T, name);
+            if (!isZero(@FieldType(T, name), &@field(v, name)) or recordAlways(spec, id)) try fields.append(gpa, .{ .id = @fromBackingInt(@intCast(id)), .value = try plainValue(gpa, @FieldType(T, name), &@field(v, name)) });
+        }
+        return .{ .kind = .record, .as = .{ .record = try create(gpa, model.Record, .{ .class = @fromBackingInt(spec.class), .rest = .of(fields.items) }) } };
+    }
+    const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
+    const items = try gpa.alloc(Item, v.len);
+    for (items, v.items(), 0..) |*item, *x, at| item.* = .{ .index = @intCast(at), .value = try plainValue(gpa, R, x) };
+    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.List, .{ .len = @intCast(v.len), .items = .of(items) }) } };
+}
+
+/// DRAFT: Writes `v`, of `T`, a member of a struct of a record kind, a record or a run of records or texts, as
+/// field `id` declared `decl`.
+fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
+    if (comptime isRecord(T)) {
+        const spec = comptime catalog.recordSpec(T.record);
+        putHeader(sink, id, .open, true, .none);
+        putAttributes(sink, &.{.{ .class, spec.class }});
+        inline for (@typeInfo(T).@"struct".field_names) |name| {
+            const field: u10 = @intCast(recordId(T, name));
+            const x = &@field(v, name);
+            if (!isZero(@FieldType(T, name), x) or recordAlways(spec, field)) putPlain(sink, field, @FieldType(T, name), x, recordDecl(@fromBackingInt(spec.class), @fromBackingInt(field)));
+        }
+        return close(sink, id);
+    }
+    if (comptime isRun(T) and T != Slice(u8)) {
+        const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
+        putHeader(sink, id, .open, true, .none);
+        putAttributes(sink, &.{.{ .elements, @intCast(v.len) }});
+        for (v.items()) |*x| putPlain(sink, @backingInt(Tag.element), R, x, decl);
+        return close(sink, id);
+    }
+    const value: Value = switch (T) {
+        u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } },
+        i32 => .{ .kind = .number, .as = .{ .number = v.* } },
+        model.Color => .{ .kind = .color, .as = .{ .color = v.* } },
+        model.Rect => .{ .kind = .rect, .as = .{ .rect = v.* } },
+        Slice(u8) => .{ .kind = .text, .as = .{ .text = v.* } },
+        else => .{ .kind = .number, .as = .{ .number = @intCast(@backingInt(v.*)) } },
+    };
+    encodeValue(sink, id, value, .{ .list = decl }, null);
 }
 
 fn create(gpa: std.mem.Allocator, T: type, v: T) error{OutOfMemory}!*const T {
@@ -1016,7 +1266,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
         },
         .color => {
             var b: [word_len]u8 = undefined;
-            std.mem.writeInt(u32, &b, v.as.color, .big);
+            std.mem.writeInt(u32, &b, @bitCast(v.as.color), .big);
             putLeaf(sink, id, &b);
         },
         .number => putNumber(sink, id, v.as.number, holder.decl(id).width),
@@ -1222,7 +1472,7 @@ test decode {
     const fields = root.rest.items();
     try std.testing.expectEqual(4, fields.len);
     try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, root.bounds);
-    try std.testing.expectEqual(12, fields[0].value.as.color);
+    try std.testing.expectEqual(12, @as(u32, @bitCast(fields[0].value.as.color)));
     const items = fields[1].value.as.list.items.items();
     try std.testing.expectEqual(3, fields[1].value.as.list.len);
     try std.testing.expectEqual(root, items[0].value.as.object.rest.items()[0].value.as.reference.?);
@@ -1270,6 +1520,12 @@ const Builder = struct {
         try b.header(@intCast(@backingInt(id)), .open, true, .none);
         try b.out.append(std.testing.allocator, 1);
         try b.attribute(.elements, len);
+    }
+
+    fn record(b: *Builder, id: u10, class: u16) !void {
+        try b.header(id, .open, true, .none);
+        try b.out.append(std.testing.allocator, 1);
+        try b.attribute(.class, class);
     }
 
     fn reference(b: *Builder, id: u10, oid: u16) !void {
@@ -1350,4 +1606,94 @@ test fieldsOf {
     for (try fieldsOf(arena.allocator(), primitive, null), &ids) |f, *id| id.* = f.id;
     try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .shortCount, .primResID }, &ids);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+}
+
+test Read {
+    const element = @backingInt(Tag.element);
+    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.textRecField));
+    var b: Builder = .{};
+    try b.object(@backingInt(Tag.root), .text_label, 1);
+    try b.record(text_field, 1);
+    try b.leaf(@fromBackingInt(0x021), "\x04");
+    try b.leaf(@fromBackingInt(0x022), "hello");
+    try b.leaf(@fromBackingInt(0x024), "\x01\x00\x00\x00");
+    try b.list(@fromBackingInt(0x025), 2);
+    try b.record(element, 0);
+    try b.leaf(@fromBackingInt(0x028), "\x02");
+    try b.close(element);
+    try b.record(element, 0);
+    try b.leaf(@fromBackingInt(0x027), "\x03");
+    try b.leaf(@fromBackingInt(0x029), "\x00\xff\x00\x00");
+    try b.close(element);
+    try b.close(0x025);
+    try b.close(text_field);
+    try b.close(@backingInt(Tag.root));
+    const body = try b.body();
+    defer std.testing.allocator.free(body);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+
+    const read = try decode(1, arena.allocator(), .{body}, null, .empty);
+    for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
+    const heap = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
+
+    const t = heap.root.as.label.textRecField;
+    try std.testing.expectEqual(0, heap.root.rest.len);
+    try std.testing.expectEqual(4, t.mode);
+    try std.testing.expectEqualStrings("hello", t.text.items());
+    try std.testing.expectEqual(model.Color{ .high = 1 }, t.backgroundColor);
+    try std.testing.expectEqual(2, t.runs.len);
+    try std.testing.expectEqual(model.FontRun{ .font = 2 }, t.runs.items()[0]);
+    try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+}
+
+fn expectUnfitInRest() !void {
+    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.textRecField));
+    var b: Builder = .{};
+    try b.object(@backingInt(Tag.root), .text_label, 1);
+    try b.record(text_field, 1);
+    try b.leaf(@fromBackingInt(0x022), "no mode");
+    try b.close(text_field);
+    try b.close(@backingInt(Tag.root));
+    const body = try b.body();
+    defer std.testing.allocator.free(body);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+
+    const heap = (try decode(1, arena.allocator(), .{body}, null, .empty)).heaps[0].?;
+
+    try std.testing.expectEqual(catalog.FieldId.textRecField, heap.root.rest.items()[0].id);
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+}
+
+test lifts {
+    const element = @backingInt(Tag.element);
+    var b: Builder = .{};
+    try b.object(@backingInt(Tag.root), .case_structure, 1);
+    try b.list(.selectRangeList, 1);
+    try b.record(element, 0x3a2);
+    for ([_]u10{ 0x01f, 0x020, 0x021, 0x022, 0x023 }, [_][]const u8{ "\x00", "\x01", "\x01", "\x01", "\x01" }) |id, v| try b.leaf(@fromBackingInt(id), v);
+    try b.close(element);
+    try b.close(@intCast(@backingInt(catalog.FieldId.selectRangeList)));
+    try b.list(.selectStringList, 2);
+    try b.leaf(@fromBackingInt(element), "ab");
+    try b.leaf(@fromBackingInt(element), "longer");
+    try b.close(@intCast(@backingInt(catalog.FieldId.selectStringList)));
+    try b.close(@backingInt(Tag.root));
+    const body = try b.body();
+    defer std.testing.allocator.free(body);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+
+    const read = try decode(1, arena.allocator(), .{body}, null, .empty);
+    for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
+    const heap = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
+
+    const c = heap.root.as.case_structure;
+    try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .lowBound = .inclusive, .highBound = .inclusive, .frame = 1 }, c.selectRangeList.items()[0]);
+    try std.testing.expectEqualStrings("ab", c.selectStringList.items()[0].items());
+    try std.testing.expectEqualStrings("longer", c.selectStringList.items()[1].items());
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+    try expectUnfitInRest();
 }

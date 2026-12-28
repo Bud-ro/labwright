@@ -426,7 +426,7 @@ const Colors = struct {
 
     pub fn field(s: *Colors, site: Site) void {
         const v = site.field.value;
-        if (v.kind == .color and v.as.color & ~@as(u32, color_flag) > rgb_max) s.ctx.fail("field 0x{x} holds color 0x{x:0>8}", .{ @backingInt(site.field.id), v.as.color });
+        if (v.kind == .color and @as(u32, @bitCast(v.as.color)) & ~@as(u32, color_flag) > rgb_max) s.ctx.fail("field 0x{x} holds color 0x{x:0>8}", .{ @backingInt(site.field.id), @as(u32, @bitCast(v.as.color)) });
     }
 };
 
@@ -599,7 +599,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .document = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 201133, .reason = "objects have fields of 423 ids, and the catalog names 136 of them" },
+        .expect = .{ .documents = 10067, .violations = 191915, .reason = "objects have fields of 423 ids, and the catalog names 137 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },

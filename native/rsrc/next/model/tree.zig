@@ -133,6 +133,10 @@ pub const CaseStructure = extern struct {
     structure: Structure = .{},
     /// DRAFT: the frame that runs when no selector value matches
     selectDefaultCase: i32 = 0,
+    /// DRAFT: the values of the selector that choose each frame
+    selectRangeList: Slice(CaseRange) = .empty,
+    /// DRAFT: of a selector of strings, the strings that the ranges name by place
+    selectStringList: Slice(Slice(u8)) = .empty,
 };
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
@@ -162,7 +166,7 @@ pub const Label = extern struct {
     backgroundColor: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text and how it is drawn
-    textRecField: ?*const Record = null,
+    textRecField: Text = .{},
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
 };
@@ -173,7 +177,7 @@ pub const Part = extern struct {
     backgroundColor: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text a part shows and how it is drawn
-    textRecField: ?*const Record = null,
+    textRecField: Text = .{},
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.
@@ -196,6 +200,57 @@ pub const Pane = extern struct {
     parts: Slice(*const Object) = .empty,
     objects: Slice(*const Object) = .empty,
     origin: Point = .{},
+};
+
+// zlinter-enable field_naming
+
+// zlinter-disable field_naming - a member that holds a field is named as `catalog.recordSpec` names it
+/// DRAFT: A text and how it is drawn.
+pub const Text = extern struct {
+    pub const record: catalog.RecordKind = .text;
+
+    // TODO: not decoded; 512, 1536, 1024 and 32768 in most texts.
+    unknown_20: u32 = 0,
+    // TODO: not decoded; bit 0x20 is read as centered and bit 0x800000 as inset by the old reader, which is not established.
+    mode: u32 = 0,
+    text: Slice(u8) = .empty,
+    // TODO: not decoded; set on few texts.
+    bounds: Rect = .{},
+    backgroundColor: Color = .{},
+    /// DRAFT: the runs of characters drawn in one font and color, ascending by start
+    runs: Slice(FontRun) = .empty,
+};
+
+pub const FontRun = extern struct {
+    pub const record: catalog.RecordKind = .font_run;
+
+    /// DRAFT: the character the run begins at, counted from 0
+    start: u32 = 0,
+    // TODO: read by the old reader as the place in `Doc.fonts` less 3; not established.
+    font: u32 = 0,
+    color: Color = .{},
+};
+
+/// DRAFT: A value of a case structure's selector, or a range of them, that chooses a frame. For a selector of
+/// strings, low and high are places in the structure's string list.
+pub const CaseRange = extern struct {
+    pub const record: catalog.RecordKind = .case_range;
+
+    low: i32 = 0,
+    high: i32 = 0,
+    lowBound: Bound = .single,
+    highBound: Bound = .single,
+    /// DRAFT: the place of the frame among the structure's frames
+    frame: u32 = 0,
+
+    /// DRAFT: How one end of a range is bounded.
+    pub const Bound = enum(u32) {
+        /// DRAFT: one value, not a range
+        single = 0,
+        inclusive = 1,
+        /// DRAFT: the range has no bound at this end
+        open = 3,
+    };
 };
 
 // zlinter-enable field_naming
@@ -225,9 +280,7 @@ pub const Value = extern struct {
         texts: Slice(Slice(u8)),
         rect: Rect,
         point: Point,
-        // TODO: what a high byte of 1 means is not known.
-        /// DRAFT: 0x00RRGGBB, or the same with a high byte of 1
-        color: u32,
+        color: Color,
         object: *const Object,
         record: *const Record,
         list: *const List,
