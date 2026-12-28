@@ -1,17 +1,23 @@
 const std = @import("std");
 
+const catalog = @import("../catalog.zig");
 const Doc = @import("document.zig").Doc;
-const Object = @import("tree.zig").Object;
+const Heap = tree.Heap;
+const Object = tree.Object;
+const Slice = @import("slice.zig").Slice;
+const tree = @import("tree.zig");
 const Type = @import("types.zig").Type;
 const Value = @import("tree.zig").Value;
 
 /// DRAFT: Whether `a` and `b` hold the same model: equal numbers, enums and booleans, equal fields, the
 /// same member of a value, equal items of runs and of what pointers reach, however they are laid out in
-/// memory, except that two references are equal when they name objects of one oid.
+/// memory, and objects that hold the same members and fields in depth, except that two pointers to objects
+/// an object does not own are equal when they name objects of one oid.
 pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
     if (T == Value) return sameValue(a, b);
     if (T == Type) return sameType(a, b);
+    if (T == Heap) return sameObject(a.root, b.root);
     if (T == *const Object) return a.oid == b.oid;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
@@ -56,8 +62,59 @@ fn sameValue(a: Value, b: Value) bool {
             const y = b.as.reference orelse return false;
             return x.oid == y.oid;
         },
-        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .typed, .type, .integer => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        .object => return sameObject(a.as.object, b.as.object),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
+}
+
+/// DRAFT: Whether `a` and `b` are the same object in depth: the same class, oid, members and fields, the
+/// objects each owns the same in depth, and those it names but does not own of one oid.
+fn sameObject(a: *const Object, b: *const Object) bool {
+    if (a.class != b.class or a.kind != b.kind or a.oid != b.oid) return false;
+    if (!eql(a.objFlags, b.objFlags) or !eql(a.bounds, b.bounds) or !eql(a.typeDescIndex, b.typeDescIndex) or !eql(a.owner, b.owner)) return false;
+    if (a.rest.len != b.rest.len) return false;
+    for (a.rest.items(), b.rest.items()) |x, y| {
+        if (x.id != y.id or !sameValue(x.value, y.value)) return false;
+    }
+    switch (a.kind) {
+        inline else => |k| {
+            if (comptime k == .other) return true;
+            return sameMembers(a, b, @field(a.as, @tagName(k)).*, @field(b.as, @tagName(k)).*);
+        },
+    }
+}
+
+fn sameMembers(a: *const Object, b: *const Object, x: anytype, y: @TypeOf(x)) bool {
+    const S = @TypeOf(x);
+    inline for (@typeInfo(S).@"struct".field_names) |name| {
+        const T = @FieldType(S, name);
+        const p = @field(x, name);
+        const q = @field(y, name);
+        const stored = @hasField(catalog.FieldId, name);
+        const same = switch (T) {
+            ?*const Object => if (stored) sameHeld(a, b, p, q) else eql(p, q),
+            Slice(*const Object), Slice(?*const Object) => all: {
+                if (p.len != q.len) break :all false;
+                for (p.items(), q.items()) |c, d| {
+                    if (!(if (stored) sameHeld(a, b, c, d) else eql(c, d))) break :all false;
+                }
+                break :all true;
+            },
+            tree.Node, tree.Structure, tree.Terminal => sameMembers(a, b, p, q),
+            else => eql(p, q),
+        };
+        if (!same) return false;
+    }
+    return true;
+}
+
+/// DRAFT: Whether `p`, held by `a`, and `q`, held by `b`, are the same: in depth where `a` owns `p`, else of
+/// one oid.
+fn sameHeld(a: *const Object, b: *const Object, p: ?*const Object, q: ?*const Object) bool {
+    const x = p orelse return q == null;
+    const y = q orelse return false;
+    if (x.owner != a) return y.owner != b and x.oid == y.oid;
+    return y.owner == b and sameObject(x, y);
 }
 
 fn sameType(a: Type, b: Type) bool {
@@ -91,4 +148,27 @@ test eql {
 
     try std.testing.expect(eql(first, second));
     try std.testing.expect(!eql(first, third));
+    try expectDeep();
+}
+
+fn expectDeep() !void {
+    var node_members: tree.Node = .{};
+    var other_members: tree.Node = .{};
+    var node: Object = .{ .class = .bundle, .kind = .node, .oid = 2, .owner = null, .as = .{ .node = &node_members }, .rest = .empty };
+    var moved = node;
+    moved.as = .{ .node = &other_members };
+    moved.bounds = .{ .top = 1 };
+    const one = [_]*const Object{&node};
+    const two = [_]*const Object{&moved};
+    var frame_one: tree.Frame = .{ .objects = .of(&one) };
+    var frame_two: tree.Frame = .{ .objects = .of(&two) };
+    const first: Object = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = null, .as = .{ .frame = &frame_one }, .rest = .empty };
+    const second: Object = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = null, .as = .{ .frame = &frame_two }, .rest = .empty };
+    node.owner = &first;
+    moved.owner = &second;
+
+    try std.testing.expect(!eql(Heap{ .root = &first }, Heap{ .root = &second }));
+
+    moved.bounds = .{};
+    try std.testing.expect(eql(Heap{ .root = &first }, Heap{ .root = &second }));
 }
