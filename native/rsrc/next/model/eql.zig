@@ -50,7 +50,7 @@ fn sameValue(a: Value, b: Value) bool {
             const y = b.as.reference orelse return false;
             return x.oid == y.oid;
         },
-        inline .number, .boolean, .bytes, .object, .record, .list, .typed_number => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .number, .boolean, .bytes, .text, .rect, .point, .color, .object, .record, .list, .typed => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

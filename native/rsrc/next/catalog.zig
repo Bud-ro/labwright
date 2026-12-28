@@ -273,7 +273,6 @@ pub const FieldId = enum(u16) {
     container64 = 0x064,
     fgColor = 0x06f,
     firstNodeIdx = 0x072,
-    // TODO: holds bytes in some objects, read as a format string
     formatStyle = 0x074,
     howGrow = 0x089,
     i = 0x08a,
@@ -384,71 +383,130 @@ pub const FieldId = enum(u16) {
 };
 // zlinter-enable field_naming
 
+/// DRAFT: What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its
+/// header, or counted when longer, or else stands for true.
+pub const Holds = enum(u8) {
+    /// DRAFT: a number, its bytes big-endian two's complement
+    number,
+    /// DRAFT: true, or false as an empty leaf
+    boolean,
+    bytes,
+    /// DRAFT: text in the file's code page
+    text,
+    /// DRAFT: top, left, bottom and right, two bytes each
+    rect,
+    /// DRAFT: vertical and horizontal, two bytes each
+    point,
+    /// DRAFT: four bytes
+    color,
+    // TODO: the bytes of a value of the object's data type, which is not decoded yet.
+    typed,
+};
+
 /// DRAFT: How many bytes the numbers of a field are written in.
 pub const Width = enum(u8) {
     /// DRAFT: the fewest that hold the number as a two's-complement integer
     fewest,
     four,
     two,
-    // TODO: the width follows the data type of the object, which is not decoded yet, so such a number
-    // keeps the bytes it is stored in.
-    typed,
 };
 
-pub const Field = struct { id: FieldId, width: Width };
+pub const Field = struct { id: FieldId, holds: Holds = .number, width: Width = .fewest };
 
-/// DRAFT: The fields of objects whose numbers are not written in the fewest bytes. A list's items take
-/// the width of the list's field.
+/// DRAFT: The fields of objects that hold other than numbers written in the fewest bytes. A list's items
+/// take the declaration of the list's field.
 pub const fields = [_]Field{
-    .{ .id = .backgroundColor, .width = .four },
-    .{ .id = .borderColor, .width = .four },
-    .{ .id = .bufValue, .width = .typed },
-    .{ .id = .fgColor, .width = .four },
+    .{ .id = .backgroundColor, .holds = .color },
+    .{ .id = .borderColor, .holds = .color },
+    .{ .id = .bounds, .holds = .rect },
+    .{ .id = .bufValue, .holds = .typed },
+    .{ .id = .type_bounds, .holds = .rect },
+    .{ .id = .d_bounds, .holds = .rect },
+    .{ .id = .doc_bounds, .holds = .rect },
+    .{ .id = .dyn_bounds, .holds = .rect },
+    .{ .id = .fgColor, .holds = .color },
+    .{ .id = @fromBackingInt(@intCast(0x041)), .holds = .boolean },
+    .{ .id = .formatStyle, .holds = .text },
     .{ .id = @fromBackingInt(@intCast(0x088)), .width = .four },
-    .{ .id = .minPaneSize, .width = .four },
+    .{ .id = .xnode_terminal_text, .holds = .text },
+    .{ .id = .method_name, .holds = .text },
+    .{ .id = .minPaneSize, .holds = .point },
     .{ .id = @fromBackingInt(@intCast(0x0b8)), .width = .four },
-    .{ .id = .nRC, .width = .four },
+    .{ .id = .nRC, .holds = .point },
+    .{ .id = .nodeName, .holds = .text },
     .{ .id = .oMId, .width = .two },
-    .{ .id = .oRC, .width = .four },
-    .{ .id = .origin, .width = .four },
+    .{ .id = .oRC, .holds = .point },
+    .{ .id = .origin, .holds = .point },
+    .{ .id = .p_bounds, .holds = .rect },
     .{ .id = @fromBackingInt(@intCast(0x0fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x103)), .width = .four },
-    .{ .id = @fromBackingInt(@intCast(0x118)), .width = .typed },
-    .{ .id = .structColor, .width = .four },
+    .{ .id = @fromBackingInt(@intCast(0x118)), .holds = .typed },
+    .{ .id = .structColor, .holds = .color },
     .{ .id = @fromBackingInt(@intCast(0x11d)), .width = .four },
-    .{ .id = .termHotPoint, .width = .four },
+    .{ .id = .termBounds, .holds = .rect },
+    .{ .id = .termHotPoint, .holds = .point },
+    .{ .id = @fromBackingInt(@intCast(0x13c)), .holds = .boolean },
+    .{ .id = .totalBounds, .holds = .rect },
+    .{ .id = .srcRect, .holds = .rect },
+    .{ .id = @fromBackingInt(@intCast(0x1d1)), .holds = .boolean },
     .{ .id = @fromBackingInt(@intCast(0x1fe)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x203)), .width = .four },
     .{ .id = @fromBackingInt(@intCast(0x204)), .width = .four },
-    .{ .id = .stdNumMin, .width = .typed },
-    .{ .id = .stdNumInc, .width = .typed },
-    .{ .id = .defaultData, .width = .typed },
-    .{ .id = .minButSize, .width = .four },
-    .{ .id = .constValue, .width = .typed },
+    .{ .id = .stdNumMin, .holds = .typed },
+    .{ .id = .stdNumInc, .holds = .typed },
+    .{ .id = .defaultData, .holds = .typed },
+    .{ .id = .minButSize, .holds = .point },
+    .{ .id = .constValue, .holds = .typed },
+    .{ .id = .debuggingEnabled, .holds = .boolean },
+    .{ .id = .savedSize, .holds = .rect },
+    .{ .id = .outputInstanceNumberFromP, .holds = .boolean },
+    .{ .id = @fromBackingInt(@intCast(0x281)), .holds = .boolean },
+    .{ .id = .defaultValueMatchesCtlVI, .holds = .boolean },
+    .{ .id = .fpgaEnableBoundsMux, .holds = .boolean },
+    .{ .id = @fromBackingInt(@intCast(0x292)), .holds = .boolean },
+    .{ .id = @fromBackingInt(@intCast(0x299)), .holds = .boolean },
 };
 
-pub const RecordField = struct { class: Class, id: FieldId, width: Width };
+pub const RecordField = struct { class: Class, id: FieldId, holds: Holds = .number, width: Width = .fewest };
 
-/// DRAFT: The fields of records whose numbers are not written in the fewest bytes.
+fn record(class: u16, id: u16, holds: Holds, width: Width) RecordField {
+    return .{ .class = @fromBackingInt(class), .id = @fromBackingInt(@intCast(id)), .holds = holds, .width = width };
+}
+
+/// DRAFT: The fields of records that hold other than numbers written in the fewest bytes.
 pub const record_fields = [_]RecordField{
-    .{ .class = @fromBackingInt(@intCast(0x000)), .id = @fromBackingInt(@intCast(0x029)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x001)), .id = @fromBackingInt(@intCast(0x024)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x190)), .id = @fromBackingInt(@intCast(0x023)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x320)), .id = @fromBackingInt(@intCast(0x020)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x320)), .id = @fromBackingInt(@intCast(0x021)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x389)), .id = @fromBackingInt(@intCast(0x028)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x389)), .id = @fromBackingInt(@intCast(0x06f)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x38c)), .id = @fromBackingInt(@intCast(0x020)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x38f)), .id = @fromBackingInt(@intCast(0x022)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x38f)), .id = @fromBackingInt(@intCast(0x023)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x390)), .id = @fromBackingInt(@intCast(0x021)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x390)), .id = @fromBackingInt(@intCast(0x022)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x394)), .id = @fromBackingInt(@intCast(0x020)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x396)), .id = @fromBackingInt(@intCast(0x01f)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x396)), .id = @fromBackingInt(@intCast(0x02a)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x396)), .id = @fromBackingInt(@intCast(0x02b)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x397)), .id = @fromBackingInt(@intCast(0x024)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x397)), .id = @fromBackingInt(@intCast(0x02d)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x39d)), .id = @fromBackingInt(@intCast(0x022)), .width = .four },
-    .{ .class = @fromBackingInt(@intCast(0x39d)), .id = @fromBackingInt(@intCast(0x023)), .width = .four },
+    record(0x000, 0x020, .text, .fewest),
+    record(0x000, 0x029, .number, .four),
+    record(0x001, 0x022, .text, .fewest),
+    record(0x001, 0x024, .color, .fewest),
+    record(0x190, 0x023, .number, .four),
+    record(0x2e4, 0x020, .text, .fewest),
+    record(0x320, 0x01f, .rect, .fewest),
+    record(0x320, 0x020, .color, .fewest),
+    record(0x320, 0x021, .color, .fewest),
+    record(0x389, 0x028, .number, .four),
+    record(0x389, 0x06f, .number, .four),
+    record(0x38a, 0x020, .text, .fewest),
+    record(0x38c, 0x01f, .rect, .fewest),
+    record(0x38c, 0x020, .number, .four),
+    record(0x38d, 0x020, .text, .fewest),
+    record(0x38f, 0x022, .number, .four),
+    record(0x38f, 0x023, .number, .four),
+    record(0x390, 0x020, .text, .fewest),
+    record(0x390, 0x021, .number, .four),
+    record(0x390, 0x022, .number, .four),
+    record(0x394, 0x020, .number, .four),
+    record(0x396, 0x01f, .number, .four),
+    record(0x396, 0x027, .text, .fewest),
+    record(0x396, 0x02a, .number, .four),
+    record(0x396, 0x02b, .number, .four),
+    record(0x397, 0x024, .number, .four),
+    record(0x397, 0x02d, .number, .four),
+    record(0x397, 0x02f, .boolean, .fewest),
+    record(0x39a, 0x021, .boolean, .fewest),
+    record(0x39c, 0x020, .boolean, .fewest),
+    record(0x39c, 0x021, .boolean, .fewest),
+    record(0x39d, 0x022, .number, .four),
+    record(0x39d, 0x023, .number, .four),
+    record(0x39d, 0x026, .rect, .fewest),
 };

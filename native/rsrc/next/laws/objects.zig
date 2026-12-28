@@ -47,7 +47,7 @@ fn value(v: lw.Value, panel: bool, visit: anytype) void {
             call(visit, "list", v.as.list);
             for (v.as.list.items.items()) |item| value(item.value, panel, visit);
         },
-        .number, .boolean, .bytes, .reference, .typed_number => {},
+        .number, .boolean, .bytes, .text, .rect, .point, .color, .reference, .typed => {},
     }
 }
 
@@ -192,12 +192,12 @@ const EightBytes = struct {
         const f = site.field;
         if (f.id == .ring_values and f.value.kind == .list) {
             for (f.value.as.list.items.items()) |item| {
-                if (item.value.kind == .bytes and item.value.as.bytes.len != f64_len) s.ctx.fail("an item of {d} bytes in a list ring_values", .{item.value.as.bytes.len});
+                if (item.value.kind == .bytes and item.value.as.bytes.len != f64_len and item.value.as.bytes.len != 0) s.ctx.fail("an item of {d} bytes in a list ring_values", .{item.value.as.bytes.len});
             }
         }
         if (std.mem.findScalar(u16, &std_num_ids, @backingInt(f.id)) != null and f.value.kind == .record) {
             for (f.value.as.record.rest.items()) |inner| {
-                if (inner.value.kind == .bytes and inner.value.as.bytes.len != f64_len) s.ctx.fail("a field of {d} bytes in a record 0x{x}", .{ inner.value.as.bytes.len, @backingInt(f.id) });
+                if (inner.value.kind == .bytes and inner.value.as.bytes.len != f64_len and inner.value.as.bytes.len != 0) s.ctx.fail("a field of {d} bytes in a record 0x{x}", .{ inner.value.as.bytes.len, @backingInt(f.id) });
             }
         }
     }
@@ -339,7 +339,82 @@ fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.block_diagram) |heap| object(heap.root, false, &v);
 }
 
+fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds {
+    if (holder) |class| {
+        for (lw.catalog.record_fields) |f| {
+            if (f.class == class and f.id == id) return f.holds;
+        }
+        return .number;
+    }
+    for (lw.catalog.fields) |f| {
+        if (f.id == id) return f.holds;
+    }
+    return .number;
+}
+
+fn kindOf(holds: lw.catalog.Holds) lw.Value.Kind {
+    return switch (holds) {
+        inline else => |h| @field(lw.Value.Kind, @tagName(h)),
+    };
+}
+
+const Holding = struct {
+    ctx: *Ctx,
+
+    fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class) void {
+        for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder);
+    }
+
+    fn value(s: *Holding, v: lw.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class) void {
+        switch (v.kind) {
+            .object => return s.fields(v.as.object.rest.items(), null),
+            .record => return s.fields(v.as.record.rest.items(), v.as.record.class),
+            .list => {
+                for (v.as.list.items.items()) |item| s.value(item.value, holds, id, holder);
+                return;
+            },
+            .reference => return,
+            .number, .boolean, .bytes, .text, .rect, .point, .color, .typed => {},
+        }
+        if (holds == .number) return;
+        if (v.kind == kindOf(holds)) return;
+        if (v.kind == .boolean) return s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds true", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds });
+        s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds {t} of {d} bytes", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds, v.kind, if (v.kind == .bytes) v.as.bytes.len else 4 });
+    }
+};
+
+fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (!anyHeap(ctx, doc)) return;
+    var h: Holding = .{ .ctx = ctx };
+    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
+        if (heap) |present| h.fields(present.root.rest.items(), null);
+    }
+}
+
+const TextsUtf8 = struct {
+    ctx: *Ctx,
+
+    pub fn value(s: *TextsUtf8, v: lw.Value) void {
+        if (v.kind == .text and !std.unicode.utf8ValidateSlice(v.as.text.items())) s.ctx.fail("a text that is not UTF-8", .{});
+    }
+};
+
+const rgb_max = 0xffffff;
+const color_flag = 0x01000000;
+
+const Colors = struct {
+    ctx: *Ctx,
+
+    pub fn field(s: *Colors, site: Site) void {
+        const v = site.field.value;
+        if (v.kind == .color and v.as.color & ~@as(u32, color_flag) > rgb_max) s.ctx.fail("field 0x{x} holds color 0x{x:0>8}", .{ @backingInt(site.field.id), v.as.color });
+    }
+};
+
 pub const laws = [_]law.Spec{
+    .{ .name = "colors_rgb", .statement = "every color of a field of an object is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares", .check = .{ .document = declaredKindsHold } },
+    .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .document = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a document stays undecoded", .check = .{ .document = undecodedNone } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },
     .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .document = referencesResolve } },
@@ -357,7 +432,7 @@ pub const laws = [_]law.Spec{
         .check = .{ .document = fieldIdsNamed },
         .expect = .{ .documents = 10067, .violations = 240412, .reason = "objects have fields of 423 ids, and the catalog names 132 of them" },
     },
-    .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes", .check = .{ .document = visitWith(EightBytes) } },
+    .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },
     .{ .name = "known_blobs", .statement = "oleCompoundFile holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrolVariant frames as a flattened variant's types and top-level list on a panel xcontrol; dotNetTypeName is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .document = visitWith(Blobs) } },
     .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .document = visitWith(PlotImages) } },

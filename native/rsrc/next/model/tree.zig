@@ -29,26 +29,36 @@ pub const Field = extern struct {
     value: Value,
 };
 
-/// DRAFT: What a field or a list item holds: `kind` says which member of `as` it is.
+/// DRAFT: What a field or a list item holds: `kind` says which member of `as` it is. The catalog declares
+/// what each field holds; a value the declaration does not fit is a number or bytes.
 pub const Value = extern struct {
     kind: Kind,
     as: extern union {
         number: i32,
         boolean: bool,
-        // TODO: UTF-8 for the fields that hold text, once the file's code page is decoded.
         bytes: Slice(u8),
+        text: Slice(u8),
+        rect: Rect,
+        point: Point,
+        // TODO: what a high byte of 1 means is not known.
+        /// DRAFT: 0x00RRGGBB, or the same with a high byte of 1
+        color: u32,
         object: *const Object,
         record: *const Record,
         list: *const List,
         /// DRAFT: null where the file names no object
         reference: ?*const Object,
-        // TODO: a number whose width follows a data type the library does not decode yet: its bytes as
-        // stored, big-endian.
-        typed_number: Slice(u8),
+        // TODO: the bytes of a value of the object's data type, which is not decoded yet.
+        typed: Slice(u8),
     },
 
-    pub const Kind = enum(u32) { number, boolean, bytes, object, record, list, reference, typed_number };
+    pub const Kind = enum(u32) { number, boolean, bytes, text, rect, point, color, object, record, list, reference, typed };
 };
+
+pub const Rect = extern struct { top: i16, left: i16, bottom: i16, right: i16 };
+
+/// DRAFT: A point, vertical first as LabVIEW orders it.
+pub const Point = extern struct { v: i16, h: i16 };
 
 /// DRAFT: An array: its length, and the items the file stores; an item it leaves out holds its default.
 pub const List = extern struct {

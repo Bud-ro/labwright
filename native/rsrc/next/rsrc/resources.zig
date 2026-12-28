@@ -143,7 +143,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             kept_settings = own;
         }
     }
-    const decoded = try heap.decode(heaps.len, arena, heap_bodies);
+    const decoded = try heap.decode(heaps.len, arena, page, heap_bodies);
     const doc: Doc = .{
         .kind = contents.kind,
         .name = .of(name),
@@ -228,7 +228,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     const page: CodePage = .ofRegion(doc.region);
     var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + heaps.len + 1);
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
-        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, present) });
+        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, present) });
     }
     for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region) });
     const name = try stored(scratch, page, doc.name.items());
