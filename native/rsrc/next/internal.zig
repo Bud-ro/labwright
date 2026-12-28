@@ -8,6 +8,7 @@ pub const rsrc = struct {
     pub const container = @import("rsrc/container.zig");
     pub const declared = @import("rsrc/declared.zig");
     pub const png = @import("rsrc/png.zig");
+    pub const text = @import("rsrc/text.zig");
     pub const zlib = @import("rsrc/zlib.zig");
 };
 

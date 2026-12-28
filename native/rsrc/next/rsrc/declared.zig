@@ -50,14 +50,14 @@ fn printText(w: *std.Io.Writer, v: Version) std.Io.Writer.Error!void {
     try w.print("{c}{d}", .{ letter, v.build });
 }
 
-pub fn writeStamp(gpa: std.mem.Allocator, stamp: *const Stamp, region: Region) error{ OutOfMemory, NotInCodePage }![]u8 {
+pub fn writeStamp(gpa: std.mem.Allocator, stamp: *const Stamp, region: Region, page: text.CodePage) error{ OutOfMemory, NotInCodePage }![]u8 {
     var out: std.Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
     const w = &out.writer;
     var head_bytes: [word + @sizeOf(Region) + 1]u8 = undefined;
     fixed.write(Stamp, &.{.version}, stamp, &head_bytes);
     std.mem.writeInt(u16, head_bytes[word..][0..2], @backingInt(region), .big);
-    const note = try text.fromUtf8(gpa, .ofRegion(region), stamp.note.items()) orelse return error.NotInCodePage;
+    const note = try text.fromUtf8(gpa, page, stamp.note.items()) orelse return error.NotInCodePage;
     assert(note.len <= max_text_len);
     w.writeAll(&head_bytes) catch return error.OutOfMemory;
     printText(w, stamp.version) catch return error.OutOfMemory;
@@ -99,7 +99,7 @@ test readStamp {
 
     try std.testing.expectEqual(Version{ .major = 18, .minor = 0, .patch = 0, .stage = .beta, .build = 34 }, read.stamp.version);
     try std.testing.expectEqual(Region.japanese, read.region);
-    const out = try writeStamp(std.testing.allocator, &read.stamp, read.region);
+    const out = try writeStamp(std.testing.allocator, &read.stamp, read.region, .shift_jis);
     defer std.testing.allocator.free(out);
     try std.testing.expectEqualSlices(u8, body, out);
 }

@@ -23,6 +23,7 @@ pub const Object = tree.Object;
 pub const Point = tree.Point;
 pub const Record = tree.Record;
 pub const Rect = tree.Rect;
+pub const CodePage = versions.CodePage;
 pub const Region = versions.Region;
 pub const Resource = document.Resource;
 pub const Settings = versions.Settings;

@@ -13,7 +13,7 @@ const Site = struct { panel: bool, owner: ?*const lw.Object, field: lw.Field };
 
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
 /// that it declares on every part of the heaps of `doc`.
-fn walk(doc: *const lw.Doc, visit: anytype) void {
+pub fn walk(doc: *const lw.Doc, visit: anytype) void {
     for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
         if (h) |heap| object(heap.root, panel, visit);
     }

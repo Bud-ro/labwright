@@ -6,24 +6,10 @@
 const std = @import("std");
 
 const pages = @import("code_pages.zig");
+
+pub const CodePage = @import("../model/versions.zig").CodePage;
 const Region = @import("../model/versions.zig").Region;
-
-/// DRAFT: A code page that LabVIEW stores text in.
-pub const CodePage = enum(u8) {
-    windows_1252,
-    shift_jis,
-    gbk,
-    euc_kr,
-
-    pub fn ofRegion(region: Region) CodePage {
-        return switch (region) {
-            .japanese => .shift_jis,
-            .korean => .euc_kr,
-            .chinese => .gbk,
-            .us, .french, _ => .windows_1252,
-        };
-    }
-};
+const Slice = @import("../model/slice.zig").Slice;
 
 const first_high = 0x80;
 const eval_per_char = 64;
@@ -71,6 +57,7 @@ const shift_jis_private_base: u21 = 0xe000;
 const gbk: Grid = .{ .page = &pages.gbk, .leads = .{ .{ .lo = 0x81, .hi = 0xfe }, .{ .lo = 1, .hi = 0 } }, .trails = .{ .{ .lo = 0x40, .hi = 0x7e }, .{ .lo = 0x80, .hi = 0xfe } }, .width = 190 };
 const gbk_euro_byte = 0x80;
 const gbk_euro: u21 = 0x20ac;
+const big5: Grid = .{ .page = &pages.big5, .leads = .{ .{ .lo = 0x81, .hi = 0xfe }, .{ .lo = 1, .hi = 0 } }, .trails = .{ .{ .lo = 0x40, .hi = 0x7e }, .{ .lo = 0xa1, .hi = 0xfe } }, .width = 157 };
 const euc_kr: Grid = .{ .page = &pages.euc_kr, .leads = .{ .{ .lo = 0x81, .hi = 0xfe }, .{ .lo = 1, .hi = 0 } }, .trails = .{ .{ .lo = 0x41, .hi = 0xfe }, .{ .lo = 1, .hi = 0 } }, .width = 190 };
 
 const State = enum(u8) { idle, busy, done };
@@ -131,11 +118,18 @@ fn load() error{OutOfMemory}!void {
 fn lookup(page: *const pages.Page, p: u32) ?u21 {
     if (p < page.first or p - page.first >= page.count) return null;
     const v = words[page.at + p - page.first];
-    return if (v != 0) v else null;
+    if (v != 0) return v;
+    for (pages.wide) |w| {
+        if (w.page == page and w.pointer == p) return w.code_point;
+    }
+    return null;
 }
 
 /// DRAFT: The lowest pointer of `page` whose code point is `cp`.
 fn find(page: *const pages.Page, cp: u21) ?u32 {
+    for (pages.wide) |w| {
+        if (w.page == page and w.code_point == cp) return w.pointer;
+    }
     var lo: usize = 0;
     var hi: usize = reverse.len;
     const key = @as(u64, cp) << 32 | page.at;
@@ -178,6 +172,8 @@ fn step(page: CodePage, text: []const u8) ?Step {
             return pair(gbk, text);
         },
         .euc_kr => return if (b < first_high) .{ .code_point = b, .len = 1 } else pair(euc_kr, text),
+        .big5 => return if (b < first_high) .{ .code_point = b, .len = 1 } else pair(big5, text),
+        .utf_8 => unreachable,
     }
 }
 
@@ -188,10 +184,21 @@ fn ascii(text: []const u8) bool {
     return true;
 }
 
+/// DRAFT: Whether `text`, stored in `page`, converts to UTF-8 and back to the same bytes.
+pub fn reads(page: CodePage, text: []const u8) error{OutOfMemory}!bool {
+    if (ascii(text)) return true;
+    if (page == .utf_8) return std.unicode.utf8ValidateSlice(text);
+    try load();
+    var i: usize = 0;
+    while (i < text.len) i += (step(page, text[i..]) orelse return false).len;
+    return true;
+}
+
 /// DRAFT: `text`, stored in `page`, in UTF-8: `text` itself when it is ASCII, else allocated with `gpa`; or
 /// null when it does not convert to UTF-8 and back to the same bytes.
 pub fn toUtf8(gpa: std.mem.Allocator, page: CodePage, text: []const u8) error{OutOfMemory}!?[]const u8 {
     if (ascii(text)) return text;
+    if (page == .utf_8) return if (std.unicode.utf8ValidateSlice(text)) text else null;
     try load();
     var out: std.ArrayList(u8) = try .initCapacity(gpa, text.len * 2);
     errdefer out.deinit(gpa);
@@ -244,13 +251,18 @@ fn code(page: CodePage, cp: u21, buf: *[2]u8) ?[]const u8 {
             buf.* = euc_kr.bytes(find(euc_kr.page, cp) orelse return null);
             return buf;
         },
+        .big5 => {
+            buf.* = big5.bytes(find(big5.page, cp) orelse return null);
+            return buf;
+        },
+        .utf_8 => unreachable,
     }
 }
 
 /// DRAFT: `utf8` in `page`: `utf8` itself when it is ASCII, else allocated with `gpa`; or null when a
 /// character has no code in `page`.
 pub fn fromUtf8(gpa: std.mem.Allocator, page: CodePage, utf8: []const u8) error{OutOfMemory}!?[]const u8 {
-    if (ascii(utf8)) return utf8;
+    if (ascii(utf8) or page == .utf_8) return utf8;
     try load();
     var out: std.ArrayList(u8) = try .initCapacity(gpa, utf8.len);
     errdefer out.deinit(gpa);
@@ -277,4 +289,100 @@ test toUtf8 {
     try std.testing.expectEqualStrings(name, (try fromUtf8(a, .shift_jis, utf8)).?);
     try std.testing.expectEqualStrings("H\xc3\x9cll\xc2\xb0", (try toUtf8(a, .windows_1252, "H\xdcll\xb0")).?);
     try std.testing.expectEqual(null, try toUtf8(a, .gbk, "\xff\xff"));
+}
+
+const DoubleByte = struct { page: CodePage, leads: Range, trails: Range };
+
+/// DRAFT: The double-byte pages a document's texts may establish, each with the pairs of its codes that
+/// tell it from the others.
+const telling = [_]DoubleByte{
+    .{ .page = .shift_jis, .leads = .{ .lo = 0x81, .hi = 0x9f }, .trails = .{ .lo = 0x40, .hi = 0xfc } },
+    .{ .page = .big5, .leads = .{ .lo = 0xa1, .hi = 0xf9 }, .trails = .{ .lo = 0x40, .hi = 0x7e } },
+    .{ .page = .gbk, .leads = .{ .lo = 0xa1, .hi = 0xf7 }, .trails = .{ .lo = 0xa1, .hi = 0xfe } },
+};
+
+fn tellingPairs(d: DoubleByte, text: []const u8) ?u32 {
+    var n: u32 = 0;
+    var i: usize = 0;
+    while (i < text.len) {
+        const s = step(d.page, text[i..]) orelse return null;
+        if (s.len == 2 and text[i] >= d.leads.lo and text[i] <= d.leads.hi and text[i + 1] >= d.trails.lo and text[i + 1] <= d.trails.hi) n += 1;
+        i += s.len;
+    }
+    return n;
+}
+
+fn highPair(text: []const u8) bool {
+    if (text.len < 2) return false;
+    for (text[0 .. text.len - 1], text[1..]) |a, b| {
+        if (a >= first_high and b >= first_high) return true;
+    }
+    return false;
+}
+
+fn control(text: []const u8) bool {
+    for (text) |b| {
+        if (b < ' ' and b != '\t' and b != '\n' and b != '\r') return true;
+    }
+    return false;
+}
+
+/// DRAFT: The page that texts with a byte of 0x80 or more and no control but tab, line feed and carriage
+/// return establish: of the double-byte pages, the one that reads the most of those with two such bytes in a
+/// row, ties going to the one that finds the most telling pairs, then to the first, unless at least as many
+/// are UTF-8, which establishes UTF-8; Windows-1252 when neither establishes a page.
+fn vote(texts: []const *Slice(u8)) error{OutOfMemory}!CodePage {
+    try load();
+    var utf_8: u32 = 0;
+    var read: [telling.len]u32 = @splat(0);
+    var told: [telling.len]u32 = @splat(0);
+    for (texts) |t| {
+        const b = t.items();
+        if (ascii(b) or control(b)) continue;
+        if (std.unicode.utf8ValidateSlice(b)) {
+            utf_8 += 1;
+        } else if (highPair(b)) {
+            for (telling, &read, &told) |d, *r, *e| {
+                const n = tellingPairs(d, b) orelse continue;
+                r.* += 1;
+                e.* += n;
+            }
+        }
+    }
+    var best: usize = 0;
+    for (read[1..], told[1..], 1..) |r, e, k| {
+        if (r > read[best] or (r == read[best] and e > told[best])) best = k;
+    }
+    if (utf_8 != 0 and utf_8 >= read[best]) return .utf_8;
+    return if (told[best] != 0) telling[best].page else .windows_1252;
+}
+
+/// DRAFT: The code page of a document's texts: that of the region that saved it, else the one its texts
+/// establish, if every text converts to UTF-8 and back to the same bytes in it; else Windows-1252, in which
+/// every byte is a character.
+pub fn choose(region: Region, texts: []const *Slice(u8)) error{OutOfMemory}!CodePage {
+    const page: CodePage = switch (region) {
+        .japanese => .shift_jis,
+        .korean => .euc_kr,
+        .chinese => .gbk,
+        .french => .windows_1252,
+        .us, _ => try vote(texts),
+    };
+    for (texts) |t| {
+        if (!try reads(page, t.items())) return .windows_1252;
+    }
+    return page;
+}
+
+test choose {
+    var gbk_text: Slice(u8) = .of("\xb2\xe2\xca\xd4");
+    var latin: Slice(u8) = .of("caf\xe9");
+    var sjis: Slice(u8) = .of("\x96\xbc\x8f\xcc");
+    var plain: Slice(u8) = .of("plain");
+
+    try std.testing.expectEqual(.gbk, try choose(.us, &.{ &gbk_text, &plain }));
+    try std.testing.expectEqual(.windows_1252, try choose(.us, &.{ &gbk_text, &latin }));
+    try std.testing.expectEqual(.shift_jis, try choose(.us, &.{&sjis}));
+    try std.testing.expectEqual(.windows_1252, try choose(.us, &.{&plain}));
+    try std.testing.expectEqual(.windows_1252, try choose(.japanese, &.{ &sjis, &latin }));
 }

@@ -26,8 +26,12 @@ pub const Stamp = extern struct {
     note: @import("slice.zig").Slice(u8),
 };
 
-/// DRAFT: The language of the LabVIEW that saved a file, which sets the code page of its texts.
+/// DRAFT: The language of the LabVIEW that saved a file.
 pub const Region = enum(u16) { us = 0, french = 1, japanese = 14, korean = 23, chinese = 33, _ };
+
+/// DRAFT: The code page of a document's texts: that of the machine that saved it, which the file does not
+/// record.
+pub const CodePage = enum(u32) { windows_1252, shift_jis, gbk, euc_kr, big5, utf_8 };
 
 /// DRAFT: The settings of a VI or control, which VI Properties shows, and the bits LabVIEW keeps beside them.
 pub const Settings = extern struct {

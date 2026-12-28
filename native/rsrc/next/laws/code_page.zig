@@ -1,0 +1,76 @@
+//! DRAFT: The laws of the code page of a document's texts.
+
+const std = @import("std");
+
+const internal = @import("labwright_rsrc_next");
+const law = @import("law.zig");
+const lw = internal.lw;
+const Ctx = law.Ctx;
+
+/// DRAFT: Calls `visit.text` on every text of `doc` but those of the documents it holds.
+fn texts(doc: *const lw.Doc, visit: anytype) void {
+    visit.text(doc.name.items());
+    for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
+        for (files) |f| visit.text(f.name.items());
+    }
+    for (doc.undecoded.items()) |r| visit.text(r.name.items());
+    for (doc.versions.items()) |s| visit.text(s.note.items());
+    const Heaps = struct {
+        inner: @TypeOf(visit),
+        pub fn value(h: *@This(), v: lw.Value) void {
+            if (v.kind == .text) h.inner.text(v.as.text.items());
+        }
+    };
+    var heaps: Heaps = .{ .inner = visit };
+    @import("objects.zig").walk(doc, &heaps);
+}
+
+const RoundTrip = struct {
+    ctx: *Ctx,
+    page: lw.CodePage,
+
+    fn text(s: *RoundTrip, utf8: []const u8) void {
+        var arena: std.heap.ArenaAllocator = .init(s.ctx.gpa);
+        defer arena.deinit();
+        const stored = internal.rsrc.text.fromUtf8(arena.allocator(), s.page, utf8) catch law.oom() orelse return s.ctx.fail("\"{s}\" has no code in {t}", .{ utf8, s.page });
+        const again = internal.rsrc.text.toUtf8(arena.allocator(), s.page, stored) catch law.oom() orelse return s.ctx.fail("\"{s}\" does not read back in {t}", .{ utf8, s.page });
+        if (!std.mem.eql(u8, utf8, again)) s.ctx.fail("\"{s}\" reads back as \"{s}\" in {t}", .{ utf8, again, s.page });
+    }
+};
+
+fn roundTrips(ctx: *Ctx, doc: *const lw.Doc) void {
+    var v: RoundTrip = .{ .ctx = ctx, .page = doc.code_page };
+    texts(doc, &v);
+}
+
+fn ofRegion(ctx: *Ctx, doc: *const lw.Doc) void {
+    const page: lw.CodePage = switch (doc.region) {
+        .japanese => .shift_jis,
+        .korean => .euc_kr,
+        .chinese => .gbk,
+        .french => .windows_1252,
+        .us, _ => return ctx.skip(),
+    };
+    if (doc.code_page != page) ctx.fail("region {t} has code page {t}", .{ doc.region, doc.code_page });
+}
+
+const Ascii = struct {
+    all: bool = true,
+
+    fn text(s: *Ascii, utf8: []const u8) void {
+        for (utf8) |b| s.all = s.all and b < 0x80;
+    }
+};
+
+fn asciiDefault(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.region != .us) return ctx.skip();
+    var v: Ascii = .{};
+    texts(doc, &v);
+    if (v.all and doc.code_page != .windows_1252) ctx.fail("ASCII texts in code page {t}", .{doc.code_page});
+}
+
+pub const laws = [_]law.Spec{
+    .{ .name = "texts_in_code_page", .statement = "every text of a document converts to its code page and back to the same text", .check = .{ .document = roundTrips } },
+    .{ .name = "code_page_of_region", .statement = "the code page of a document saved in the Japanese region is Shift_JIS, in the Korean EUC-KR, in the Chinese GBK and in the French Windows-1252", .check = .{ .document = ofRegion } },
+    .{ .name = "ascii_texts_windows_1252", .statement = "a document of the US region whose texts are all ASCII has the code page Windows-1252", .check = .{ .document = asciiDefault } },
+};

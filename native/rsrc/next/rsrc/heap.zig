@@ -13,6 +13,7 @@ const CodePage = text.CodePage;
 const Field = model.Field;
 const Item = model.Item;
 const Object = model.Object;
+const Slice = @import("../model/slice.zig").Slice;
 const Value = model.Value;
 
 const Header = packed struct(u16) {
@@ -135,7 +136,6 @@ const Bump = struct {
 const Decoder = struct {
     arena: std.mem.Allocator,
     bump: Bump,
-    page: CodePage,
     body: []const u8,
     at: usize,
     which: usize = 0,
@@ -146,6 +146,8 @@ const Decoder = struct {
     pending: std.ArrayList(u32) = .empty,
     objects: std.ArrayList(Entry) = .empty,
     fixups: std.ArrayList(Fixup) = .empty,
+    /// DRAFT: every text read, still in the document's code page
+    texts: std.ArrayList(*Slice(u8)) = .empty,
 
     fn need(d: *Decoder, len: usize) Undecodable![]const u8 {
         if (d.body.len - d.at < len) return error.Undecodable;
@@ -222,7 +224,7 @@ const Decoder = struct {
                     .one, .two, .three, .four => try d.need(@backingInt(n.header.content)),
                     _ => return error.Undecodable,
                 };
-                return d.leaf(bytes, holder.decl(id).holds);
+                return leaf(bytes, holder.decl(id).holds);
             },
             .close, _ => return error.Undecodable,
         }
@@ -230,7 +232,7 @@ const Decoder = struct {
 
     /// DRAFT: The value of a leaf of `bytes` in a field that holds `holds`: a number or bytes when the bytes
     /// do not take the form it declares.
-    fn leaf(d: *Decoder, bytes: []const u8, holds: catalog.Holds) Undecodable!Value {
+    fn leaf(bytes: []const u8, holds: catalog.Holds) Value {
         switch (holds) {
             .number => if (bytes.len >= 1 and bytes.len <= word_len) {
                 var v: i32 = if (@as(i8, @bitCast(bytes[0])) < 0) -1 else 0;
@@ -240,7 +242,7 @@ const Decoder = struct {
             .boolean => if (bytes.len == 0) return .{ .kind = .boolean, .as = .{ .boolean = false } },
             .bytes => {},
             .typed => return .{ .kind = .typed, .as = .{ .typed = .of(bytes) } },
-            .text => if (try text.toUtf8(d.arena, d.page, bytes)) |t| return .{ .kind = .text, .as = .{ .text = .of(t) } },
+            .text => return .{ .kind = .text, .as = .{ .text = .of(bytes) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
             .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = be(u32, bytes[0..4]) } },
@@ -283,10 +285,12 @@ const Decoder = struct {
         return own;
     }
 
-    /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names.
+    /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names, and
+    /// where each text sits.
     fn fix(d: *Decoder, own: anytype, mark: usize) Undecodable!void {
         var k = mark;
         for (own) |*f| {
+            if (f.value.kind == .text) try d.texts.append(d.arena, &f.value.as.text);
             if (f.value.kind != .reference) continue;
             try d.fixups.append(d.arena, .{ .value = &f.value, .oid = d.pending.items[k], .heap = d.which });
             k += 1;
@@ -375,22 +379,53 @@ fn find(entries: []const Entry, oid: u32) ?Entry {
     return if (lo < entries.len and entries[lo].oid == oid) entries[lo] else null;
 }
 
-/// DRAFT: The heaps of one document from the bodies of its heap resources, allocated with `arena`. A heap
-/// is null where its body is null, does not read, holds a reference to no object of the document or to one
-/// of a heap that is null, or does not encode back to exactly its body.
-pub fn decode(comptime n: usize, arena: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
+/// DRAFT: The heaps of one document as read from the bodies of its heap resources, their texts still in the
+/// document's code page; `check` converts them and keeps the heaps that encode back exactly.
+pub fn Read(comptime n: usize) type {
+    return struct {
+        heaps: [n]?*const model.Heap,
+        fixups: []const Fixup,
+        entries: []const Entry,
+        /// DRAFT: where each text of the heaps sits
+        texts: []const *Slice(u8),
+
+        /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
+        /// reference to an object of a heap that is null.
+        pub fn check(r: *const @This(), arena: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
+            var heaps = r.heaps;
+            var failed = false;
+            for (&heaps, bodies) |*h, body| {
+                const heap = h.* orelse continue;
+                var c: Comparer = .{ .gpa = arena, .page = page, .body = body.? };
+                encodeRoot(&c, heap.root);
+                if (c.same and c.at == body.?.len) continue;
+                h.* = null;
+                failed = true;
+            }
+            if (failed) settle(n, &heaps, r.fixups, r.entries);
+            return heaps;
+        }
+    };
+}
+
+/// DRAFT: Reads the heaps of one document from the bodies of its heap resources, allocated with `arena`. A
+/// heap is null where its body is null, does not read, or holds a reference to no object of the document or
+/// to one of a heap that is null.
+pub fn decode(comptime n: usize, arena: std.mem.Allocator, bodies: [n]?[]const u8) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const model.Heap = @splat(null);
-    var d: Decoder = .{ .arena = arena, .bump = .{ .arena = arena }, .page = page, .body = &.{}, .at = 0 };
+    var d: Decoder = .{ .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0 };
     for (bodies, 0..) |body, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
         const fixups = d.fixups.items.len;
+        const texts = d.texts.items.len;
         d.which = k;
         heaps[k] = d.heap(b) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Undecodable => {
                 d.objects.shrinkRetainingCapacity(objects);
                 d.fixups.shrinkRetainingCapacity(fixups);
+                d.texts.shrinkRetainingCapacity(texts);
                 continue;
             },
         };
@@ -398,20 +433,10 @@ pub fn decode(comptime n: usize, arena: std.mem.Allocator, page: CodePage, bodie
     const entries = d.objects.items;
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return @splat(null);
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .texts = &.{} };
     }
     settle(n, &heaps, d.fixups.items, entries);
-    var failed = false;
-    for (&heaps, bodies) |*h, body| {
-        const heap = h.* orelse continue;
-        var check: Comparer = .{ .gpa = arena, .page = page, .body = body.? };
-        encodeRoot(&check, heap.root);
-        if (check.same and check.at == body.?.len) continue;
-        h.* = null;
-        failed = true;
-    }
-    if (failed) settle(n, &heaps, d.fixups.items, entries);
-    return heaps;
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .texts = d.texts.items };
 }
 
 const Comparer = struct {
@@ -614,7 +639,7 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try decode(1, arena.allocator(), .windows_1252, .{example}))[0].?;
+    const heap = (try (try decode(1, arena.allocator(), .{example})).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     const root = heap.root;
     try std.testing.expectEqual(catalog.Class.root, root.class);
@@ -629,13 +654,13 @@ test decode {
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
     try std.testing.expectEqualSlices(u8, "\xff\xff", fields[3].value.as.typed.items());
     try std.testing.expectEqual(-1, fields[4].value.as.number);
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), .windows_1252, .{example[0 .. example.len - 2]}))[0]);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), .{example[0 .. example.len - 2]})).heaps[0]);
 }
 
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const heap = (try decode(1, arena.allocator(), .windows_1252, .{example}))[0].?;
+    const heap = (try decode(1, arena.allocator(), .{example})).heaps[0].?;
 
     const body = try encode(arena.allocator(), .windows_1252, heap);
 

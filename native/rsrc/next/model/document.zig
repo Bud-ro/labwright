@@ -17,6 +17,8 @@ pub const Doc = extern struct {
     name: Slice(u8),
     /// DRAFT: the language of the LabVIEW that saved the file
     region: versions.Region,
+    /// DRAFT: the code page of the file's texts
+    code_page: versions.CodePage,
     /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
     versions: Slice(versions.Stamp),
     /// DRAFT: null in an LLB or a menu
@@ -61,12 +63,11 @@ pub const Doc = extern struct {
     /// DRAFT: Why `parse` fails: `error.NotRsrc` for bytes that are neither an RSRC file nor a PNG file,
     /// `error.NoFileInside` for a PNG file that carries no RSRC file, `error.Damaged` for a file whose
     /// container breaks its own lengths and offsets or holds two resources of one tag and id, and
-    /// `error.Unsupported` for a header that names a kind, format or creator the library does not know, or a
-    /// name that does not convert to UTF-8 and back.
+    /// `error.Unsupported` for a header that names a kind, format or creator the library does not know.
     pub const ParseError = error{ NotRsrc, NoFileInside, Damaged, Unsupported, OutOfMemory };
 
     /// DRAFT: Why `emit` fails: `error.TooLarge` when the file would pass 4 GiB, `error.NotInCodePage` when a
-    /// text holds a character the code page of the document's region has no code for.
+    /// text holds a character the document's code page has no code for.
     pub const EmitError = error{ OutOfMemory, TooLarge, NotInCodePage };
 
     /// DRAFT: Parses an RSRC file, or the one a PNG file carries. Everything the document reaches is
