@@ -56,13 +56,15 @@ fn sameValue(a: Value, b: Value) bool {
     switch (a.kind) {
         .single => return @as(u32, @bitCast(a.as.single)) == @as(u32, @bitCast(b.as.single)),
         .double => return @as(u64, @bitCast(a.as.double)) == @as(u64, @bitCast(b.as.double)),
+        .complex_single => return @as(u64, @bitCast(a.as.complex_single)) == @as(u64, @bitCast(b.as.complex_single)),
+        .complex_double => return @as(u128, @bitCast(a.as.complex_double)) == @as(u128, @bitCast(b.as.complex_double)),
         .reference => {
             const x = a.as.reference orelse return b.as.reference == null;
             const y = b.as.reference orelse return false;
             return x.oid == y.oid;
         },
         .object => return sameObject(a.as.object, b.as.object),
-        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .extended, .timestamp, .path, .refnum, .array, .cluster => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

@@ -18,6 +18,7 @@ const Type = types.Type;
 const types = @import("../model/types.zig");
 const Value = model.Value;
 const eql = @import("../model/eql.zig").eql;
+const flat = @import("flat.zig");
 const Route = @import("../model/geometry.zig").Route;
 const route = @import("route.zig");
 const Version = @import("../model/versions.zig").Version;
@@ -428,7 +429,11 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
 
 fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
     if (m.T == Route) return v.shape == .none;
-    if (m.T == Value) return eql(v.*, if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) != null) typeDefault(typeOf(o)) else Value.empty);
+    if (m.T == Value) {
+        if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) == null) return eql(v.*, Value.empty);
+        const t = typeOf(o) orelse return eql(v.*, Value.empty);
+        return flat.isDefault(t, v.*);
+    }
     if (comptime isRun(m.T) or isRecord(m.T)) return isZero(m.T, v);
     const d: *const m.T = @ptrCast(@alignCast(m.default));
     return std.mem.eql(u8, std.mem.asBytes(v), std.mem.asBytes(d));
@@ -783,7 +788,7 @@ fn eachIn(v: Value, id: catalog.FieldId, context: anytype, comptime visit: fn (@
         .object => visit(context, v.as.object, id),
         .record => for (v.as.record.rest.items()) |f| eachIn(f.value, id, context, visit),
         .list => for (v.as.list.items.items()) |item| eachIn(item.value, id, context, visit),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
     }
 }
 
@@ -821,7 +826,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double => null,
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => null,
         },
         Slice(u8) => return switch (comptime holdsOf(m.id)) {
             .bytes => if (v.kind == .bytes) v.as.bytes else null,
@@ -847,7 +852,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             return if (std.mem.eql(u8, route.encode(r, &buf), v.as.bytes.items())) r else null;
         },
         Value => return switch (v.kind) {
-            .typed, .integer, .single, .double, .boolean, .text => v,
+            .typed, .integer, .single, .double, .boolean, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => v,
             .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => null,
         },
         else => {
@@ -1338,24 +1343,26 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putHeader(sink, id, .leaf, true, .none);
             putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }});
         },
-        .boolean, .integer, .single, .double => {
-            const holds = holder.decl(id).holds;
-            if (holds != .typed_least and holds != .typed_flat) return putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none);
-            var b: [max_typed]u8 = undefined;
-            putLeaf(sink, id, typedBytes(holds, sink.owner.?, v, &b) orelse return sink.refuse());
+        .boolean, .integer, .single, .double, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {
+            switch (holder.decl(id).holds) {
+                .typed_flat => {
+                    const bytes = flatBytes(sink.gpa, sink.page, sink.owner.?, &v) catch null orelse return sink.refuse();
+                    defer sink.gpa.free(bytes);
+                    putLeaf(sink, id, bytes);
+                },
+                .typed_least => {
+                    var b: [max_typed]u8 = undefined;
+                    putLeaf(sink, id, leastBytes(sink.owner.?, v, &b) orelse return sink.refuse());
+                },
+                .text => {
+                    const stored = text.fromUtf8(sink.gpa, sink.page, v.as.text.items()) catch null orelse return sink.refuse();
+                    putLeaf(sink, id, stored);
+                },
+                else => putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none),
+            }
         },
         .bytes => putLeaf(sink, id, v.as.bytes.items()),
         .typed => putLeaf(sink, id, v.as.typed.items()),
-        .text => {
-            const stored = text.fromUtf8(sink.gpa, sink.page, v.as.text.items()) catch null orelse return sink.refuse();
-            if (holder.decl(id).holds != .typed_flat) return putLeaf(sink, id, stored);
-            const flat = sink.gpa.alloc(u8, word_len + stored.len + @intFromBool(stored.len == 0)) catch return sink.refuse();
-            defer sink.gpa.free(flat);
-            @memset(flat, 0);
-            std.mem.writeInt(u32, flat[0..word_len], std.math.cast(u32, stored.len) orelse return sink.refuse(), .big);
-            @memcpy(flat[word_len..][0..stored.len], stored);
-            putLeaf(sink, id, flat);
-        },
         .texts => {
             var all: std.ArrayList(u8) = .empty;
             defer all.deinit(sink.gpa);
@@ -1415,7 +1422,7 @@ fn maxIn(v: Value) u32 {
         .list => for (v.as.list.items.items()) |item| {
             m = @max(m, maxIn(item.value));
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
     }
     return m;
 }
@@ -1440,30 +1447,13 @@ pub const Typed = struct { value: *Value, owner: *const Object, form: catalog.Ho
 
 const max_typed = 9;
 
-/// DRAFT: The default value of type `t`, for the types whose values are read; a value of no bytes for the
-/// others.
-pub fn typeDefault(t: ?*const Type) Value {
-    const of = t orelse return .empty;
-    const n = of.code.number();
-    if (integerWidth(n) != null) return .{ .kind = .integer, .as = .{ .integer = 0 } };
-    return switch (n) {
-        .single => .{ .kind = .single, .as = .{ .single = 0 } },
-        .double => .{ .kind = .double, .as = .{ .double = 0 } },
-        else => switch (of.code) {
-            .boolean => .{ .kind = .boolean, .as = .{ .boolean = false } },
-            .string => .{ .kind = .text, .as = .{ .text = .empty } },
-            else => .empty,
-        },
-    };
-}
-
 /// DRAFT: Gives every member that holds a field of `catalog.type_defaulted`, and holds no value because the file
-/// stores none, the default value of its object's type.
-pub fn fillTypeDefaults(entries: []const Entry) void {
+/// stores none, the default value of its object's type, allocated in `arena`.
+pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry) error{OutOfMemory}!void {
     for (entries) |e| {
         if (e.object.kind != .dco) continue;
         const v = &e.object.as.dco.defaultData;
-        if (eql(v.*, Value.empty)) v.* = typeDefault(typeOf(e.object));
+        if (eql(v.*, Value.empty)) v.* = if (typeOf(e.object)) |t| try flat.default(arena, t) else .empty;
     }
 }
 
@@ -1497,37 +1487,43 @@ fn fewestBytes(v: i64) u4 {
 /// DRAFT: `stored`, the bytes of a field of `form`, read as a value of type `t`; null when they are not the
 /// bytes of a value of `t` in that form.
 pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Value {
-    if (form == .typed_flat and t.code == .string) {
-        if (stored.len < word_len) return null;
-        const chars = if (std.mem.allEqual(u8, stored, 0)) stored[word_len .. stored.len - 1] else stored[word_len..];
-        if (be(u32, stored[0..word_len]) != chars.len) return null;
-        const utf8 = try text.toUtf8(arena, page, chars) orelse return null;
-        return .{ .kind = .text, .as = .{ .text = .of(utf8) } };
+    if (form == .typed_flat) {
+        const b = if (stored.len != 0 and std.mem.allEqual(u8, stored, 0)) stored[0 .. stored.len - 1] else stored;
+        const v = try flat.read(arena, page, t, b) orelse return null;
+        const back = try flatBytes(arena, page, t, &v) orelse return null;
+        return if (std.mem.eql(u8, back, stored)) v else null;
     }
-    var b = stored;
-    if (form == .typed_flat and b.len != 0 and std.mem.allEqual(u8, b, 0)) b = b[0 .. b.len - 1];
     const n = t.code.number();
     const out: Value = if (integerWidth(n)) |w| blk: {
-        if (b.len == 0 or b.len > w.len) return null;
-        var v: i64 = if (@as(i8, @bitCast(b[0])) < 0) -1 else 0;
-        for (b) |x| v = v << 8 | x;
+        if (stored.len == 0 or stored.len > w.len) return null;
+        var v: i64 = if (@as(i8, @bitCast(stored[0])) < 0) -1 else 0;
+        for (stored) |x| v = v << 8 | x;
         if (!w.signed and w.len < 8) v &= (@as(i64, 1) << (@as(u6, w.len) * 8)) - 1;
         break :blk .{ .kind = .integer, .as = .{ .integer = v } };
     } else switch (n) {
-        .single => if (b.len == 4) .{ .kind = .single, .as = .{ .single = @bitCast(std.mem.readInt(u32, b[0..4], .big)) } } else return null,
-        .double => if (b.len == 8) .{ .kind = .double, .as = .{ .double = @bitCast(std.mem.readInt(u64, b[0..8], .big)) } } else return null,
-        else => if (t.code == .boolean and b.len == 1) .{ .kind = .boolean, .as = .{ .boolean = b[0] != 0 } } else return null,
+        .single => if (stored.len == 4) .{ .kind = .single, .as = .{ .single = @bitCast(std.mem.readInt(u32, stored[0..4], .big)) } } else return null,
+        .double => if (stored.len == 8) .{ .kind = .double, .as = .{ .double = @bitCast(std.mem.readInt(u64, stored[0..8], .big)) } } else return null,
+        else => return null,
     };
     var again: [max_typed]u8 = undefined;
-    const back = typedBytes(form, t, out, &again) orelse return null;
+    const back = leastBytes(t, out, &again) orelse return null;
     return if (std.mem.eql(u8, back, stored)) out else null;
 }
 
-/// DRAFT: The bytes of `v`, a value of type `t`, in a field of `form`, written to `buf`; null when `v` is not
-/// a value `t` holds.
-fn typedBytes(form: catalog.Holds, t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
-    const flat = form == .typed_flat;
-    var len: usize = 0;
+/// DRAFT: The bytes of `v`, a value of type `t`, in a field that holds a flattened value: its flattened form, and
+/// one zero byte more where those bytes are all zero; null where `v` is no value of `t` the form writes.
+fn flatBytes(gpa: std.mem.Allocator, page: CodePage, t: *const Type, v: *const Value) error{OutOfMemory}!?[]u8 {
+    const bytes = try flat.write(gpa, page, t, v) orelse return null;
+    if (!std.mem.allEqual(u8, bytes, 0)) return bytes;
+    defer gpa.free(bytes);
+    const padded = try gpa.alloc(u8, bytes.len + 1);
+    @memset(padded, 0);
+    return padded;
+}
+
+/// DRAFT: The bytes of `v`, a number of type `t`, in a field that holds a number in the fewest bytes, written
+/// to `buf`; null when `v` is not a number `t` holds.
+fn leastBytes(t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
     switch (v.kind) {
         .integer => {
             const w = integerWidth(t.code.number()) orelse return null;
@@ -1537,33 +1533,24 @@ fn typedBytes(form: catalog.Holds, t: *const Type, v: Value, buf: *[max_typed]u8
                 const shift: u6 = @intCast(64 - bits);
                 x = (x << shift) >> shift;
             }
-            len = if (flat) w.len else fewestBytes(x);
+            const len = fewestBytes(x);
             var all: [8]u8 = undefined;
             std.mem.writeInt(i64, &all, x, .big);
             @memcpy(buf[0..len], all[8 - len ..]);
+            return buf[0..len];
         },
         .single => {
             if (t.code.number() != .single) return null;
             std.mem.writeInt(u32, buf[0..4], @bitCast(v.as.single), .big);
-            len = 4;
+            return buf[0..4];
         },
         .double => {
             if (t.code.number() != .double) return null;
             std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
-            len = 8;
+            return buf[0..8];
         },
-        .boolean => {
-            if (!flat or t.code != .boolean) return null;
-            buf[0] = @intFromBool(v.as.boolean);
-            len = 1;
-        },
-        .number, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type => return null,
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => return null,
     }
-    if (flat and std.mem.allEqual(u8, buf[0..len], 0)) {
-        buf[len] = 0;
-        len += 1;
-    }
-    return buf[0..len];
 }
 
 fn putNumber(sink: anytype, id: u10, number: i32, width: catalog.Width) void {
@@ -1838,11 +1825,4 @@ test lifts {
     try std.testing.expectEqualStrings("longer", c.selectStringList.items()[1].items());
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
     try expectUnfitInRest();
-}
-
-test typeDefault {
-    const t: Type = .{ .code = .dbl, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
-
-    try std.testing.expect(eql(typeDefault(&t), .{ .kind = .double, .as = .{ .double = 0 } }));
-    try std.testing.expect(eql(typeDefault(null), Value.empty));
 }

@@ -57,7 +57,7 @@ const Walker = struct {
                 call(visit, "list", v.as.list);
                 for (v.as.list.items.items()) |item| w.value(item.value, panel, holder, depth, visit);
             },
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
         }
     }
 };
@@ -389,12 +389,13 @@ const Holding = struct {
                 return;
             },
             .reference => return,
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .typed, .type, .integer, .single, .double => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
         }
         if (holds == .number) return;
         if (v.kind == kindOf(holds)) return;
         if (holds == .type and v.kind == .number and s.typeless) return;
-        if ((holds == .typed_least or holds == .typed_flat) and (v.kind == .integer or v.kind == .single or v.kind == .double or v.kind == .boolean or v.kind == .text)) return;
+        if (holds == .typed_least and (v.kind == .integer or v.kind == .single or v.kind == .double)) return;
+        if (holds == .typed_flat and v.kind != .number and v.kind != .bytes) return;
         if (v.kind == .boolean) return s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds true", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds });
         s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds {t} of {d} bytes", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds, v.kind, if (v.kind == .bytes) v.as.bytes.len else 4 });
     }
@@ -481,7 +482,7 @@ fn firstIn(v: lw.Value, class: lw.catalog.Class) ?*const lw.Object {
         .list => for (v.as.list.items.items()) |item| {
             if (firstIn(item.value, class)) |found| return found;
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
     }
     return null;
 }
@@ -559,14 +560,41 @@ fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.Obj
         .object => eachUnder(ctx, depths, depth + 1, v.as.object, check),
         .record => for (v.as.record.rest.items()) |f| underValue(ctx, depths, depth, owner, f.id, f.value, check),
         .list => for (v.as.list.items.items()) |item| underValue(ctx, depths, depth, owner, id, item.value, check),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster => {},
     }
 }
 
 fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value) void {
     if (v.kind != .typed) return;
     const t = objectType(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
+    const r = lw.resolved(t);
+    if (r.code == .refnum) return ctx.fail("field 0x{x}: {d} bytes of a refnum of kind 0x{x}", .{ @backingInt(id), v.as.typed.len, @backingInt(r.as.refnum.kind) });
     ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), v.as.typed.len, @backingInt(t.code) });
+}
+
+const seconds_1970 = 2_082_844_800;
+const seconds_2100 = 6_185_289_600;
+
+fn dated(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value) void {
+    switch (v.kind) {
+        .timestamp => {
+            const t = v.as.timestamp;
+            if (t.seconds == 0 and t.fraction == 0) return;
+            if (t.seconds < seconds_1970 or t.seconds >= seconds_2100) ctx.fail("object {d} holds a time {d} s after 1904", .{ owner.oid, t.seconds });
+        },
+        .array => for (v.as.array.elements.items()) |e| dated(ctx, owner, id, e),
+        .cluster => for (v.as.cluster.items()) |e| dated(ctx, owner, id, e),
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .path, .refnum => {},
+    }
+}
+
+fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
+    defer depths.deinit();
+    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+        if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, dated);
+    }
 }
 
 fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -579,11 +607,12 @@ fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as an integer, a float, a boolean or a text", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 4164, .violations = 13739, .reason = "flattened values of clusters (5419), arrays (4558), refnums (2003), paths (793), extended floats (446), variants (134), measures (132), pictures (86), tags (81), fixed-point numbers (42), maps (19), complex numbers (18), sets (3) and voids (2), which are not decoded yet, one of a unit extended float and one string whose text does not convert" } },
+    .{ .name = "timestamps_dated", .statement = "every time stamp a constant or a control's default holds is the zero, 1904-01-01 00:00 UTC, or a moment from 1970 to 2100", .check = .{ .document = timestampsDated }, .expect = .{ .documents = 4, .violations = 7, .reason = "one time stamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two of -9582782400 s in a snippet, and four of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
+    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 1196, .violations = 2514, .reason = "values not decoded yet: refnums of class instances (658) and of 6 other kinds (14), arrays (658) and clusters (445) that hold a value not decoded, extended floats in the fewest bytes (381), variants (134), pictures (86), measures other than time stamps (69), fixed-point numbers (42), maps (19), sets (3), voids (2), one complex extended float and one path; and one string whose text does not convert" } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .document = ringValues } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .document = typesInRun } },
     .{ .name = "colors_rgb", .statement = "every color of a field of an object is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },
-    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type is an integer, a float, a boolean, a text or bytes", .check = .{ .document = declaredKindsHold } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .document = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .document = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a document stays undecoded", .check = .{ .document = undecodedNone } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },
