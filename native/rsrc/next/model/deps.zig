@@ -60,15 +60,12 @@ pub const Link = extern struct {
     pub const Kind = enum(u32) {
         /// DRAFT: a call of a subVI
         iuvi = code("IUVI"),
-        /// DRAFT: a VI the VI depends on as a whole, such as an instance of a polymorphic VI
+        /// DRAFT: of a polymorphic VI, each of its instances
         vivi = code("VIVI"),
-        /// DRAFT: a type definition or custom control
         tdcc = code("TDCC"),
         vicc = code("VICC"),
         dsds = code("DSDS"),
-        /// DRAFT: a LabVIEW class the VI belongs to or uses
         vipi = code("VIPI"),
-        /// DRAFT: the library that owns the VI
         vilb = code("VILB"),
         fppi = code("FPPI"),
         ddpi = code("DDPI"),
@@ -78,7 +75,6 @@ pub const Link = extern struct {
         pupv = code("PUPV"),
         tcpi = code("TCPI"),
         vipv = code("VIPV"),
-        /// DRAFT: a call of a function of a shared library
         nexf = code("NEXF"),
         ivov = code("IVOV"),
         /// DRAFT: a strictly typed static VI reference

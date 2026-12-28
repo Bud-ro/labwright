@@ -4,8 +4,8 @@
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 
-/// DRAFT: The fonts the texts of a document name by their place in `items`; the first three are the
-/// application, system and dialog fonts.
+// TODO: which texts name which font, and the roles of the three predefined fonts, are not decoded.
+/// DRAFT: The fonts of a document; the first three are predefined.
 pub const Fonts = extern struct {
     // TODO: the platform that saved the fonts; 2 in nearly every file, else 1, 3 or 4.
     platform: u16,
