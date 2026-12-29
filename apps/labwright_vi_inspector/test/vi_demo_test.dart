@@ -27,7 +27,7 @@ void main() {
     () async {
       final load = await openViInBackground(kDemoVi, LwDocSource.rsrc);
       addTearDown(load.document!.release);
-      expect(load.document!.doc.name, 'demo.vi');
+      expect(load.document!.doc.vi!.name, 'demo.vi');
       final junk = await openViInBackground(Uint8List(64), LwDocSource.rsrc);
       expect(junk.error, openVi(Uint8List(64), LwDocSource.rsrc).error);
     },

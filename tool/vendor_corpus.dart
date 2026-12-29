@@ -427,15 +427,19 @@ Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
 }
 
 void _pathsOf(LwDoc doc, List<LwPath> out) {
-  for (final list in [doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.dataSpace]) {
+  final vi = doc.vi;
+  for (final list in [vi?.links.vi, vi?.links.panel, vi?.links.diagram, vi?.links.dataSpace]) {
     for (final link in list ?? const <LwLink>[]) {
       out
         ..add(link.path)
         ..add(link.libraryPath);
     }
   }
-  for (final inner in [...doc.members, ...doc.instances]) {
-    _pathsOf(inner.doc, out);
+  for (final m in doc.llb?.members ?? const <LwLlbMember>[]) {
+    if (m.doc case final inner?) _pathsOf(inner, out);
+  }
+  for (final inner in vi?.instances ?? const <LwDoc>[]) {
+    _pathsOf(inner, out);
   }
 }
 

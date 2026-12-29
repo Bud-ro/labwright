@@ -267,7 +267,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
     if (path == null) return null;
     try {
       final document = LwDocument.parse(File(path).readAsBytesSync());
-      final width = document.doc.types.connectorPane?.function?.parameters.length ?? 0;
+      final width = document.doc.vi?.types.connectorPane?.function?.parameters.length ?? 0;
       document.release();
       return width;
     } on LwException {
@@ -494,7 +494,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
 }
 
 Iterable<LwObject> _diagramObjects(LvViUnit unit) sync* {
-  final pending = [unit.doc.blockDiagram!.root];
+  final pending = [unit.vi.blockDiagram!.root];
   while (pending.isNotEmpty) {
     final object = pending.removeLast();
     yield object;

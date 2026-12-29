@@ -30,38 +30,41 @@ class ViOverview {
   factory ViOverview.of(LwDoc doc, DiagramScene? scene) {
     final histogram = <String, int>{};
     var named = 0;
-    for (final t in doc.types.list) {
+    final vi = doc.vi;
+    for (final t in vi?.types.list ?? const <LwType>[]) {
       histogram.update(typeCodeName(t.code), (n) => n + 1, ifAbsent: () => 1);
       if (t.label.isNotEmpty) named++;
     }
     final version = doc.version;
     return ViOverview(
       kind: doc.kind,
-      name: doc.name,
+      name: vi?.name ?? '',
       version: version == null ? null : versionText(version),
-      title: doc.windowTitle,
+      title: vi?.windowTitle,
       subViNames: {
         for (final o in scene?.objects ?? const <SceneObject>[])
           if (o.subViName case final name?) name,
       }.toList(),
-      typeCount: doc.types.list.length,
+      typeCount: vi?.types.list.length ?? 0,
       namedTypeCount: named,
       typeHistogram: histogram,
-      libraryNames: doc.libraries.toList(),
+      libraryNames: vi?.libraries.toList() ?? const [],
       embedded: [
-        for (final f in [...doc.members, ...doc.instances])
-          EmbeddedFile(name: f.name, doc: f.doc),
+        for (final m in doc.llb?.members ?? const <LwLlbMember>[])
+          if (m.doc case final held?) EmbeddedFile(name: m.name, doc: held),
+        for (final held in vi?.instances ?? const <LwDoc>[])
+          EmbeddedFile(name: held.vi?.name ?? '', doc: held),
       ],
       undecodedCount: doc.undecoded.length,
-      hasFrontPanel: doc.frontPanel != null,
-      hasBlockDiagram: doc.blockDiagram != null,
+      hasFrontPanel: vi?.frontPanel != null,
+      hasBlockDiagram: vi?.blockDiagram != null,
       hasConnectorPane:
-          doc.types.connectorPane?.function?.parameters.isNotEmpty ?? false,
+          vi?.types.connectorPane?.function?.parameters.isNotEmpty ?? false,
       hasLinks: [
-        doc.links.vi,
-        doc.links.panel,
-        doc.links.diagram,
-        doc.links.dataSpace,
+        vi?.links.vi,
+        vi?.links.panel,
+        vi?.links.diagram,
+        vi?.links.dataSpace,
       ].any((l) => l != null && l.isNotEmpty),
     );
   }

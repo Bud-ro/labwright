@@ -7,34 +7,33 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 
-fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tag: []const u8) void {
+fn undecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi, tag: []const u8) void {
     var any = false;
     for (doc.undecoded.items()) |r| {
         if (!std.mem.eql(u8, &r.tag, tag)) continue;
         any = true;
         ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
     }
-    if (!any and (if (std.mem.eql(u8, tag, "vers")) doc.versions.len == 0 else doc.settings == null)) ctx.skip();
+    if (!any and (if (std.mem.eql(u8, tag, "vers")) vi.versions.len == 0 else vi.settings == null)) ctx.skip();
 }
 
-fn versionsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    undecoded(ctx, doc, "vers");
+fn versionsDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    undecoded(ctx, doc, vi, "vers");
 }
 
-fn lvsrDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    undecoded(ctx, doc, "LVSR");
+fn lvsrDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    undecoded(ctx, doc, vi, "LVSR");
 }
 
-fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
-    const holds = doc.settings != null and doc.version() != null;
-    switch (doc.kind) {
-        .vi, .control => if (!holds) ctx.fail("a {t} without settings or the version that saved it", .{doc.kind}),
-        .llb, .menu => if (doc.settings != null or doc.versions.len != 0 or doc.types.list.len != 0) ctx.fail("a {t} with settings, versions or types", .{doc.kind}),
-    }
+fn byKind(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.settings == null or vi.version() == null) ctx.fail("a {t} without settings or the version that saved it", .{doc.kind});
 }
 
 fn ofDoc(ctx: *Ctx, doc: *const lw.Doc) ?*const lw.versions.Settings {
-    return doc.settings orelse {
+    return (doc.vi() orelse {
+        ctx.skip();
+        return null;
+    }).settings orelse {
         ctx.skip();
         return null;
     };
@@ -45,12 +44,12 @@ fn patchZero(ctx: *Ctx, doc: *const lw.Doc) void {
     if (s.version.patch != 0) ctx.fail("the settings follow version {d}.{d}.{d}", .{ s.version.major, s.version.minor, s.version.patch });
 }
 
-fn stagesNamed(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.versions.len == 0 and doc.settings == null) return ctx.skip();
-    for (doc.versions.items()) |s| {
+fn stagesNamed(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.versions.len == 0 and vi.settings == null) return ctx.skip();
+    for (vi.versions.items()) |s| {
         if (std.enums.tagName(lw.versions.Version.Stage, s.version.stage) == null) ctx.fail("vers {d} has stage {d}", .{ s.id, @backingInt(s.version.stage) });
     }
-    if (doc.settings) |s| {
+    if (vi.settings) |s| {
         if (std.enums.tagName(lw.versions.Version.Stage, s.version.stage) == null) ctx.fail("the settings have stage {d}", .{@backingInt(s.version.stage)});
     }
 }
@@ -77,10 +76,10 @@ fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "versions_decoded", .statement = "no vers resource of a document stays undecoded", .check = .{ .document = versionsDecoded } },
-    .{ .name = "settings_decoded", .statement = "no LVSR resource of a document stays undecoded", .check = .{ .document = lvsrDecoded } },
-    .{ .name = "settings_by_kind", .statement = "every VI and control has settings and the version that saved it, and no LLB or menu has settings, versions or types", .check = .{ .document = byKind } },
+    .{ .name = "versions_decoded", .statement = "no vers resource of a VI or a control stays undecoded", .check = .{ .vi = versionsDecoded } },
+    .{ .name = "settings_decoded", .statement = "no LVSR resource of a VI or a control stays undecoded", .check = .{ .vi = lvsrDecoded } },
+    .{ .name = "settings_by_kind", .statement = "every VI and control has settings and the version that saved it", .check = .{ .vi = byKind } },
     .{ .name = "settings_patch_zero", .statement = "the version the settings follow has patch 0", .check = .{ .document = patchZero } },
-    .{ .name = "stages_named", .statement = "every version a document records has a named stage", .check = .{ .document = stagesNamed } },
+    .{ .name = "stages_named", .statement = "every version a document records has a named stage", .check = .{ .vi = stagesNamed } },
     .{ .name = "settings_guids", .statement = "each of unknown_52, unknown_80 and unknown_120 of the settings, where stored, is 16 zero bytes or a version-4 GUID of variant bits 10 in byte 8, the version in the high nibble of byte 6 or of byte 7", .check = .{ .document = guids }, .expect = .{ .documents = 4, .violations = 11, .reason = "_LaunchHelp.vi holds a version-1 GUID in Microsoft's byte order in unknown_52 and unknown_80, and three files of one tooling repository hold in all three 16 bytes that read as two little-endian doubles between 0 and 1" } },
 };

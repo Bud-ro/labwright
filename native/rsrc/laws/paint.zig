@@ -9,11 +9,12 @@ const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
 
 fn heaps(doc: *const lw.Doc) [2]?*const lw.tree.Heap {
-    return .{ doc.front_panel, doc.block_diagram };
+    const vi = doc.vi() orelse return .{ null, null };
+    return .{ vi.front_panel, vi.block_diagram };
 }
 
-fn rowsInHeap(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.front_panel == null and doc.block_diagram == null) return ctx.skip();
+fn rowsInHeap(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
     for (heaps(doc)) |h| {
         const present = h orelse continue;
         for (present.paint.items(), 0..) |p, k| {
@@ -25,8 +26,8 @@ fn rowsInHeap(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.front_panel == null and doc.block_diagram == null) return ctx.skip();
+fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
     for (heaps(doc)) |h| {
         for ((h orelse continue).paint.items(), 0..) |p, k| {
             const o = p.object;
@@ -39,8 +40,8 @@ fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn selectorStrips(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.block_diagram orelse return ctx.skip();
+fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const d = vi.block_diagram orelse return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         if (p.part != .strip) continue;
         const owner = p.object.owner orelse return ctx.fail("strip row {d} paints a root", .{k});
@@ -52,8 +53,8 @@ fn selectorStrips(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn hiddenLabels(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.front_panel == null and doc.block_diagram == null) return ctx.skip();
+fn hiddenLabels(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
     for (heaps(doc)) |h| {
         for ((h orelse continue).paint.items(), 0..) |p, k| {
             if (p.object.class == .text_label and p.object.objFlags.label_hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
@@ -78,8 +79,8 @@ fn firstLabel(found: *?*const lw.tree.Object, o: *const lw.tree.Object) void {
     if (std.mem.trim(u8, o.as.part.textRecField.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
 }
 
-fn constantBodies(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.block_diagram orelse return ctx.skip();
+fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const d = vi.block_diagram orelse return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         const o = p.object;
         if (p.part != .whole or p.flags.shell_wrap or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.tree.Rect{}) or !underConstant(o)) continue;
@@ -104,8 +105,8 @@ const PaneWalk = struct {
     }
 };
 
-fn paneMembers(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.block_diagram orelse return ctx.skip();
+fn paneMembers(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const d = vi.block_diagram orelse return ctx.skip();
     var painted: std.ArrayList(*const lw.tree.Object) = .empty;
     defer painted.deinit(ctx.gpa);
     var walk: std.ArrayList(*const lw.tree.Object) = .empty;
@@ -133,8 +134,8 @@ fn touches(a: lw.tree.Rect, b: lw.tree.Rect) bool {
     return !(a.right < b.left or a.left > b.right or a.bottom < b.top or a.top > b.bottom);
 }
 
-fn arrows(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.block_diagram orelse return ctx.skip();
+fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const d = vi.block_diagram orelse return ctx.skip();
     for (d.paint.items()) |p| {
         if (p.part != .arrow) continue;
         const label = p.object;
@@ -147,11 +148,11 @@ fn arrows(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .document = rowsInHeap } },
-    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is the row of that wire, whose rect is empty, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .document = rowsSayWhat } },
-    .{ .name = "selector_strips_on_structures", .statement = "a strip row paints a selector label a structure holds", .check = .{ .document = selectorStrips } },
-    .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .document = hiddenLabels } },
-    .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .document = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "138 arrays of 100 documents, 104 of them members of cluster constants, that their label and the other objects they hold do not reach the edges of" } },
-    .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of a pane of a block diagram, decorations aside, that does not lie inside the pane is painted", .check = .{ .document = paneMembers } },
-    .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow a label of a block diagram is painted with lies, at its bounds added to the label's top left, where it touches the label and the bounded object it points at", .check = .{ .document = arrows } },
+    .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
+    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is the row of that wire, whose rect is empty, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
+    .{ .name = "selector_strips_on_structures", .statement = "a strip row paints a selector label a structure holds", .check = .{ .vi = selectorStrips } },
+    .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .vi = hiddenLabels } },
+    .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .vi = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "138 arrays of 100 documents, 104 of them members of cluster constants, that their label and the other objects they hold do not reach the edges of" } },
+    .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of a pane of a block diagram, decorations aside, that does not lie inside the pane is painted", .check = .{ .vi = paneMembers } },
+    .{ .name = "attachment_arrows_from_labels", .statement = "an attachment arrow a label of a block diagram is painted with lies, at its bounds added to the label's top left, where it touches the label and the bounded object it points at", .check = .{ .vi = arrows } },
 };

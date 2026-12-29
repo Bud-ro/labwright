@@ -13,12 +13,14 @@ pub const Doc = @import("model/document.zig").Doc;
 pub const geometry = @import("model/geometry.zig");
 pub const info = @import("model/info.zig");
 pub const links = @import("model/links.zig");
+pub const Llb = @import("model/document.zig").Llb;
 pub const normalized = @import("rsrc/resources.zig").normalized;
 pub const pictures = @import("model/pictures.zig");
 pub const Slice = @import("model/slice.zig").Slice;
 pub const tree = @import("model/tree.zig");
 pub const types = @import("model/types.zig");
 pub const versions = @import("model/versions.zig");
+pub const Vi = @import("model/document.zig").Vi;
 
 test {
     std.testing.refAllDecls(@This());

@@ -63,7 +63,7 @@ class _ViCoverageViewState extends State<ViCoverageView> {
 
 int restFieldCount(LwDoc? doc) {
   var count = 0;
-  final pending = [?doc?.frontPanel?.root, ?doc?.blockDiagram?.root];
+  final pending = [?doc?.vi?.frontPanel?.root, ?doc?.vi?.blockDiagram?.root];
   while (pending.isNotEmpty) {
     final o = pending.removeLast();
     count += o.rest.length;

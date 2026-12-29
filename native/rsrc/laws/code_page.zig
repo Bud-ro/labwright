@@ -9,12 +9,23 @@ const Ctx = law.Ctx;
 
 /// DRAFT: Calls `visit.text` on every text of `doc` but those of the documents it holds.
 fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
-    visit.text(doc.name.items());
-    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
-        for (files) |f| visit.text(f.name.items());
-    }
     for (doc.undecoded.items()) |r| visit.text(r.name.items());
-    for (doc.versions.items()) |s| visit.text(s.note.items());
+    for (doc.icons.items()) |i| visit.text(i.name.items());
+    switch (doc.kind) {
+        .vi, .control => viTexts(gpa, doc, doc.as.vi, visit),
+        .llb => for (doc.as.llb.members.items()) |m| {
+            visit.text(m.name.items());
+            for ([_]?*const lw.Slice(u8){ m.description, m.window_title }) |t| {
+                if (t) |x| visit.text(x.items());
+            }
+        },
+        .menu => {},
+    }
+}
+
+fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: anytype) void {
+    visit.text(vi.name.items());
+    for (vi.versions.items()) |s| visit.text(s.note.items());
     const Heaps = struct {
         inner: @TypeOf(visit),
         pub fn value(h: *@This(), v: lw.tree.Value) void {
@@ -26,26 +37,25 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     };
     var heaps: Heaps = .{ .inner = visit };
     @import("objects.zig").walk(gpa, doc, &heaps);
-    for (doc.types.list.items()) |*t| typeTexts(t, visit);
-    each(doc.libraries, visit);
-    for (doc.icons.items()) |i| visit.text(i.name.items());
-    if (doc.fonts) |f| {
+    for (vi.types.list.items()) |*t| typeTexts(t, visit);
+    each(vi.libraries, visit);
+    if (vi.fonts) |f| {
         for (f.items.items()) |x| visit.text(x.name.items());
     }
-    if (doc.description) |d| visit.text(d.items());
-    if (doc.window_title) |t| visit.text(t.items());
-    visit.text(doc.help.tag.items());
-    each(doc.selector_names, visit);
-    for ([_]?*const lw.links.Path{ doc.help.path, doc.run_time_menu }) |p| {
+    if (vi.description) |d| visit.text(d.items());
+    if (vi.window_title) |t| visit.text(t.items());
+    visit.text(vi.help.tag.items());
+    each(vi.selector_names, visit);
+    for ([_]?*const lw.links.Path{ vi.help.path, vi.run_time_menu }) |p| {
         if (p) |x| each(x.components, visit);
     }
-    if (doc.symbols) |all| {
+    if (vi.symbols) |all| {
         for (all.items()) |x| {
             visit.text(x.name.items());
             visit.text(x.value.items());
         }
     }
-    for ([_]?*const lw.Slice(lw.links.Link){ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space }) |l| {
+    for ([_]?*const lw.Slice(lw.links.Link){ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space }) |l| {
         for ((l orelse continue).items()) |*link| linkTexts(link, visit);
     }
 }
@@ -114,15 +124,15 @@ fn roundTrips(ctx: *Ctx, doc: *const lw.Doc) void {
     texts(ctx.gpa, doc, &v);
 }
 
-fn ofRegion(ctx: *Ctx, doc: *const lw.Doc) void {
-    const page: lw.versions.CodePage = switch (doc.region) {
+fn ofRegion(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    const page: lw.versions.CodePage = switch (vi.region) {
         .japanese => .shift_jis,
         .korean => .euc_kr,
         .chinese => .gbk,
         .french => .windows_1252,
         .us, _ => return ctx.skip(),
     };
-    if (doc.code_page != page) ctx.fail("region {t} has code page {t}", .{ doc.region, doc.code_page });
+    if (doc.code_page != page) ctx.fail("region {t} has code page {t}", .{ vi.region, doc.code_page });
 }
 
 const Ascii = struct {
@@ -134,7 +144,7 @@ const Ascii = struct {
 };
 
 fn asciiDefault(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.region != .us) return ctx.skip();
+    if (doc.vi()) |vi| if (vi.region != .us) return ctx.skip();
     var v: Ascii = .{};
     texts(ctx.gpa, doc, &v);
     if (v.all and doc.code_page != .windows_1252) ctx.fail("ASCII texts in code page {t}", .{doc.code_page});
@@ -142,6 +152,6 @@ fn asciiDefault(ctx: *Ctx, doc: *const lw.Doc) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "texts_in_code_page", .statement = "every text of a document converts to its code page and back to the same text", .check = .{ .document = roundTrips } },
-    .{ .name = "code_page_of_region", .statement = "the code page of a document saved in the Japanese region is Shift_JIS, in the Korean EUC-KR, in the Chinese GBK and in the French Windows-1252", .check = .{ .document = ofRegion } },
-    .{ .name = "ascii_texts_windows_1252", .statement = "a document of the US region whose texts are all ASCII has the code page Windows-1252", .check = .{ .document = asciiDefault } },
+    .{ .name = "code_page_of_region", .statement = "the code page of a document saved in the Japanese region is Shift_JIS, in the Korean EUC-KR, in the Chinese GBK and in the French Windows-1252", .check = .{ .vi = ofRegion } },
+    .{ .name = "ascii_texts_windows_1252", .statement = "a VI or a control of the US region, or an LLB or a menu, whose texts are all ASCII has the code page Windows-1252", .check = .{ .document = asciiDefault } },
 };

@@ -39,6 +39,9 @@ class LvViUnit {
 
   LwDoc get doc => document.doc;
 
+  /// The VI of [document], which is a VI or a control with a block diagram.
+  LwVi get vi => doc.vi!;
+
   static LvViUnit? parse(
     Uint8List bytes, {
     required String fileName,
@@ -51,7 +54,9 @@ class LvViUnit {
     } on LwException {
       return null;
     }
-    if (document.doc.blockDiagram != null) return LvViUnit._parsed(fileName: fileName, document: document, path: path);
+    if (document.doc.vi?.blockDiagram != null) {
+      return LvViUnit._parsed(fileName: fileName, document: document, path: path);
+    }
     document.release();
     return null;
   }
@@ -63,11 +68,11 @@ class LvViUnit {
   late final List<LwLink> links =
       _links ??
       [
-        for (final link in doc.links.diagram ?? const <LwLink>[])
+        for (final link in vi.links.diagram ?? const <LwLink>[])
           if (link.kind == LwLinkKind.iuvi) link,
       ];
 
-  late final List<LwTypeFunctionParameter> _pane = doc.types.connectorPane?.function?.parameters ?? const [];
+  late final List<LwTypeFunctionParameter> _pane = vi.types.connectorPane?.function?.parameters ?? const [];
 
   int get paneWidth => _pane.length;
 
@@ -80,7 +85,7 @@ class LvViUnit {
       object.children.forEach(visit);
     }
 
-    if (doc.frontPanel case final panel?) visit(panel.root);
+    if (vi.frontPanel case final panel?) visit(panel.root);
     return terminals;
   }();
 

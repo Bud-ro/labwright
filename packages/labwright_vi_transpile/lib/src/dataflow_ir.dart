@@ -540,12 +540,12 @@ class _Builder {
   final LvDeclarations declarations;
   final LvClassResolver? resolveClass;
 
-  LwDoc get doc => unit.doc;
+  LwVi get vi => unit.vi;
 
   final Map<String, LwDocument?> _classData = {};
 
-  LwDoc? _privateDataOf(List<String> qualifiedName) =>
-      _classData.putIfAbsent(qualifiedName.join(':'), () => resolveClass?.call(qualifiedName))?.doc;
+  LwVi? _privateDataOf(List<String> qualifiedName) =>
+      _classData.putIfAbsent(qualifiedName.join(':'), () => resolveClass?.call(qualifiedName))?.doc.vi;
 
   final edgeBySink = <int, LvEdge>{};
   final edgeBySource = <int, LvEdge>{};
@@ -555,7 +555,7 @@ class _Builder {
   LvRefusal? _unlowerable;
 
   LvDataflow build() {
-    final root = doc.blockDiagram!.root;
+    final root = vi.blockDiagram!.root;
     final frame = root.children.where((child) => child.kind == LwKind.frame).firstOrNull;
     if (frame == null) lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
     final wires = <LwObject>[];

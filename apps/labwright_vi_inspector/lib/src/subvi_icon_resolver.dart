@@ -34,12 +34,12 @@ Map<String, ViIcon> resolveSubViIcons(
     );
   } catch (_) {}
   if (doc != null) {
-    final model = doc.doc;
+    final model = doc.doc.vi;
     for (final list in [
-      model.links.vi,
-      model.links.panel,
-      model.links.diagram,
-      model.links.dataSpace,
+      model?.links.vi,
+      model?.links.panel,
+      model?.links.diagram,
+      model?.links.dataSpace,
     ]) {
       for (final link in list ?? const <LwLink>[]) {
         final qualifiedName = link.name;

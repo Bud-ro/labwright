@@ -22,7 +22,7 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
     } on LwException {
       continue;
     }
-    for (final type in document.doc.types.list) {
+    for (final type in document.doc.vi?.types.list ?? const <LwType>[]) {
       total++;
       seen.add(type.code.value);
       if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code.value);

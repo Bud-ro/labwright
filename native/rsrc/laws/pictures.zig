@@ -26,20 +26,20 @@ fn iconsByKind(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn mngiDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"MNGI"}) == 0 and doc.pictures.len == 0) ctx.skip();
+fn mngiDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"MNGI"}) == 0 and vi.pictures.len == 0) ctx.skip();
 }
 
-fn codeDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"VICD"}) == 0 and doc.compiled_code.len == 0) ctx.skip();
+fn codeDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"VICD"}) == 0 and vi.compiled_code.len == 0) ctx.skip();
 }
 
 const architectures = [_]*const [4]u8{ "i386", "m386", "wx64", "mx64", "AM64" };
 const architecture_at = 4;
 
-fn codeFrame(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.compiled_code.len == 0) return ctx.skip();
-    for (doc.compiled_code.items()) |c| {
+fn codeFrame(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.compiled_code.len == 0) return ctx.skip();
+    for (vi.compiled_code.items()) |c| {
         const b = c.bytes.items();
         const named = b.len >= architecture_at + 4 and for (architectures) |a| {
             if (std.mem.eql(u8, b[architecture_at..][0..4], a)) break true;
@@ -49,23 +49,23 @@ fn codeFrame(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn imageFiles(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.pictures.len == 0) return ctx.skip();
-    for (doc.pictures.items()) |p| {
+fn imageFiles(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.pictures.len == 0) return ctx.skip();
+    for (vi.pictures.items()) |p| {
         const f = p.file.items();
         if (!std.mem.startsWith(u8, f, "\x89PNG\r\n\x1a\n") and !std.mem.startsWith(u8, f, "\x8aMNG\r\n\x1a\n")) ctx.fail("picture {d} is neither a PNG nor an MNG file", .{p.id});
     }
 }
 
-fn dsimDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"DSIM"}) == 0 and doc.images.len == 0) ctx.skip();
+fn dsimDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"DSIM"}) == 0 and vi.images.len == 0) ctx.skip();
 }
 
 const white = 0x00ffffff;
 
-fn imagesHold(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.images.len == 0) return ctx.skip();
-    for (doc.images.items()) |i| {
+fn imagesHold(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.images.len == 0) return ctx.skip();
+    for (vi.images.items()) |i| {
         const pixels = @as(u64, i.width) * i.height * i.depth / 8;
         if (i.form == .raster and i.unknown_22 != pixels) ctx.fail("raster {d} of {d} by {d} at depth {d} counts {d} bytes of pixels", .{ i.id, i.width, i.height, i.depth, i.unknown_22 });
         if (i.unknown_40 != white) ctx.fail("image {d} holds 0x{x} at 40", .{ i.id, i.unknown_40 });
@@ -82,20 +82,20 @@ fn walkImages(ctx: *Ctx, o: *const lw.tree.Object) void {
     }
 }
 
-fn xnodesDrawn(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.block_diagram orelse return ctx.skip();
+fn xnodesDrawn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const d = vi.block_diagram orelse return ctx.skip();
     walkImages(ctx, d.root);
 }
 
-fn metafilesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"WEMF"}) == 0 and doc.metafiles.len == 0) ctx.skip();
+fn metafilesDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"WEMF"}) == 0 and vi.metafiles.len == 0) ctx.skip();
 }
 
 const words_read = [_]u32{ 9, 10, 11, 14, 17, 18, 19, 20, 24, 25, 37, 38, 48, 49, 75 };
 
-fn metafileRecords(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.metafiles.len == 0) return ctx.skip();
-    for (doc.metafiles.items()) |m| {
+fn metafileRecords(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.metafiles.len == 0) return ctx.skip();
+    for (vi.metafiles.items()) |m| {
         if (m.records.len == 0 or m.records.items()[m.records.len - 1].type != 14) ctx.fail("metafile {d} ends in no end record", .{m.id});
         for (m.records.items()) |x| {
             const bitmap = x.type == 76 or x.type == 81;
@@ -113,15 +113,15 @@ fn metafileRecords(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "metafiles_decoded", .statement = "no WEMF resource of a document stays undecoded: each is a Windows enhanced metafile, its header and its records to the end record", .check = .{ .document = metafilesDecoded } },
-    .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .document = metafileRecords } },
-    .{ .name = "images_decoded", .statement = "no DSIM resource of a document stays undecoded", .check = .{ .document = dsimDecoded } },
-    .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .document = imagesHold } },
-    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its imageResID, and every structure that names one names an image the document holds", .check = .{ .document = xnodesDrawn } },
-    .{ .name = "pictures_decoded", .statement = "no MNGI resource of a document stays undecoded", .check = .{ .document = mngiDecoded } },
-    .{ .name = "picture_files", .statement = "every picture is a PNG or an MNG file by its signature", .check = .{ .document = imageFiles } },
-    .{ .name = "compiled_code_decoded", .statement = "no VICD resource of a document stays undecoded", .check = .{ .document = codeDecoded } },
-    .{ .name = "compiled_code_frame", .statement = "every compiled code names its architecture in its bytes 4 to 8, i386 or m386 or wx64 or mx64 or AM64, and holds the characters CODE", .check = .{ .document = codeFrame } },
+    .{ .name = "metafiles_decoded", .statement = "no WEMF resource of a VI or a control stays undecoded: each is a Windows enhanced metafile, its header and its records to the end record", .check = .{ .vi = metafilesDecoded } },
+    .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .vi = metafileRecords } },
+    .{ .name = "images_decoded", .statement = "no DSIM resource of a VI or a control stays undecoded", .check = .{ .vi = dsimDecoded } },
+    .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .vi = imagesHold } },
+    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its imageResID, and every structure that names one names an image the document holds", .check = .{ .vi = xnodesDrawn } },
+    .{ .name = "pictures_decoded", .statement = "no MNGI resource of a VI or a control stays undecoded", .check = .{ .vi = mngiDecoded } },
+    .{ .name = "picture_files", .statement = "every picture is a PNG or an MNG file by its signature", .check = .{ .vi = imageFiles } },
+    .{ .name = "compiled_code_decoded", .statement = "no VICD resource of a VI or a control stays undecoded", .check = .{ .vi = codeDecoded } },
+    .{ .name = "compiled_code_frame", .statement = "every compiled code names its architecture in its bytes 4 to 8, i386 or m386 or wx64 or mx64 or AM64, and holds the characters CODE", .check = .{ .vi = codeFrame } },
     .{ .name = "icons_decoded", .statement = "no ICON, icl4 or icl8 resource of a document stays undecoded", .check = .{ .document = iconsDecoded } },
     .{ .name = "vi_icons_unnamed", .statement = "the icons of a VI or control have id 0 and no name, at most one at each depth", .check = .{ .document = iconsByKind } },
 };

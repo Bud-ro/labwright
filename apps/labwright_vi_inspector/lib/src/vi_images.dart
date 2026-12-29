@@ -16,12 +16,12 @@ final class ViImages {
 
   factory ViImages.of(LwDoc doc) => ViImages(
     pngs: [
-      for (final p in doc.pictures)
+      for (final p in doc.vi?.pictures ?? const <LwPicture>[])
         EmbeddedPng(
           label: 'picture ${p.id}',
           bytes: Uint8List.fromList(p.file),
         ),
-      for (final i in doc.images)
+      for (final i in doc.vi?.images ?? const <LwImage>[])
         if (i.form == LwImageForm.png)
           EmbeddedPng(
             label: 'image ${i.id} · ${i.width}×${i.height}',

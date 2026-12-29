@@ -8,7 +8,7 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const container = internal.rsrc.container;
 
-const all: []const law.Spec = &(@import("round_trip.zig").laws ++ @import("container.zig").laws ++ @import("code_page.zig").laws ++ @import("declared.zig").laws ++ @import("objects.zig").laws ++ @import("members.zig").laws ++ @import("types.zig").laws ++ @import("links.zig").laws ++ @import("pictures.zig").laws ++ @import("info.zig").laws ++ @import("diagram.zig").laws ++ @import("geometry.zig").laws ++ @import("paint.zig").laws ++ @import("panel.zig").laws ++ @import("selector.zig").laws ++ @import("heap_forms.zig").laws);
+const all: []const law.Spec = &(@import("round_trip.zig").laws ++ @import("container.zig").laws ++ @import("code_page.zig").laws ++ @import("declared.zig").laws ++ @import("objects.zig").laws ++ @import("members.zig").laws ++ @import("types.zig").laws ++ @import("links.zig").laws ++ @import("pictures.zig").laws ++ @import("info.zig").laws ++ @import("diagram.zig").laws ++ @import("geometry.zig").laws ++ @import("paint.zig").laws ++ @import("panel.zig").laws ++ @import("selector.zig").laws ++ @import("heap_forms.zig").laws ++ @import("kinds.zig").laws);
 
 const max_file_bytes = 1 << 30;
 const max_depth = 8;
@@ -85,21 +85,32 @@ const Worker = struct {
         w.documents += 1;
         if (depth > 0) w.nested += 1;
         for (all, 0..) |spec, i| {
-            if (!w.selected[i] or spec.check != .document) continue;
+            if (!w.selected[i]) continue;
             var ctx = w.ctxFor(i, path, at, memo);
             const t0 = w.now();
-            spec.check.document(&ctx, doc);
+            switch (spec.check) {
+                .document => |check| check(&ctx, doc),
+                .vi => |check| if (doc.vi()) |vi| check(&ctx, doc, vi) else ctx.skip(),
+                .file, .rsrc => continue,
+            }
             w.tally(&ctx, t0);
         }
-        for ([_]struct { []const u8, []const lw.Doc.File }{ .{ "member", doc.members.items() }, .{ "instance", doc.instances.items() } }) |held| {
-            for (held[1]) |*f| {
-                const inner = w.gpa.print("{s} {s} {d}", .{ path, held[0], f.id }) catch law.oom();
-                defer w.gpa.free(inner);
-                var inner_memo: law.Memo = .init(w.gpa, &f.doc);
-                defer inner_memo.deinit();
-                w.document(&f.doc, &inner_memo, inner, at, depth + 1);
-            }
+        switch (doc.kind) {
+            .vi, .control => for (doc.as.vi.instances.items(), 1..) |*d, id| w.held(d, path, "instance", @intCast(id), at, depth),
+            .llb => for (doc.as.llb.members.items()) |m| switch (m.kind) {
+                .doc => w.held(m.as.doc, path, "member", m.id, at, depth),
+                .file => {},
+            },
+            .menu => {},
         }
+    }
+
+    fn held(w: *Worker, doc: *const lw.Doc, path: []const u8, what: []const u8, id: i32, at: u32, depth: u32) void {
+        const inner = w.gpa.print("{s} {s} {d}", .{ path, what, id }) catch law.oom();
+        defer w.gpa.free(inner);
+        var inner_memo: law.Memo = .init(w.gpa, doc);
+        defer inner_memo.deinit();
+        w.document(doc, &inner_memo, inner, at, depth + 1);
     }
 
     fn rsrc(w: *Worker, bytes: []const u8, path: []const u8, at: u32, depth: u32) void {

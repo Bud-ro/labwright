@@ -32,7 +32,7 @@ int touch(LwDoc doc) {
     }
   }
 
-  for (final heap in [doc.frontPanel, doc.blockDiagram]) {
+  for (final heap in [doc.vi?.frontPanel, doc.vi?.blockDiagram]) {
     if (heap == null) continue;
     object(heap.root);
     for (final p in heap.paint) {

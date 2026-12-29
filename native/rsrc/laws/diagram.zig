@@ -11,8 +11,8 @@ const heap = internal.rsrc.heap;
 
 /// DRAFT: Calls `visit.object(o)` on every object of the heaps of `doc` that `heap`, the block diagram when
 /// `diagram_only`, holds: those its members own and those of `rest`.
-fn walk(doc: *const lw.Doc, diagram_only: bool, visit: anytype) void {
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
+fn walk(vi: *const lw.Vi, diagram_only: bool, visit: anytype) void {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }, [_]bool{ true, false }) |h, panel| {
         if (diagram_only and panel) continue;
         if (h) |present| Walk(@TypeOf(visit)).object(visit, present.root);
     }
@@ -37,13 +37,13 @@ fn Walk(V: type) type {
     };
 }
 
-fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc) void {
+fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn run(ctx: *Ctx, doc: *const lw.Doc) void {
-            const h = if (diagram_only) doc.block_diagram != null else doc.front_panel != null or doc.block_diagram != null;
+        fn run(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+            const h = if (diagram_only) vi.block_diagram != null else vi.front_panel != null or vi.block_diagram != null;
             if (!h) return ctx.skip();
             var v: T = .{ .ctx = ctx, .doc = doc };
-            walk(doc, diagram_only, &v);
+            walk(vi, diagram_only, &v);
         }
     }.run;
 }
@@ -284,7 +284,7 @@ const Nets = struct {
             return;
         };
         if (n.as.wire.net != n) s.ctx.fail("the net of wire {d} is wire {d}, whose net is another", .{ o.oid, n.oid });
-        if (w.type == null and s.doc.types.heap.len != 0) s.ctx.fail("wire {d} has a source and no type", .{o.oid});
+        if (w.type == null and s.doc.as.vi.types.heap.len != 0) s.ctx.fail("wire {d} has a source and no type", .{o.oid});
     }
 };
 
@@ -333,8 +333,8 @@ const PanelNames = struct {
     }
 };
 
-fn topFrames(ctx: *Ctx, doc: *const lw.Doc) void {
-    const diagram = doc.block_diagram orelse return ctx.skip();
+fn topFrames(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const diagram = vi.block_diagram orelse return ctx.skip();
     var frames: usize = 0;
     for (diagram.root.rest.items()) |f| {
         if (f.value.kind == .object and f.value.as.object.kind == .frame) frames += 1;
@@ -437,9 +437,9 @@ const Calls = struct {
     }
 };
 
-fn callsLink(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.links.diagram == null) return ctx.skip();
-    check(Calls, true)(ctx, doc);
+fn callsLink(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.links.diagram == null) return ctx.skip();
+    check(Calls, true)(ctx, doc, vi);
 }
 
 const PanelTerminals = struct {
@@ -551,7 +551,7 @@ const UnstoredDefaults = struct {
         }
         const v = held orelse return;
         const k = at orelse return;
-        const space = for (s.doc.data_spaces.items()) |d| {
+        const space = for (s.doc.as.vi.data_spaces.items()) |d| {
             if (d.id == 0) break d;
         } else return;
         if (k < 0 or k >= space.flags.len) return;
@@ -562,10 +562,10 @@ const UnstoredDefaults = struct {
     }
 };
 
-fn unstoredDefaults(ctx: *Ctx, doc: *const lw.Doc) void {
-    const v = doc.version() orelse return ctx.skip();
+fn unstoredDefaults(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    const v = vi.version() orelse return ctx.skip();
     if (v.atLeast(10, 0)) return ctx.skip();
-    check(UnstoredDefaults, true)(ctx, doc);
+    check(UnstoredDefaults, true)(ctx, doc, vi);
 }
 
 const Names = struct {
@@ -573,7 +573,7 @@ const Names = struct {
     doc: *const lw.Doc,
 
     pub fn object(s: *Names, o: *const lw.tree.Object) void {
-        if (o.kind != .terminal_holder or s.doc.types.heap.len == 0) return;
+        if (o.kind != .terminal_holder or s.doc.as.vi.types.heap.len == 0) return;
         const d = o.as.terminal_holder.dcoRef orelse return;
         if (d.class != .by_name_terminal and d.class != .property_terminal and d.class != .xnode_terminal) return;
         if (o.as.terminal_holder.name.len == 0) s.ctx.fail("terminal {d} of a part of class {t} has no name", .{ o.oid, d.class });
@@ -594,8 +594,8 @@ const TextRecords = struct {
     }
 };
 
-fn textRecordsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"TRec"}) == 0 and doc.text_records.len == 0) ctx.skip();
+fn textRecordsDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"TRec"}) == 0 and vi.text_records.len == 0) ctx.skip();
 }
 
 const RunsAscend = struct {
@@ -620,7 +620,7 @@ const RunFonts = struct {
     pub fn object(s: *RunFonts, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const t = o.as.part.textRecField;
-        const count = if (s.doc.fonts) |f| f.items.len else 0;
+        const count = if (s.doc.as.vi.fonts) |f| f.items.len else 0;
         for (t.runs.items()) |r| {
             if (r.font + lw.tree.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
         }
@@ -628,34 +628,34 @@ const RunFonts = struct {
 };
 
 pub const laws = [_]law.Spec{
-    .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .document = check(RunFonts, false) } },
-    .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .document = check(NodeTerminals, true) } },
-    .{ .name = "border_nodes_in_place", .statement = "every object of a border node class is held by the frame of an In Place Element structure", .check = .{ .document = check(BorderNodes, true) } },
-    .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .document = check(NodeFrames, true) } },
-    .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
-    .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },
-    .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .document = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
-    .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .document = check(Indexers, true) } },
-    .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a poserRef is named by exactly one pair", .check = .{ .document = check(InPlacePairs, true) } },
-    .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dcoAggRef names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .document = check(InPlaceRoles, true) } },
-    .{ .name = "call_library_paths_flattened", .statement = "the path of every call of a shared library that holds bytes holds a path whole in LabVIEW's flattened form, which names its library", .check = .{ .document = check(LibraryPaths, true) } },
-    .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .document = check(Nets, true) } },
-    .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .document = check(Frames, true) } },
-    .{ .name = "shown_frames_named", .statement = "the dIdx of a structure with frames, its high bit aside, names one of them", .check = .{ .document = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose dIdx names a frame they do not hold" } },
-    .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .document = topFrames } },
-    .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in selectRangeList or selectRangeList2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .document = check(CaseRanges, true) } },
-    .{ .name = "case_ranges_of_wide_selectors", .statement = "a case structure stores selectRangeList2, decoded or in rest, exactly when its selector is of a 64-bit integer type", .check = .{ .document = check(WideSelectors, true) } },
-    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts its ranges, of selectRangeList or of selectRangeList2", .check = .{ .document = check(RangeCounts, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures of OpenGDS whose selectRangeList2 stays in rest, its first two fields bytes" } },
-    .{ .name = "shift_registers_paired", .statement = "every terminal of a shift register pairs with a terminal of the other side in its frame, and the left one a right one pairs with pairs back", .check = .{ .document = check(ShiftPairs, true) } },
-    .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .document = callsLink }, .expect = .{ .documents = 55, .violations = 204, .reason = "199 calls of subVIs of the picotech examples, of LabVIEW 8.5 and 9.0, and 5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },
-    .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .document = check(PanelTerminals, true) } },
-    .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .document = check(PanelNames, true) } },
-    .{ .name = "label_roles", .statement = "a control has at most one label (partRole 16), and where it has a caption (partRole 82) too the caption comes first", .check = .{ .document = check(ControlLabels, false) } },
-    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .document = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes whose bit is clear and that have no source or several, and 20 whose bit is set and that have no sink or several" } },
-    .{ .name = "input_indicator_terminals", .statement = "a terminal whose objFlags hold input and the objFlags of the part it owns indicator has no wire and is a source", .check = .{ .document = check(InputIndicators, true) } },
-    .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a defaultData and whose tdOffset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .document = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
-    .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .document = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },
-    .{ .name = "text_records_decoded", .statement = "no TRec resource of a document stays undecoded", .check = .{ .document = textRecordsDecoded } },
-    .{ .name = "text_records_named", .statement = "every label or part that names a text record by number names one the document holds", .check = .{ .document = check(TextRecords, false) } },
-    .{ .name = "text_runs_ascend", .statement = "the font runs of a text start in ascending order, none past the text's end", .check = .{ .document = check(RunsAscend, false) }, .expect = .{ .documents = 9, .violations = 11, .reason = "11 texts of 9 documents with a run that starts past their end" } },
+    .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .vi = check(RunFonts, false) } },
+    .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
+    .{ .name = "border_nodes_in_place", .statement = "every object of a border node class is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
+    .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
+    .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
+    .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },
+    .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .vi = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
+    .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .vi = check(Indexers, true) } },
+    .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a poserRef is named by exactly one pair", .check = .{ .vi = check(InPlacePairs, true) } },
+    .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dcoAggRef names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .vi = check(InPlaceRoles, true) } },
+    .{ .name = "call_library_paths_flattened", .statement = "the path of every call of a shared library that holds bytes holds a path whole in LabVIEW's flattened form, which names its library", .check = .{ .vi = check(LibraryPaths, true) } },
+    .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .vi = check(Nets, true) } },
+    .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .vi = check(Frames, true) } },
+    .{ .name = "shown_frames_named", .statement = "the dIdx of a structure with frames, its high bit aside, names one of them", .check = .{ .vi = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose dIdx names a frame they do not hold" } },
+    .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .vi = topFrames } },
+    .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in selectRangeList or selectRangeList2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .vi = check(CaseRanges, true) } },
+    .{ .name = "case_ranges_of_wide_selectors", .statement = "a case structure stores selectRangeList2, decoded or in rest, exactly when its selector is of a 64-bit integer type", .check = .{ .vi = check(WideSelectors, true) } },
+    .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts its ranges, of selectRangeList or of selectRangeList2", .check = .{ .vi = check(RangeCounts, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures of OpenGDS whose selectRangeList2 stays in rest, its first two fields bytes" } },
+    .{ .name = "shift_registers_paired", .statement = "every terminal of a shift register pairs with a terminal of the other side in its frame, and the left one a right one pairs with pairs back", .check = .{ .vi = check(ShiftPairs, true) } },
+    .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .vi = callsLink }, .expect = .{ .documents = 55, .violations = 204, .reason = "199 calls of subVIs of the picotech examples, of LabVIEW 8.5 and 9.0, and 5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },
+    .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .vi = check(PanelTerminals, true) } },
+    .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
+    .{ .name = "label_roles", .statement = "a control has at most one label (partRole 16), and where it has a caption (partRole 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
+    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose objFlags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .vi = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes whose bit is clear and that have no source or several, and 20 whose bit is set and that have no sink or several" } },
+    .{ .name = "input_indicator_terminals", .statement = "a terminal whose objFlags hold input and the objFlags of the part it owns indicator has no wire and is a source", .check = .{ .vi = check(InputIndicators, true) } },
+    .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a defaultData and whose tdOffset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .vi = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose defaultData holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
+    .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .vi = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },
+    .{ .name = "text_records_decoded", .statement = "no TRec resource of a VI or a control stays undecoded", .check = .{ .vi = textRecordsDecoded } },
+    .{ .name = "text_records_named", .statement = "every label or part that names a text record by number names one the document holds", .check = .{ .vi = check(TextRecords, false) } },
+    .{ .name = "text_runs_ascend", .statement = "the font runs of a text start in ascending order, none past the text's end", .check = .{ .vi = check(RunsAscend, false) }, .expect = .{ .documents = 9, .violations = 11, .reason = "11 texts of 9 documents with a run that starts past their end" } },
 };

@@ -114,20 +114,26 @@ void main() {
       ViInspectorScreen(
         initialBytes: rsrcImage([
           FixtureSection('LVSR', Uint8List(96), name: 'Outer.vi'),
-          FixtureSection(
-            'VINS',
-            demoViImage(name: 'NestedDemo.vi'),
-            name: 'inner.vi',
-          ),
+          FixtureSection('VINS', demoViImage(name: 'NestedDemo.vi'), id: 1),
         ]),
         initialSource: 'test',
       ),
     );
     expect(find.text('Embedded VIs (1)'), findsOneWidget);
-    expect(find.text('inner.vi'), findsOneWidget);
+    expect(find.text('Outer.vi'), findsOneWidget);
 
-    await tester.tap(find.text('inner.vi'));
-    await pumpUntilFound(tester, find.text('NestedDemo.vi'));
+    await tester.tap(find.text('NestedDemo.vi'));
+    for (
+      var i = 0;
+      i < 500 && find.text('Outer.vi').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(find.text('Outer.vi'), findsNothing);
     expect(find.text('NestedDemo.vi'), findsWidgets);
   });
 

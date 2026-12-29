@@ -98,13 +98,23 @@ static lw_doc_source source_of(const char *path) {
   return n >= 4 && strcmp(path + n - 4, ".png") == 0 ? LW_DOC_SOURCE_SNIPPET : LW_DOC_SOURCE_RSRC;
 }
 
+static const lw_vi *vi_of(const lw_doc *doc) {
+  return doc->kind == LW_DOC_KIND_VI || doc->kind == LW_DOC_KIND_CONTROL ? doc->as.vi : NULL;
+}
+
+static lw_slice_u8 name_of(const lw_doc *doc) {
+  const lw_vi *vi = vi_of(doc);
+  return vi ? vi->name : (lw_slice_u8){0};
+}
+
 static void check_file(const char *path) {
   bytes b = load(path);
   const lw_doc *doc = NULL;
   EXPECT(lw_parse(b.p, b.len, source_of(path), &doc) == LW_STATUS_OK && doc != NULL);
   if (!doc) return;
   counts n = {0};
-  if (doc->block_diagram) walk(doc->block_diagram->root, NULL, &n);
+  const lw_vi *vi = vi_of(doc);
+  if (vi && vi->block_diagram) walk(vi->block_diagram->root, NULL, &n);
   uint8_t *inflated = NULL, *stored = NULL, *again = NULL;
   size_t inflated_len = 0, stored_len = 0, again_len = 0;
   EXPECT(lw_emit(doc, LW_DOC_FORM_INFLATED, &inflated, &inflated_len) == LW_STATUS_OK && inflated_len > 0);
@@ -114,11 +124,12 @@ static void check_file(const char *path) {
   if (reparsed) {
     EXPECT(lw_emit(reparsed, LW_DOC_FORM_INFLATED, &again, &again_len) == LW_STATUS_OK);
     EXPECT(again_len == inflated_len && memcmp(again, inflated, inflated_len) == 0);
-    EXPECT(reparsed->name.len == doc->name.len && memcmp(reparsed->name.ptr, doc->name.ptr, doc->name.len) == 0);
+    lw_slice_u8 again_name = name_of(reparsed), name = name_of(doc);
+    EXPECT(again_name.len == name.len && (name.len == 0 || memcmp(again_name.ptr, name.ptr, name.len) == 0));
   }
   if (n.objects != 0)
-    printf("%s: %.*s, %zu objects, %zu nodes, %zu terminals, %zu wires, %zu segments, %zu bytes\n", path, (int)doc->name.len,
-         (const char *)doc->name.ptr, n.objects, n.nodes, n.terminals, n.wires, n.segments, inflated_len);
+    printf("%s: %.*s, %zu objects, %zu nodes, %zu terminals, %zu wires, %zu segments, %zu bytes\n", path, (int)vi->name.len,
+         (const char *)vi->name.ptr, n.objects, n.nodes, n.terminals, n.wires, n.segments, inflated_len);
   lw_bytes_free(inflated);
   lw_bytes_free(stored);
   lw_bytes_free(again);

@@ -11,8 +11,8 @@ const heap = internal.rsrc.heap;
 const route = internal.rsrc.route;
 
 /// DRAFT: Calls `visit.object(o)` on every object of the block diagram of `doc`.
-fn walk(doc: *const lw.Doc, visit: anytype) void {
-    if (doc.block_diagram) |d| Walk(@TypeOf(visit)).object(visit, d.root);
+fn walk(vi: *const lw.Vi, visit: anytype) void {
+    if (vi.block_diagram) |d| Walk(@TypeOf(visit)).object(visit, d.root);
 }
 
 fn Walk(V: type) type {
@@ -34,12 +34,12 @@ fn Walk(V: type) type {
     };
 }
 
-fn check(T: type) fn (*Ctx, *const lw.Doc) void {
+fn check(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn run(ctx: *Ctx, doc: *const lw.Doc) void {
-            if (doc.block_diagram == null) return ctx.skip();
+        fn run(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+            if (vi.block_diagram == null) return ctx.skip();
             var v: T = .{ .ctx = ctx, .doc = doc };
-            walk(doc, &v);
+            walk(vi, &v);
         }
     }.run;
 }
@@ -274,10 +274,10 @@ const BasicRoutes = struct {
     }
 };
 
-fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!std.mem.endsWith(u8, ctx.path, basic_snippet) or doc.block_diagram == null) return ctx.skip();
+fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!std.mem.endsWith(u8, ctx.path, basic_snippet) or vi.block_diagram == null) return ctx.skip();
     var v: BasicRoutes = .{ .ctx = ctx, .doc = doc };
-    walk(doc, &v);
+    walk(vi, &v);
     if (v.at != basic_segments.len) ctx.fail("{d} segments, not {d}", .{ v.at, basic_segments.len });
 }
 
@@ -286,7 +286,7 @@ const PaneMembers = struct {
     doc: *const lw.Doc,
 
     pub fn object(s: *PaneMembers, o: *const lw.tree.Object) void {
-        if (o.class != .pane or o.owner == null or !law.inHeap(s.doc.block_diagram.?, o)) return;
+        if (o.class != .pane or o.owner == null or !law.inHeap(s.doc.as.vi.block_diagram.?, o)) return;
         const a = o.area;
         if (@as(i32, a.right) - a.left <= collapsed or @as(i32, a.bottom) - a.top <= collapsed) return;
         for (o.as.pane.objects.items()) |m| {
@@ -300,18 +300,18 @@ const PaneMembers = struct {
 const collapsed = 32;
 
 pub const laws = [_]law.Spec{
-    .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .document = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
-    .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the lastSignalKind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .document = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
-    .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .document = check(Square) } },
-    .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .document = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
-    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .document = check(PathsClose) }, .expect = .{ .documents = 430, .violations = 863, .reason = "408 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
-    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .document = check(TreesReach) }, .expect = .{ .documents = 581, .violations = 1565, .reason = "680 ends of trees from shared library calls, 57 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 61 of trees from terminals of built-in functions and 238 of trees from other terminals" } },
-    .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .document = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
-    .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .document = check(EndsOnSegments) } },
-    .{ .name = "wire_depth_in_range", .statement = "every wire that records a lastSignalKind records a depth from 1 to 6", .check = .{ .document = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" } },
-    .{ .name = "indexing_splits_nets", .statement = "the wires of the sides of a tunnel whose indexer indexes are in different nets", .check = .{ .document = check(Indexing) } },
-    .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it, from the attach of their first end to that of their last", .check = .{ .document = basicRoutes } },
-    .{ .name = "segments_axis_aligned", .statement = "every segment of a wire is horizontal or vertical", .check = .{ .document = check(AxisAligned) } },
-    .{ .name = "routes_read", .statement = "every compressedWireTable of a wire is read as its route, one that encode writes back to the same bytes", .check = .{ .document = check(RoutesRead) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the 2 broken wires of a snippet whose tables hold more lengths than runs" } },
-    .{ .name = "route_shapes_fit_ends", .statement = "a wire whose route is a point or a path has two ends, and one whose route is a tree three or more", .check = .{ .document = check(RouteShapes) }, .expect = .{ .documents = 8, .violations = 15, .reason = "10 wires of one end whose route is a tree, in 6 documents, and 5 wires of two ends, in 2 documents, whose route is a tree that stores marks" } },
+    .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .vi = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
+    .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the lastSignalKind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
+    .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
+    .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
+    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 430, .violations = 863, .reason = "408 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
+    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 581, .violations = 1565, .reason = "680 ends of trees from shared library calls, 57 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 61 of trees from terminals of built-in functions and 238 of trees from other terminals" } },
+    .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .vi = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
+    .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .vi = check(EndsOnSegments) } },
+    .{ .name = "wire_depth_in_range", .statement = "every wire that records a lastSignalKind records a depth from 1 to 6", .check = .{ .vi = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" } },
+    .{ .name = "indexing_splits_nets", .statement = "the wires of the sides of a tunnel whose indexer indexes are in different nets", .check = .{ .vi = check(Indexing) } },
+    .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it, from the attach of their first end to that of their last", .check = .{ .vi = basicRoutes } },
+    .{ .name = "segments_axis_aligned", .statement = "every segment of a wire is horizontal or vertical", .check = .{ .vi = check(AxisAligned) } },
+    .{ .name = "routes_read", .statement = "every compressedWireTable of a wire is read as its route, one that encode writes back to the same bytes", .check = .{ .vi = check(RoutesRead) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the 2 broken wires of a snippet whose tables hold more lengths than runs" } },
+    .{ .name = "route_shapes_fit_ends", .statement = "a wire whose route is a point or a path has two ends, and one whose route is a tree three or more", .check = .{ .vi = check(RouteShapes) }, .expect = .{ .documents = 8, .violations = 15, .reason = "10 wires of one end whose route is a tree, in 6 documents, and 5 wires of two ends, in 2 documents, whose route is a tree that stores marks" } },
 };

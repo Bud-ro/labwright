@@ -16,12 +16,16 @@ const Front = struct {
     parameters: []const @FieldType(@FieldType(lw.types.Type, "as"), "function").Parameter = &.{},
 
     fn of(ctx: *Ctx, doc: *const lw.Doc) ?Front {
-        const fp = doc.front_panel orelse {
+        const vi = doc.vi() orelse {
+            ctx.skip();
+            return null;
+        };
+        const fp = vi.front_panel orelse {
             ctx.skip();
             return null;
         };
         var p: Front = .{};
-        if (doc.types.connector_pane) |c| {
+        if (vi.types.connector_pane) |c| {
             if (c.*.code == .function) p.parameters = c.*.as.function.parameters.items();
         }
         var collect: Collect = .{ .gpa = ctx.gpa, .into = &p.dcos };
@@ -169,8 +173,8 @@ fn heldValue(v: lw.types.Data, flags: lw.types.DataSpace.Flags) ?lw.types.Data {
     return found;
 }
 
-fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
-    const space = for (doc.data_spaces.items()) |d| {
+fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    const space = for (vi.data_spaces.items()) |d| {
         if (d.id == 0 and d.values.len != 0) break d;
     } else return ctx.skip();
     var p = Front.of(ctx, doc) orelse return;
@@ -210,6 +214,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .document = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
     .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .document = labelsAgree } },
     .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .document = labelsNameTypes } },
-    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .document = defaultsAgree } },
+    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .vi = defaultsAgree } },
     .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .document = controlFiles } },
 };

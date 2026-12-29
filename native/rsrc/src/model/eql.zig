@@ -3,6 +3,7 @@ const std = @import("std");
 const Data = @import("types.zig").Data;
 const Doc = @import("document.zig").Doc;
 const Heap = tree.Heap;
+const Llb = @import("document.zig").Llb;
 const Object = tree.Object;
 const Slice = @import("slice.zig").Slice;
 const tree = @import("tree.zig");
@@ -19,6 +20,8 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     if (T == Data) return sameData(a, b);
     if (T == Type) return sameType(a, b);
     if (T == Heap) return sameObject(a.root, b.root);
+    if (T == Doc) return sameDoc(a, b);
+    if (T == Llb.Member) return sameMember(a, b);
     if (T == *const Object) return a.oid == b.oid;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
@@ -52,6 +55,23 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
         },
         else => @compileError("the model holds no " ++ @typeName(T)),
     }
+}
+
+fn sameDoc(a: Doc, b: Doc) bool {
+    if (a.kind != b.kind or a.code_page != b.code_page or !eql(a.icons, b.icons) or !eql(a.undecoded, b.undecoded)) return false;
+    return switch (a.kind) {
+        .vi, .control => eql(a.as.vi, b.as.vi),
+        .llb => eql(a.as.llb, b.as.llb),
+        .menu => true,
+    };
+}
+
+fn sameMember(a: Llb.Member, b: Llb.Member) bool {
+    if (a.id != b.id or a.kind != b.kind or !eql(a.name, b.name) or !eql(a.listing, b.listing) or !eql(a.description, b.description) or !eql(a.window_title, b.window_title)) return false;
+    return switch (a.kind) {
+        .doc => eql(a.as.doc, b.as.doc),
+        .file => eql(a.as.file, b.as.file),
+    };
 }
 
 fn sameValue(a: Value, b: Value) bool {

@@ -442,7 +442,7 @@ final class DiagramScene {
   );
 
   factory DiagramScene.of(LwDocument document) {
-    final diagram = document.doc.blockDiagram;
+    final diagram = document.doc.vi?.blockDiagram;
     if (diagram == null) return empty;
     return _SceneBuilder(document, diagram).build();
   }
@@ -488,7 +488,8 @@ final class DiagramScene {
 }
 
 final class _SceneBuilder {
-  _SceneBuilder(this.document, this.heap) : _fonts = document.doc.fonts?.items;
+  _SceneBuilder(this.document, this.heap)
+    : _fonts = document.doc.vi?.fonts?.items;
 
   final LwDocument document;
   final LwHeap heap;

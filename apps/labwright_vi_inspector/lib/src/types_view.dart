@@ -20,9 +20,9 @@ class _ViTypesViewState extends State<ViTypesView> {
   void _bumpFont(double delta) =>
       setState(() => _fontSize = (_fontSize + delta).clamp(_minFont, _maxFont));
 
-  late final String? _listing = switch (widget.document) {
-    final doc? when doc.types.list.isNotEmpty || doc.dataSpaces.isNotEmpty =>
-      typeListing(doc),
+  late final String? _listing = switch (widget.document?.vi) {
+    final vi? when vi.types.list.isNotEmpty || vi.dataSpaces.isNotEmpty =>
+      typeListing(vi),
     _ => null,
   };
 
@@ -76,8 +76,8 @@ class _ViTypesViewState extends State<ViTypesView> {
 const int _lineCap = 2000;
 const int _itemCap = 64;
 
-String typeListing(LwDoc doc) {
-  final index = {for (final (i, t) in doc.types.list.indexed) t: i};
+String typeListing(LwVi vi) {
+  final index = {for (final (i, t) in vi.types.list.indexed) t: i};
   String ref(LwType t) => switch (index[t]) {
     final i? => '#$i',
     null => describeType(t),
@@ -95,8 +95,8 @@ String typeListing(LwDoc doc) {
     if (lines++ < _lineCap) out.writeln(text);
   }
 
-  line('types (${doc.types.list.length})');
-  for (final (i, t) in doc.types.list.indexed) {
+  line('types (${vi.types.list.length})');
+  for (final (i, t) in vi.types.list.indexed) {
     final label = t.label.isEmpty ? '' : " '${t.label}'";
     final detail = switch (t) {
       LwType(enumeration: final e?) => ' { ${items(e.items)} }',
@@ -109,20 +109,20 @@ String typeListing(LwDoc doc) {
     };
     line('  #$i ${typeCodeName(t.code)}$label$detail');
   }
-  if (doc.types.top.isNotEmpty) {
+  if (vi.types.top.isNotEmpty) {
     line('');
     line(
-      'top types (${doc.types.top.length}, ${doc.types.heap.length} named by the heaps)',
+      'top types (${vi.types.top.length}, ${vi.types.heap.length} named by the heaps)',
     );
-    final connector = switch (doc.types.connectorPane) {
-      final c? => doc.types.top.indexOf(c),
+    final connector = switch (vi.types.connectorPane) {
+      final c? => vi.types.top.indexOf(c),
       null => -1,
     };
-    for (final (i, t) in doc.types.top.indexed) {
+    for (final (i, t) in vi.types.top.indexed) {
       line('  $i: ${ref(t)}${i == connector ? '  (connector pane)' : ''}');
     }
   }
-  for (final space in doc.dataSpaces) {
+  for (final space in vi.dataSpaces) {
     line('');
     line('data space ${space.id} (${space.types.length})');
     for (final (i, t) in space.types.indexed) {

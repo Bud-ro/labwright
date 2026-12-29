@@ -13,6 +13,8 @@ pub const Check = union(enum) {
     file: *const fn (*Ctx, []const u8, lw.Doc.ParseError!*const lw.Doc) void,
     /// DRAFT: each document, those the files hold included
     document: *const fn (*Ctx, *const lw.Doc) void,
+    /// DRAFT: each document that is a VI or a control, with its VI
+    vi: *const fn (*Ctx, *const lw.Doc, *const lw.Vi) void,
     /// DRAFT: the RSRC file of each document as it was stored, those the files hold included
     rsrc: *const fn (*Ctx, []const u8) void,
 };

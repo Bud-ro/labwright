@@ -105,7 +105,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
   bool _fitted = false;
   bool _shelfOpen = true;
 
-  late final LwHeap? _panel = widget.document?.doc.frontPanel;
+  late final LwHeap? _panel = widget.document?.doc.vi?.frontPanel;
 
   late final List<LwPaint> _drawable = _panel?.paint ?? const [];
 

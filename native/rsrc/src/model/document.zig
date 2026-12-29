@@ -1,5 +1,5 @@
-//! DRAFT: The model of a LabVIEW file, which `Doc.parse` fills and `Doc.emit` writes from. Every type is
-//! laid out for C.
+//! DRAFT: The model of a LabVIEW file, which `Doc.parse` fills and `Doc.emit` writes from: the file, and what a VI
+//! or a control and an LLB hold. Every type is laid out for C.
 
 const std = @import("std");
 
@@ -20,158 +20,22 @@ const Slice = @import("slice.zig").Slice;
 const Type = @import("types.zig").Type;
 const versions = @import("versions.zig");
 
-/// DRAFT: A LabVIEW file: its kind, its name, the files it holds and the resources the library does not
-/// decode yet. `settings`, `fonts`, `history` and `links.vi` are null in an LLB or a menu.
+/// DRAFT: A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does
+/// not decode yet.
 pub const Doc = extern struct {
     kind: Kind,
-    /// DRAFT: in UTF-8, like every text of the model; empty when the file gives itself none
-    name: Slice(u8),
-    /// DRAFT: the language of the LabVIEW that saved the file
-    region: versions.Region,
     /// DRAFT: the code page of the file's texts
     code_page: versions.CodePage,
-    /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
-    versions: Slice(versions.Stamp),
-    settings: ?*const versions.Settings,
-    types: Types,
-    /// DRAFT: ascending by id
-    data_spaces: Slice(DataSpace),
-    front_panel: ?*const Heap,
-    block_diagram: ?*const Heap,
     /// DRAFT: ascending by depth, then by id
     icons: Slice(Icon),
-    fonts: ?*const info.Fonts,
-    history: ?*const info.History,
-    /// DRAFT: the VI's description, which the Context Help window shows
-    description: ?*const Slice(u8),
-    /// DRAFT: the front panel's window title; null when the VI shows its name
-    window_title: ?*const Slice(u8),
-    help: Help,
-    /// DRAFT: the file of the run-time menu of the VI
-    run_time_menu: ?*const Path,
-    /// DRAFT: ascending by id
-    compiled_code: Slice(info.Code),
-    /// DRAFT: ascending by id
-    pictures: Slice(Picture),
-    /// DRAFT: ascending by id
-    images: Slice(Image),
-    /// DRAFT: ascending by id
-    metafiles: Slice(Metafile),
-    /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-    text_records: Slice(info.TextRecord),
-    // TODO: the digests are not decoded; the first is the MD5 digest of no bytes in most files.
-    /// DRAFT: the digests of the password of the block diagram
-    password_digests: Slice([16]u8),
-    /// DRAFT: the conditional compilation symbols and their values when the VI was saved
-    symbols: ?*const Slice(info.Symbol),
-    /// DRAFT: the page setup for printing the VI
-    page_setup: ?*const info.PageSetup,
-    /// DRAFT: the bookmarks of the block diagram
-    bookmarks: ?*const info.Bookmarks,
-    /// DRAFT: the tags of objects of the front panel
-    panel_tags: ?*const Slice(info.ObjectTags),
-    /// DRAFT: the tags of objects of the block diagram
-    diagram_tags: ?*const Slice(info.ObjectTags),
-    /// DRAFT: the named values the document keeps, in the order the file stores them
-    tags: ?*const Slice(info.NamedValue),
-    /// DRAFT: of a polymorphic VI, the names its selector shows
-    selector_names: Slice(Slice(u8)),
-    /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
-    polymorphic_menu: ?*const Slice(Slice(u8)),
-    /// DRAFT: the objects of the block diagram LabVIEW folded into constants
-    constant_folded: ?*const Slice(*const Object),
-    /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops
-    loop_invariant: ?*const Slice(*const Object),
-    /// DRAFT: the LabVIEW libraries that own the document, outermost first
-    libraries: Slice(Slice(u8)),
-    links: Links,
-    /// DRAFT: the files of an LLB, ascending by id
-    members: Slice(File),
-    /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
-    /// by id
-    other_members: Slice(OtherFile),
-    /// DRAFT: the instance VIs of an Express VI, ascending by id
-    instances: Slice(File),
+    /// DRAFT: the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; none of a menu, of which the
+    /// library decodes nothing but the icons
+    as: extern union {
+        vi: *const Vi,
+        llb: *const Llb,
+    },
     /// DRAFT: ascending by tag, then by id
     undecoded: Slice(Resource),
-
-    /// DRAFT: The types of a document and the entries of its top types that the connector pane and the front panel's
-    /// datalog record are of.
-    pub const Types = extern struct {
-        /// DRAFT: in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its
-        /// heap type resource (DTHP) holds of its own
-        list: Slice(Type) = .empty,
-        /// DRAFT: the types the document names by place: its data space, its heaps and its connector pane name
-        /// entries of this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
-        top: Slice(*const Type) = .empty,
-        /// DRAFT: the run of `top` that the heaps name types from
-        heap: Slice(*const Type) = .empty,
-        /// DRAFT: the entry of `top` that is the type of the connector pane; in a file before LabVIEW 8.6, the type
-        /// last of `connector_pane_types`
-        connector_pane: ?*const *const Type = null,
-        /// DRAFT: in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
-        connector_pane_types: Slice(Type) = .empty,
-        /// DRAFT: the entry of `top` that is the type of the front panel's datalog record; held as the connector
-        /// pane is
-        datalog: ?*const *const Type = null,
-        datalog_types: Slice(Type) = .empty,
-    };
-
-    /// DRAFT: Where the help of the VI lies.
-    pub const Help = extern struct {
-        /// DRAFT: the topic of the VI in its help file
-        tag: Slice(u8) = .empty,
-        /// DRAFT: the address of the VI's help on the web
-        url: ?*const Slice(u8) = null,
-        /// DRAFT: the help file of the VI
-        path: ?*const Path = null,
-    };
-
-    /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
-    pub const Links = extern struct {
-        vi: ?*const Slice(Link) = null,
-        panel: ?*const Slice(Link) = null,
-        diagram: ?*const Slice(Link) = null,
-        /// DRAFT: null when the document has no data space
-        data_space: ?*const Slice(Link) = null,
-    };
-
-    /// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
-    pub const File = extern struct {
-        /// DRAFT: the id that ties the file to the other resources about it
-        id: i32,
-        /// DRAFT: empty when it has none
-        name: Slice(u8),
-        doc: Doc,
-        /// DRAFT: of a member of an LLB, its description
-        description: ?*const Slice(u8) = null,
-        /// DRAFT: of a member of an LLB, its window title
-        window_title: ?*const Slice(u8) = null,
-        /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
-        listing: ?*const Listing = null,
-    };
-
-    /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
-    pub const OtherFile = extern struct {
-        id: i32,
-        name: Slice(u8),
-        bytes: Bytes,
-        /// DRAFT: what the LLB's directory lists of it beside its id and name
-        listing: ?*const Listing = null,
-    };
-
-    /// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
-    pub const Listing = extern struct {
-        /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
-        kind: [4]u8,
-        /// DRAFT: a version of the major version of LabVIEW that saved the member
-        version: versions.Version,
-        // TODO: 0 or 0x10; not decoded.
-        unknown_12: u32,
-        // TODO: two words not decoded.
-        unknown_24: u32,
-        unknown_28: u32,
-    };
 
     /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it
     /// compressed.
@@ -193,15 +57,19 @@ pub const Doc = extern struct {
         menu,
     };
 
-    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
-    pub fn version(doc: *const Doc) ?versions.Version {
-        for (doc.versions.items()) |s| {
-            if (s.id == saved_by) return s.version;
-        }
-        return null;
+    /// DRAFT: The VI of a VI or a control, else null.
+    pub fn vi(doc: *const Doc) ?*const Vi {
+        return switch (doc.kind) {
+            .vi, .control => doc.as.vi,
+            .llb, .menu => null,
+        };
     }
 
-    pub const saved_by = 4;
+    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none, as an LLB and a menu do
+    /// not.
+    pub fn version(doc: *const Doc) ?versions.Version {
+        return (doc.vi() orelse return null).version();
+    }
 
     /// DRAFT: How `emit` writes the resources LabVIEW stores compressed.
     pub const Form = enum(u32) {
@@ -239,12 +107,12 @@ pub const Doc = extern struct {
     test parse {
         var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
         defer arena.deinit();
-        const vi = try container.write(arena.allocator(), .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
+        const file = try container.write(arena.allocator(), .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
 
-        const doc = try parse(std.testing.allocator, arena.allocator(), vi, .rsrc);
+        const doc = try parse(std.testing.allocator, arena.allocator(), file, .rsrc);
 
         try std.testing.expectEqual(Kind.vi, doc.kind);
-        try std.testing.expectEqualStrings("a.vi", doc.name.items());
+        try std.testing.expectEqualStrings("a.vi", doc.vi().?.name.items());
         try std.testing.expectEqualStrings("LVSR", &doc.undecoded.items()[0].tag);
         try std.testing.expectEqualStrings("", doc.undecoded.items()[0].name.items());
         try std.testing.expectEqualStrings("abc", doc.undecoded.items()[0].body.items());
@@ -272,8 +140,171 @@ pub const Doc = extern struct {
         const stored = try doc.emit(a, .stored);
         const again = try parse(std.testing.allocator, a, stored, .rsrc);
 
-        try std.testing.expectEqualStrings("member.vi", doc.members.items()[0].doc.name.items());
+        try std.testing.expectEqualStrings("member.vi", doc.as.llb.members.items()[0].as.doc.vi().?.name.items());
         try std.testing.expect(stored.len != inflated.len);
         try std.testing.expectEqualSlices(u8, inflated, try again.emit(a, .inflated));
     }
+};
+
+/// DRAFT: A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data
+/// space, and what LabVIEW keeps beside them.
+pub const Vi = extern struct {
+    /// DRAFT: the name the settings resource (LVSR) carries, in UTF-8 like every text of the model; empty when it
+    /// carries none
+    name: Slice(u8) = .empty,
+    /// DRAFT: the language of the LabVIEW that saved the file
+    region: versions.Region = .us,
+    /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
+    versions: Slice(versions.Stamp) = .empty,
+    settings: ?*const versions.Settings = null,
+    types: Types = .{},
+    /// DRAFT: ascending by id
+    data_spaces: Slice(DataSpace) = .empty,
+    front_panel: ?*const Heap = null,
+    block_diagram: ?*const Heap = null,
+    fonts: ?*const info.Fonts = null,
+    history: ?*const info.History = null,
+    /// DRAFT: the VI's description, which the Context Help window shows
+    description: ?*const Slice(u8) = null,
+    /// DRAFT: the front panel's window title; null when the VI shows its name
+    window_title: ?*const Slice(u8) = null,
+    help: Help = .{},
+    /// DRAFT: the file of the run-time menu of the VI
+    run_time_menu: ?*const Path = null,
+    /// DRAFT: ascending by id
+    compiled_code: Slice(info.Code) = .empty,
+    /// DRAFT: ascending by id
+    pictures: Slice(Picture) = .empty,
+    /// DRAFT: ascending by id
+    images: Slice(Image) = .empty,
+    /// DRAFT: ascending by id
+    metafiles: Slice(Metafile) = .empty,
+    /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
+    text_records: Slice(info.TextRecord) = .empty,
+    // TODO: the digests are not decoded; the first is the MD5 digest of no bytes in most files.
+    /// DRAFT: the digests of the password of the block diagram
+    password_digests: Slice([16]u8) = .empty,
+    /// DRAFT: the conditional compilation symbols and their values when the VI was saved
+    symbols: ?*const Slice(info.Symbol) = null,
+    /// DRAFT: the page setup for printing the VI
+    page_setup: ?*const info.PageSetup = null,
+    /// DRAFT: the bookmarks of the block diagram
+    bookmarks: ?*const info.Bookmarks = null,
+    /// DRAFT: the tags of objects of the front panel
+    panel_tags: ?*const Slice(info.ObjectTags) = null,
+    /// DRAFT: the tags of objects of the block diagram
+    diagram_tags: ?*const Slice(info.ObjectTags) = null,
+    /// DRAFT: the named values the VI keeps, in the order the file stores them
+    tags: ?*const Slice(info.NamedValue) = null,
+    /// DRAFT: of a polymorphic VI, the names its selector shows
+    selector_names: Slice(Slice(u8)) = .empty,
+    /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
+    polymorphic_menu: ?*const Slice(Slice(u8)) = null,
+    /// DRAFT: the objects of the block diagram LabVIEW folded into constants
+    constant_folded: ?*const Slice(*const Object) = null,
+    /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops
+    loop_invariant: ?*const Slice(*const Object) = null,
+    /// DRAFT: the LabVIEW libraries that own the VI, outermost first
+    libraries: Slice(Slice(u8)) = .empty,
+    links: Links = .{},
+    /// DRAFT: of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count
+    /// from 1
+    instances: Slice(Doc) = .empty,
+
+    /// DRAFT: The types of a VI and the entries of its top types that the connector pane and the front panel's
+    /// datalog record are of.
+    pub const Types = extern struct {
+        /// DRAFT: in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its
+        /// heap type resource (DTHP) holds of its own
+        list: Slice(Type) = .empty,
+        /// DRAFT: the types the VI names by place: its data space, its heaps and its connector pane name entries of
+        /// this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
+        top: Slice(*const Type) = .empty,
+        /// DRAFT: the run of `top` that the heaps name types from
+        heap: Slice(*const Type) = .empty,
+        /// DRAFT: the entry of `top` that is the type of the connector pane; in a file before LabVIEW 8.6, the type
+        /// last of `connector_pane_types`
+        connector_pane: ?*const *const Type = null,
+        /// DRAFT: in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
+        connector_pane_types: Slice(Type) = .empty,
+        /// DRAFT: the entry of `top` that is the type of the front panel's datalog record; held as the connector
+        /// pane is
+        datalog: ?*const *const Type = null,
+        datalog_types: Slice(Type) = .empty,
+    };
+
+    /// DRAFT: Where the help of the VI lies.
+    pub const Help = extern struct {
+        /// DRAFT: the topic of the VI in its help file
+        tag: Slice(u8) = .empty,
+        /// DRAFT: the address of the VI's help on the web
+        url: ?*const Slice(u8) = null,
+        /// DRAFT: the help file of the VI
+        path: ?*const Path = null,
+    };
+
+    /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
+    pub const Links = extern struct {
+        vi: ?*const Slice(Link) = null,
+        panel: ?*const Slice(Link) = null,
+        diagram: ?*const Slice(Link) = null,
+        /// DRAFT: null when the VI has no data space
+        data_space: ?*const Slice(Link) = null,
+    };
+
+    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
+    pub fn version(vi: *const Vi) ?versions.Version {
+        for (vi.versions.items()) |s| {
+            if (s.id == saved_by) return s.version;
+        }
+        return null;
+    }
+
+    pub const saved_by = 4;
+};
+
+/// DRAFT: An LLB: a file that holds other files, which its directory (ADir) lists.
+pub const Llb = extern struct {
+    /// DRAFT: ascending by id, as the directory lists them
+    members: Slice(Member) = .empty,
+
+    /// DRAFT: A file an LLB holds, and what the LLB keeps about it beside it.
+    pub const Member = extern struct {
+        /// DRAFT: the id that ties the file to the other resources about it
+        id: i32,
+        /// DRAFT: empty when it has none
+        name: Slice(u8),
+        /// DRAFT: what the directory lists of it beside its id and name
+        listing: ?*const Listing = null,
+        /// DRAFT: of a VI or a control, its description
+        description: ?*const Slice(u8) = null,
+        /// DRAFT: of a VI or a control, its window title
+        window_title: ?*const Slice(u8) = null,
+        kind: Kind,
+        /// DRAFT: the member `kind` names
+        as: extern union {
+            doc: *const Doc,
+            file: Bytes,
+        },
+
+        pub const Kind = enum(u32) {
+            /// DRAFT: an RSRC file the library reads as a document
+            doc,
+            /// DRAFT: any other file, whole
+            file,
+        };
+    };
+
+    /// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
+    pub const Listing = extern struct {
+        /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+        kind: [4]u8,
+        /// DRAFT: a version of the major version of LabVIEW that saved the member
+        version: versions.Version,
+        // TODO: 0 or 0x10; not decoded.
+        unknown_12: u32,
+        // TODO: two words not decoded.
+        unknown_24: u32,
+        unknown_28: u32,
+    };
 };

@@ -8,7 +8,8 @@ const lw = internal.lw;
 const Ctx = law.Ctx;
 
 fn lists(doc: *const lw.Doc) [4]?*const lw.Slice(lw.links.Link) {
-    return .{ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space };
+    const vi = doc.vi() orelse return @splat(null);
+    return .{ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space };
 }
 
 fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -18,20 +19,17 @@ fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
     if (law.undecoded(ctx, doc, &.{ "LIvi", "LIfp", "LIbd", "LIds" }) == 0 and !any) ctx.skip();
 }
 
-fn librariesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"LIBN"}) == 0 and doc.libraries.len == 0) ctx.skip();
+fn librariesDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (law.undecoded(ctx, doc, &.{"LIBN"}) == 0 and vi.libraries.len == 0) ctx.skip();
 }
 
-fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
+fn byKind(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     const l = lists(doc);
-    switch (doc.kind) {
-        .vi, .control => if (doc.settings != null and (l[0] == null or l[1] == null or l[2] == null)) ctx.fail("a {t} without the links of the VI, its front panel or its block diagram", .{doc.kind}),
-        .llb, .menu => if (l[0] != null or l[1] != null or l[2] != null or l[3] != null) ctx.fail("a {t} with links", .{doc.kind}),
-    }
+    if (vi.settings != null and (l[0] == null or l[1] == null or l[2] == null)) ctx.fail("a {t} without the links of the VI, its front panel or its block diagram", .{doc.kind});
 }
 
-fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc) void {
-    const heaps = [_]?*const lw.tree.Heap{ null, doc.front_panel, doc.block_diagram, null };
+fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    const heaps = [_]?*const lw.tree.Heap{ null, vi.front_panel, vi.block_diagram, null };
     var any = false;
     for (lists(doc), heaps) |l, h| {
         const list = l orelse continue;
@@ -60,8 +58,8 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
-fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
-    const l = doc.links.vi orelse return ctx.skip();
+fn guids(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const l = vi.links.vi orelse return ctx.skip();
     for (l.items()) |link| {
         const g = link.guid.items();
         if (g.len == 0) continue;
@@ -115,9 +113,9 @@ fn pathsClean(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
-fn librariesClean(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.libraries.len == 0) return ctx.skip();
-    for (doc.libraries.items()) |l| {
+fn librariesClean(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.libraries.len == 0) return ctx.skip();
+    for (vi.libraries.items()) |l| {
         if (!clean(l.items())) ctx.fail("the library name '{s}' holds a control character", .{l.items()});
     }
 }
@@ -140,13 +138,13 @@ fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "links_decoded", .statement = "no LIvi, LIfp, LIbd or LIds resource of a document stays undecoded", .check = .{ .document = listsDecoded }, .expect = .{ .documents = 69, .violations = 114, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
-    .{ .name = "libraries_decoded", .statement = "no LIBN resource of a document stays undecoded", .check = .{ .document = librariesDecoded } },
-    .{ .name = "links_by_kind", .statement = "every VI and control with settings has the links of the VI, its front panel and its block diagram, and no LLB or menu has links", .check = .{ .document = byKind }, .expect = .{ .documents = 69, .violations = 69, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
-    .{ .name = "link_users_in_own_heap", .statement = "the users of a link of the front panel are objects of the front panel, and of the block diagram of the block diagram", .check = .{ .document = usersInOwnHeap } },
+    .{ .name = "libraries_decoded", .statement = "no LIBN resource of a VI or a control stays undecoded", .check = .{ .vi = librariesDecoded } },
+    .{ .name = "links_by_kind", .statement = "every VI and control with settings has the links of the VI, its front panel and its block diagram", .check = .{ .vi = byKind }, .expect = .{ .documents = 69, .violations = 69, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
+    .{ .name = "link_users_in_own_heap", .statement = "the users of a link of the front panel are objects of the front panel, and of the block diagram of the block diagram", .check = .{ .vi = usersInOwnHeap } },
     .{ .name = "link_path_kinds_named", .statement = "every path of a link has a named kind", .check = .{ .document = pathKindsNamed } },
     .{ .name = "link_path_bases", .statement = "no component of the path of a link or of its library is a name in angle brackets: each such first component of an absolute path, as `<vilib>`, is its base", .check = .{ .document = pathBases } },
-    .{ .name = "link_guids", .statement = "every GUID of a link is 36 characters: lowercase hex digits with dashes after the 8th, 12th, 16th and 20th", .check = .{ .document = guids } },
+    .{ .name = "link_guids", .statement = "every GUID of a link is 36 characters: lowercase hex digits with dashes after the 8th, 12th, 16th and 20th", .check = .{ .vi = guids } },
     .{ .name = "link_names_clean", .statement = "every part of the name of every link is non-empty and holds no control character", .check = .{ .document = namesClean } },
     .{ .name = "link_paths_clean", .statement = "no component of the path of a link or of its library holds a control character, and none is empty but the leading components of a relative path", .check = .{ .document = pathsClean }, .expect = .{ .documents = 7, .violations = 16, .reason = "the library of the NEXF links of PicoScope4000aLib, \\Program Files\\Pico Technology\\SDK\\lib\\ps4000a.dll, an absolute path whose first component, the volume, is empty: rooted at no named drive" } },
-    .{ .name = "libraries_clean", .statement = "no name of a library that owns a document holds a control character", .check = .{ .document = librariesClean } },
+    .{ .name = "libraries_clean", .statement = "no name of a library that owns a document holds a control character", .check = .{ .vi = librariesClean } },
 };

@@ -28,7 +28,10 @@ Iterable<LwObject> objects(LwObject root) sync* {
   }
 }
 
-Iterable<LwObject> diagram(LwDoc doc) => doc.blockDiagram == null ? const [] : objects(doc.blockDiagram!.root);
+Iterable<LwObject> diagram(LwDoc doc) => switch (doc.vi?.blockDiagram) {
+  final bd? => objects(bd.root),
+  null => const [],
+};
 
 List<String> sample(int count) {
   final files = corpusViFiles();
@@ -89,7 +92,7 @@ void main() {
           if (wire.source case final source?) expect(source.terminalHolder?.wire, o, reason: path);
         }
       }
-      for (final p in file.doc.blockDiagram?.paint ?? const <LwPaint>[]) {
+      for (final p in file.doc.vi?.blockDiagram?.paint ?? const <LwPaint>[]) {
         painted++;
         expect(p.object.oid, isNonZero);
       }
@@ -104,7 +107,9 @@ void main() {
       final file = parsed(path);
       if (file == null) continue;
       final doc = file.doc;
-      for (final t in doc.types.list) {
+      final vi = doc.vi;
+      if (vi == null) continue;
+      for (final t in vi.types.list) {
         if (t.cluster case final c?) {
           clusters++;
           expect(c.members.map((m) => m.code.name), everyElement(isNotNull), reason: path);
@@ -114,7 +119,7 @@ void main() {
           t.code.name != null && lwCatalog.typeCodes.any((r) => r.code == t.code && r.shape == LwShape.numeric),
         );
       }
-      for (final list in [doc.links.vi, doc.links.diagram, doc.links.panel]) {
+      for (final list in [vi.links.vi, vi.links.diagram, vi.links.panel]) {
         for (final link in list ?? const <LwLink>[]) {
           links++;
           expect(link.name.join(':'), isA<String>());
@@ -124,7 +129,7 @@ void main() {
         icons++;
         expect(icon.pixels.length, 32 * 32);
       }
-      fonts += doc.fonts?.items.length ?? 0;
+      fonts += vi.fonts?.items.length ?? 0;
       file.release();
     }
     expect([clusters, links, icons, fonts], everyElement(isPositive));
@@ -149,12 +154,12 @@ void main() {
   test('an LLB holds its files as documents of their own', () {
     final path = corpusViFiles().firstWhere((f) => f.toLowerCase().endsWith('.llb'));
     final file = parsed(path)!;
-    final members = file.doc.members;
+    final members = file.doc.llb!.members.where((m) => m.kind == LwLlbMemberKind.doc);
     expect(members, isNotEmpty);
     for (final m in members) {
       expect(m.name, isNotEmpty);
-      expect(m.doc.kind, anyOf(LwDocKind.vi, LwDocKind.control));
-      expect(m.doc.name, m.name);
+      expect(m.doc!.kind, anyOf(LwDocKind.vi, LwDocKind.control));
+      expect(m.doc!.vi!.name, m.name);
     }
     file.release();
   });

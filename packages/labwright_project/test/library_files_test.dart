@@ -216,7 +216,9 @@ void main() {
 
 Iterable<LwType> _reachable(LwDoc doc) {
   final seen = <LwType>{};
-  final pending = [...doc.types.list, for (final space in doc.dataSpaces) ...space.ownTypes];
+  final vi = doc.vi;
+  if (vi == null) return seen;
+  final pending = [...vi.types.list, for (final space in vi.dataSpaces) ...space.ownTypes];
   while (pending.isNotEmpty) {
     final type = pending.removeLast();
     if (!seen.add(type)) continue;

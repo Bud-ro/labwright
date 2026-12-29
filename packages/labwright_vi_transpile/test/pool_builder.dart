@@ -86,7 +86,7 @@ List<LwType> poolOf(List<List<int>> descriptors) {
     ]),
   );
   _held.add(document);
-  final types = document.doc.types.list;
+  final types = document.doc.vi?.types.list ?? const <LwType>[];
   if (types.length != descriptors.length) throw StateError('the pool did not decode');
   return types;
 }

@@ -38,7 +38,7 @@ class LvWireType {
   LvWireType get scalar => dims == 0 ? this : LvWireType._(dims: 0, element: element, value: element);
 }
 
-LvWireType lvWireTypeOf(LwType type, LvDeclarations declarations, LwDoc? Function(List<String>) classData) {
+LvWireType lvWireTypeOf(LwType type, LvDeclarations declarations, LwVi? Function(List<String>) classData) {
   final array = type.resolved.array;
   final element = array?.element ?? type;
   final className = element.resolved.refnum?.class$?.name.toList() ?? const <String>[];

@@ -97,7 +97,9 @@ void main() {
         }
         final table = isFrontPanel ? null : DiagramScene.of(document);
         final modelMs = lap();
-        if (isFrontPanel ? document.doc.frontPanel == null : table!.isEmpty) {
+        if (isFrontPanel
+            ? document.doc.vi?.frontPanel == null
+            : table!.isEmpty) {
           return;
         }
         await tester.binding.setSurfaceSize(const Size(1400, 900));

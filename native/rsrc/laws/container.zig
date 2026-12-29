@@ -44,7 +44,7 @@ fn compressionFollowsVersion(ctx: *Ctx, file: []const u8) void {
     defer inflater.deinit();
     var saved: ?lw.versions.Version = null;
     for (contents.resources) |r| {
-        if (!std.mem.eql(u8, &r.tag, "vers") or r.id != lw.Doc.saved_by) continue;
+        if (!std.mem.eql(u8, &r.tag, "vers") or r.id != lw.Vi.saved_by) continue;
         if (internal.rsrc.declared.readStamp(r.id, r.body)) |s| saved = s.stamp.version;
     }
     for (contents.resources) |r| {
@@ -78,10 +78,10 @@ fn resourcesOrdered(ctx: *Ctx, doc: *const lw.Doc) void {
         const previous = undecoded[k - 1];
         if (!before(previous, r)) ctx.fail("{s} {d} follows {s} {d}", .{ &r.tag, r.id, &previous.tag, previous.id });
     }
-    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
-        for (files, 0..) |f, k| {
-            if (k != 0 and f.id <= files[k - 1].id) ctx.fail("the file of id {d} follows that of id {d}", .{ f.id, files[k - 1].id });
-        }
+    if (doc.kind != .llb) return;
+    const members = doc.as.llb.members.items();
+    for (members, 0..) |f, k| {
+        if (k != 0 and f.id <= members[k - 1].id) ctx.fail("the member of id {d} follows that of id {d}", .{ f.id, members[k - 1].id });
     }
 }
 
@@ -91,25 +91,25 @@ fn filesOpen(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn named(ctx: *Ctx, doc: *const lw.Doc) void {
-    switch (doc.kind) {
-        .vi, .control => if (doc.name.len == 0) ctx.fail("a {t} with no name", .{doc.kind}),
-        .llb, .menu => if (doc.name.len != 0 or doc.window_title != null) ctx.fail("a {t} with a name or a window title", .{doc.kind}),
-    }
+fn named(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.name.len == 0) ctx.fail("a {t} with no name", .{doc.kind});
 }
 
 fn textsUtf8(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!std.unicode.utf8ValidateSlice(doc.name.items())) ctx.fail("the name is not UTF-8", .{});
-    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
-        for (files) |f| {
-            if (!std.unicode.utf8ValidateSlice(f.name.items())) ctx.fail("the name of the file of id {d} is not UTF-8", .{f.id});
-        }
-    }
     for (doc.undecoded.items()) |r| {
         if (!std.unicode.utf8ValidateSlice(r.name.items())) ctx.fail("the name of {s} {d} is not UTF-8", .{ &r.tag, r.id });
     }
-    for (doc.versions.items()) |s| {
-        if (!std.unicode.utf8ValidateSlice(s.note.items())) ctx.fail("the note of vers {d} is not UTF-8", .{s.id});
+    switch (doc.kind) {
+        .vi, .control => {
+            if (!std.unicode.utf8ValidateSlice(doc.as.vi.name.items())) ctx.fail("the name is not UTF-8", .{});
+            for (doc.as.vi.versions.items()) |s| {
+                if (!std.unicode.utf8ValidateSlice(s.note.items())) ctx.fail("the note of vers {d} is not UTF-8", .{s.id});
+            }
+        },
+        .llb => for (doc.as.llb.members.items()) |m| {
+            if (!std.unicode.utf8ValidateSlice(m.name.items())) ctx.fail("the name of member {d} is not UTF-8", .{m.id});
+        },
+        .menu => {},
     }
 }
 
@@ -126,13 +126,13 @@ pub const laws = [_]law.Spec{
         .check = .{ .rsrc = compressionFollowsVersion },
     },
     .{ .name = "ids_ascend_in_block_list", .statement = "the resources of one tag are listed in the block list of an RSRC file with their ids ascending", .check = .{ .rsrc = idsAscend } },
-    .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and its members and instances by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },
-    .{ .name = "texts_utf8", .statement = "the name of every document, of every file it holds and of every undecoded resource, and the note of every version, is UTF-8", .check = .{ .document = textsUtf8 } },
+    .{ .name = "resources_ordered", .statement = "the undecoded resources of a document ascend by tag, then by id, and the members of an LLB by id, so no two share a tag and an id", .check = .{ .document = resourcesOrdered } },
+    .{ .name = "texts_utf8", .statement = "the name of every VI and of every member of an LLB, the name of every undecoded resource and the note of every version are UTF-8", .check = .{ .document = textsUtf8 } },
     .{ .name = "files_open", .statement = "no undecoded resource holds an RSRC file", .check = .{ .document = filesOpen } },
     .{
         .name = "named",
-        .statement = "every VI and control has a name, and no LLB or menu has a name or a window title",
-        .check = .{ .document = named },
+        .statement = "every VI and control has a name",
+        .check = .{ .vi = named },
         .expect = .{ .documents = 1, .violations = 1, .reason = "a VI whose name the file gives on another resource" },
     },
 };

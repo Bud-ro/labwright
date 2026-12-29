@@ -32,9 +32,9 @@ void main() {
     final file = LwDocument.parse(fixture());
     final doc = file.doc;
     expect(doc.kind, LwDocKind.vi);
-    expect(doc.description, 'A description');
-    expect(doc.windowTitle, 'Café window');
-    expect(doc.blockDiagram, isNull);
+    expect(doc.vi!.description, 'A description');
+    expect(doc.vi!.windowTitle, 'Café window');
+    expect(doc.vi!.blockDiagram, isNull);
     expect(
       [for (final r in doc.undecoded) '${ascii.decode(r.tag)}:${r.id}:${r.name}:${latin1.decode(r.body)}'],
       [
@@ -49,7 +49,7 @@ void main() {
     final inflated = file.emit(LwDocForm.inflated);
     final again = LwDocument.parse(file.emit(LwDocForm.stored));
     expect(again.emit(LwDocForm.inflated), inflated);
-    expect(again.doc.windowTitle, file.doc.windowTitle);
+    expect(again.doc.vi!.windowTitle, file.doc.vi!.windowTitle);
     file.release();
     again.release();
   });
@@ -57,9 +57,9 @@ void main() {
   test('emit writes a file the document holds as a file of its own', () {
     final member = rsrcImage([const FixtureSection('LVSR', [], name: 'member.vi')]);
     final llb = LwDocument.parse(rsrcImage([FixtureSection('UCRF', member, id: 2, name: 'member.vi')], kind: 'LVAR'));
-    final held = llb.doc.members.single.doc;
+    final held = llb.doc.llb!.members.single.doc!;
     final alone = LwDocument.parse(llb.emit(LwDocForm.inflated, of: held));
-    expect(alone.doc.name, 'member.vi');
+    expect(alone.doc.vi!.name, 'member.vi');
     expect(alone.emit(LwDocForm.inflated), llb.emit(LwDocForm.inflated, of: held));
     alone.release();
     llb.release();
@@ -67,7 +67,7 @@ void main() {
 
   test('a document parsed in the background reads on the calling isolate', () async {
     final file = await LwDocument.parseInBackground(fixture());
-    expect(file.doc.windowTitle, 'Café window');
+    expect(file.doc.vi!.windowTitle, 'Café window');
     expect(file.emit(LwDocForm.inflated), LwDocument.parse(fixture()).emit(LwDocForm.inflated));
     file.release();
     await expectLater(
@@ -90,7 +90,7 @@ void main() {
     }
     expect(control.target, isNull, reason: 'the garbage collector never ran');
     expect([for (final f in files) f.target != null], [true, true, true]);
-    expect(doc.description, 'A description');
+    expect(doc.vi!.description, 'A description');
     expect(ascii.decode(undecoded.single.tag), 'XTXT');
     expect(latin1.decode(body), 'opaque bytes');
   });

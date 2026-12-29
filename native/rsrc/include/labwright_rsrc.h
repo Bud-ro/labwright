@@ -25,24 +25,8 @@ extern "C" {
 
 #define LW_ABI_VERSION 1
 
-typedef struct lw_slice_u8 lw_slice_u8;
-typedef struct lw_slice_stamp lw_slice_stamp;
-typedef struct lw_slice_type lw_slice_type;
-typedef struct lw_slice_type_ptr lw_slice_type_ptr;
-typedef struct lw_doc_types lw_doc_types;
-typedef struct lw_slice_data_space lw_slice_data_space;
 typedef struct lw_slice_icon lw_slice_icon;
-typedef struct lw_doc_help lw_doc_help;
-typedef struct lw_slice_code lw_slice_code;
-typedef struct lw_slice_picture lw_slice_picture;
-typedef struct lw_slice_image lw_slice_image;
-typedef struct lw_slice_metafile lw_slice_metafile;
-typedef struct lw_slice_text_record lw_slice_text_record;
-typedef struct lw_slice_u8x16 lw_slice_u8x16;
-typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
-typedef struct lw_doc_links lw_doc_links;
-typedef struct lw_slice_doc_file lw_slice_doc_file;
-typedef struct lw_slice_doc_other_file lw_slice_doc_other_file;
+typedef union lw_doc_as lw_doc_as;
 typedef struct lw_slice_doc_resource lw_slice_doc_resource;
 typedef struct lw_doc lw_doc;
 typedef struct lw_slice_catalog_field lw_slice_catalog_field;
@@ -61,6 +45,41 @@ typedef struct lw_slice_catalog_icon_offset lw_slice_catalog_icon_offset;
 typedef struct lw_slice_catalog_tag_name lw_slice_catalog_tag_name;
 typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
 typedef struct lw_catalog lw_catalog;
+typedef struct lw_slice_u8 lw_slice_u8;
+typedef struct lw_icon lw_icon;
+typedef struct lw_doc_resource lw_doc_resource;
+typedef struct lw_catalog_field lw_catalog_field;
+typedef struct lw_catalog_kind_of lw_catalog_kind_of;
+typedef struct lw_catalog_release lw_catalog_release;
+typedef struct lw_catalog_always lw_catalog_always;
+typedef struct lw_catalog_replacement lw_catalog_replacement;
+typedef struct lw_catalog_data_space_held lw_catalog_data_space_held;
+typedef struct lw_catalog_placement lw_catalog_placement;
+typedef struct lw_catalog_record_field lw_catalog_record_field;
+typedef struct lw_catalog_type_code lw_catalog_type_code;
+typedef struct lw_catalog_refnum_kind lw_catalog_refnum_kind;
+typedef struct lw_catalog_primitive lw_catalog_primitive;
+typedef struct lw_catalog_icon_offset lw_catalog_icon_offset;
+typedef struct lw_catalog_tag_name lw_catalog_tag_name;
+typedef struct lw_catalog_produced lw_catalog_produced;
+typedef struct lw_slice_stamp lw_slice_stamp;
+typedef struct lw_slice_type lw_slice_type;
+typedef struct lw_slice_type_ptr lw_slice_type_ptr;
+typedef struct lw_vi_types lw_vi_types;
+typedef struct lw_slice_data_space lw_slice_data_space;
+typedef struct lw_vi_help lw_vi_help;
+typedef struct lw_slice_code lw_slice_code;
+typedef struct lw_slice_picture lw_slice_picture;
+typedef struct lw_slice_image lw_slice_image;
+typedef struct lw_slice_metafile lw_slice_metafile;
+typedef struct lw_slice_text_record lw_slice_text_record;
+typedef struct lw_slice_u8x16 lw_slice_u8x16;
+typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
+typedef struct lw_vi_links lw_vi_links;
+typedef struct lw_slice_doc lw_slice_doc;
+typedef struct lw_vi lw_vi;
+typedef struct lw_slice_llb_member lw_slice_llb_member;
+typedef struct lw_llb lw_llb;
 typedef struct lw_version lw_version;
 typedef struct lw_stamp lw_stamp;
 typedef struct lw_settings lw_settings;
@@ -69,7 +88,6 @@ typedef struct lw_slice_data lw_slice_data;
 typedef struct lw_data_space lw_data_space;
 typedef struct lw_slice_paint lw_slice_paint;
 typedef struct lw_heap lw_heap;
-typedef struct lw_icon lw_icon;
 typedef struct lw_slice_font lw_slice_font;
 typedef struct lw_fonts lw_fonts;
 typedef struct lw_rect lw_rect;
@@ -91,23 +109,8 @@ typedef struct lw_bookmarks lw_bookmarks;
 typedef struct lw_slice_object_tags lw_slice_object_tags;
 typedef struct lw_slice_named_value lw_slice_named_value;
 typedef struct lw_slice_object_ptr lw_slice_object_ptr;
-typedef struct lw_doc_file lw_doc_file;
-typedef struct lw_doc_other_file lw_doc_other_file;
-typedef struct lw_doc_resource lw_doc_resource;
-typedef struct lw_catalog_field lw_catalog_field;
-typedef struct lw_catalog_kind_of lw_catalog_kind_of;
-typedef struct lw_catalog_release lw_catalog_release;
-typedef struct lw_catalog_always lw_catalog_always;
-typedef struct lw_catalog_replacement lw_catalog_replacement;
-typedef struct lw_catalog_data_space_held lw_catalog_data_space_held;
-typedef struct lw_catalog_placement lw_catalog_placement;
-typedef struct lw_catalog_record_field lw_catalog_record_field;
-typedef struct lw_catalog_type_code lw_catalog_type_code;
-typedef struct lw_catalog_refnum_kind lw_catalog_refnum_kind;
-typedef struct lw_catalog_primitive lw_catalog_primitive;
-typedef struct lw_catalog_icon_offset lw_catalog_icon_offset;
-typedef struct lw_catalog_tag_name lw_catalog_tag_name;
-typedef struct lw_catalog_produced lw_catalog_produced;
+typedef union lw_llb_member_as lw_llb_member_as;
+typedef struct lw_llb_member lw_llb_member;
 typedef struct lw_type_numeric lw_type_numeric;
 typedef struct lw_slice_type_unit_term lw_slice_type_unit_term;
 typedef struct lw_type_unit lw_type_unit;
@@ -160,7 +163,7 @@ typedef struct lw_slice_link_api_class lw_slice_link_api_class;
 typedef struct lw_slice_link_api_ancestor lw_slice_link_api_ancestor;
 typedef struct lw_link_api lw_link_api;
 typedef struct lw_link lw_link;
-typedef struct lw_doc_listing lw_doc_listing;
+typedef struct lw_llb_listing lw_llb_listing;
 typedef struct lw_flat_class lw_flat_class;
 typedef struct lw_slice_icon_edit_layer lw_slice_icon_edit_layer;
 typedef struct lw_icon_edit lw_icon_edit;
@@ -263,15 +266,6 @@ typedef enum lw_doc_kind : uint32_t {
   // .mnu
   LW_DOC_KIND_MENU = 3,
 } lw_doc_kind;
-
-// The language of the LabVIEW that saved a file.
-typedef enum lw_region : uint16_t {
-  LW_REGION_US = 0,
-  LW_REGION_FRENCH = 1,
-  LW_REGION_JAPANESE = 14,
-  LW_REGION_KOREAN = 23,
-  LW_REGION_CHINESE = 33,
-} lw_region;
 
 // The code page of a document's texts: that of the machine that saved it, which the file does not record.
 typedef enum lw_code_page : uint32_t {
@@ -678,245 +672,12 @@ typedef enum lw_class : uint16_t {
   LW_CLASS_MATLAB_TERMINAL = 404,
 } lw_class;
 
-// Settings of the VI, the broken state recorded when it was saved, and the edition that saved it.
-typedef uint32_t lw_settings_status;
-#define LW_SETTINGS_STATUS_BAD_SIGNAL 0x1u
-#define LW_SETTINGS_STATUS_BAD_NODE 0x2u
-#define LW_SETTINGS_STATUS_BAD_SUB_VI_LINK 0x4u
-#define LW_SETTINGS_STATUS_BAD_SUB_VI 0x8u
-#define LW_SETTINGS_STATUS_NOT_RESERVABLE 0x10u
-#define LW_SETTINGS_STATUS_REENTRANT 0x20u
-#define LW_SETTINGS_STATUS_CLOSE_AFTER_CALL 0x40u
-#define LW_SETTINGS_STATUS_POOLED_REENTRANCY 0x80u
-#define LW_SETTINGS_STATUS_LOAD_PANEL 0x100u
-#define LW_SETTINGS_STATUS_NO_DIAGRAM 0x200u
-#define LW_SETTINGS_STATUS_SHOW_PANEL_ON_LOAD 0x400u
-#define LW_SETTINGS_STATUS_DYNAMIC_DISPATCH 0x800u
-#define LW_SETTINGS_STATUS_BREAKPOINT_SET 0x1000u
-#define LW_SETTINGS_STATUS_LIBRARY_PROTECTED 0x2000u
-#define LW_SETTINGS_STATUS_RUN_ON_OPEN 0x4000u
-#define LW_SETTINGS_STATUS_SHOW_PANEL_ON_CALL 0x8000u
-#define LW_SETTINGS_STATUS_BAD_COMPILE 0x10000u
-#define LW_SETTINGS_STATUS_SUBROUTINE 0x20000u
-#define LW_SETTINGS_STATUS_RECORD_DATA_SPACE 0x40000u
-#define LW_SETTINGS_STATUS_COMPILER_BUG 0x80000u
-#define LW_SETTINGS_STATUS_TYPEDEF 0x100000u
-#define LW_SETTINGS_STATUS_STRICT_TYPEDEF 0x200000u
-#define LW_SETTINGS_STATUS_BAD_DATA_DISPLAY_OBJECT 0x400000u
-#define LW_SETTINGS_STATUS_CONTROL_EDIT_CHANGED 0x800000u
-#define LW_SETTINGS_STATUS_SAVE_PARALLEL 0x1000000u
-#define LW_SETTINGS_STATUS_LIBRARY_ISSUES_NO_RUN 0x2000000u
-#define LW_SETTINGS_STATUS_ALLOW_AUTO_PREALLOCATION 0x4000000u
-#define LW_SETTINGS_STATUS_EVALUATION 0x8000000u
-#define LW_SETTINGS_STATUS_STUDENT 0x10000000u
-#define LW_SETTINGS_STATUS_HAS_INSANE_ITEMS 0x20000000u
-#define LW_SETTINGS_STATUS_PROPERTY_TYPE_ISSUES 0x40000000u
-#define LW_SETTINGS_STATUS_BROKEN_POLYMORPHIC_VI 0x80000000u
-
-typedef uint32_t lw_settings_options;
-#define LW_SETTINGS_OPTIONS_TAGGED_AND_NOT_EDITED 0x1u
-#define LW_SETTINGS_OPTIONS_HIDE_INSTANCE_VI_CAPTION 0x2u
-#define LW_SETTINGS_OPTIONS_SYSTEM_VI 0x4u
-#define LW_SETTINGS_OPTIONS_VISIBLE_VI 0x8u
-#define LW_SETTINGS_OPTIONS_DEBUG_WINDOW_VI 0x10u
-#define LW_SETTINGS_OPTIONS_TEMPLATE_MASK 0x20u
-#define LW_SETTINGS_OPTIONS_SUPPRESS_TRANSACTION 0x40u
-#define LW_SETTINGS_OPTIONS_ALWAYS_CALLS_PARENT 0x80u
-#define LW_SETTINGS_OPTIONS_UNDO_REDO_CHANGED_NO_TYPES 0x100u
-#define LW_SETTINGS_OPTIONS_INLINABLE_DIAGRAM 0x200u
-#define LW_SETTINGS_OPTIONS_SOURCE_ONLY 0x400u
-#define LW_SETTINGS_OPTIONS_INLINE_IF_POSSIBLE 0x800u
-#define LW_SETTINGS_OPTIONS_TRANSACTION_FAILING 0x1000u
-#define LW_SETTINGS_OPTIONS_SSE_OPTIMIZATION_OFF 0x2000u
-#define LW_SETTINGS_OPTIONS_STUDENT_ONLY 0x4000u
-#define LW_SETTINGS_OPTIONS_EVALUATION_ONLY 0x8000u
-#define LW_SETTINGS_OPTIONS_ALLOW_POLYMORPHIC_TYPE_ADAPT 0x10000u
-#define LW_SETTINGS_OPTIONS_SHOULD_INLINE 0x20000u
-#define LW_SETTINGS_OPTIONS_RECALCULATE_PANEL_DATA_SPACE 0x40000u
-#define LW_SETTINGS_OPTIONS_POLYMORPHIC_VI 0x80000u
-#define LW_SETTINGS_OPTIONS_CAN_PASS_CLASS_TO_DLL 0x100000u
-#define LW_SETTINGS_OPTIONS_UNDO_REDO_IN_PROGRESS 0x200000u
-#define LW_SETTINGS_OPTIONS_DRAW_INSTANCE_ICON 0x400000u
-#define LW_SETTINGS_OPTIONS_SHOW_POLYMORPHIC_SELECTOR 0x800000u
-#define LW_SETTINGS_OPTIONS_CLEAR_INDICATORS_ON_CALL 0x1000000u
-#define LW_SETTINGS_OPTIONS_DEFAULT_GROWN_VIEW 0x2000000u
-#define LW_SETTINGS_OPTIONS_DO_NOT_CLONE 0x4000000u
-#define LW_SETTINGS_OPTIONS_PRIVATE_DATA_FOR_CLASS 0x8000000u
-#define LW_SETTINGS_OPTIONS_INSTANCE_VI 0x10000000u
-#define LW_SETTINGS_OPTIONS_DEFAULT_ERROR_HANDLING 0x20000000u
-#define LW_SETTINGS_OPTIONS_REMOTE_PANEL 0x40000000u
-#define LW_SETTINGS_OPTIONS_SUPPRESS_INSTANCE_HALO 0x80000000u
-
-typedef uint16_t lw_settings_window;
-#define LW_SETTINGS_WINDOW_BIT_0 0x1u
-#define LW_SETTINGS_WINDOW_FLOATING 0x2u
-#define LW_SETTINGS_WINDOW_BIT_2 0x4u
-#define LW_SETTINGS_WINDOW_CAN_CLOSE 0x8u
-#define LW_SETTINGS_WINDOW_CAN_RESIZE 0x10u
-#define LW_SETTINGS_WINDOW_CAN_MINIMIZE 0x20u
-#define LW_SETTINGS_WINDOW_TRANSPARENT 0x40u
-#define LW_SETTINGS_WINDOW_BIT_7 0x80u
-#define LW_SETTINGS_WINDOW_BIT_8 0x100u
-#define LW_SETTINGS_WINDOW_BIT_9 0x200u
-#define LW_SETTINGS_WINDOW_BIT_10 0x400u
-#define LW_SETTINGS_WINDOW_BIT_11 0x800u
-#define LW_SETTINGS_WINDOW_BIT_12 0x1000u
-#define LW_SETTINGS_WINDOW_BIT_13 0x2000u
-#define LW_SETTINGS_WINDOW_BIT_14 0x4000u
-#define LW_SETTINGS_WINDOW_BIT_15 0x8000u
-
-// The toolbar buttons hidden while the VI runs.
-typedef uint16_t lw_settings_hidden_buttons;
-#define LW_SETTINGS_HIDDEN_BUTTONS_RUN 0x1u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_1 0x2u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_2 0x4u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_3 0x8u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_4 0x10u
-#define LW_SETTINGS_HIDDEN_BUTTONS_RUN_CONTINUOUSLY 0x20u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_6 0x40u
-#define LW_SETTINGS_HIDDEN_BUTTONS_ABORT 0x80u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_8 0x100u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_9 0x200u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_10 0x400u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_11 0x800u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_12 0x1000u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_13 0x2000u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_14 0x4000u
-#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_15 0x8000u
-
-typedef uint16_t lw_settings_panel;
-#define LW_SETTINGS_PANEL_VERTICAL_SCROLL_BAR 0x1u
-#define LW_SETTINGS_PANEL_HORIZONTAL_SCROLL_BAR 0x2u
-#define LW_SETTINGS_PANEL_TITLE_BAR 0x4u
-#define LW_SETTINGS_PANEL_TOOLBAR 0x8u
-#define LW_SETTINGS_PANEL_MENU_BAR 0x10u
-#define LW_SETTINGS_PANEL_AUTO_CENTER 0x20u
-#define LW_SETTINGS_PANEL_SIZE_TO_SCREEN 0x40u
-#define LW_SETTINGS_PANEL_NO_RUNTIME_POPUP 0x80u
-#define LW_SETTINGS_PANEL_MARK_RETURN_BUTTON 0x100u
-#define LW_SETTINGS_PANEL_BIT_9 0x200u
-#define LW_SETTINGS_PANEL_SCALE_PROPORTIONALLY 0x400u
-#define LW_SETTINGS_PANEL_BIT_11 0x800u
-#define LW_SETTINGS_PANEL_BIT_12 0x1000u
-#define LW_SETTINGS_PANEL_BIT_13 0x2000u
-#define LW_SETTINGS_PANEL_BIT_14 0x4000u
-#define LW_SETTINGS_PANEL_BIT_15 0x8000u
-
-typedef uint32_t lw_settings_state;
-#define LW_SETTINGS_STATE_BIT_0 0x1u
-#define LW_SETTINGS_STATE_BIT_1 0x2u
-#define LW_SETTINGS_STATE_BIT_2 0x4u
-#define LW_SETTINGS_STATE_BIT_3 0x8u
-#define LW_SETTINGS_STATE_BIT_4 0x10u
-#define LW_SETTINGS_STATE_BIT_5 0x20u
-#define LW_SETTINGS_STATE_BIT_6 0x40u
-#define LW_SETTINGS_STATE_BIT_7 0x80u
-#define LW_SETTINGS_STATE_BIT_8 0x100u
-#define LW_SETTINGS_STATE_DEBUG_CAPABLE 0x200u
-#define LW_SETTINGS_STATE_BIT_10 0x400u
-#define LW_SETTINGS_STATE_BIT_11 0x800u
-#define LW_SETTINGS_STATE_BIT_12 0x1000u
-#define LW_SETTINGS_STATE_BIT_13 0x2000u
-#define LW_SETTINGS_STATE_BIT_14 0x4000u
-#define LW_SETTINGS_STATE_PRINT_AFTER_EXECUTION 0x8000u
-#define LW_SETTINGS_STATE_BIT_16 0x10000u
-#define LW_SETTINGS_STATE_BIT_17 0x20000u
-#define LW_SETTINGS_STATE_BIT_18 0x40000u
-#define LW_SETTINGS_STATE_BIT_19 0x80000u
-#define LW_SETTINGS_STATE_BIT_20 0x100000u
-#define LW_SETTINGS_STATE_BIT_21 0x200000u
-#define LW_SETTINGS_STATE_BIT_22 0x400000u
-#define LW_SETTINGS_STATE_BIT_23 0x800000u
-#define LW_SETTINGS_STATE_BIT_24 0x1000000u
-#define LW_SETTINGS_STATE_BIT_25 0x2000000u
-#define LW_SETTINGS_STATE_BIT_26 0x4000000u
-#define LW_SETTINGS_STATE_BIT_27 0x8000000u
-#define LW_SETTINGS_STATE_BIT_28 0x10000000u
-#define LW_SETTINGS_STATE_BIT_29 0x20000000u
-#define LW_SETTINGS_STATE_BIT_30 0x40000000u
-#define LW_SETTINGS_STATE_BIT_31 0x80000000u
-
-typedef enum lw_settings_priority : uint16_t {
-  LW_SETTINGS_PRIORITY_BACKGROUND = 0,
-  LW_SETTINGS_PRIORITY_NORMAL = 1,
-  LW_SETTINGS_PRIORITY_ABOVE_NORMAL = 2,
-  LW_SETTINGS_PRIORITY_HIGH = 3,
-  LW_SETTINGS_PRIORITY_TIME_CRITICAL = 4,
-  LW_SETTINGS_PRIORITY_SUBROUTINE = 5,
-} lw_settings_priority;
-
-typedef enum lw_settings_kind : uint16_t {
-  LW_SETTINGS_KIND_DIALOG = 0,
-  LW_SETTINGS_KIND_PROBE = 1,
-  LW_SETTINGS_KIND_STANDARD = 2,
-  LW_SETTINGS_KIND_CLIPBOARD = 3,
-  LW_SETTINGS_KIND_GLOBAL = 4,
-  LW_SETTINGS_KIND_HIERARCHY = 5,
-  LW_SETTINGS_KIND_CONTROL = 6,
-  LW_SETTINGS_KIND_CONFIG = 7,
-  LW_SETTINGS_KIND_PROXY_CALLER = 8,
-  LW_SETTINGS_KIND_PROXY_CALLEE = 9,
-  LW_SETTINGS_KIND_SUBSYSTEM = 10,
-  LW_SETTINGS_KIND_POLYMORPHIC = 11,
-  LW_SETTINGS_KIND_FACADE = 12,
-  LW_SETTINGS_KIND_METHOD = 13,
-} lw_settings_kind;
-
-typedef enum lw_settings_execution_system : int32_t {
-  LW_SETTINGS_EXECUTION_SYSTEM_SAME_AS_CALLER = -1,
-  LW_SETTINGS_EXECUTION_SYSTEM_USER_INTERFACE = 0,
-  LW_SETTINGS_EXECUTION_SYSTEM_STANDARD = 1,
-  LW_SETTINGS_EXECUTION_SYSTEM_INSTRUMENT_IO = 2,
-  LW_SETTINGS_EXECUTION_SYSTEM_DATA_ACQUISITION = 3,
-  LW_SETTINGS_EXECUTION_SYSTEM_OTHER1 = 4,
-  LW_SETTINGS_EXECUTION_SYSTEM_OTHER2 = 5,
-} lw_settings_execution_system;
-
-typedef enum lw_settings_control_style : uint16_t {
-  LW_SETTINGS_CONTROL_STYLE_MODERN = 0,
-  LW_SETTINGS_CONTROL_STYLE_CLASSIC = 1,
-  LW_SETTINGS_CONTROL_STYLE_SYSTEM = 2,
-  LW_SETTINGS_CONTROL_STYLE_SILVER = 3,
-  LW_SETTINGS_CONTROL_STYLE_NXG = 4,
-} lw_settings_control_style;
-
 // Bits per pixel.
 typedef enum lw_icon_depth : uint32_t {
   LW_ICON_DEPTH_ONE = 1,
   LW_ICON_DEPTH_FOUR = 4,
   LW_ICON_DEPTH_EIGHT = 8,
 } lw_icon_depth;
-
-typedef enum lw_path_kind : uint32_t {
-  LW_PATH_KIND_ABSOLUTE = 0,
-  LW_PATH_KIND_RELATIVE = 1,
-  LW_PATH_KIND_NOT_A_PATH = 2,
-  // a network path
-  LW_PATH_KIND_UNC = 3,
-  // no path is recorded
-  LW_PATH_KIND_NONE = 4294967295,
-} lw_path_kind;
-
-typedef enum lw_path_base : uint32_t {
-  LW_PATH_BASE_FILE_SYSTEM = 0,
-  // `<vilib>`, the vi.lib folder
-  LW_PATH_BASE_VI_LIB = 1,
-  // `<userlib>`, the user.lib folder
-  LW_PATH_BASE_USER_LIB = 2,
-  // `<instrlib>`, the instr.lib folder
-  LW_PATH_BASE_INSTR_LIB = 3,
-  // `<resource>`, the resource folder
-  LW_PATH_BASE_RESOURCE = 4,
-  // `<extravilib>`
-  LW_PATH_BASE_EXTRA_VI_LIB = 5,
-  // `<libdir>`
-  LW_PATH_BASE_LIB_DIR = 6,
-} lw_path_base;
-
-typedef enum lw_image_form : uint32_t {
-  LW_IMAGE_FORM_PNG = 0,
-  LW_IMAGE_FORM_RASTER = 1,
-} lw_image_form;
 
 // What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
 // counted when longer, or else stands for true.
@@ -1162,6 +923,255 @@ typedef enum lw_icon_offset_axis : uint8_t {
   LW_ICON_OFFSET_AXIS_V = 0,
   LW_ICON_OFFSET_AXIS_H = 1,
 } lw_icon_offset_axis;
+
+// The language of the LabVIEW that saved a file.
+typedef enum lw_region : uint16_t {
+  LW_REGION_US = 0,
+  LW_REGION_FRENCH = 1,
+  LW_REGION_JAPANESE = 14,
+  LW_REGION_KOREAN = 23,
+  LW_REGION_CHINESE = 33,
+} lw_region;
+
+// Settings of the VI, the broken state recorded when it was saved, and the edition that saved it.
+typedef uint32_t lw_settings_status;
+#define LW_SETTINGS_STATUS_BAD_SIGNAL 0x1u
+#define LW_SETTINGS_STATUS_BAD_NODE 0x2u
+#define LW_SETTINGS_STATUS_BAD_SUB_VI_LINK 0x4u
+#define LW_SETTINGS_STATUS_BAD_SUB_VI 0x8u
+#define LW_SETTINGS_STATUS_NOT_RESERVABLE 0x10u
+#define LW_SETTINGS_STATUS_REENTRANT 0x20u
+#define LW_SETTINGS_STATUS_CLOSE_AFTER_CALL 0x40u
+#define LW_SETTINGS_STATUS_POOLED_REENTRANCY 0x80u
+#define LW_SETTINGS_STATUS_LOAD_PANEL 0x100u
+#define LW_SETTINGS_STATUS_NO_DIAGRAM 0x200u
+#define LW_SETTINGS_STATUS_SHOW_PANEL_ON_LOAD 0x400u
+#define LW_SETTINGS_STATUS_DYNAMIC_DISPATCH 0x800u
+#define LW_SETTINGS_STATUS_BREAKPOINT_SET 0x1000u
+#define LW_SETTINGS_STATUS_LIBRARY_PROTECTED 0x2000u
+#define LW_SETTINGS_STATUS_RUN_ON_OPEN 0x4000u
+#define LW_SETTINGS_STATUS_SHOW_PANEL_ON_CALL 0x8000u
+#define LW_SETTINGS_STATUS_BAD_COMPILE 0x10000u
+#define LW_SETTINGS_STATUS_SUBROUTINE 0x20000u
+#define LW_SETTINGS_STATUS_RECORD_DATA_SPACE 0x40000u
+#define LW_SETTINGS_STATUS_COMPILER_BUG 0x80000u
+#define LW_SETTINGS_STATUS_TYPEDEF 0x100000u
+#define LW_SETTINGS_STATUS_STRICT_TYPEDEF 0x200000u
+#define LW_SETTINGS_STATUS_BAD_DATA_DISPLAY_OBJECT 0x400000u
+#define LW_SETTINGS_STATUS_CONTROL_EDIT_CHANGED 0x800000u
+#define LW_SETTINGS_STATUS_SAVE_PARALLEL 0x1000000u
+#define LW_SETTINGS_STATUS_LIBRARY_ISSUES_NO_RUN 0x2000000u
+#define LW_SETTINGS_STATUS_ALLOW_AUTO_PREALLOCATION 0x4000000u
+#define LW_SETTINGS_STATUS_EVALUATION 0x8000000u
+#define LW_SETTINGS_STATUS_STUDENT 0x10000000u
+#define LW_SETTINGS_STATUS_HAS_INSANE_ITEMS 0x20000000u
+#define LW_SETTINGS_STATUS_PROPERTY_TYPE_ISSUES 0x40000000u
+#define LW_SETTINGS_STATUS_BROKEN_POLYMORPHIC_VI 0x80000000u
+
+typedef uint32_t lw_settings_options;
+#define LW_SETTINGS_OPTIONS_TAGGED_AND_NOT_EDITED 0x1u
+#define LW_SETTINGS_OPTIONS_HIDE_INSTANCE_VI_CAPTION 0x2u
+#define LW_SETTINGS_OPTIONS_SYSTEM_VI 0x4u
+#define LW_SETTINGS_OPTIONS_VISIBLE_VI 0x8u
+#define LW_SETTINGS_OPTIONS_DEBUG_WINDOW_VI 0x10u
+#define LW_SETTINGS_OPTIONS_TEMPLATE_MASK 0x20u
+#define LW_SETTINGS_OPTIONS_SUPPRESS_TRANSACTION 0x40u
+#define LW_SETTINGS_OPTIONS_ALWAYS_CALLS_PARENT 0x80u
+#define LW_SETTINGS_OPTIONS_UNDO_REDO_CHANGED_NO_TYPES 0x100u
+#define LW_SETTINGS_OPTIONS_INLINABLE_DIAGRAM 0x200u
+#define LW_SETTINGS_OPTIONS_SOURCE_ONLY 0x400u
+#define LW_SETTINGS_OPTIONS_INLINE_IF_POSSIBLE 0x800u
+#define LW_SETTINGS_OPTIONS_TRANSACTION_FAILING 0x1000u
+#define LW_SETTINGS_OPTIONS_SSE_OPTIMIZATION_OFF 0x2000u
+#define LW_SETTINGS_OPTIONS_STUDENT_ONLY 0x4000u
+#define LW_SETTINGS_OPTIONS_EVALUATION_ONLY 0x8000u
+#define LW_SETTINGS_OPTIONS_ALLOW_POLYMORPHIC_TYPE_ADAPT 0x10000u
+#define LW_SETTINGS_OPTIONS_SHOULD_INLINE 0x20000u
+#define LW_SETTINGS_OPTIONS_RECALCULATE_PANEL_DATA_SPACE 0x40000u
+#define LW_SETTINGS_OPTIONS_POLYMORPHIC_VI 0x80000u
+#define LW_SETTINGS_OPTIONS_CAN_PASS_CLASS_TO_DLL 0x100000u
+#define LW_SETTINGS_OPTIONS_UNDO_REDO_IN_PROGRESS 0x200000u
+#define LW_SETTINGS_OPTIONS_DRAW_INSTANCE_ICON 0x400000u
+#define LW_SETTINGS_OPTIONS_SHOW_POLYMORPHIC_SELECTOR 0x800000u
+#define LW_SETTINGS_OPTIONS_CLEAR_INDICATORS_ON_CALL 0x1000000u
+#define LW_SETTINGS_OPTIONS_DEFAULT_GROWN_VIEW 0x2000000u
+#define LW_SETTINGS_OPTIONS_DO_NOT_CLONE 0x4000000u
+#define LW_SETTINGS_OPTIONS_PRIVATE_DATA_FOR_CLASS 0x8000000u
+#define LW_SETTINGS_OPTIONS_INSTANCE_VI 0x10000000u
+#define LW_SETTINGS_OPTIONS_DEFAULT_ERROR_HANDLING 0x20000000u
+#define LW_SETTINGS_OPTIONS_REMOTE_PANEL 0x40000000u
+#define LW_SETTINGS_OPTIONS_SUPPRESS_INSTANCE_HALO 0x80000000u
+
+typedef uint16_t lw_settings_window;
+#define LW_SETTINGS_WINDOW_BIT_0 0x1u
+#define LW_SETTINGS_WINDOW_FLOATING 0x2u
+#define LW_SETTINGS_WINDOW_BIT_2 0x4u
+#define LW_SETTINGS_WINDOW_CAN_CLOSE 0x8u
+#define LW_SETTINGS_WINDOW_CAN_RESIZE 0x10u
+#define LW_SETTINGS_WINDOW_CAN_MINIMIZE 0x20u
+#define LW_SETTINGS_WINDOW_TRANSPARENT 0x40u
+#define LW_SETTINGS_WINDOW_BIT_7 0x80u
+#define LW_SETTINGS_WINDOW_BIT_8 0x100u
+#define LW_SETTINGS_WINDOW_BIT_9 0x200u
+#define LW_SETTINGS_WINDOW_BIT_10 0x400u
+#define LW_SETTINGS_WINDOW_BIT_11 0x800u
+#define LW_SETTINGS_WINDOW_BIT_12 0x1000u
+#define LW_SETTINGS_WINDOW_BIT_13 0x2000u
+#define LW_SETTINGS_WINDOW_BIT_14 0x4000u
+#define LW_SETTINGS_WINDOW_BIT_15 0x8000u
+
+// The toolbar buttons hidden while the VI runs.
+typedef uint16_t lw_settings_hidden_buttons;
+#define LW_SETTINGS_HIDDEN_BUTTONS_RUN 0x1u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_1 0x2u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_2 0x4u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_3 0x8u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_4 0x10u
+#define LW_SETTINGS_HIDDEN_BUTTONS_RUN_CONTINUOUSLY 0x20u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_6 0x40u
+#define LW_SETTINGS_HIDDEN_BUTTONS_ABORT 0x80u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_8 0x100u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_9 0x200u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_10 0x400u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_11 0x800u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_12 0x1000u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_13 0x2000u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_14 0x4000u
+#define LW_SETTINGS_HIDDEN_BUTTONS_BIT_15 0x8000u
+
+typedef uint16_t lw_settings_panel;
+#define LW_SETTINGS_PANEL_VERTICAL_SCROLL_BAR 0x1u
+#define LW_SETTINGS_PANEL_HORIZONTAL_SCROLL_BAR 0x2u
+#define LW_SETTINGS_PANEL_TITLE_BAR 0x4u
+#define LW_SETTINGS_PANEL_TOOLBAR 0x8u
+#define LW_SETTINGS_PANEL_MENU_BAR 0x10u
+#define LW_SETTINGS_PANEL_AUTO_CENTER 0x20u
+#define LW_SETTINGS_PANEL_SIZE_TO_SCREEN 0x40u
+#define LW_SETTINGS_PANEL_NO_RUNTIME_POPUP 0x80u
+#define LW_SETTINGS_PANEL_MARK_RETURN_BUTTON 0x100u
+#define LW_SETTINGS_PANEL_BIT_9 0x200u
+#define LW_SETTINGS_PANEL_SCALE_PROPORTIONALLY 0x400u
+#define LW_SETTINGS_PANEL_BIT_11 0x800u
+#define LW_SETTINGS_PANEL_BIT_12 0x1000u
+#define LW_SETTINGS_PANEL_BIT_13 0x2000u
+#define LW_SETTINGS_PANEL_BIT_14 0x4000u
+#define LW_SETTINGS_PANEL_BIT_15 0x8000u
+
+typedef uint32_t lw_settings_state;
+#define LW_SETTINGS_STATE_BIT_0 0x1u
+#define LW_SETTINGS_STATE_BIT_1 0x2u
+#define LW_SETTINGS_STATE_BIT_2 0x4u
+#define LW_SETTINGS_STATE_BIT_3 0x8u
+#define LW_SETTINGS_STATE_BIT_4 0x10u
+#define LW_SETTINGS_STATE_BIT_5 0x20u
+#define LW_SETTINGS_STATE_BIT_6 0x40u
+#define LW_SETTINGS_STATE_BIT_7 0x80u
+#define LW_SETTINGS_STATE_BIT_8 0x100u
+#define LW_SETTINGS_STATE_DEBUG_CAPABLE 0x200u
+#define LW_SETTINGS_STATE_BIT_10 0x400u
+#define LW_SETTINGS_STATE_BIT_11 0x800u
+#define LW_SETTINGS_STATE_BIT_12 0x1000u
+#define LW_SETTINGS_STATE_BIT_13 0x2000u
+#define LW_SETTINGS_STATE_BIT_14 0x4000u
+#define LW_SETTINGS_STATE_PRINT_AFTER_EXECUTION 0x8000u
+#define LW_SETTINGS_STATE_BIT_16 0x10000u
+#define LW_SETTINGS_STATE_BIT_17 0x20000u
+#define LW_SETTINGS_STATE_BIT_18 0x40000u
+#define LW_SETTINGS_STATE_BIT_19 0x80000u
+#define LW_SETTINGS_STATE_BIT_20 0x100000u
+#define LW_SETTINGS_STATE_BIT_21 0x200000u
+#define LW_SETTINGS_STATE_BIT_22 0x400000u
+#define LW_SETTINGS_STATE_BIT_23 0x800000u
+#define LW_SETTINGS_STATE_BIT_24 0x1000000u
+#define LW_SETTINGS_STATE_BIT_25 0x2000000u
+#define LW_SETTINGS_STATE_BIT_26 0x4000000u
+#define LW_SETTINGS_STATE_BIT_27 0x8000000u
+#define LW_SETTINGS_STATE_BIT_28 0x10000000u
+#define LW_SETTINGS_STATE_BIT_29 0x20000000u
+#define LW_SETTINGS_STATE_BIT_30 0x40000000u
+#define LW_SETTINGS_STATE_BIT_31 0x80000000u
+
+typedef enum lw_settings_priority : uint16_t {
+  LW_SETTINGS_PRIORITY_BACKGROUND = 0,
+  LW_SETTINGS_PRIORITY_NORMAL = 1,
+  LW_SETTINGS_PRIORITY_ABOVE_NORMAL = 2,
+  LW_SETTINGS_PRIORITY_HIGH = 3,
+  LW_SETTINGS_PRIORITY_TIME_CRITICAL = 4,
+  LW_SETTINGS_PRIORITY_SUBROUTINE = 5,
+} lw_settings_priority;
+
+typedef enum lw_settings_kind : uint16_t {
+  LW_SETTINGS_KIND_DIALOG = 0,
+  LW_SETTINGS_KIND_PROBE = 1,
+  LW_SETTINGS_KIND_STANDARD = 2,
+  LW_SETTINGS_KIND_CLIPBOARD = 3,
+  LW_SETTINGS_KIND_GLOBAL = 4,
+  LW_SETTINGS_KIND_HIERARCHY = 5,
+  LW_SETTINGS_KIND_CONTROL = 6,
+  LW_SETTINGS_KIND_CONFIG = 7,
+  LW_SETTINGS_KIND_PROXY_CALLER = 8,
+  LW_SETTINGS_KIND_PROXY_CALLEE = 9,
+  LW_SETTINGS_KIND_SUBSYSTEM = 10,
+  LW_SETTINGS_KIND_POLYMORPHIC = 11,
+  LW_SETTINGS_KIND_FACADE = 12,
+  LW_SETTINGS_KIND_METHOD = 13,
+} lw_settings_kind;
+
+typedef enum lw_settings_execution_system : int32_t {
+  LW_SETTINGS_EXECUTION_SYSTEM_SAME_AS_CALLER = -1,
+  LW_SETTINGS_EXECUTION_SYSTEM_USER_INTERFACE = 0,
+  LW_SETTINGS_EXECUTION_SYSTEM_STANDARD = 1,
+  LW_SETTINGS_EXECUTION_SYSTEM_INSTRUMENT_IO = 2,
+  LW_SETTINGS_EXECUTION_SYSTEM_DATA_ACQUISITION = 3,
+  LW_SETTINGS_EXECUTION_SYSTEM_OTHER1 = 4,
+  LW_SETTINGS_EXECUTION_SYSTEM_OTHER2 = 5,
+} lw_settings_execution_system;
+
+typedef enum lw_settings_control_style : uint16_t {
+  LW_SETTINGS_CONTROL_STYLE_MODERN = 0,
+  LW_SETTINGS_CONTROL_STYLE_CLASSIC = 1,
+  LW_SETTINGS_CONTROL_STYLE_SYSTEM = 2,
+  LW_SETTINGS_CONTROL_STYLE_SILVER = 3,
+  LW_SETTINGS_CONTROL_STYLE_NXG = 4,
+} lw_settings_control_style;
+
+typedef enum lw_path_kind : uint32_t {
+  LW_PATH_KIND_ABSOLUTE = 0,
+  LW_PATH_KIND_RELATIVE = 1,
+  LW_PATH_KIND_NOT_A_PATH = 2,
+  // a network path
+  LW_PATH_KIND_UNC = 3,
+  // no path is recorded
+  LW_PATH_KIND_NONE = 4294967295,
+} lw_path_kind;
+
+typedef enum lw_path_base : uint32_t {
+  LW_PATH_BASE_FILE_SYSTEM = 0,
+  // `<vilib>`, the vi.lib folder
+  LW_PATH_BASE_VI_LIB = 1,
+  // `<userlib>`, the user.lib folder
+  LW_PATH_BASE_USER_LIB = 2,
+  // `<instrlib>`, the instr.lib folder
+  LW_PATH_BASE_INSTR_LIB = 3,
+  // `<resource>`, the resource folder
+  LW_PATH_BASE_RESOURCE = 4,
+  // `<extravilib>`
+  LW_PATH_BASE_EXTRA_VI_LIB = 5,
+  // `<libdir>`
+  LW_PATH_BASE_LIB_DIR = 6,
+} lw_path_base;
+
+typedef enum lw_image_form : uint32_t {
+  LW_IMAGE_FORM_PNG = 0,
+  LW_IMAGE_FORM_RASTER = 1,
+} lw_image_form;
+
+typedef enum lw_llb_member_kind : uint32_t {
+  // an RSRC file the library reads as a document
+  LW_LLB_MEMBER_KIND_DOC = 0,
+  // any other file, whole
+  LW_LLB_MEMBER_KIND_FILE = 1,
+} lw_llb_member_kind;
 
 typedef enum lw_version_stage : uint8_t {
   LW_VERSION_STAGE_DEVELOPMENT = 2,
@@ -1558,119 +1568,16 @@ typedef enum lw_case_range_bound : uint32_t {
   LW_CASE_RANGE_BOUND_OPEN = 3,
 } lw_case_range_bound;
 
-struct lw_slice_u8 {
-  const uint8_t *ptr;
-  size_t len;
-};
-
-struct lw_slice_stamp {
-  const lw_stamp *ptr;
-  size_t len;
-};
-
-struct lw_slice_type {
-  const lw_type *ptr;
-  size_t len;
-};
-
-struct lw_slice_type_ptr {
-  const lw_type *const *ptr;
-  size_t len;
-};
-
-// The types of a document and the entries of its top types that the connector pane and the front panel's
-// datalog record are of.
-struct lw_doc_types {
-  // in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its heap
-  // type resource (DTHP) holds of its own
-  lw_slice_type list;
-  // the types the document names by place: its data space, its heaps and its connector pane name entries of
-  // this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
-  lw_slice_type_ptr top;
-  // the run of `top` that the heaps name types from
-  lw_slice_type_ptr heap;
-  // the entry of `top` that is the type of the connector pane; in a file before LabVIEW 8.6, the type last of
-  // `connector_pane_types`
-  const lw_type *const *connector_pane;
-  // in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
-  lw_slice_type connector_pane_types;
-  // the entry of `top` that is the type of the front panel's datalog record; held as the connector pane is
-  const lw_type *const *datalog;
-  lw_slice_type datalog_types;
-};
-
-struct lw_slice_data_space {
-  const lw_data_space *ptr;
-  size_t len;
-};
-
 struct lw_slice_icon {
   const lw_icon *ptr;
   size_t len;
 };
 
-// Where the help of the VI lies.
-struct lw_doc_help {
-  // the topic of the VI in its help file
-  lw_slice_u8 tag;
-  // the address of the VI's help on the web
-  const lw_slice_u8 *url;
-  // the help file of the VI
-  const lw_path *path;
-};
-
-struct lw_slice_code {
-  const lw_code *ptr;
-  size_t len;
-};
-
-struct lw_slice_picture {
-  const lw_picture *ptr;
-  size_t len;
-};
-
-struct lw_slice_image {
-  const lw_image *ptr;
-  size_t len;
-};
-
-struct lw_slice_metafile {
-  const lw_metafile *ptr;
-  size_t len;
-};
-
-struct lw_slice_text_record {
-  const lw_text_record *ptr;
-  size_t len;
-};
-
-struct lw_slice_u8x16 {
-  const uint8_t (*ptr)[16];
-  size_t len;
-};
-
-struct lw_slice_slice_u8 {
-  const lw_slice_u8 *ptr;
-  size_t len;
-};
-
-// What the VI as a whole, its front panel, its block diagram and its data space link to.
-struct lw_doc_links {
-  const lw_slice_link *vi;
-  const lw_slice_link *panel;
-  const lw_slice_link *diagram;
-  // null when the document has no data space
-  const lw_slice_link *data_space;
-};
-
-struct lw_slice_doc_file {
-  const lw_doc_file *ptr;
-  size_t len;
-};
-
-struct lw_slice_doc_other_file {
-  const lw_doc_other_file *ptr;
-  size_t len;
+// the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; none of a menu, of which the library
+// decodes nothing but the icons
+union lw_doc_as {
+  const lw_vi *vi;
+  const lw_llb *llb;
 };
 
 struct lw_slice_doc_resource {
@@ -1678,77 +1585,17 @@ struct lw_slice_doc_resource {
   size_t len;
 };
 
-// A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.
-// `settings`, `fonts`, `history` and `links.vi` are null in an LLB or a menu.
+// A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does not
+// decode yet.
 struct lw_doc {
   lw_doc_kind kind;
-  // in UTF-8, like every text of the model; empty when the file gives itself none
-  lw_slice_u8 name;
-  // the language of the LabVIEW that saved the file
-  lw_region region;
   // the code page of the file's texts
   lw_code_page code_page;
-  // the versions the file records, ascending by id; that of id 4 saved the file
-  lw_slice_stamp versions;
-  const lw_settings *settings;
-  lw_doc_types types;
-  // ascending by id
-  lw_slice_data_space data_spaces;
-  const lw_heap *front_panel;
-  const lw_heap *block_diagram;
   // ascending by depth, then by id
   lw_slice_icon icons;
-  const lw_fonts *fonts;
-  const lw_history *history;
-  // the VI's description, which the Context Help window shows
-  const lw_slice_u8 *description;
-  // the front panel's window title; null when the VI shows its name
-  const lw_slice_u8 *window_title;
-  lw_doc_help help;
-  // the file of the run-time menu of the VI
-  const lw_path *run_time_menu;
-  // ascending by id
-  lw_slice_code compiled_code;
-  // ascending by id
-  lw_slice_picture pictures;
-  // ascending by id
-  lw_slice_image images;
-  // ascending by id
-  lw_slice_metafile metafiles;
-  // the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  lw_slice_text_record text_records;
-  // the digests of the password of the block diagram
-  lw_slice_u8x16 password_digests;
-  // the conditional compilation symbols and their values when the VI was saved
-  const lw_slice_symbol *symbols;
-  // the page setup for printing the VI
-  const lw_page_setup *page_setup;
-  // the bookmarks of the block diagram
-  const lw_bookmarks *bookmarks;
-  // the tags of objects of the front panel
-  const lw_slice_object_tags *panel_tags;
-  // the tags of objects of the block diagram
-  const lw_slice_object_tags *diagram_tags;
-  // the named values the document keeps, in the order the file stores them
-  const lw_slice_named_value *tags;
-  // of a polymorphic VI, the names its selector shows
-  lw_slice_slice_u8 selector_names;
-  // of a polymorphic VI, the text its menu shows for each instance it links to
-  const lw_slice_slice_u8 *polymorphic_menu;
-  // the objects of the block diagram LabVIEW folded into constants
-  const lw_slice_object_ptr *constant_folded;
-  // the objects of the block diagram LabVIEW found invariant in their loops
-  const lw_slice_object_ptr *loop_invariant;
-  // the LabVIEW libraries that own the document, outermost first
-  lw_slice_slice_u8 libraries;
-  lw_doc_links links;
-  // the files of an LLB, ascending by id
-  lw_slice_doc_file members;
-  // the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
-  // id
-  lw_slice_doc_other_file other_members;
-  // the instance VIs of an Express VI, ascending by id
-  lw_slice_doc_file instances;
+  // the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; none of a menu, of which the library
+  // decodes nothing but the icons
+  lw_doc_as as;
   // ascending by tag, then by id
   lw_slice_doc_resource undecoded;
 };
@@ -1867,6 +1714,317 @@ struct lw_catalog {
   lw_slice_catalog_produced produced;
 };
 
+struct lw_slice_u8 {
+  const uint8_t *ptr;
+  size_t len;
+};
+
+// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
+// icons of many ids.
+struct lw_icon {
+  int32_t id;
+  // empty when it has none
+  lw_slice_u8 name;
+  lw_icon_depth depth;
+  // the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
+  // `rgb`
+  uint8_t pixels[1024];
+};
+
+// A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
+struct lw_doc_resource {
+  uint8_t tag[4];
+  int32_t id;
+  // empty when it has none
+  lw_slice_u8 name;
+  lw_slice_u8 body;
+};
+
+struct lw_catalog_field {
+  lw_field_id id;
+  lw_holds holds;
+  lw_width width;
+};
+
+struct lw_catalog_kind_of {
+  lw_kind kind;
+  lw_slice_class classes;
+};
+
+// A LabVIEW release, major then minor.
+struct lw_catalog_release {
+  uint8_t major;
+  uint8_t minor;
+};
+
+// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
+// `from` and before `before` saved. Every other field it writes only where its value differs from its
+// default, which the member that holds it declares.
+struct lw_catalog_always {
+  lw_field_id field;
+  lw_slice_class classes;
+  lw_catalog_release from;
+  lw_catalog_release before;
+};
+
+// A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
+// whatever `always` says.
+struct lw_catalog_replacement {
+  lw_field_id field;
+  lw_field_id by;
+  lw_slice_class classes;
+};
+
+// A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
+// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and
+// the field is written with no bytes or not at all.
+struct lw_catalog_data_space_held {
+  lw_field_id field;
+  lw_slice_class classes;
+  lw_catalog_release before;
+};
+
+// A field that the objects of `classes` write just before or just after another, not where `order` puts it.
+struct lw_catalog_placement {
+  lw_slice_class classes;
+  lw_field_id field;
+  lw_placement_side side;
+  lw_field_id of;
+};
+
+struct lw_catalog_record_field {
+  lw_class class_;
+  lw_field_id id;
+  lw_holds holds;
+  lw_width width;
+};
+
+// What a type of a code holds.
+struct lw_catalog_type_code {
+  lw_type_code code;
+  // the member of the type's `as` it holds
+  lw_shape shape;
+  // how a number of the type is held
+  lw_number number;
+  // the family of values the type holds
+  lw_family family;
+};
+
+// What a refnum type of a kind holds.
+struct lw_catalog_refnum_kind {
+  lw_refnum_kind kind;
+  // the member of the refnum's `as` it holds
+  lw_refnum_layout_member holds;
+  // whether it lists the types of its clients after its kind
+  bool clients;
+  // whether a tag refnum of the kind names a library after its values
+  bool library;
+};
+
+// A built-in function: the primResID of its nodes and its name.
+struct lw_catalog_primitive {
+  uint32_t id;
+  lw_slice_u8 name;
+};
+
+// Where the termBounds of the terminals of a built-in function count from in its node, along one axis, for
+// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
+// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
+// the box leaves an odd count of pixels.
+struct lw_catalog_icon_offset {
+  uint32_t id;
+  lw_icon_offset_axis axis;
+  int16_t at;
+};
+
+// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
+struct lw_catalog_tag_name {
+  uint8_t tag[4];
+  lw_slice_u8 name;
+};
+
+// The type code of what an output terminal of a built-in function carries where the terminal names no type.
+struct lw_catalog_produced {
+  uint32_t id;
+  lw_type_code code;
+};
+
+struct lw_slice_stamp {
+  const lw_stamp *ptr;
+  size_t len;
+};
+
+struct lw_slice_type {
+  const lw_type *ptr;
+  size_t len;
+};
+
+struct lw_slice_type_ptr {
+  const lw_type *const *ptr;
+  size_t len;
+};
+
+// The types of a VI and the entries of its top types that the connector pane and the front panel's datalog
+// record are of.
+struct lw_vi_types {
+  // in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its heap
+  // type resource (DTHP) holds of its own
+  lw_slice_type list;
+  // the types the VI names by place: its data space, its heaps and its connector pane name entries of this
+  // list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
+  lw_slice_type_ptr top;
+  // the run of `top` that the heaps name types from
+  lw_slice_type_ptr heap;
+  // the entry of `top` that is the type of the connector pane; in a file before LabVIEW 8.6, the type last of
+  // `connector_pane_types`
+  const lw_type *const *connector_pane;
+  // in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
+  lw_slice_type connector_pane_types;
+  // the entry of `top` that is the type of the front panel's datalog record; held as the connector pane is
+  const lw_type *const *datalog;
+  lw_slice_type datalog_types;
+};
+
+struct lw_slice_data_space {
+  const lw_data_space *ptr;
+  size_t len;
+};
+
+// Where the help of the VI lies.
+struct lw_vi_help {
+  // the topic of the VI in its help file
+  lw_slice_u8 tag;
+  // the address of the VI's help on the web
+  const lw_slice_u8 *url;
+  // the help file of the VI
+  const lw_path *path;
+};
+
+struct lw_slice_code {
+  const lw_code *ptr;
+  size_t len;
+};
+
+struct lw_slice_picture {
+  const lw_picture *ptr;
+  size_t len;
+};
+
+struct lw_slice_image {
+  const lw_image *ptr;
+  size_t len;
+};
+
+struct lw_slice_metafile {
+  const lw_metafile *ptr;
+  size_t len;
+};
+
+struct lw_slice_text_record {
+  const lw_text_record *ptr;
+  size_t len;
+};
+
+struct lw_slice_u8x16 {
+  const uint8_t (*ptr)[16];
+  size_t len;
+};
+
+struct lw_slice_slice_u8 {
+  const lw_slice_u8 *ptr;
+  size_t len;
+};
+
+// What the VI as a whole, its front panel, its block diagram and its data space link to.
+struct lw_vi_links {
+  const lw_slice_link *vi;
+  const lw_slice_link *panel;
+  const lw_slice_link *diagram;
+  // null when the VI has no data space
+  const lw_slice_link *data_space;
+};
+
+struct lw_slice_doc {
+  const lw_doc *ptr;
+  size_t len;
+};
+
+// A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data
+// space, and what LabVIEW keeps beside them.
+struct lw_vi {
+  // the name the settings resource (LVSR) carries, in UTF-8 like every text of the model; empty when it
+  // carries none
+  lw_slice_u8 name;
+  // the language of the LabVIEW that saved the file
+  lw_region region;
+  // the versions the file records, ascending by id; that of id 4 saved the file
+  lw_slice_stamp versions;
+  const lw_settings *settings;
+  lw_vi_types types;
+  // ascending by id
+  lw_slice_data_space data_spaces;
+  const lw_heap *front_panel;
+  const lw_heap *block_diagram;
+  const lw_fonts *fonts;
+  const lw_history *history;
+  // the VI's description, which the Context Help window shows
+  const lw_slice_u8 *description;
+  // the front panel's window title; null when the VI shows its name
+  const lw_slice_u8 *window_title;
+  lw_vi_help help;
+  // the file of the run-time menu of the VI
+  const lw_path *run_time_menu;
+  // ascending by id
+  lw_slice_code compiled_code;
+  // ascending by id
+  lw_slice_picture pictures;
+  // ascending by id
+  lw_slice_image images;
+  // ascending by id
+  lw_slice_metafile metafiles;
+  // the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
+  lw_slice_text_record text_records;
+  // the digests of the password of the block diagram
+  lw_slice_u8x16 password_digests;
+  // the conditional compilation symbols and their values when the VI was saved
+  const lw_slice_symbol *symbols;
+  // the page setup for printing the VI
+  const lw_page_setup *page_setup;
+  // the bookmarks of the block diagram
+  const lw_bookmarks *bookmarks;
+  // the tags of objects of the front panel
+  const lw_slice_object_tags *panel_tags;
+  // the tags of objects of the block diagram
+  const lw_slice_object_tags *diagram_tags;
+  // the named values the VI keeps, in the order the file stores them
+  const lw_slice_named_value *tags;
+  // of a polymorphic VI, the names its selector shows
+  lw_slice_slice_u8 selector_names;
+  // of a polymorphic VI, the text its menu shows for each instance it links to
+  const lw_slice_slice_u8 *polymorphic_menu;
+  // the objects of the block diagram LabVIEW folded into constants
+  const lw_slice_object_ptr *constant_folded;
+  // the objects of the block diagram LabVIEW found invariant in their loops
+  const lw_slice_object_ptr *loop_invariant;
+  // the LabVIEW libraries that own the VI, outermost first
+  lw_slice_slice_u8 libraries;
+  lw_vi_links links;
+  // of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
+  // 1
+  lw_slice_doc instances;
+};
+
+struct lw_slice_llb_member {
+  const lw_llb_member *ptr;
+  size_t len;
+};
+
+// An LLB: a file that holds other files, which its directory (ADir) lists.
+struct lw_llb {
+  // ascending by id, as the directory lists them
+  lw_slice_llb_member members;
+};
+
 // A LabVIEW version, as LabVIEW numbers its builds.
 struct lw_version {
   uint8_t major;
@@ -1957,18 +2115,6 @@ struct lw_heap {
   const lw_object *root;
   // Computed by parse: what a viewer paints of the heap, in the order to paint it
   lw_slice_paint paint;
-};
-
-// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
-// icons of many ids.
-struct lw_icon {
-  int32_t id;
-  // empty when it has none
-  lw_slice_u8 name;
-  lw_icon_depth depth;
-  // the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
-  // `rgb`
-  uint8_t pixels[1024];
 };
 
 struct lw_slice_font {
@@ -2159,146 +2305,27 @@ struct lw_slice_object_ptr {
   size_t len;
 };
 
-// A whole file that a document holds, and what an LLB keeps about it beside it.
-struct lw_doc_file {
+// the member `kind` names
+union lw_llb_member_as {
+  const lw_doc *doc;
+  lw_slice_u8 file;
+};
+
+// A file an LLB holds, and what the LLB keeps about it beside it.
+struct lw_llb_member {
   // the id that ties the file to the other resources about it
   int32_t id;
   // empty when it has none
   lw_slice_u8 name;
-  lw_doc doc;
-  // of a member of an LLB, its description
+  // what the directory lists of it beside its id and name
+  const lw_llb_listing *listing;
+  // of a VI or a control, its description
   const lw_slice_u8 *description;
-  // of a member of an LLB, its window title
+  // of a VI or a control, its window title
   const lw_slice_u8 *window_title;
-  // of a member of an LLB, what the LLB's directory lists of it beside its id and name
-  const lw_doc_listing *listing;
-};
-
-// A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
-struct lw_doc_other_file {
-  int32_t id;
-  lw_slice_u8 name;
-  lw_slice_u8 bytes;
-  // what the LLB's directory lists of it beside its id and name
-  const lw_doc_listing *listing;
-};
-
-// A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
-struct lw_doc_resource {
-  uint8_t tag[4];
-  int32_t id;
-  // empty when it has none
-  lw_slice_u8 name;
-  lw_slice_u8 body;
-};
-
-struct lw_catalog_field {
-  lw_field_id id;
-  lw_holds holds;
-  lw_width width;
-};
-
-struct lw_catalog_kind_of {
-  lw_kind kind;
-  lw_slice_class classes;
-};
-
-// A LabVIEW release, major then minor.
-struct lw_catalog_release {
-  uint8_t major;
-  uint8_t minor;
-};
-
-// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
-// `from` and before `before` saved. Every other field it writes only where its value differs from its
-// default, which the member that holds it declares.
-struct lw_catalog_always {
-  lw_field_id field;
-  lw_slice_class classes;
-  lw_catalog_release from;
-  lw_catalog_release before;
-};
-
-// A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
-// whatever `always` says.
-struct lw_catalog_replacement {
-  lw_field_id field;
-  lw_field_id by;
-  lw_slice_class classes;
-};
-
-// A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
-// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and
-// the field is written with no bytes or not at all.
-struct lw_catalog_data_space_held {
-  lw_field_id field;
-  lw_slice_class classes;
-  lw_catalog_release before;
-};
-
-// A field that the objects of `classes` write just before or just after another, not where `order` puts it.
-struct lw_catalog_placement {
-  lw_slice_class classes;
-  lw_field_id field;
-  lw_placement_side side;
-  lw_field_id of;
-};
-
-struct lw_catalog_record_field {
-  lw_class class_;
-  lw_field_id id;
-  lw_holds holds;
-  lw_width width;
-};
-
-// What a type of a code holds.
-struct lw_catalog_type_code {
-  lw_type_code code;
-  // the member of the type's `as` it holds
-  lw_shape shape;
-  // how a number of the type is held
-  lw_number number;
-  // the family of values the type holds
-  lw_family family;
-};
-
-// What a refnum type of a kind holds.
-struct lw_catalog_refnum_kind {
-  lw_refnum_kind kind;
-  // the member of the refnum's `as` it holds
-  lw_refnum_layout_member holds;
-  // whether it lists the types of its clients after its kind
-  bool clients;
-  // whether a tag refnum of the kind names a library after its values
-  bool library;
-};
-
-// A built-in function: the primResID of its nodes and its name.
-struct lw_catalog_primitive {
-  uint32_t id;
-  lw_slice_u8 name;
-};
-
-// Where the termBounds of the terminals of a built-in function count from in its node, along one axis, for
-// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
-// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
-// the box leaves an odd count of pixels.
-struct lw_catalog_icon_offset {
-  uint32_t id;
-  lw_icon_offset_axis axis;
-  int16_t at;
-};
-
-// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
-struct lw_catalog_tag_name {
-  uint8_t tag[4];
-  lw_slice_u8 name;
-};
-
-// The type code of what an output terminal of a built-in function carries where the terminal names no type.
-struct lw_catalog_produced {
-  uint32_t id;
-  lw_type_code code;
+  lw_llb_member_kind kind;
+  // the member `kind` names
+  lw_llb_member_as as;
 };
 
 struct lw_type_numeric {
@@ -2773,7 +2800,7 @@ struct lw_link {
 };
 
 // What the directory of an LLB (ADir) lists of a member beside its id and its name.
-struct lw_doc_listing {
+struct lw_llb_listing {
   // the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
   uint8_t kind[4];
   // a version of the major version of LabVIEW that saved the member
@@ -3404,24 +3431,10 @@ static_assert(sizeof(lw_doc_source) == 4, "lw_doc_source");
 static_assert(sizeof(lw_status) == 4, "lw_status");
 static_assert(sizeof(lw_doc_form) == 4, "lw_doc_form");
 static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");
-static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_code_page) == 4, "lw_code_page");
 static_assert(sizeof(lw_field_id) == 2, "lw_field_id");
 static_assert(sizeof(lw_class) == 2, "lw_class");
-static_assert(sizeof(lw_settings_status) == 4, "lw_settings_status");
-static_assert(sizeof(lw_settings_options) == 4, "lw_settings_options");
-static_assert(sizeof(lw_settings_window) == 2, "lw_settings_window");
-static_assert(sizeof(lw_settings_hidden_buttons) == 2, "lw_settings_hidden_buttons");
-static_assert(sizeof(lw_settings_panel) == 2, "lw_settings_panel");
-static_assert(sizeof(lw_settings_state) == 4, "lw_settings_state");
-static_assert(sizeof(lw_settings_priority) == 2, "lw_settings_priority");
-static_assert(sizeof(lw_settings_kind) == 2, "lw_settings_kind");
-static_assert(sizeof(lw_settings_execution_system) == 4, "lw_settings_execution_system");
-static_assert(sizeof(lw_settings_control_style) == 2, "lw_settings_control_style");
 static_assert(sizeof(lw_icon_depth) == 4, "lw_icon_depth");
-static_assert(sizeof(lw_path_kind) == 4, "lw_path_kind");
-static_assert(sizeof(lw_path_base) == 4, "lw_path_base");
-static_assert(sizeof(lw_image_form) == 4, "lw_image_form");
 static_assert(sizeof(lw_holds) == 1, "lw_holds");
 static_assert(sizeof(lw_width) == 1, "lw_width");
 static_assert(sizeof(lw_kind) == 1, "lw_kind");
@@ -3433,6 +3446,21 @@ static_assert(sizeof(lw_family) == 1, "lw_family");
 static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
+static_assert(sizeof(lw_region) == 2, "lw_region");
+static_assert(sizeof(lw_settings_status) == 4, "lw_settings_status");
+static_assert(sizeof(lw_settings_options) == 4, "lw_settings_options");
+static_assert(sizeof(lw_settings_window) == 2, "lw_settings_window");
+static_assert(sizeof(lw_settings_hidden_buttons) == 2, "lw_settings_hidden_buttons");
+static_assert(sizeof(lw_settings_panel) == 2, "lw_settings_panel");
+static_assert(sizeof(lw_settings_state) == 4, "lw_settings_state");
+static_assert(sizeof(lw_settings_priority) == 2, "lw_settings_priority");
+static_assert(sizeof(lw_settings_kind) == 2, "lw_settings_kind");
+static_assert(sizeof(lw_settings_execution_system) == 4, "lw_settings_execution_system");
+static_assert(sizeof(lw_settings_control_style) == 2, "lw_settings_control_style");
+static_assert(sizeof(lw_path_kind) == 4, "lw_path_kind");
+static_assert(sizeof(lw_path_base) == 4, "lw_path_base");
+static_assert(sizeof(lw_image_form) == 4, "lw_image_form");
+static_assert(sizeof(lw_llb_member_kind) == 4, "lw_llb_member_kind");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
 static_assert(sizeof(lw_type_flags) == 1, "lw_type_flags");
 static_assert(sizeof(lw_data_space_flags) == 4, "lw_data_space_flags");
@@ -3457,131 +3485,23 @@ static_assert(sizeof(lw_icon_edit_layer_picture_form) == 4, "lw_icon_edit_layer_
 static_assert(sizeof(lw_route_turn) == 1, "lw_route_turn");
 static_assert(sizeof(lw_segment_fork) == 1, "lw_segment_fork");
 static_assert(sizeof(lw_case_range_bound) == 4, "lw_case_range_bound");
-static_assert(sizeof(lw_slice_u8) == 16, "lw_slice_u8");
-static_assert(alignof(lw_slice_u8) == 8, "lw_slice_u8");
-static_assert(offsetof(lw_slice_u8, ptr) == 0, "lw_slice_u8.ptr");
-static_assert(offsetof(lw_slice_u8, len) == 8, "lw_slice_u8.len");
-static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
-static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
-static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");
-static_assert(offsetof(lw_slice_stamp, len) == 8, "lw_slice_stamp.len");
-static_assert(sizeof(lw_slice_type) == 16, "lw_slice_type");
-static_assert(alignof(lw_slice_type) == 8, "lw_slice_type");
-static_assert(offsetof(lw_slice_type, ptr) == 0, "lw_slice_type.ptr");
-static_assert(offsetof(lw_slice_type, len) == 8, "lw_slice_type.len");
-static_assert(sizeof(lw_slice_type_ptr) == 16, "lw_slice_type_ptr");
-static_assert(alignof(lw_slice_type_ptr) == 8, "lw_slice_type_ptr");
-static_assert(offsetof(lw_slice_type_ptr, ptr) == 0, "lw_slice_type_ptr.ptr");
-static_assert(offsetof(lw_slice_type_ptr, len) == 8, "lw_slice_type_ptr.len");
-static_assert(sizeof(lw_doc_types) == 96, "lw_doc_types");
-static_assert(alignof(lw_doc_types) == 8, "lw_doc_types");
-static_assert(offsetof(lw_doc_types, list) == 0, "lw_doc_types.list");
-static_assert(offsetof(lw_doc_types, top) == 16, "lw_doc_types.top");
-static_assert(offsetof(lw_doc_types, heap) == 32, "lw_doc_types.heap");
-static_assert(offsetof(lw_doc_types, connector_pane) == 48, "lw_doc_types.connector_pane");
-static_assert(offsetof(lw_doc_types, connector_pane_types) == 56, "lw_doc_types.connector_pane_types");
-static_assert(offsetof(lw_doc_types, datalog) == 72, "lw_doc_types.datalog");
-static_assert(offsetof(lw_doc_types, datalog_types) == 80, "lw_doc_types.datalog_types");
-static_assert(sizeof(lw_slice_data_space) == 16, "lw_slice_data_space");
-static_assert(alignof(lw_slice_data_space) == 8, "lw_slice_data_space");
-static_assert(offsetof(lw_slice_data_space, ptr) == 0, "lw_slice_data_space.ptr");
-static_assert(offsetof(lw_slice_data_space, len) == 8, "lw_slice_data_space.len");
 static_assert(sizeof(lw_slice_icon) == 16, "lw_slice_icon");
 static_assert(alignof(lw_slice_icon) == 8, "lw_slice_icon");
 static_assert(offsetof(lw_slice_icon, ptr) == 0, "lw_slice_icon.ptr");
 static_assert(offsetof(lw_slice_icon, len) == 8, "lw_slice_icon.len");
-static_assert(sizeof(lw_doc_help) == 32, "lw_doc_help");
-static_assert(alignof(lw_doc_help) == 8, "lw_doc_help");
-static_assert(offsetof(lw_doc_help, tag) == 0, "lw_doc_help.tag");
-static_assert(offsetof(lw_doc_help, url) == 16, "lw_doc_help.url");
-static_assert(offsetof(lw_doc_help, path) == 24, "lw_doc_help.path");
-static_assert(sizeof(lw_slice_code) == 16, "lw_slice_code");
-static_assert(alignof(lw_slice_code) == 8, "lw_slice_code");
-static_assert(offsetof(lw_slice_code, ptr) == 0, "lw_slice_code.ptr");
-static_assert(offsetof(lw_slice_code, len) == 8, "lw_slice_code.len");
-static_assert(sizeof(lw_slice_picture) == 16, "lw_slice_picture");
-static_assert(alignof(lw_slice_picture) == 8, "lw_slice_picture");
-static_assert(offsetof(lw_slice_picture, ptr) == 0, "lw_slice_picture.ptr");
-static_assert(offsetof(lw_slice_picture, len) == 8, "lw_slice_picture.len");
-static_assert(sizeof(lw_slice_image) == 16, "lw_slice_image");
-static_assert(alignof(lw_slice_image) == 8, "lw_slice_image");
-static_assert(offsetof(lw_slice_image, ptr) == 0, "lw_slice_image.ptr");
-static_assert(offsetof(lw_slice_image, len) == 8, "lw_slice_image.len");
-static_assert(sizeof(lw_slice_metafile) == 16, "lw_slice_metafile");
-static_assert(alignof(lw_slice_metafile) == 8, "lw_slice_metafile");
-static_assert(offsetof(lw_slice_metafile, ptr) == 0, "lw_slice_metafile.ptr");
-static_assert(offsetof(lw_slice_metafile, len) == 8, "lw_slice_metafile.len");
-static_assert(sizeof(lw_slice_text_record) == 16, "lw_slice_text_record");
-static_assert(alignof(lw_slice_text_record) == 8, "lw_slice_text_record");
-static_assert(offsetof(lw_slice_text_record, ptr) == 0, "lw_slice_text_record.ptr");
-static_assert(offsetof(lw_slice_text_record, len) == 8, "lw_slice_text_record.len");
-static_assert(sizeof(lw_slice_u8x16) == 16, "lw_slice_u8x16");
-static_assert(alignof(lw_slice_u8x16) == 8, "lw_slice_u8x16");
-static_assert(offsetof(lw_slice_u8x16, ptr) == 0, "lw_slice_u8x16.ptr");
-static_assert(offsetof(lw_slice_u8x16, len) == 8, "lw_slice_u8x16.len");
-static_assert(sizeof(lw_slice_slice_u8) == 16, "lw_slice_slice_u8");
-static_assert(alignof(lw_slice_slice_u8) == 8, "lw_slice_slice_u8");
-static_assert(offsetof(lw_slice_slice_u8, ptr) == 0, "lw_slice_slice_u8.ptr");
-static_assert(offsetof(lw_slice_slice_u8, len) == 8, "lw_slice_slice_u8.len");
-static_assert(sizeof(lw_doc_links) == 32, "lw_doc_links");
-static_assert(alignof(lw_doc_links) == 8, "lw_doc_links");
-static_assert(offsetof(lw_doc_links, vi) == 0, "lw_doc_links.vi");
-static_assert(offsetof(lw_doc_links, panel) == 8, "lw_doc_links.panel");
-static_assert(offsetof(lw_doc_links, diagram) == 16, "lw_doc_links.diagram");
-static_assert(offsetof(lw_doc_links, data_space) == 24, "lw_doc_links.data_space");
-static_assert(sizeof(lw_slice_doc_file) == 16, "lw_slice_doc_file");
-static_assert(alignof(lw_slice_doc_file) == 8, "lw_slice_doc_file");
-static_assert(offsetof(lw_slice_doc_file, ptr) == 0, "lw_slice_doc_file.ptr");
-static_assert(offsetof(lw_slice_doc_file, len) == 8, "lw_slice_doc_file.len");
-static_assert(sizeof(lw_slice_doc_other_file) == 16, "lw_slice_doc_other_file");
-static_assert(alignof(lw_slice_doc_other_file) == 8, "lw_slice_doc_other_file");
-static_assert(offsetof(lw_slice_doc_other_file, ptr) == 0, "lw_slice_doc_other_file.ptr");
-static_assert(offsetof(lw_slice_doc_other_file, len) == 8, "lw_slice_doc_other_file.len");
+static_assert(sizeof(lw_doc_as) == 8, "lw_doc_as");
+static_assert(alignof(lw_doc_as) == 8, "lw_doc_as");
 static_assert(sizeof(lw_slice_doc_resource) == 16, "lw_slice_doc_resource");
 static_assert(alignof(lw_slice_doc_resource) == 8, "lw_slice_doc_resource");
 static_assert(offsetof(lw_slice_doc_resource, ptr) == 0, "lw_slice_doc_resource.ptr");
 static_assert(offsetof(lw_slice_doc_resource, len) == 8, "lw_slice_doc_resource.len");
-static_assert(sizeof(lw_doc) == 568, "lw_doc");
+static_assert(sizeof(lw_doc) == 48, "lw_doc");
 static_assert(alignof(lw_doc) == 8, "lw_doc");
 static_assert(offsetof(lw_doc, kind) == 0, "lw_doc.kind");
-static_assert(offsetof(lw_doc, name) == 8, "lw_doc.name");
-static_assert(offsetof(lw_doc, region) == 24, "lw_doc.region");
-static_assert(offsetof(lw_doc, code_page) == 28, "lw_doc.code_page");
-static_assert(offsetof(lw_doc, versions) == 32, "lw_doc.versions");
-static_assert(offsetof(lw_doc, settings) == 48, "lw_doc.settings");
-static_assert(offsetof(lw_doc, types) == 56, "lw_doc.types");
-static_assert(offsetof(lw_doc, data_spaces) == 152, "lw_doc.data_spaces");
-static_assert(offsetof(lw_doc, front_panel) == 168, "lw_doc.front_panel");
-static_assert(offsetof(lw_doc, block_diagram) == 176, "lw_doc.block_diagram");
-static_assert(offsetof(lw_doc, icons) == 184, "lw_doc.icons");
-static_assert(offsetof(lw_doc, fonts) == 200, "lw_doc.fonts");
-static_assert(offsetof(lw_doc, history) == 208, "lw_doc.history");
-static_assert(offsetof(lw_doc, description) == 216, "lw_doc.description");
-static_assert(offsetof(lw_doc, window_title) == 224, "lw_doc.window_title");
-static_assert(offsetof(lw_doc, help) == 232, "lw_doc.help");
-static_assert(offsetof(lw_doc, run_time_menu) == 264, "lw_doc.run_time_menu");
-static_assert(offsetof(lw_doc, compiled_code) == 272, "lw_doc.compiled_code");
-static_assert(offsetof(lw_doc, pictures) == 288, "lw_doc.pictures");
-static_assert(offsetof(lw_doc, images) == 304, "lw_doc.images");
-static_assert(offsetof(lw_doc, metafiles) == 320, "lw_doc.metafiles");
-static_assert(offsetof(lw_doc, text_records) == 336, "lw_doc.text_records");
-static_assert(offsetof(lw_doc, password_digests) == 352, "lw_doc.password_digests");
-static_assert(offsetof(lw_doc, symbols) == 368, "lw_doc.symbols");
-static_assert(offsetof(lw_doc, page_setup) == 376, "lw_doc.page_setup");
-static_assert(offsetof(lw_doc, bookmarks) == 384, "lw_doc.bookmarks");
-static_assert(offsetof(lw_doc, panel_tags) == 392, "lw_doc.panel_tags");
-static_assert(offsetof(lw_doc, diagram_tags) == 400, "lw_doc.diagram_tags");
-static_assert(offsetof(lw_doc, tags) == 408, "lw_doc.tags");
-static_assert(offsetof(lw_doc, selector_names) == 416, "lw_doc.selector_names");
-static_assert(offsetof(lw_doc, polymorphic_menu) == 432, "lw_doc.polymorphic_menu");
-static_assert(offsetof(lw_doc, constant_folded) == 440, "lw_doc.constant_folded");
-static_assert(offsetof(lw_doc, loop_invariant) == 448, "lw_doc.loop_invariant");
-static_assert(offsetof(lw_doc, libraries) == 456, "lw_doc.libraries");
-static_assert(offsetof(lw_doc, links) == 472, "lw_doc.links");
-static_assert(offsetof(lw_doc, members) == 504, "lw_doc.members");
-static_assert(offsetof(lw_doc, other_members) == 520, "lw_doc.other_members");
-static_assert(offsetof(lw_doc, instances) == 536, "lw_doc.instances");
-static_assert(offsetof(lw_doc, undecoded) == 552, "lw_doc.undecoded");
+static_assert(offsetof(lw_doc, code_page) == 4, "lw_doc.code_page");
+static_assert(offsetof(lw_doc, icons) == 8, "lw_doc.icons");
+static_assert(offsetof(lw_doc, as) == 24, "lw_doc.as");
+static_assert(offsetof(lw_doc, undecoded) == 32, "lw_doc.undecoded");
 static_assert(sizeof(lw_slice_catalog_field) == 16, "lw_slice_catalog_field");
 static_assert(alignof(lw_slice_catalog_field) == 8, "lw_slice_catalog_field");
 static_assert(offsetof(lw_slice_catalog_field, ptr) == 0, "lw_slice_catalog_field.ptr");
@@ -3661,6 +3581,202 @@ static_assert(offsetof(lw_catalog, primitive_side) == 208, "lw_catalog.primitive
 static_assert(offsetof(lw_catalog, icon_offsets) == 216, "lw_catalog.icon_offsets");
 static_assert(offsetof(lw_catalog, tag_names) == 232, "lw_catalog.tag_names");
 static_assert(offsetof(lw_catalog, produced) == 248, "lw_catalog.produced");
+static_assert(sizeof(lw_slice_u8) == 16, "lw_slice_u8");
+static_assert(alignof(lw_slice_u8) == 8, "lw_slice_u8");
+static_assert(offsetof(lw_slice_u8, ptr) == 0, "lw_slice_u8.ptr");
+static_assert(offsetof(lw_slice_u8, len) == 8, "lw_slice_u8.len");
+static_assert(sizeof(lw_icon) == 1056, "lw_icon");
+static_assert(alignof(lw_icon) == 8, "lw_icon");
+static_assert(offsetof(lw_icon, id) == 0, "lw_icon.id");
+static_assert(offsetof(lw_icon, name) == 8, "lw_icon.name");
+static_assert(offsetof(lw_icon, depth) == 24, "lw_icon.depth");
+static_assert(offsetof(lw_icon, pixels) == 28, "lw_icon.pixels");
+static_assert(sizeof(lw_doc_resource) == 40, "lw_doc_resource");
+static_assert(alignof(lw_doc_resource) == 8, "lw_doc_resource");
+static_assert(offsetof(lw_doc_resource, tag) == 0, "lw_doc_resource.tag");
+static_assert(offsetof(lw_doc_resource, id) == 4, "lw_doc_resource.id");
+static_assert(offsetof(lw_doc_resource, name) == 8, "lw_doc_resource.name");
+static_assert(offsetof(lw_doc_resource, body) == 24, "lw_doc_resource.body");
+static_assert(sizeof(lw_catalog_field) == 4, "lw_catalog_field");
+static_assert(alignof(lw_catalog_field) == 2, "lw_catalog_field");
+static_assert(offsetof(lw_catalog_field, id) == 0, "lw_catalog_field.id");
+static_assert(offsetof(lw_catalog_field, holds) == 2, "lw_catalog_field.holds");
+static_assert(offsetof(lw_catalog_field, width) == 3, "lw_catalog_field.width");
+static_assert(sizeof(lw_catalog_kind_of) == 24, "lw_catalog_kind_of");
+static_assert(alignof(lw_catalog_kind_of) == 8, "lw_catalog_kind_of");
+static_assert(offsetof(lw_catalog_kind_of, kind) == 0, "lw_catalog_kind_of.kind");
+static_assert(offsetof(lw_catalog_kind_of, classes) == 8, "lw_catalog_kind_of.classes");
+static_assert(sizeof(lw_catalog_release) == 2, "lw_catalog_release");
+static_assert(alignof(lw_catalog_release) == 1, "lw_catalog_release");
+static_assert(offsetof(lw_catalog_release, major) == 0, "lw_catalog_release.major");
+static_assert(offsetof(lw_catalog_release, minor) == 1, "lw_catalog_release.minor");
+static_assert(sizeof(lw_catalog_always) == 32, "lw_catalog_always");
+static_assert(alignof(lw_catalog_always) == 8, "lw_catalog_always");
+static_assert(offsetof(lw_catalog_always, field) == 0, "lw_catalog_always.field");
+static_assert(offsetof(lw_catalog_always, classes) == 8, "lw_catalog_always.classes");
+static_assert(offsetof(lw_catalog_always, from) == 24, "lw_catalog_always.from");
+static_assert(offsetof(lw_catalog_always, before) == 26, "lw_catalog_always.before");
+static_assert(sizeof(lw_catalog_replacement) == 24, "lw_catalog_replacement");
+static_assert(alignof(lw_catalog_replacement) == 8, "lw_catalog_replacement");
+static_assert(offsetof(lw_catalog_replacement, field) == 0, "lw_catalog_replacement.field");
+static_assert(offsetof(lw_catalog_replacement, by) == 2, "lw_catalog_replacement.by");
+static_assert(offsetof(lw_catalog_replacement, classes) == 8, "lw_catalog_replacement.classes");
+static_assert(sizeof(lw_catalog_data_space_held) == 32, "lw_catalog_data_space_held");
+static_assert(alignof(lw_catalog_data_space_held) == 8, "lw_catalog_data_space_held");
+static_assert(offsetof(lw_catalog_data_space_held, field) == 0, "lw_catalog_data_space_held.field");
+static_assert(offsetof(lw_catalog_data_space_held, classes) == 8, "lw_catalog_data_space_held.classes");
+static_assert(offsetof(lw_catalog_data_space_held, before) == 24, "lw_catalog_data_space_held.before");
+static_assert(sizeof(lw_catalog_placement) == 24, "lw_catalog_placement");
+static_assert(alignof(lw_catalog_placement) == 8, "lw_catalog_placement");
+static_assert(offsetof(lw_catalog_placement, classes) == 0, "lw_catalog_placement.classes");
+static_assert(offsetof(lw_catalog_placement, field) == 16, "lw_catalog_placement.field");
+static_assert(offsetof(lw_catalog_placement, side) == 18, "lw_catalog_placement.side");
+static_assert(offsetof(lw_catalog_placement, of) == 20, "lw_catalog_placement.of");
+static_assert(sizeof(lw_catalog_record_field) == 6, "lw_catalog_record_field");
+static_assert(alignof(lw_catalog_record_field) == 2, "lw_catalog_record_field");
+static_assert(offsetof(lw_catalog_record_field, class_) == 0, "lw_catalog_record_field.class");
+static_assert(offsetof(lw_catalog_record_field, id) == 2, "lw_catalog_record_field.id");
+static_assert(offsetof(lw_catalog_record_field, holds) == 4, "lw_catalog_record_field.holds");
+static_assert(offsetof(lw_catalog_record_field, width) == 5, "lw_catalog_record_field.width");
+static_assert(sizeof(lw_catalog_type_code) == 4, "lw_catalog_type_code");
+static_assert(alignof(lw_catalog_type_code) == 1, "lw_catalog_type_code");
+static_assert(offsetof(lw_catalog_type_code, code) == 0, "lw_catalog_type_code.code");
+static_assert(offsetof(lw_catalog_type_code, shape) == 1, "lw_catalog_type_code.shape");
+static_assert(offsetof(lw_catalog_type_code, number) == 2, "lw_catalog_type_code.number");
+static_assert(offsetof(lw_catalog_type_code, family) == 3, "lw_catalog_type_code.family");
+static_assert(sizeof(lw_catalog_refnum_kind) == 6, "lw_catalog_refnum_kind");
+static_assert(alignof(lw_catalog_refnum_kind) == 2, "lw_catalog_refnum_kind");
+static_assert(offsetof(lw_catalog_refnum_kind, kind) == 0, "lw_catalog_refnum_kind.kind");
+static_assert(offsetof(lw_catalog_refnum_kind, holds) == 2, "lw_catalog_refnum_kind.holds");
+static_assert(offsetof(lw_catalog_refnum_kind, clients) == 3, "lw_catalog_refnum_kind.clients");
+static_assert(offsetof(lw_catalog_refnum_kind, library) == 4, "lw_catalog_refnum_kind.library");
+static_assert(sizeof(lw_catalog_primitive) == 24, "lw_catalog_primitive");
+static_assert(alignof(lw_catalog_primitive) == 8, "lw_catalog_primitive");
+static_assert(offsetof(lw_catalog_primitive, id) == 0, "lw_catalog_primitive.id");
+static_assert(offsetof(lw_catalog_primitive, name) == 8, "lw_catalog_primitive.name");
+static_assert(sizeof(lw_catalog_icon_offset) == 8, "lw_catalog_icon_offset");
+static_assert(alignof(lw_catalog_icon_offset) == 4, "lw_catalog_icon_offset");
+static_assert(offsetof(lw_catalog_icon_offset, id) == 0, "lw_catalog_icon_offset.id");
+static_assert(offsetof(lw_catalog_icon_offset, axis) == 4, "lw_catalog_icon_offset.axis");
+static_assert(offsetof(lw_catalog_icon_offset, at) == 6, "lw_catalog_icon_offset.at");
+static_assert(sizeof(lw_catalog_tag_name) == 24, "lw_catalog_tag_name");
+static_assert(alignof(lw_catalog_tag_name) == 8, "lw_catalog_tag_name");
+static_assert(offsetof(lw_catalog_tag_name, tag) == 0, "lw_catalog_tag_name.tag");
+static_assert(offsetof(lw_catalog_tag_name, name) == 8, "lw_catalog_tag_name.name");
+static_assert(sizeof(lw_catalog_produced) == 8, "lw_catalog_produced");
+static_assert(alignof(lw_catalog_produced) == 4, "lw_catalog_produced");
+static_assert(offsetof(lw_catalog_produced, id) == 0, "lw_catalog_produced.id");
+static_assert(offsetof(lw_catalog_produced, code) == 4, "lw_catalog_produced.code");
+static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
+static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
+static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");
+static_assert(offsetof(lw_slice_stamp, len) == 8, "lw_slice_stamp.len");
+static_assert(sizeof(lw_slice_type) == 16, "lw_slice_type");
+static_assert(alignof(lw_slice_type) == 8, "lw_slice_type");
+static_assert(offsetof(lw_slice_type, ptr) == 0, "lw_slice_type.ptr");
+static_assert(offsetof(lw_slice_type, len) == 8, "lw_slice_type.len");
+static_assert(sizeof(lw_slice_type_ptr) == 16, "lw_slice_type_ptr");
+static_assert(alignof(lw_slice_type_ptr) == 8, "lw_slice_type_ptr");
+static_assert(offsetof(lw_slice_type_ptr, ptr) == 0, "lw_slice_type_ptr.ptr");
+static_assert(offsetof(lw_slice_type_ptr, len) == 8, "lw_slice_type_ptr.len");
+static_assert(sizeof(lw_vi_types) == 96, "lw_vi_types");
+static_assert(alignof(lw_vi_types) == 8, "lw_vi_types");
+static_assert(offsetof(lw_vi_types, list) == 0, "lw_vi_types.list");
+static_assert(offsetof(lw_vi_types, top) == 16, "lw_vi_types.top");
+static_assert(offsetof(lw_vi_types, heap) == 32, "lw_vi_types.heap");
+static_assert(offsetof(lw_vi_types, connector_pane) == 48, "lw_vi_types.connector_pane");
+static_assert(offsetof(lw_vi_types, connector_pane_types) == 56, "lw_vi_types.connector_pane_types");
+static_assert(offsetof(lw_vi_types, datalog) == 72, "lw_vi_types.datalog");
+static_assert(offsetof(lw_vi_types, datalog_types) == 80, "lw_vi_types.datalog_types");
+static_assert(sizeof(lw_slice_data_space) == 16, "lw_slice_data_space");
+static_assert(alignof(lw_slice_data_space) == 8, "lw_slice_data_space");
+static_assert(offsetof(lw_slice_data_space, ptr) == 0, "lw_slice_data_space.ptr");
+static_assert(offsetof(lw_slice_data_space, len) == 8, "lw_slice_data_space.len");
+static_assert(sizeof(lw_vi_help) == 32, "lw_vi_help");
+static_assert(alignof(lw_vi_help) == 8, "lw_vi_help");
+static_assert(offsetof(lw_vi_help, tag) == 0, "lw_vi_help.tag");
+static_assert(offsetof(lw_vi_help, url) == 16, "lw_vi_help.url");
+static_assert(offsetof(lw_vi_help, path) == 24, "lw_vi_help.path");
+static_assert(sizeof(lw_slice_code) == 16, "lw_slice_code");
+static_assert(alignof(lw_slice_code) == 8, "lw_slice_code");
+static_assert(offsetof(lw_slice_code, ptr) == 0, "lw_slice_code.ptr");
+static_assert(offsetof(lw_slice_code, len) == 8, "lw_slice_code.len");
+static_assert(sizeof(lw_slice_picture) == 16, "lw_slice_picture");
+static_assert(alignof(lw_slice_picture) == 8, "lw_slice_picture");
+static_assert(offsetof(lw_slice_picture, ptr) == 0, "lw_slice_picture.ptr");
+static_assert(offsetof(lw_slice_picture, len) == 8, "lw_slice_picture.len");
+static_assert(sizeof(lw_slice_image) == 16, "lw_slice_image");
+static_assert(alignof(lw_slice_image) == 8, "lw_slice_image");
+static_assert(offsetof(lw_slice_image, ptr) == 0, "lw_slice_image.ptr");
+static_assert(offsetof(lw_slice_image, len) == 8, "lw_slice_image.len");
+static_assert(sizeof(lw_slice_metafile) == 16, "lw_slice_metafile");
+static_assert(alignof(lw_slice_metafile) == 8, "lw_slice_metafile");
+static_assert(offsetof(lw_slice_metafile, ptr) == 0, "lw_slice_metafile.ptr");
+static_assert(offsetof(lw_slice_metafile, len) == 8, "lw_slice_metafile.len");
+static_assert(sizeof(lw_slice_text_record) == 16, "lw_slice_text_record");
+static_assert(alignof(lw_slice_text_record) == 8, "lw_slice_text_record");
+static_assert(offsetof(lw_slice_text_record, ptr) == 0, "lw_slice_text_record.ptr");
+static_assert(offsetof(lw_slice_text_record, len) == 8, "lw_slice_text_record.len");
+static_assert(sizeof(lw_slice_u8x16) == 16, "lw_slice_u8x16");
+static_assert(alignof(lw_slice_u8x16) == 8, "lw_slice_u8x16");
+static_assert(offsetof(lw_slice_u8x16, ptr) == 0, "lw_slice_u8x16.ptr");
+static_assert(offsetof(lw_slice_u8x16, len) == 8, "lw_slice_u8x16.len");
+static_assert(sizeof(lw_slice_slice_u8) == 16, "lw_slice_slice_u8");
+static_assert(alignof(lw_slice_slice_u8) == 8, "lw_slice_slice_u8");
+static_assert(offsetof(lw_slice_slice_u8, ptr) == 0, "lw_slice_slice_u8.ptr");
+static_assert(offsetof(lw_slice_slice_u8, len) == 8, "lw_slice_slice_u8.len");
+static_assert(sizeof(lw_vi_links) == 32, "lw_vi_links");
+static_assert(alignof(lw_vi_links) == 8, "lw_vi_links");
+static_assert(offsetof(lw_vi_links, vi) == 0, "lw_vi_links.vi");
+static_assert(offsetof(lw_vi_links, panel) == 8, "lw_vi_links.panel");
+static_assert(offsetof(lw_vi_links, diagram) == 16, "lw_vi_links.diagram");
+static_assert(offsetof(lw_vi_links, data_space) == 24, "lw_vi_links.data_space");
+static_assert(sizeof(lw_slice_doc) == 16, "lw_slice_doc");
+static_assert(alignof(lw_slice_doc) == 8, "lw_slice_doc");
+static_assert(offsetof(lw_slice_doc, ptr) == 0, "lw_slice_doc.ptr");
+static_assert(offsetof(lw_slice_doc, len) == 8, "lw_slice_doc.len");
+static_assert(sizeof(lw_vi) == 496, "lw_vi");
+static_assert(alignof(lw_vi) == 8, "lw_vi");
+static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
+static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
+static_assert(offsetof(lw_vi, versions) == 24, "lw_vi.versions");
+static_assert(offsetof(lw_vi, settings) == 40, "lw_vi.settings");
+static_assert(offsetof(lw_vi, types) == 48, "lw_vi.types");
+static_assert(offsetof(lw_vi, data_spaces) == 144, "lw_vi.data_spaces");
+static_assert(offsetof(lw_vi, front_panel) == 160, "lw_vi.front_panel");
+static_assert(offsetof(lw_vi, block_diagram) == 168, "lw_vi.block_diagram");
+static_assert(offsetof(lw_vi, fonts) == 176, "lw_vi.fonts");
+static_assert(offsetof(lw_vi, history) == 184, "lw_vi.history");
+static_assert(offsetof(lw_vi, description) == 192, "lw_vi.description");
+static_assert(offsetof(lw_vi, window_title) == 200, "lw_vi.window_title");
+static_assert(offsetof(lw_vi, help) == 208, "lw_vi.help");
+static_assert(offsetof(lw_vi, run_time_menu) == 240, "lw_vi.run_time_menu");
+static_assert(offsetof(lw_vi, compiled_code) == 248, "lw_vi.compiled_code");
+static_assert(offsetof(lw_vi, pictures) == 264, "lw_vi.pictures");
+static_assert(offsetof(lw_vi, images) == 280, "lw_vi.images");
+static_assert(offsetof(lw_vi, metafiles) == 296, "lw_vi.metafiles");
+static_assert(offsetof(lw_vi, text_records) == 312, "lw_vi.text_records");
+static_assert(offsetof(lw_vi, password_digests) == 328, "lw_vi.password_digests");
+static_assert(offsetof(lw_vi, symbols) == 344, "lw_vi.symbols");
+static_assert(offsetof(lw_vi, page_setup) == 352, "lw_vi.page_setup");
+static_assert(offsetof(lw_vi, bookmarks) == 360, "lw_vi.bookmarks");
+static_assert(offsetof(lw_vi, panel_tags) == 368, "lw_vi.panel_tags");
+static_assert(offsetof(lw_vi, diagram_tags) == 376, "lw_vi.diagram_tags");
+static_assert(offsetof(lw_vi, tags) == 384, "lw_vi.tags");
+static_assert(offsetof(lw_vi, selector_names) == 392, "lw_vi.selector_names");
+static_assert(offsetof(lw_vi, polymorphic_menu) == 408, "lw_vi.polymorphic_menu");
+static_assert(offsetof(lw_vi, constant_folded) == 416, "lw_vi.constant_folded");
+static_assert(offsetof(lw_vi, loop_invariant) == 424, "lw_vi.loop_invariant");
+static_assert(offsetof(lw_vi, libraries) == 432, "lw_vi.libraries");
+static_assert(offsetof(lw_vi, links) == 448, "lw_vi.links");
+static_assert(offsetof(lw_vi, instances) == 480, "lw_vi.instances");
+static_assert(sizeof(lw_slice_llb_member) == 16, "lw_slice_llb_member");
+static_assert(alignof(lw_slice_llb_member) == 8, "lw_slice_llb_member");
+static_assert(offsetof(lw_slice_llb_member, ptr) == 0, "lw_slice_llb_member.ptr");
+static_assert(offsetof(lw_slice_llb_member, len) == 8, "lw_slice_llb_member.len");
+static_assert(sizeof(lw_llb) == 16, "lw_llb");
+static_assert(alignof(lw_llb) == 8, "lw_llb");
+static_assert(offsetof(lw_llb, members) == 0, "lw_llb.members");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -3726,12 +3842,6 @@ static_assert(sizeof(lw_heap) == 24, "lw_heap");
 static_assert(alignof(lw_heap) == 8, "lw_heap");
 static_assert(offsetof(lw_heap, root) == 0, "lw_heap.root");
 static_assert(offsetof(lw_heap, paint) == 8, "lw_heap.paint");
-static_assert(sizeof(lw_icon) == 1056, "lw_icon");
-static_assert(alignof(lw_icon) == 8, "lw_icon");
-static_assert(offsetof(lw_icon, id) == 0, "lw_icon.id");
-static_assert(offsetof(lw_icon, name) == 8, "lw_icon.name");
-static_assert(offsetof(lw_icon, depth) == 24, "lw_icon.depth");
-static_assert(offsetof(lw_icon, pixels) == 28, "lw_icon.pixels");
 static_assert(sizeof(lw_slice_font) == 16, "lw_slice_font");
 static_assert(alignof(lw_slice_font) == 8, "lw_slice_font");
 static_assert(offsetof(lw_slice_font, ptr) == 0, "lw_slice_font.ptr");
@@ -3871,96 +3981,17 @@ static_assert(sizeof(lw_slice_object_ptr) == 16, "lw_slice_object_ptr");
 static_assert(alignof(lw_slice_object_ptr) == 8, "lw_slice_object_ptr");
 static_assert(offsetof(lw_slice_object_ptr, ptr) == 0, "lw_slice_object_ptr.ptr");
 static_assert(offsetof(lw_slice_object_ptr, len) == 8, "lw_slice_object_ptr.len");
-static_assert(sizeof(lw_doc_file) == 616, "lw_doc_file");
-static_assert(alignof(lw_doc_file) == 8, "lw_doc_file");
-static_assert(offsetof(lw_doc_file, id) == 0, "lw_doc_file.id");
-static_assert(offsetof(lw_doc_file, name) == 8, "lw_doc_file.name");
-static_assert(offsetof(lw_doc_file, doc) == 24, "lw_doc_file.doc");
-static_assert(offsetof(lw_doc_file, description) == 592, "lw_doc_file.description");
-static_assert(offsetof(lw_doc_file, window_title) == 600, "lw_doc_file.window_title");
-static_assert(offsetof(lw_doc_file, listing) == 608, "lw_doc_file.listing");
-static_assert(sizeof(lw_doc_other_file) == 48, "lw_doc_other_file");
-static_assert(alignof(lw_doc_other_file) == 8, "lw_doc_other_file");
-static_assert(offsetof(lw_doc_other_file, id) == 0, "lw_doc_other_file.id");
-static_assert(offsetof(lw_doc_other_file, name) == 8, "lw_doc_other_file.name");
-static_assert(offsetof(lw_doc_other_file, bytes) == 24, "lw_doc_other_file.bytes");
-static_assert(offsetof(lw_doc_other_file, listing) == 40, "lw_doc_other_file.listing");
-static_assert(sizeof(lw_doc_resource) == 40, "lw_doc_resource");
-static_assert(alignof(lw_doc_resource) == 8, "lw_doc_resource");
-static_assert(offsetof(lw_doc_resource, tag) == 0, "lw_doc_resource.tag");
-static_assert(offsetof(lw_doc_resource, id) == 4, "lw_doc_resource.id");
-static_assert(offsetof(lw_doc_resource, name) == 8, "lw_doc_resource.name");
-static_assert(offsetof(lw_doc_resource, body) == 24, "lw_doc_resource.body");
-static_assert(sizeof(lw_catalog_field) == 4, "lw_catalog_field");
-static_assert(alignof(lw_catalog_field) == 2, "lw_catalog_field");
-static_assert(offsetof(lw_catalog_field, id) == 0, "lw_catalog_field.id");
-static_assert(offsetof(lw_catalog_field, holds) == 2, "lw_catalog_field.holds");
-static_assert(offsetof(lw_catalog_field, width) == 3, "lw_catalog_field.width");
-static_assert(sizeof(lw_catalog_kind_of) == 24, "lw_catalog_kind_of");
-static_assert(alignof(lw_catalog_kind_of) == 8, "lw_catalog_kind_of");
-static_assert(offsetof(lw_catalog_kind_of, kind) == 0, "lw_catalog_kind_of.kind");
-static_assert(offsetof(lw_catalog_kind_of, classes) == 8, "lw_catalog_kind_of.classes");
-static_assert(sizeof(lw_catalog_release) == 2, "lw_catalog_release");
-static_assert(alignof(lw_catalog_release) == 1, "lw_catalog_release");
-static_assert(offsetof(lw_catalog_release, major) == 0, "lw_catalog_release.major");
-static_assert(offsetof(lw_catalog_release, minor) == 1, "lw_catalog_release.minor");
-static_assert(sizeof(lw_catalog_always) == 32, "lw_catalog_always");
-static_assert(alignof(lw_catalog_always) == 8, "lw_catalog_always");
-static_assert(offsetof(lw_catalog_always, field) == 0, "lw_catalog_always.field");
-static_assert(offsetof(lw_catalog_always, classes) == 8, "lw_catalog_always.classes");
-static_assert(offsetof(lw_catalog_always, from) == 24, "lw_catalog_always.from");
-static_assert(offsetof(lw_catalog_always, before) == 26, "lw_catalog_always.before");
-static_assert(sizeof(lw_catalog_replacement) == 24, "lw_catalog_replacement");
-static_assert(alignof(lw_catalog_replacement) == 8, "lw_catalog_replacement");
-static_assert(offsetof(lw_catalog_replacement, field) == 0, "lw_catalog_replacement.field");
-static_assert(offsetof(lw_catalog_replacement, by) == 2, "lw_catalog_replacement.by");
-static_assert(offsetof(lw_catalog_replacement, classes) == 8, "lw_catalog_replacement.classes");
-static_assert(sizeof(lw_catalog_data_space_held) == 32, "lw_catalog_data_space_held");
-static_assert(alignof(lw_catalog_data_space_held) == 8, "lw_catalog_data_space_held");
-static_assert(offsetof(lw_catalog_data_space_held, field) == 0, "lw_catalog_data_space_held.field");
-static_assert(offsetof(lw_catalog_data_space_held, classes) == 8, "lw_catalog_data_space_held.classes");
-static_assert(offsetof(lw_catalog_data_space_held, before) == 24, "lw_catalog_data_space_held.before");
-static_assert(sizeof(lw_catalog_placement) == 24, "lw_catalog_placement");
-static_assert(alignof(lw_catalog_placement) == 8, "lw_catalog_placement");
-static_assert(offsetof(lw_catalog_placement, classes) == 0, "lw_catalog_placement.classes");
-static_assert(offsetof(lw_catalog_placement, field) == 16, "lw_catalog_placement.field");
-static_assert(offsetof(lw_catalog_placement, side) == 18, "lw_catalog_placement.side");
-static_assert(offsetof(lw_catalog_placement, of) == 20, "lw_catalog_placement.of");
-static_assert(sizeof(lw_catalog_record_field) == 6, "lw_catalog_record_field");
-static_assert(alignof(lw_catalog_record_field) == 2, "lw_catalog_record_field");
-static_assert(offsetof(lw_catalog_record_field, class_) == 0, "lw_catalog_record_field.class");
-static_assert(offsetof(lw_catalog_record_field, id) == 2, "lw_catalog_record_field.id");
-static_assert(offsetof(lw_catalog_record_field, holds) == 4, "lw_catalog_record_field.holds");
-static_assert(offsetof(lw_catalog_record_field, width) == 5, "lw_catalog_record_field.width");
-static_assert(sizeof(lw_catalog_type_code) == 4, "lw_catalog_type_code");
-static_assert(alignof(lw_catalog_type_code) == 1, "lw_catalog_type_code");
-static_assert(offsetof(lw_catalog_type_code, code) == 0, "lw_catalog_type_code.code");
-static_assert(offsetof(lw_catalog_type_code, shape) == 1, "lw_catalog_type_code.shape");
-static_assert(offsetof(lw_catalog_type_code, number) == 2, "lw_catalog_type_code.number");
-static_assert(offsetof(lw_catalog_type_code, family) == 3, "lw_catalog_type_code.family");
-static_assert(sizeof(lw_catalog_refnum_kind) == 6, "lw_catalog_refnum_kind");
-static_assert(alignof(lw_catalog_refnum_kind) == 2, "lw_catalog_refnum_kind");
-static_assert(offsetof(lw_catalog_refnum_kind, kind) == 0, "lw_catalog_refnum_kind.kind");
-static_assert(offsetof(lw_catalog_refnum_kind, holds) == 2, "lw_catalog_refnum_kind.holds");
-static_assert(offsetof(lw_catalog_refnum_kind, clients) == 3, "lw_catalog_refnum_kind.clients");
-static_assert(offsetof(lw_catalog_refnum_kind, library) == 4, "lw_catalog_refnum_kind.library");
-static_assert(sizeof(lw_catalog_primitive) == 24, "lw_catalog_primitive");
-static_assert(alignof(lw_catalog_primitive) == 8, "lw_catalog_primitive");
-static_assert(offsetof(lw_catalog_primitive, id) == 0, "lw_catalog_primitive.id");
-static_assert(offsetof(lw_catalog_primitive, name) == 8, "lw_catalog_primitive.name");
-static_assert(sizeof(lw_catalog_icon_offset) == 8, "lw_catalog_icon_offset");
-static_assert(alignof(lw_catalog_icon_offset) == 4, "lw_catalog_icon_offset");
-static_assert(offsetof(lw_catalog_icon_offset, id) == 0, "lw_catalog_icon_offset.id");
-static_assert(offsetof(lw_catalog_icon_offset, axis) == 4, "lw_catalog_icon_offset.axis");
-static_assert(offsetof(lw_catalog_icon_offset, at) == 6, "lw_catalog_icon_offset.at");
-static_assert(sizeof(lw_catalog_tag_name) == 24, "lw_catalog_tag_name");
-static_assert(alignof(lw_catalog_tag_name) == 8, "lw_catalog_tag_name");
-static_assert(offsetof(lw_catalog_tag_name, tag) == 0, "lw_catalog_tag_name.tag");
-static_assert(offsetof(lw_catalog_tag_name, name) == 8, "lw_catalog_tag_name.name");
-static_assert(sizeof(lw_catalog_produced) == 8, "lw_catalog_produced");
-static_assert(alignof(lw_catalog_produced) == 4, "lw_catalog_produced");
-static_assert(offsetof(lw_catalog_produced, id) == 0, "lw_catalog_produced.id");
-static_assert(offsetof(lw_catalog_produced, code) == 4, "lw_catalog_produced.code");
+static_assert(sizeof(lw_llb_member_as) == 16, "lw_llb_member_as");
+static_assert(alignof(lw_llb_member_as) == 8, "lw_llb_member_as");
+static_assert(sizeof(lw_llb_member) == 72, "lw_llb_member");
+static_assert(alignof(lw_llb_member) == 8, "lw_llb_member");
+static_assert(offsetof(lw_llb_member, id) == 0, "lw_llb_member.id");
+static_assert(offsetof(lw_llb_member, name) == 8, "lw_llb_member.name");
+static_assert(offsetof(lw_llb_member, listing) == 24, "lw_llb_member.listing");
+static_assert(offsetof(lw_llb_member, description) == 32, "lw_llb_member.description");
+static_assert(offsetof(lw_llb_member, window_title) == 40, "lw_llb_member.window_title");
+static_assert(offsetof(lw_llb_member, kind) == 48, "lw_llb_member.kind");
+static_assert(offsetof(lw_llb_member, as) == 56, "lw_llb_member.as");
 static_assert(sizeof(lw_type_numeric) == 1, "lw_type_numeric");
 static_assert(alignof(lw_type_numeric) == 1, "lw_type_numeric");
 static_assert(offsetof(lw_type_numeric, property) == 0, "lw_type_numeric.property");
@@ -4227,13 +4258,13 @@ static_assert(offsetof(lw_link, unknown_boolean) == 232, "lw_link.unknown_boolea
 static_assert(offsetof(lw_link, unknown) == 240, "lw_link.unknown");
 static_assert(offsetof(lw_link, unknown_target) == 256, "lw_link.unknown_target");
 static_assert(offsetof(lw_link, api) == 296, "lw_link.api");
-static_assert(sizeof(lw_doc_listing) == 24, "lw_doc_listing");
-static_assert(alignof(lw_doc_listing) == 4, "lw_doc_listing");
-static_assert(offsetof(lw_doc_listing, kind) == 0, "lw_doc_listing.kind");
-static_assert(offsetof(lw_doc_listing, version) == 4, "lw_doc_listing.version");
-static_assert(offsetof(lw_doc_listing, unknown_12) == 12, "lw_doc_listing.unknown_12");
-static_assert(offsetof(lw_doc_listing, unknown_24) == 16, "lw_doc_listing.unknown_24");
-static_assert(offsetof(lw_doc_listing, unknown_28) == 20, "lw_doc_listing.unknown_28");
+static_assert(sizeof(lw_llb_listing) == 24, "lw_llb_listing");
+static_assert(alignof(lw_llb_listing) == 4, "lw_llb_listing");
+static_assert(offsetof(lw_llb_listing, kind) == 0, "lw_llb_listing.kind");
+static_assert(offsetof(lw_llb_listing, version) == 4, "lw_llb_listing.version");
+static_assert(offsetof(lw_llb_listing, unknown_12) == 12, "lw_llb_listing.unknown_12");
+static_assert(offsetof(lw_llb_listing, unknown_24) == 16, "lw_llb_listing.unknown_24");
+static_assert(offsetof(lw_llb_listing, unknown_28) == 20, "lw_llb_listing.unknown_28");
 static_assert(sizeof(lw_flat_class) == 24, "lw_flat_class");
 static_assert(alignof(lw_flat_class) == 8, "lw_flat_class");
 static_assert(offsetof(lw_flat_class, names) == 0, "lw_flat_class.names");

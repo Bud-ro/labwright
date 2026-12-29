@@ -172,6 +172,8 @@ const the_catalog: Catalog = blk: {
 pub const Tagged = struct { holder: type, tag: []const u8, select: fn (comptime_int) ?[]const u8 };
 
 pub const tagged = [_]Tagged{
+    .{ .holder = lw.Doc, .tag = "kind", .select = docHolds },
+    .{ .holder = lw.Llb.Member, .tag = "kind", .select = byName(lw.Llb.Member.Kind) },
     .{ .holder = lw.tree.Object, .tag = "kind", .select = byName(catalog.Kind) },
     .{ .holder = lw.tree.Value, .tag = "kind", .select = byName(lw.tree.Value.Kind) },
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
@@ -185,6 +187,14 @@ fn byName(E: type) fn (comptime_int) ?[]const u8 {
             return @tagName(@as(E, @fromBackingInt(@intCast(v))));
         }
     }.select;
+}
+
+fn docHolds(v: comptime_int) ?[]const u8 {
+    return switch (@as(lw.Doc.Kind, @fromBackingInt(@intCast(v)))) {
+        .vi, .control => "vi",
+        .llb => "llb",
+        .menu => null,
+    };
 }
 
 fn typeShape(v: comptime_int) ?[]const u8 {
@@ -282,7 +292,7 @@ test lw_parse {
 
     var none: ?*const lw.Doc = doc;
 
-    try std.testing.expectEqualStrings("a.vi", doc.?.name.items());
+    try std.testing.expectEqualStrings("a.vi", doc.?.vi().?.name.items());
     try std.testing.expect(len > 0);
     try std.testing.expectEqual(Status.not_rsrc, lw_parse(null, 0, .rsrc, &none));
     try std.testing.expectEqual(null, none);

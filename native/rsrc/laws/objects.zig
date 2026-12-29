@@ -17,10 +17,11 @@ pub const Held = struct { object: *const lw.tree.Object, fields: []const lw.tree
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
 /// that it declares on every part of the heaps of `doc`.
 pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
+    const vi = doc.vi() orelse return;
     var depths: law.Depths = .{ .gpa = gpa, .doc = doc };
     defer depths.deinit();
     const w: Walker = .{ .depths = &depths };
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }, [_]bool{ true, false }) |h, panel| {
         if (h) |heap| w.object(heap.root, null, panel, 0, visit);
     }
 }
@@ -62,14 +63,14 @@ const Walker = struct {
     }
 };
 
-fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc) void {
+fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     var any = false;
     for (doc.undecoded.items()) |r| {
         if (!std.mem.eql(u8, &r.tag, "FPHb") and !std.mem.eql(u8, &r.tag, "BDHb")) continue;
         any = true;
         ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
     }
-    if (!any and doc.front_panel == null and doc.block_diagram == null) ctx.skip();
+    if (!any and vi.front_panel == null and vi.block_diagram == null) ctx.skip();
 }
 
 const Oids = struct {
@@ -84,7 +85,11 @@ const Oids = struct {
 };
 
 fn anyHeap(ctx: *Ctx, doc: *const lw.Doc) bool {
-    if (doc.front_panel != null or doc.block_diagram != null) return true;
+    const vi = doc.vi() orelse {
+        ctx.skip();
+        return false;
+    };
+    if (vi.front_panel != null or vi.block_diagram != null) return true;
     ctx.skip();
     return false;
 }
@@ -105,14 +110,14 @@ const Count = struct {
     }
 };
 
-fn childrenOwned(ctx: *Ctx, doc: *const lw.Doc) void {
+fn childrenOwned(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!anyHeap(ctx, doc)) return;
     var count: Count = .{};
     walk(ctx.gpa, doc, &count);
     var reached: usize = 0;
     var stack: std.ArrayList(*const lw.tree.Object) = .empty;
     defer stack.deinit(ctx.gpa);
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
         stack.append(ctx.gpa, (h orelse continue).root) catch law.oom();
     }
     while (stack.pop()) |o| {
@@ -199,9 +204,9 @@ fn listItemsInRange(ctx: *Ctx, doc: *const lw.Doc) void {
     walk(ctx.gpa, doc, &lists);
 }
 
-fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc) void {
+fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!anyHeap(ctx, doc)) return;
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
         const heap = h orelse continue;
         if (heap.root.class != .root) ctx.fail("a heap's root is of class 0x{x:0>4}", .{@backingInt(heap.root.class)});
     }
@@ -385,9 +390,9 @@ const ConstValues = struct {
     }
 };
 
-fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
+fn visitWith(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn check(ctx: *Ctx, doc: *const lw.Doc) void {
+        fn check(ctx: *Ctx, doc: *const lw.Doc, _: *const lw.Vi) void {
             if (!anyHeap(ctx, doc)) return;
             var v: T = .{ .ctx = ctx };
             walk(ctx.gpa, doc, &v);
@@ -407,13 +412,13 @@ fn signalKindBitsClear(ctx: *Ctx, doc: *const lw.Doc) void {
     walk(ctx.gpa, doc, &v);
 }
 
-fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc) void {
+fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!anyHeap(ctx, doc)) return;
     var v: ConstValues = .{ .ctx = ctx };
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     const w: Walker = .{ .depths = &depths };
-    if (doc.block_diagram) |heap| w.object(heap.root, null, false, 0, &v);
+    if (vi.block_diagram) |heap| w.object(heap.root, null, false, 0, &v);
 }
 
 fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds {
@@ -469,12 +474,12 @@ const Holding = struct {
     }
 };
 
-fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
+fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!anyHeap(ctx, doc)) return;
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = doc.types.list.len == 0 };
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
+    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = vi.types.list.len == 0 };
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |heap| {
         if (heap) |present| h.fields(depths.fields(0, present.root), null, 0);
     }
 }
@@ -506,15 +511,15 @@ const NamedTypes = struct {
 
     pub fn value(s: *NamedTypes, v: lw.tree.Value) void {
         if (v.kind != .type) return;
-        const run = s.doc.types.heap;
+        const run = s.doc.as.vi.types.heap;
         const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.types.Type);
         if (at >= run.len) return s.ctx.fail("a field names an entry outside the heap types", .{});
         s.lowest = @min(s.lowest orelse at, at);
     }
 };
 
-fn typesInRun(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+fn typesInRun(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: NamedTypes = .{ .ctx = ctx, .doc = doc };
     walk(ctx.gpa, doc, &v);
     if (v.lowest) |l| {
@@ -608,8 +613,8 @@ const Rings = struct {
     }
 };
 
-fn ringValues(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+fn ringValues(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: Rings = .{ .ctx = ctx };
     walk(ctx.gpa, doc, &v);
 }
@@ -626,17 +631,17 @@ const Valued = struct {
         if (o.kind != s.kind or o.typeDescIndex == null) return;
         const v = if (o.kind == .dco) o.as.dco.defaultData else o.as.constant.constValue;
         if (v.kind != .typed or v.as.typed.len != 0) return;
-        const values = for (s.doc.data_spaces.items()) |d| {
+        const values = for (s.doc.as.vi.data_spaces.items()) |d| {
             if (d.id == 0) break d.values.len != 0;
         } else false;
         s.ctx.fail("{t} {d} of type {t} holds no value; its data space values are decoded: {}", .{ o.kind, o.oid, o.typeDescIndex.?.*.code, values });
     }
 };
 
-fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc) void {
+fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn check(ctx: *Ctx, doc: *const lw.Doc) void {
-            if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+        fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+            if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
             if (kind == .dco and (doc.version() == null or doc.version().?.atLeast(10, 0))) return ctx.skip();
             var v: Valued = .{ .ctx = ctx, .doc = doc, .kind = kind };
             walk(ctx.gpa, doc, &v);
@@ -689,39 +694,39 @@ fn datedData(ctx: *Ctx, owner: *const lw.tree.Object, v: lw.types.Data) void {
     }
 }
 
-fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
         if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, dated);
     }
 }
 
-fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
         if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, typedRead);
     }
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "timestamps_dated", .statement = "every time stamp a constant or a control's default holds is the zero, 1904-01-01 00:00 UTC, or a moment from 1970 to 2100", .check = .{ .document = timestampsDated }, .expect = .{ .documents = 4, .violations = 7, .reason = "one time stamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two of -9582782400 s in a snippet, and four of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
-    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type", .check = .{ .document = typedValuesRead }, .expect = .{ .documents = 966, .violations = 2012, .reason = "values not decoded yet: refnums of class instances (658) and of 3 other kinds (7), arrays (635) and clusters (107) that hold a value not decoded, extended floats in the fewest bytes (381), pictures (86), measures other than time stamps (69), fixed-point numbers (42), maps (19), sets (3), voids of bytes (2), one complex extended float and one path; and one string whose text does not convert" } },
-    .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its constValue, or before LabVIEW 10.0 the entry of the data space its tdOffset names", .check = .{ .document = valued(.constant) }, .expect = .{ .documents = 9, .violations = 123, .reason = "119 constants of documents whose data space values are not decoded, most of two picotech VIs of LabVIEW 8.0 whose data space holds dynamic data, and 4 refnum and variant constants whose data space entry holds no value" } },
-    .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its tdOffset names holds of it", .check = .{ .document = valued(.dco) }, .expect = .{ .documents = 29, .violations = 188, .reason = "159 DCOs of documents whose data space values are not decoded, and 29 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
-    .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .document = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
-    .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .document = typesInRun } },
-    .{ .name = "colors_rgb", .statement = "every color of a field, of backgroundColor, borderColor, contentColor, fgColor, plotColor and structColor, a font run's color and the colors of records of classes 0x001 and 0x320, is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .document = visitWith(Colors) } },
-    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .document = declaredKindsHold } },
-    .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .document = visitWith(TextsUtf8) } },
-    .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a document stays undecoded", .check = .{ .document = undecodedNone } },
-    .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .document = childrenOwned } },
+    .{ .name = "timestamps_dated", .statement = "every time stamp a constant or a control's default holds is the zero, 1904-01-01 00:00 UTC, or a moment from 1970 to 2100", .check = .{ .vi = timestampsDated }, .expect = .{ .documents = 4, .violations = 7, .reason = "one time stamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two of -9582782400 s in a snippet, and four of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs" } },
+    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type", .check = .{ .vi = typedValuesRead }, .expect = .{ .documents = 966, .violations = 2012, .reason = "values not decoded yet: refnums of class instances (658) and of 3 other kinds (7), arrays (635) and clusters (107) that hold a value not decoded, extended floats in the fewest bytes (381), pictures (86), measures other than time stamps (69), fixed-point numbers (42), maps (19), sets (3), voids of bytes (2), one complex extended float and one path; and one string whose text does not convert" } },
+    .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its constValue, or before LabVIEW 10.0 the entry of the data space its tdOffset names", .check = .{ .vi = valued(.constant) }, .expect = .{ .documents = 9, .violations = 123, .reason = "119 constants of documents whose data space values are not decoded, most of two picotech VIs of LabVIEW 8.0 whose data space holds dynamic data, and 4 refnum and variant constants whose data space entry holds no value" } },
+    .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its tdOffset names holds of it", .check = .{ .vi = valued(.dco) }, .expect = .{ .documents = 29, .violations = 188, .reason = "159 DCOs of documents whose data space values are not decoded, and 29 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
+    .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the constValue of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
+    .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "colors_rgb", .statement = "every color of a field, of backgroundColor, borderColor, contentColor, fgColor, plotColor and structColor, a font run's color and the colors of records of classes 0x001 and 0x320, is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .vi = visitWith(Colors) } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
+    .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
+    .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },
+    .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .vi = childrenOwned } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },
     .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .document = referencesResolve } },
-    .{ .name = "roots_are_roots", .statement = "the root object of every heap is of class root", .check = .{ .document = rootsAreRoots } },
+    .{ .name = "roots_are_roots", .statement = "the root object of every heap is of class root", .check = .{ .vi = rootsAreRoots } },
     .{ .name = "list_items_in_range", .statement = "the items of every list ascend by index and lie below its length", .check = .{ .document = listItemsInRange } },
     .{
         .name = "classes_named",
@@ -734,13 +739,13 @@ pub const laws = [_]law.Spec{
         .check = .{ .document = fieldIdsNamed },
         .expect = .{ .documents = 10067, .violations = 130014, .reason = "objects have fields of 423 ids, and the catalog names 157 of them" },
     },
-    .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .document = visitWith(EightBytes) } },
-    .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .document = visitWith(RingValues) } },
-    .{ .name = "known_blobs", .statement = "oleCompoundFile holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrolVariant frames as a flattened variant's types and top-level list on a panel xcontrol; dotNetTypeName is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .document = visitWith(Blobs) } },
-    .{ .name = "tip_texts_text", .statement = "no text of a tip strip holds a byte below 0x20 but tab, line feed and carriage return", .check = .{ .document = visitWith(TipTexts) }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose tip strip holds as its third text the four bytes 0, 0, 0 and 1" } },
-    .{ .name = "plot_names_text", .statement = "every plot name, field 0x027 of a record of class 0x396, is non-empty text that holds no control character", .check = .{ .document = visitWith(PlotNames) } },
-    .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .document = visitWith(PlotImages) } },
+    .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
+    .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .vi = visitWith(RingValues) } },
+    .{ .name = "known_blobs", .statement = "oleCompoundFile holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrolVariant frames as a flattened variant's types and top-level list on a panel xcontrol; dotNetTypeName is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .vi = visitWith(Blobs) } },
+    .{ .name = "tip_texts_text", .statement = "no text of a tip strip holds a byte below 0x20 but tab, line feed and carriage return", .check = .{ .vi = visitWith(TipTexts) }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose tip strip holds as its third text the four bytes 0, 0, 0 and 1" } },
+    .{ .name = "plot_names_text", .statement = "every plot name, field 0x027 of a record of class 0x396, is non-empty text that holds no control character", .check = .{ .vi = visitWith(PlotNames) } },
+    .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .vi = visitWith(PlotImages) } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or source_node fits 16 bits, signed or not", .check = .{ .document = signalKindsU16 } },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or source_node has bits 12 and 13 of its low 16 bits clear", .check = .{ .document = signalKindBitsClear } },
-    .{ .name = "const_values_on_constants", .statement = "a block diagram object has a constValue field only if it is of class constant, and at most one", .check = .{ .document = constValuesOnConstants } },
+    .{ .name = "const_values_on_constants", .statement = "a block diagram object has a constValue field only if it is of class constant, and at most one", .check = .{ .vi = constValuesOnConstants } },
 };
