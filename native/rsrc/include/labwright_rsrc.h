@@ -1080,6 +1080,7 @@ typedef enum lw_side : uint8_t {
   LW_SIDE_AFTER = 1,
 } lw_side;
 
+// What a type holds beyond its code and label.
 typedef enum lw_shape : uint8_t {
   LW_SHAPE_NONE = 0,
   LW_SHAPE_NUMERIC = 1,
@@ -1120,8 +1121,7 @@ typedef enum lw_number : uint8_t {
   LW_NUMBER_COMPLEX_EXTENDED = 14,
 } lw_number;
 
-// What a type holds beyond its code and label. DRAFT: The family of values a type holds, as `TypeCode.family`
-// gives it.
+// The family of values a type holds, as `TypeCode.family` gives it.
 typedef enum lw_family : uint8_t {
   LW_FAMILY_OTHER = 0,
   LW_FAMILY_VOID = 1,

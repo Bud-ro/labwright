@@ -1515,6 +1515,7 @@ enum LwSide {
   static LwSide of(int value) => values[value];
 }
 
+/// What a type holds beyond its code and label.
 enum LwShape {
   none,
   numeric,
@@ -1565,8 +1566,7 @@ enum LwNumber {
   static LwNumber of(int value) => values[value];
 }
 
-/// What a type holds beyond its code and label. DRAFT: The family of values a type holds, as
-/// `TypeCode.family` gives it.
+/// The family of values a type holds, as `TypeCode.family` gives it.
 enum LwFamily {
   other,
   void$,
