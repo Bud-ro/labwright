@@ -35,13 +35,13 @@ pub const State = struct {
     examples: std.ArrayList(Example) = .empty,
 };
 
-/// DRAFT: What the laws of one document share: its emissions and their parses, made on first use in
-/// `arena`.
+/// DRAFT: What the laws of one document share: its inflated emission and the parse of it, made on first use
+/// in `arena`.
 pub const Memo = struct {
     arena: std.heap.ArenaAllocator,
     doc: *const lw.Doc,
-    emitted: [2]?[]u8 = @splat(null),
-    reparsed: [2]?lw.Doc = @splat(null),
+    emitted: ?[]u8 = null,
+    reparsed: ?lw.Doc = null,
 
     pub fn init(gpa: std.mem.Allocator, doc: *const lw.Doc) Memo {
         return .{ .arena = .init(gpa), .doc = doc };
@@ -51,21 +51,16 @@ pub const Memo = struct {
         m.arena.deinit();
     }
 
-    /// DRAFT: The document emitted in `form`.
-    pub fn emit(m: *Memo, form: lw.Doc.Form) []const u8 {
-        const slot = &m.emitted[@backingInt(form)];
-        if (slot.* == null) slot.* = m.doc.emit(m.arena.allocator(), form) catch |e| std.debug.panic("emit: {t}", .{e});
-        return slot.*.?;
+    /// DRAFT: The document emitted inflated.
+    pub fn emit(m: *Memo) []const u8 {
+        if (m.emitted == null) m.emitted = m.doc.emit(m.arena.allocator(), .inflated) catch |e| std.debug.panic("emit: {t}", .{e});
+        return m.emitted.?;
     }
 
-    /// DRAFT: The document emitted in `form` and parsed again, or null when that parse fails.
-    pub fn reparse(m: *Memo, form: lw.Doc.Form) ?*const lw.Doc {
-        const slot = &m.reparsed[@backingInt(form)];
-        if (slot.* == null) slot.* = lw.Doc.parse(m.arena.child_allocator, m.arena.allocator(), m.emit(form)) catch |e| switch (e) {
-            error.OutOfMemory => oom(),
-            error.NotRsrc, error.NoFileInside, error.Damaged, error.Unsupported => return null,
-        };
-        return &slot.*.?;
+    /// DRAFT: The document emitted inflated and parsed again, or null when that parse fails.
+    pub fn reparse(m: *Memo) ?*const lw.Doc {
+        if (m.reparsed == null) m.reparsed = parse(m.arena.child_allocator, m.arena.allocator(), m.emit()) orelse return null;
+        return &m.reparsed.?;
     }
 };
 
@@ -93,6 +88,14 @@ pub const Ctx = struct {
         ctx.applicable = false;
     }
 };
+
+/// DRAFT: The document `bytes` parse to, or null when they do not parse.
+pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) ?lw.Doc {
+    return lw.Doc.parse(gpa, arena, bytes) catch |e| switch (e) {
+        error.OutOfMemory => oom(),
+        error.NotRsrc, error.NoFileInside, error.Damaged, error.Unsupported => null,
+    };
+}
 
 pub fn oom() noreturn {
     std.debug.panic("out of memory", .{});
