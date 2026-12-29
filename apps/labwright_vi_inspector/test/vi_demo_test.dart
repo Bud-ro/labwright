@@ -9,7 +9,7 @@ import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/vi_overview.dart';
 
 void main() {
-  test('the demo VI opens as a VI of its name', () {
+  test('the demo VI opens as a VI with a panel and a diagram', () {
     final load = openVi(kDemoVi);
     expect(load.isOk, isTrue);
     final file = load.document!;
@@ -17,6 +17,9 @@ void main() {
     final overview = ViOverview.of(file.doc, DiagramScene.of(file));
     expect(overview.name, 'demo.vi');
     expect(overview.kind, LwDocKind.vi);
+    expect(overview.hasFrontPanel, isTrue);
+    expect(overview.hasBlockDiagram, isTrue);
+    expect(file.doc.undecoded, isEmpty);
   });
 
   test(

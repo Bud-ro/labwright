@@ -37,16 +37,21 @@ void main() {
     expect(find.byKey(const Key('copy-path')), findsOneWidget);
   });
 
-  testWidgets('the Coverage tab lists what the demo VI leaves undecoded', (
-    tester,
-  ) async {
-    await _pump(tester, ViInspectorScreen());
-    await tester.tap(find.byKey(const Key('demo')));
-    await pumpUntilFound(tester, find.text('Coverage'));
-    await tester.tap(find.text('Coverage'));
-    await tester.pumpAndSettle();
-    expect(find.text('Not yet decoded'), findsOneWidget);
-  });
+  testWidgets(
+    'the Coverage tab says every resource of the demo VI is decoded',
+    (tester) async {
+      await _pump(tester, ViInspectorScreen());
+      await tester.tap(find.byKey(const Key('demo')));
+      await pumpUntilFound(tester, find.text('Coverage'));
+      await tester.tap(find.text('Coverage'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not yet decoded'), findsOneWidget);
+      expect(
+        find.text('Every resource of this file is decoded.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('the Hex tab dumps the file the demo VI was read from', (
     tester,

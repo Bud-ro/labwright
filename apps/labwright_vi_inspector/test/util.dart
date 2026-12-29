@@ -309,6 +309,58 @@ List<int> signal(
   if (kind != null) ...numberField(_lastSignalKind, kind),
 ]);
 
+const int _panelRootClass = 0x4c;
+const int _paneField = 0x0db;
+const int _paneClass = 0x11c;
+const int _subViCallClass = 0x31;
+const int _panelRootOid = 0x7e00;
+const int _savedBy = 4;
+const int _savedRecordLength = 96;
+const List<int> _version12 = [0x12, 0x00, 0x80, 0x00, 0, 0];
+
+Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
+  FixtureSection('LVSR', Uint8List(_savedRecordLength), name: name),
+  FixtureSection('vers', [..._version12, ...pascal('12.0'), 0], id: _savedBy),
+  FixtureSection(
+    'FPHb',
+    heapBody(
+      objectNode(_rootTag, _rootClass, _panelRootOid, [
+        ...objectNode(_frameField, _panelRootClass, _panelRootOid + 1, [
+          ...boundsField(0, 0, 300, 400),
+          ...objectNode(_paneField, _paneClass, _panelRootOid + 2, [
+            ...boundsField(0, 0, 300, 400),
+            ...listField(_objectsField, [
+              labelNode(_elementTag, _panelRootOid + 3, 'Labwright demo', (
+                20,
+                20,
+                37,
+                120,
+              )),
+            ]),
+          ]),
+        ]),
+      ]),
+    ),
+  ),
+  FixtureSection(
+    'BDHb',
+    heapBody(
+      diagramRecords([
+        whileLoop(
+          2,
+          (10, 10, 160, 260),
+          objects: [
+            element(_subViCallClass, 3, [
+              ...labelField(4, 'Acquire.vi', (-17, 0, 0, 60)),
+              ...boundsField(60, 80, 92, 112),
+            ]),
+          ],
+        ),
+      ]),
+    ),
+  ),
+]);
+
 const int _tunnelsField = 0x137;
 const int _shiftRegistersField = 0x112;
 const int _tunnelConditionsField = 0x282;
