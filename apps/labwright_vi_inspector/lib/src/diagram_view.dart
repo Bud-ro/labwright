@@ -15,7 +15,8 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaintFlags,
         LwPaintPart,
         LwTerminalHolderRole,
-        LwTypeCode;
+        LwTypeCode,
+        lwCatalog;
 import 'package:material_ui/material_ui.dart';
 
 import 'bd_text_font.dart';
@@ -399,6 +400,11 @@ const int _channelMask = 0xff;
 const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
+
+final Map<int, String> _terminalTexts = {
+  for (final row in lwCatalog.typeCodes)
+    if (row.terminalText.isNotEmpty) row.code.value: row.terminalText,
+};
 
 int _dimChannel(int c) => math.min(_channelMax, _disabledFloor + (c >> 1));
 
@@ -1856,7 +1862,7 @@ class BdDiagramPainter extends CustomPainter {
             (shellParent?.cls == LwObjectClass.constant &&
                 sceneDrawnConstText(shellParent) != null)
         ? null
-        : typeCodeGlyph(object.typeCode!);
+        : _terminalTexts[object.typeCode!];
     if (glyph != null &&
         box.width >= 6.0 * glyph.length + 10 &&
         box.height >= 13) {
@@ -4142,7 +4148,7 @@ class _ViImageStrip extends StatelessWidget {
         children: [
           if (icon != null)
             _tile(
-              'VI icon (${icon.depth.bits}-bit)',
+              'VI icon (${icon.depth.value}-bit)',
               CustomPaint(
                 size: const Size(36, 36),
                 painter: LegacyIconPainter(icon),

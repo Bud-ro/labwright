@@ -1101,7 +1101,7 @@
    {"name":"icons","type":{"slice":{"ref":"Icon"}},"offset":8,"doc":"ascending by depth, then by id"},
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":264,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":280,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1118,12 +1118,13 @@
    {"name":"primitive_side","type":"u32","offset":208,"doc":"the side of the square node of a built-in function, in pixels"},
    {"name":"icon_offsets","type":{"slice":{"ref":"CatalogIconOffset"}},"offset":216,"doc":"where the terminals of a built-in function count from in its node, for the functions whose terminals do not span their icon"},
    {"name":"tag_names","type":{"slice":{"ref":"CatalogTagName"}},"offset":232,"doc":"what the resources of each tag hold, ascending by tag"},
-   {"name":"produced","type":{"slice":{"ref":"CatalogProduced"}},"offset":248,"doc":"what an output terminal of a built-in function carries where the terminal names no type"}]},
+   {"name":"produced","type":{"slice":{"ref":"CatalogProduced"}},"offset":248,"doc":"what an output terminal of a built-in function carries where the terminal names no type"},
+   {"name":"icon_palettes","type":{"slice":{"ref":"CatalogIconPalette"}},"offset":264,"doc":"the colors of the pixels of an icon at each depth"}]},
   {"kind":"struct","name":"Icon","c_name":"lw_icon","size":1056,"align":8,"doc":"An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds icons of many ids.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"depth","type":{"ref":"IconDepth"},"offset":24},
-   {"name":"pixels","type":{"array":"u8","len":1024},"offset":28,"doc":"the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see `rgb`"}]},
+   {"name":"pixels","type":{"array":"u8","len":1024},"offset":28,"doc":"the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see `catalog.icon_palettes`"}]},
   {"kind":"struct","name":"DocResource","c_name":"lw_doc_resource","size":40,"align":8,"doc":"A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.","members":[
    {"name":"tag","type":{"array":"u8","len":4},"offset":0},
    {"name":"id","type":"i32","offset":4},
@@ -1162,11 +1163,12 @@
    {"name":"id","type":{"ref":"FieldId"},"offset":2},
    {"name":"holds","type":{"ref":"FieldHolds"},"offset":4},
    {"name":"width","type":{"ref":"FieldWidth"},"offset":5}]},
-  {"kind":"struct","name":"CatalogTypeCode","c_name":"lw_catalog_type_code","size":4,"align":1,"doc":"What a type of a code holds.","members":[
+  {"kind":"struct","name":"CatalogTypeCode","c_name":"lw_catalog_type_code","size":24,"align":8,"doc":"What a type of a code holds.","members":[
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
    {"name":"shape","type":{"ref":"TypeShape"},"offset":1,"doc":"the member of the type's `as` it holds"},
    {"name":"number","type":{"ref":"TypeNumber"},"offset":2,"doc":"how a number of the type is held"},
-   {"name":"family","type":{"ref":"TypeFamily"},"offset":3,"doc":"the family of values the type holds"}]},
+   {"name":"family","type":{"ref":"TypeFamily"},"offset":3,"doc":"the family of values the type holds"},
+   {"name":"terminal_text","type":"text","offset":8,"doc":"the text LabVIEW writes on a block diagram terminal of the type; empty where it writes none"}]},
   {"kind":"struct","name":"CatalogRefnumKind","c_name":"lw_catalog_refnum_kind","size":6,"align":2,"doc":"What a refnum type of a kind holds.","members":[
    {"name":"kind","type":{"ref":"RefnumKind"},"offset":0},
    {"name":"holds","type":{"ref":"RefnumLayoutMember"},"offset":2,"doc":"the member of the refnum's `as` it holds"},
@@ -1185,6 +1187,9 @@
   {"kind":"struct","name":"CatalogProduced","c_name":"lw_catalog_produced","size":8,"align":4,"doc":"The type code of what an output terminal of a built-in function carries where the terminal names no type.","members":[
    {"name":"id","type":"u32","offset":0},
    {"name":"code","type":{"ref":"TypeCode"},"offset":4}]},
+  {"kind":"struct","name":"CatalogIconPalette","c_name":"lw_catalog_icon_palette","size":24,"align":8,"doc":"The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.","members":[
+   {"name":"depth","type":{"ref":"IconDepth"},"offset":0},
+   {"name":"colors","type":{"slice":"u32"},"offset":8}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},

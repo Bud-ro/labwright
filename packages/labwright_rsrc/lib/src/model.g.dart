@@ -2349,6 +2349,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct iconOffsets;
   external LwSliceStruct tagNames;
   external LwSliceStruct produced;
+  external LwSliceStruct iconPalettes;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -2393,7 +2394,7 @@ final class LwCatalog extends LwView {
       LwSlice<LwCatalogRecordField>._(address + 144, 6, LwCatalogRecordField._, _owner);
 
   /// every type code the library names
-  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 160, 4, LwCatalogTypeCode._, _owner);
+  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 160, 24, LwCatalogTypeCode._, _owner);
 
   /// every refnum kind the library names
   List<LwCatalogRefnumKind> get refnumKinds =>
@@ -2417,6 +2418,10 @@ final class LwCatalog extends LwView {
   /// what an output terminal of a built-in function carries where the terminal names no type
   List<LwCatalogProduced> get produced => LwSlice<LwCatalogProduced>._(address + 248, 8, LwCatalogProduced._, _owner);
 
+  /// the colors of the pixels of an icon at each depth
+  List<LwCatalogIconPalette> get iconPalettes =>
+      LwSlice<LwCatalogIconPalette>._(address + 264, 24, LwCatalogIconPalette._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -2436,6 +2441,7 @@ final class LwCatalog extends LwView {
     ('icon_offsets', _refs('CatalogIconOffset', iconOffsets)),
     ('tag_names', _refs('CatalogTagName', tagNames)),
     ('produced', _refs('CatalogProduced', produced)),
+    ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
   ];
 }
 
@@ -2461,7 +2467,7 @@ final class LwIcon extends LwView {
   LwIconDepth get depth => LwIconDepth.of(_u32(address + 24));
 
   /// the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
-  /// `rgb`
+  /// `catalog.icon_palettes`
   Uint8List get pixels => _u8n(address + 28, 1024, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -2680,6 +2686,7 @@ final class LwCatalogTypeCodeStruct extends Struct {
   external int number;
   @Uint8()
   external int family;
+  external LwSliceStruct terminalText;
 }
 
 /// What a type of a code holds.
@@ -2697,12 +2704,16 @@ final class LwCatalogTypeCode extends LwView {
   /// the family of values the type holds
   LwTypeFamily get family => LwTypeFamily.of(_u8(address + 3));
 
+  /// the text LabVIEW writes on a block diagram terminal of the type; empty where it writes none
+  String get terminalText => _text(address + 8);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('code', code),
     ('shape', shape),
     ('number', number),
     ('family', family),
+    ('terminal_text', terminalText),
   ];
 }
 
@@ -2815,6 +2826,23 @@ final class LwCatalogProduced extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('id', id), ('code', code)];
+}
+
+final class LwCatalogIconPaletteStruct extends Struct {
+  @Uint32()
+  external int depth;
+  external LwSliceStruct colors;
+}
+
+/// The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.
+final class LwCatalogIconPalette extends LwView {
+  LwCatalogIconPalette._(super.address, super.owner) : super._();
+
+  LwIconDepth get depth => LwIconDepth.of(_u32(address));
+  Uint32List get colors => _u32s(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('depth', depth), ('colors', colors)];
 }
 
 final class LwVersionStruct extends Struct {
@@ -6937,6 +6965,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'CatalogIconOffset' => LwCatalogIconOffset._(address, owner).memberValues,
   'CatalogTagName' => LwCatalogTagName._(address, owner).memberValues,
   'CatalogProduced' => LwCatalogProduced._(address, owner).memberValues,
+  'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
   'Version' => LwVersion._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
@@ -7071,6 +7100,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogIconOffset': sizeOf<LwCatalogIconOffsetStruct>(),
   'CatalogTagName': sizeOf<LwCatalogTagNameStruct>(),
   'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
+  'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
   'Version': sizeOf<LwVersionStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),

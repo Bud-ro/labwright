@@ -11,62 +11,13 @@ pub const Icon = extern struct {
     name: Slice(u8),
     depth: Depth,
     /// DRAFT: the rows top first, each left to right, every pixel the index of its color in the palette of
-    /// `depth`: see `rgb`
+    /// `depth`: see `catalog.icon_palettes`
     pixels: [side * side]u8,
 
     pub const side = 32;
 
     /// DRAFT: Bits per pixel.
     pub const Depth = enum(u32) { one = 1, four = 4, eight = 8 };
-
-    /// DRAFT: The color of `index` at `depth` as 0xRRGGBB: at depth one 0 is white and 1 black; at four and
-    /// eight the Mac OS standard palettes, whose eight-bit palette is a cube of six levels of each primary,
-    /// red slowest, from white, then ramps of ten levels of red, green, blue and gray, then black.
-    pub fn rgb(depth: Depth, index: u8) u32 {
-        return switch (depth) {
-            .one => if (index == 0) white else black,
-            .four => sixteen[index & 0xf],
-            .eight => if (index < cube_len) cubeColor(index) else if (index == black_index) black else rampColor(index - cube_len),
-        };
-    }
-
-    test rgb {
-        const std = @import("std");
-        try std.testing.expectEqual(0xffffff, rgb(.eight, 0));
-        try std.testing.expectEqual(0xffff00, rgb(.eight, 5));
-        try std.testing.expectEqual(0xccffff, rgb(.eight, 36));
-        try std.testing.expectEqual(0xee0000, rgb(.eight, 215));
-        try std.testing.expectEqual(0x111111, rgb(.eight, 254));
-        try std.testing.expectEqual(0x000000, rgb(.eight, 255));
-        try std.testing.expectEqual(0xdd0000, rgb(.four, 3));
-    }
-
-    const white = 0xffffff;
-    const black = 0x000000;
-    const black_index = 255;
-    const levels = 6;
-    const level_step = 0x33;
-    const cube_len = levels * levels * levels - 1;
-    const ramp_len = 10;
-    const ramp = [ramp_len]u8{ 0xee, 0xdd, 0xbb, 0xaa, 0x88, 0x77, 0x55, 0x44, 0x22, 0x11 };
-    const sixteen = [16]u32{ 0xffffff, 0xffff00, 0xff6600, 0xdd0000, 0xff0099, 0x330099, 0x0000dd, 0x0099ff, 0x00bb00, 0x006600, 0x663300, 0x996633, 0xbbbbbb, 0x888888, 0x444444, 0x000000 };
-
-    fn cubeColor(i: u8) u32 {
-        const r: u32 = 0xff - level_step * @as(u32, i / (levels * levels));
-        const g: u32 = 0xff - level_step * @as(u32, i / levels % levels);
-        const b: u32 = 0xff - level_step * @as(u32, i % levels);
-        return r << 16 | g << 8 | b;
-    }
-
-    fn rampColor(i: u8) u32 {
-        const v: u32 = ramp[i % ramp_len];
-        return switch (i / ramp_len) {
-            0 => v << 16,
-            1 => v << 8,
-            2 => v,
-            else => v << 16 | v << 8 | v,
-        };
-    }
 };
 
 /// DRAFT: A picture of a document, a whole PNG or MNG file.

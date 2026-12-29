@@ -2,6 +2,7 @@
 //! diagram heaps, how a field is written, the kind of each class of object, the type codes, the built-in
 //! functions and the tags of resources.
 
+const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
 const Type = @import("model/types.zig").Type;
 
@@ -675,6 +676,30 @@ pub const TypeCode = enum(u8) {
         };
     }
 
+    /// DRAFT: The text LabVIEW writes on a block diagram terminal of a type of the code: the representation of a
+    /// number, TF of a boolean, abc of a string; empty where it writes none.
+    pub fn terminalText(code: TypeCode) []const u8 {
+        return switch (code) {
+            .i8 => "I8",
+            .i16 => "I16",
+            .i32 => "I32",
+            .i64 => "I64",
+            .u8 => "U8",
+            .u16 => "U16",
+            .u32 => "U32",
+            .u64 => "U64",
+            .sgl => "SGL",
+            .dbl => "DBL",
+            .ext => "EXT",
+            .complex_sgl => "CSG",
+            .complex_dbl => "CDB",
+            .complex_ext => "CXT",
+            .boolean => "TF",
+            .string, .c_string => "abc",
+            .void, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .path, .picture, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .cluster, .cluster_variant, .variant, .measure_data, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => "",
+        };
+    }
+
     /// DRAFT: Which member of `Type.as` a type of the code holds.
     pub fn shape(code: TypeCode) Type.Shape {
         return switch (code) {
@@ -1250,3 +1275,50 @@ pub const Produced = struct { id: u32, code: TypeCode };
 pub const produced = [_]Produced{
     .{ .id = 1608, .code = .u8 }, // TODO: whether String To Byte Array's output is of this code or an array of it is not established
 };
+
+/// DRAFT: The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.
+pub const IconPalette = struct { depth: Icon.Depth, colors: []const u32 };
+
+/// DRAFT: At depth one, 0 is white and 1 black; at four and eight the Mac OS standard palettes, whose eight-bit
+/// palette is a cube of six levels of each primary, red slowest, from white, then ramps of ten levels of red,
+/// green, blue and gray, then black.
+pub const icon_palettes = [_]IconPalette{
+    .{ .depth = .one, .colors = &.{ 0xffffff, 0x000000 } },
+    .{ .depth = .four, .colors = &.{ 0xffffff, 0xfcf305, 0xff6402, 0xdd0806, 0xf20884, 0x4600a5, 0x0000d4, 0x02abea, 0x1fb714, 0x006411, 0x562c05, 0x90713a, 0xc0c0c0, 0x808080, 0x404040, 0x000000 } },
+    .{ .depth = .eight, .colors = &mac_eight_bit },
+};
+
+const mac_eight_bit = palette: {
+    const levels = 6;
+    const level_step = 0x33;
+    const cube_len = levels * levels * levels - 1;
+    const ramp = [_]u32{ 0xee, 0xdd, 0xbb, 0xaa, 0x88, 0x77, 0x55, 0x44, 0x22, 0x11 };
+    var all: [256]u32 = undefined;
+    for (all[0..cube_len], 0..) |*c, i| {
+        const r: u32 = 0xff - level_step * (i / (levels * levels));
+        const g: u32 = 0xff - level_step * (i / levels % levels);
+        const b: u32 = 0xff - level_step * (i % levels);
+        c.* = r << 16 | g << 8 | b;
+    }
+    for (ramp, 0..) |v, i| {
+        all[cube_len + i] = v << 16;
+        all[cube_len + ramp.len + i] = v << 8;
+        all[cube_len + 2 * ramp.len + i] = v;
+        all[cube_len + 3 * ramp.len + i] = v << 16 | v << 8 | v;
+    }
+    all[all.len - 1] = 0x000000;
+    break :palette all;
+};
+
+test icon_palettes {
+    const std = @import("std");
+    const eight = icon_palettes[2].colors;
+    try std.testing.expectEqual(0xffffff, eight[0]);
+    try std.testing.expectEqual(0xffff00, eight[5]);
+    try std.testing.expectEqual(0xccffff, eight[36]);
+    try std.testing.expectEqual(0xee0000, eight[215]);
+    try std.testing.expectEqual(0x111111, eight[254]);
+    try std.testing.expectEqual(0x000000, eight[255]);
+    try std.testing.expectEqual(0xdd0806, icon_palettes[1].colors[3]);
+    try std.testing.expectEqual(0x000000, icon_palettes[0].colors[1]);
+}

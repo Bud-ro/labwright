@@ -105,7 +105,7 @@ class ViImagesView extends StatelessWidget {
                     context,
                     clipboard,
                     encodeLegacyIconPng(icon),
-                    '${icon.depth.bits}-bit icon',
+                    '${icon.depth.value}-bit icon',
                   ),
                 ),
             ],
@@ -118,7 +118,7 @@ class ViImagesView extends StatelessWidget {
   String? _matchNote(ViIcon icon, List<ViIcon> icons) {
     for (final other in icons) {
       if (identical(other, icon)) break;
-      if (other.sameGrid(icon)) return '${other.depth.bits}-bit';
+      if (other.sameGrid(icon)) return '${other.depth.value}-bit';
     }
     return null;
   }
@@ -211,7 +211,7 @@ class _LegacyIconTile extends StatelessWidget {
   Widget build(BuildContext context) => _ImageTile(
     onCopy: onCopy,
     caption:
-        'VI icon · ${icon.depth.bits}-bit'
+        'VI icon · ${icon.depth.value}-bit'
         '${sameAs != null ? ' · identical grid to $sameAs' : ''}',
     child: CustomPaint(
       size: const Size(128, 128),

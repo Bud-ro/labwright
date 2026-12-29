@@ -44,6 +44,7 @@ typedef struct lw_slice_catalog_primitive lw_slice_catalog_primitive;
 typedef struct lw_slice_catalog_icon_offset lw_slice_catalog_icon_offset;
 typedef struct lw_slice_catalog_tag_name lw_slice_catalog_tag_name;
 typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
+typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_slice_u8 lw_slice_u8;
 typedef struct lw_icon lw_icon;
@@ -62,6 +63,8 @@ typedef struct lw_catalog_primitive lw_catalog_primitive;
 typedef struct lw_catalog_icon_offset lw_catalog_icon_offset;
 typedef struct lw_catalog_tag_name lw_catalog_tag_name;
 typedef struct lw_catalog_produced lw_catalog_produced;
+typedef struct lw_slice_u32 lw_slice_u32;
+typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_version lw_version;
 typedef struct lw_settings lw_settings;
@@ -104,7 +107,6 @@ typedef struct lw_slice_metafile_record lw_slice_metafile_record;
 typedef struct lw_metafile lw_metafile;
 typedef struct lw_text_record lw_text_record;
 typedef struct lw_slice_symbol lw_slice_symbol;
-typedef struct lw_slice_u32 lw_slice_u32;
 typedef struct lw_page_setup lw_page_setup;
 typedef struct lw_timestamp lw_timestamp;
 typedef union lw_data_as lw_data_as;
@@ -1675,6 +1677,11 @@ struct lw_slice_catalog_produced {
   size_t len;
 };
 
+struct lw_slice_catalog_icon_palette {
+  const lw_catalog_icon_palette *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -1712,6 +1719,8 @@ struct lw_catalog {
   lw_slice_catalog_tag_name tag_names;
   // what an output terminal of a built-in function carries where the terminal names no type
   lw_slice_catalog_produced produced;
+  // the colors of the pixels of an icon at each depth
+  lw_slice_catalog_icon_palette icon_palettes;
 };
 
 struct lw_slice_u8 {
@@ -1727,7 +1736,7 @@ struct lw_icon {
   lw_slice_u8 name;
   lw_icon_depth depth;
   // the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
-  // `rgb`
+  // `catalog.icon_palettes`
   uint8_t pixels[1024];
 };
 
@@ -1808,6 +1817,8 @@ struct lw_catalog_type_code {
   lw_type_number number;
   // the family of values the type holds
   lw_type_family family;
+  // the text LabVIEW writes on a block diagram terminal of the type; empty where it writes none
+  lw_slice_u8 terminal_text;
 };
 
 // What a refnum type of a kind holds.
@@ -1847,6 +1858,17 @@ struct lw_catalog_tag_name {
 struct lw_catalog_produced {
   uint32_t id;
   lw_type_code code;
+};
+
+struct lw_slice_u32 {
+  const uint32_t *ptr;
+  size_t len;
+};
+
+// The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.
+struct lw_catalog_icon_palette {
+  lw_icon_depth depth;
+  lw_slice_u32 colors;
 };
 
 struct lw_slice_stamp {
@@ -2274,11 +2296,6 @@ struct lw_text_record {
 
 struct lw_slice_symbol {
   const lw_symbol *ptr;
-  size_t len;
-};
-
-struct lw_slice_u32 {
-  const uint32_t *ptr;
   size_t len;
 };
 
@@ -3579,7 +3596,11 @@ static_assert(sizeof(lw_slice_catalog_produced) == 16, "lw_slice_catalog_produce
 static_assert(alignof(lw_slice_catalog_produced) == 8, "lw_slice_catalog_produced");
 static_assert(offsetof(lw_slice_catalog_produced, ptr) == 0, "lw_slice_catalog_produced.ptr");
 static_assert(offsetof(lw_slice_catalog_produced, len) == 8, "lw_slice_catalog_produced.len");
-static_assert(sizeof(lw_catalog) == 264, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_icon_palette) == 16, "lw_slice_catalog_icon_palette");
+static_assert(alignof(lw_slice_catalog_icon_palette) == 8, "lw_slice_catalog_icon_palette");
+static_assert(offsetof(lw_slice_catalog_icon_palette, ptr) == 0, "lw_slice_catalog_icon_palette.ptr");
+static_assert(offsetof(lw_slice_catalog_icon_palette, len) == 8, "lw_slice_catalog_icon_palette.len");
+static_assert(sizeof(lw_catalog) == 280, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -3598,6 +3619,7 @@ static_assert(offsetof(lw_catalog, primitive_side) == 208, "lw_catalog.primitive
 static_assert(offsetof(lw_catalog, icon_offsets) == 216, "lw_catalog.icon_offsets");
 static_assert(offsetof(lw_catalog, tag_names) == 232, "lw_catalog.tag_names");
 static_assert(offsetof(lw_catalog, produced) == 248, "lw_catalog.produced");
+static_assert(offsetof(lw_catalog, icon_palettes) == 264, "lw_catalog.icon_palettes");
 static_assert(sizeof(lw_slice_u8) == 16, "lw_slice_u8");
 static_assert(alignof(lw_slice_u8) == 8, "lw_slice_u8");
 static_assert(offsetof(lw_slice_u8, ptr) == 0, "lw_slice_u8.ptr");
@@ -3655,12 +3677,13 @@ static_assert(offsetof(lw_catalog_record_field, class_) == 0, "lw_catalog_record
 static_assert(offsetof(lw_catalog_record_field, id) == 2, "lw_catalog_record_field.id");
 static_assert(offsetof(lw_catalog_record_field, holds) == 4, "lw_catalog_record_field.holds");
 static_assert(offsetof(lw_catalog_record_field, width) == 5, "lw_catalog_record_field.width");
-static_assert(sizeof(lw_catalog_type_code) == 4, "lw_catalog_type_code");
-static_assert(alignof(lw_catalog_type_code) == 1, "lw_catalog_type_code");
+static_assert(sizeof(lw_catalog_type_code) == 24, "lw_catalog_type_code");
+static_assert(alignof(lw_catalog_type_code) == 8, "lw_catalog_type_code");
 static_assert(offsetof(lw_catalog_type_code, code) == 0, "lw_catalog_type_code.code");
 static_assert(offsetof(lw_catalog_type_code, shape) == 1, "lw_catalog_type_code.shape");
 static_assert(offsetof(lw_catalog_type_code, number) == 2, "lw_catalog_type_code.number");
 static_assert(offsetof(lw_catalog_type_code, family) == 3, "lw_catalog_type_code.family");
+static_assert(offsetof(lw_catalog_type_code, terminal_text) == 8, "lw_catalog_type_code.terminal_text");
 static_assert(sizeof(lw_catalog_refnum_kind) == 6, "lw_catalog_refnum_kind");
 static_assert(alignof(lw_catalog_refnum_kind) == 2, "lw_catalog_refnum_kind");
 static_assert(offsetof(lw_catalog_refnum_kind, kind) == 0, "lw_catalog_refnum_kind.kind");
@@ -3684,6 +3707,14 @@ static_assert(sizeof(lw_catalog_produced) == 8, "lw_catalog_produced");
 static_assert(alignof(lw_catalog_produced) == 4, "lw_catalog_produced");
 static_assert(offsetof(lw_catalog_produced, id) == 0, "lw_catalog_produced.id");
 static_assert(offsetof(lw_catalog_produced, code) == 4, "lw_catalog_produced.code");
+static_assert(sizeof(lw_slice_u32) == 16, "lw_slice_u32");
+static_assert(alignof(lw_slice_u32) == 8, "lw_slice_u32");
+static_assert(offsetof(lw_slice_u32, ptr) == 0, "lw_slice_u32.ptr");
+static_assert(offsetof(lw_slice_u32, len) == 8, "lw_slice_u32.len");
+static_assert(sizeof(lw_catalog_icon_palette) == 24, "lw_catalog_icon_palette");
+static_assert(alignof(lw_catalog_icon_palette) == 8, "lw_catalog_icon_palette");
+static_assert(offsetof(lw_catalog_icon_palette, depth) == 0, "lw_catalog_icon_palette.depth");
+static_assert(offsetof(lw_catalog_icon_palette, colors) == 8, "lw_catalog_icon_palette.colors");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");
@@ -3965,10 +3996,6 @@ static_assert(sizeof(lw_slice_symbol) == 16, "lw_slice_symbol");
 static_assert(alignof(lw_slice_symbol) == 8, "lw_slice_symbol");
 static_assert(offsetof(lw_slice_symbol, ptr) == 0, "lw_slice_symbol.ptr");
 static_assert(offsetof(lw_slice_symbol, len) == 8, "lw_slice_symbol.len");
-static_assert(sizeof(lw_slice_u32) == 16, "lw_slice_u32");
-static_assert(alignof(lw_slice_u32) == 8, "lw_slice_u32");
-static_assert(offsetof(lw_slice_u32, ptr) == 0, "lw_slice_u32.ptr");
-static_assert(offsetof(lw_slice_u32, len) == 8, "lw_slice_u32.len");
 static_assert(sizeof(lw_page_setup) == 96, "lw_page_setup");
 static_assert(alignof(lw_page_setup) == 8, "lw_page_setup");
 static_assert(offsetof(lw_page_setup, unknown_4) == 0, "lw_page_setup.unknown_4");

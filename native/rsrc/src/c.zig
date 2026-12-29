@@ -69,6 +69,8 @@ pub const Catalog = extern struct {
     tag_names: Slice(Row(catalog.TagName)),
     /// DRAFT: what an output terminal of a built-in function carries where the terminal names no type
     produced: Slice(Row(catalog.Produced)),
+    /// DRAFT: the colors of the pixels of an icon at each depth
+    icon_palettes: Slice(Row(catalog.IconPalette)),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -79,6 +81,8 @@ pub const Catalog = extern struct {
         number: lw.types.Type.Number,
         /// DRAFT: the family of values the type holds
         family: lw.types.Type.Family,
+        /// DRAFT: the text LabVIEW writes on a block diagram terminal of the type; empty where it writes none
+        terminal_text: Slice(u8),
     };
 
     /// DRAFT: What a refnum type of a kind holds.
@@ -94,7 +98,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -138,7 +142,7 @@ fn rows(T: type, comptime all: []const T) Slice(Crossing(T)) {
 const the_catalog: Catalog = blk: {
     @setEvalBranchQuota(1 << 20);
     var codes: []const Catalog.TypeCode = &.{};
-    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{Catalog.TypeCode{ .code = code, .shape = code.shape(), .number = code.number(), .family = code.family() }};
+    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{Catalog.TypeCode{ .code = code, .shape = code.shape(), .number = code.number(), .family = code.family(), .terminal_text = .of(code.terminalText()) }};
     var kinds: []const Catalog.RefnumKind = &.{};
     for (std.enums.values(catalog.RefnumKind)) |kind| {
         const l = kind.layout();
@@ -164,6 +168,7 @@ const the_catalog: Catalog = blk: {
         .icon_offsets = rows(catalog.IconOffset, &catalog.icon_offsets),
         .tag_names = rows(catalog.TagName, &catalog.tag_names),
         .produced = rows(catalog.Produced, &catalog.produced),
+        .icon_palettes = rows(catalog.IconPalette, &catalog.icon_palettes),
     };
 };
 

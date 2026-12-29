@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
-import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/image_clipboard.dart';
@@ -224,27 +223,6 @@ void main() {
     expect(find.textContaining('VI icon · 1-bit'), findsOneWidget);
     expect(find.textContaining('identical grid to 4-bit'), findsOneWidget);
     expect(find.byTooltip('Copy image to clipboard'), findsNWidgets(3));
-  });
-
-  test('macIconArgb maps ICON (1-bit): 1=black, 0=white', () {
-    expect(macIconArgb(IconDepth.mono, 1), 0xFF000000);
-    expect(macIconArgb(IconDepth.mono, 0), 0xFFFFFFFF);
-  });
-
-  test('macIconArgb maps icl4 indices to the Mac 16-color palette', () {
-    expect(macIconArgb(IconDepth.fourBit, 0), 0xFFFFFFFF);
-    expect(macIconArgb(IconDepth.fourBit, 3), 0xFFDD0806);
-    expect(macIconArgb(IconDepth.fourBit, 6), 0xFF0000D4);
-    expect(macIconArgb(IconDepth.fourBit, 15), 0xFF000000);
-  });
-
-  test('macIconArgb maps icl8 indices to the Mac 256-color palette', () {
-    expect(macIconArgb(IconDepth.eightBit, 0), 0xFFFFFFFF);
-    expect(macIconArgb(IconDepth.eightBit, 5), 0xFFFFFF00);
-    expect(macIconArgb(IconDepth.eightBit, 35), 0xFFFF0000);
-    expect(macIconArgb(IconDepth.eightBit, 215), 0xFFEE0000);
-    expect(macIconArgb(IconDepth.eightBit, 245), 0xFFEEEEEE);
-    expect(macIconArgb(IconDepth.eightBit, 255), 0xFF000000);
   });
 
   testWidgets('icl8 painter draws each index in its palette color', (

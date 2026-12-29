@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_vi_inspector/src/mac_palette.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwIconDepth;
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
@@ -16,7 +16,7 @@ ViIcon _ringIcon({bool gap = false}) {
     bytes[corner] = 0;
   }
   if (gap) bytes[16 * dim] = 0;
-  return ViIcon(IconDepth.eightBit, bytes);
+  return ViIcon(LwIconDepth.eight, bytes);
 }
 
 void main() {
@@ -41,7 +41,7 @@ void main() {
     final bytes = Uint8List(ViIcon.width * ViIcon.height)
       ..fillRange(0, ViIcon.width * ViIcon.height, 0xff);
     expect(
-      legacyIconTransparency(ViIcon(IconDepth.eightBit, bytes)).any((t) => t),
+      legacyIconTransparency(ViIcon(LwIconDepth.eight, bytes)).any((t) => t),
       isFalse,
     );
   });

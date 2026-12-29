@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' as lw;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
-import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -106,7 +105,7 @@ void main() {
     tester,
   ) async {
     final images = ViImages(
-      icons: [ViIcon(IconDepth.eightBit, Uint8List(1024))],
+      icons: [ViIcon(lw.LwIconDepth.eight, Uint8List(1024))],
     );
     await pumpBody(
       tester,

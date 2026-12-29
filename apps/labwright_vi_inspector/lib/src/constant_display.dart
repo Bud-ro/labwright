@@ -58,26 +58,6 @@ List<num>? sceneArrayNumbers(SceneConstant? constant) =>
     ? null
     : constant.numbers;
 
-String? typeCodeGlyph(int code) => switch (LwTypeCode(code)) {
-  LwTypeCode.i8 => 'I8',
-  LwTypeCode.i16 => 'I16',
-  LwTypeCode.i32 => 'I32',
-  LwTypeCode.i64 => 'I64',
-  LwTypeCode.u8 => 'U8',
-  LwTypeCode.u16 => 'U16',
-  LwTypeCode.u32 => 'U32',
-  LwTypeCode.u64 => 'U64',
-  LwTypeCode.sgl => 'SGL',
-  LwTypeCode.dbl => 'DBL',
-  LwTypeCode.ext => 'EXT',
-  LwTypeCode.complexSgl => 'CSG',
-  LwTypeCode.complexDbl => 'CDB',
-  LwTypeCode.complexExt => 'CXT',
-  LwTypeCode.boolean => 'TF',
-  LwTypeCode.string || LwTypeCode.cString => 'abc',
-  _ => null,
-};
-
 bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
   LwTypeFamily.integer ||
   LwTypeFamily.enumeration ||
