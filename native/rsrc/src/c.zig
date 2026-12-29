@@ -192,13 +192,14 @@ pub const bytes_members = [_]BytesMember{
     .{ .holder = lw.tree.CallLibrary, .name = "path" },
     .{ .holder = lw.geometry.Route, .name = "marks" },
     .{ .holder = lw.types.Type, .name = "unknown" },
-    .{ .holder = @import("model/types.zig").Function, .name = "unknown_list" },
+    .{ .holder = lw.types.Function, .name = "unknown_list" },
     .{ .holder = lw.links.Link, .name = "unknown" },
     .{ .holder = lw.links.Link.Api, .name = "unknown_head" },
     .{ .holder = lw.links.Link.Api, .name = "unknown_data" },
-    .{ .holder = @import("model/tree.zig").Elements, .name = "numbers" },
+    .{ .holder = lw.types.Elements, .name = "numbers" },
     .{ .holder = @FieldType(lw.tree.Value, "as"), .name = "bytes" },
-    .{ .holder = @FieldType(lw.tree.Value, "as"), .name = "typed" },
+    .{ .holder = @FieldType(lw.types.Data, "as"), .name = "bytes" },
+    .{ .holder = @FieldType(lw.types.Data, "as"), .name = "typed" },
 };
 
 /// DRAFT: A union member `as` of `holder`, and the member of `holder` whose value says which of its
@@ -208,8 +209,9 @@ pub const Tagged = struct { holder: type, tag: []const u8, select: fn (comptime_
 pub const tagged = [_]Tagged{
     .{ .holder = lw.tree.Object, .tag = "kind", .select = byName(catalog.Kind) },
     .{ .holder = lw.tree.Value, .tag = "kind", .select = byName(lw.tree.Value.Kind) },
+    .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
-    .{ .holder = @import("model/types.zig").Refnum, .tag = "kind", .select = refnumHolds },
+    .{ .holder = lw.types.Refnum, .tag = "kind", .select = refnumHolds },
     .{ .holder = lw.info.Str, .tag = "kind", .select = byName(lw.info.Str.Kind) },
 };
 

@@ -12,8 +12,8 @@ const flat = @import("flat.zig");
 const model = @import("../model/types.zig");
 const Slice = @import("../model/slice.zig").Slice;
 const types = @import("types.zig");
-const Value = @import("../model/tree.zig").Value;
 const Version = @import("../model/versions.zig").Version;
+const Data = model.Data;
 const DataSpace = model.DataSpace;
 const Type = model.Type;
 
@@ -109,14 +109,14 @@ pub fn encode(gpa: std.mem.Allocator, page: CodePage, version: ?Version, top: []
 pub fn values(c: anytype, space: *DataSpace) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (C.reads) {
-        const all = try c.arena.alloc(Value, space.types.len);
+        const all = try c.arena.alloc(Data, space.types.len);
         @memset(all, .empty);
         space.values = .of(all);
     } else if (space.values.len != space.types.len) return C.refused;
     for (space.types.items(), space.flags.items(), @constCast(space.values.items())) |t, f, *v| try entry(c, t, f, v);
 }
 
-fn entry(c: anytype, t: *const Type, f: DataSpace.Flags, v: *Value) @TypeOf(c.*).Error!void {
+fn entry(c: anytype, t: *const Type, f: DataSpace.Flags, v: *Data) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (f.bit_3 or f.bit_10 or f.bit_11) return nothing(c, v);
     if (f.whole_value or f.has_save_data) return flat.value(c, t, v);
@@ -125,7 +125,7 @@ fn entry(c: anytype, t: *const Type, f: DataSpace.Flags, v: *Value) @TypeOf(c.*)
     if (held.len == 0 or cluster.code != .cluster) return nothing(c, v);
     const members = cluster.as.cluster.members.items();
     if (C.reads) {
-        const all = try c.arena.alloc(Value, members.len);
+        const all = try c.arena.alloc(Data, members.len);
         @memset(all, .empty);
         v.* = .{ .kind = .cluster, .as = .{ .cluster = .of(all) } };
     } else if (v.kind != .cluster or v.as.cluster.len != members.len) return C.refused;
@@ -141,7 +141,7 @@ fn entry(c: anytype, t: *const Type, f: DataSpace.Flags, v: *Value) @TypeOf(c.*)
     }
 }
 
-fn nothing(c: anytype, v: *const Value) @TypeOf(c.*).Error!void {
+fn nothing(c: anytype, v: *const Data) @TypeOf(c.*).Error!void {
     if (!@TypeOf(c.*).reads and !(v.kind == .typed and v.as.typed.len == 0)) return @TypeOf(c.*).refused;
 }
 
@@ -205,7 +205,7 @@ test values {
     try std.testing.expect(r.done());
     try std.testing.expectEqual(7, space.values.items()[0].as.integer);
     try std.testing.expectEqual(-2, space.values.items()[1].as.cluster.items()[2].as.integer);
-    try std.testing.expectEqual(Value.Kind.typed, space.values.items()[1].as.cluster.items()[1].kind);
-    try std.testing.expectEqual(Value.Kind.typed, space.values.items()[2].kind);
+    try std.testing.expectEqual(Data.Kind.typed, space.values.items()[1].as.cluster.items()[1].kind);
+    try std.testing.expectEqual(Data.Kind.typed, space.values.items()[2].kind);
     try std.testing.expectEqualSlices(u8, body, try codec.encode(values, a, .windows_1252, r.version, &space));
 }

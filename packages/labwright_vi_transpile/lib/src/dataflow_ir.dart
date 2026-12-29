@@ -226,19 +226,19 @@ class LvSubViUnit extends LvUnit {
 }
 
 class LvConstant {
-  LvConstant(LwValue value, LwType? type) {
+  LvConstant(LwData value, LwType? type) {
     switch (value.kind) {
-      case LwValueKind.integer:
+      case LwDataKind.integer:
         numeric = value.integer;
-      case LwValueKind.single:
+      case LwDataKind.single:
         numeric = value.single;
-      case LwValueKind.double$:
+      case LwDataKind.double$:
         numeric = value.double$;
-      case LwValueKind.boolean:
+      case LwDataKind.boolean:
         boolValue = value.boolean;
-      case LwValueKind.text:
+      case LwDataKind.text:
         text = value.text;
-      case LwValueKind.array:
+      case LwDataKind.array:
         final elements = value.array!;
         final dims = arrayDims = elements.dimensions.toList();
         final count = dims.fold(1, (count, size) => count * size);
@@ -248,7 +248,7 @@ class LvConstant {
           textArray = const [];
         } else if (elements.elements.isEmpty) {
           if (element != null) array = _numbers(elements.numbers, element.code, count);
-        } else if (elements.elements.every((item) => item.kind == LwValueKind.text)) {
+        } else if (elements.elements.every((item) => item.kind == LwDataKind.text)) {
           textArray = [for (final item in elements.elements) item.text!];
         }
       case _:

@@ -57,7 +57,7 @@ const Walker = struct {
                 call(visit, "list", v.as.list);
                 for (v.as.list.items.items()) |item| w.value(item.value, panel, holder, depth, visit);
             },
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
         }
     }
 };
@@ -431,9 +431,13 @@ fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds 
 
 fn kindOf(holds: lw.catalog.Holds) lw.tree.Value.Kind {
     return switch (holds) {
-        .typed_least, .typed_flat => .typed,
+        .typed_least, .typed_flat => .data,
         inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type => |h| @field(lw.tree.Value.Kind, @tagName(h)),
     };
+}
+
+fn least(kind: lw.types.Data.Kind) bool {
+    return kind == .typed or kind == .integer or kind == .single or kind == .double;
 }
 
 const Holding = struct {
@@ -454,12 +458,11 @@ const Holding = struct {
                 return;
             },
             .reference => return,
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type, .data => {},
         }
         if (holds == .number) return;
-        if (v.kind == kindOf(holds)) return;
+        if (v.kind == kindOf(holds) and (holds != .typed_least or least(v.as.data.kind))) return;
         if (holds == .type and v.kind == .number and s.typeless) return;
-        if (holds == .typed_least and (v.kind == .integer or v.kind == .single or v.kind == .double)) return;
         if (holds == .typed_flat and v.kind != .number and v.kind != .bytes) return;
         if (v.kind == .boolean) return s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds true", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds });
         s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds {t} of {d} bytes", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds, v.kind, if (v.kind == .bytes) v.as.bytes.len else 4 });
@@ -547,7 +550,7 @@ fn firstIn(v: lw.tree.Value, class: lw.catalog.Class) ?*const lw.tree.Object {
         .list => for (v.as.list.items.items()) |item| {
             if (firstIn(item.value, class)) |found| return found;
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
     }
     return null;
 }
@@ -573,8 +576,8 @@ fn ringOf(checked: ?*Ctx, ring: *const lw.tree.Object) Ring {
     const values = out.values orelse return out;
     const double = if (objectType(ring)) |t| t.code == .dbl else false;
     for (values.items.items()) |item| {
-        const want: lw.tree.Value.Kind = if (double) .double else .integer;
-        if (item.value.kind != want) if (checked) |ctx| ctx.fail("a ring value of kind {t} in a ring of type DBL {}", .{ item.value.kind, double });
+        const want: lw.types.Data.Kind = if (double) .double else .integer;
+        if (item.value.kind != .data or item.value.as.data.kind != want) if (checked) |ctx| ctx.fail("a ring value of kind {t} in a ring of type DBL {}", .{ item.value.kind, double });
     }
     if (values.items.len != out.items or values.len != out.items) if (checked) |ctx| ctx.fail("{d} values for {d} items", .{ values.items.len, out.items });
     return out;
@@ -596,7 +599,7 @@ const Rings = struct {
             var want: i64 = shown;
             if (r.values) |l| {
                 for (l.items.items()) |item| {
-                    if (item.index == shown and item.value.kind == .integer) want = item.value.as.integer;
+                    if (item.index == shown and item.value.kind == .data and item.value.as.data.kind == .integer) want = item.value.as.data.as.integer;
                 }
             }
             if (held.as.integer != want) s.ctx.fail("a constant holds {d}, its ring shows item {d} of value {d}", .{ held.as.integer, shown, want });
@@ -653,31 +656,36 @@ fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.tre
         .object => eachUnder(ctx, depths, depth + 1, v.as.object, check),
         .record => for (v.as.record.rest.items()) |f| underValue(ctx, depths, depth, owner, f.id, f.value, check),
         .list => for (v.as.list.items.items()) |item| underValue(ctx, depths, depth, owner, id, item.value, check),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
     }
 }
 
 fn typedRead(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
-    if (v.kind != .typed) return;
+    if (v.kind != .data or v.as.data.kind != .typed) return;
+    const len = v.as.data.as.typed.len;
     const t = objectType(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
     const r = lw.types.resolved(t);
-    if (r.code == .refnum) return ctx.fail("field 0x{x}: {d} bytes of a refnum of kind 0x{x}", .{ @backingInt(id), v.as.typed.len, @backingInt(r.as.refnum.kind) });
-    ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), v.as.typed.len, @backingInt(t.code) });
+    if (r.code == .refnum) return ctx.fail("field 0x{x}: {d} bytes of a refnum of kind 0x{x}", .{ @backingInt(id), len, @backingInt(r.as.refnum.kind) });
+    ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), len, @backingInt(t.code) });
 }
 
 const seconds_1970 = 2_082_844_800;
 const seconds_2100 = 6_185_289_600;
 
-fn dated(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
+fn dated(ctx: *Ctx, owner: *const lw.tree.Object, _: lw.catalog.FieldId, v: lw.tree.Value) void {
+    if (v.kind == .data) datedData(ctx, owner, v.as.data.*);
+}
+
+fn datedData(ctx: *Ctx, owner: *const lw.tree.Object, v: lw.types.Data) void {
     switch (v.kind) {
         .timestamp => {
             const t = v.as.timestamp;
             if (t.seconds == 0 and t.fraction == 0) return;
             if (t.seconds < seconds_1970 or t.seconds >= seconds_2100) ctx.fail("object {d} holds a time {d} s after 1904", .{ owner.oid, t.seconds });
         },
-        .array => for (v.as.array.elements.items()) |e| dated(ctx, owner, id, e),
-        .cluster => for (v.as.cluster.items()) |e| dated(ctx, owner, id, e),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .path, .refnum, .variant => {},
+        .array => for (v.as.array.elements.items()) |e| datedData(ctx, owner, e),
+        .cluster => for (v.as.cluster.items()) |e| datedData(ctx, owner, e),
+        .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .path, .refnum, .variant, .object => {},
     }
 }
 

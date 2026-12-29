@@ -44,7 +44,7 @@ fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
-fn namedBy(ctx: *Ctx, k: usize, v: lw.tree.Value) void {
+fn namedBy(ctx: *Ctx, k: usize, v: lw.types.Data) void {
     if (v.kind == .cluster) {
         for (v.as.cluster.items()) |m| namedBy(ctx, k, m);
         return;

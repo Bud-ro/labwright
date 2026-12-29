@@ -5,7 +5,7 @@ const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
-const Variant = @import("tree.zig").Variant;
+const Variant = @import("types.zig").Variant;
 
 // TODO: which texts name which font, and the roles of the three predefined fonts, are not decoded.
 /// DRAFT: The fonts of a document; the first three are predefined.

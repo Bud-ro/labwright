@@ -3,6 +3,7 @@
 const std = @import("std");
 
 const catalog = @import("../catalog.zig");
+const Data = @import("types.zig").Data;
 const geometry = @import("geometry.zig");
 const Image = @import("pictures.zig").Image;
 const Link = @import("links.zig").Link;
@@ -10,7 +11,6 @@ const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
-const Version = @import("versions.zig").Version;
 const End = geometry.End;
 const Paint = geometry.Paint;
 const Route = geometry.Route;
@@ -542,7 +542,7 @@ pub const Constant = extern struct {
     ddoRef: ?*const Object = null,
     /// DRAFT: the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data
     /// space its tdOffset names, which emit writes there, and no bytes where that data space is not decoded
-    constValue: Value = .empty,
+    constValue: Data = .empty,
 };
 
 pub const Control = extern struct {
@@ -553,11 +553,11 @@ pub const Control = extern struct {
     borderColor: Color = .{},
     /// DRAFT: of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where
     /// the file stores none
-    stdNumMin: Value = .empty,
+    stdNumMin: Data = .empty,
     /// DRAFT: the greatest value it takes
-    stdNumMax: Value = .empty,
+    stdNumMax: Data = .empty,
     /// DRAFT: the step by which it changes its value
-    stdNumInc: Value = .empty,
+    stdNumInc: Data = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of partRole 16
     label: ?*const Object = null,
 };
@@ -573,7 +573,7 @@ pub const Dco = extern struct {
     // TODO: of a path, a refnum, a time stamp and the other types whose default value is not known, and of a
     // cluster that holds one, the member holds no bytes where the file stores no value.
     /// DRAFT: the value the control holds when the VI is loaded, of the object's type
-    defaultData: Value = .empty,
+    defaultData: Data = .empty,
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.
@@ -694,74 +694,13 @@ pub const Value = extern struct {
         list: *const List,
         /// DRAFT: null where the file names no object
         reference: ?*const Object,
-        // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
-        // number, a variant, a picture, a refnum of a kind whose flattened form is not decoded or a type that holds
-        // one, or of an object whose type is not known; in a data space, also of a block or a pointer.
-        typed: Slice(u8),
         /// DRAFT: the entry of the document's top types that names the type
         type: *const *const Type,
-        /// DRAFT: a value of an integer or enumeration type
-        integer: i64,
-        /// DRAFT: a value of a single-precision type
-        single: f32,
-        /// DRAFT: a value of a double-precision type
-        double: f64,
-        /// DRAFT: a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128
-        /// number, most significant byte first
-        extended: [16]u8,
-        /// DRAFT: a value of a complex single-precision type: its real part, then its imaginary part
-        complex_single: [2]f32,
-        /// DRAFT: a value of a complex double-precision type: its real part, then its imaginary part
-        complex_double: [2]f64,
-        timestamp: Timestamp,
-        path: *const Path,
-        /// DRAFT: a value of a refnum type: the word that names the object it refers to while the VI runs
-        refnum: u32,
-        array: *const Elements,
-        /// DRAFT: a value of a cluster type: the value of each member, in order
-        cluster: Slice(Value),
-        variant: *const Variant,
+        /// DRAFT: a value of the object's type
+        data: *const Data,
     },
 
-    pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, typed, type, integer, single, double, extended, complex_single, complex_double, timestamp, path, refnum, array, cluster, variant };
-
-    /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
-    pub const empty: Value = .{ .kind = .typed, .as = .{ .typed = .empty } };
-};
-
-/// DRAFT: A value of an array type: the size of each dimension and the elements, the last dimension varying
-/// fastest.
-pub const Elements = extern struct {
-    dimensions: Slice(u32),
-    /// DRAFT: of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in
-    /// the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
-    numbers: Slice(u8),
-    /// DRAFT: of an array of any other type, the elements; else empty
-    elements: Slice(Value),
-};
-
-/// DRAFT: A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the
-/// types it holds, the one of them its value is of, and its named attributes. A string value holding a control
-/// character but tab, line feed and carriage return is held as bytes.
-pub const Variant = extern struct {
-    version: Version,
-    types: Slice(Type),
-    /// DRAFT: null when the variant holds no value
-    type: ?*const Type,
-    value: Value,
-    attributes: Slice(Attribute),
-
-    pub const Attribute = extern struct {
-        name: Slice(u8),
-        value: Variant,
-    };
-};
-
-/// DRAFT: A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction
-/// of a second in units of 2^-64 s.
-pub const Timestamp = extern struct {
-    seconds: i64,
-    fraction: u64,
+    pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, type, data };
 };
 
 pub const Rect = extern struct { top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0 };

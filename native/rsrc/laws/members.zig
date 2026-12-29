@@ -50,7 +50,7 @@ fn Walk(T: type) type {
                 .object => object(visit, v.as.object, holder),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value, holder),
                 .list => for (v.as.list.items.items()) |item| value(visit, item.value, holder),
-                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
             }
         }
     };

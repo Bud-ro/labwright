@@ -22,6 +22,7 @@ const versions = @import("../model/versions.zig");
 const zlib = @import("zlib.zig");
 const CodePage = text.CodePage;
 const Doc = model.Doc;
+const Data = @import("../model/types.zig").Data;
 const DataSpace = @import("../model/types.zig").DataSpace;
 const Heap = @import("../model/tree.zig").Heap;
 const Icon = @import("../model/pictures.zig").Icon;
@@ -30,7 +31,6 @@ const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
 const Settings = versions.Settings;
 const Stamp = versions.Stamp;
-const Value = @import("../model/tree.zig").Value;
 const Version = versions.Version;
 
 const Tag = [4]u8;
@@ -447,7 +447,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     }
     for (read_heaps.typed) |t| {
         const of = heap.typeOf(t.owner) orelse continue;
-        if (try heap.typedValue(arena, page, t.form, of, t.value.as.typed.items())) |v| t.value.* = v;
+        if (try heap.typedValue(arena, page, t.form, of, t.data.as.typed.items())) |v| t.data.* = v;
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
     const decoded = try read_heaps.check(arena, page, heap_bodies);
@@ -688,7 +688,7 @@ fn Candidate(T: type) type {
 
 /// DRAFT: The values `body`, a DFDS resource, holds of `space`, their texts in `page`; empty where it does not
 /// hold them in the form `maps.values` reads and writes.
-fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const types.Type, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Value) {
+fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const types.Type, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Data) {
     if (space.types.len == 0) return .empty;
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;

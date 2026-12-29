@@ -14,9 +14,9 @@ const Slice = @import("../model/slice.zig").Slice;
 const text = @import("text.zig");
 const type_list = @import("types.zig");
 const types = @import("../model/types.zig");
+const Data = types.Data;
 const Type = types.Type;
-const Value = model.Value;
-const Variant = model.Variant;
+const Variant = types.Variant;
 const Version = @import("../model/versions.zig").Version;
 
 const max_depth = 64;
@@ -25,11 +25,11 @@ const handle_len = 4;
 const count_len = 4;
 
 /// DRAFT: Reads or writes `v`, a value of type `t`.
-pub fn value(c: anytype, t: *const Type, v: *Value) @TypeOf(c.*).Error!void {
+pub fn value(c: anytype, t: *const Type, v: *Data) @TypeOf(c.*).Error!void {
     return nested(c, t, v, 0);
 }
 
-fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Error!void {
+fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (depth == max_depth) return C.refused;
     if (!C.reads and v.kind == .object) return nested(c, of, @constCast(try heldBy(c, v.as.object)), depth + 1);
@@ -85,11 +85,11 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
         .array => {
             const dimensions = t.as.array.dimensions.len;
             if (C.reads) {
-                const e = try c.arena.create(model.Elements);
+                const e = try c.arena.create(types.Elements);
                 e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
                 v.* = .{ .kind = .array, .as = .{ .array = e } };
             }
-            const e: *model.Elements = @constCast(v.as.array);
+            const e: *types.Elements = @constCast(v.as.array);
             if (!C.reads and e.dimensions.len != dimensions) return C.refused;
             try c.many(dimensions, u32, &e.dimensions, size);
             var count: usize = 1;
@@ -101,7 +101,7 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
         },
         .cluster => {
             const members = t.as.cluster.members.items();
-            if (C.reads) v.* = .{ .kind = .cluster, .as = .{ .cluster = .of(try c.arena.alloc(Value, members.len)) } };
+            if (C.reads) v.* = .{ .kind = .cluster, .as = .{ .cluster = .of(try c.arena.alloc(Data, members.len)) } };
             if (v.as.cluster.len != members.len) return C.refused;
             for (members, @constCast(v.as.cluster.items())) |m, *x| try nested(c, m, x, depth + 1);
         },
@@ -134,7 +134,7 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
             const n = t.as.block_of.count;
             if (C.reads) {
                 if (n > c.body.len - c.at and leastLen(t.as.block_of.of) != 0) return C.refused;
-                const e = try c.arena.create(model.Elements);
+                const e = try c.arena.create(types.Elements);
                 e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
                 v.* = .{ .kind = .array, .as = .{ .array = e } };
             } else if (v.as.array.dimensions.len != 0) return C.refused;
@@ -158,7 +158,7 @@ fn nested(c: anytype, of: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Err
 }
 
 /// DRAFT: The value object `o` holds of a data space entry that names it: a constant's constValue, a DCO's defaultData.
-fn heldBy(c: anytype, o: *const model.Object) @TypeOf(c.*).Error!*const Value {
+fn heldBy(c: anytype, o: *const model.Object) @TypeOf(c.*).Error!*const Data {
     if (o.kind == .constant) return &o.as.constant.constValue;
     if (o.kind == .dco) return &o.as.dco.defaultData;
     return @TypeOf(c.*).refused;
@@ -222,7 +222,7 @@ fn attribute(c: anytype, a: *Variant.Attribute) @TypeOf(c.*).Error!void {
 
 /// DRAFT: The value a variant holds: as `value` reads it, but a string holding a control character but tab, line
 /// feed and carriage return, which is held as bytes.
-fn heldValue(c: anytype, t: *const Type, v: *Value, depth: usize) @TypeOf(c.*).Error!void {
+fn heldValue(c: anytype, t: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (types.resolved(t).code == .string) {
         if (C.reads and c.body.len - c.at >= count_len) {
@@ -235,7 +235,7 @@ fn heldValue(c: anytype, t: *const Type, v: *Value, depth: usize) @TypeOf(c.*).E
 }
 
 /// DRAFT: Reads or writes the `n` bytes of a block, whose layout the type does not give.
-fn block(c: anytype, n: usize, v: *Value) @TypeOf(c.*).Error!void {
+fn block(c: anytype, n: usize, v: *Data) @TypeOf(c.*).Error!void {
     if (@TypeOf(c.*).reads) v.* = .{ .kind = .typed, .as = .{ .typed = .empty } };
     try c.run(n, &v.as.typed);
 }
@@ -305,11 +305,11 @@ fn fixedLen(of: *const Type) usize {
     };
 }
 
-fn elements(c: anytype, element: *const Type, count: usize, all: *Slice(Value), depth: usize) @TypeOf(c.*).Error!void {
+fn elements(c: anytype, element: *const Type, count: usize, all: *Slice(Data), depth: usize) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (C.reads) {
         if (count > c.body.len - c.at and leastLen(element) != 0) return C.refused;
-        all.* = .of(try c.arena.alloc(Value, count));
+        all.* = .of(try c.arena.alloc(Data, count));
     } else if (all.len != count) return C.refused;
     for (@constCast(all.items())) |*x| try nested(c, element, x, depth + 1);
 }
@@ -335,14 +335,14 @@ fn leastLen(of: *const Type) usize {
     };
 }
 
-fn integer(c: anytype, T: type, v: *Value) @TypeOf(c.*).Error!void {
+fn integer(c: anytype, T: type, v: *Data) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     var x: T = if (C.reads) 0 else if (T == u64) @bitCast(v.as.integer) else std.math.cast(T, v.as.integer) orelse return C.refused;
     try c.int(T, &x);
     if (C.reads) v.* = .{ .kind = .integer, .as = .{ .integer = if (T == u64) @bitCast(x) else x } };
 }
 
-fn float(c: anytype, Bits: type, x: anytype, v: ?*Value, kind: Value.Kind) @TypeOf(c.*).Error!void {
+fn float(c: anytype, Bits: type, x: anytype, v: ?*Data, kind: Data.Kind) @TypeOf(c.*).Error!void {
     var bits: Bits = @bitCast(x.*);
     try c.int(Bits, &bits);
     if (@TypeOf(c.*).reads) {
@@ -353,11 +353,11 @@ fn float(c: anytype, Bits: type, x: anytype, v: ?*Value, kind: Value.Kind) @Type
 
 /// DRAFT: The value of type `t` that `bytes` hold whole, its texts in `page` and its parts allocated with
 /// `arena`; null where they hold no value of `t` or one this grammar does not read.
-pub fn read(arena: std.mem.Allocator, page: text.CodePage, t: *const Type, bytes: []const u8) error{OutOfMemory}!?Value {
+pub fn read(arena: std.mem.Allocator, page: text.CodePage, t: *const Type, bytes: []const u8) error{OutOfMemory}!?Data {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     var r: codec.Reader = .{ .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
-    var v: Value = .empty;
+    var v: Data = .empty;
     value(&r, t, &v) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
     if (!r.done()) return null;
     for (texts.items) |s| s.* = .of(try text.toUtf8(arena, page, s.items()) orelse return null);
@@ -366,7 +366,7 @@ pub fn read(arena: std.mem.Allocator, page: text.CodePage, t: *const Type, bytes
 
 /// DRAFT: The flattened bytes of `v`, a value of type `t`, its texts in `page`, allocated with `gpa`; null where
 /// `v` is no value of `t` this grammar writes or holds a text `page` has no code for.
-pub fn write(gpa: std.mem.Allocator, page: text.CodePage, t: *const Type, v: *const Value) error{OutOfMemory}!?[]u8 {
+pub fn write(gpa: std.mem.Allocator, page: text.CodePage, t: *const Type, v: *const Data) error{OutOfMemory}!?[]u8 {
     var w: codec.Writer = .{ .gpa = gpa, .page = page, .version = null };
     defer w.out.deinit(gpa);
     value(&w, t, @constCast(v)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
@@ -375,10 +375,10 @@ pub fn write(gpa: std.mem.Allocator, page: text.CodePage, t: *const Type, v: *co
 
 /// DRAFT: The default value of `t`, its parts allocated with `arena`: zero, false, an empty text, an array of no
 /// elements, a cluster of the defaults of its members; a value of no bytes for a type whose default is not known.
-pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Value {
+pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Data {
     if (!hasDefault(of)) return .empty;
     const t = types.resolved(of);
-    var v: Value = .{ .kind = kindOf(t), .as = undefined };
+    var v: Data = .{ .kind = kindOf(t), .as = undefined };
     switch (v.kind) {
         .integer => v.as = .{ .integer = 0 },
         .single => v.as = .{ .single = 0 },
@@ -389,7 +389,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Val
         .boolean => v.as = .{ .boolean = false },
         .text => v.as = .{ .text = .empty },
         .array => {
-            const e = try arena.create(model.Elements);
+            const e = try arena.create(types.Elements);
             const zeros = try arena.alloc(u32, t.as.array.dimensions.len);
             @memset(zeros, 0);
             e.* = .{ .dimensions = .of(zeros), .numbers = .empty, .elements = .empty };
@@ -397,17 +397,17 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Val
         },
         .cluster => {
             const members = t.as.cluster.members.items();
-            const all = try arena.alloc(Value, members.len);
+            const all = try arena.alloc(Data, members.len);
             for (members, all) |m, *x| x.* = try default(arena, m);
             v.as = .{ .cluster = .of(all) };
         },
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => return .empty,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => return .empty,
     }
     return v;
 }
 
 /// DRAFT: Whether `v` is the default value of `t`, a value of no bytes for a type whose default is not known.
-pub fn isDefault(of: *const Type, v: Value) bool {
+pub fn isDefault(of: *const Type, v: Data) bool {
     if (!hasDefault(of)) return v.kind == .typed and v.as.typed.len == 0;
     const t = types.resolved(of);
     if (v.kind != kindOf(t)) return false;
@@ -424,7 +424,7 @@ pub fn isDefault(of: *const Type, v: Value) bool {
         .cluster => for (t.as.cluster.members.items(), v.as.cluster.items()) |m, x| {
             if (!isDefault(m, x)) break false;
         } else true,
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => false,
     };
 }
 
@@ -439,13 +439,13 @@ fn hasDefault(of: *const Type) bool {
         .cluster => for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
         } else true,
-        .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .timestamp, .path, .refnum, .variant => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => false,
     };
 }
 
 /// DRAFT: The kind of value that stands for a value of `t`, a type after its typedefs; `typed` for a type this
 /// grammar does not read.
-fn kindOf(t: *const Type) Value.Kind {
+fn kindOf(t: *const Type) Data.Kind {
     return switch (t.code.number()) {
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
         .single => .single,
@@ -485,7 +485,7 @@ test read {
 
     const v = (try read(a, .windows_1252, &array, bytes)).?;
 
-    try std.testing.expectEqual(Value.Kind.array, v.kind);
+    try std.testing.expectEqual(Data.Kind.array, v.kind);
     try std.testing.expectEqual(2, v.as.array.dimensions.items()[0]);
     const first = v.as.array.elements.items()[0].as.cluster.items();
     try std.testing.expectEqual(-2, first[0].as.integer);
@@ -536,7 +536,7 @@ test default {
     try std.testing.expect(!isDefault(&matrix, read_back));
     try std.testing.expectEqual(0xfffe, std.mem.bytesToValue(u16, read_back.as.array.numbers.items()[2..4]));
     try std.testing.expectEqualSlices(u8, bytes, (try write(a, .windows_1252, &matrix, &read_back)).?);
-    try std.testing.expectEqual(Value.Kind.typed, (try default(a, &with_path)).kind);
+    try std.testing.expectEqual(Data.Kind.typed, (try default(a, &with_path)).kind);
 }
 
 fn topVariant(c: anytype, v: *Variant) @TypeOf(c.*).Error!void {

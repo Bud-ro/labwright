@@ -166,7 +166,7 @@ void main() {
         final value = o.constant?.constValue;
         if (value?.cluster case final members?) {
           clusters++;
-          expect(members.map((m) => m.kind), everyElement(isA<LwValueKind>()));
+          expect(members.map((m) => m.kind), everyElement(isA<LwDataKind>()));
         }
         if (value?.array case final a?) {
           arrays++;

@@ -403,8 +403,8 @@ class FrontPanelPainter extends CustomPainter {
       !old.members.containsAll(members);
 }
 
-String? formatControlRange(LwValue minimum, LwValue maximum) {
-  num? number(LwValue v) => v.double$ ?? v.single ?? v.integer ?? v.number;
+String? formatControlRange(LwData minimum, LwData maximum) {
+  num? number(LwData v) => v.double$ ?? v.single ?? v.integer;
   final lo = number(minimum), hi = number(maximum);
   if (lo == null && hi == null) return null;
   String text(num v) =>

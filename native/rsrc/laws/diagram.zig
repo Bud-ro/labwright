@@ -31,7 +31,7 @@ fn Walk(V: type) type {
                 .object => object(visit, v.as.object),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value),
                 .list => for (v.as.list.items.items()) |item| value(visit, item.value),
-                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+                .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
             }
         }
     };
@@ -484,6 +484,16 @@ fn zero(v: lw.tree.Value) bool {
     return switch (v.kind) {
         .number => v.as.number == 0,
         .boolean => !v.as.boolean,
+        .text => v.as.text.len == 0,
+        .bytes => std.mem.allEqual(u8, v.as.bytes.items(), 0),
+        .data => zeroData(v.as.data.*),
+        .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => false,
+    };
+}
+
+fn zeroData(v: lw.types.Data) bool {
+    return switch (v.kind) {
+        .boolean => !v.as.boolean,
         .integer => v.as.integer == 0,
         .single => @as(u32, @bitCast(v.as.single)) == 0,
         .double => @as(u64, @bitCast(v.as.double)) == 0,
@@ -497,9 +507,9 @@ fn zero(v: lw.tree.Value) bool {
             if (d != 0) break false;
         } else true,
         .cluster => for (v.as.cluster.items()) |m| {
-            if (!zero(m)) break false;
+            if (!zeroData(m)) break false;
         } else true,
-        .texts, .rect, .point, .color, .object, .record, .list, .reference, .type, .complex_single, .complex_double, .path, .variant => false,
+        .complex_single, .complex_double, .path, .variant, .object => false,
     };
 }
 
@@ -523,7 +533,7 @@ const UnstoredDefaults = struct {
         if (k < 0 or k >= space.flags.len) return;
         const i: usize = @intCast(k);
         if (!space.flags.items()[i].bit_11) return;
-        if (space.values.len != 0 and !internal.eql(space.values.items()[i], lw.tree.Value.empty)) return;
+        if (space.values.len != 0 and !internal.eql(space.values.items()[i], lw.types.Data.empty)) return;
         if (!zero(v)) s.ctx.fail("constant {d} of type {?t} holds a defaultData of kind {t} that is not zero", .{ o.oid, if (o.typeDescIndex) |t| lw.types.resolved(t.*).code else null, v.kind });
     }
 };

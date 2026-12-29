@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const Data = @import("types.zig").Data;
 const Doc = @import("document.zig").Doc;
 const Heap = tree.Heap;
 const Object = tree.Object;
@@ -16,6 +17,7 @@ const Value = @import("tree.zig").Value;
 pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
     if (T == Value) return sameValue(a, b);
+    if (T == Data) return sameData(a, b);
     if (T == Str) return a.id == b.id and a.kind == b.kind and switch (a.kind) {
         .text => eql(a.as.text, b.as.text),
         .variant => eql(a.as.variant, b.as.variant),
@@ -60,17 +62,21 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
 fn sameValue(a: Value, b: Value) bool {
     if (a.kind != b.kind) return false;
     switch (a.kind) {
-        .single => return @as(u32, @bitCast(a.as.single)) == @as(u32, @bitCast(b.as.single)),
-        .double => return @as(u64, @bitCast(a.as.double)) == @as(u64, @bitCast(b.as.double)),
-        .complex_single => return @as(u64, @bitCast(a.as.complex_single)) == @as(u64, @bitCast(b.as.complex_single)),
-        .complex_double => return @as(u128, @bitCast(a.as.complex_double)) == @as(u128, @bitCast(b.as.complex_double)),
         .reference => {
             const x = a.as.reference orelse return b.as.reference == null;
             const y = b.as.reference orelse return false;
             return x.oid == y.oid;
         },
         .object => return sameObject(a.as.object, b.as.object),
-        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .extended, .timestamp, .path, .refnum, .array, .cluster, .variant => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .type, .data => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+    }
+}
+
+fn sameData(a: Data, b: Data) bool {
+    if (a.kind != b.kind) return false;
+    switch (a.kind) {
+        .object => return sameObject(a.as.object, b.as.object),
+        inline .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

@@ -402,7 +402,7 @@ fn iconEdits(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 /// DRAFT: The line break and the byte after the text that leads the bytes of `v`.
-fn leadOf(v: lw.tree.Value) []const u8 {
+fn leadOf(v: lw.types.Data) []const u8 {
     if (v.kind != .bytes) return "no bytes";
     const b = v.as.bytes.items();
     const k = std.mem.findAny(u8, b, "\r\n") orelse return "no line break";

@@ -1,10 +1,12 @@
-//! DRAFT: The types of a document: what LabVIEW calls type descriptors. Every type is laid out for C.
+//! DRAFT: The types of a document, what LabVIEW calls type descriptors, and the data of those types. Every type
+//! is laid out for C.
 
 const std = @import("std");
 
 const catalog = @import("../catalog.zig");
+const Object = @import("tree.zig").Object;
+const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
-const Value = @import("tree.zig").Value;
 const Version = @import("versions.zig").Version;
 
 /// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
@@ -246,6 +248,83 @@ pub const FixedPoint = extern struct {
     };
 };
 
+/// DRAFT: A value of a LabVIEW type: `kind` says which member of `as` holds it.
+pub const Data = extern struct {
+    kind: Kind,
+    as: extern union {
+        // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
+        // number, a variant, a picture, a refnum of a kind whose flattened form is not decoded or a type that holds
+        // one, or of an object whose type is not known; in a data space, also of a block or a pointer.
+        typed: Slice(u8),
+        boolean: bool,
+        /// DRAFT: a value of an integer or enumeration type
+        integer: i64,
+        /// DRAFT: a value of a single-precision type
+        single: f32,
+        /// DRAFT: a value of a double-precision type
+        double: f64,
+        /// DRAFT: a value of an extended-precision type, as LabVIEW flattens it: the bits of an IEEE 754 binary128
+        /// number, most significant byte first
+        extended: [16]u8,
+        /// DRAFT: a value of a complex single-precision type: its real part, then its imaginary part
+        complex_single: [2]f32,
+        /// DRAFT: a value of a complex double-precision type: its real part, then its imaginary part
+        complex_double: [2]f64,
+        text: Slice(u8),
+        /// DRAFT: a string a variant holds that holds a control character but tab, line feed and carriage return
+        bytes: Slice(u8),
+        timestamp: Timestamp,
+        path: *const Path,
+        /// DRAFT: a value of a refnum type: the word that names the object it refers to while the VI runs
+        refnum: u32,
+        array: *const Elements,
+        /// DRAFT: a value of a cluster type: the value of each member, in order
+        cluster: Slice(Data),
+        variant: *const Variant,
+        /// DRAFT: of an entry of a data space, the object that holds its value
+        object: *const Object,
+    },
+
+    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, object };
+
+    /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
+    pub const empty: Data = .{ .kind = .typed, .as = .{ .typed = .empty } };
+};
+
+/// DRAFT: A value of an array type: the size of each dimension and the elements, the last dimension varying
+/// fastest.
+pub const Elements = extern struct {
+    dimensions: Slice(u32),
+    /// DRAFT: of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in
+    /// the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
+    numbers: Slice(u8),
+    /// DRAFT: of an array of any other type, the elements; else empty
+    elements: Slice(Data),
+};
+
+/// DRAFT: A value of a variant type, which carries its own type: the version of LabVIEW that flattened it, the
+/// types it holds, the one of them its value is of, and its named attributes.
+pub const Variant = extern struct {
+    version: Version,
+    types: Slice(Type),
+    /// DRAFT: null when the variant holds no value
+    type: ?*const Type,
+    value: Data,
+    attributes: Slice(Attribute),
+
+    pub const Attribute = extern struct {
+        name: Slice(u8),
+        value: Variant,
+    };
+};
+
+/// DRAFT: A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction
+/// of a second in units of 2^-64 s.
+pub const Timestamp = extern struct {
+    seconds: i64,
+    fraction: u64,
+};
+
 /// DRAFT: A data space: the run of the top types it holds values of, and how it holds each.
 pub const DataSpace = extern struct {
     /// DRAFT: the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of
@@ -259,7 +338,7 @@ pub const DataSpace = extern struct {
     /// hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
     /// other members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant
     /// or before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
-    values: Slice(Value) = .empty,
+    values: Slice(Data) = .empty,
     /// DRAFT: of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
     own_types: Slice(Type) = .empty,
 

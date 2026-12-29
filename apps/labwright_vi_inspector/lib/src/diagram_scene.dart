@@ -188,9 +188,8 @@ double _quad(Uint8List b) {
   return sign * (1 + mantissa) * math.pow(2, exponent - 16383);
 }
 
-num? _number(LwValue v) =>
+num? _number(LwData v) =>
     v.integer ??
-    v.number ??
     v.single ??
     v.double$ ??
     (v.extended == null ? null : _quad(v.extended!));
@@ -202,14 +201,14 @@ final Map<int, LwNumber> _numberOf = {
 final class SceneConstant {
   SceneConstant._(this.value, this.type, {this.format, this.firstShown = 0});
 
-  final LwValue value;
+  final LwData value;
   final LwType? type;
   final String? format;
   final int firstShown;
 
   late final LwType? _resolved = type == null ? null : sceneResolved(type!);
 
-  bool get isArray => value.kind == LwValueKind.array;
+  bool get isArray => value.kind == LwDataKind.array;
 
   int? get elementCode => type?.array?.element.code.value;
 
@@ -221,7 +220,7 @@ final class SceneConstant {
 
   bool? get boolean {
     if (value.boolean case final b?) return b;
-    final n = value.number ?? value.integer;
+    final n = value.integer;
     return _isBoolean && n != null ? n != 0 : null;
   }
 

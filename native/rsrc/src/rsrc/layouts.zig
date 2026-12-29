@@ -13,7 +13,7 @@ const Path = @import("../model/links.zig").Path;
 const Picc = @import("../model/pictures.zig").Picc;
 const pictures = @import("../model/pictures.zig");
 const Slice = @import("../model/slice.zig").Slice;
-const Variant = @import("../model/tree.zig").Variant;
+const Variant = @import("../model/types.zig").Variant;
 
 const font_table_version = "\x00\x01";
 const predefined_fonts = "\x00\x03";

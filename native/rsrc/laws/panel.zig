@@ -60,7 +60,7 @@ const Collect = struct {
             .object => c.object(v.as.object),
             .record => for (v.as.record.rest.items()) |f| c.value(f.value),
             .list => for (v.as.list.items.items()) |item| c.value(item.value),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
         }
     }
 };
@@ -157,12 +157,12 @@ fn tdOffset(o: *const lw.tree.Object) ?usize {
 
 /// DRAFT: The value a data space entry of a DCO holds of its control: the entry's value, or of a panel operation
 /// cluster the one member that holds bytes.
-fn heldValue(v: lw.tree.Value, flags: lw.types.DataSpace.Flags) ?lw.tree.Value {
+fn heldValue(v: lw.types.Data, flags: lw.types.DataSpace.Flags) ?lw.types.Data {
     if (!flags.panel_operation) return v;
     if (v.kind != .cluster) return null;
-    var found: ?lw.tree.Value = null;
+    var found: ?lw.types.Data = null;
     for (v.as.cluster.items()) |m| {
-        if (internal.eql(m, lw.tree.Value.empty)) continue;
+        if (internal.eql(m, lw.types.Data.empty)) continue;
         if (found != null) return null;
         found = m;
     }
@@ -180,10 +180,15 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
     for (p.dcos.items) |d| {
         const k = tdOffset(d) orelse continue;
         _ = arena.reset(.retain_capacity);
-        const held = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
+        const field = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
             if (f.id == .defaultData) break f.value;
         } else continue;
-        if (internal.eql(held, lw.tree.Value.empty)) continue;
+        if (field.kind != .data) {
+            ctx.fail("DCO {d} holds a default of kind {t}", .{ d.oid, field.kind });
+            continue;
+        }
+        const held = field.as.data.*;
+        if (internal.eql(held, lw.types.Data.empty)) continue;
         if (k >= space.values.len) continue;
         const entry = heldValue(space.values.items()[k], space.flags.items()[k]) orelse continue;
         const v = if (entry.kind == .object and entry.as.object == d) d.as.dco.defaultData else entry;

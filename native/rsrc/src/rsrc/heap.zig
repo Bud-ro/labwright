@@ -10,6 +10,7 @@ const catalog = @import("../catalog.zig");
 const model = @import("../model/tree.zig");
 const text = @import("text.zig");
 const CodePage = text.CodePage;
+const Data = types.Data;
 const DataSpace = types.DataSpace;
 const Field = model.Field;
 const Item = model.Item;
@@ -275,7 +276,11 @@ const Decoder = struct {
             },
             .boolean => if (bytes.len == 0) return .{ .kind = .boolean, .as = .{ .boolean = false } },
             .bytes => {},
-            .typed_least, .typed_flat => return .{ .kind = .typed, .as = .{ .typed = .of(bytes) } },
+            .typed_least, .typed_flat => {
+                const data = try d.bump.create(Data, .{ .kind = .typed, .as = .{ .typed = .of(bytes) } });
+                try d.typed.append(d.arena, .{ .data = data, .owner = d.object.?, .form = holds });
+                return .{ .kind = .data, .as = .{ .data = data } };
+            },
             .text => return .{ .kind = .text, .as = .{ .text = .of(bytes) } },
             .texts => if (try pascals(d.arena, bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
@@ -322,21 +327,19 @@ const Decoder = struct {
         const own = try d.bump.alloc(Field, d.fields.items.len - first);
         @memcpy(own, d.fields.items[first..]);
         d.fields.shrinkRetainingCapacity(first);
-        try d.fix(own, mark, holder);
+        try d.fix(own, mark);
         return own;
     }
 
     /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names, and
-    /// where each text and each value of the object's type sits.
-    fn fix(d: *Decoder, own: anytype, mark: usize, holder: Holder) Undecodable!void {
+    /// where each text sits.
+    fn fix(d: *Decoder, own: anytype, mark: usize) Undecodable!void {
         var k = mark;
         for (own) |*f| {
             if (f.value.kind == .text) try d.texts.append(d.arena, &f.value.as.text);
             if (f.value.kind == .texts) {
                 for (@constCast(f.value.as.texts.items())) |*t| try d.texts.append(d.arena, t);
             }
-            const id: u10 = if (@hasField(@TypeOf(f.*), "id")) @intCast(@backingInt(f.id)) else @backingInt(Tag.element);
-            if (f.value.kind == .typed) try d.typed.append(d.arena, .{ .value = &f.value, .owner = d.object.?, .form = holder.decl(id).holds });
             if (f.value.kind != .reference) continue;
             try d.fixups.append(d.arena, .{ .slot = &f.value.as.reference, .oid = d.pending.items[k], .heap = d.which });
             k += 1;
@@ -367,7 +370,7 @@ const Decoder = struct {
         const own = try d.bump.alloc(Item, d.items.items.len - first);
         @memcpy(own, d.items.items[first..]);
         d.items.shrinkRetainingCapacity(first);
-        try d.fix(own, mark, .{ .list = decl });
+        try d.fix(own, mark);
         return own;
     }
 
@@ -430,9 +433,9 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
 
 fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
     if (m.T == Route) return v.shape == .none;
-    if (m.T == Value) {
-        if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) == null) return eql(v.*, Value.empty);
-        const t = typeOf(o) orelse return eql(v.*, Value.empty);
+    if (m.T == Data) {
+        if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) == null) return eql(v.*, Data.empty);
+        const t = typeOf(o) orelse return eql(v.*, Data.empty);
         return flat.isDefault(t, v.*);
     }
     if (comptime isRun(m.T) or isRecord(m.T)) return isZero(m.T, v);
@@ -814,7 +817,7 @@ fn eachIn(v: Value, id: catalog.FieldId, context: anytype, comptime visit: fn (@
         .object => visit(context, v.as.object, id),
         .record => for (v.as.record.rest.items()) |f| eachIn(f.value, id, context, visit),
         .list => for (v.as.list.items.items()) |item| eachIn(item.value, id, context, visit),
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
     }
 }
 
@@ -852,7 +855,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
-            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => null,
+            .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .type, .data => null,
         },
         Slice(u8) => return switch (comptime holdsOf(m.id)) {
             .bytes => if (v.kind == .bytes) v.as.bytes else null,
@@ -877,10 +880,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             var buf: [route.max_len]u8 = undefined;
             return if (std.mem.eql(u8, route.encode(r, &buf), v.as.bytes.items())) r else null;
         },
-        Value => return switch (v.kind) {
-            .typed, .integer, .single, .double, .boolean, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => v,
-            .number, .bytes, .texts, .rect, .point, .color, .object, .record, .list, .reference, .type => null,
-        },
+        Data => return if (v.kind == .data) v.as.data.* else null,
         else => {
             if (comptime holdsOf(m.id) == .texts) return if (v.kind == .texts) v.as.texts else null;
             if (comptime !isRecord(m.T) and !isRun(m.T)) @compileError("no field converts to a member of " ++ @typeName(m.T));
@@ -913,7 +913,10 @@ fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!boo
                 if (comptime isTextRun(m.T) and holdsOf(m.id) == .texts) {
                     for (@constCast(p.items())) |*t| try d.texts.append(d.arena, t);
                 }
-                if (m.T == Value and x.kind == .typed) try d.typed.append(d.arena, .{ .value = @ptrCast(p), .owner = o, .form = holdsOf(m.id) });
+                if (m.T == Data) {
+                    assert(d.typed.items[d.typed.items.len - 1].data == v.as.data);
+                    d.typed.items[d.typed.items.len - 1].data = p;
+                }
                 if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
                     const items = v.as.list.items.items();
                     var at = d.fixups.items.len - (references(v.as.list) orelse 0);
@@ -961,7 +964,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
         ?*const Object => pointed(o, v),
-        Value => v,
+        Data => .{ .kind = .data, .as = .{ .data = get(m, o) } },
         Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
         Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
         else => @compileError("a list member has no single value"),
@@ -1370,26 +1373,31 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putHeader(sink, id, .leaf, true, .none);
             putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }});
         },
-        .boolean, .integer, .single, .double, .text, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {
+        .boolean, .text => switch (holder.decl(id).holds) {
+            .text => {
+                const stored = text.fromUtf8(sink.gpa, sink.page, v.as.text.items()) catch null orelse return sink.refuse();
+                putLeaf(sink, id, stored);
+            },
+            .typed_flat, .typed_least => sink.refuse(),
+            else => putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none),
+        },
+        .data => {
+            const data = v.as.data;
+            if (data.kind == .typed) return putLeaf(sink, id, data.as.typed.items());
             switch (holder.decl(id).holds) {
                 .typed_flat => {
-                    const bytes = flatBytes(sink.gpa, sink.page, sink.owner.?, &v) catch null orelse return sink.refuse();
+                    const bytes = flatBytes(sink.gpa, sink.page, sink.owner.?, data) catch null orelse return sink.refuse();
                     defer sink.gpa.free(bytes);
                     putLeaf(sink, id, bytes);
                 },
                 .typed_least => {
                     var b: [max_typed]u8 = undefined;
-                    putLeaf(sink, id, leastBytes(sink.owner.?, v, &b) orelse return sink.refuse());
+                    putLeaf(sink, id, leastBytes(sink.owner.?, data.*, &b) orelse return sink.refuse());
                 },
-                .text => {
-                    const stored = text.fromUtf8(sink.gpa, sink.page, v.as.text.items()) catch null orelse return sink.refuse();
-                    putLeaf(sink, id, stored);
-                },
-                else => putHeader(sink, id, .leaf, false, if (v.as.boolean) .set else .none),
+                else => sink.refuse(),
             }
         },
         .bytes => putLeaf(sink, id, v.as.bytes.items()),
-        .typed => putLeaf(sink, id, v.as.typed.items()),
         .texts => {
             var all: std.ArrayList(u8) = .empty;
             defer all.deinit(sink.gpa);
@@ -1449,7 +1457,7 @@ fn maxIn(v: Value) u32 {
         .list => for (v.as.list.items.items()) |item| {
             m = @max(m, maxIn(item.value));
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .typed, .type, .integer, .single, .double, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => {},
+        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .reference, .type, .data => {},
     }
     return m;
 }
@@ -1470,7 +1478,7 @@ fn pascals(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?[]Sl
 }
 
 /// DRAFT: A value of a field that holds a value of its object's type, before it is read against that type.
-pub const Typed = struct { value: *Value, owner: *const Object, form: catalog.Holds };
+pub const Typed = struct { data: *Data, owner: *const Object, form: catalog.Holds };
 
 const max_typed = 9;
 
@@ -1481,7 +1489,7 @@ pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry, versio
     for (entries) |e| {
         if (e.object.kind != .dco or dataSpaceHeld(e.object.class, .defaultData, version)) continue;
         const v = &e.object.as.dco.defaultData;
-        if (eql(v.*, Value.empty)) v.* = if (typeOf(e.object)) |t| try flat.default(arena, t) else .empty;
+        if (eql(v.*, Data.empty)) v.* = if (typeOf(e.object)) |t| try flat.default(arena, t) else .empty;
     }
 }
 
@@ -1506,7 +1514,7 @@ pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, spa
         if (!sameUnlabeled(entry_type, t.*) and !sameUnlabeled(types.resolved(entry_type), types.resolved(t.*))) continue;
         // TODO: an entry of bit_11, which holds no value, read as giving the object the default value of its type;
         // not established.
-        if (space.flags.items()[at].bit_11 and eql(v.*, Value.empty)) {
+        if (space.flags.items()[at].bit_11 and eql(v.*, Data.empty)) {
             target.* = try flat.default(arena, t.*);
             continue;
         }
@@ -1517,7 +1525,7 @@ pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, spa
 
 /// DRAFT: The type and the value entry `at` of `space` holds of its object: the entry's own, or of a panel operation
 /// cluster those of the member that holds the default data of the control; null where it has none.
-fn heldOf(space: *const DataSpace, at: usize) ?struct { *const Type, *Value } {
+fn heldOf(space: *const DataSpace, at: usize) ?struct { *const Type, *Data } {
     const t = space.types.items()[at];
     const v = &@constCast(space.values.items())[at];
     if (!space.flags.items()[at].panel_operation) return .{ t, v };
@@ -1566,7 +1574,7 @@ fn fewestBytes(v: i64) u4 {
 
 /// DRAFT: `stored`, the bytes of a field of `form`, read as a value of type `t`; null when they are not the
 /// bytes of a value of `t` in that form.
-pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Value {
+pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Data {
     if (form == .typed_flat) {
         const b = if (stored.len != 0 and std.mem.allEqual(u8, stored, 0)) stored[0 .. stored.len - 1] else stored;
         const v = try flat.read(arena, page, t, b) orelse return null;
@@ -1575,7 +1583,7 @@ pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds,
         return if (std.mem.eql(u8, back, stored)) v else null;
     }
     const n = t.code.number();
-    const out: Value = if (integerWidth(n)) |w| blk: {
+    const out: Data = if (integerWidth(n)) |w| blk: {
         if (stored.len == 0 or stored.len > w.len) return null;
         var v: i64 = if (@as(i8, @bitCast(stored[0])) < 0) -1 else 0;
         for (stored) |x| v = v << 8 | x;
@@ -1593,7 +1601,7 @@ pub fn typedValue(arena: std.mem.Allocator, page: CodePage, form: catalog.Holds,
 
 /// DRAFT: The bytes of `v`, a value of type `t`, in a field that holds a flattened value: its flattened form, and
 /// one zero byte more where those bytes are all zero; null where `v` is no value of `t` the form writes.
-fn flatBytes(gpa: std.mem.Allocator, page: CodePage, t: *const Type, v: *const Value) error{OutOfMemory}!?[]u8 {
+fn flatBytes(gpa: std.mem.Allocator, page: CodePage, t: *const Type, v: *const Data) error{OutOfMemory}!?[]u8 {
     const bytes = try flat.write(gpa, page, t, v) orelse return null;
     if (!std.mem.allEqual(u8, bytes, 0)) return bytes;
     defer gpa.free(bytes);
@@ -1604,7 +1612,7 @@ fn flatBytes(gpa: std.mem.Allocator, page: CodePage, t: *const Type, v: *const V
 
 /// DRAFT: The bytes of `v`, a number of type `t`, in a field that holds a number in the fewest bytes, written
 /// to `buf`; null when `v` is not a number `t` holds.
-fn leastBytes(t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
+fn leastBytes(t: *const Type, v: Data, buf: *[max_typed]u8) ?[]const u8 {
     switch (v.kind) {
         .integer => {
             const w = integerWidth(t.code.number()) orelse return null;
@@ -1630,7 +1638,7 @@ fn leastBytes(t: *const Type, v: Value, buf: *[max_typed]u8) ?[]const u8 {
             std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
             return buf[0..8];
         },
-        .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .object, .record, .list, .reference, .typed, .type, .extended, .complex_single, .complex_double, .timestamp, .path, .refnum, .array, .cluster, .variant => return null,
+        .typed, .boolean, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .object => return null,
     }
 }
 
@@ -1687,7 +1695,7 @@ test decode {
     try std.testing.expectEqual(root, items[0].value.as.object.owner.?);
     try std.testing.expectEqual(2, items[1].index);
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
-    try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.typed.items());
+    try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.data.as.typed.items());
     try std.testing.expectEqual(-1, fields[3].value.as.number);
     try std.testing.expectEqual(null, (try decode(1, arena.allocator(), .{example[0 .. example.len - 2]}, null, .empty)).heaps[0]);
 }
