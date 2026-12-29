@@ -2323,8 +2323,13 @@ final class LwDocStruct extends Struct {
   external Pointer<LwFacadeRectStruct> unknownFprt;
   external Pointer<LwPathStruct> unknownDllp;
   external LwSliceStruct unknownStr;
+  external Pointer<LwSliceStruct> panelTags;
+  external Pointer<LwSliceStruct> diagramTags;
+  external Pointer<LwSliceStruct> unknownHbuf;
+  external Pointer<LwSliceStruct> unknownHbin;
   external Pointer<LwSliceStruct> tags;
   external LwSliceStruct selectorNames;
+  external Pointer<LwSliceStruct> polymorphicMenu;
   external Pointer<LwSliceStruct> constantFolded;
   external Pointer<LwSliceStruct> loopInvariant;
   external LwSliceStruct libraries;
@@ -2475,44 +2480,58 @@ extension type const LwDoc._(int address) {
   /// ascending by id
   List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 632, 24, LwStr._);
 
+  /// the tags of objects of the front panel
+  List<LwObjectTags>? get panelTags =>
+      _maybe(_ptr(address + 648), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+
+  /// the tags of objects of the block diagram
+  List<LwObjectTags>? get diagramTags =>
+      _maybe(_ptr(address + 656), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+  List<String>? get unknownHbuf => _maybe(_ptr(address + 664), (int p) => LwSlice<String>._(p, 16, _text));
+  List<LwHbinEntry>? get unknownHbin =>
+      _maybe(_ptr(address + 672), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
+
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 648), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
+      _maybe(_ptr(address + 680), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 656, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 688, 16, _text);
+
+  /// of a polymorphic VI, the text its menu shows for each instance it links to
+  List<String>? get polymorphicMenu => _maybe(_ptr(address + 704), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 672), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 712), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 680), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 720), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 688, 16, _text);
+  List<String> get libraries => LwSlice<String>._(address + 728, 16, _text);
 
   /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 704), LwLinkList._);
+  LwLinkList? get viLinks => _maybe(_ptr(address + 744), LwLinkList._);
 
   /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 712), LwLinkList._);
+  LwLinkList? get panelLinks => _maybe(_ptr(address + 752), LwLinkList._);
 
   /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 720), LwLinkList._);
+  LwLinkList? get diagramLinks => _maybe(_ptr(address + 760), LwLinkList._);
 
   /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 728), LwLinkList._);
+  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 768), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 736, 832, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 776, 872, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 752, 832, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 792, 872, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 768, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 808, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2577,8 +2596,13 @@ extension type const LwDoc._(int address) {
     ('unknown_fprt', _ref('FacadeRect', unknownFprt?.address)),
     ('unknown_dllp', _ref('Path', unknownDllp?.address)),
     ('unknown_str', _refs('Str', unknownStr)),
+    ('panel_tags', _refs('ObjectTags', panelTags)),
+    ('diagram_tags', _refs('ObjectTags', diagramTags)),
+    ('unknown_hbuf', unknownHbuf),
+    ('unknown_hbin', _refs('HbinEntry', unknownHbin)),
     ('tags', _refs('NamedValue', tags)),
     ('selector_names', selectorNames),
+    ('polymorphic_menu', polymorphicMenu),
     ('constant_folded', _refs('Object', constantFolded)),
     ('loop_invariant', _refs('Object', loopInvariant)),
     ('libraries', libraries),
@@ -4081,11 +4105,11 @@ extension type const LwFile._(int address) {
   LwDoc get doc => LwDoc._(address + 24);
 
   /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 808), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 848), LwStoredText._);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 816), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 824), (int p) => LwSlice<String>._(p, 16, _text));
+  String? get windowTitle => _maybe(_ptr(address + 856), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 864), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4536,6 +4560,41 @@ extension type const LwHalfPair._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_2', unknown2)];
+}
+
+final class LwObjectTagsStruct extends Struct {
+  external Pointer<LwObjectStruct> object;
+  external LwSliceStruct tags;
+}
+
+/// The tags of an object of the front panel or block diagram.
+extension type const LwObjectTags._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwObjectTagsStruct get ref => Pointer<LwObjectTagsStruct>.fromAddress(address).ref;
+
+  LwObject get object => LwObject._(_ptr(address));
+  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 8, 88, LwNamedValue._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('object', _ref('Object', object.address)),
+    ('tags', _refs('NamedValue', tags)),
+  ];
+}
+
+final class LwHbinEntryStruct extends Struct {
+  @Array(5)
+  external Array<Uint32> unknown;
+}
+
+extension type const LwHbinEntry._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwHbinEntryStruct get ref => Pointer<LwHbinEntryStruct>.fromAddress(address).ref;
+
+  Uint32List get unknown => _u32n(address, 5);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown', unknown)];
 }
 
 final class LwPointStruct extends Struct {
@@ -6735,6 +6794,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'GcdiRecord' => LwGcdiRecord._(address).memberValues,
   'WordPair' => LwWordPair._(address).memberValues,
   'HalfPair' => LwHalfPair._(address).memberValues,
+  'ObjectTags' => LwObjectTags._(address).memberValues,
+  'HbinEntry' => LwHbinEntry._(address).memberValues,
   'Point' => LwPoint._(address).memberValues,
   'Timestamp' => LwTimestamp._(address).memberValues,
   'Value' => LwValue._(address).memberValues,
@@ -6864,6 +6925,8 @@ Map<String, int> get lwStructSizes => {
   'GcdiRecord': sizeOf<LwGcdiRecordStruct>(),
   'WordPair': sizeOf<LwWordPairStruct>(),
   'HalfPair': sizeOf<LwHalfPairStruct>(),
+  'ObjectTags': sizeOf<LwObjectTagsStruct>(),
+  'HbinEntry': sizeOf<LwHbinEntryStruct>(),
   'Point': sizeOf<LwPointStruct>(),
   'Timestamp': sizeOf<LwTimestampStruct>(),
   'ValueAs': sizeOf<LwValueAsUnion>(),

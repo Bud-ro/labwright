@@ -141,10 +141,19 @@ pub const Doc = extern struct {
     unknown_dllp: ?*const Path,
     /// DRAFT: ascending by id
     unknown_str: Slice(info.Str),
+    /// DRAFT: the tags of objects of the front panel
+    panel_tags: ?*const Slice(info.ObjectTags),
+    /// DRAFT: the tags of objects of the block diagram
+    diagram_tags: ?*const Slice(info.ObjectTags),
+    // TODO: texts, each after a word that counts its bytes; not decoded.
+    unknown_hbuf: ?*const Slice(Slice(u8)),
+    unknown_hbin: ?*const Slice(info.HbinEntry),
     /// DRAFT: the named values the document keeps, in the order the file stores them
     tags: ?*const Slice(info.NamedValue),
     /// DRAFT: of a polymorphic VI, the names its selector shows
     selector_names: Slice(Slice(u8)),
+    /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
+    polymorphic_menu: ?*const Slice(Slice(u8)),
     /// DRAFT: the objects of the block diagram LabVIEW folded into constants
     constant_folded: ?*const Slice(*const Object),
     /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops

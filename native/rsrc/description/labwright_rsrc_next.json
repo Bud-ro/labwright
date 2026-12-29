@@ -1084,7 +1084,7 @@
    {"name":"single","value":0,"doc":"one value, not a range"},
    {"name":"inclusive","value":1},
    {"name":"open","value":3,"doc":"the range has no bound at this end"}]},
-  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":784,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
+  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":824,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
    {"name":"kind","type":{"ref":"DocKind"},"offset":0},
    {"name":"name","type":"text","offset":8,"doc":"in UTF-8, like every text of the model; empty when the file gives itself none"},
    {"name":"region","type":{"ref":"Region"},"offset":24,"doc":"the language of the LabVIEW that saved the file"},
@@ -1146,18 +1146,23 @@
    {"name":"unknown_fprt","type":{"pointer":{"ref":"FacadeRect"},"nullable":true},"offset":616},
    {"name":"unknown_dllp","type":{"pointer":{"ref":"Path"},"nullable":true},"offset":624},
    {"name":"unknown_str","type":{"slice":{"ref":"Str"}},"offset":632,"doc":"ascending by id"},
-   {"name":"tags","type":{"pointer":{"slice":{"ref":"NamedValue"}},"nullable":true},"offset":648,"doc":"the named values the document keeps, in the order the file stores them"},
-   {"name":"selector_names","type":{"slice":"text"},"offset":656,"doc":"of a polymorphic VI, the names its selector shows"},
-   {"name":"constant_folded","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":672,"doc":"the objects of the block diagram LabVIEW folded into constants"},
-   {"name":"loop_invariant","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":680,"doc":"the objects of the block diagram LabVIEW found invariant in their loops"},
-   {"name":"libraries","type":{"slice":"text"},"offset":688,"doc":"the LabVIEW libraries that own the document, outermost first"},
-   {"name":"vi_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":704,"doc":"what the VI as a whole links to; null in an LLB or a menu"},
-   {"name":"panel_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":712,"doc":"what the front panel links to"},
-   {"name":"diagram_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":720,"doc":"what the block diagram links to"},
-   {"name":"data_space_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":728,"doc":"what the data space links to; null when the document has no data space"},
-   {"name":"members","type":{"slice":{"ref":"File"}},"offset":736,"doc":"the files of an LLB, ascending by id"},
-   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":752,"doc":"the instance VIs of an Express VI, ascending by id"},
-   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":768,"doc":"ascending by tag, then by id"}]},
+   {"name":"panel_tags","type":{"pointer":{"slice":{"ref":"ObjectTags"}},"nullable":true},"offset":648,"doc":"the tags of objects of the front panel"},
+   {"name":"diagram_tags","type":{"pointer":{"slice":{"ref":"ObjectTags"}},"nullable":true},"offset":656,"doc":"the tags of objects of the block diagram"},
+   {"name":"unknown_hbuf","type":{"pointer":{"slice":"text"},"nullable":true},"offset":664},
+   {"name":"unknown_hbin","type":{"pointer":{"slice":{"ref":"HbinEntry"}},"nullable":true},"offset":672},
+   {"name":"tags","type":{"pointer":{"slice":{"ref":"NamedValue"}},"nullable":true},"offset":680,"doc":"the named values the document keeps, in the order the file stores them"},
+   {"name":"selector_names","type":{"slice":"text"},"offset":688,"doc":"of a polymorphic VI, the names its selector shows"},
+   {"name":"polymorphic_menu","type":{"pointer":{"slice":"text"},"nullable":true},"offset":704,"doc":"of a polymorphic VI, the text its menu shows for each instance it links to"},
+   {"name":"constant_folded","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":712,"doc":"the objects of the block diagram LabVIEW folded into constants"},
+   {"name":"loop_invariant","type":{"pointer":{"slice":{"pointer":{"ref":"Object"}}},"nullable":true},"offset":720,"doc":"the objects of the block diagram LabVIEW found invariant in their loops"},
+   {"name":"libraries","type":{"slice":"text"},"offset":728,"doc":"the LabVIEW libraries that own the document, outermost first"},
+   {"name":"vi_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":744,"doc":"what the VI as a whole links to; null in an LLB or a menu"},
+   {"name":"panel_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":752,"doc":"what the front panel links to"},
+   {"name":"diagram_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":760,"doc":"what the block diagram links to"},
+   {"name":"data_space_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":768,"doc":"what the data space links to; null when the document has no data space"},
+   {"name":"members","type":{"slice":{"ref":"File"}},"offset":776,"doc":"the files of an LLB, ascending by id"},
+   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":792,"doc":"the instance VIs of an Express VI, ascending by id"},
+   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":808,"doc":"ascending by tag, then by id"}]},
   {"kind":"struct","name":"Catalog","c_name":"lwn_catalog","size":216,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
@@ -1418,13 +1423,13 @@
   {"kind":"struct","name":"LinkList","c_name":"lwn_link_list","size":24,"align":8,"doc":"The links of a VI as a whole, of its front panel, of its block diagram or of its data space.","members":[
    {"name":"items","type":{"slice":{"ref":"Link"}},"offset":0},
    {"name":"holds_extra","type":"bool","offset":16}]},
-  {"kind":"struct","name":"File","c_name":"lwn_file","size":832,"align":8,"doc":"A whole file that a document holds, and what an LLB keeps about it beside it.","members":[
+  {"kind":"struct","name":"File","c_name":"lwn_file","size":872,"align":8,"doc":"A whole file that a document holds, and what an LLB keeps about it beside it.","members":[
    {"name":"id","type":"i32","offset":0,"doc":"the id that ties the file to the other resources about it"},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"doc","type":{"ref":"Doc"},"offset":24},
-   {"name":"description","type":{"pointer":{"ref":"StoredText"},"nullable":true},"offset":808,"doc":"of a member of an LLB, its description"},
-   {"name":"window_title","type":{"pointer":"text","nullable":true},"offset":816,"doc":"of a member of an LLB, its window title"},
-   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":824}]},
+   {"name":"description","type":{"pointer":{"ref":"StoredText"},"nullable":true},"offset":848,"doc":"of a member of an LLB, its description"},
+   {"name":"window_title","type":{"pointer":"text","nullable":true},"offset":856,"doc":"of a member of an LLB, its window title"},
+   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":864}]},
   {"kind":"struct","name":"Resource","c_name":"lwn_resource","size":40,"align":8,"doc":"A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.","members":[
    {"name":"tag","type":{"array":"u8","len":4},"offset":0},
    {"name":"id","type":"i32","offset":4},
@@ -1499,6 +1504,11 @@
   {"kind":"struct","name":"HalfPair","c_name":"lwn_half_pair","size":4,"align":2,"doc":"Two half-words whose meaning is not known.","members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u16","offset":2}]},
+  {"kind":"struct","name":"ObjectTags","c_name":"lwn_object_tags","size":24,"align":8,"doc":"The tags of an object of the front panel or block diagram.","members":[
+   {"name":"object","type":{"pointer":{"ref":"Object"}},"offset":0},
+   {"name":"tags","type":{"slice":{"ref":"NamedValue"}},"offset":8}]},
+  {"kind":"struct","name":"HbinEntry","c_name":"lwn_hbin_entry","size":20,"align":4,"members":[
+   {"name":"unknown","type":{"array":"u32","len":5},"offset":0}]},
   {"kind":"struct","name":"Point","c_name":"lwn_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
    {"name":"v","type":"i16","offset":0},
    {"name":"h","type":"i16","offset":2}]},

@@ -177,15 +177,18 @@ const singles = .{
     Single("BFAL", 0, "unknown_bfal", layouts.bfal),
     Single("GCDI", 0, "unknown_gcdi", layouts.gcdi),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
+    Single("CPST", 0, "polymorphic_menu", layouts.pascalTexts),
+    Single("FPTS", 0, "panel_tags", layouts.objectTags),
+    Single("BDTS", 0, "diagram_tags", layouts.objectTags),
+    Single("HBUF", 0, "unknown_hbuf", layouts.countedTextList),
+    Single("HBIN", 0, "unknown_hbin", layouts.hbin),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
     Single("HLPP", 0, "help_path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
-// CPST: one in every polymorphic VI, a text per VIVI link.
-// HBUF: texts after word lengths; HBIN: 1, a count and five words per entry, only beside HBUF.
-// FPTS and BDTS: per object an oid, a count and that many tags.
+// CPST of a palette menu: texts after a word that counts them.
 // STR# of a menu: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0
 // path.
 // PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
@@ -466,6 +469,11 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .unknown_bfal = null,
         .unknown_gcdi = null,
         .selector_names = .empty,
+        .polymorphic_menu = null,
+        .panel_tags = null,
+        .diagram_tags = null,
+        .unknown_hbuf = null,
+        .unknown_hbin = null,
         .constant_folded = null,
         .loop_invariant = null,
         .help_path = null,

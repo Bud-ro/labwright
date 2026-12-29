@@ -214,6 +214,34 @@ pub fn tags(c: anytype, v: *Slice(info.NamedValue)) @TypeOf(c.*).Error!void {
     try c.list(u32, info.NamedValue, v, tag);
 }
 
+/// DRAFT: FPTS and BDTS: the objects after a word that counts them, each named by its oid, then its tags after a word
+/// that counts them, as VITS holds tags.
+pub fn objectTags(c: anytype, v: *Slice(info.ObjectTags)) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 0)) return @TypeOf(c.*).refused;
+    try c.list(u32, info.ObjectTags, v, objectTag);
+}
+
+fn objectTag(c: anytype, v: *info.ObjectTags) @TypeOf(c.*).Error!void {
+    try c.object(&v.object);
+    try c.list(u32, info.NamedValue, &v.tags, tag);
+}
+
+/// DRAFT: HBUF: texts to the end of the body, each after a word that counts its bytes.
+pub fn countedTextList(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
+    const n = if (@TypeOf(c.*).reads) countedTexts(c.body[c.at..]) else v.len;
+    try c.many(n, Slice(u8), v, countedText);
+}
+
+/// DRAFT: HBIN: a word 1, then entries of five words after a word that counts them.
+pub fn hbin(c: anytype, v: *Slice(info.HbinEntry)) @TypeOf(c.*).Error!void {
+    try c.constant("\x00\x00\x00\x01");
+    try c.list(u32, info.HbinEntry, v, hbinEntry);
+}
+
+fn hbinEntry(c: anytype, v: *info.HbinEntry) @TypeOf(c.*).Error!void {
+    for (&v.unknown) |*w| try c.int(u32, w);
+}
+
 fn tag(c: anytype, t: *info.NamedValue) @TypeOf(c.*).Error!void {
     try c.text(u32, &t.name);
     if (c.atLeast(15, 0, 0)) return c.sized(@TypeOf(t.value), &t.value, topVariant);

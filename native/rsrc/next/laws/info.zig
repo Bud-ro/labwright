@@ -258,7 +258,36 @@ fn memberNames(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
+fn polymorphicMenu(ctx: *Ctx, doc: *const lw.Doc) void {
+    const s = doc.settings orelse return ctx.skip();
+    if (s.kind != .polymorphic) return if (doc.polymorphic_menu != null) ctx.fail("a menu in a VI of kind {t}", .{s.kind}) else ctx.skip();
+    const menu = doc.polymorphic_menu orelse return ctx.fail("a polymorphic VI without a menu", .{});
+    var instances: usize = 0;
+    if (doc.vi_links) |l| for (l.items.items()) |k| {
+        if (k.kind == .vivi) instances += 1;
+    };
+    if (menu.len != instances) ctx.fail("{d} texts for {d} instances", .{ menu.len, instances });
+}
+
+fn objectTagsOwn(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.panel_tags == null and doc.diagram_tags == null) return ctx.skip();
+    for ([_]?*const lw.Slice(lw.ObjectTags){ doc.panel_tags, doc.diagram_tags }, [_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |all, heap| {
+        for ((all orelse continue).items()) |t| {
+            if (heap == null or !law.inHeap(heap.?, t.object)) ctx.fail("tags of object {d}, not of its heap", .{t.object.oid});
+        }
+    }
+}
+
+fn hbinBesideHbuf(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.unknown_hbin == null and doc.unknown_hbuf == null) return ctx.skip();
+    if ((doc.unknown_hbin == null) != (doc.unknown_hbuf == null)) ctx.fail("HBIN and HBUF apart", .{});
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "menus_and_tags_decoded", .statement = "no FPTS, BDTS, HBUF or HBIN resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "FPTS", "BDTS", "HBUF", "HBIN" }) }, .expect = .{ .documents = 9, .violations = 10, .reason = "8 FPTS and BDTS resources whose first oid names no object of the document, and 2 whose first oid names an object of the block diagram, whose failure is not examined yet" } },
+    .{ .name = "polymorphic_menus", .statement = "a VI holds a polymorphic menu exactly when it is polymorphic, one text per VIVI link", .check = .{ .document = polymorphicMenu } },
+    .{ .name = "object_tags_own", .statement = "the objects whose tags FPTS and BDTS hold are of the front panel and the block diagram", .check = .{ .document = objectTagsOwn }, .expect = .{ .documents = 1, .violations = 1, .reason = "one FPTS of a CSM example names an object of the block diagram" } },
+    .{ .name = "hbin_beside_hbuf", .statement = "a document holds HBIN exactly when it holds HBUF", .check = .{ .document = hbinBesideHbuf } },
     .{ .name = "member_texts_decoded", .statement = "no STRG, TITL or STR# resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts } },
     .{ .name = "member_texts_name_members", .statement = "the texts an LLB keeps in STR# of a member are its name alone", .check = .{ .document = memberNames } },
     .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },

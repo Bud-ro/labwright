@@ -192,6 +192,17 @@ pub const GcdiRecord = extern struct {
     pub const Kind = enum(u8) { item = 1, open = 2, close = 3, _ };
 };
 
+/// DRAFT: The tags of an object of the front panel or block diagram.
+pub const ObjectTags = extern struct {
+    object: *const Object,
+    tags: Slice(NamedValue),
+};
+
+// TODO: an entry of HBIN, beside the texts of HBUF; not decoded.
+pub const HbinEntry = extern struct {
+    unknown: [5]u32,
+};
+
 /// DRAFT: A conditional compilation symbol and its value when the VI was saved.
 pub const Symbol = extern struct {
     name: Slice(u8),
