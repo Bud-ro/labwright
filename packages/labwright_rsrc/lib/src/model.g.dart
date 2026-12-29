@@ -8,14 +8,14 @@ const lwAbiVersion = 1;
 @Native<Uint32 Function()>(symbol: 'lw_abi_version', assetId: 'package:labwright_rsrc/labwright_rsrc')
 external int _lwAbiVersion();
 
-/// Parses an RSRC file, or the one a PNG file carries, into a document the caller frees with `lw_free`. The
-/// document owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0.
-/// On failure `*doc` is null.
-@Native<Uint32 Function(Pointer<Uint8>, Size, Pointer<Pointer<LwDocStruct>>)>(
+/// Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with
+/// `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null
+/// when `len` is 0. On failure `*doc` is null.
+@Native<Uint32 Function(Pointer<Uint8>, Size, Uint32, Pointer<Pointer<LwDocStruct>>)>(
   symbol: 'lw_parse',
   assetId: 'package:labwright_rsrc/labwright_rsrc',
 )
-external int _lwParse(Pointer<Uint8> bytes, int len, Pointer<Pointer<LwDocStruct>> doc);
+external int _lwParse(Pointer<Uint8> bytes, int len, int source, Pointer<Pointer<LwDocStruct>> doc);
 
 /// Frees a document from `lw_parse` and everything it reaches. A null `doc` is ignored.
 @Native<Void Function(Pointer<LwDocStruct>)>(symbol: 'lw_free', assetId: 'package:labwright_rsrc/labwright_rsrc')
@@ -43,17 +43,29 @@ final class LwSliceStruct extends Struct {
   external int len;
 }
 
+/// What the bytes `parse` reads are.
+enum LwDocSource {
+  /// an RSRC file
+  rsrc,
+
+  /// a VI snippet: a PNG file that carries an RSRC file in its niVI chunk
+  snippet,
+  ;
+
+  int get value => index;
+
+  static LwDocSource of(int value) => values[value];
+}
+
 /// Whether a function did what it was asked.
 enum LwStatus {
   ok,
 
-  /// the bytes are neither an RSRC file nor a PNG file
+  /// the bytes hold no RSRC file where their source says
   notRsrc,
 
-  /// the bytes are a PNG file that carries no RSRC file
-  noFileInside,
-
-  /// the container breaks its own lengths and offsets, or holds two resources of one tag and id
+  /// the container breaks its own lengths and offsets or holds two resources of one tag and id, or a snippet's
+  /// chunk breaks its length or its CRC
   damaged,
 
   /// the header names a kind, format or creator the library does not know

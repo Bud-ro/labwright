@@ -93,10 +93,15 @@ static void walk(const lw_object *o, const lw_object *owner, counts *n) {
   }
 }
 
+static lw_doc_source source_of(const char *path) {
+  size_t n = strlen(path);
+  return n >= 4 && strcmp(path + n - 4, ".png") == 0 ? LW_DOC_SOURCE_SNIPPET : LW_DOC_SOURCE_RSRC;
+}
+
 static void check_file(const char *path) {
   bytes b = load(path);
   const lw_doc *doc = NULL;
-  EXPECT(lw_parse(b.p, b.len, &doc) == LW_STATUS_OK && doc != NULL);
+  EXPECT(lw_parse(b.p, b.len, source_of(path), &doc) == LW_STATUS_OK && doc != NULL);
   if (!doc) return;
   counts n = {0};
   if (doc->block_diagram) walk(doc->block_diagram->root, NULL, &n);
@@ -105,7 +110,7 @@ static void check_file(const char *path) {
   EXPECT(lw_emit(doc, LW_DOC_FORM_INFLATED, &inflated, &inflated_len) == LW_STATUS_OK && inflated_len > 0);
   EXPECT(lw_emit(doc, LW_DOC_FORM_STORED, &stored, &stored_len) == LW_STATUS_OK && stored_len > 0);
   const lw_doc *reparsed = NULL;
-  EXPECT(lw_parse(stored, stored_len, &reparsed) == LW_STATUS_OK);
+  EXPECT(lw_parse(stored, stored_len, LW_DOC_SOURCE_RSRC, &reparsed) == LW_STATUS_OK);
   if (reparsed) {
     EXPECT(lw_emit(reparsed, LW_DOC_FORM_INFLATED, &again, &again_len) == LW_STATUS_OK);
     EXPECT(again_len == inflated_len && memcmp(again, inflated, inflated_len) == 0);
@@ -125,7 +130,7 @@ static void check_file(const char *path) {
 int main(int argc, char **argv) {
   EXPECT(lw_abi_version() == LW_ABI_VERSION);
   const lw_doc *none = (const lw_doc *)1;
-  EXPECT(lw_parse((const uint8_t *)"not a file", 10, &none) == LW_STATUS_NOT_RSRC && none == NULL);
+  EXPECT(lw_parse((const uint8_t *)"not a file", 10, LW_DOC_SOURCE_RSRC, &none) == LW_STATUS_NOT_RSRC && none == NULL);
   lw_free(NULL);
   lw_bytes_free(NULL);
   const lw_catalog *catalog = lw_get_catalog();

@@ -10,7 +10,7 @@ const type_len = 4;
 const crc_len = 4;
 
 /// DRAFT: The RSRC file that the PNG file `png` carries, after checking its chunk's CRC.
-pub fn file(png: []const u8) error{ NotRsrc, Damaged, NoFileInside }![]const u8 {
+pub fn file(png: []const u8) error{ NotRsrc, Damaged }![]const u8 {
     if (!std.mem.startsWith(u8, png, signature)) return error.NotRsrc;
     var at: u64 = signature.len;
     while (at + length_len + type_len + crc_len <= png.len) {
@@ -24,10 +24,10 @@ pub fn file(png: []const u8) error{ NotRsrc, Damaged, NoFileInside }![]const u8 
             if (std.hash.Crc32.hash(png[start + length_len .. end]) != std.mem.readInt(u32, png[end..][0..crc_len], .big)) return error.Damaged;
             return png[data_at..end];
         }
-        if (std.mem.eql(u8, kind, end_chunk)) return error.NoFileInside;
+        if (std.mem.eql(u8, kind, end_chunk)) return error.NotRsrc;
         at = crc_at + crc_len;
     }
-    return if (at == png.len) error.NoFileInside else error.Damaged;
+    return if (at == png.len) error.NotRsrc else error.Damaged;
 }
 
 test file {
@@ -37,6 +37,6 @@ test file {
     const png = signature ++ "\x00\x00\x00\x04" ++ chunk_type_and_data ++ crc;
 
     try std.testing.expectEqualStrings("RSRC", try file(png));
-    try std.testing.expectError(error.NoFileInside, file(signature));
+    try std.testing.expectError(error.NotRsrc, file(signature));
     try std.testing.expectError(error.NotRsrc, file("RSRC"));
 }

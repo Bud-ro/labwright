@@ -261,8 +261,11 @@ fn holdsFile(tag: Tag) bool {
     return std.mem.eql(u8, &tag, &member) or std.mem.eql(u8, &tag, &instance);
 }
 
-fn rsrcFile(bytes: []const u8) Doc.ParseError![]const u8 {
-    return if (std.mem.startsWith(u8, bytes, png.signature)) png.file(bytes) else bytes;
+fn rsrcFile(bytes: []const u8, source: Doc.Source) Doc.ParseError![]const u8 {
+    return switch (source) {
+        .rsrc => bytes,
+        .snippet => png.file(bytes),
+    };
 }
 
 fn before(_: void, a: container.Resource, b: container.Resource) bool {
@@ -282,10 +285,10 @@ fn order(resources: []container.Resource) bool {
     return true;
 }
 
-pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) Doc.ParseError!Doc {
+pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8, source: Doc.Source) Doc.ParseError!Doc {
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
-    return parseFile(gpa, arena, &inflater, try rsrcFile(bytes), 0);
+    return parseFile(gpa, arena, &inflater, try rsrcFile(bytes, source), 0);
 }
 
 fn is(tag: Tag, name: []const u8) bool {
@@ -1051,15 +1054,15 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     return container.write(gpa, doc.kind, list.items);
 }
 
-/// DRAFT: What `emit` writes in the inflated form for the document of `bytes`, computed without decoding
+/// DRAFT: What `emit` writes in the inflated form for the document of `bytes`, read as `source` says, computed without decoding
 /// a body: the file with its resources in ascending order of tag, then id, every compressed body
 /// inflated, and every file it holds normalized the same way.
-pub fn normalized(gpa: std.mem.Allocator, bytes: []const u8) (Doc.ParseError || error{TooLarge})![]u8 {
+pub fn normalized(gpa: std.mem.Allocator, bytes: []const u8, source: Doc.Source) (Doc.ParseError || error{TooLarge})![]u8 {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
-    return normalizedFile(gpa, scratch.allocator(), &inflater, try rsrcFile(bytes), 0);
+    return normalizedFile(gpa, scratch.allocator(), &inflater, try rsrcFile(bytes, source), 0);
 }
 
 fn normalizedFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u8, depth: u32) (container.Error || error{TooLarge})![]u8 {
@@ -1092,7 +1095,7 @@ test normalized {
     });
     defer gpa.free(want);
 
-    const got = try normalized(gpa, file);
+    const got = try normalized(gpa, file, .rsrc);
     defer gpa.free(got);
 
     try std.testing.expectEqualSlices(u8, want, got);
@@ -1103,5 +1106,5 @@ test normalized {
     });
     defer gpa.free(twice);
 
-    try std.testing.expectError(error.Damaged, normalized(gpa, twice));
+    try std.testing.expectError(error.Damaged, normalized(gpa, twice, .rsrc));
 }

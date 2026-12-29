@@ -11,7 +11,10 @@ import 'corpus.dart';
 
 LwDocument? parsed(String path) {
   try {
-    return LwDocument.parse(File(path).readAsBytesSync());
+    return LwDocument.parse(
+      File(path).readAsBytesSync(),
+      source: path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc,
+    );
   } on LwException {
     return null;
   }

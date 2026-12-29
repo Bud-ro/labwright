@@ -18,11 +18,10 @@ pub const abi_version = 1;
 /// DRAFT: Whether a function did what it was asked.
 pub const Status = enum(u32) {
     ok,
-    /// DRAFT: the bytes are neither an RSRC file nor a PNG file
+    /// DRAFT: the bytes hold no RSRC file where their source says
     not_rsrc,
-    /// DRAFT: the bytes are a PNG file that carries no RSRC file
-    no_file_inside,
-    /// DRAFT: the container breaks its own lengths and offsets, or holds two resources of one tag and id
+    /// DRAFT: the container breaks its own lengths and offsets or holds two resources of one tag and id, or a
+    /// snippet's chunk breaks its length or its CRC
     damaged,
     /// DRAFT: the header names a kind, format or creator the library does not know
     unsupported,
@@ -210,17 +209,16 @@ pub export fn lw_abi_version() callconv(.c) u32 {
     return abi_version;
 }
 
-/// DRAFT: Parses an RSRC file, or the one a PNG file carries, into a document the caller frees with
+/// DRAFT: Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with
 /// `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null
 /// when `len` is 0. On failure `*doc` is null.
-pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: *?*const lw.Doc) callconv(.c) Status {
+pub export fn lw_parse(bytes: ?[*]const u8, len: usize, source: lw.Doc.Source, doc: *?*const lw.Doc) callconv(.c) Status {
     doc.* = null;
     var arena: std.heap.ArenaAllocator = .init(std.heap.c_allocator);
-    const owned = parse(&arena, if (len == 0) &.{} else bytes.?[0..len]) catch |e| {
+    const owned = parse(&arena, if (len == 0) &.{} else bytes.?[0..len], source) catch |e| {
         arena.deinit();
         return switch (e) {
             error.NotRsrc => .not_rsrc,
-            error.NoFileInside => .no_file_inside,
             error.Damaged => .damaged,
             error.Unsupported => .unsupported,
             error.OutOfMemory => .out_of_memory,
@@ -230,9 +228,9 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: *?*const lw.Doc) ca
     return .ok;
 }
 
-fn parse(arena: *std.heap.ArenaAllocator, bytes: []const u8) lw.Doc.ParseError!*Owned {
+fn parse(arena: *std.heap.ArenaAllocator, bytes: []const u8, source: lw.Doc.Source) lw.Doc.ParseError!*Owned {
     const a = arena.allocator();
-    const doc = try lw.Doc.parse(std.heap.c_allocator, a, bytes);
+    const doc = try lw.Doc.parse(std.heap.c_allocator, a, bytes, source);
     const owned = try a.create(Owned);
     owned.* = .{ .doc = doc, .arena = arena.* };
     return owned;
@@ -276,7 +274,7 @@ test lw_parse {
     defer std.testing.allocator.free(vi);
     var doc: ?*const lw.Doc = null;
 
-    try std.testing.expectEqual(Status.ok, lw_parse(vi.ptr, vi.len, &doc));
+    try std.testing.expectEqual(Status.ok, lw_parse(vi.ptr, vi.len, .rsrc, &doc));
     defer lw_free(doc);
     var out: ?[*]u8 = null;
     var len: usize = 0;
@@ -287,7 +285,7 @@ test lw_parse {
 
     try std.testing.expectEqualStrings("a.vi", doc.?.name.items());
     try std.testing.expect(len > 0);
-    try std.testing.expectEqual(Status.not_rsrc, lw_parse(null, 0, &none));
+    try std.testing.expectEqual(Status.not_rsrc, lw_parse(null, 0, .rsrc, &none));
     try std.testing.expectEqual(null, none);
 }
 

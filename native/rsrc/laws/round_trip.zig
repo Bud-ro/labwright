@@ -9,7 +9,7 @@ const Ctx = law.Ctx;
 
 fn filesParse(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     if (parsed) |_| return else |e| switch (e) {
-        error.NotRsrc, error.NoFileInside => ctx.skip(),
+        error.NotRsrc => ctx.skip(),
         error.OutOfMemory => law.oom(),
         error.Damaged, error.Unsupported => ctx.fail("{t} ({d} bytes)", .{ e, file.len }),
     }
@@ -17,7 +17,7 @@ fn filesParse(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*const lw.D
 
 fn emitIsNormalized(ctx: *Ctx, file: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     _ = parsed catch return ctx.skip();
-    const want = lw.normalized(ctx.gpa, file) catch |e| return ctx.fail("normalized fails: {t}", .{e});
+    const want = lw.normalized(ctx.gpa, file, ctx.source) catch |e| return ctx.fail("normalized fails: {t}", .{e});
     defer ctx.gpa.free(want);
     const got = ctx.memo.?.emit();
     if (std.mem.eql(u8, want, got)) return;

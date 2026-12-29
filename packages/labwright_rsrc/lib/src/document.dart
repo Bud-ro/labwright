@@ -22,14 +22,16 @@ final class LwDocument implements Finalizable {
     _finalizer.attach(this, _handle.cast(), detach: this);
   }
 
-  /// Parses an RSRC file, or the one a PNG file carries. Throws [LwException] when the bytes are neither.
-  factory LwDocument.parse(Uint8List bytes) => LwDocument._(Pointer.fromAddress(_parse(bytes)));
+  /// Parses the RSRC file [bytes] are or carry, as [source] says. Throws [LwException] when they hold none
+  /// there or it does not parse.
+  factory LwDocument.parse(Uint8List bytes, {LwDocSource source = LwDocSource.rsrc}) =>
+      LwDocument._(Pointer.fromAddress(_parse(bytes, source)));
 
   /// Parses as [LwDocument.parse] does on another isolate, and gives the document to this one.
-  static Future<LwDocument> parseInBackground(Uint8List bytes) async =>
-      LwDocument._(Pointer.fromAddress(await Isolate.run(() => _parse(bytes))));
+  static Future<LwDocument> parseInBackground(Uint8List bytes, {LwDocSource source = LwDocSource.rsrc}) async =>
+      LwDocument._(Pointer.fromAddress(await Isolate.run(() => _parse(bytes, source))));
 
-  static int _parse(Uint8List bytes) {
+  static int _parse(Uint8List bytes, LwDocSource source) {
     if (_lwAbiVersion() != lwAbiVersion) {
       throw StateError('the native library is not the one the binding was generated for');
     }
@@ -37,7 +39,7 @@ final class LwDocument implements Finalizable {
     final out = malloc<Pointer<LwDocStruct>>();
     try {
       input.asTypedList(bytes.length).setAll(0, bytes);
-      final status = LwStatus.of(_lwParse(input, bytes.length, out));
+      final status = LwStatus.of(_lwParse(input, bytes.length, source.value, out));
       if (status != LwStatus.ok) throw LwException(status, 'lw_parse');
       return out.value.address;
     } finally {

@@ -3,15 +3,17 @@
  "abi_version": 1,
  "doc": "The C interface of labwright_rsrc. `lw_parse` gives a document whose model a caller reads as the plain structs below, `lw_emit` writes it back as an RSRC file, and `lw_free` frees it. Every text of the model is UTF-8, a pointer and a length, and no text ends with a zero byte. `lw_get_catalog` gives what the library knows of the format as rows of plain structs.\n\nNeither this library nor its authors are affiliated with NI.",
  "types": [
+  {"kind":"enum","name":"DocSource","c_name":"lw_doc_source","backing":"u32","doc":"What the bytes `parse` reads are.","values":[
+   {"name":"rsrc","value":0,"doc":"an RSRC file"},
+   {"name":"snippet","value":1,"doc":"a VI snippet: a PNG file that carries an RSRC file in its niVI chunk"}]},
   {"kind":"enum","name":"Status","c_name":"lw_status","backing":"u32","doc":"Whether a function did what it was asked.","values":[
    {"name":"ok","value":0},
-   {"name":"not_rsrc","value":1,"doc":"the bytes are neither an RSRC file nor a PNG file"},
-   {"name":"no_file_inside","value":2,"doc":"the bytes are a PNG file that carries no RSRC file"},
-   {"name":"damaged","value":3,"doc":"the container breaks its own lengths and offsets, or holds two resources of one tag and id"},
-   {"name":"unsupported","value":4,"doc":"the header names a kind, format or creator the library does not know"},
-   {"name":"out_of_memory","value":5},
-   {"name":"too_large","value":6,"doc":"the file would pass 4 GiB"},
-   {"name":"not_in_code_page","value":7,"doc":"a text holds a character the document's code page has no code for"}]},
+   {"name":"not_rsrc","value":1,"doc":"the bytes hold no RSRC file where their source says"},
+   {"name":"damaged","value":2,"doc":"the container breaks its own lengths and offsets or holds two resources of one tag and id, or a snippet's chunk breaks its length or its CRC"},
+   {"name":"unsupported","value":3,"doc":"the header names a kind, format or creator the library does not know"},
+   {"name":"out_of_memory","value":4},
+   {"name":"too_large","value":5,"doc":"the file would pass 4 GiB"},
+   {"name":"not_in_code_page","value":6,"doc":"a text holds a character the document's code page has no code for"}]},
   {"kind":"enum","name":"DocForm","c_name":"lw_doc_form","backing":"u32","doc":"How `emit` writes the resources LabVIEW stores compressed.","values":[
    {"name":"inflated","value":0,"doc":"as `lw.normalized` writes them"},
    {"name":"stored","value":1,"doc":"compressed, as LabVIEW stores them"}]},
@@ -2026,7 +2028,7 @@
  ],
  "functions": [
   {"name":"abi_version","symbol":"lw_abi_version","returns":"u32","doc":"The version of the C interface this library implements.","params":[]},
-  {"name":"parse","symbol":"lw_parse","returns":{"ref":"Status"},"doc":"Parses an RSRC file, or the one a PNG file carries, into a document the caller frees with `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0. On failure `*doc` is null.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}},{"name":"len","type":"usize"},{"name":"doc","type":{"pointer":{"pointer":{"ref":"Doc"},"nullable":true}}}]},
+  {"name":"parse","symbol":"lw_parse","returns":{"ref":"Status"},"doc":"Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0. On failure `*doc` is null.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}},{"name":"len","type":"usize"},{"name":"source","type":{"ref":"DocSource"}},{"name":"doc","type":{"pointer":{"pointer":{"ref":"Doc"},"nullable":true}}}]},
   {"name":"free","symbol":"lw_free","returns":"void","doc":"Frees a document from `lw_parse` and everything it reaches. A null `doc` is ignored.","params":[{"name":"doc","type":{"pointer":{"ref":"Doc"},"nullable":true}}]},
   {"name":"emit","symbol":"lw_emit","returns":{"ref":"Status"},"doc":"Writes the RSRC file of a document from `lw_parse` into bytes the caller frees with `lw_bytes_free`. On failure `*bytes` is null and `*len` 0.","params":[{"name":"doc","type":{"pointer":{"ref":"Doc"}}},{"name":"form","type":{"ref":"DocForm"}},{"name":"bytes","type":{"pointer":{"pointer":"u8","nullable":true}}},{"name":"len","type":{"pointer":"usize"}}]},
   {"name":"bytes_free","symbol":"lw_bytes_free","returns":"void","doc":"Frees the bytes of `lw_emit`. A null `bytes` is ignored.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}}]},

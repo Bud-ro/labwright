@@ -33,7 +33,14 @@ void main() {
       fail('BD_REFERENCE does not exist: ${referenceFile.path}');
     }
     final bytes = viFile.readAsBytesSync();
-    final table = DiagramScene.of(LwDocument.parse(bytes));
+    final table = DiagramScene.of(
+      LwDocument.parse(
+        bytes,
+        source: viFile.path.endsWith('.png')
+            ? LwDocSource.snippet
+            : LwDocSource.rsrc,
+      ),
+    );
     if (table.drawn.isEmpty) {
       fail('no placed block diagram in ${viFile.path}');
     }

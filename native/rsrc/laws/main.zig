@@ -37,7 +37,7 @@ const Worker = struct {
     }
 
     fn ctxFor(w: *Worker, i: usize, path: []const u8, at: u32, memo: ?*law.Memo) law.Ctx {
-        return .{ .gpa = w.gpa, .path = path, .file = at, .state = &w.states[i], .shown = w.shown, .memo = memo };
+        return .{ .gpa = w.gpa, .path = path, .source = law.sourceOf(path), .file = at, .state = &w.states[i], .shown = w.shown, .memo = memo };
     }
 
     fn file(w: *Worker, path: []const u8, at: u32) void {
@@ -47,7 +47,8 @@ const Worker = struct {
         var arena: std.heap.ArenaAllocator = .init(w.gpa);
         defer arena.deinit();
         const t0 = w.now();
-        const result = lw.Doc.parse(w.gpa, arena.allocator(), bytes);
+        const source = law.sourceOf(path);
+        const result = lw.Doc.parse(w.gpa, arena.allocator(), bytes, source);
         w.parse_ns += w.now() - t0;
         const parsed: lw.Doc.ParseError!*const lw.Doc = if (result) |*d| d else |e| e;
         const doc = parsed catch null;
@@ -63,7 +64,10 @@ const Worker = struct {
         const d = doc orelse return;
         w.parsed += 1;
         w.document(d, &memo.?, path, at, 0);
-        w.rsrc(if (std.mem.startsWith(u8, bytes, internal.rsrc.png.signature)) internal.rsrc.png.file(bytes) catch return else bytes, path, at, 0);
+        w.rsrc(switch (source) {
+            .rsrc => bytes,
+            .snippet => internal.rsrc.png.file(bytes) catch return,
+        }, path, at, 0);
     }
 
     fn tally(w: *Worker, ctx: *law.Ctx, t0: u64) void {

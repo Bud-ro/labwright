@@ -221,8 +221,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
   var builds = <LvViUnit, ({LvDataflow? dataflow, LvRefusal? refusal})>{};
   var registry = LvDeclarations();
   final libraries = LvProjectIndex.scan(corpusVi);
-  LvViUnit? load(String path, String fileName) =>
-      units.putIfAbsent(path, () => LvViUnit.parse(File(path).readAsBytesSync(), fileName: fileName, path: path));
+  LvViUnit? load(String path, String fileName) => units.putIfAbsent(
+    path,
+    () => LvViUnit.parse(
+      File(path).readAsBytesSync(),
+      fileName: fileName,
+      path: path,
+      source: path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc,
+    ),
+  );
   LvViUnit? resolveByName(String name) {
     final path = index[name.toLowerCase()];
     return path == null ? null : load(path, name);

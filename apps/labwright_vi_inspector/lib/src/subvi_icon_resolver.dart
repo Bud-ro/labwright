@@ -4,6 +4,7 @@ import 'package:labwright_project/labwright_project.dart'
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'diagram_scene.dart';
+import 'vi_demo.dart';
 import 'vi_icon.dart';
 
 /// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
@@ -27,7 +28,10 @@ Map<String, ViIcon> resolveSubViIcons(
   final byQualifiedName = <List<String>>[];
   LwDocument? doc;
   try {
-    doc = LwDocument.parse(File(viPath).readAsBytesSync());
+    doc = LwDocument.parse(
+      File(viPath).readAsBytesSync(),
+      source: sourceOfName(viPath),
+    );
   } catch (_) {}
   if (doc != null) {
     final model = doc.doc;

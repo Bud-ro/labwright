@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClass, LwDocument, LwException;
+    show LwClass, LwDocSource, LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -680,29 +680,9 @@ List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   return out;
 }
 
-const List<int> _pngSignature = [
-  0x89,
-  0x50,
-  0x4e,
-  0x47,
-  0x0d,
-  0x0a,
-  0x1a,
-  0x0a,
-];
-
-bool isPngBytes(Uint8List bytes) {
-  if (bytes.length < _pngSignature.length) return false;
-  for (final (i, b) in _pngSignature.indexed) {
-    if (bytes[i] != b) return false;
-  }
-  return true;
-}
-
 LwDocument? documentOfPng(Uint8List png) {
-  if (!isPngBytes(png)) return null;
   try {
-    return LwDocument.parse(png);
+    return LwDocument.parse(png, source: LwDocSource.snippet);
   } on LwException {
     return null;
   }

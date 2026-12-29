@@ -44,13 +44,16 @@ int touch(LwDoc doc) {
 
 void main(List<String> args) {
   final walk = !args.contains('parse');
-  final files = [for (final path in corpusViFiles()) File(path).readAsBytesSync()];
+  final files = [
+    for (final path in corpusViFiles())
+      (bytes: File(path).readAsBytesSync(), source: path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc),
+  ];
   for (var pass = 1; pass <= _passes; pass++) {
     final clock = Stopwatch()..start();
     var parsed = 0, sum = 0;
-    for (final bytes in files) {
+    for (final (:bytes, :source) in files) {
       try {
-        final document = LwDocument.parse(bytes);
+        final document = LwDocument.parse(bytes, source: source);
         if (walk) sum += touch(document.doc);
         document.release();
         parsed++;

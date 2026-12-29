@@ -15,7 +15,10 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   for (final path in paths) {
     final LwDocument document;
     try {
-      document = LwDocument.parse(File(path).readAsBytesSync());
+      document = LwDocument.parse(
+        File(path).readAsBytesSync(),
+        source: path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc,
+      );
     } on LwException {
       continue;
     }

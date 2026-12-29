@@ -306,21 +306,29 @@ pub const Doc = extern struct {
         stored,
     };
 
-    /// DRAFT: Why `parse` fails: `error.NotRsrc` for bytes that are neither an RSRC file nor a PNG file,
-    /// `error.NoFileInside` for a PNG file that carries no RSRC file, `error.Damaged` for a file whose
-    /// container breaks its own lengths and offsets or holds two resources of one tag and id, and
-    /// `error.Unsupported` for a header that names a kind, format or creator the library does not know.
-    pub const ParseError = error{ NotRsrc, NoFileInside, Damaged, Unsupported, OutOfMemory };
+    /// DRAFT: What the bytes `parse` reads are.
+    pub const Source = enum(u32) {
+        /// DRAFT: an RSRC file
+        rsrc,
+        /// DRAFT: a VI snippet: a PNG file that carries an RSRC file in its niVI chunk
+        snippet,
+    };
+
+    /// DRAFT: Why `parse` fails: `error.NotRsrc` for bytes that hold no RSRC file where their `Source` says,
+    /// `error.Damaged` for a file whose container breaks its own lengths and offsets or holds two resources of
+    /// one tag and id, or a snippet whose chunk breaks its length or its CRC, and `error.Unsupported` for a header
+    /// that names a kind, format or creator the library does not know.
+    pub const ParseError = error{ NotRsrc, Damaged, Unsupported, OutOfMemory };
 
     /// DRAFT: Why `emit` fails: `error.TooLarge` when the file would pass 4 GiB, `error.NotInCodePage` when a
     /// text holds a character the document's code page has no code for.
     pub const EmitError = error{ OutOfMemory, TooLarge, NotInCodePage };
 
-    /// DRAFT: Parses an RSRC file, or the one a PNG file carries. Everything the document reaches is
+    /// DRAFT: Parses the RSRC file `bytes` are or carry, as `source` says. Everything the document reaches is
     /// allocated in `arena`, which the caller frees whole, and nothing refers to `bytes`. What the parse
     /// works with is allocated with `gpa` and freed before it returns.
-    pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) ParseError!Doc {
-        return resources.parse(gpa, arena, bytes);
+    pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8, source: Source) ParseError!Doc {
+        return resources.parse(gpa, arena, bytes, source);
     }
 
     test parse {
@@ -328,7 +336,7 @@ pub const Doc = extern struct {
         defer arena.deinit();
         const vi = try container.write(arena.allocator(), .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
 
-        const doc = try parse(std.testing.allocator, arena.allocator(), vi);
+        const doc = try parse(std.testing.allocator, arena.allocator(), vi, .rsrc);
 
         try std.testing.expectEqual(Kind.vi, doc.kind);
         try std.testing.expectEqualStrings("a.vi", doc.name.items());
@@ -353,11 +361,11 @@ pub const Doc = extern struct {
             .{ .tag = "UCRF".*, .id = 2, .name = "member.vi", .body = member },
             .{ .tag = "BDHb".*, .id = 0, .name = "", .body = "a block diagram" },
         });
-        const doc = try parse(std.testing.allocator, a, llb);
+        const doc = try parse(std.testing.allocator, a, llb, .rsrc);
 
         const inflated = try doc.emit(a, .inflated);
         const stored = try doc.emit(a, .stored);
-        const again = try parse(std.testing.allocator, a, stored);
+        const again = try parse(std.testing.allocator, a, stored, .rsrc);
 
         try std.testing.expectEqualStrings("member.vi", doc.members.items()[0].doc.name.items());
         try std.testing.expect(stored.len != inflated.len);

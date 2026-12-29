@@ -39,10 +39,15 @@ class LvViUnit {
 
   LwDoc get doc => document.doc;
 
-  static LvViUnit? parse(Uint8List bytes, {required String fileName, String? path}) {
+  static LvViUnit? parse(
+    Uint8List bytes, {
+    required String fileName,
+    String? path,
+    LwDocSource source = LwDocSource.rsrc,
+  }) {
     final LwDocument document;
     try {
-      document = LwDocument.parse(bytes);
+      document = LwDocument.parse(bytes, source: source);
     } on LwException {
       return null;
     }

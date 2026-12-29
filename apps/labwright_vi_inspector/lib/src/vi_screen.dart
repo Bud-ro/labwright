@@ -99,6 +99,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     LwDocument doc,
     Uint8List bytes,
     String source,
+    LwDocSource of,
     Map<String, ViIcon> subViIcons, {
     DiagramScene? scene,
   }) {
@@ -108,7 +109,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     _scene = shown;
     _overview = ViOverview.of(doc.doc, shown);
     _images = ViImages.of(doc.doc);
-    _snippet = isPngBytes(bytes);
+    _snippet = of == LwDocSource.snippet;
     _subViIcons = subViIcons;
     _error = null;
     _source = _snippet ? 'snippet: $source' : source;
@@ -129,9 +130,10 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     super.initState();
     _source = widget.initialSource ?? '';
     if (widget.initialBytes case final bytes?) {
-      final load = openVi(bytes);
+      final of = sourceOfName(_source);
+      final load = openVi(bytes, of);
       if (load.document case final doc?) {
-        _show(doc, bytes, _source, const {});
+        _show(doc, bytes, _source, of, const {});
       } else {
         _error = load.error;
       }
@@ -140,6 +142,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
 
   Future<void> _load(
     String source, {
+    required LwDocSource of,
     Uint8List? bytes,
     String? viPath,
     int levelsUp = kSubViLevelsUp,
@@ -154,7 +157,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       setState(() => _fail(read.error!, source));
       return;
     }
-    final load = await openViInBackground(data);
+    final load = await openViInBackground(data, of);
     final doc = load.document;
     if (!mounted || ticket != _opening) {
       doc?.release();
@@ -173,12 +176,12 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       doc.release();
       return;
     }
-    setState(() => _show(doc, data, source, icons, scene: scene));
+    setState(() => _show(doc, data, source, of, icons, scene: scene));
   }
 
   void _loadPath(String path) {
     if (path.isEmpty) return;
-    _load(path, viPath: path);
+    _load(path, of: sourceOfName(path), viPath: path);
   }
 
   Future<void> _openRepresentative(RepresentativeVi vi) async {
@@ -196,6 +199,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       final levelsUp = vi.path.split('/').length - 1;
       await _load(
         'GitHub: ${vi.repo} · ${vi.name}${deps}',
+        of: sourceOfName(fetched.mainPath),
         bytes: fetched.bytes,
         viPath: fetched.mainPath,
         levelsUp: levelsUp,
@@ -228,6 +232,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
           _openRemote(
             library.remoteUrlOf(hit),
             '${hit.repository} · ${hit.hit.path}',
+            sourceOfName(hit.hit.path),
           );
         }
       },
@@ -235,13 +240,13 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     );
   }
 
-  Future<void> _openRemote(Uri url, String label) async {
+  Future<void> _openRemote(Uri url, String label, LwDocSource of) async {
     if (_fetchingRep != null) return;
     setState(() => _fetchingRep = label);
     try {
       final bytes = await widget.fetchBytes(url);
       if (!mounted) return;
-      await _load('GitHub: $label', bytes: bytes);
+      await _load('GitHub: $label', of: of, bytes: bytes);
     } catch (e) {
       if (!mounted) return;
       setState(() => _fail('Could not fetch $label: $e', url.toString()));
@@ -332,7 +337,11 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                 ),
                 OutlinedButton.icon(
                   key: const Key('demo'),
-                  onPressed: () => _load('demo VI (synthetic)', bytes: kDemoVi),
+                  onPressed: () => _load(
+                    'demo VI (synthetic)',
+                    of: LwDocSource.rsrc,
+                    bytes: kDemoVi,
+                  ),
                   icon: const Icon(Icons.science_outlined),
                   label: const Text('Load demo VI'),
                 ),
@@ -402,6 +411,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                       overview: overview,
                                       onOpenEmbedded: (file) => _load(
                                         'embedded: ${file.name}',
+                                        of: LwDocSource.rsrc,
                                         bytes: _doc!.emit(
                                           LwDocForm.stored,
                                           of: file.doc,

@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwDocument, LwException;
+    show LwDocSource, LwDocument, LwException;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
@@ -86,7 +86,12 @@ void main() {
         final fontMs = lap();
         final LwDocument document;
         try {
-          document = LwDocument.parse(file.readAsBytesSync());
+          document = LwDocument.parse(
+            file.readAsBytesSync(),
+            source: file.path.endsWith('.png')
+                ? LwDocSource.snippet
+                : LwDocSource.rsrc,
+          );
         } on LwException {
           return;
         }

@@ -249,22 +249,29 @@ typedef struct lw_slice_value_list_item lw_slice_value_list_item;
 typedef struct lw_value_list lw_value_list;
 typedef struct lw_value_list_item lw_value_list_item;
 
+// What the bytes `parse` reads are.
+typedef enum lw_doc_source : uint32_t {
+  // an RSRC file
+  LW_DOC_SOURCE_RSRC = 0,
+  // a VI snippet: a PNG file that carries an RSRC file in its niVI chunk
+  LW_DOC_SOURCE_SNIPPET = 1,
+} lw_doc_source;
+
 // Whether a function did what it was asked.
 typedef enum lw_status : uint32_t {
   LW_STATUS_OK = 0,
-  // the bytes are neither an RSRC file nor a PNG file
+  // the bytes hold no RSRC file where their source says
   LW_STATUS_NOT_RSRC = 1,
-  // the bytes are a PNG file that carries no RSRC file
-  LW_STATUS_NO_FILE_INSIDE = 2,
-  // the container breaks its own lengths and offsets, or holds two resources of one tag and id
-  LW_STATUS_DAMAGED = 3,
+  // the container breaks its own lengths and offsets or holds two resources of one tag and id, or a snippet's
+  // chunk breaks its length or its CRC
+  LW_STATUS_DAMAGED = 2,
   // the header names a kind, format or creator the library does not know
-  LW_STATUS_UNSUPPORTED = 4,
-  LW_STATUS_OUT_OF_MEMORY = 5,
+  LW_STATUS_UNSUPPORTED = 3,
+  LW_STATUS_OUT_OF_MEMORY = 4,
   // the file would pass 4 GiB
-  LW_STATUS_TOO_LARGE = 6,
+  LW_STATUS_TOO_LARGE = 5,
   // a text holds a character the document's code page has no code for
-  LW_STATUS_NOT_IN_CODE_PAGE = 7,
+  LW_STATUS_NOT_IN_CODE_PAGE = 6,
 } lw_status;
 
 // How `emit` writes the resources LabVIEW stores compressed.
@@ -3633,10 +3640,10 @@ struct lw_value_list_item {
 // The version of the C interface this library implements.
 uint32_t lw_abi_version(void);
 
-// Parses an RSRC file, or the one a PNG file carries, into a document the caller frees with `lw_free`. The
-// document owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0.
-// On failure `*doc` is null.
-lw_status lw_parse(const uint8_t *bytes, size_t len, const lw_doc **doc);
+// Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with
+// `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null
+// when `len` is 0. On failure `*doc` is null.
+lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc_source source, const lw_doc **doc);
 
 // Frees a document from `lw_parse` and everything it reaches. A null `doc` is ignored.
 void lw_free(const lw_doc *doc);
@@ -3652,6 +3659,7 @@ void lw_bytes_free(uint8_t *bytes);
 const lw_catalog *lw_get_catalog(void);
 
 #ifdef LW_ASSERT_LAYOUT
+static_assert(sizeof(lw_doc_source) == 4, "lw_doc_source");
 static_assert(sizeof(lw_status) == 4, "lw_status");
 static_assert(sizeof(lw_doc_form) == 4, "lw_doc_form");
 static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");

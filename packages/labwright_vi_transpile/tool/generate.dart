@@ -74,7 +74,12 @@ final List<LwDocument> _classDocs = [];
 
 LvViUnit? _unitOf(File file, String fileName) => _cache.putIfAbsent(
   file.path,
-  () => LvViUnit.parse(file.readAsBytesSync(), fileName: fileName, path: file.path),
+  () => LvViUnit.parse(
+    file.readAsBytesSync(),
+    fileName: fileName,
+    path: file.path,
+    source: file.path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc,
+  ),
 );
 
 Map<String, File> _index(Directory root) {

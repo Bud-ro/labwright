@@ -67,6 +67,7 @@ pub const Memo = struct {
 pub const Ctx = struct {
     gpa: std.mem.Allocator,
     path: []const u8,
+    source: lw.Doc.Source = .rsrc,
     file: u32,
     state: *State,
     shown: u32,
@@ -89,11 +90,16 @@ pub const Ctx = struct {
     }
 };
 
-/// DRAFT: The document `bytes` parse to, or null when they do not parse.
+/// DRAFT: What a file of the corpus is, by its extension.
+pub fn sourceOf(path: []const u8) lw.Doc.Source {
+    return if (std.ascii.endsWithIgnoreCase(path, ".png")) .snippet else .rsrc;
+}
+
+/// DRAFT: The document the RSRC file `bytes` parses to, or null when it does not parse.
 pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) ?lw.Doc {
-    return lw.Doc.parse(gpa, arena, bytes) catch |e| switch (e) {
+    return lw.Doc.parse(gpa, arena, bytes, .rsrc) catch |e| switch (e) {
         error.OutOfMemory => oom(),
-        error.NotRsrc, error.NoFileInside, error.Damaged, error.Unsupported => null,
+        error.NotRsrc, error.Damaged, error.Unsupported => null,
     };
 }
 

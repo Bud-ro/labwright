@@ -15,24 +15,29 @@ class ViLoad {
 const String kNoEmbeddedViMessage =
     'This PNG carries no embedded VI (no niVI chunk) — only VI-snippet PNGs can be opened.';
 
-ViLoad openVi(Uint8List bytes) {
+LwDocSource sourceOfName(String name) => name.toLowerCase().endsWith('.png')
+    ? LwDocSource.snippet
+    : LwDocSource.rsrc;
+
+ViLoad openVi(Uint8List bytes, LwDocSource source) {
   try {
-    return ViLoad.ok(LwDocument.parse(bytes));
+    return ViLoad.ok(LwDocument.parse(bytes, source: source));
   } on LwException catch (e) {
-    return _failed(e);
+    return _failed(e, source);
   }
 }
 
-Future<ViLoad> openViInBackground(Uint8List bytes) async {
+Future<ViLoad> openViInBackground(Uint8List bytes, LwDocSource source) async {
   try {
-    return ViLoad.ok(await LwDocument.parseInBackground(bytes));
+    return ViLoad.ok(await LwDocument.parseInBackground(bytes, source: source));
   } on LwException catch (e) {
-    return _failed(e);
+    return _failed(e, source);
   }
 }
 
-ViLoad _failed(LwException e) => ViLoad.failed(switch (e.status) {
-  LwStatus.noFileInside => kNoEmbeddedViMessage,
-  LwStatus.notRsrc => 'Neither a LabVIEW file nor a VI-snippet PNG',
-  _ => 'Could not read this LabVIEW file: ${e.status.name}',
-});
+ViLoad _failed(LwException e, LwDocSource source) =>
+    ViLoad.failed(switch ((e.status, source)) {
+      (LwStatus.notRsrc, LwDocSource.snippet) => kNoEmbeddedViMessage,
+      (LwStatus.notRsrc, LwDocSource.rsrc) => 'Not a LabVIEW file',
+      _ => 'Could not read this LabVIEW file: ${e.status.name}',
+    });
