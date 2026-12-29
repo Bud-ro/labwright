@@ -375,13 +375,16 @@ pub const Object = extern struct {
     };
 };
 
-/// DRAFT: A color as LabVIEW stores it.
+/// DRAFT: A color as LabVIEW stores it: its red, green and blue, or one of LabVIEW's system colors.
 pub const Color = packed struct(u32) {
     blue: u8 = 0,
     green: u8 = 0,
     red: u8 = 0,
-    // TODO: what a high byte of 1 means is not known.
-    high: u8 = 0,
+    // TODO: which color each index names is not decoded.
+    /// DRAFT: the color is a system color, which `blue` names by its index
+    system: bool = false,
+    // TODO: not decoded; zero in every color.
+    unknown_25: u7 = 0,
 };
 
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.
@@ -776,6 +779,8 @@ pub const Control = extern struct {
     std_num_max: Data = .empty,
     /// DRAFT: the step by which it changes its value
     std_num_inc: Data = .empty,
+    /// DRAFT: of an array, the index of the element it shows first, one for each dimension of its type
+    index_values: Slice(i32) = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role 16
     label: ?*const Object = null,
 };

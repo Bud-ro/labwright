@@ -291,6 +291,7 @@ extension type const LwFieldId(int value) {
   static const graphValueList = LwFieldId(653);
   static const defaultValueMatchesCtlVi = LwFieldId(655);
   static const fpgaEnableBoundsMux = LwFieldId(657);
+  static const indexValues = LwFieldId(533);
   static const selectorRef = LwFieldId(52);
   static const indexer = LwFieldId(148);
   static const iteration = LwFieldId(168);
@@ -461,6 +462,7 @@ extension type const LwFieldId(int value) {
     653 => 'graphValueList',
     655 => 'defaultValueMatchesCtlVi',
     657 => 'fpgaEnableBoundsMux',
+    533 => 'indexValues',
     52 => 'selectorRef',
     148 => 'indexer',
     168 => 'iteration',
@@ -2045,12 +2047,15 @@ extension type const LwTypeFunctionConnector(int bits) {
   int get pattern => bits >> 3 & 8191;
 }
 
-/// A color as LabVIEW stores it.
+/// A color as LabVIEW stores it: its red, green and blue, or one of LabVIEW's system colors.
 extension type const LwColor(int bits) {
   int get blue => bits >> 0 & 255;
   int get green => bits >> 8 & 255;
   int get red => bits >> 16 & 255;
-  int get high => bits >> 24 & 255;
+
+  /// the color is a system color, which `blue` names by its index
+  bool get system => bits & 16777216 != 0;
+  int get unknown25 => bits >> 25 & 127;
 }
 
 /// What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array
@@ -6472,6 +6477,7 @@ final class LwControlStruct extends Struct {
   external LwDataStruct stdNumMin;
   external LwDataStruct stdNumMax;
   external LwDataStruct stdNumInc;
+  external LwSliceStruct indexValues;
   external Pointer<LwObjectStruct> label;
 }
 
@@ -6493,8 +6499,11 @@ final class LwControl extends LwView {
   /// the step by which it changes its value
   LwData get stdNumInc => LwData._(address + 72, _owner);
 
+  /// of an array, the index of the element it shows first, one for each dimension of its type
+  Int32List get indexValues => _i32s(address + 96, _owner);
+
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
-  LwObject? get label => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -6503,6 +6512,7 @@ final class LwControl extends LwView {
     ('std_num_min', _ref('Data', stdNumMin)),
     ('std_num_max', _ref('Data', stdNumMax)),
     ('std_num_inc', _ref('Data', stdNumInc)),
+    ('index_values', indexValues),
     ('label', _ref('Object', label)),
   ];
 }

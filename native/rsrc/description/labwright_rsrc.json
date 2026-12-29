@@ -181,6 +181,7 @@
    {"name":"graph_value_list","value":653},
    {"name":"default_value_matches_ctl_vi","value":655},
    {"name":"fpga_enable_bounds_mux","value":657},
+   {"name":"index_values","value":533},
    {"name":"selector_ref","value":52},
    {"name":"indexer","value":148},
    {"name":"iteration","value":168},
@@ -993,11 +994,12 @@
   {"kind":"flags","name":"TypeFunctionConnector","c_name":"lw_type_function_connector","backing":"u16","doc":"The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.","fields":[
    {"name":"turn","bit":0,"type":"u3"},
    {"name":"pattern","bit":3,"type":"u13"}]},
-  {"kind":"flags","name":"Color","c_name":"lw_color","backing":"u32","doc":"A color as LabVIEW stores it.","fields":[
+  {"kind":"flags","name":"Color","c_name":"lw_color","backing":"u32","doc":"A color as LabVIEW stores it: its red, green and blue, or one of LabVIEW's system colors.","fields":[
    {"name":"blue","bit":0,"type":"u8"},
    {"name":"green","bit":8,"type":"u8"},
    {"name":"red","bit":16,"type":"u8"},
-   {"name":"high","bit":24,"type":"u8"}]},
+   {"name":"system","bit":24,"type":"bool","doc":"the color is a system color, which `blue` names by its index"},
+   {"name":"unknown_25","bit":25,"type":"u7"}]},
   {"kind":"flags","name":"WireSignalKind","c_name":"lw_wire_signal_kind","backing":"u16","doc":"What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array that of its element, and the depth of the drawing. All zero where LabVIEW records none.","fields":[
    {"name":"code","bit":0,"type":{"ref":"TypeCode"}},
    {"name":"depth","bit":8,"type":"u4"},
@@ -1845,13 +1847,14 @@
   {"kind":"struct","name":"Constant","c_name":"lw_constant","size":32,"align":8,"doc":"A constant of a block diagram: the control that shows its value.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"const_value","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its td_offset names, which emit writes there, and no bytes where that data space is not decoded"}]},
-  {"kind":"struct","name":"Control","c_name":"lw_control","size":104,"align":8,"members":[
+  {"kind":"struct","name":"Control","c_name":"lw_control","size":120,"align":8,"members":[
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
    {"name":"border_color","type":{"ref":"Color"},"offset":16,"doc":"of a table, a listbox or a graph legend, the color of its border"},
    {"name":"std_num_min","type":{"ref":"Data"},"offset":24,"doc":"of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the file stores none"},
    {"name":"std_num_max","type":{"ref":"Data"},"offset":48,"doc":"the greatest value it takes"},
    {"name":"std_num_inc","type":{"ref":"Data"},"offset":72,"doc":"the step by which it changes its value"},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
+   {"name":"index_values","type":{"slice":"i32"},"offset":96,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
   {"kind":"struct","name":"Dco","c_name":"lw_dco","size":48,"align":8,"doc":"The object of a front panel that holds a control's data: the control that shows it, and its place on the connector pane.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"terminal","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the panel terminal of the block diagram that stands for it; null where none does"},

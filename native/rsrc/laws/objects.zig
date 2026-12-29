@@ -493,6 +493,44 @@ const Colors = struct {
     }
 };
 
+const held_colors = [_]lw.catalog.FieldId{ .background_color, .border_color, .content_color, .fg_color, .struct_color };
+
+const HeldColors = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *HeldColors, held: Held) void {
+        for (held.object.rest.items()) |f| {
+            if (std.mem.findScalar(lw.catalog.FieldId, &held_colors, f.id) != null) s.ctx.fail("{t} {d} keeps {t} in rest", .{ held.object.class, held.object.oid, f.id });
+        }
+    }
+};
+
+const SystemColors = struct {
+    ctx: *Ctx,
+
+    pub fn field(s: *SystemColors, site: Site) void {
+        const v = site.field.value;
+        if (v.kind != .color or !v.as.color.system) return;
+        if (v.as.color.red != 0 or v.as.color.green != 0) s.ctx.fail("field 0x{x} holds system color 0x{x:0>8}", .{ @backingInt(site.field.id), @as(u32, @bitCast(v.as.color)) });
+    }
+};
+
+const IndexValues = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *IndexValues, held: Held) void {
+        const o = held.object;
+        for (o.rest.items()) |f| {
+            if (f.id == .index_values) s.ctx.fail("{t} {d} keeps index_values in rest", .{ o.class, o.oid });
+        }
+        if (o.class != .array) return;
+        const t = (o.type_desc_index orelse return).*.resolved;
+        if (t.code.shape() != .array) return s.ctx.fail("array {d} is of type code 0x{x:0>2}", .{ o.oid, @backingInt(t.code) });
+        const n = o.as.control.index_values.len;
+        if (n != 0 and n != t.as.array.dimensions.len) s.ctx.fail("array {d} of {d} dimensions holds {d} index values", .{ o.oid, t.as.array.dimensions.len, n });
+    }
+};
+
 const NamedTypes = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -708,6 +746,9 @@ pub const laws = [_]law.Spec{
     .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) }, .expect = .{ .documents = 29, .violations = 188, .reason = "159 DCOs of documents whose data space values are not decoded, and 29 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
+    .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
+    .{ .name = "system_colors_indexed", .statement = "every system color of a field or a record names its color by its blue byte alone, its red and green zero", .check = .{ .vi = visitWith(SystemColors) } },
     .{ .name = "colors_rgb", .statement = "every color of a field, of background_color, border_color, content_color, fg_color, plot_color and struct_color, a font run's color and the colors of records of classes 0x001 and 0x320, is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .vi = visitWith(Colors) } },
     .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
@@ -726,7 +767,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .vi = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 130014, .reason = "objects have fields of 423 ids, and the catalog names 157 of them" },
+        .expect = .{ .documents = 10067, .violations = 126412, .reason = "objects have fields of 423 ids, and the catalog names 158 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by std_num_min, 0x221 or std_num_inc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .vi = visitWith(RingValues) } },

@@ -172,6 +172,8 @@ pub const FieldId = enum(u16) {
     default_value_matches_ctl_vi = 0x28f,
     fpga_enable_bounds_mux = 0x291,
     // TODO: named from its use.
+    index_values = 0x215,
+    // TODO: named from its use.
     selector_ref = 0x034,
     // TODO: named from its use.
     indexer = 0x094,
@@ -475,7 +477,7 @@ pub const order = [_]FieldId{
     unnamed(0x259),       .state_data,                   unnamed(0x16c),          unnamed(0x16d),       .min_but_size,               unnamed(0x261),              unnamed(0x19a),       unnamed(0x1aa),
     unnamed(0x264),       .select_sel_lab_flags,         .const_value,            unnamed(0x26e),       .saved_size,                 unnamed(0x045),              unnamed(0x09d),       unnamed(0x27c),
     unnamed(0x27d),       .fpga_implementation,          unnamed(0x287),          unnamed(0x288),       .attached_object_ref,        .attachment_ref,             unnamed(0x28c),       .graph_value_list,
-    unnamed(0x28e),       .default_value_matches_ctl_vi, .fpga_enable_bounds_mux, unnamed(0x215),       unnamed(0x216),              unnamed(0x217),              .default_data,        unnamed(0x292),
+    unnamed(0x28e),       .default_value_matches_ctl_vi, .fpga_enable_bounds_mux, .index_values,        unnamed(0x216),              unnamed(0x217),              .default_data,        unnamed(0x292),
     unnamed(0x228),       unnamed(0x268),                unnamed(0x296),          unnamed(0x299),       unnamed(0x29a),              unnamed(0x29b),              unnamed(0x29c),       unnamed(0x1b9),
     unnamed(0x1f2),       unnamed(0x1f3),                unnamed(0x1f4),          unnamed(0x0a6),       unnamed(0x082),              unnamed(0x11f),              unnamed(0x206),       unnamed(0x207),
     unnamed(0x208),       unnamed(0x20c),                unnamed(0x20d),          unnamed(0x20e),       unnamed(0x20f),              unnamed(0x135),              unnamed(0x083),       unnamed(0x210),

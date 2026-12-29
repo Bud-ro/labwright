@@ -239,20 +239,9 @@ void main() {
       bounds: (0, 0, 120, 160),
     );
 
-    List<int> decorationDiagram({int? rgb}) => diagramRecords(
-      [
-        element(0xd2, 2, [
-          ...boundsField(20, 20, 60, 100),
-          if (rgb != null) ...colorField(backgroundColorAttribute, rgb),
-        ]),
-      ],
-      bounds: (0, 0, 80, 120),
-    );
-
     final colorCases = <(String, int, List<int> Function({int? rgb}))>[
       ('a caption inks fgRgb', 0x1040E0, captionDiagram),
       ('a loop frame inks structRgb', 0xFFFFCC, framedDiagram),
-      ('a decoration inks bgRgb', 0xE01010, decorationDiagram),
     ];
 
     for (final (what, rgb, build) in colorCases) {

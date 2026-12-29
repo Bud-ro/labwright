@@ -566,9 +566,7 @@ fn fits(T: type, v: Value) ?bool {
     if (comptime isRun(T)) {
         const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
         if (v.kind != .list or !whole(v.as.list)) return null;
-        for (v.as.list.items.items()) |item| {
-            if (item.value.kind != .record or !recordFits(R, item.value.as.record)) return null;
-        }
+        for (v.as.list.items.items()) |item| _ = fits(R, item.value) orelse return null;
         return v.as.list.len == 0;
     }
     @compileError("no field converts to a member of a record of " ++ @typeName(T));
@@ -1931,7 +1929,7 @@ test Read {
     try std.testing.expectEqual(0, root.rest.len);
     try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());
-    try std.testing.expectEqual(model.Color{ .high = 1 }, t.background_color);
+    try std.testing.expectEqual(model.Color{ .system = true }, t.background_color);
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);

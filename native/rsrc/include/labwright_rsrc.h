@@ -437,6 +437,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_GRAPH_VALUE_LIST = 653,
   LW_FIELD_ID_DEFAULT_VALUE_MATCHES_CTL_VI = 655,
   LW_FIELD_ID_FPGA_ENABLE_BOUNDS_MUX = 657,
+  LW_FIELD_ID_INDEX_VALUES = 533,
   LW_FIELD_ID_SELECTOR_REF = 52,
   LW_FIELD_ID_INDEXER = 148,
   LW_FIELD_ID_ITERATION = 168,
@@ -1396,7 +1397,7 @@ typedef uint16_t lw_type_function_connector;
 #define LW_TYPE_FUNCTION_CONNECTOR_PATTERN 0xfff8u
 #define LW_TYPE_FUNCTION_CONNECTOR_PATTERN_SHIFT 3
 
-// A color as LabVIEW stores it.
+// A color as LabVIEW stores it: its red, green and blue, or one of LabVIEW's system colors.
 typedef uint32_t lw_color;
 #define LW_COLOR_BLUE 0xffu
 #define LW_COLOR_BLUE_SHIFT 0
@@ -1404,8 +1405,10 @@ typedef uint32_t lw_color;
 #define LW_COLOR_GREEN_SHIFT 8
 #define LW_COLOR_RED 0xff0000u
 #define LW_COLOR_RED_SHIFT 16
-#define LW_COLOR_HIGH 0xff000000u
-#define LW_COLOR_HIGH_SHIFT 24
+// the color is a system color, which `blue` names by its index
+#define LW_COLOR_SYSTEM 0x1000000u
+#define LW_COLOR_UNKNOWN_25 0xfe000000u
+#define LW_COLOR_UNKNOWN_25_SHIFT 25
 
 // What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array
 // that of its element, and the depth of the drawing. All zero where LabVIEW records none.
@@ -3288,6 +3291,8 @@ struct lw_control {
   lw_data std_num_max;
   // the step by which it changes its value
   lw_data std_num_inc;
+  // of an array, the index of the element it shows first, one for each dimension of its type
+  lw_slice_i32 index_values;
   // Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
   const lw_object *label;
 };
@@ -4559,14 +4564,15 @@ static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 104, "lw_control");
+static_assert(sizeof(lw_control) == 120, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, parts) == 0, "lw_control.parts");
 static_assert(offsetof(lw_control, border_color) == 16, "lw_control.border_color");
 static_assert(offsetof(lw_control, std_num_min) == 24, "lw_control.std_num_min");
 static_assert(offsetof(lw_control, std_num_max) == 48, "lw_control.std_num_max");
 static_assert(offsetof(lw_control, std_num_inc) == 72, "lw_control.std_num_inc");
-static_assert(offsetof(lw_control, label) == 96, "lw_control.label");
+static_assert(offsetof(lw_control, index_values) == 96, "lw_control.index_values");
+static_assert(offsetof(lw_control, label) == 112, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");

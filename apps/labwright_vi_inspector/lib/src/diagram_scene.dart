@@ -7,13 +7,9 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 const int scenePlainLabelInset = 1;
 const int _wideLabelInset = 2;
 const int _predefinedFonts = 3;
-const int _shownMask = 0x7fffffff;
 const int _typedefLimit = 16;
 const int _rgbMask = 0xffffff;
-const int _wordMask = 0xffffffff;
-const int _transparentFlag = 0x01;
-const int _flagShift = 24;
-const int _arrayIndexField = 0x215;
+const int _nearBlack = 0x01;
 const String _pathSeparator = r'\';
 
 enum SceneRole {
@@ -60,23 +56,11 @@ String sceneText(String label) => label.contains('\r')
     : label;
 
 int? _rgb(LwColor c) {
-  final value = c.bits;
-  final rgb = value & _rgbMask;
-  if (value == 0 ||
-      value == _transparentFlag ||
-      (rgb == 0 && value >> _flagShift == _transparentFlag)) {
+  final rgb = c.bits & _rgbMask;
+  if (c.bits == 0 || c.bits == _nearBlack || (c.system && rgb == 0)) {
     return null;
   }
   return rgb;
-}
-
-int? _fieldColor(LwObject o, LwFieldId id) {
-  for (final f in o.rest) {
-    if (f.id != id) continue;
-    final bits = f.value.color?.bits ?? f.value.number;
-    return bits == null || bits == 0 ? bits : _rgb(LwColor(bits & _wordMask));
-  }
-  return null;
 }
 
 LwText? _textOf(LwObject o) => o.part?.textRecField;
@@ -92,18 +76,17 @@ int? sceneBackground(LwObject o) => switch (o.node?.backgroundColor ??
     o.part?.backgroundColor ??
     o.arrow?.backgroundColor) {
   final c? => _rgb(c),
-  null => _fieldColor(o, LwFieldId.backgroundColor),
+  null => null,
 };
 
 int? sceneForeground(LwObject o) =>
     switch (o.node?.fgColor ?? o.part?.fgColor ?? o.arrow?.fgColor) {
       final c? => _rgb(c),
-      null => _fieldColor(o, LwFieldId.fgColor),
+      null => null,
     };
 
-int? sceneBorder(LwObject o) => o.control == null
-    ? _fieldColor(o, LwFieldId.borderColor)
-    : _rgb(o.control!.borderColor);
+int? sceneBorder(LwObject o) =>
+    o.control == null ? null : _rgb(o.control!.borderColor);
 
 SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.arrow => SceneRole.decoration,
@@ -314,11 +297,11 @@ final class SceneObject {
   late final int? foreground = sceneForeground(model);
   late final int? content = switch (_textOf(model)) {
     final t? => _rgb(t.backgroundColor),
-    null => _fieldColor(model, LwFieldId.contentColor),
+    null => null,
   };
   late final int? chrome = model.structure != null
       ? _rgb(model.structure!.structColor)
-      : _fieldColor(model, LwFieldId.structColor);
+      : null;
 
   late final String text = sceneText(_text());
 
@@ -554,13 +537,8 @@ final class _SceneBuilder {
           in o.model.flatSequence?.sequenceFrames ?? const <LwObject>[])
         ...?f.structure?.frames,
     ];
-    int? shown;
-    if (_framed(o.cls)) {
-      final at = s.dIdx & _shownMask;
-      if (at < frames.length) shown = at;
-    } else if (frames.length == 1) {
-      shown = 0;
-    }
+    final at = s.shown == null ? -1 : frames.indexOf(s.shown!);
+    final shown = at < 0 ? null : at;
     o.structure = SceneStructure(
       frames: [for (final f in frames) _index[f]!],
       shown: shown,
@@ -584,12 +562,6 @@ final class _SceneBuilder {
       c == LwObjectClass.timedLoop ||
       c == LwObjectClass.inPlaceElementStructure ||
       c == LwObjectClass.mathScriptNode;
-
-  static bool _framed(LwObjectClass c) =>
-      c == LwObjectClass.caseStructure ||
-      c == LwObjectClass.disableStructure ||
-      c == LwObjectClass.eventStructure ||
-      c == LwObjectClass.stackedSequence;
 
   void _members(int at, SceneConstant c) {
     final values = c.members;
@@ -642,13 +614,7 @@ final class _SceneBuilder {
   static int _firstShown(LwObject c) {
     for (final shell in c.children) {
       if (shell.class$ != LwObjectClass.array) continue;
-      for (final f in shell.rest) {
-        if (f.id.value != _arrayIndexField) continue;
-        final items = f.value.list?.items;
-        if (items == null || items.isEmpty) return 0;
-        return items.first.value.number ?? 0;
-      }
-      return 0;
+      return shell.control?.indexValues.firstOrNull ?? 0;
     }
     return 0;
   }
