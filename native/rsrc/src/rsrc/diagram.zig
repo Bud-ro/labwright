@@ -12,7 +12,6 @@ const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const Image = @import("../model/pictures.zig").Image;
 const Link = @import("../model/links.zig").Link;
-const LinkList = @import("../model/links.zig").Link.List;
 const links_grammar = @import("links.zig");
 const model = @import("../model/tree.zig");
 const paint = @import("paint.zig");
@@ -58,7 +57,7 @@ const Gathered = struct {
 /// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
 /// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links`, the
 /// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`, and texts are in `page`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(Paint) {
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: ?*const Slice(Link), text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -89,7 +88,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.holders.items) |o| byName(o);
     for (g.structures.items) |o| try structure(arena, o);
     for (g.structures.items) |o| image(o, images);
-    if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
+    if (diagram_links) |l| try links(gpa, g.calls.items, l.items());
     for (g.controls.items) |o| control(o);
     for (g.libraries.items) |o| o.as.call_library.library = try library(gpa, arena, page, o.as.call_library.path.items());
     if (text_records.len != 0) {

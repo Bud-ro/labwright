@@ -41,7 +41,7 @@ Map<String, ViIcon> resolveSubViIcons(
       model.links.diagram,
       model.links.dataSpace,
     ]) {
-      for (final link in list?.items ?? const <LwLink>[]) {
+      for (final link in list ?? const <LwLink>[]) {
         final qualifiedName = link.name;
         final fileName = qualifiedName.lastOrNull;
         final name = fileName == null

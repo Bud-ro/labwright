@@ -29,8 +29,6 @@ pub const Link = extern struct {
     unknown_reference_2: [12]u8 = @splat(0),
     // TODO: not decoded; stored from LabVIEW 12.
     unknown_typed_tail: u32 = 0,
-    // TODO: of a link of the front panel or block diagram, the word FPEx or BDEx holds for it; 0 or 1, not decoded.
-    unknown_extra: u32 = 0,
     /// DRAFT: the objects of the front panel or block diagram that use the target
     users: Slice(*const Object) = .empty,
     /// DRAFT: of a link of the data space, the places in the data space that use the target, in bytes
@@ -53,14 +51,6 @@ pub const Link = extern struct {
     // TODO: a name and a path whose roles are not known.
     unknown_target: Named = .{},
     api: Api = .{},
-
-    /// DRAFT: The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
-    pub const List = extern struct {
-        items: Slice(Link),
-        // TODO: whether the file stores a word per link of the front panel (FPEx) or block diagram (BDEx); what decides
-        // it is not known.
-        holds_extra: bool = false,
-    };
 
     /// DRAFT: The kind of a link, named by the four characters the file stores.
     pub const Kind = enum(u32) {

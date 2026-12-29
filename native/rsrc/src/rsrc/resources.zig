@@ -26,7 +26,7 @@ const Data = @import("../model/types.zig").Data;
 const DataSpace = @import("../model/types.zig").DataSpace;
 const Heap = @import("../model/tree.zig").Heap;
 const Icon = @import("../model/pictures.zig").Icon;
-const LinkList = @import("../model/links.zig").Link.List;
+const Link = @import("../model/links.zig").Link;
 const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
 const Settings = versions.Settings;
@@ -56,11 +56,11 @@ const data_space_values: Tag = "DFDS".*;
 const libraries: Tag = "LIBN".*;
 /// DRAFT: A link list resource, the member of `Doc` that holds it, and the four characters it belongs to;
 /// null for those of the kind of file.
-const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, extra: ?Tag = null };
+const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag };
 const link_lists = [_]ListTag{
     .{ .tag = "LIvi".*, .field = "links.vi", .root = null },
-    .{ .tag = "LIfp".*, .field = "links.panel", .root = "FPHP".*, .extra = "FPEx".* },
-    .{ .tag = "LIbd".*, .field = "links.diagram", .root = "BDHP".*, .extra = "BDEx".* },
+    .{ .tag = "LIfp".*, .field = "links.panel", .root = "FPHP".* },
+    .{ .tag = "LIbd".*, .field = "links.diagram", .root = "BDHP".* },
     .{ .tag = "LIds".*, .field = "links.data_space", .root = data_space_root },
 };
 const data_space_root: Tag = "VIDS".*;
@@ -136,7 +136,7 @@ fn MemberRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime na
 }
 
 const about_members = .{
-    MemberRes("STRG", "description", true, layouts.storedText),
+    MemberRes("STRG", "description", true, layouts.countedText),
     MemberRes("TITL", "window_title", true, layouts.pascalText),
 };
 /// DRAFT: A resource of a palette, of the palette's id and name, that the member `field` of `Doc.Palette` holds
@@ -168,8 +168,8 @@ const manys = .{
 const singles = .{
     Single("FTAB", 128, "fonts", layouts.fonts),
     Single("HIST", 0, "history", layouts.history),
-    Single("STRG", 0, "description", layouts.storedText),
-    Single("HLPW", 0, "help.url", layouts.storedText),
+    Single("STRG", 0, "description", layouts.countedText),
+    Single("HLPW", 0, "help.url", layouts.countedText),
     Single("TITL", 0, "window_title", layouts.pascalText),
     Single("HLPT", 0, "help.tag", layouts.countedText),
     Single("BDPW", 0, "password_digests", layouts.digests),
@@ -275,7 +275,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var library_body: ?[]const u8 = null;
     var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
-    var extra_bodies: [link_lists.len]?[]const u8 = @splat(null);
     var single_bodies: [singles.len]?[]const u8 = @splat(null);
     var max_oid_body: ?[]const u8 = null;
     var many_bodies: [manys.len]std.ArrayList(struct { i32, []const u8 }) = @splat(.empty);
@@ -318,9 +317,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             for (type_refs, &ref_bodies) |t, *b| {
                 if (is(r.tag, &t.tag)) b.* = body;
             }
-            for (link_lists, &list_bodies, &extra_bodies) |t, *b, *e| {
+            for (link_lists, &list_bodies) |t, *b| {
                 if (is(r.tag, &t.tag)) b.* = body;
-                if (t.extra != null and is(r.tag, &t.extra.?)) e.* = body;
             }
             if (is(r.tag, &libraries)) library_body = body;
             if (is(r.tag, &max_oid)) max_oid_body = body;
@@ -505,14 +503,10 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     }
     const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(scratch, writeMaxOid(scratch, &doc), b) else false;
     const qualified = try qualifiedName(scratch, &doc);
-    inline for (link_lists, read_lists, list_fixups, list_bodies, extra_bodies) |t, read, fixups, body, extra| {
+    inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
         if (read) |l| {
             if (std.mem.eql(u8, &l.root, &rootOf(t, doc.kind)) and (doc.version() == null or doc.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
-                if (try reverses(scratch, writeList(scratch, &doc, t, l.links), body.?)) {
-                    var kept_list: LinkList = .{ .items = l.links };
-                    if (extra) |e| kept_list.holds_extra = try readExtra(scratch, arena, &kept_list, e, doc.version());
-                    memberOf(&doc, t.field).* = try create(arena, LinkList, kept_list);
-                }
+                if (try reverses(scratch, writeList(scratch, &doc, t, l.links), body.?)) memberOf(&doc, t.field).* = try create(arena, Slice(Link), l.links);
             }
         }
     }
@@ -615,16 +609,7 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
     return true;
 }
 
-/// DRAFT: Whether `body`, an FPEx or BDEx resource, holds a word for each link of `list`, which it sets.
-fn readExtra(scratch: std.mem.Allocator, arena: std.mem.Allocator, list: *LinkList, body: []const u8, version: ?Version) error{OutOfMemory}!bool {
-    var texts: std.ArrayList(*Slice(u8)) = .empty;
-    var no_fixups: std.ArrayList(codec.Fixup) = .empty;
-    var r: codec.Reader = .{ .gpa = scratch, .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
-    links.extra(&r, &list.items) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
-    return r.done();
-}
-
-fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/links.zig").Link)) Doc.EmitError![]u8 {
+fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(Link)) Doc.EmitError![]u8 {
     var l: links.List = .{ .root = rootOf(t, doc.kind), .qualified = .of(try qualifiedName(scratch, doc)), .links = items };
     return codec.encodeIn(links.list, .{ .gpa = scratch, .page = doc.code_page, .version = doc.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
 }
@@ -899,7 +884,6 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
     }
     inline for (link_lists) |t| {
         if (is(tag, &t.tag)) return memberOf(doc, t.field).* != null and id == 0;
-        if (t.extra != null and is(tag, &t.extra.?)) return if (memberOf(doc, t.field).*) |l| l.holds_extra and id == 0 else false;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
     inline for (manys) |M| {
@@ -959,8 +943,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     inline for (link_lists) |t| {
         if (memberOf(doc, t.field).*) |l| {
-            list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
-            if (l.holds_extra) list.appendAssumeCapacity(.{ .tag = t.extra.?, .id = 0, .name = "", .body = try codec.encode(links.extra, scratch, page, doc.version(), &l.items) });
+            list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.*) });
         }
     }
     for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });

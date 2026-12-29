@@ -11,7 +11,7 @@ const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
 const Image = @import("pictures.zig").Image;
 const info = @import("info.zig");
-const LinkList = @import("links.zig").Link.List;
+const Link = @import("links.zig").Link;
 const Metafile = @import("pictures.zig").Metafile;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
@@ -48,7 +48,7 @@ pub const Doc = extern struct {
     fonts: ?*const info.Fonts,
     history: ?*const info.History,
     /// DRAFT: the VI's description, which the Context Help window shows
-    description: ?*const info.StoredText,
+    description: ?*const Slice(u8),
     /// DRAFT: the front panel's window title; null when the VI shows its name
     window_title: ?*const Slice(u8),
     help: Help,
@@ -129,18 +129,18 @@ pub const Doc = extern struct {
         /// DRAFT: the topic of the VI in its help file
         tag: Slice(u8) = .empty,
         /// DRAFT: the address of the VI's help on the web
-        url: ?*const info.StoredText = null,
+        url: ?*const Slice(u8) = null,
         /// DRAFT: the help file of the VI
         path: ?*const Path = null,
     };
 
     /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
     pub const Links = extern struct {
-        vi: ?*const LinkList = null,
-        panel: ?*const LinkList = null,
-        diagram: ?*const LinkList = null,
+        vi: ?*const Slice(Link) = null,
+        panel: ?*const Slice(Link) = null,
+        diagram: ?*const Slice(Link) = null,
         /// DRAFT: null when the document has no data space
-        data_space: ?*const LinkList = null,
+        data_space: ?*const Slice(Link) = null,
     };
 
     /// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
@@ -151,7 +151,7 @@ pub const Doc = extern struct {
         name: Slice(u8),
         doc: Doc,
         /// DRAFT: of a member of an LLB, its description
-        description: ?*const info.StoredText = null,
+        description: ?*const Slice(u8) = null,
         /// DRAFT: of a member of an LLB, its window title
         window_title: ?*const Slice(u8) = null,
         /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name

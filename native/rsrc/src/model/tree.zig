@@ -361,7 +361,8 @@ pub const CaseStructure = extern struct {
     selectDefaultCase: i32 = 0,
     /// DRAFT: the values of the selector that choose each frame
     selectRangeList: Slice(CaseRange) = .empty,
-    /// DRAFT: the values of the selector that choose each frame, where LabVIEW writes them in place of
+    // TODO: a range holds its low and high in 32 bits; a list whose values do not fit stays in `rest`.
+    /// DRAFT: of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of
     /// selectRangeList
     selectRangeList2: Slice(CaseRange) = .empty,
     /// DRAFT: of a selector of strings, the strings that the ranges name by place

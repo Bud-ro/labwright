@@ -371,6 +371,30 @@ const CaseRanges = struct {
     }
 };
 
+/// DRAFT: The type code of the selector of `c`: that of the part its selector terminal holds, else of the terminal.
+fn selectorCode(c: *const lw.tree.CaseStructure) ?lw.catalog.TypeCode {
+    const t = c.structure.selectorRef orelse return null;
+    const of = if (t.kind == .terminal_holder) t.as.terminal_holder.dcoRef orelse t else t;
+    const entry = of.typeDescIndex orelse t.typeDescIndex orelse return null;
+    return entry.*.code;
+}
+
+const WideSelectors = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *WideSelectors, o: *const lw.tree.Object) void {
+        if (o.kind != .case_structure) return;
+        const c = o.as.case_structure;
+        var second = c.selectRangeList2.len != 0;
+        for (o.rest.items()) |f| {
+            if (f.id == .selectRangeList2) second = true;
+        }
+        const code = selectorCode(c) orelse return s.ctx.fail("case structure {d} has a selector of no type", .{o.oid});
+        if (second != (code == .i64 or code == .u64)) s.ctx.fail("case structure {d} of a selector of code {t} {s} selectRangeList2", .{ o.oid, code, if (second) "stores" else "does not store" });
+    }
+};
+
 const RangeCounts = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -620,6 +644,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "shown_frames_named", .statement = "the dIdx of a structure with frames, its high bit aside, names one of them", .check = .{ .document = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose dIdx names a frame they do not hold" } },
     .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .document = topFrames } },
     .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in selectRangeList or selectRangeList2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .document = check(CaseRanges, true) } },
+    .{ .name = "case_ranges_of_wide_selectors", .statement = "a case structure stores selectRangeList2, decoded or in rest, exactly when its selector is of a 64-bit integer type", .check = .{ .document = check(WideSelectors, true) } },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts its ranges, of selectRangeList or of selectRangeList2", .check = .{ .document = check(RangeCounts, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures of OpenGDS whose selectRangeList2 stays in rest, its first two fields bytes" } },
     .{ .name = "shift_registers_paired", .statement = "every terminal of a shift register pairs with a terminal of the other side in its frame, and the left one a right one pairs with pairs back", .check = .{ .document = check(ShiftPairs, true) } },
     .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .document = callsLink }, .expect = .{ .documents = 55, .violations = 204, .reason = "199 calls of subVIs of the picotech examples, of LabVIEW 8.5 and 9.0, and 5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },

@@ -62,7 +62,7 @@ class ViOverview {
         doc.links.panel,
         doc.links.diagram,
         doc.links.dataSpace,
-      ].any((l) => l != null && l.items.isNotEmpty),
+      ].any((l) => l != null && l.isNotEmpty),
     );
   }
 

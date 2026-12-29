@@ -75,14 +75,6 @@ pub const History = extern struct {
     unknown_36: u32,
 };
 
-/// DRAFT: A text after a word that counts its bytes, as STRG and HLPW store one.
-pub const StoredText = extern struct {
-    text: Slice(u8),
-    // TODO: whether zero bytes follow the text up to a multiple of 32 bytes, as in some files; what decides it is not
-    // known.
-    padded: bool,
-};
-
 /// DRAFT: A named value a VI or control keeps beside its panels and diagrams.
 pub const NamedValue = extern struct {
     name: Slice(u8),

@@ -7,7 +7,7 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 
-fn lists(doc: *const lw.Doc) [4]?*const lw.links.Link.List {
+fn lists(doc: *const lw.Doc) [4]?*const lw.Slice(lw.links.Link) {
     return .{ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space };
 }
 
@@ -16,13 +16,6 @@ fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
         if (l != null) break true;
     } else false;
     if (law.undecoded(ctx, doc, &.{ "LIvi", "LIfp", "LIbd", "LIds" }) == 0 and !any) ctx.skip();
-}
-
-fn extraDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    const held = for ([_]?*const lw.links.Link.List{ doc.links.panel, doc.links.diagram }) |l| {
-        if (l != null and l.?.holds_extra) break true;
-    } else false;
-    if (law.undecoded(ctx, doc, &.{ "FPEx", "BDEx" }) == 0 and !held) ctx.skip();
 }
 
 fn librariesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -44,7 +37,7 @@ fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc) void {
         const list = l orelse continue;
         const heap = h orelse continue;
         any = true;
-        for (list.items.items()) |link| {
+        for (list.items()) |link| {
             for (link.users.items()) |u| {
                 if (!law.inHeap(heap, u)) ctx.fail("a {t} link names object {d} of another heap", .{ link.kind, u.oid });
             }
@@ -58,7 +51,7 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     for (lists(doc)) |l| {
         const list = l orelse continue;
         any = true;
-        for (list.items.items()) |link| {
+        for (list.items()) |link| {
             for ([_]lw.links.Path{ link.path, link.library_path, link.unknown_target.path }) |p| {
                 if (std.enums.tagName(lw.links.Path.Kind, p.kind) == null) ctx.fail("a path of kind {d}", .{@backingInt(p.kind)});
             }
@@ -69,7 +62,7 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 
 fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
     const l = doc.links.vi orelse return ctx.skip();
-    for (l.items.items()) |link| {
+    for (l.items()) |link| {
         const g = link.guid.items();
         if (g.len == 0) continue;
         for (g, 0..) |b, k| {
@@ -92,7 +85,7 @@ fn clean(text: []const u8) bool {
 fn namesClean(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
     for (lists(doc)) |l| {
-        for ((l orelse continue).items.items()) |link| {
+        for ((l orelse continue).items()) |link| {
             any = true;
             for (link.name.items(), 0..) |part, k| {
                 if (part.len == 0 or !clean(part.items())) ctx.fail("part {d} of the name of a {t} link is '{s}'", .{ k, link.kind, part.items() });
@@ -113,7 +106,7 @@ fn pathClean(ctx: *Ctx, p: lw.links.Path) void {
 fn pathsClean(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
     for (lists(doc)) |l| {
-        for ((l orelse continue).items.items()) |link| {
+        for ((l orelse continue).items()) |link| {
             any = true;
             pathClean(ctx, link.path);
             pathClean(ctx, link.library_path);
@@ -138,7 +131,7 @@ fn bracketed(ctx: *Ctx, p: lw.links.Path) void {
 
 fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
     for (lists(doc)) |l| {
-        for ((l orelse continue).items.items()) |k| {
+        for ((l orelse continue).items()) |k| {
             bracketed(ctx, k.path);
             bracketed(ctx, k.library_path);
         }
@@ -146,7 +139,6 @@ fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "extra_words_decoded", .statement = "no FPEx or BDEx resource of a document stays undecoded: each is a count and a word per link of the front panel's (block diagram's) list", .check = .{ .document = extraDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose block diagram links are not decoded, which links_decoded states" } },
     .{ .name = "links_decoded", .statement = "no LIvi, LIfp, LIbd or LIds resource of a document stays undecoded", .check = .{ .document = listsDecoded }, .expect = .{ .documents = 69, .violations = 114, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
     .{ .name = "libraries_decoded", .statement = "no LIBN resource of a document stays undecoded", .check = .{ .document = librariesDecoded } },
     .{ .name = "links_by_kind", .statement = "every VI and control with settings has the links of the VI, its front panel and its block diagram, and no LLB or menu has links", .check = .{ .document = byKind }, .expect = .{ .documents = 69, .violations = 69, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },

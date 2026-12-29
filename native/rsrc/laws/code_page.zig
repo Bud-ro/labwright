@@ -32,7 +32,7 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     if (doc.fonts) |f| {
         for (f.items.items()) |x| visit.text(x.name.items());
     }
-    if (doc.description) |d| visit.text(d.text.items());
+    if (doc.description) |d| visit.text(d.items());
     if (doc.window_title) |t| visit.text(t.items());
     visit.text(doc.help.tag.items());
     each(doc.selector_names, visit);
@@ -45,8 +45,8 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
             visit.text(x.value.items());
         }
     }
-    for ([_]?*const lw.links.Link.List{ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space }) |l| {
-        for ((l orelse continue).items.items()) |*link| linkTexts(link, visit);
+    for ([_]?*const lw.Slice(lw.links.Link){ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space }) |l| {
+        for ((l orelse continue).items()) |*link| linkTexts(link, visit);
     }
 }
 

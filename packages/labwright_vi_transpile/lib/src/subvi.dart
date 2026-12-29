@@ -63,7 +63,7 @@ class LvViUnit {
   late final List<LwLink> links =
       _links ??
       [
-        for (final link in doc.links.diagram?.items ?? const <LwLink>[])
+        for (final link in doc.links.diagram ?? const <LwLink>[])
           if (link.kind == LwLinkKind.iuvi) link,
       ];
 

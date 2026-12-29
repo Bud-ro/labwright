@@ -1332,6 +1332,7 @@ pub const TagName = struct { tag: [4]u8, name: []const u8 };
 /// DRAFT: Ascending by tag.
 pub const tag_names = [_]TagName{
     .{ .tag = "ADir".*, .name = "LLB directory" },
+    // TODO: the count of the links of the block diagram's list, then a word per link, 0 or 1; not decoded.
     .{ .tag = "BDEx".*, .name = "words per link of the block diagram" },
     .{ .tag = "BDHP".*, .name = "block diagram, in a form of LabVIEW 7.0" },
     .{ .tag = "BDHb".*, .name = "block diagram" },
@@ -1379,6 +1380,7 @@ pub const tag_names = [_]TagName{
     .{ .tag = "DTHP".*, .name = "heap types" },
     // TODO: of a palette, one byte, 0 or 2; not decoded.
     .{ .tag = "FLAG".*, .name = "palette flag" },
+    // TODO: the count of the links of the front panel's list, then a word per link, 0 or 1; not decoded.
     .{ .tag = "FPEx".*, .name = "words per link of the front panel" },
     .{ .tag = "FPHP".*, .name = "front panel, in a form of LabVIEW 7.0" },
     .{ .tag = "FPHb".*, .name = "front panel" },

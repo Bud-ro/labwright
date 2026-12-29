@@ -107,22 +107,6 @@ pub fn countedText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u32, v);
 }
 
-const text_unit = 32;
-
-/// DRAFT: A text after a word that counts its bytes, then, where it is padded, zero bytes up to a multiple of 32.
-pub fn storedText(c: anytype, v: *info.StoredText) @TypeOf(c.*).Error!void {
-    const start = codec.at(c);
-    try countedText(c, &v.text);
-    if (@TypeOf(c.*).reads) {
-        v.padded = c.at != c.body.len;
-        if (v.padded and ((c.body.len - start - 4) % text_unit != 0 or !std.mem.allEqual(u8, c.body[c.at..], 0))) return error.Undecodable;
-        c.at = c.body.len;
-    } else if (v.padded) {
-        const over = (c.out.items.len - start - 4) % text_unit;
-        if (over != 0) try c.out.appendNTimes(c.gpa, 0, text_unit - over);
-    }
-}
-
 /// DRAFT: A text after a byte that counts its bytes.
 pub fn pascalText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u8, v);

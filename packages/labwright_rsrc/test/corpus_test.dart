@@ -115,7 +115,7 @@ void main() {
         );
       }
       for (final list in [doc.links.vi, doc.links.diagram, doc.links.panel]) {
-        for (final link in list?.items ?? const <LwLink>[]) {
+        for (final link in list ?? const <LwLink>[]) {
           links++;
           expect(link.name.join(':'), isA<String>());
         }
