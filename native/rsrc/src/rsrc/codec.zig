@@ -35,6 +35,8 @@ pub const Reader = struct {
     /// DRAFT: the document's top types, among which a variant flattened by LabVIEW 8.6 or later names its type rather
     /// than holding its own, as one in a data space does; null where variants hold their own
     named_variants: ?[]const *const Type = null,
+    /// DRAFT: whether `body` is allocated in `arena`, so that the bytes read are runs of it rather than copies
+    lasting: bool = false,
 
     pub const Error = Undecodable;
     pub const reads = true;
@@ -98,7 +100,8 @@ pub const Reader = struct {
     }
 
     fn copy(r: *Reader, n: usize) Error![]const u8 {
-        return r.arena.dupe(u8, try r.take(n));
+        const b = try r.take(n);
+        return if (r.lasting) b else r.arena.dupe(u8, b);
     }
 
     /// DRAFT: Zero bytes up to a multiple of `alignment` from the start of the body.

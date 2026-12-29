@@ -168,6 +168,7 @@ fn tag(c: anytype, t: *info.NamedValue) @TypeOf(c.*).Error!void {
     var r = c.*;
     r.body = t.value.value.as.bytes.items();
     r.at = 0;
+    r.lasting = true;
     t.icon_edit = try codec.decodeIn(info.IconEdit, iconEdit, r) orelse return;
     t.value.value = .empty;
 }
