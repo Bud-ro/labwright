@@ -452,7 +452,7 @@ fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link
     defer gpa.free(best);
     @memset(best, .{ .rank = std.math.maxInt(usize), .link = null, .count = 0 });
     for (all) |*l| {
-        for (l.users.items()) |u| {
+        for (l.users()) |u| {
             const k = callOf(calls, u) orelse continue;
             const rank = std.mem.findScalar(Link.Kind, callees(calls[k].class), l.kind) orelse continue;
             const b = &best[k];

@@ -3,6 +3,7 @@ const std = @import("std");
 const Data = @import("types.zig").Data;
 const Diagram = @import("document.zig").Diagram;
 const Doc = @import("document.zig").Doc;
+const Link = @import("links.zig").Link;
 const Llb = @import("document.zig").Llb;
 const Object = tree.Object;
 const Panel = @import("document.zig").Panel;
@@ -23,6 +24,7 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     if (T == Panel or T == Diagram) return sameHeap(a, b);
     if (T == Doc) return sameDoc(a, b);
     if (T == Llb.Member) return sameMember(a, b);
+    if (T == Link) return sameLink(a, b);
     if (T == *const Object) return a.oid == b.oid;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
@@ -86,6 +88,13 @@ fn sameMember(a: Llb.Member, b: Llb.Member) bool {
     return switch (a.kind) {
         .doc => eql(a.as.doc, b.as.doc),
         .file => eql(a.as.file, b.as.file),
+    };
+}
+
+fn sameLink(a: Link, b: Link) bool {
+    if (a.kind != b.kind or !eql(a.name, b.name) or !eql(a.path, b.path) or a.unknown_flags != b.unknown_flags) return false;
+    return switch (a.kind.holds()) {
+        inline else => |h| if (h == .none) true else eql(@field(a.as, @tagName(h)), @field(b.as, @tagName(h))),
     };
 }
 

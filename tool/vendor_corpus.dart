@@ -430,9 +430,8 @@ void _pathsOf(LwDoc doc, List<LwPath> out) {
   final vi = doc.vi;
   for (final list in [vi?.links, vi?.frontPanel.links, vi?.blockDiagram.links, vi?.dataSpaceLinks]) {
     for (final link in list ?? const <LwLink>[]) {
-      out
-        ..add(link.path)
-        ..add(link.libraryPath);
+      out.add(link.path);
+      if (link.viUse case final use?) out.add(use.libraryPath);
     }
   }
   for (final m in doc.llb?.members ?? const <LwLlbMember>[]) {

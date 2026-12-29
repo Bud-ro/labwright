@@ -113,10 +113,7 @@ typedef struct lw_data lw_data;
 typedef struct lw_slice_variant_attribute lw_slice_variant_attribute;
 typedef struct lw_variant lw_variant;
 typedef struct lw_named_value lw_named_value;
-typedef struct lw_link_target lw_link_target;
-typedef struct lw_slice_link_api_class lw_slice_link_api_class;
-typedef struct lw_slice_link_api_ancestor lw_slice_link_api_ancestor;
-typedef struct lw_link_api lw_link_api;
+typedef union lw_link_as lw_link_as;
 typedef struct lw_link lw_link;
 typedef struct lw_llb_listing lw_llb_listing;
 typedef union lw_llb_member_as lw_llb_member_as;
@@ -174,9 +171,35 @@ typedef struct lw_field lw_field;
 typedef struct lw_bookmark lw_bookmark;
 typedef struct lw_bookmarks_numbered lw_bookmarks_numbered;
 typedef struct lw_variant_attribute lw_variant_attribute;
-typedef struct lw_link_api_class lw_link_api_class;
-typedef struct lw_slice_link_target lw_slice_link_target;
-typedef struct lw_link_api_ancestor lw_link_api_ancestor;
+typedef struct lw_library_version lw_library_version;
+typedef struct lw_typed lw_typed;
+typedef struct lw_use lw_use;
+typedef struct lw_vi_use lw_vi_use;
+typedef struct lw_standard_vi lw_standard_vi;
+typedef struct lw_static_vi lw_static_vi;
+typedef struct lw_generic_vi lw_generic_vi;
+typedef struct lw_target lw_target;
+typedef struct lw_instantiation lw_instantiation;
+typedef struct lw_x_node_vi lw_x_node_vi;
+typedef struct lw_instantiation_call lw_instantiation_call;
+typedef struct lw_generic_call lw_generic_call;
+typedef struct lw_data_space_use lw_data_space_use;
+typedef struct lw_data_space_call lw_data_space_call;
+typedef struct lw_interface lw_interface;
+typedef struct lw_interface_use lw_interface_use;
+typedef struct lw_type_library lw_type_library;
+typedef struct lw_assembly lw_assembly;
+typedef struct lw_assembly_use lw_assembly_use;
+typedef struct lw_slice_class_owner lw_slice_class_owner;
+typedef struct lw_slice_class_ancestor lw_slice_class_ancestor;
+typedef struct lw_class lw_class;
+typedef struct lw_class_use lw_class_use;
+typedef struct lw_function lw_function;
+typedef struct lw_library_call lw_library_call;
+typedef struct lw_data_space_library_call lw_data_space_library_call;
+typedef struct lw_conditional_symbol lw_conditional_symbol;
+typedef struct lw_conditional_symbol_use lw_conditional_symbol_use;
+typedef struct lw_partial lw_partial;
 typedef struct lw_slice_case_range_ptr lw_slice_case_range_ptr;
 typedef struct lw_frame lw_frame;
 typedef struct lw_slice_route_turn lw_slice_route_turn;
@@ -216,6 +239,9 @@ typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
 typedef struct lw_type_function_parameter lw_type_function_parameter;
 typedef struct lw_data_elements lw_data_elements;
+typedef struct lw_class_owner lw_class_owner;
+typedef struct lw_slice_target lw_slice_target;
+typedef struct lw_class_ancestor lw_class_ancestor;
 typedef struct lw_segment lw_segment;
 typedef struct lw_end lw_end;
 typedef struct lw_case_range lw_case_range;
@@ -1169,6 +1195,8 @@ typedef enum lw_path_base : uint32_t {
   LW_PATH_BASE_EXTRA_VI_LIB = 5,
   // `<libdir>`
   LW_PATH_BASE_LIB_DIR = 6,
+  // `<instcachedir>`
+  LW_PATH_BASE_INST_CACHE_DIR = 7,
 } lw_path_base;
 
 typedef enum lw_image_form : uint32_t {
@@ -1180,44 +1208,70 @@ typedef enum lw_image_form : uint32_t {
 typedef enum lw_link_kind : uint32_t {
   // a call of a subVI
   LW_LINK_KIND_IUVI = 1230329417,
-  // of a polymorphic VI, each of its instances
+  // a VI the VI depends on; of a polymorphic VI, its instances
   LW_LINK_KIND_VIVI = 1447646793,
+  // a use of a type definition or custom control by an object
   LW_LINK_KIND_TDCC = 1413759811,
+  // a type definition or custom control the VI depends on
   LW_LINK_KIND_VICC = 1447641923,
+  // a use of the data space of a subVI by the data space
   LW_LINK_KIND_DSDS = 1146307667,
+  // a LabVIEW class the VI depends on, or the class whose member it is
   LW_LINK_KIND_VIPI = 1447645257,
+  // the LabVIEW library that owns the VI
   LW_LINK_KIND_VILB = 1447644226,
+  // a LabVIEW class of a control of the front panel
   LW_LINK_KIND_FPPI = 1179668553,
+  // a LabVIEW class of the default value of a control
   LW_LINK_KIND_DDPI = 1145327689,
   // a call of a dynamic dispatch method
   LW_LINK_KIND_DYOM = 1148800845,
   // a call of a polymorphic VI
   LW_LINK_KIND_PUPV = 1347768406,
   LW_LINK_KIND_TCPI = 1413697609,
+  // a polymorphic VI the VI depends on
   LW_LINK_KIND_VIPV = 1447645270,
+  // a call of a function of a shared library
   LW_LINK_KIND_NEXF = 1313167430,
+  // of an instance VI, the VI that owns it
   LW_LINK_KIND_IVOV = 1230393174,
   // a strictly typed static VI reference
   LW_LINK_KIND_SVVI = 1398167113,
+  // a VI a static VI reference of the VI names
   LW_LINK_KIND_BSVR = 1112757842,
+  // a conditional compilation symbol an object uses
   LW_LINK_KIND_H2CC = 1211253571,
+  // a property of a LabVIEW class a property node reads or writes
   LW_LINK_KIND_PNOM = 1347309389,
+  // a conditional compilation symbol the VI uses
   LW_LINK_KIND_V2CC = 1446134595,
+  // a function of a shared library the data space calls
   LW_LINK_KIND_DSEF = 1146307910,
+  // the interface of an XNode an object uses
   LW_LINK_KIND_XNXI = 1481529417,
+  // the interface of an XNode the VI depends on
   LW_LINK_KIND_VIXN = 1447647310,
+  // a resource file an object uses
   LW_LINK_KIND_RCFL = 1380140620,
+  // a .NET assembly an object uses
   LW_LINK_KIND_DNDA = 1145979969,
+  // a VI a static VI reference of the data space names
   LW_LINK_KIND_DSSV = 1146311510,
   LW_LINK_KIND_VRPI = 1448235081,
+  // a .NET assembly the VI depends on
   LW_LINK_KIND_DNVA = 1145984577,
+  // an ActiveX type library the VI depends on
   LW_LINK_KIND_AXVT = 1096308308,
+  // an ActiveX type library the block diagram uses
   LW_LINK_KIND_AXDT = 1096303700,
+  // the interface of an XControl the VI depends on
   LW_LINK_KIND_VIXC = 1447647299,
+  // the interface of an XControl an object uses
   LW_LINK_KIND_XCXI = 1480808521,
   LW_LINK_KIND_HPER = 1215317362,
   LW_LINK_KIND_HXCI = 1213743945,
   LW_LINK_KIND_EIVR = 1164531314,
+  // a VI an XNode uses
   LW_LINK_KIND_XNVI = 1481528905,
   LW_LINK_KIND_DRPI = 1146245193,
   LW_LINK_KIND_HPVR = 1215321714,
@@ -1233,6 +1287,7 @@ typedef enum lw_link_kind : uint32_t {
   LW_LINK_KIND_DSVR = 1146312306,
   LW_LINK_KIND_DSSC = 1146311491,
   LW_LINK_KIND_VIPR = 1447645266,
+  // a malleable VI the VI depends on
   LW_LINK_KIND_VIAV = 1447641430,
   LW_LINK_KIND_DOPI = 1146048585,
 } lw_link_kind;
@@ -2379,67 +2434,46 @@ struct lw_named_value {
   const lw_icon_edit *icon_edit;
 };
 
-// A file a link names by its qualified name and its path.
-struct lw_link_target {
-  lw_slice_slice_u8 name;
-  lw_path path;
+// the member `Kind.holds` names; a null pointer for a kind that holds nothing more
+union lw_link_as {
+  lw_typed *typed;
+  lw_use *use;
+  lw_vi_use *vi_use;
+  lw_standard_vi *standard_vi;
+  lw_static_vi *static_vi;
+  lw_generic_vi *generic_vi;
+  lw_instantiation *instantiation;
+  lw_x_node_vi *xnode_vi;
+  lw_instantiation_call *instantiation_call;
+  lw_generic_call *generic_call;
+  lw_data_space_use *data_space_use;
+  lw_data_space_call *data_space_call;
+  lw_interface *interface;
+  lw_interface_use *interface_use;
+  lw_type_library *type_library;
+  lw_assembly *assembly;
+  lw_assembly_use *assembly_use;
+  lw_class *class_;
+  lw_class_use *class_use;
+  lw_library_call *library_call;
+  lw_data_space_library_call *data_space_library_call;
+  lw_conditional_symbol *conditional_symbol;
+  lw_conditional_symbol_use *conditional_symbol_use;
+  lw_partial *io_variable;
+  lw_partial *shared_variable;
+  lw_partial *resource_file;
 };
 
-struct lw_slice_link_api_class {
-  const lw_link_api_class *ptr;
-  size_t len;
-};
-
-struct lw_slice_link_api_ancestor {
-  const lw_link_api_ancestor *ptr;
-  size_t len;
-};
-
-// What a link to a LabVIEW class or a member of one records of the class's interface.
-struct lw_link_api {
-  lw_slice_u8 unknown_head;
-  lw_slice_u8 unknown_data;
-  // from LabVIEW 16
-  lw_slice_link_api_class classes;
-  uint8_t unknown_end;
-  // from LabVIEW 20
-  lw_slice_link_api_ancestor ancestry;
-};
-
-// A file a document depends on. Every kind holds the members its layout stores; a member it does not store,
-// or that the version that saved the file does not store, holds its default.
+// A file a document depends on: what every link holds, its kind, and the members of its kind.
 struct lw_link {
   lw_link_kind kind;
   // the qualified name of the target: the LabVIEW libraries that own it, outermost first, then its name; of a
-  // member of a class, the owners only
+  // link to a class or a member of one, the owners only
   lw_slice_slice_u8 name;
-  // of a link to a member of a class, its name; empty when the member is the class itself
-  lw_slice_u8 member;
-  uint8_t unknown_member;
   lw_path path;
-  uint32_t unknown_path_tail;
-  uint32_t unknown_type;
-  uint8_t unknown_reference_flags;
-  uint8_t unknown_reference[12];
-  uint8_t unknown_reference_2[12];
-  uint32_t unknown_typed_tail;
-  // the objects of the front panel or block diagram that use the target
-  lw_slice_object_ptr users;
-  // of a link of the data space, the places in the data space that use the target, in bytes
-  lw_slice_u32 data_offsets;
-  lw_slice_u32 unknown_words;
-  // the file of the LabVIEW library that owns the target; `.none` when none is recorded
-  lw_path library_path;
-  // of a call of a subVI, a name the file records after its paths; of a call of a shared library, the
-  // function
-  lw_slice_u8 entry;
-  // of a link between VIs from LabVIEW 10, the GUID of the target as 36 characters, else empty
-  lw_slice_u8 guid;
-  lw_slice_slice_u8 texts;
-  uint16_t unknown_boolean;
-  lw_slice_u8 unknown;
-  lw_link_target unknown_target;
-  lw_link_api api;
+  uint32_t unknown_flags;
+  // the member `Kind.holds` names; a null pointer for a kind that holds nothing more
+  lw_link_as as;
 };
 
 // What the directory of an LLB (ADir) lists of a member beside its id and its name.
@@ -2925,21 +2959,200 @@ struct lw_variant_attribute {
   lw_variant value;
 };
 
-struct lw_link_api_class {
-  lw_slice_slice_u8 name;
-  lw_path path;
-  uint8_t unknown;
+// The version of a LabVIEW library, as its properties give it: major.minor.fix.build.
+struct lw_library_version {
+  uint16_t major;
+  uint16_t minor;
+  uint16_t fix;
+  uint16_t build;
 };
 
-struct lw_slice_link_target {
-  const lw_link_target *ptr;
+// A link to a VI or a type that records the type of its target and the version of the library it lies in.
+struct lw_typed {
+  // the entry of `Vi.types.top` that is the type of the target, such as the connector pane of a VI or the
+  // type a type definition defines; null where the link records none
+  const lw_type *const *type;
+  lw_library_version library_version;
+  uint32_t unknown_word;
+  bool unknown_bit;
+  uint8_t unknown_codes[8];
+  uint32_t unknown_version;
+  uint32_t unknown_typed_flags;
+};
+
+// A typed link of the front panel or block diagram: the objects that use the target.
+struct lw_use {
+  lw_typed typed;
+  lw_slice_object_ptr users;
+};
+
+// A use of a VI or of a type definition by objects.
+struct lw_vi_use {
+  lw_use use;
+  // the file of the LabVIEW library that owns the target; `.none` when none is recorded
+  lw_path library_path;
+};
+
+// A VI the VI depends on.
+struct lw_standard_vi {
+  lw_typed typed;
+  // from LabVIEW 10, the GUID of the target as 36 characters, else empty
+  lw_slice_u8 guid;
+};
+
+struct lw_static_vi {
+  lw_typed typed;
+  uint32_t unknown;
+};
+
+struct lw_generic_vi {
+  lw_typed typed;
+  // the GUID of the target as 36 characters
+  lw_slice_u8 guid;
+};
+
+// A file a link names by its qualified name and its path.
+struct lw_target {
+  lw_slice_slice_u8 name;
+  lw_path path;
+};
+
+struct lw_instantiation {
+  lw_typed typed;
+  lw_target unknown_target;
+  bool unknown_boolean;
+};
+
+struct lw_x_node_vi {
+  lw_vi_use vi_use;
+  lw_slice_u8 unknown_text;
+};
+
+struct lw_instantiation_call {
+  lw_vi_use vi_use;
+  uint16_t unknown;
+};
+
+struct lw_generic_call {
+  lw_vi_use vi_use;
+  uint16_t unknown;
+  // the GUID of the target as 36 characters
+  lw_slice_u8 guid;
+};
+
+// A typed link of the data space: the places in the data space that use the target.
+struct lw_data_space_use {
+  lw_typed typed;
+  // in bytes
+  lw_slice_u32 offsets;
+};
+
+struct lw_data_space_call {
+  lw_data_space_use data_space_use;
+  lw_slice_u32 unknown_offsets;
+};
+
+// A link to the interface of an XNode or XControl.
+struct lw_interface {
+  // from LabVIEW 8.6
+  lw_library_version library_version;
+  uint32_t time;
+};
+
+struct lw_interface_use {
+  lw_use use;
+  lw_interface interface;
+};
+
+// A link to an ActiveX type library.
+struct lw_type_library {
+  lw_use use;
+  uint8_t guid[16];
+  uint32_t major;
+  uint32_t minor;
+  uint8_t unknown[16];
+};
+
+// A link to a .NET assembly.
+struct lw_assembly {
+  // from LabVIEW 10, the file of the assembly; `.none` when none is recorded
+  lw_path assembly_path;
+};
+
+struct lw_assembly_use {
+  lw_use use;
+  lw_assembly assembly;
+};
+
+struct lw_slice_class_owner {
+  const lw_class_owner *ptr;
   size_t len;
 };
 
-struct lw_link_api_ancestor {
-  lw_slice_slice_u8 name;
-  lw_path path;
-  lw_slice_link_target members;
+struct lw_slice_class_ancestor {
+  const lw_class_ancestor *ptr;
+  size_t len;
+};
+
+// A link to a LabVIEW class or a member of one, and what it records of the class's interface.
+struct lw_class {
+  // the name of the member; empty when the link is to the class itself
+  lw_slice_u8 member;
+  uint8_t unknown_member;
+  // the version of the class
+  lw_library_version library_version;
+  bool is_internal;
+  bool unknown_boolean;
+  uint8_t call_parent_nodes;
+  lw_slice_u8 unknown_data;
+  // from LabVIEW 16
+  lw_slice_class_owner classes;
+  uint8_t unknown_end;
+  // from LabVIEW 20
+  lw_slice_class_ancestor ancestry;
+};
+
+struct lw_class_use {
+  lw_class class_;
+  lw_slice_object_ptr users;
+};
+
+// A function of a shared library.
+struct lw_function {
+  lw_slice_u8 name;
+  uint8_t unknown[2];
+  bool unknown_boolean;
+};
+
+// A call of a function of a shared library.
+struct lw_library_call {
+  lw_slice_object_ptr users;
+  lw_function function;
+};
+
+struct lw_data_space_library_call {
+  // in bytes
+  lw_slice_u32 offsets;
+  lw_function function;
+};
+
+// A link to a conditional compilation symbol: the symbol and its value when the VI was saved.
+struct lw_conditional_symbol {
+  lw_symbol symbol;
+  bool unknown_boolean;
+};
+
+struct lw_conditional_symbol_use {
+  lw_use use;
+  lw_conditional_symbol symbol;
+};
+
+// A link to an I/O variable, a shared variable or a resource file: the objects that use the target, and the
+// texts and bytes it stores.
+struct lw_partial {
+  lw_slice_object_ptr users;
+  lw_slice_slice_u8 texts;
+  lw_slice_u8 unknown;
 };
 
 struct lw_slice_case_range_ptr {
@@ -3374,6 +3587,23 @@ struct lw_data_elements {
   lw_slice_u8 numbers;
   // of an array of any other type, the elements; else empty
   lw_slice_data elements;
+};
+
+struct lw_class_owner {
+  lw_slice_slice_u8 name;
+  lw_path path;
+  uint8_t unknown;
+};
+
+struct lw_slice_target {
+  const lw_target *ptr;
+  size_t len;
+};
+
+struct lw_class_ancestor {
+  lw_slice_slice_u8 name;
+  lw_path path;
+  lw_slice_target members;
 };
 
 // A straight run of a wire between two points of the heap's coordinates.
@@ -4038,49 +4268,15 @@ static_assert(alignof(lw_named_value) == 8, "lw_named_value");
 static_assert(offsetof(lw_named_value, name) == 0, "lw_named_value.name");
 static_assert(offsetof(lw_named_value, value) == 16, "lw_named_value.value");
 static_assert(offsetof(lw_named_value, icon_edit) == 88, "lw_named_value.icon_edit");
-static_assert(sizeof(lw_link_target) == 40, "lw_link_target");
-static_assert(alignof(lw_link_target) == 8, "lw_link_target");
-static_assert(offsetof(lw_link_target, name) == 0, "lw_link_target.name");
-static_assert(offsetof(lw_link_target, path) == 16, "lw_link_target.path");
-static_assert(sizeof(lw_slice_link_api_class) == 16, "lw_slice_link_api_class");
-static_assert(alignof(lw_slice_link_api_class) == 8, "lw_slice_link_api_class");
-static_assert(offsetof(lw_slice_link_api_class, ptr) == 0, "lw_slice_link_api_class.ptr");
-static_assert(offsetof(lw_slice_link_api_class, len) == 8, "lw_slice_link_api_class.len");
-static_assert(sizeof(lw_slice_link_api_ancestor) == 16, "lw_slice_link_api_ancestor");
-static_assert(alignof(lw_slice_link_api_ancestor) == 8, "lw_slice_link_api_ancestor");
-static_assert(offsetof(lw_slice_link_api_ancestor, ptr) == 0, "lw_slice_link_api_ancestor.ptr");
-static_assert(offsetof(lw_slice_link_api_ancestor, len) == 8, "lw_slice_link_api_ancestor.len");
-static_assert(sizeof(lw_link_api) == 72, "lw_link_api");
-static_assert(alignof(lw_link_api) == 8, "lw_link_api");
-static_assert(offsetof(lw_link_api, unknown_head) == 0, "lw_link_api.unknown_head");
-static_assert(offsetof(lw_link_api, unknown_data) == 16, "lw_link_api.unknown_data");
-static_assert(offsetof(lw_link_api, classes) == 32, "lw_link_api.classes");
-static_assert(offsetof(lw_link_api, unknown_end) == 48, "lw_link_api.unknown_end");
-static_assert(offsetof(lw_link_api, ancestry) == 56, "lw_link_api.ancestry");
-static_assert(sizeof(lw_link) == 368, "lw_link");
+static_assert(sizeof(lw_link_as) == 8, "lw_link_as");
+static_assert(alignof(lw_link_as) == 8, "lw_link_as");
+static_assert(sizeof(lw_link) == 64, "lw_link");
 static_assert(alignof(lw_link) == 8, "lw_link");
 static_assert(offsetof(lw_link, kind) == 0, "lw_link.kind");
 static_assert(offsetof(lw_link, name) == 8, "lw_link.name");
-static_assert(offsetof(lw_link, member) == 24, "lw_link.member");
-static_assert(offsetof(lw_link, unknown_member) == 40, "lw_link.unknown_member");
-static_assert(offsetof(lw_link, path) == 48, "lw_link.path");
-static_assert(offsetof(lw_link, unknown_path_tail) == 72, "lw_link.unknown_path_tail");
-static_assert(offsetof(lw_link, unknown_type) == 76, "lw_link.unknown_type");
-static_assert(offsetof(lw_link, unknown_reference_flags) == 80, "lw_link.unknown_reference_flags");
-static_assert(offsetof(lw_link, unknown_reference) == 81, "lw_link.unknown_reference");
-static_assert(offsetof(lw_link, unknown_reference_2) == 93, "lw_link.unknown_reference_2");
-static_assert(offsetof(lw_link, unknown_typed_tail) == 108, "lw_link.unknown_typed_tail");
-static_assert(offsetof(lw_link, users) == 112, "lw_link.users");
-static_assert(offsetof(lw_link, data_offsets) == 128, "lw_link.data_offsets");
-static_assert(offsetof(lw_link, unknown_words) == 144, "lw_link.unknown_words");
-static_assert(offsetof(lw_link, library_path) == 160, "lw_link.library_path");
-static_assert(offsetof(lw_link, entry) == 184, "lw_link.entry");
-static_assert(offsetof(lw_link, guid) == 200, "lw_link.guid");
-static_assert(offsetof(lw_link, texts) == 216, "lw_link.texts");
-static_assert(offsetof(lw_link, unknown_boolean) == 232, "lw_link.unknown_boolean");
-static_assert(offsetof(lw_link, unknown) == 240, "lw_link.unknown");
-static_assert(offsetof(lw_link, unknown_target) == 256, "lw_link.unknown_target");
-static_assert(offsetof(lw_link, api) == 296, "lw_link.api");
+static_assert(offsetof(lw_link, path) == 24, "lw_link.path");
+static_assert(offsetof(lw_link, unknown_flags) == 48, "lw_link.unknown_flags");
+static_assert(offsetof(lw_link, as) == 56, "lw_link.as");
 static_assert(sizeof(lw_llb_listing) == 24, "lw_llb_listing");
 static_assert(alignof(lw_llb_listing) == 4, "lw_llb_listing");
 static_assert(offsetof(lw_llb_listing, kind) == 0, "lw_llb_listing.kind");
@@ -4362,20 +4558,143 @@ static_assert(sizeof(lw_variant_attribute) == 88, "lw_variant_attribute");
 static_assert(alignof(lw_variant_attribute) == 8, "lw_variant_attribute");
 static_assert(offsetof(lw_variant_attribute, name) == 0, "lw_variant_attribute.name");
 static_assert(offsetof(lw_variant_attribute, value) == 16, "lw_variant_attribute.value");
-static_assert(sizeof(lw_link_api_class) == 48, "lw_link_api_class");
-static_assert(alignof(lw_link_api_class) == 8, "lw_link_api_class");
-static_assert(offsetof(lw_link_api_class, name) == 0, "lw_link_api_class.name");
-static_assert(offsetof(lw_link_api_class, path) == 16, "lw_link_api_class.path");
-static_assert(offsetof(lw_link_api_class, unknown) == 40, "lw_link_api_class.unknown");
-static_assert(sizeof(lw_slice_link_target) == 16, "lw_slice_link_target");
-static_assert(alignof(lw_slice_link_target) == 8, "lw_slice_link_target");
-static_assert(offsetof(lw_slice_link_target, ptr) == 0, "lw_slice_link_target.ptr");
-static_assert(offsetof(lw_slice_link_target, len) == 8, "lw_slice_link_target.len");
-static_assert(sizeof(lw_link_api_ancestor) == 56, "lw_link_api_ancestor");
-static_assert(alignof(lw_link_api_ancestor) == 8, "lw_link_api_ancestor");
-static_assert(offsetof(lw_link_api_ancestor, name) == 0, "lw_link_api_ancestor.name");
-static_assert(offsetof(lw_link_api_ancestor, path) == 16, "lw_link_api_ancestor.path");
-static_assert(offsetof(lw_link_api_ancestor, members) == 40, "lw_link_api_ancestor.members");
+static_assert(sizeof(lw_library_version) == 8, "lw_library_version");
+static_assert(alignof(lw_library_version) == 2, "lw_library_version");
+static_assert(offsetof(lw_library_version, major) == 0, "lw_library_version.major");
+static_assert(offsetof(lw_library_version, minor) == 2, "lw_library_version.minor");
+static_assert(offsetof(lw_library_version, fix) == 4, "lw_library_version.fix");
+static_assert(offsetof(lw_library_version, build) == 6, "lw_library_version.build");
+static_assert(sizeof(lw_typed) == 40, "lw_typed");
+static_assert(alignof(lw_typed) == 8, "lw_typed");
+static_assert(offsetof(lw_typed, type) == 0, "lw_typed.type");
+static_assert(offsetof(lw_typed, library_version) == 8, "lw_typed.library_version");
+static_assert(offsetof(lw_typed, unknown_word) == 16, "lw_typed.unknown_word");
+static_assert(offsetof(lw_typed, unknown_bit) == 20, "lw_typed.unknown_bit");
+static_assert(offsetof(lw_typed, unknown_codes) == 21, "lw_typed.unknown_codes");
+static_assert(offsetof(lw_typed, unknown_version) == 32, "lw_typed.unknown_version");
+static_assert(offsetof(lw_typed, unknown_typed_flags) == 36, "lw_typed.unknown_typed_flags");
+static_assert(sizeof(lw_use) == 56, "lw_use");
+static_assert(alignof(lw_use) == 8, "lw_use");
+static_assert(offsetof(lw_use, typed) == 0, "lw_use.typed");
+static_assert(offsetof(lw_use, users) == 40, "lw_use.users");
+static_assert(sizeof(lw_vi_use) == 80, "lw_vi_use");
+static_assert(alignof(lw_vi_use) == 8, "lw_vi_use");
+static_assert(offsetof(lw_vi_use, use) == 0, "lw_vi_use.use");
+static_assert(offsetof(lw_vi_use, library_path) == 56, "lw_vi_use.library_path");
+static_assert(sizeof(lw_standard_vi) == 56, "lw_standard_vi");
+static_assert(alignof(lw_standard_vi) == 8, "lw_standard_vi");
+static_assert(offsetof(lw_standard_vi, typed) == 0, "lw_standard_vi.typed");
+static_assert(offsetof(lw_standard_vi, guid) == 40, "lw_standard_vi.guid");
+static_assert(sizeof(lw_static_vi) == 48, "lw_static_vi");
+static_assert(alignof(lw_static_vi) == 8, "lw_static_vi");
+static_assert(offsetof(lw_static_vi, typed) == 0, "lw_static_vi.typed");
+static_assert(offsetof(lw_static_vi, unknown) == 40, "lw_static_vi.unknown");
+static_assert(sizeof(lw_generic_vi) == 56, "lw_generic_vi");
+static_assert(alignof(lw_generic_vi) == 8, "lw_generic_vi");
+static_assert(offsetof(lw_generic_vi, typed) == 0, "lw_generic_vi.typed");
+static_assert(offsetof(lw_generic_vi, guid) == 40, "lw_generic_vi.guid");
+static_assert(sizeof(lw_target) == 40, "lw_target");
+static_assert(alignof(lw_target) == 8, "lw_target");
+static_assert(offsetof(lw_target, name) == 0, "lw_target.name");
+static_assert(offsetof(lw_target, path) == 16, "lw_target.path");
+static_assert(sizeof(lw_instantiation) == 88, "lw_instantiation");
+static_assert(alignof(lw_instantiation) == 8, "lw_instantiation");
+static_assert(offsetof(lw_instantiation, typed) == 0, "lw_instantiation.typed");
+static_assert(offsetof(lw_instantiation, unknown_target) == 40, "lw_instantiation.unknown_target");
+static_assert(offsetof(lw_instantiation, unknown_boolean) == 80, "lw_instantiation.unknown_boolean");
+static_assert(sizeof(lw_x_node_vi) == 96, "lw_x_node_vi");
+static_assert(alignof(lw_x_node_vi) == 8, "lw_x_node_vi");
+static_assert(offsetof(lw_x_node_vi, vi_use) == 0, "lw_x_node_vi.vi_use");
+static_assert(offsetof(lw_x_node_vi, unknown_text) == 80, "lw_x_node_vi.unknown_text");
+static_assert(sizeof(lw_instantiation_call) == 88, "lw_instantiation_call");
+static_assert(alignof(lw_instantiation_call) == 8, "lw_instantiation_call");
+static_assert(offsetof(lw_instantiation_call, vi_use) == 0, "lw_instantiation_call.vi_use");
+static_assert(offsetof(lw_instantiation_call, unknown) == 80, "lw_instantiation_call.unknown");
+static_assert(sizeof(lw_generic_call) == 104, "lw_generic_call");
+static_assert(alignof(lw_generic_call) == 8, "lw_generic_call");
+static_assert(offsetof(lw_generic_call, vi_use) == 0, "lw_generic_call.vi_use");
+static_assert(offsetof(lw_generic_call, unknown) == 80, "lw_generic_call.unknown");
+static_assert(offsetof(lw_generic_call, guid) == 88, "lw_generic_call.guid");
+static_assert(sizeof(lw_data_space_use) == 56, "lw_data_space_use");
+static_assert(alignof(lw_data_space_use) == 8, "lw_data_space_use");
+static_assert(offsetof(lw_data_space_use, typed) == 0, "lw_data_space_use.typed");
+static_assert(offsetof(lw_data_space_use, offsets) == 40, "lw_data_space_use.offsets");
+static_assert(sizeof(lw_data_space_call) == 72, "lw_data_space_call");
+static_assert(alignof(lw_data_space_call) == 8, "lw_data_space_call");
+static_assert(offsetof(lw_data_space_call, data_space_use) == 0, "lw_data_space_call.data_space_use");
+static_assert(offsetof(lw_data_space_call, unknown_offsets) == 56, "lw_data_space_call.unknown_offsets");
+static_assert(sizeof(lw_interface) == 12, "lw_interface");
+static_assert(alignof(lw_interface) == 4, "lw_interface");
+static_assert(offsetof(lw_interface, library_version) == 0, "lw_interface.library_version");
+static_assert(offsetof(lw_interface, time) == 8, "lw_interface.time");
+static_assert(sizeof(lw_interface_use) == 72, "lw_interface_use");
+static_assert(alignof(lw_interface_use) == 8, "lw_interface_use");
+static_assert(offsetof(lw_interface_use, use) == 0, "lw_interface_use.use");
+static_assert(offsetof(lw_interface_use, interface) == 56, "lw_interface_use.interface");
+static_assert(sizeof(lw_type_library) == 96, "lw_type_library");
+static_assert(alignof(lw_type_library) == 8, "lw_type_library");
+static_assert(offsetof(lw_type_library, use) == 0, "lw_type_library.use");
+static_assert(offsetof(lw_type_library, guid) == 56, "lw_type_library.guid");
+static_assert(offsetof(lw_type_library, major) == 72, "lw_type_library.major");
+static_assert(offsetof(lw_type_library, minor) == 76, "lw_type_library.minor");
+static_assert(offsetof(lw_type_library, unknown) == 80, "lw_type_library.unknown");
+static_assert(sizeof(lw_assembly) == 24, "lw_assembly");
+static_assert(alignof(lw_assembly) == 8, "lw_assembly");
+static_assert(offsetof(lw_assembly, assembly_path) == 0, "lw_assembly.assembly_path");
+static_assert(sizeof(lw_assembly_use) == 80, "lw_assembly_use");
+static_assert(alignof(lw_assembly_use) == 8, "lw_assembly_use");
+static_assert(offsetof(lw_assembly_use, use) == 0, "lw_assembly_use.use");
+static_assert(offsetof(lw_assembly_use, assembly) == 56, "lw_assembly_use.assembly");
+static_assert(sizeof(lw_slice_class_owner) == 16, "lw_slice_class_owner");
+static_assert(alignof(lw_slice_class_owner) == 8, "lw_slice_class_owner");
+static_assert(offsetof(lw_slice_class_owner, ptr) == 0, "lw_slice_class_owner.ptr");
+static_assert(offsetof(lw_slice_class_owner, len) == 8, "lw_slice_class_owner.len");
+static_assert(sizeof(lw_slice_class_ancestor) == 16, "lw_slice_class_ancestor");
+static_assert(alignof(lw_slice_class_ancestor) == 8, "lw_slice_class_ancestor");
+static_assert(offsetof(lw_slice_class_ancestor, ptr) == 0, "lw_slice_class_ancestor.ptr");
+static_assert(offsetof(lw_slice_class_ancestor, len) == 8, "lw_slice_class_ancestor.len");
+static_assert(sizeof(lw_class) == 88, "lw_class");
+static_assert(alignof(lw_class) == 8, "lw_class");
+static_assert(offsetof(lw_class, member) == 0, "lw_class.member");
+static_assert(offsetof(lw_class, unknown_member) == 16, "lw_class.unknown_member");
+static_assert(offsetof(lw_class, library_version) == 18, "lw_class.library_version");
+static_assert(offsetof(lw_class, is_internal) == 26, "lw_class.is_internal");
+static_assert(offsetof(lw_class, unknown_boolean) == 27, "lw_class.unknown_boolean");
+static_assert(offsetof(lw_class, call_parent_nodes) == 28, "lw_class.call_parent_nodes");
+static_assert(offsetof(lw_class, unknown_data) == 32, "lw_class.unknown_data");
+static_assert(offsetof(lw_class, classes) == 48, "lw_class.classes");
+static_assert(offsetof(lw_class, unknown_end) == 64, "lw_class.unknown_end");
+static_assert(offsetof(lw_class, ancestry) == 72, "lw_class.ancestry");
+static_assert(sizeof(lw_class_use) == 104, "lw_class_use");
+static_assert(alignof(lw_class_use) == 8, "lw_class_use");
+static_assert(offsetof(lw_class_use, class_) == 0, "lw_class_use.class");
+static_assert(offsetof(lw_class_use, users) == 88, "lw_class_use.users");
+static_assert(sizeof(lw_function) == 24, "lw_function");
+static_assert(alignof(lw_function) == 8, "lw_function");
+static_assert(offsetof(lw_function, name) == 0, "lw_function.name");
+static_assert(offsetof(lw_function, unknown) == 16, "lw_function.unknown");
+static_assert(offsetof(lw_function, unknown_boolean) == 18, "lw_function.unknown_boolean");
+static_assert(sizeof(lw_library_call) == 40, "lw_library_call");
+static_assert(alignof(lw_library_call) == 8, "lw_library_call");
+static_assert(offsetof(lw_library_call, users) == 0, "lw_library_call.users");
+static_assert(offsetof(lw_library_call, function) == 16, "lw_library_call.function");
+static_assert(sizeof(lw_data_space_library_call) == 40, "lw_data_space_library_call");
+static_assert(alignof(lw_data_space_library_call) == 8, "lw_data_space_library_call");
+static_assert(offsetof(lw_data_space_library_call, offsets) == 0, "lw_data_space_library_call.offsets");
+static_assert(offsetof(lw_data_space_library_call, function) == 16, "lw_data_space_library_call.function");
+static_assert(sizeof(lw_conditional_symbol) == 40, "lw_conditional_symbol");
+static_assert(alignof(lw_conditional_symbol) == 8, "lw_conditional_symbol");
+static_assert(offsetof(lw_conditional_symbol, symbol) == 0, "lw_conditional_symbol.symbol");
+static_assert(offsetof(lw_conditional_symbol, unknown_boolean) == 32, "lw_conditional_symbol.unknown_boolean");
+static_assert(sizeof(lw_conditional_symbol_use) == 96, "lw_conditional_symbol_use");
+static_assert(alignof(lw_conditional_symbol_use) == 8, "lw_conditional_symbol_use");
+static_assert(offsetof(lw_conditional_symbol_use, use) == 0, "lw_conditional_symbol_use.use");
+static_assert(offsetof(lw_conditional_symbol_use, symbol) == 56, "lw_conditional_symbol_use.symbol");
+static_assert(sizeof(lw_partial) == 48, "lw_partial");
+static_assert(alignof(lw_partial) == 8, "lw_partial");
+static_assert(offsetof(lw_partial, users) == 0, "lw_partial.users");
+static_assert(offsetof(lw_partial, texts) == 16, "lw_partial.texts");
+static_assert(offsetof(lw_partial, unknown) == 32, "lw_partial.unknown");
 static_assert(sizeof(lw_slice_case_range_ptr) == 16, "lw_slice_case_range_ptr");
 static_assert(alignof(lw_slice_case_range_ptr) == 8, "lw_slice_case_range_ptr");
 static_assert(offsetof(lw_slice_case_range_ptr, ptr) == 0, "lw_slice_case_range_ptr.ptr");
@@ -4628,6 +4947,20 @@ static_assert(alignof(lw_data_elements) == 8, "lw_data_elements");
 static_assert(offsetof(lw_data_elements, dimensions) == 0, "lw_data_elements.dimensions");
 static_assert(offsetof(lw_data_elements, numbers) == 16, "lw_data_elements.numbers");
 static_assert(offsetof(lw_data_elements, elements) == 32, "lw_data_elements.elements");
+static_assert(sizeof(lw_class_owner) == 48, "lw_class_owner");
+static_assert(alignof(lw_class_owner) == 8, "lw_class_owner");
+static_assert(offsetof(lw_class_owner, name) == 0, "lw_class_owner.name");
+static_assert(offsetof(lw_class_owner, path) == 16, "lw_class_owner.path");
+static_assert(offsetof(lw_class_owner, unknown) == 40, "lw_class_owner.unknown");
+static_assert(sizeof(lw_slice_target) == 16, "lw_slice_target");
+static_assert(alignof(lw_slice_target) == 8, "lw_slice_target");
+static_assert(offsetof(lw_slice_target, ptr) == 0, "lw_slice_target.ptr");
+static_assert(offsetof(lw_slice_target, len) == 8, "lw_slice_target.len");
+static_assert(sizeof(lw_class_ancestor) == 56, "lw_class_ancestor");
+static_assert(alignof(lw_class_ancestor) == 8, "lw_class_ancestor");
+static_assert(offsetof(lw_class_ancestor, name) == 0, "lw_class_ancestor.name");
+static_assert(offsetof(lw_class_ancestor, path) == 16, "lw_class_ancestor.path");
+static_assert(offsetof(lw_class_ancestor, members) == 40, "lw_class_ancestor.members");
 static_assert(sizeof(lw_segment) == 10, "lw_segment");
 static_assert(alignof(lw_segment) == 2, "lw_segment");
 static_assert(offsetof(lw_segment, from) == 0, "lw_segment.from");

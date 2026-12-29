@@ -99,14 +99,14 @@ const Map<String, String> kSnippetThreadedDifferences = <String, String>{};
 
 const Map<String, int> kCorpusLoweringSweep = {
   'call': 19061,
-  'call.calleeMissing': 6257,
+  'call.calleeMissing': 6253,
   'call.noPane': 511,
   'call.paneMatched': 11497,
   'call.paneWidthMismatch': 290,
   'call.unnamed': 27,
-  'call.via.link': 9957,
-  'call.via.name': 2341,
-  'call.via.vilib': 479,
+  'call.via.link': 9972,
+  'call.via.name': 2326,
+  'call.via.vilib': 483,
   'decl': 12885,
   'decl.anonymous': 3,
   'decl.cluster': 10829,

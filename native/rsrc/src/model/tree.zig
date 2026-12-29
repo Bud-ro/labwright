@@ -8,6 +8,7 @@ const Data = @import("types.zig").Data;
 const geometry = @import("geometry.zig");
 const Image = @import("pictures.zig").Image;
 const Link = @import("links.zig").Link;
+const links = @import("links.zig");
 const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
@@ -28,7 +29,7 @@ pub fn isComputed(S: type, comptime name: []const u8) bool {
 
 /// DRAFT: Whether `T` is the struct of the members of a more general kind, which a struct of a kind leads with.
 pub fn isBase(T: type) bool {
-    return T == Node or T == Structure or T == Terminal or T == Part;
+    return T == Node or T == Structure or T == Terminal or T == Part or links.isBase(T);
 }
 
 /// DRAFT: The members of `Object` that hold what the file stores outside its fields.

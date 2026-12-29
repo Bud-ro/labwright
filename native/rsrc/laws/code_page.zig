@@ -58,23 +58,9 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
     }
 }
 
-fn named(name: lw.Slice(lw.Slice(u8)), path: lw.links.Path, visit: anytype) void {
-    each(name, visit);
-    each(path.components, visit);
-}
-
 /// DRAFT: Calls `visit.text` on every text of `link`.
 pub fn linkTexts(link: *const lw.links.Link, visit: anytype) void {
-    named(link.name, link.path, visit);
-    named(link.unknown_target.name, link.unknown_target.path, visit);
-    each(link.library_path.components, visit);
-    for ([_]lw.Slice(u8){ link.member, link.entry, link.guid }) |t| visit.text(t.items());
-    each(link.texts, visit);
-    for (link.api.classes.items()) |c| named(c.name, c.path, visit);
-    for (link.api.ancestry.items()) |a| {
-        named(a.name, a.path, visit);
-        for (a.members.items()) |m| named(m.name, m.path, visit);
-    }
+    law.walk(link.*, visit);
 }
 
 fn each(all: lw.Slice(lw.Slice(u8)), visit: anytype) void {

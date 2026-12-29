@@ -17,7 +17,7 @@ typedef LvViResolver = LvViUnit? Function(LvCallee callee);
 typedef LvClassResolver = LwDocument? Function(List<String> qualifiedName);
 
 extension LvLinkNames on LwLink {
-  List<String> get qualifiedName => [...name, if (member.isNotEmpty) member];
+  List<String> get qualifiedName => [...name, if (class$?.member case final m? when m.isNotEmpty) m];
 }
 
 class LvViUnit {

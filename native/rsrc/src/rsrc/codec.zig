@@ -19,6 +19,10 @@ const Undecodable = error{ Undecodable, OutOfMemory };
 /// DRAFT: A member that names an object of the document by its oid, read before the objects are known.
 pub const Fixup = struct { slot: **const Object, oid: u32 };
 
+/// DRAFT: A member that names an entry of the document's top types by its place, counted from 1, read before the
+/// types are known.
+pub const TypeFixup = struct { slot: *?*const *const Type, index: u32 };
+
 pub const Reader = struct {
     /// DRAFT: allocates `texts` and `fixups`
     gpa: std.mem.Allocator,
@@ -35,6 +39,8 @@ pub const Reader = struct {
     /// DRAFT: the document's top types, among which a variant flattened by LabVIEW 8.6 or later names its type rather
     /// than holding its own, as one in a data space does; null where variants hold their own
     named_variants: ?[]const *const Type = null,
+    /// DRAFT: every top type named, by place; null where the body names none
+    type_fixups: ?*std.ArrayList(TypeFixup) = null,
     /// DRAFT: whether `body` is allocated in `arena`, so that the bytes read are runs of it rather than copies
     lasting: bool = false,
 
@@ -159,6 +165,8 @@ pub const Writer = struct {
     version: ?Version,
     data_space: bool = false,
     named_variants: ?[]const *const Type = null,
+    /// DRAFT: the document's top types, which a member that names one by place names
+    top: []const *const Type = &.{},
 
     pub const Error = error{ OutOfMemory, NotInCodePage, TooLarge };
     pub const reads = false;
@@ -285,6 +293,25 @@ pub fn packedWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
     try c.int(u32, &(v.* | long_word_bit));
 }
 
+/// DRAFT: An entry of the document's top types as a packed word that gives its place counted from 1, 0 for none.
+pub fn topType(c: anytype, v: *?*const *const Type) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var place: u32 = 0;
+    if (!C.reads) {
+        if (v.*) |entry| {
+            const k = (@intFromPtr(entry) - @intFromPtr(c.top.ptr)) / @sizeOf(*const Type);
+            assert(k < c.top.len);
+            place = @intCast(k + 1);
+        }
+    }
+    try packedWord(c, &place);
+    if (!C.reads) return;
+    v.* = null;
+    if (place == 0) return;
+    const fixups = c.type_fixups orelse return C.refused;
+    try fixups.append(c.gpa, .{ .slot = v, .index = place });
+}
+
 pub fn pascal(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.text(u8, v);
 }
@@ -300,7 +327,8 @@ pub fn decodeIn(T: type, grammar: anytype, start: Reader) error{OutOfMemory}!?*T
     var r = start;
     const texts = r.texts;
     const fixups = r.fixups;
-    const marks = .{ texts.items.len, fixups.items.len };
+    const type_fixups = r.type_fixups;
+    const marks = .{ texts.items.len, fixups.items.len, if (type_fixups) |t| t.items.len else 0 };
     const arena = r.arena;
     const v = try arena.create(T);
     if (grammar(&r, v)) |_| {
@@ -308,6 +336,7 @@ pub fn decodeIn(T: type, grammar: anytype, start: Reader) error{OutOfMemory}!?*T
     } else |e| if (e == error.OutOfMemory) return error.OutOfMemory;
     texts.shrinkRetainingCapacity(marks[0]);
     fixups.shrinkRetainingCapacity(marks[1]);
+    if (type_fixups) |t| t.shrinkRetainingCapacity(marks[2]);
     return null;
 }
 

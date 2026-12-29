@@ -357,9 +357,10 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         }
     }
     var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
+    var list_type_fixups: [link_lists.len]std.ArrayList(codec.TypeFixup) = @splat(.empty);
     var read_lists: [link_lists.len]?*links.List = @splat(null);
-    for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
-        if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .gpa = scratch, .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
+    for (link_lists, list_bodies, &read_lists, &list_fixups, &list_type_fixups) |t, body, *l, *f, *tf| {
+        if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .gpa = scratch, .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .type_fixups = tf, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
     }
     try texts.ensureUnusedCapacity(scratch, 1 + read_icons.items.len + undecoded.items.len + members.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
@@ -487,9 +488,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         if (vi.front_panel.root != null and vi.block_diagram.root != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
     }
     const qualified = try qualifiedName(scratch, &vi);
-    inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
+    inline for (link_lists, read_lists, list_fixups, list_type_fixups, list_bodies) |t, read, fixups, type_fixups, body| {
         if (read) |l| {
-            if ((!t.with_values or value_bodies.items.len != 0) and std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (version == null or version.?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
+            if ((!t.with_values or value_bodies.items.len != 0) and std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (version == null or version.?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded) and resolveTypes(type_fixups.items, kept_types.top)) {
                 if (try reverses(scratch, writeList(scratch, &vi, contents.kind, page, t, l.links), body.?)) {
                     memberOf(&vi, t.field).* = l.links;
                     try taken.add(scratch, t.tag, 0);
@@ -589,9 +590,18 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
     return true;
 }
 
+/// DRAFT: Points every type fixup at the entry of `top` its place names, and tells whether each names one.
+fn resolveTypes(fixups: []const codec.TypeFixup, top: []const *const types.Type) bool {
+    for (fixups) |f| {
+        if (f.index > top.len) return false;
+        f.slot.* = &top[f.index - 1];
+    }
+    return true;
+}
+
 fn writeList(scratch: std.mem.Allocator, vi: *const Vi, kind: Doc.Kind, page: CodePage, t: ListTag, items: Slice(Link)) Doc.EmitError![]u8 {
     var l: links.List = .{ .root = rootOf(t, kind), .qualified = .of(try qualifiedName(scratch, vi)), .links = items };
-    return codec.encodeIn(links.list, .{ .gpa = scratch, .page = page, .version = savedBy(vi.versions.items()), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
+    return codec.encodeIn(links.list, .{ .gpa = scratch, .page = page, .version = savedBy(vi.versions.items()), .data_space = std.mem.eql(u8, &l.root, &data_space_root), .top = vi.types.top.items() }, &l);
 }
 
 /// DRAFT: The resources a parse decodes into the model, by tag and id, which no two resources of a file share.

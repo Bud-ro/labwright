@@ -184,6 +184,7 @@ pub const tagged = [_]Tagged{
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
     .{ .holder = lw.types.Type.Refnum, .tag = "kind", .select = refnumHolds },
+    .{ .holder = lw.links.Link, .tag = "kind", .select = linkHolds },
 };
 
 fn byName(E: type) fn (comptime_int) ?[]const u8 {
@@ -206,6 +207,13 @@ fn typeShape(v: comptime_int) ?[]const u8 {
     return switch (@as(catalog.TypeCode, @fromBackingInt(@intCast(v))).shape()) {
         .none, .unknown => null,
         else => |s| @tagName(s),
+    };
+}
+
+fn linkHolds(v: comptime_int) ?[]const u8 {
+    return switch (@as(lw.links.Link.Kind, @fromBackingInt(@intCast(v))).holds()) {
+        .none => null,
+        else => |h| @tagName(h),
     };
 }
 

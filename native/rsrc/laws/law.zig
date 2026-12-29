@@ -180,3 +180,37 @@ pub fn inHeap(root: *const lw.tree.Object, o: *const lw.tree.Object) bool {
     }
     return false;
 }
+
+/// DRAFT: Calls `visitor.path` on every path of `v`, a link or a member of one, and `visitor.text` on every text of
+/// it, its paths' components included.
+pub fn walk(v: anytype, visitor: anytype) void {
+    const T = @TypeOf(v);
+    if (T == lw.links.Path) {
+        if (@hasDecl(@TypeOf(visitor.*), "path")) visitor.path(v);
+        return walk(v.components, visitor);
+    }
+    if (T == lw.Slice(u8)) {
+        if (@hasDecl(@TypeOf(visitor.*), "text")) visitor.text(v.items());
+        return;
+    }
+    if (T == lw.links.Link) {
+        walk(v.name, visitor);
+        walk(v.path, visitor);
+        switch (v.kind.holds()) {
+            inline else => |h| if (h != .none) walk(@field(v.as, @tagName(h)).*, visitor),
+        }
+        return;
+    }
+    switch (@typeInfo(T)) {
+        .@"struct" => |s| {
+            if (@hasField(T, "ptr") and @hasField(T, "len")) {
+                if (@typeInfo(@TypeOf(v.ptr[0])) == .@"struct") {
+                    for (v.items()) |x| walk(x, visitor);
+                }
+                return;
+            }
+            inline for (s.field_names) |name| walk(@field(v, name), visitor);
+        },
+        else => {},
+    }
+}

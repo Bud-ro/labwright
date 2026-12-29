@@ -1680,6 +1680,9 @@ enum LwPathBase {
 
   /// `<libdir>`
   libDir,
+
+  /// `<instcachedir>`
+  instCacheDir,
   ;
 
   int get value => index;
@@ -1702,14 +1705,28 @@ enum LwLinkKind {
   /// a call of a subVI
   iuvi(1230329417),
 
-  /// of a polymorphic VI, each of its instances
+  /// a VI the VI depends on; of a polymorphic VI, its instances
   vivi(1447646793),
+
+  /// a use of a type definition or custom control by an object
   tdcc(1413759811),
+
+  /// a type definition or custom control the VI depends on
   vicc(1447641923),
+
+  /// a use of the data space of a subVI by the data space
   dsds(1146307667),
+
+  /// a LabVIEW class the VI depends on, or the class whose member it is
   vipi(1447645257),
+
+  /// the LabVIEW library that owns the VI
   vilb(1447644226),
+
+  /// a LabVIEW class of a control of the front panel
   fppi(1179668553),
+
+  /// a LabVIEW class of the default value of a control
   ddpi(1145327689),
 
   /// a call of a dynamic dispatch method
@@ -1718,31 +1735,69 @@ enum LwLinkKind {
   /// a call of a polymorphic VI
   pupv(1347768406),
   tcpi(1413697609),
+
+  /// a polymorphic VI the VI depends on
   vipv(1447645270),
+
+  /// a call of a function of a shared library
   nexf(1313167430),
+
+  /// of an instance VI, the VI that owns it
   ivov(1230393174),
 
   /// a strictly typed static VI reference
   svvi(1398167113),
+
+  /// a VI a static VI reference of the VI names
   bsvr(1112757842),
+
+  /// a conditional compilation symbol an object uses
   h2cc(1211253571),
+
+  /// a property of a LabVIEW class a property node reads or writes
   pnom(1347309389),
+
+  /// a conditional compilation symbol the VI uses
   v2cc(1446134595),
+
+  /// a function of a shared library the data space calls
   dsef(1146307910),
+
+  /// the interface of an XNode an object uses
   xnxi(1481529417),
+
+  /// the interface of an XNode the VI depends on
   vixn(1447647310),
+
+  /// a resource file an object uses
   rcfl(1380140620),
+
+  /// a .NET assembly an object uses
   dnda(1145979969),
+
+  /// a VI a static VI reference of the data space names
   dssv(1146311510),
   vrpi(1448235081),
+
+  /// a .NET assembly the VI depends on
   dnva(1145984577),
+
+  /// an ActiveX type library the VI depends on
   axvt(1096308308),
+
+  /// an ActiveX type library the block diagram uses
   axdt(1096303700),
+
+  /// the interface of an XControl the VI depends on
   vixc(1447647299),
+
+  /// the interface of an XControl an object uses
   xcxi(1480808521),
   hper(1215317362),
   hxci(1213743945),
   eivr(1164531314),
+
+  /// a VI an XNode uses
   xnvi(1481528905),
   drpi(1146245193),
   hpvr(1215321714),
@@ -1758,6 +1813,8 @@ enum LwLinkKind {
   dsvr(1146312306),
   dssc(1146311491),
   vipr(1447645266),
+
+  /// a malleable VI the VI depends on
   viav(1447641430),
   dopi(1146048585),
   ;
@@ -3085,7 +3142,7 @@ final class LwPanel extends LwView {
   String get windowTitle => _text(address + 24);
 
   /// what the front panel links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 40, 368, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 40, 64, LwLink._, _owner);
 
   /// of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
   List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 56, 96, LwTextRecord._, _owner);
@@ -3128,7 +3185,7 @@ final class LwDiagram extends LwView {
   List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._, _owner);
 
   /// what the block diagram links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 24, 368, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 24, 64, LwLink._, _owner);
 
   /// of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
   List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 40, 96, LwTextRecord._, _owner);
@@ -3361,11 +3418,11 @@ final class LwVi extends LwView {
   List<String> get libraries => LwSlice<String>._(address + 768, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// what the VI as a whole links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 784, 368, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 784, 64, LwLink._, _owner);
 
   /// what the data space links to, which the file stores exactly when it stores the values of the data space
   /// (DFDS)
-  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 800, 368, LwLink._, _owner);
+  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 800, 64, LwLink._, _owner);
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
@@ -3997,157 +4054,276 @@ final class LwNamedValue extends LwView {
   ];
 }
 
-final class LwLinkTargetStruct extends Struct {
-  external LwSliceStruct name;
-  external LwPathStruct path;
-}
-
-/// A file a link names by its qualified name and its path.
-final class LwLinkTarget extends LwView {
-  LwLinkTarget._(super.address, super.owner) : super._();
-
-  List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
-  LwPath get path => LwPath._(address + 16, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path))];
-}
-
-final class LwLinkApiStruct extends Struct {
-  external LwSliceStruct unknownHead;
-  external LwSliceStruct unknownData;
-  external LwSliceStruct classes;
-  @Uint8()
-  external int unknownEnd;
-  external LwSliceStruct ancestry;
-}
-
-/// What a link to a LabVIEW class or a member of one records of the class's interface.
-final class LwLinkApi extends LwView {
-  LwLinkApi._(super.address, super.owner) : super._();
-
-  Uint8List get unknownHead => _u8s(address, _owner);
-  Uint8List get unknownData => _u8s(address + 16, _owner);
-
-  /// from LabVIEW 16
-  List<LwLinkApiClass> get classes => LwSlice<LwLinkApiClass>._(address + 32, 48, LwLinkApiClass._, _owner);
-  int get unknownEnd => _u8(address + 48);
-
-  /// from LabVIEW 20
-  List<LwLinkApiAncestor> get ancestry => LwSlice<LwLinkApiAncestor>._(address + 56, 56, LwLinkApiAncestor._, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_head', unknownHead),
-    ('unknown_data', unknownData),
-    ('classes', _refs('LinkApiClass', classes)),
-    ('unknown_end', unknownEnd),
-    ('ancestry', _refs('LinkApiAncestor', ancestry)),
-  ];
+final class LwLinkAsUnion extends Union {
+  external Pointer<LwTypedStruct> typed;
+  external Pointer<LwUseStruct> use;
+  external Pointer<LwViUseStruct> viUse;
+  external Pointer<LwStandardViStruct> standardVi;
+  external Pointer<LwStaticViStruct> staticVi;
+  external Pointer<LwGenericViStruct> genericVi;
+  external Pointer<LwInstantiationStruct> instantiation;
+  external Pointer<LwXNodeViStruct> xnodeVi;
+  external Pointer<LwInstantiationCallStruct> instantiationCall;
+  external Pointer<LwGenericCallStruct> genericCall;
+  external Pointer<LwDataSpaceUseStruct> dataSpaceUse;
+  external Pointer<LwDataSpaceCallStruct> dataSpaceCall;
+  external Pointer<LwInterfaceStruct> interface;
+  external Pointer<LwInterfaceUseStruct> interfaceUse;
+  external Pointer<LwTypeLibraryStruct> typeLibrary;
+  external Pointer<LwAssemblyStruct> assembly;
+  external Pointer<LwAssemblyUseStruct> assemblyUse;
+  external Pointer<LwClassStruct> class$;
+  external Pointer<LwClassUseStruct> classUse;
+  external Pointer<LwLibraryCallStruct> libraryCall;
+  external Pointer<LwDataSpaceLibraryCallStruct> dataSpaceLibraryCall;
+  external Pointer<LwConditionalSymbolStruct> conditionalSymbol;
+  external Pointer<LwConditionalSymbolUseStruct> conditionalSymbolUse;
+  external Pointer<LwPartialStruct> ioVariable;
+  external Pointer<LwPartialStruct> sharedVariable;
+  external Pointer<LwPartialStruct> resourceFile;
 }
 
 final class LwLinkStruct extends Struct {
   @Uint32()
   external int kind;
   external LwSliceStruct name;
-  external LwSliceStruct member;
-  @Uint8()
-  external int unknownMember;
   external LwPathStruct path;
   @Uint32()
-  external int unknownPathTail;
-  @Uint32()
-  external int unknownType;
-  @Uint8()
-  external int unknownReferenceFlags;
-  @Array(12)
-  external Array<Uint8> unknownReference;
-  @Array(12)
-  external Array<Uint8> unknownReference2;
-  @Uint32()
-  external int unknownTypedTail;
-  external LwSliceStruct users;
-  external LwSliceStruct dataOffsets;
-  external LwSliceStruct unknownWords;
-  external LwPathStruct libraryPath;
-  external LwSliceStruct entry;
-  external LwSliceStruct guid;
-  external LwSliceStruct texts;
-  @Uint16()
-  external int unknownBoolean;
-  external LwSliceStruct unknown;
-  external LwLinkTargetStruct unknownTarget;
-  external LwLinkApiStruct api;
+  external int unknownFlags;
+  external LwLinkAsUnion as;
 }
 
-/// A file a document depends on. Every kind holds the members its layout stores; a member it does not store,
-/// or that the version that saved the file does not store, holds its default.
+/// A file a document depends on: what every link holds, its kind, and the members of its kind.
 final class LwLink extends LwView {
   LwLink._(super.address, super.owner) : super._();
 
   LwLinkKind get kind => LwLinkKind.of(_u32(address));
 
   /// the qualified name of the target: the LabVIEW libraries that own it, outermost first, then its name; of a
-  /// member of a class, the owners only
+  /// link to a class or a member of one, the owners only
   List<String> get name => LwSlice<String>._(address + 8, 16, (int e, LwDocument? o) => _text(e), _owner);
+  LwPath get path => LwPath._(address + 24, _owner);
+  int get unknownFlags => _u32(address + 48);
 
-  /// of a link to a member of a class, its name; empty when the member is the class itself
-  String get member => _text(address + 24);
-  int get unknownMember => _u8(address + 40);
-  LwPath get path => LwPath._(address + 48, _owner);
-  int get unknownPathTail => _u32(address + 72);
-  int get unknownType => _u32(address + 76);
-  int get unknownReferenceFlags => _u8(address + 80);
-  Uint8List get unknownReference => _u8n(address + 81, 12, _owner);
-  Uint8List get unknownReference2 => _u8n(address + 93, 12, _owner);
-  int get unknownTypedTail => _u32(address + 108);
+  /// Null unless `kind` selects it.
+  LwTyped? get typed => switch (_u32(address)) {
+    1096303700 ||
+    1096308308 ||
+    1112757842 ||
+    1145979724 ||
+    1145979969 ||
+    1146307667 ||
+    1146311491 ||
+    1146311510 ||
+    1146312306 ||
+    1196771158 ||
+    1211253571 ||
+    1213743945 ||
+    1230326102 ||
+    1230329417 ||
+    1314079570 ||
+    1347768406 ||
+    1398167113 ||
+    1413759811 ||
+    1447641430 ||
+    1447641923 ||
+    1447642966 ||
+    1447643478 ||
+    1447645266 ||
+    1447645270 ||
+    1447646793 ||
+    1480808521 ||
+    1481528905 ||
+    1481529417 => LwTyped._(_ptr(address + 56), _owner),
+    _ => null,
+  };
 
-  /// the objects of the front panel or block diagram that use the target
-  List<LwObject> get users =>
-      LwSlice<LwObject>._(address + 112, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  /// Null unless `kind` selects it.
+  LwUse? get use => switch (_u32(address)) {
+    1096303700 ||
+    1096308308 ||
+    1145979724 ||
+    1145979969 ||
+    1196771158 ||
+    1211253571 ||
+    1213743945 ||
+    1230326102 ||
+    1230329417 ||
+    1314079570 ||
+    1347768406 ||
+    1398167113 ||
+    1413759811 ||
+    1480808521 ||
+    1481528905 ||
+    1481529417 => LwUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
 
-  /// of a link of the data space, the places in the data space that use the target, in bytes
-  Uint32List get dataOffsets => _u32s(address + 128, _owner);
-  Uint32List get unknownWords => _u32s(address + 144, _owner);
+  /// Null unless `kind` selects it.
+  LwViUse? get viUse => switch (_u32(address)) {
+    1196771158 ||
+    1230326102 ||
+    1230329417 ||
+    1347768406 ||
+    1398167113 ||
+    1413759811 ||
+    1481528905 => LwViUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
 
-  /// the file of the LabVIEW library that owns the target; `.none` when none is recorded
-  LwPath get libraryPath => LwPath._(address + 160, _owner);
+  /// Null unless `kind` selects it.
+  LwStandardVi? get standardVi => _u32(address) == 1447646793 ? LwStandardVi._(_ptr(address + 56), _owner) : null;
 
-  /// of a call of a subVI, a name the file records after its paths; of a call of a shared library, the function
-  String get entry => _text(address + 184);
+  /// Null unless `kind` selects it.
+  LwStaticVi? get staticVi => _u32(address) == 1112757842 ? LwStaticVi._(_ptr(address + 56), _owner) : null;
 
-  /// of a link between VIs from LabVIEW 10, the GUID of the target as 36 characters, else empty
-  String get guid => _text(address + 200);
-  List<String> get texts => LwSlice<String>._(address + 216, 16, (int e, LwDocument? o) => _text(e), _owner);
-  int get unknownBoolean => _u16(address + 232);
-  Uint8List get unknown => _u8s(address + 240, _owner);
-  LwLinkTarget get unknownTarget => LwLinkTarget._(address + 256, _owner);
-  LwLinkApi get api => LwLinkApi._(address + 296, _owner);
+  /// Null unless `kind` selects it.
+  LwGenericVi? get genericVi => _u32(address) == 1447642966 ? LwGenericVi._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwInstantiation? get instantiation =>
+      _u32(address) == 1447643478 ? LwInstantiation._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwXNodeVi? get xnodeVi => _u32(address) == 1481528905 ? LwXNodeVi._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwInstantiationCall? get instantiationCall =>
+      _u32(address) == 1230326102 ? LwInstantiationCall._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwGenericCall? get genericCall => _u32(address) == 1196771158 ? LwGenericCall._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwDataSpaceUse? get dataSpaceUse => switch (_u32(address)) {
+    1146307667 || 1146311491 || 1146311510 || 1146312306 => LwDataSpaceUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwDataSpaceCall? get dataSpaceCall =>
+      _u32(address) == 1146307667 ? LwDataSpaceCall._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwInterface? get interface => switch (_u32(address)) {
+    1447647299 || 1447647310 => LwInterface._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwInterfaceUse? get interfaceUse => switch (_u32(address)) {
+    1213743945 || 1480808521 || 1481529417 => LwInterfaceUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwTypeLibrary? get typeLibrary => switch (_u32(address)) {
+    1096303700 || 1096308308 => LwTypeLibrary._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwAssembly? get assembly => switch (_u32(address)) {
+    1145984577 || 1145984579 => LwAssembly._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwAssemblyUse? get assemblyUse => switch (_u32(address)) {
+    1145979724 || 1145979969 => LwAssemblyUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwClass? get class$ => switch (_u32(address)) {
+    1145327689 ||
+    1146048585 ||
+    1146245193 ||
+    1148800845 ||
+    1179668553 ||
+    1347309389 ||
+    1381388361 ||
+    1413697609 ||
+    1447645257 ||
+    1448235081 => LwClass._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwClassUse? get classUse => switch (_u32(address)) {
+    1145327689 ||
+    1146048585 ||
+    1146245193 ||
+    1148800845 ||
+    1179668553 ||
+    1347309389 ||
+    1413697609 ||
+    1448235081 => LwClassUse._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwLibraryCall? get libraryCall => _u32(address) == 1313167430 ? LwLibraryCall._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwDataSpaceLibraryCall? get dataSpaceLibraryCall =>
+      _u32(address) == 1146307910 ? LwDataSpaceLibraryCall._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwConditionalSymbol? get conditionalSymbol =>
+      _u32(address) == 1446134595 ? LwConditionalSymbol._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwConditionalSymbolUse? get conditionalSymbolUse =>
+      _u32(address) == 1211253571 ? LwConditionalSymbolUse._(_ptr(address + 56), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwPartial? get ioVariable => switch (_u32(address)) {
+    1164531314 || 1215317362 => LwPartial._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwPartial? get sharedVariable => switch (_u32(address)) {
+    1215321714 || 1447646834 => LwPartial._(_ptr(address + 56), _owner),
+    _ => null,
+  };
+
+  /// Null unless `kind` selects it.
+  LwPartial? get resourceFile => _u32(address) == 1380140620 ? LwPartial._(_ptr(address + 56), _owner) : null;
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('kind', kind),
     ('name', name),
-    ('member', member),
-    ('unknown_member', unknownMember),
     ('path', _ref('Path', path)),
-    ('unknown_path_tail', unknownPathTail),
-    ('unknown_type', unknownType),
-    ('unknown_reference_flags', unknownReferenceFlags),
-    ('unknown_reference', unknownReference),
-    ('unknown_reference_2', unknownReference2),
-    ('unknown_typed_tail', unknownTypedTail),
-    ('users', _refs('Object', users)),
-    ('data_offsets', dataOffsets),
-    ('unknown_words', unknownWords),
-    ('library_path', _ref('Path', libraryPath)),
-    ('entry', entry),
-    ('guid', guid),
-    ('texts', texts),
-    ('unknown_boolean', unknownBoolean),
-    ('unknown', unknown),
-    ('unknown_target', _ref('LinkTarget', unknownTarget)),
-    ('api', _ref('LinkApi', api)),
+    ('unknown_flags', unknownFlags),
+    ('typed', _ref('Typed', typed)),
+    ('use', _ref('Use', use)),
+    ('vi_use', _ref('ViUse', viUse)),
+    ('standard_vi', _ref('StandardVi', standardVi)),
+    ('static_vi', _ref('StaticVi', staticVi)),
+    ('generic_vi', _ref('GenericVi', genericVi)),
+    ('instantiation', _ref('Instantiation', instantiation)),
+    ('xnode_vi', _ref('XNodeVi', xnodeVi)),
+    ('instantiation_call', _ref('InstantiationCall', instantiationCall)),
+    ('generic_call', _ref('GenericCall', genericCall)),
+    ('data_space_use', _ref('DataSpaceUse', dataSpaceUse)),
+    ('data_space_call', _ref('DataSpaceCall', dataSpaceCall)),
+    ('interface', _ref('Interface', interface)),
+    ('interface_use', _ref('InterfaceUse', interfaceUse)),
+    ('type_library', _ref('TypeLibrary', typeLibrary)),
+    ('assembly', _ref('Assembly', assembly)),
+    ('assembly_use', _ref('AssemblyUse', assemblyUse)),
+    ('class', _ref('Class', class$)),
+    ('class_use', _ref('ClassUse', classUse)),
+    ('library_call', _ref('LibraryCall', libraryCall)),
+    ('data_space_library_call', _ref('DataSpaceLibraryCall', dataSpaceLibraryCall)),
+    ('conditional_symbol', _ref('ConditionalSymbol', conditionalSymbol)),
+    ('conditional_symbol_use', _ref('ConditionalSymbolUse', conditionalSymbolUse)),
+    ('io_variable', _ref('Partial', ioVariable)),
+    ('shared_variable', _ref('Partial', sharedVariable)),
+    ('resource_file', _ref('Partial', resourceFile)),
   ];
 }
 
@@ -5568,42 +5744,565 @@ final class LwVariantAttribute extends LwView {
   List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value))];
 }
 
-final class LwLinkApiClassStruct extends Struct {
-  external LwSliceStruct name;
-  external LwPathStruct path;
-  @Uint8()
+final class LwLibraryVersionStruct extends Struct {
+  @Uint16()
+  external int major;
+  @Uint16()
+  external int minor;
+  @Uint16()
+  external int fix;
+  @Uint16()
+  external int build;
+}
+
+/// The version of a LabVIEW library, as its properties give it: major.minor.fix.build.
+final class LwLibraryVersion extends LwView {
+  LwLibraryVersion._(super.address, super.owner) : super._();
+
+  int get major => _u16(address);
+  int get minor => _u16(address + 2);
+  int get fix => _u16(address + 4);
+  int get build => _u16(address + 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('major', major), ('minor', minor), ('fix', fix), ('build', build)];
+}
+
+final class LwTypedStruct extends Struct {
+  external Pointer<Pointer<LwTypeStruct>> type;
+  external LwLibraryVersionStruct libraryVersion;
+  @Uint32()
+  external int unknownWord;
+  @Bool()
+  external bool unknownBit;
+  @Array(8)
+  external Array<Uint8> unknownCodes;
+  @Uint32()
+  external int unknownVersion;
+  @Uint32()
+  external int unknownTypedFlags;
+}
+
+/// A link to a VI or a type that records the type of its target and the version of the library it lies in.
+final class LwTyped extends LwView {
+  LwTyped._(super.address, super.owner) : super._();
+
+  /// the entry of `Vi.types.top` that is the type of the target, such as the connector pane of a VI or the type
+  /// a type definition defines; null where the link records none
+  LwType? get type => _maybe(_ptr(address), (p) => LwType._(_ptr(p), _owner));
+  LwLibraryVersion get libraryVersion => LwLibraryVersion._(address + 8, _owner);
+  int get unknownWord => _u32(address + 16);
+  bool get unknownBit => _u8(address + 20) != 0;
+  Uint8List get unknownCodes => _u8n(address + 21, 8, _owner);
+  int get unknownVersion => _u32(address + 32);
+  int get unknownTypedFlags => _u32(address + 36);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('type', _ref('Type', type)),
+    ('library_version', _ref('LibraryVersion', libraryVersion)),
+    ('unknown_word', unknownWord),
+    ('unknown_bit', unknownBit),
+    ('unknown_codes', unknownCodes),
+    ('unknown_version', unknownVersion),
+    ('unknown_typed_flags', unknownTypedFlags),
+  ];
+}
+
+final class LwUseStruct extends Struct {
+  external LwTypedStruct typed;
+  external LwSliceStruct users;
+}
+
+/// A typed link of the front panel or block diagram: the objects that use the target.
+final class LwUse extends LwView {
+  LwUse._(super.address, super.owner) : super._();
+
+  LwTyped get typed => LwTyped._(address, _owner);
+  List<LwObject> get users =>
+      LwSlice<LwObject>._(address + 40, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('typed', _ref('Typed', typed)), ('users', _refs('Object', users))];
+}
+
+final class LwViUseStruct extends Struct {
+  external LwUseStruct use;
+  external LwPathStruct libraryPath;
+}
+
+/// A use of a VI or of a type definition by objects.
+final class LwViUse extends LwView {
+  LwViUse._(super.address, super.owner) : super._();
+
+  LwUse get use => LwUse._(address, _owner);
+
+  /// the file of the LabVIEW library that owns the target; `.none` when none is recorded
+  LwPath get libraryPath => LwPath._(address + 56, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('use', _ref('Use', use)), ('library_path', _ref('Path', libraryPath))];
+}
+
+final class LwStandardViStruct extends Struct {
+  external LwTypedStruct typed;
+  external LwSliceStruct guid;
+}
+
+/// A VI the VI depends on.
+final class LwStandardVi extends LwView {
+  LwStandardVi._(super.address, super.owner) : super._();
+
+  LwTyped get typed => LwTyped._(address, _owner);
+
+  /// from LabVIEW 10, the GUID of the target as 36 characters, else empty
+  String get guid => _text(address + 40);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('typed', _ref('Typed', typed)), ('guid', guid)];
+}
+
+final class LwStaticViStruct extends Struct {
+  external LwTypedStruct typed;
+  @Uint32()
   external int unknown;
 }
 
-final class LwLinkApiClass extends LwView {
-  LwLinkApiClass._(super.address, super.owner) : super._();
+final class LwStaticVi extends LwView {
+  LwStaticVi._(super.address, super.owner) : super._();
 
-  List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
-  LwPath get path => LwPath._(address + 16, _owner);
-  int get unknown => _u8(address + 40);
+  LwTyped get typed => LwTyped._(address, _owner);
+  int get unknown => _u32(address + 40);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path)), ('unknown', unknown)];
+  List<(String, Object?)> get memberValues => [('typed', _ref('Typed', typed)), ('unknown', unknown)];
 }
 
-final class LwLinkApiAncestorStruct extends Struct {
+final class LwGenericViStruct extends Struct {
+  external LwTypedStruct typed;
+  external LwSliceStruct guid;
+}
+
+final class LwGenericVi extends LwView {
+  LwGenericVi._(super.address, super.owner) : super._();
+
+  LwTyped get typed => LwTyped._(address, _owner);
+
+  /// the GUID of the target as 36 characters
+  String get guid => _text(address + 40);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('typed', _ref('Typed', typed)), ('guid', guid)];
+}
+
+final class LwTargetStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
-  external LwSliceStruct members;
 }
 
-final class LwLinkApiAncestor extends LwView {
-  LwLinkApiAncestor._(super.address, super.owner) : super._();
+/// A file a link names by its qualified name and its path.
+final class LwTarget extends LwView {
+  LwTarget._(super.address, super.owner) : super._();
 
   List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
   LwPath get path => LwPath._(address + 16, _owner);
-  List<LwLinkTarget> get members => LwSlice<LwLinkTarget>._(address + 40, 40, LwLinkTarget._, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path))];
+}
+
+final class LwInstantiationStruct extends Struct {
+  external LwTypedStruct typed;
+  external LwTargetStruct unknownTarget;
+  @Bool()
+  external bool unknownBoolean;
+}
+
+final class LwInstantiation extends LwView {
+  LwInstantiation._(super.address, super.owner) : super._();
+
+  LwTyped get typed => LwTyped._(address, _owner);
+  LwTarget get unknownTarget => LwTarget._(address + 40, _owner);
+  bool get unknownBoolean => _u8(address + 80) != 0;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('typed', _ref('Typed', typed)),
+    ('unknown_target', _ref('Target', unknownTarget)),
+    ('unknown_boolean', unknownBoolean),
+  ];
+}
+
+final class LwXNodeViStruct extends Struct {
+  external LwViUseStruct viUse;
+  external LwSliceStruct unknownText;
+}
+
+final class LwXNodeVi extends LwView {
+  LwXNodeVi._(super.address, super.owner) : super._();
+
+  LwViUse get viUse => LwViUse._(address, _owner);
+  String get unknownText => _text(address + 80);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('vi_use', _ref('ViUse', viUse)), ('unknown_text', unknownText)];
+}
+
+final class LwInstantiationCallStruct extends Struct {
+  external LwViUseStruct viUse;
+  @Uint16()
+  external int unknown;
+}
+
+final class LwInstantiationCall extends LwView {
+  LwInstantiationCall._(super.address, super.owner) : super._();
+
+  LwViUse get viUse => LwViUse._(address, _owner);
+  int get unknown => _u16(address + 80);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('vi_use', _ref('ViUse', viUse)), ('unknown', unknown)];
+}
+
+final class LwGenericCallStruct extends Struct {
+  external LwViUseStruct viUse;
+  @Uint16()
+  external int unknown;
+  external LwSliceStruct guid;
+}
+
+final class LwGenericCall extends LwView {
+  LwGenericCall._(super.address, super.owner) : super._();
+
+  LwViUse get viUse => LwViUse._(address, _owner);
+  int get unknown => _u16(address + 80);
+
+  /// the GUID of the target as 36 characters
+  String get guid => _text(address + 88);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('vi_use', _ref('ViUse', viUse)), ('unknown', unknown), ('guid', guid)];
+}
+
+final class LwDataSpaceUseStruct extends Struct {
+  external LwTypedStruct typed;
+  external LwSliceStruct offsets;
+}
+
+/// A typed link of the data space: the places in the data space that use the target.
+final class LwDataSpaceUse extends LwView {
+  LwDataSpaceUse._(super.address, super.owner) : super._();
+
+  LwTyped get typed => LwTyped._(address, _owner);
+
+  /// in bytes
+  Uint32List get offsets => _u32s(address + 40, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('typed', _ref('Typed', typed)), ('offsets', offsets)];
+}
+
+final class LwDataSpaceCallStruct extends Struct {
+  external LwDataSpaceUseStruct dataSpaceUse;
+  external LwSliceStruct unknownOffsets;
+}
+
+final class LwDataSpaceCall extends LwView {
+  LwDataSpaceCall._(super.address, super.owner) : super._();
+
+  LwDataSpaceUse get dataSpaceUse => LwDataSpaceUse._(address, _owner);
+  Uint32List get unknownOffsets => _u32s(address + 56, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('data_space_use', _ref('DataSpaceUse', dataSpaceUse)),
+    ('unknown_offsets', unknownOffsets),
+  ];
+}
+
+final class LwInterfaceStruct extends Struct {
+  external LwLibraryVersionStruct libraryVersion;
+  @Uint32()
+  external int time;
+}
+
+/// A link to the interface of an XNode or XControl.
+final class LwInterface extends LwView {
+  LwInterface._(super.address, super.owner) : super._();
+
+  /// from LabVIEW 8.6
+  LwLibraryVersion get libraryVersion => LwLibraryVersion._(address, _owner);
+  int get time => _u32(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('library_version', _ref('LibraryVersion', libraryVersion)),
+    ('time', time),
+  ];
+}
+
+final class LwInterfaceUseStruct extends Struct {
+  external LwUseStruct use;
+  external LwInterfaceStruct interface;
+}
+
+final class LwInterfaceUse extends LwView {
+  LwInterfaceUse._(super.address, super.owner) : super._();
+
+  LwUse get use => LwUse._(address, _owner);
+  LwInterface get interface => LwInterface._(address + 56, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('use', _ref('Use', use)), ('interface', _ref('Interface', interface))];
+}
+
+final class LwTypeLibraryStruct extends Struct {
+  external LwUseStruct use;
+  @Array(16)
+  external Array<Uint8> guid;
+  @Uint32()
+  external int major;
+  @Uint32()
+  external int minor;
+  @Array(16)
+  external Array<Uint8> unknown;
+}
+
+/// A link to an ActiveX type library.
+final class LwTypeLibrary extends LwView {
+  LwTypeLibrary._(super.address, super.owner) : super._();
+
+  LwUse get use => LwUse._(address, _owner);
+  Uint8List get guid => _u8n(address + 56, 16, _owner);
+  int get major => _u32(address + 72);
+  int get minor => _u32(address + 76);
+  Uint8List get unknown => _u8n(address + 80, 16, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('use', _ref('Use', use)),
+    ('guid', guid),
+    ('major', major),
+    ('minor', minor),
+    ('unknown', unknown),
+  ];
+}
+
+final class LwAssemblyStruct extends Struct {
+  external LwPathStruct assemblyPath;
+}
+
+/// A link to a .NET assembly.
+final class LwAssembly extends LwView {
+  LwAssembly._(super.address, super.owner) : super._();
+
+  /// from LabVIEW 10, the file of the assembly; `.none` when none is recorded
+  LwPath get assemblyPath => LwPath._(address, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('assembly_path', _ref('Path', assemblyPath))];
+}
+
+final class LwAssemblyUseStruct extends Struct {
+  external LwUseStruct use;
+  external LwAssemblyStruct assembly;
+}
+
+final class LwAssemblyUse extends LwView {
+  LwAssemblyUse._(super.address, super.owner) : super._();
+
+  LwUse get use => LwUse._(address, _owner);
+  LwAssembly get assembly => LwAssembly._(address + 56, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('use', _ref('Use', use)), ('assembly', _ref('Assembly', assembly))];
+}
+
+final class LwClassStruct extends Struct {
+  external LwSliceStruct member;
+  @Uint8()
+  external int unknownMember;
+  external LwLibraryVersionStruct libraryVersion;
+  @Bool()
+  external bool isInternal;
+  @Bool()
+  external bool unknownBoolean;
+  @Uint8()
+  external int callParentNodes;
+  external LwSliceStruct unknownData;
+  external LwSliceStruct classes;
+  @Uint8()
+  external int unknownEnd;
+  external LwSliceStruct ancestry;
+}
+
+/// A link to a LabVIEW class or a member of one, and what it records of the class's interface.
+final class LwClass extends LwView {
+  LwClass._(super.address, super.owner) : super._();
+
+  /// the name of the member; empty when the link is to the class itself
+  String get member => _text(address);
+  int get unknownMember => _u8(address + 16);
+
+  /// the version of the class
+  LwLibraryVersion get libraryVersion => LwLibraryVersion._(address + 18, _owner);
+  bool get isInternal => _u8(address + 26) != 0;
+  bool get unknownBoolean => _u8(address + 27) != 0;
+  int get callParentNodes => _u8(address + 28);
+  Uint8List get unknownData => _u8s(address + 32, _owner);
+
+  /// from LabVIEW 16
+  List<LwClassOwner> get classes => LwSlice<LwClassOwner>._(address + 48, 48, LwClassOwner._, _owner);
+  int get unknownEnd => _u8(address + 64);
+
+  /// from LabVIEW 20
+  List<LwClassAncestor> get ancestry => LwSlice<LwClassAncestor>._(address + 72, 56, LwClassAncestor._, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('member', member),
+    ('unknown_member', unknownMember),
+    ('library_version', _ref('LibraryVersion', libraryVersion)),
+    ('is_internal', isInternal),
+    ('unknown_boolean', unknownBoolean),
+    ('call_parent_nodes', callParentNodes),
+    ('unknown_data', unknownData),
+    ('classes', _refs('ClassOwner', classes)),
+    ('unknown_end', unknownEnd),
+    ('ancestry', _refs('ClassAncestor', ancestry)),
+  ];
+}
+
+final class LwClassUseStruct extends Struct {
+  external LwClassStruct class$;
+  external LwSliceStruct users;
+}
+
+final class LwClassUse extends LwView {
+  LwClassUse._(super.address, super.owner) : super._();
+
+  LwClass get class$ => LwClass._(address, _owner);
+  List<LwObject> get users =>
+      LwSlice<LwObject>._(address + 88, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', _ref('Class', class$)), ('users', _refs('Object', users))];
+}
+
+final class LwFunctionStruct extends Struct {
+  external LwSliceStruct name;
+  @Array(2)
+  external Array<Uint8> unknown;
+  @Bool()
+  external bool unknownBoolean;
+}
+
+/// A function of a shared library.
+final class LwFunction extends LwView {
+  LwFunction._(super.address, super.owner) : super._();
+
+  String get name => _text(address);
+  Uint8List get unknown => _u8n(address + 16, 2, _owner);
+  bool get unknownBoolean => _u8(address + 18) != 0;
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('name', name),
-    ('path', _ref('Path', path)),
-    ('members', _refs('LinkTarget', members)),
+    ('unknown', unknown),
+    ('unknown_boolean', unknownBoolean),
+  ];
+}
+
+final class LwLibraryCallStruct extends Struct {
+  external LwSliceStruct users;
+  external LwFunctionStruct function;
+}
+
+/// A call of a function of a shared library.
+final class LwLibraryCall extends LwView {
+  LwLibraryCall._(super.address, super.owner) : super._();
+
+  List<LwObject> get users => LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  LwFunction get function => LwFunction._(address + 16, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('users', _refs('Object', users)),
+    ('function', _ref('Function', function)),
+  ];
+}
+
+final class LwDataSpaceLibraryCallStruct extends Struct {
+  external LwSliceStruct offsets;
+  external LwFunctionStruct function;
+}
+
+final class LwDataSpaceLibraryCall extends LwView {
+  LwDataSpaceLibraryCall._(super.address, super.owner) : super._();
+
+  /// in bytes
+  Uint32List get offsets => _u32s(address, _owner);
+  LwFunction get function => LwFunction._(address + 16, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('offsets', offsets), ('function', _ref('Function', function))];
+}
+
+final class LwConditionalSymbolStruct extends Struct {
+  external LwSymbolStruct symbol;
+  @Bool()
+  external bool unknownBoolean;
+}
+
+/// A link to a conditional compilation symbol: the symbol and its value when the VI was saved.
+final class LwConditionalSymbol extends LwView {
+  LwConditionalSymbol._(super.address, super.owner) : super._();
+
+  LwSymbol get symbol => LwSymbol._(address, _owner);
+  bool get unknownBoolean => _u8(address + 32) != 0;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('symbol', _ref('Symbol', symbol)), ('unknown_boolean', unknownBoolean)];
+}
+
+final class LwConditionalSymbolUseStruct extends Struct {
+  external LwUseStruct use;
+  external LwConditionalSymbolStruct symbol;
+}
+
+final class LwConditionalSymbolUse extends LwView {
+  LwConditionalSymbolUse._(super.address, super.owner) : super._();
+
+  LwUse get use => LwUse._(address, _owner);
+  LwConditionalSymbol get symbol => LwConditionalSymbol._(address + 56, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('use', _ref('Use', use)),
+    ('symbol', _ref('ConditionalSymbol', symbol)),
+  ];
+}
+
+final class LwPartialStruct extends Struct {
+  external LwSliceStruct users;
+  external LwSliceStruct texts;
+  external LwSliceStruct unknown;
+}
+
+/// A link to an I/O variable, a shared variable or a resource file: the objects that use the target, and the
+/// texts and bytes it stores.
+final class LwPartial extends LwView {
+  LwPartial._(super.address, super.owner) : super._();
+
+  List<LwObject> get users => LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  List<String> get texts => LwSlice<String>._(address + 16, 16, (int e, LwDocument? o) => _text(e), _owner);
+  Uint8List get unknown => _u8s(address + 32, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('users', _refs('Object', users)),
+    ('texts', texts),
+    ('unknown', unknown),
   ];
 }
 
@@ -6761,6 +7460,45 @@ final class LwDataElements extends LwView {
   ];
 }
 
+final class LwClassOwnerStruct extends Struct {
+  external LwSliceStruct name;
+  external LwPathStruct path;
+  @Uint8()
+  external int unknown;
+}
+
+final class LwClassOwner extends LwView {
+  LwClassOwner._(super.address, super.owner) : super._();
+
+  List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
+  LwPath get path => LwPath._(address + 16, _owner);
+  int get unknown => _u8(address + 40);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path)), ('unknown', unknown)];
+}
+
+final class LwClassAncestorStruct extends Struct {
+  external LwSliceStruct name;
+  external LwPathStruct path;
+  external LwSliceStruct members;
+}
+
+final class LwClassAncestor extends LwView {
+  LwClassAncestor._(super.address, super.owner) : super._();
+
+  List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
+  LwPath get path => LwPath._(address + 16, _owner);
+  List<LwTarget> get members => LwSlice<LwTarget>._(address + 40, 40, LwTarget._, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('name', name),
+    ('path', _ref('Path', path)),
+    ('members', _refs('Target', members)),
+  ];
+}
+
 final class LwSegmentStruct extends Struct {
   external LwPointStruct from;
   external LwPointStruct to;
@@ -7005,8 +7743,6 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Data' => LwData._(address, owner).memberValues,
   'Variant' => LwVariant._(address, owner).memberValues,
   'NamedValue' => LwNamedValue._(address, owner).memberValues,
-  'LinkTarget' => LwLinkTarget._(address, owner).memberValues,
-  'LinkApi' => LwLinkApi._(address, owner).memberValues,
   'Link' => LwLink._(address, owner).memberValues,
   'LlbListing' => LwLlbListing._(address, owner).memberValues,
   'LlbMember' => LwLlbMember._(address, owner).memberValues,
@@ -7048,8 +7784,33 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Bookmark' => LwBookmark._(address, owner).memberValues,
   'BookmarksNumbered' => LwBookmarksNumbered._(address, owner).memberValues,
   'VariantAttribute' => LwVariantAttribute._(address, owner).memberValues,
-  'LinkApiClass' => LwLinkApiClass._(address, owner).memberValues,
-  'LinkApiAncestor' => LwLinkApiAncestor._(address, owner).memberValues,
+  'LibraryVersion' => LwLibraryVersion._(address, owner).memberValues,
+  'Typed' => LwTyped._(address, owner).memberValues,
+  'Use' => LwUse._(address, owner).memberValues,
+  'ViUse' => LwViUse._(address, owner).memberValues,
+  'StandardVi' => LwStandardVi._(address, owner).memberValues,
+  'StaticVi' => LwStaticVi._(address, owner).memberValues,
+  'GenericVi' => LwGenericVi._(address, owner).memberValues,
+  'Target' => LwTarget._(address, owner).memberValues,
+  'Instantiation' => LwInstantiation._(address, owner).memberValues,
+  'XNodeVi' => LwXNodeVi._(address, owner).memberValues,
+  'InstantiationCall' => LwInstantiationCall._(address, owner).memberValues,
+  'GenericCall' => LwGenericCall._(address, owner).memberValues,
+  'DataSpaceUse' => LwDataSpaceUse._(address, owner).memberValues,
+  'DataSpaceCall' => LwDataSpaceCall._(address, owner).memberValues,
+  'Interface' => LwInterface._(address, owner).memberValues,
+  'InterfaceUse' => LwInterfaceUse._(address, owner).memberValues,
+  'TypeLibrary' => LwTypeLibrary._(address, owner).memberValues,
+  'Assembly' => LwAssembly._(address, owner).memberValues,
+  'AssemblyUse' => LwAssemblyUse._(address, owner).memberValues,
+  'Class' => LwClass._(address, owner).memberValues,
+  'ClassUse' => LwClassUse._(address, owner).memberValues,
+  'Function' => LwFunction._(address, owner).memberValues,
+  'LibraryCall' => LwLibraryCall._(address, owner).memberValues,
+  'DataSpaceLibraryCall' => LwDataSpaceLibraryCall._(address, owner).memberValues,
+  'ConditionalSymbol' => LwConditionalSymbol._(address, owner).memberValues,
+  'ConditionalSymbolUse' => LwConditionalSymbolUse._(address, owner).memberValues,
+  'Partial' => LwPartial._(address, owner).memberValues,
   'Frame' => LwFrame._(address, owner).memberValues,
   'Route' => LwRoute._(address, owner).memberValues,
   'Wire' => LwWire._(address, owner).memberValues,
@@ -7083,6 +7844,8 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
   'TypeFunctionParameter' => LwTypeFunctionParameter._(address, owner).memberValues,
   'DataElements' => LwDataElements._(address, owner).memberValues,
+  'ClassOwner' => LwClassOwner._(address, owner).memberValues,
+  'ClassAncestor' => LwClassAncestor._(address, owner).memberValues,
   'Segment' => LwSegment._(address, owner).memberValues,
   'End' => LwEnd._(address, owner).memberValues,
   'CaseRange' => LwCaseRange._(address, owner).memberValues,
@@ -7141,8 +7904,7 @@ Map<String, int> get lwStructSizes => {
   'Data': sizeOf<LwDataStruct>(),
   'Variant': sizeOf<LwVariantStruct>(),
   'NamedValue': sizeOf<LwNamedValueStruct>(),
-  'LinkTarget': sizeOf<LwLinkTargetStruct>(),
-  'LinkApi': sizeOf<LwLinkApiStruct>(),
+  'LinkAs': sizeOf<LwLinkAsUnion>(),
   'Link': sizeOf<LwLinkStruct>(),
   'LlbListing': sizeOf<LwLlbListingStruct>(),
   'LlbMemberAs': sizeOf<LwLlbMemberAsUnion>(),
@@ -7189,8 +7951,33 @@ Map<String, int> get lwStructSizes => {
   'Bookmark': sizeOf<LwBookmarkStruct>(),
   'BookmarksNumbered': sizeOf<LwBookmarksNumberedStruct>(),
   'VariantAttribute': sizeOf<LwVariantAttributeStruct>(),
-  'LinkApiClass': sizeOf<LwLinkApiClassStruct>(),
-  'LinkApiAncestor': sizeOf<LwLinkApiAncestorStruct>(),
+  'LibraryVersion': sizeOf<LwLibraryVersionStruct>(),
+  'Typed': sizeOf<LwTypedStruct>(),
+  'Use': sizeOf<LwUseStruct>(),
+  'ViUse': sizeOf<LwViUseStruct>(),
+  'StandardVi': sizeOf<LwStandardViStruct>(),
+  'StaticVi': sizeOf<LwStaticViStruct>(),
+  'GenericVi': sizeOf<LwGenericViStruct>(),
+  'Target': sizeOf<LwTargetStruct>(),
+  'Instantiation': sizeOf<LwInstantiationStruct>(),
+  'XNodeVi': sizeOf<LwXNodeViStruct>(),
+  'InstantiationCall': sizeOf<LwInstantiationCallStruct>(),
+  'GenericCall': sizeOf<LwGenericCallStruct>(),
+  'DataSpaceUse': sizeOf<LwDataSpaceUseStruct>(),
+  'DataSpaceCall': sizeOf<LwDataSpaceCallStruct>(),
+  'Interface': sizeOf<LwInterfaceStruct>(),
+  'InterfaceUse': sizeOf<LwInterfaceUseStruct>(),
+  'TypeLibrary': sizeOf<LwTypeLibraryStruct>(),
+  'Assembly': sizeOf<LwAssemblyStruct>(),
+  'AssemblyUse': sizeOf<LwAssemblyUseStruct>(),
+  'Class': sizeOf<LwClassStruct>(),
+  'ClassUse': sizeOf<LwClassUseStruct>(),
+  'Function': sizeOf<LwFunctionStruct>(),
+  'LibraryCall': sizeOf<LwLibraryCallStruct>(),
+  'DataSpaceLibraryCall': sizeOf<LwDataSpaceLibraryCallStruct>(),
+  'ConditionalSymbol': sizeOf<LwConditionalSymbolStruct>(),
+  'ConditionalSymbolUse': sizeOf<LwConditionalSymbolUseStruct>(),
+  'Partial': sizeOf<LwPartialStruct>(),
   'Frame': sizeOf<LwFrameStruct>(),
   'Route': sizeOf<LwRouteStruct>(),
   'Wire': sizeOf<LwWireStruct>(),
@@ -7224,6 +8011,8 @@ Map<String, int> get lwStructSizes => {
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),
   'TypeFunctionParameter': sizeOf<LwTypeFunctionParameterStruct>(),
   'DataElements': sizeOf<LwDataElementsStruct>(),
+  'ClassOwner': sizeOf<LwClassOwnerStruct>(),
+  'ClassAncestor': sizeOf<LwClassAncestorStruct>(),
   'Segment': sizeOf<LwSegmentStruct>(),
   'End': sizeOf<LwEndStruct>(),
   'CaseRange': sizeOf<LwCaseRangeStruct>(),

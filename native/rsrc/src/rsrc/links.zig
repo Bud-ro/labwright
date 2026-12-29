@@ -1,13 +1,17 @@
 //! DRAFT: The link lists (LIvi, LIfp, LIbd, LIds): a half-word 1, the four characters of what the list
 //! belongs to, before LabVIEW 14 the document's qualified name, its parts joined by colons, as an even
 //! text and a half-word 0, then a word that counts the links, the links and a half-word 3. A link is a
-//! half-word 2, its kind, and the layout of its kind, which the version that saved the file shapes.
+//! half-word 2, its kind, and the layout of its kind, which the version that saved the file shapes. The
+//! layouts nest: a typed link adds to the name and path of every link the type of its target and the
+//! version of its library, a use adds the objects or places that use the target, and a use of a VI the
+//! file of its library.
 
 const std = @import("std");
 
 const codec = @import("codec.zig");
 const model = @import("../model/links.zig");
 const Link = model.Link;
+const Object = @import("../model/tree.zig").Object;
 const Path = model.Path;
 const Slice = @import("../model/slice.zig").Slice;
 
@@ -25,11 +29,15 @@ const no_words = "\x00\x00";
 const end_mark = "\x00\x03";
 const path_forms = [_]*const [4]u8{"PTH0"};
 const empty_path_tail = "\x00\x00\x00\x00";
+const no_users = "\x00\x00\x00\x00";
+const empty_even_text = "\x00\x00";
 const guid_len = 36;
-const no_references = 0xff;
-const long_bit = 0x8000;
-const long_word_bit = 0x80000000;
+const long_form = 0xff;
 const word = 4;
+
+/// DRAFT: The compact form of the version of a typed link from LabVIEW 14: `unknown_bit` in bit 0, the major version
+/// in bits 1 to 5 and `unknown_word` in bits 6 and 7.
+const Compact = packed struct(u8) { bit: bool, major: u5, word: u2 };
 
 pub fn list(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.constant(list_mark);
@@ -47,170 +55,308 @@ fn link(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
     if (@TypeOf(c.*).reads) {
         var k: u32 = undefined;
         try c.int(u32, &k);
-        l.* = .{ .kind = std.enums.fromInt(Link.Kind, k) orelse return @TypeOf(c.*).refused };
+        l.* = .{ .kind = std.enums.fromInt(Link.Kind, k) orelse return @TypeOf(c.*).refused, .as = std.mem.zeroes(@FieldType(Link, "as")) };
     } else try c.int(Link.Kind, &l.kind);
-    var fixed: Cursor = .{};
-    switch (l.kind) {
-        .vilb, .ivov => try basic(c, l),
-        .iuvi => {
-            if (c.atLeast(8, 2, 0)) try heapToVi(c, l) else try offsetSave(c, l);
-            if (c.atLeast(8, 0, 0)) try codec.evenText(c, &l.entry);
-        },
-        .vivi => {
-            try typed(c, l);
-            if (c.atLeast(10, 0, 0)) {
-                var has: u8 = @intFromBool(l.guid.len != 0);
-                try c.int(u8, &has);
-                if (has > 1) return @TypeOf(c.*).refused;
-                if (has == 1) try c.run(guid_len, &l.guid);
-            }
-        },
-        .vicc, .vipv, .vipr, .viav => try typed(c, l),
-        .bsvr => {
-            try typed(c, l);
-            try fixed.skip(c, l, 4);
-        },
-        .tdcc, .pupv, .svvi => try heapToVi(c, l),
-        .xnvi => {
-            try heapToVi(c, l);
-            try fixed.strings(c, l, 1);
-        },
-        .viiv => {
-            try typed(c, l);
-            try named(c, &l.unknown_target);
-            try boolean(c, l);
-        },
-        .iuiv => {
-            try heapToVi(c, l);
-            try fixed.skip(c, l, 2);
-        },
-        .v2cc => {
-            try basic(c, l);
-            try fixed.strings(c, l, 2);
-            try boolean(c, l);
-        },
-        .h2cc => {
-            try offsetSave(c, l);
-            try fixed.strings(c, l, 2);
-            try boolean(c, l);
-        },
-        .dssv, .dsvr, .dssc, .nscr => try offsetSave(c, l),
-        .dsds => {
-            try offsetSave(c, l);
-            if (c.atLeast(8, 6, 0)) try words(c, &l.unknown_words);
-        },
-        .dsef, .nexf => if (!c.atLeast(8, 0, 3)) try offsetSave(c, l) else {
-            try basic(c, l);
-            try users(c, l);
-            try codec.evenText(c, &l.entry);
-            try fixed.skip(c, l, 2);
-            if (c.atLeast(11, 0, 3)) try boolean(c, l);
-        },
-        .xnxi, .xcxi, .hxci => {
-            try offsetSave(c, l);
-            if (c.atLeast(8, 6, 0)) try fixed.skip(c, l, 12);
-        },
-        .vixn, .vixc => {
-            if (!c.atLeast(8, 0, 0)) try offsetSave(c, l) else try basic(c, l);
-            try fixed.skip(c, l, 12);
-        },
-        .vigv => {
-            try typed(c, l);
-            try fixed.skip(c, l, 36);
-        },
-        .gugv => {
-            try heapToVi(c, l);
-            try fixed.skip(c, l, 38);
-        },
-        .eivr, .hper => {
-            try basic(c, l);
-            try fixed.strings(c, l, 1);
-            try fixed.skip(c, l, 4);
-            try fixed.strings(c, l, 1);
-            if (l.kind == .hper) try users(c, l);
-            try fixed.strings(c, l, 1);
-            try boolean(c, l);
-        },
-        .fppi, .ddpi, .vrpi, .tcpi, .dyom, .pnom, .drpi, .dopi => {
-            try memberBasic(c, l);
-            if (c.atLeast(8, 0, 3)) try api(c, &l.api);
-            try c.pad(word);
-            try users(c, l);
-        },
-        .vipi, .rvpi => {
-            try memberBasic(c, l);
-            try api(c, &l.api);
-        },
-        .rcfl => {
-            try basic(c, l);
-            try fixed.strings(c, l, 1);
-            try c.pad(word);
-            try fixed.skip(c, l, 4);
-            try users(c, l);
-            try fixed.resourceFile(c, l);
-        },
-        .axvt, .axdt => {
-            try offsetSave(c, l);
-            try fixed.skip(c, l, 40);
-        },
-        .dnda, .dncl => {
-            try offsetSave(c, l);
-            if (c.atLeast(8, 5, 0)) return assemblyPath(c, l);
-            try fixed.skip(c, l, 4);
-            try c.many(4, Slice(u8), &l.texts, codec.pascal);
-            try fixed.skip(c, l, 4);
-        },
-        .dnva, .dnvc => {
-            try basic(c, l);
-            try assemblyPath(c, l);
-        },
-        .vivr, .hpvr => {
-            try basic(c, l);
-            try fixed.strings(c, l, 3);
-            if (l.kind == .hpvr) try users(c, l);
-            try fixed.strings(c, l, 1);
-            try fixed.skip(c, l, 4);
-            try fixed.strings(c, l, 1);
-            try fixed.skip(c, l, 16);
-            try fixed.strings(c, l, 1);
-            try fixed.skip(c, l, 4);
-        },
+    switch (l.kind.holds()) {
+        .none => try basic(c, l),
+        .typed => try typed(c, l, try member(c, l, .typed)),
+        .use => try use(c, l, try member(c, l, .use)),
+        .vi_use => try viUse(c, l, try member(c, l, .vi_use)),
+        .standard_vi => try standardVi(c, l, try member(c, l, .standard_vi)),
+        .static_vi => try staticVi(c, l, try member(c, l, .static_vi)),
+        .generic_vi => try genericVi(c, l, try member(c, l, .generic_vi)),
+        .instantiation => try instantiation(c, l, try member(c, l, .instantiation)),
+        .xnode_vi => try xnodeVi(c, l, try member(c, l, .xnode_vi)),
+        .instantiation_call => try instantiationCall(c, l, try member(c, l, .instantiation_call)),
+        .generic_call => try genericCall(c, l, try member(c, l, .generic_call)),
+        .data_space_use => try dataSpaceUse(c, l, try member(c, l, .data_space_use)),
+        .data_space_call => try dataSpaceCall(c, l, try member(c, l, .data_space_call)),
+        .interface => try interface(c, l, try member(c, l, .interface)),
+        .interface_use => try interfaceUse(c, l, try member(c, l, .interface_use)),
+        .type_library => try typeLibrary(c, l, try member(c, l, .type_library)),
+        .assembly => try assembly(c, l, try member(c, l, .assembly)),
+        .assembly_use => try assemblyUse(c, l, try member(c, l, .assembly_use)),
+        .class => try class(c, l, try member(c, l, .class)),
+        .class_use => try classUse(c, l, try member(c, l, .class_use)),
+        .library_call => try libraryCall(c, l, try member(c, l, .library_call)),
+        .data_space_library_call => try dataSpaceLibraryCall(c, l, try member(c, l, .data_space_library_call)),
+        .conditional_symbol => try conditionalSymbol(c, l, try member(c, l, .conditional_symbol)),
+        .conditional_symbol_use => try conditionalSymbolUse(c, l, try member(c, l, .conditional_symbol_use)),
+        .io_variable => try ioVariable(c, l, try member(c, l, .io_variable)),
+        .shared_variable => try sharedVariable(c, l, try member(c, l, .shared_variable)),
+        .resource_file => try resourceFile(c, l, try member(c, l, .resource_file)),
     }
 }
 
-/// DRAFT: How many texts after a word that counts their bytes a link of `kind` stores.
-fn textCount(kind: Link.Kind) usize {
-    const counts = [_]struct { Link.Kind, usize }{ .{ .xnvi, 1 }, .{ .rcfl, 1 }, .{ .v2cc, 2 }, .{ .h2cc, 2 }, .{ .eivr, 3 }, .{ .hper, 3 }, .{ .vivr, 6 }, .{ .hpvr, 6 } };
-    for (counts) |k| {
-        if (k[0] == kind) return k[1];
+/// DRAFT: The member `holds` of `l.as`, which a reader first allocates with its defaults.
+fn member(c: anytype, l: *Link, comptime holds: Link.Holds) @TypeOf(c.*).Error!@FieldType(@FieldType(Link, "as"), @tagName(holds)) {
+    const name = @tagName(holds);
+    if (@TypeOf(c.*).reads) {
+        const p = try c.arena.create(@typeInfo(@FieldType(@FieldType(Link, "as"), name)).pointer.child);
+        p.* = .{};
+        l.as = @unionInit(@FieldType(Link, "as"), name, p);
     }
-    return 0;
+    return @field(l.as, name);
 }
 
-/// DRAFT: Where the next of the bytes of `Link.unknown` and the next of `Link.texts` start.
+fn typed(c: anytype, l: *Link, v: *model.Typed) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 0)) return @TypeOf(c.*).refused;
+    try basic(c, l);
+    try codec.topType(c, &v.type);
+    var compact: u8 = long_form;
+    if (c.atLeast(14, 0, 0)) {
+        if (!@TypeOf(c.*).reads) compact = compactOf(v) orelse long_form;
+        try c.int(u8, &compact);
+    }
+    if (compact != long_form) {
+        const f: Compact = @bitCast(compact);
+        if (@TypeOf(c.*).reads) {
+            v.library_version = .{ .major = f.major };
+            v.unknown_word = f.word;
+            v.unknown_bit = f.bit;
+        }
+    } else {
+        if (v.unknown_bit) return @TypeOf(c.*).refused;
+        try c.int(u32, &v.unknown_word);
+        try version(c, &v.library_version);
+        try c.int([8]u8, &v.unknown_codes);
+        try c.int(u32, &v.unknown_version);
+    }
+    if (c.atLeast(12, 0, 0)) try c.int(u32, &v.unknown_typed_flags);
+}
+
+fn use(c: anytype, l: *Link, v: *model.Use) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    if (c.atLeast(8, 2, 0)) try objects(c, &v.users);
+}
+
+/// DRAFT: Before LabVIEW 8.6 the users follow an empty list; a call of a subVI adds an empty even text.
+fn viUse(c: anytype, l: *Link, v: *model.ViUse) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 2, 0)) return @TypeOf(c.*).refused;
+    try typed(c, l, &v.use.typed);
+    if (!c.atLeast(8, 6, 0)) try c.constant(no_users);
+    try objects(c, &v.use.users);
+    try path(c, &v.library_path);
+    if (l.kind == .iuvi) try c.constant(empty_even_text);
+}
+
+fn standardVi(c: anytype, l: *Link, v: *model.StandardVi) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    if (!c.atLeast(10, 0, 0)) return;
+    var has: bool = v.guid.len != 0;
+    try boolean(c, &has);
+    if (has) try c.run(guid_len, &v.guid);
+}
+
+fn staticVi(c: anytype, l: *Link, v: *model.StaticVi) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    try c.int(u32, &v.unknown);
+}
+
+fn genericVi(c: anytype, l: *Link, v: *model.GenericVi) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    try c.run(guid_len, &v.guid);
+}
+
+fn instantiation(c: anytype, l: *Link, v: *model.Instantiation) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    try target(c, &v.unknown_target);
+    try boolean(c, &v.unknown_boolean);
+}
+
+fn xnodeVi(c: anytype, l: *Link, v: *model.XNodeVi) @TypeOf(c.*).Error!void {
+    try viUse(c, l, &v.vi_use);
+    try c.text(u32, &v.unknown_text);
+}
+
+fn instantiationCall(c: anytype, l: *Link, v: *model.InstantiationCall) @TypeOf(c.*).Error!void {
+    try viUse(c, l, &v.vi_use);
+    try c.int(u16, &v.unknown);
+}
+
+fn genericCall(c: anytype, l: *Link, v: *model.GenericCall) @TypeOf(c.*).Error!void {
+    try viUse(c, l, &v.vi_use);
+    try c.int(u16, &v.unknown);
+    try c.run(guid_len, &v.guid);
+}
+
+fn dataSpaceUse(c: anytype, l: *Link, v: *model.DataSpaceUse) @TypeOf(c.*).Error!void {
+    try typed(c, l, &v.typed);
+    if (c.atLeast(8, 2, 0)) try offsets(c, &v.offsets);
+}
+
+fn dataSpaceCall(c: anytype, l: *Link, v: *model.DataSpaceCall) @TypeOf(c.*).Error!void {
+    try dataSpaceUse(c, l, &v.data_space_use);
+    if (c.atLeast(8, 6, 0)) try offsets(c, &v.unknown_offsets);
+}
+
+fn interface(c: anytype, l: *Link, v: *model.Interface) @TypeOf(c.*).Error!void {
+    try basic(c, l);
+    try interfaceOf(c, v);
+}
+
+fn interfaceUse(c: anytype, l: *Link, v: *model.InterfaceUse) @TypeOf(c.*).Error!void {
+    try use(c, l, &v.use);
+    if (c.atLeast(8, 6, 0)) try interfaceOf(c, &v.interface);
+}
+
+fn typeLibrary(c: anytype, l: *Link, v: *model.TypeLibrary) @TypeOf(c.*).Error!void {
+    try use(c, l, &v.use);
+    try c.int([16]u8, &v.guid);
+    try c.int(u32, &v.major);
+    try c.int(u32, &v.minor);
+    try c.int([16]u8, &v.unknown);
+}
+
+fn assembly(c: anytype, l: *Link, v: *model.Assembly) @TypeOf(c.*).Error!void {
+    try basic(c, l);
+    try assemblyOf(c, v);
+}
+
+fn assemblyUse(c: anytype, l: *Link, v: *model.AssemblyUse) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 5, 0)) return @TypeOf(c.*).refused;
+    try use(c, l, &v.use);
+    try assemblyOf(c, &v.assembly);
+}
+
+fn class(c: anytype, l: *Link, v: *model.Class) @TypeOf(c.*).Error!void {
+    try memberBasic(c, l, v);
+    try api(c, v);
+}
+
+fn classUse(c: anytype, l: *Link, v: *model.ClassUse) @TypeOf(c.*).Error!void {
+    try memberBasic(c, l, &v.class);
+    if (c.atLeast(8, 0, 3)) try api(c, &v.class);
+    try c.pad(word);
+    try objects(c, &v.users);
+}
+
+fn libraryCall(c: anytype, l: *Link, v: *model.LibraryCall) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 3)) return @TypeOf(c.*).refused;
+    try basic(c, l);
+    try objects(c, &v.users);
+    try function(c, &v.function);
+}
+
+fn dataSpaceLibraryCall(c: anytype, l: *Link, v: *model.DataSpaceLibraryCall) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 3)) return @TypeOf(c.*).refused;
+    try basic(c, l);
+    try offsets(c, &v.offsets);
+    try function(c, &v.function);
+}
+
+fn conditionalSymbol(c: anytype, l: *Link, v: *model.ConditionalSymbol) @TypeOf(c.*).Error!void {
+    try basic(c, l);
+    try symbolOf(c, v);
+}
+
+fn conditionalSymbolUse(c: anytype, l: *Link, v: *model.ConditionalSymbolUse) @TypeOf(c.*).Error!void {
+    try use(c, l, &v.use);
+    try symbolOf(c, &v.symbol);
+}
+
+fn ioVariable(c: anytype, l: *Link, v: *model.Partial) @TypeOf(c.*).Error!void {
+    var p: Cursor = try .init(c, v, 3);
+    try basic(c, l);
+    try p.strings(c, v, 1);
+    try p.skip(c, v, 4);
+    try p.strings(c, v, 1);
+    if (l.kind == .hper) try objects(c, &v.users);
+    try p.strings(c, v, 1);
+    try p.skip(c, v, 1);
+}
+
+fn sharedVariable(c: anytype, l: *Link, v: *model.Partial) @TypeOf(c.*).Error!void {
+    var p: Cursor = try .init(c, v, 6);
+    try basic(c, l);
+    try p.strings(c, v, 3);
+    if (l.kind == .hpvr) try objects(c, &v.users);
+    try p.strings(c, v, 1);
+    try p.skip(c, v, 4);
+    try p.strings(c, v, 1);
+    try p.skip(c, v, 16);
+    try p.strings(c, v, 1);
+    try p.skip(c, v, 4);
+}
+
+fn resourceFile(c: anytype, l: *Link, v: *model.Partial) @TypeOf(c.*).Error!void {
+    var p: Cursor = try .init(c, v, 1);
+    try basic(c, l);
+    try p.strings(c, v, 1);
+    try c.pad(word);
+    try p.skip(c, v, 4);
+    try objects(c, &v.users);
+    try p.descriptors(c, v);
+}
+
+/// DRAFT: The compact form of the version of `v`, or null where the values do not fit it.
+fn compactOf(v: *const model.Typed) ?u8 {
+    const lv = v.library_version;
+    if (v.unknown_word > std.math.maxInt(u2) or lv.major > std.math.maxInt(u5) or lv.minor != 0 or lv.fix != 0 or lv.build != 0) return null;
+    if (!std.mem.allEqual(u8, &v.unknown_codes, 0) or v.unknown_version != 0) return null;
+    return @bitCast(Compact{ .bit = v.unknown_bit, .major = @intCast(lv.major), .word = @intCast(v.unknown_word) });
+}
+
+fn version(c: anytype, v: *model.LibraryVersion) @TypeOf(c.*).Error!void {
+    try c.int(u16, &v.major);
+    try c.int(u16, &v.minor);
+    try c.int(u16, &v.fix);
+    try c.int(u16, &v.build);
+}
+
+fn interfaceOf(c: anytype, v: *model.Interface) @TypeOf(c.*).Error!void {
+    try version(c, &v.library_version);
+    try c.int(u32, &v.time);
+}
+
+fn assemblyOf(c: anytype, v: *model.Assembly) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(10, 0, 0)) return;
+    try c.pad(2);
+    try path(c, &v.assembly_path);
+}
+
+fn function(c: anytype, v: *model.Function) @TypeOf(c.*).Error!void {
+    try codec.evenText(c, &v.name);
+    try c.int([2]u8, &v.unknown);
+    if (c.atLeast(11, 0, 3)) try boolean(c, &v.unknown_boolean);
+}
+
+fn symbolOf(c: anytype, v: *model.ConditionalSymbol) @TypeOf(c.*).Error!void {
+    try c.text(u32, &v.symbol.name);
+    try c.text(u32, &v.symbol.value);
+    try boolean(c, &v.unknown_boolean);
+}
+
+/// DRAFT: Where the next of the bytes of `Partial.unknown` and the next of `Partial.texts` start.
 const Cursor = struct {
     at: usize = 0,
     texts: usize = 0,
 
-    /// DRAFT: `n` more of the texts of `l`, each after a word that counts its bytes.
-    fn strings(f: *Cursor, c: anytype, l: *Link, n: usize) @TypeOf(c.*).Error!void {
-        if (@TypeOf(c.*).reads and l.texts.len == 0) l.texts = .of(try c.arena.alloc(Slice(u8), textCount(l.kind)));
-        for (@constCast(l.texts.items()[f.texts..][0..n])) |*t| try c.text(u32, t);
+    /// DRAFT: A cursor at the start of `v`, which stores `texts` texts.
+    fn init(c: anytype, v: *model.Partial, texts: usize) @TypeOf(c.*).Error!Cursor {
+        if (@TypeOf(c.*).reads) v.texts = .of(try c.arena.alloc(Slice(u8), texts));
+        if (v.texts.len != texts) return @TypeOf(c.*).refused;
+        return .{};
+    }
+
+    /// DRAFT: `n` more of the texts of `v`, each after a word that counts its bytes.
+    fn strings(f: *Cursor, c: anytype, v: *model.Partial, n: usize) @TypeOf(c.*).Error!void {
+        for (@constCast(v.texts.items()[f.texts..][0..n])) |*t| try c.text(u32, t);
         f.texts += n;
     }
 
-    fn skip(f: *Cursor, c: anytype, l: *Link, n: usize) @TypeOf(c.*).Error!void {
+    fn skip(f: *Cursor, c: anytype, v: *model.Partial, n: usize) @TypeOf(c.*).Error!void {
         if (@TypeOf(c.*).reads) {
-            try append(c, l, try c.take(n));
-        } else try c.rest(&.of(l.unknown.items()[f.at..][0..n]));
+            try append(c, v, try c.take(n));
+        } else try c.rest(&.of(v.unknown.items()[f.at..][0..n]));
         f.at += n;
     }
 
     /// DRAFT: The type descriptors a link to a resource file records, stepped over undecoded: a word that
     /// counts groups, and of each a word that counts descriptors, each a half-word that counts its bytes,
     /// then a packed word, a second when the first is not 0, and four bytes.
-    fn resourceFile(f: *Cursor, c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-        if (!@TypeOf(c.*).reads) return c.rest(&.of(l.unknown.items()[f.at..]));
+    fn descriptors(f: *Cursor, c: anytype, v: *model.Partial) @TypeOf(c.*).Error!void {
+        if (!@TypeOf(c.*).reads) return c.rest(&.of(v.unknown.items()[f.at..]));
         const start = c.at;
         var groups: u32 = undefined;
         try c.int(u32, &groups);
@@ -224,19 +370,19 @@ const Cursor = struct {
                 _ = try c.take(len - 2);
             }
             var top: u32 = undefined;
-            try packedWord(c, &top);
-            if (top != 0) try packedWord(c, &top);
+            try codec.packedWord(c, &top);
+            if (top != 0) try codec.packedWord(c, &top);
             _ = try c.take(4);
         }
-        try append(c, l, c.body[start..c.at]);
+        try append(c, v, c.body[start..c.at]);
     }
 
-    fn append(c: anytype, l: *Link, b: []const u8) @TypeOf(c.*).Error!void {
-        if (l.unknown.len == 0) {
-            l.unknown = .of(try c.arena.dupe(u8, b));
+    fn append(c: anytype, v: *model.Partial, b: []const u8) @TypeOf(c.*).Error!void {
+        if (v.unknown.len == 0) {
+            v.unknown = .of(try c.arena.dupe(u8, b));
             return;
         }
-        l.unknown = .of(try std.mem.concat(c.arena, u8, &.{ l.unknown.items(), b }));
+        v.unknown = .of(try std.mem.concat(c.arena, u8, &.{ v.unknown.items(), b }));
     }
 };
 
@@ -295,11 +441,11 @@ fn basicPath(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
     try c.pad(2);
     try path(c, &l.path);
     if (c.atLeast(8, 6, 0)) {
-        try c.int(u32, &l.unknown_path_tail);
+        try c.int(u32, &l.unknown_flags);
     } else if (c.atLeast(8, 5, 0)) {
-        var b: u8 = std.math.cast(u8, l.unknown_path_tail) orelse return @TypeOf(c.*).refused;
+        var b: u8 = std.math.cast(u8, l.unknown_flags) orelse return @TypeOf(c.*).refused;
         try c.int(u8, &b);
-        if (@TypeOf(c.*).reads) l.unknown_path_tail = b;
+        if (@TypeOf(c.*).reads) l.unknown_flags = b;
     }
 }
 
@@ -311,74 +457,30 @@ fn basic(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
 
 /// DRAFT: The owners of a member of a class, counted with the member, then the member: a byte that counts
 /// the two bytes after it and the name, a byte not decoded, and the name as a Pascal string.
-fn memberBasic(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
+fn memberBasic(c: anytype, l: *Link, v: *model.Class) @TypeOf(c.*).Error!void {
     try c.pad(word);
     var n: u32 = @intCast(l.name.len + 1);
     try c.int(u32, &n);
     if (n == 0) return @TypeOf(c.*).refused;
     try c.many(n - 1, Slice(u8), &l.name, codec.pascal);
-    var outer: u8 = std.math.cast(u8, l.member.len + 2) orelse return @TypeOf(c.*).refused;
+    var outer: u8 = std.math.cast(u8, v.member.len + 2) orelse return @TypeOf(c.*).refused;
     try c.int(u8, &outer);
-    try c.int(u8, &l.unknown_member);
-    try c.text(u8, &l.member);
-    if (outer != l.member.len + 2) return @TypeOf(c.*).refused;
+    try c.int(u8, &v.unknown_member);
+    try c.text(u8, &v.member);
+    if (outer != v.member.len + 2) return @TypeOf(c.*).refused;
     try basicPath(c, l);
 }
 
-fn packedWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
-    if (@TypeOf(c.*).reads) {
-        const half = std.mem.readInt(u16, (try c.take(2))[0..2], .big);
-        if (half & long_bit == 0) {
-            v.* = half;
-            return;
-        }
-        c.at -= 2;
-        var w: u32 = undefined;
-        try c.int(u32, &w);
-        v.* = w & ~@as(u32, long_word_bit);
-        if (v.* < long_bit) return @TypeOf(c.*).refused;
-    } else if (v.* < long_bit) {
-        const half: u16 = @intCast(v.*);
-        try c.int(u16, &half);
-    } else {
-        if (v.* & long_word_bit != 0) return @TypeOf(c.*).refused;
-        const w = v.* | long_word_bit;
-        try c.int(u32, &w);
-    }
+/// DRAFT: The objects that use a target, by oid, in a list of the front panel or block diagram.
+fn objects(c: anytype, v: *Slice(*const Object)) @TypeOf(c.*).Error!void {
+    if (c.data_space) return @TypeOf(c.*).refused;
+    try c.list(u32, *const Object, v, object);
 }
 
-fn typed(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    if (!c.atLeast(8, 0, 0)) return @TypeOf(c.*).refused;
-    try basic(c, l);
-    try packedWord(c, &l.unknown_type);
-    if (c.atLeast(14, 0, 0)) try c.int(u8, &l.unknown_reference_flags);
-    if (l.unknown_reference_flags == no_references) {
-        try c.int([12]u8, &l.unknown_reference);
-        try c.int([12]u8, &l.unknown_reference_2);
-    }
-    if (c.atLeast(12, 0, 0)) try c.int(u32, &l.unknown_typed_tail);
-}
-
-fn offsetSave(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    try typed(c, l);
-    if (c.atLeast(8, 2, 0)) try users(c, l);
-}
-
-fn heapToVi(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    try offsetSave(c, l);
-    if (!c.atLeast(8, 6, 0)) try words(c, &l.unknown_words);
-    if (c.atLeast(8, 2, 0)) try path(c, &l.library_path);
-}
-
-fn assemblyPath(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    if (!c.atLeast(10, 0, 0)) return;
-    try c.pad(2);
-    try path(c, &l.library_path);
-}
-
-fn users(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    if (c.data_space) return words(c, &l.data_offsets);
-    try c.list(u32, *const @import("../model/tree.zig").Object, &l.users, object);
+/// DRAFT: The places of the data space that use a target, in a list of the data space.
+fn offsets(c: anytype, v: *Slice(u32)) @TypeOf(c.*).Error!void {
+    if (!c.data_space) return @TypeOf(c.*).refused;
+    try c.list(u32, u32, v, wordOf);
 }
 
 fn object(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
@@ -389,46 +491,42 @@ fn wordOf(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.int(u32, v);
 }
 
-fn words(c: anytype, v: *Slice(u32)) @TypeOf(c.*).Error!void {
-    try c.list(u32, u32, v, wordOf);
+fn boolean(c: anytype, v: *bool) @TypeOf(c.*).Error!void {
+    var b: u8 = @intFromBool(v.*);
+    try c.int(u8, &b);
+    if (b > 1) return @TypeOf(c.*).refused;
+    v.* = b == 1;
 }
 
-fn boolean(c: anytype, l: *Link) @TypeOf(c.*).Error!void {
-    if (c.atLeast(4, 5, 0)) {
-        var b: u8 = std.math.cast(u8, l.unknown_boolean) orelse return @TypeOf(c.*).refused;
-        try c.int(u8, &b);
-        if (@TypeOf(c.*).reads) l.unknown_boolean = b;
-    } else try c.int(u16, &l.unknown_boolean);
-}
-
-fn api(c: anytype, a: *Link.Api) @TypeOf(c.*).Error!void {
+/// DRAFT: What a link to a LabVIEW class or a member of one records of the class's interface: the version of
+/// the class, two booleans and a byte, bytes after a word that counts them, and from LabVIEW 16 the classes and ancestry.
+fn api(c: anytype, v: *model.Class) @TypeOf(c.*).Error!void {
+    if (!c.atLeast(8, 0, 4)) return @TypeOf(c.*).refused;
     try c.pad(word);
-    var head_len: usize = if (c.atLeast(8, 0, 0)) 8 else 4;
-    if (!c.atLeast(8, 0, 4)) head_len += 4;
-    head_len += 1;
-    if (c.atLeast(8, 1, 0)) head_len += 1;
-    if (c.atLeast(9, 0, 0)) head_len += 1;
-    try c.run(head_len, &a.unknown_head);
-    try c.bytes(u32, &a.unknown_data);
+    try version(c, &v.library_version);
+    try boolean(c, &v.is_internal);
+    if (c.atLeast(8, 1, 0)) try boolean(c, &v.unknown_boolean);
+    if (c.atLeast(9, 0, 0)) try c.int(u8, &v.call_parent_nodes);
+    try c.bytes(u32, &v.unknown_data);
     if (!c.atLeast(16, 0, 0)) return;
-    try c.list(u32, Link.Api.Class, &a.classes, class);
-    try c.int(u8, &a.unknown_end);
-    if (c.atLeast(20, 0, 0)) try c.list(u32, Link.Api.Ancestor, &a.ancestry, ancestor);
+    try c.list(u32, model.Class.Owner, &v.classes, owner);
+    try c.int(u8, &v.unknown_end);
+    if (c.atLeast(20, 0, 0)) try c.list(u32, model.Class.Ancestor, &v.ancestry, ancestor);
 }
 
-fn class(c: anytype, v: *Link.Api.Class) @TypeOf(c.*).Error!void {
+fn owner(c: anytype, v: *model.Class.Owner) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);
     try c.int(u8, &v.unknown);
 }
 
-fn ancestor(c: anytype, v: *Link.Api.Ancestor) @TypeOf(c.*).Error!void {
+fn ancestor(c: anytype, v: *model.Class.Ancestor) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);
-    try c.list(u32, model.Link.Target, &v.members, named);
+    try c.list(u32, model.Target, &v.members, target);
 }
 
-fn named(c: anytype, v: *model.Link.Target) @TypeOf(c.*).Error!void {
+fn target(c: anytype, v: *model.Target) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);
 }
@@ -447,6 +545,18 @@ test list {
     try std.testing.expectEqual(Link.Kind.vilb, l.kind);
     try std.testing.expectEqualStrings("a.lvlib", l.name.items()[0].items());
     try std.testing.expectEqual(Path.Kind.none, l.path.kind);
-    try std.testing.expectEqual(2, l.unknown_path_tail);
+    try std.testing.expectEqual(2, l.unknown_flags);
     try std.testing.expectEqualSlices(u8, body, try codec.encode(list, a, .windows_1252, null, read));
+
+    const v14: @import("../model/versions.zig").Version = .{ .major = 14, .minor = 0, .patch = 0, .stage = .release, .build = 0 };
+    const head14 = "\x00\x01LVIN\x00\x00\x00\x01" ++ "\x00\x02VICC" ++ "\x00\x00\x00\x00" ++ "PTH0\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x00\x00\x00\x00" ++ "\x00\x00";
+    const body14 = head14 ++ "\x42" ++ "\x00\x00\x08\x00" ++ "\x00\x03";
+
+    const read14 = (try codec.decode(List, list, a, a, body14, v14, &texts, &fixups)).?;
+
+    const t = read14.links.items()[0].as.typed;
+    try std.testing.expectEqual(model.LibraryVersion{ .major = 1 }, t.library_version);
+    try std.testing.expectEqual(1, t.unknown_word);
+    try std.testing.expectEqual(0x800, t.unknown_typed_flags);
+    try std.testing.expectEqualSlices(u8, body14, try codec.encode(list, a, .windows_1252, v14, read14));
 }

@@ -59,7 +59,7 @@ Map<String, ViIcon> resolveSubViIcons(
           continue;
         }
         if (path.base == LwPathBase.viLib ||
-            link.libraryPath.base == LwPathBase.viLib) {
+            link.viUse?.libraryPath.base == LwPathBase.viLib) {
           remaining.remove(fileName!.toLowerCase());
           continue;
         }
