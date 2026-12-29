@@ -3659,9 +3659,12 @@ struct lw_type_refnum_event_registration_event {
 struct lw_font_run {
   // the character the run begins at, counted from 0
   uint32_t start;
-  // the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts
-  uint32_t font;
+  // the font, as its place among the document's fonts after the predefined ones
+  uint32_t font_index;
   lw_color color;
+  // Computed by parse: the font of `Vi.fonts` that `font_index` names; null where the document's fonts are
+  // not decoded
+  const lw_font *font;
 };
 
 // A value that has a class but, unlike an object, no oid.
@@ -5004,11 +5007,12 @@ static_assert(alignof(lw_type_refnum_event_registration_event) == 4, "lw_type_re
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_0) == 0, "lw_type_refnum_event_registration_event.unknown_0");
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_2) == 4, "lw_type_refnum_event_registration_event.unknown_2");
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_6) == 8, "lw_type_refnum_event_registration_event.unknown_6");
-static_assert(sizeof(lw_font_run) == 12, "lw_font_run");
-static_assert(alignof(lw_font_run) == 4, "lw_font_run");
+static_assert(sizeof(lw_font_run) == 24, "lw_font_run");
+static_assert(alignof(lw_font_run) == 8, "lw_font_run");
 static_assert(offsetof(lw_font_run, start) == 0, "lw_font_run.start");
-static_assert(offsetof(lw_font_run, font) == 4, "lw_font_run.font");
+static_assert(offsetof(lw_font_run, font_index) == 4, "lw_font_run.font_index");
 static_assert(offsetof(lw_font_run, color) == 8, "lw_font_run.color");
+static_assert(offsetof(lw_font_run, font) == 16, "lw_font_run.font");
 static_assert(sizeof(lw_record) == 24, "lw_record");
 static_assert(alignof(lw_record) == 8, "lw_record");
 static_assert(offsetof(lw_record, class_) == 0, "lw_record.class");

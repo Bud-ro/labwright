@@ -7086,7 +7086,7 @@ final class LwText extends LwView {
   LwColor get backgroundColor => LwColor(_u32(address + 32));
 
   /// the runs of characters drawn in one font and color, ascending by start
-  List<LwFontRun> get runs => LwSlice<LwFontRun>._(address + 40, 12, LwFontRun._, _owner);
+  List<LwFontRun> get runs => LwSlice<LwFontRun>._(address + 40, 24, LwFontRun._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7639,9 +7639,10 @@ final class LwFontRunStruct extends Struct {
   @Uint32()
   external int start;
   @Uint32()
-  external int font;
+  external int fontIndex;
   @Uint32()
   external int color;
+  external Pointer<LwFontStruct> font;
 }
 
 final class LwFontRun extends LwView {
@@ -7650,12 +7651,21 @@ final class LwFontRun extends LwView {
   /// the character the run begins at, counted from 0
   int get start => _u32(address);
 
-  /// the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts
-  int get font => _u32(address + 4);
+  /// the font, as its place among the document's fonts after the predefined ones
+  int get fontIndex => _u32(address + 4);
   LwColor get color => LwColor(_u32(address + 8));
 
+  /// Computed by parse: the font of `Vi.fonts` that `font_index` names; null where the document's fonts are not
+  /// decoded
+  LwFont? get font => _maybe(_ptr(address + 16), (p) => LwFont._(p, _owner));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('start', start), ('font', font), ('color', color)];
+  List<(String, Object?)> get memberValues => [
+    ('start', start),
+    ('font_index', fontIndex),
+    ('color', color),
+    ('font', _ref('Font', font)),
+  ];
 }
 
 final class LwRecordStruct extends Struct {

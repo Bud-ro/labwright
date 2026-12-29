@@ -23,6 +23,7 @@ const CodePage = text.CodePage;
 const Doc = model.Doc;
 const Data = @import("../model/types.zig").Data;
 const DataSpace = @import("../model/types.zig").DataSpace;
+const Fonts = @import("../model/info.zig").Fonts;
 const Icon = @import("../model/pictures.zig").Icon;
 const Link = @import("../model/links.zig").Link;
 const Llb = @import("../model/document.zig").Llb;
@@ -31,6 +32,7 @@ const PolymorphicInstance = @import("../model/info.zig").PolymorphicInstance;
 const Slice = @import("../model/slice.zig").Slice;
 const TextRecord = @import("../model/info.zig").TextRecord;
 const Vi = @import("../model/document.zig").Vi;
+const Font = Fonts.Font;
 const Region = versions.Region;
 const Settings = versions.Settings;
 const Stamp = versions.Stamp;
@@ -503,6 +505,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         memberOf(&vi, M.name).* = .of(try arena.dupe(M.T, kept_items.items));
     }
     try placeTextRecords(scratch, arena, &vi, read_heaps.order, &taken);
+    for (read_heaps.order, decoded) |objects, root| {
+        if (root != null) pointRunsAtFonts(objects, vi.fonts.items.items());
+    }
     if (max_oid_body) |b| {
         if (vi.front_panel.root != null and vi.block_diagram.root != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
     }
@@ -607,6 +612,17 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
         f.slot.* = e.object;
     }
     return true;
+}
+
+/// DRAFT: Points every font run of the texts of `objects` at the font of `fonts` it names.
+fn pointRunsAtFonts(objects: []const *Object, fonts: []const Font) void {
+    for (objects) |o| {
+        if (o.kind != .label and o.kind != .part) continue;
+        for (o.as.part.text_rec_field.runs.items()) |*r| {
+            const at = @as(usize, r.font_index) + Fonts.predefined;
+            if (at < fonts.len) @constCast(r).font = &fonts[at];
+        }
+    }
 }
 
 /// DRAFT: Points every type fixup at the entry of `top` its place names, and tells whether each names one.

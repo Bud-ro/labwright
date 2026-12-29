@@ -11,6 +11,9 @@ const Variant = @import("types.zig").Variant;
 // TODO: which texts name which font, and the roles of the three predefined fonts, are not decoded.
 /// DRAFT: The fonts of a document; the first three are predefined.
 pub const Fonts = extern struct {
+    /// DRAFT: How many predefined fonts lead `items`.
+    pub const predefined = 3;
+
     // TODO: the platform that saved the fonts; 2 in nearly every file, else 1, 3 or 4.
     platform: u16,
     items: Slice(Font),

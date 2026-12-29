@@ -522,7 +522,7 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
 }
 
 pub const TextFieldId = enum(u16) { unknown_20 = 0x020, mode = 0x021, text = 0x022, bounds = 0x023, background_color = 0x024, runs = 0x025 };
-pub const FontRunFieldId = enum(u16) { start = 0x027, font = 0x028, color = 0x029 };
+pub const FontRunFieldId = enum(u16) { start = 0x027, font_index = 0x028, color = 0x029 };
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 0x021, high_bound = 0x022, frame = 0x023 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };

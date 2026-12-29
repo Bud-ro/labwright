@@ -509,6 +509,7 @@ fn isZero(T: type, v: *const T) bool {
     if (comptime isRun(T)) return v.len == 0;
     if (comptime isRecord(T)) {
         inline for (@typeInfo(T).@"struct".field_names) |name| {
+            if (comptime model.isComputed(T, name)) continue;
             if (!isZero(@FieldType(T, name), &@field(v, name))) return false;
         }
         return true;
@@ -533,6 +534,7 @@ comptime {
     for ([_]type{ model.Text, model.FontRun, model.CaseRange }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
+            if (model.isComputed(R, name)) continue;
             if (recordId(R, name) <= last) @compileError("the members of " ++ @typeName(R) ++ " are not in ascending order of field id");
             last = recordId(R, name);
         }
@@ -594,6 +596,7 @@ fn recordFits(R: type, r: *const model.Record) bool {
         if (id <= last) return false;
         last = id;
         const known = inline for (@typeInfo(R).@"struct".field_names) |name| {
+            if (comptime model.isComputed(R, name)) continue;
             if (recordId(R, name) == id) {
                 const default = fits(@FieldType(R, name), f.value) orelse return false;
                 if (recordAlways(spec, id)) {
@@ -623,6 +626,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
         var out: T = .{};
         for (v.as.record.rest.items()) |f| {
             inline for (@typeInfo(T).@"struct".field_names) |name| {
+                if (comptime model.isComputed(T, name)) continue;
                 if (recordId(T, name) == @backingInt(f.id)) @field(out, name) = try take(d, @FieldType(T, name), f.value);
             }
         }
@@ -641,6 +645,7 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
     if (comptime isRecord(T)) {
         for (v.as.record.rest.items()) |*f| {
             inline for (@typeInfo(T).@"struct".field_names) |name| {
+                if (comptime model.isComputed(T, name)) continue;
                 if (recordId(T, name) == @backingInt(f.id)) adopt(d, @FieldType(T, name), &@field(dest, name), &f.value);
             }
         }
@@ -1133,6 +1138,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         const spec = comptime catalog.recordSpec(T.record);
         var fields: std.ArrayList(Field) = .empty;
         inline for (@typeInfo(T).@"struct".field_names) |name| {
+            if (comptime model.isComputed(T, name)) continue;
             const id = recordId(T, name);
             if (!isZero(@FieldType(T, name), &@field(v, name)) or recordAlways(spec, id)) try fields.append(gpa, .{ .id = @fromBackingInt(@intCast(id)), .value = try plainValue(gpa, @FieldType(T, name), &@field(v, name)) });
         }
@@ -1152,6 +1158,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
         putHeader(sink, id, .open, true, .none);
         putAttributes(sink, &.{.{ .class, spec.class }});
         inline for (@typeInfo(T).@"struct".field_names) |name| {
+            if (comptime model.isComputed(T, name)) continue;
             const field: u10 = @intCast(recordId(T, name));
             const x = &@field(v, name);
             if (!isZero(@FieldType(T, name), x) or recordAlways(spec, field)) putPlain(sink, field, @FieldType(T, name), x, recordDecl(@fromBackingInt(spec.class), @fromBackingInt(field)));
@@ -1931,7 +1938,7 @@ test Read {
     try std.testing.expectEqualStrings("hello", t.text.items());
     try std.testing.expectEqual(model.Color{ .system = true }, t.background_color);
     try std.testing.expectEqual(2, t.runs.len);
-    try std.testing.expectEqual(model.FontRun{ .font = 2 }, t.runs.items()[0]);
+    try std.testing.expectEqual(model.FontRun{ .font_index = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }

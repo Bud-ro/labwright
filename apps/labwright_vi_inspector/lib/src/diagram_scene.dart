@@ -6,7 +6,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 const int scenePlainLabelInset = 1;
 const int _wideLabelInset = 2;
-const int _predefinedFonts = 3;
 const int _typedefLimit = 16;
 const int _rgbMask = 0xffffff;
 const int _nearBlack = 0x01;
@@ -262,19 +261,12 @@ final class SceneStructure {
 }
 
 final class SceneObject {
-  SceneObject._(
-    this.document,
-    this.model,
-    this.index,
-    this.parent,
-    this._fonts,
-  );
+  SceneObject._(this.document, this.model, this.index, this.parent);
 
   final LwDocument document;
   final LwObject model;
   final int index;
   final int? parent;
-  final List<LwFont>? _fonts;
   late final int end;
   Rect? drawRect;
   LwPaintFlags flags = const LwPaintFlags(0);
@@ -336,10 +328,7 @@ final class SceneObject {
   LwFont? get _font {
     if (!isLabel) return null;
     final runs = _textOf(model)?.runs;
-    final fonts = _fonts;
-    if (runs == null || runs.isEmpty || fonts == null) return null;
-    final at = runs.first.font + _predefinedFonts;
-    return at < fonts.length ? fonts[at] : null;
+    return runs == null || runs.isEmpty ? null : runs.first.font;
   }
 
   bool get labelBold => _font?.weight == LwFontWeight.bold;
@@ -466,19 +455,17 @@ final class DiagramScene {
 }
 
 final class _SceneBuilder {
-  _SceneBuilder(this.document, this.root, this.heapPaint)
-    : _fonts = document.doc.vi?.fonts.items;
+  _SceneBuilder(this.document, this.root, this.heapPaint);
 
   final LwDocument document;
   final LwObject root;
   final List<LwPaint> heapPaint;
-  final List<LwFont>? _fonts;
   final List<SceneObject> _objects = [];
   final Map<LwObject, int> _index = {};
 
   void _walk(LwObject o, int? parent) {
     final at = _objects.length;
-    final object = SceneObject._(document, o, at, parent, _fonts);
+    final object = SceneObject._(document, o, at, parent);
     _objects.add(object);
     _index[o] = at;
     for (final c in o.children) {

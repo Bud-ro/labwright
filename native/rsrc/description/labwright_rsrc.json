@@ -2025,10 +2025,11 @@
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u32","offset":4},
    {"name":"unknown_6","type":"u16","offset":8}]},
-  {"kind":"struct","name":"FontRun","c_name":"lw_font_run","size":12,"align":4,"members":[
+  {"kind":"struct","name":"FontRun","c_name":"lw_font_run","size":24,"align":8,"members":[
    {"name":"start","type":"u32","offset":0,"doc":"the character the run begins at, counted from 0"},
-   {"name":"font","type":"u32","offset":4,"doc":"the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts"},
-   {"name":"color","type":{"ref":"Color"},"offset":8}]},
+   {"name":"font_index","type":"u32","offset":4,"doc":"the font, as its place among the document's fonts after the predefined ones"},
+   {"name":"color","type":{"ref":"Color"},"offset":8},
+   {"name":"font","type":{"pointer":{"ref":"Font"},"nullable":true},"offset":16,"computed":true,"doc":"the font of `Vi.fonts` that `font_index` names; null where the document's fonts are not decoded"}]},
   {"kind":"struct","name":"Record","c_name":"lw_record","size":24,"align":8,"doc":"A value that has a class but, unlike an object, no oid.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":8,"doc":"its fields in the order the file stores them"}]},

@@ -620,15 +620,19 @@ const RunFonts = struct {
     pub fn object(s: *RunFonts, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const t = o.as.part.text_rec_field;
-        const count = s.vi.fonts.items.len;
+        const fonts = s.vi.fonts.items.items();
         for (t.runs.items()) |r| {
-            if (r.font + lw.tree.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
+            const font = r.font orelse {
+                s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font_index, fonts.len });
+                continue;
+            };
+            if (font != &fonts[r.font_index + lw.info.Fonts.predefined]) s.ctx.fail("a run of the text of object {d} names another font than its index", .{o.oid});
         }
     }
 };
 
 pub const laws = [_]law.Spec{
-    .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .vi = check(RunFonts, false) } },
+    .{ .name = "runs_name_fonts", .statement = "every font run names one of the document's fonts, never a predefined one: the font its index names among those after the predefined", .check = .{ .vi = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
     .{ .name = "border_nodes_in_place", .statement = "every object of a border node class is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },

@@ -5,6 +5,7 @@ const std = @import("std");
 const Bytes = @import("slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
 const Data = @import("types.zig").Data;
+const Font = @import("info.zig").Fonts.Font;
 const geometry = @import("geometry.zig");
 const Image = @import("pictures.zig").Image;
 const Link = @import("links.zig").Link;
@@ -849,15 +850,15 @@ pub const Text = extern struct {
 
 pub const FontRun = extern struct {
     pub const record: catalog.RecordKind = .font_run;
+    pub const computed = [_]std.meta.FieldEnum(FontRun){.font};
 
     /// DRAFT: the character the run begins at, counted from 0
     start: u32 = 0,
-    /// DRAFT: the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts
-    font: u32 = 0,
+    /// DRAFT: the font, as its place among the document's fonts after the predefined ones
+    font_index: u32 = 0,
     color: Color = .{},
-
-    /// DRAFT: How many predefined fonts lead `Doc.fonts`.
-    pub const predefined = 3;
+    /// DRAFT: the font of `Vi.fonts` that `font_index` names; null where the document's fonts are not decoded
+    font: ?*const Font = null,
 };
 
 /// DRAFT: A value of a case structure's selector, or a range of them, that chooses a frame. For a selector of
