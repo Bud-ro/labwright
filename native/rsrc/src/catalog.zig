@@ -1099,7 +1099,7 @@ pub const tag_names = [_]TagName{
     // apart (attribute 0xfd alone) and four per number of no bytes of ids 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f,
     // 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 and 0x164, which half-word is whose not known; then a word that
     // counts the bytes of the half-words. No object is decoded from it.
-    .{ .tag = "BDHc".*, .name = "block diagram, in the compact form" },
+    .{ .tag = "BDHc".*, .name = "block diagram, in a form other than that of BDHb" },
     .{ .tag = "BDPW".*, .name = "block diagram password digests" },
     // TODO: two words from LabVIEW 8.0, one, never 0, from 9.0, in every VI and control of 8.0 or later; not decoded.
     .{ .tag = "BDSE".*, .name = "block diagram words" },
@@ -1148,7 +1148,7 @@ pub const tag_names = [_]TagName{
     .{ .tag = "FPHP".*, .name = "front panel, in a form of LabVIEW 7.0" },
     .{ .tag = "FPHb".*, .name = "front panel" },
     // TODO: framed as BDHc is; no object is decoded from it.
-    .{ .tag = "FPHc".*, .name = "front panel, in the compact form" },
+    .{ .tag = "FPHc".*, .name = "front panel, in a form other than that of FPHb" },
     // TODO: held only by a facade VI: a half-word 0x0800, a zero half-word, then a rect; not decoded.
     .{ .tag = "FPRT".*, .name = "facade rect" },
     // TODO: two words from LabVIEW 8.0, one, never 0, from 9.0, in every VI and control of 8.0 or later; not decoded.

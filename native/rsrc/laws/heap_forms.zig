@@ -7,8 +7,8 @@ const law = @import("law.zig");
 const container = internal.rsrc.container;
 const Ctx = law.Ctx;
 
-/// DRAFT: The tags of the front panel and the block diagram in each form: the usual one, the compact one and that of
-/// LabVIEW 7.0.
+/// DRAFT: The tags of the front panel and the block diagram in each form: that of FPHb and BDHb, that of FPHc and BDHc,
+/// and that of LabVIEW 7.0.
 const forms = [_][2][]const u8{ .{ "FPHb", "BDHb" }, .{ "FPHc", "BDHc" }, .{ "FPHP", "BDHP" } };
 
 fn oneForm(ctx: *Ctx, bytes: []const u8) void {
