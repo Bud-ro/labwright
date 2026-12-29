@@ -33,11 +33,11 @@ const Front = struct {
         p.dcos.deinit(gpa);
     }
 
-    /// DRAFT: The DCO whose conNum is `slot`, or null where none or several are.
+    /// DRAFT: The DCO whose con_num is `slot`, or null where none or several are.
     fn dcoAt(p: *const Front, slot: usize) ?*const lw.tree.Object {
         var found: ?*const lw.tree.Object = null;
         for (p.dcos.items) |d| {
-            if (d.as.dco.conNum != slot) continue;
+            if (d.as.dco.con_num != slot) continue;
             if (found != null) return null;
             found = d;
         }
@@ -75,7 +75,7 @@ fn slotsNamed(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (p.parameters.len == 0) return ctx.skip();
     var seen: std.bit_set.Static(max_dcos) = .empty;
     for (p.dcos.items) |d| {
-        const n = d.as.dco.conNum;
+        const n = d.as.dco.con_num;
         if (n == -1) continue;
         if (n < 0 or n >= p.parameters.len) {
             ctx.fail("DCO {d} names slot {d} of {d}", .{ d.oid, n, p.parameters.len });
@@ -102,7 +102,7 @@ fn outputsAreIndicators(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (p.parameters.len == 0) return ctx.skip();
     for (p.parameters, 0..) |param, k| {
         const d = p.dcoAt(k) orelse continue;
-        if (param.flags.output != d.objFlags.indicator) ctx.fail("slot {d} is an output {}, its DCO an indicator {}", .{ k, param.flags.output, d.objFlags.indicator });
+        if (param.flags.output != d.obj_flags.indicator) ctx.fail("slot {d} is an output {}, its DCO an indicator {}", .{ k, param.flags.output, d.obj_flags.indicator });
     }
 }
 
@@ -114,7 +114,7 @@ fn typesAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     for (p.parameters, 0..) |param, k| {
         if (isVoid(param.type)) continue;
         const d = p.dcoAt(k) orelse continue;
-        const t = (d.typeDescIndex orelse return ctx.fail("the DCO of slot {d} has no type", .{k})).*;
+        const t = (d.type_desc_index orelse return ctx.fail("the DCO of slot {d} has no type", .{k})).*;
         const agree = if (own) t.code == param.type.code and std.mem.eql(u8, t.label.items(), param.type.label.items()) else t == param.type;
         if (!agree) ctx.fail("slot {d} of type {t} '{s}', its DCO of type {t} '{s}'", .{ k, param.type.code, param.type.label.items(), t.code, t.label.items() });
     }
@@ -127,7 +127,7 @@ fn labelsAgree(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     for (p.parameters, 0..) |param, k| {
         if (isVoid(param.type)) continue;
         const d = p.dcoAt(k) orelse continue;
-        const t = (d.typeDescIndex orelse continue).*;
+        const t = (d.type_desc_index orelse continue).*;
         if (!std.mem.eql(u8, t.label.items(), param.type.label.items())) ctx.fail("slot {d} labeled '{s}', its DCO's type '{s}'", .{ k, param.type.label.items(), t.label.items() });
     }
 }
@@ -138,8 +138,8 @@ fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     for (p.dcos.items) |d| {
-        const t = (d.typeDescIndex orelse continue).*;
-        const shown = d.as.dco.ddoRef orelse continue;
+        const t = (d.type_desc_index orelse continue).*;
+        const shown = d.as.dco.ddo_ref orelse continue;
         if (shown.kind != .control) continue;
         const label = shown.as.control.label orelse continue;
         const text = internal.rsrc.diagram.labelText(label.as.part).items();
@@ -150,7 +150,7 @@ fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 
 fn tdOffset(o: *const lw.tree.Object) ?usize {
     for (o.rest.items()) |f| {
-        if (f.id == .tdOffset and f.value.kind == .number and f.value.as.number >= 0) return @intCast(f.value.as.number);
+        if (f.id == .td_offset and f.value.kind == .number and f.value.as.number >= 0) return @intCast(f.value.as.number);
     }
     return null;
 }
@@ -181,7 +181,7 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
         const k = tdOffset(d) orelse continue;
         _ = arena.reset(.retain_capacity);
         const field = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
-            if (f.id == .defaultData) break f.value;
+            if (f.id == .default_data) break f.value;
         } else continue;
         if (field.kind != .data) {
             ctx.fail("DCO {d} holds a default of kind {t}", .{ d.oid, field.kind });
@@ -191,7 +191,7 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
         if (internal.eql(held, lw.types.Data.empty)) continue;
         if (k >= space.values.len) continue;
         const entry = heldValue(space.values.items()[k], space.flags.items()[k]) orelse continue;
-        const v = if (entry.kind == .object and entry.as.object == d) d.as.dco.defaultData else entry;
+        const v = if (entry.kind == .object and entry.as.object == d) d.as.dco.default_data else entry;
         if (!internal.eql(held, v)) ctx.fail("DCO {d} holds a default of kind {t}, its entry {d} of the data space one of kind {t}", .{ d.oid, held.kind, k, v.kind });
     }
 }
@@ -204,12 +204,12 @@ fn controlFiles(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "pane_slots_named", .statement = "the conNum of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
-    .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose conNum is its place", .check = .{ .vi = slotsBound } },
+    .{ .name = "pane_slots_named", .statement = "the con_num of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
+    .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose con_num is its place", .check = .{ .vi = slotsBound } },
     .{ .name = "pane_outputs_are_indicators", .statement = "a parameter of the connector pane is an output exactly when the DCO of its slot is an indicator", .check = .{ .vi = outputsAreIndicators } },
     .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .vi = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
     .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .vi = labelsAgree } },
     .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .vi = labelsNameTypes } },
-    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .vi = defaultsAgree } },
+    .{ .name = "control_defaults_agree", .statement = "a DCO that stores a default_data and whose td_offset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .vi = defaultsAgree } },
     .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .vi = controlFiles } },
 };

@@ -407,7 +407,7 @@ final class SceneObject {
       ? model.terminalHolder?.dcoRef?.objFlags.indicator
       : null;
 
-  int? get primResId => model.primitive?.primResID;
+  int? get primResId => model.primitive?.primResId;
   bool get isSubVi => model.subVi != null;
   String? get subViName => model.subVi?.link?.name.lastOrNull;
   LwImage? get image =>

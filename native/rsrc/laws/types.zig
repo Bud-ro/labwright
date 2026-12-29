@@ -53,9 +53,9 @@ fn namedBy(ctx: *Ctx, k: usize, v: lw.types.Data) void {
     const o = v.as.object;
     if (o.kind != .constant and o.kind != .dco) return ctx.fail("entry {d} names an object of kind {t}", .{ k, o.kind });
     for (o.rest.items()) |f| {
-        if (f.id == .tdOffset and f.value.kind == .number and f.value.as.number == k) return;
+        if (f.id == .td_offset and f.value.kind == .number and f.value.as.number == k) return;
     }
-    ctx.fail("entry {d} names object {d}, whose tdOffset names another", .{ k, o.oid });
+    ctx.fail("entry {d} names object {d}, whose td_offset names another", .{ k, o.oid });
 }
 
 fn entriesNamed(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
@@ -254,7 +254,7 @@ fn dataSpaceMapped(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "data_spaces_decoded", .statement = "no TM80 resource of a VI or a control stays undecoded", .check = .{ .vi = mapsDecoded } },
     .{ .name = "data_space_values_decoded", .statement = "no DFDS resource of a VI or a control stays undecoded", .check = .{ .vi = valuesDecoded }, .expect = .{ .documents = 77, .violations = 77, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose types are not decoded, and 76 data spaces where the reader stops within a value it does not read: at a refnum of a kind it does not read in 36, waveform or dynamic data in 28, an array in 9, and a map, a set and a fixed-point number in one each" } },
-    .{ .name = "data_space_objects", .statement = "every value of a data space that is an object is held by a constant or DCO whose tdOffset names its entry", .check = .{ .vi = entriesNamed } },
+    .{ .name = "data_space_objects", .statement = "every value of a data space that is an object is held by a constant or DCO whose td_offset names its entry", .check = .{ .vi = entriesNamed } },
     .{ .name = "data_space_mapped", .statement = "a document whose types are decoded holds DFDS of id 0 exactly when it holds the type map of id 0", .check = .{ .vi = dataSpaceMapped } },
     .{ .name = "types_decoded", .statement = "no VCTP resource of a VI or a control stays undecoded", .check = .{ .vi = vctpDecoded } },
     .{ .name = "heap_types_decoded", .statement = "no DTHP resource of a VI or a control stays undecoded", .check = .{ .vi = dthpDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose DTHP takes a form of its own, not decoded" } },

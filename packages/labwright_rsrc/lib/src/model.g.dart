@@ -151,7 +151,7 @@ extension type const LwFieldId(int value) {
   static const clumpNum = LwFieldId(58);
   static const conId = LwFieldId(67);
   static const conNum = LwFieldId(68);
-  static const connectorTM = LwFieldId(72);
+  static const connectorTm = LwFieldId(72);
   static const typeBounds = LwFieldId(74);
   static const dBounds = LwFieldId(76);
   static const dIdx = LwFieldId(77);
@@ -161,7 +161,7 @@ extension type const LwFieldId(int value) {
   static const ddoRef = LwFieldId(83);
   static const memberList = LwFieldId(85);
   static const reservedFlag = LwFieldId(89);
-  static const flag5A = LwFieldId(90);
+  static const flag5a = LwFieldId(90);
   static const frames = LwFieldId(94);
   static const docBounds = LwFieldId(95);
   static const dsw = LwFieldId(97);
@@ -173,7 +173,7 @@ extension type const LwFieldId(int value) {
   static const howGrow = LwFieldId(137);
   static const i = LwFieldId(138);
   static const xnodeTerminalText = LwFieldId(140);
-  static const imageResID = LwFieldId(141);
+  static const imageResId = LwFieldId(141);
   static const index = LwFieldId(144);
   static const inplace = LwFieldId(151);
   static const instrStyle = LwFieldId(154);
@@ -183,11 +183,11 @@ extension type const LwFieldId(int value) {
   static const masterPart = LwFieldId(175);
   static const methodName = LwFieldId(182);
   static const minPaneSize = LwFieldId(183);
-  static const nRC = LwFieldId(191);
+  static const nRc = LwFieldId(191);
   static const nVisItems = LwFieldId(192);
   static const nodeName = LwFieldId(196);
-  static const oMId = LwFieldId(201);
-  static const oRC = LwFieldId(202);
+  static const omid = LwFieldId(201);
+  static const oRc = LwFieldId(202);
   static const objFlags = LwFieldId(203);
   static const omidTypeDesc = LwFieldId(206);
   static const origin = LwFieldId(208);
@@ -201,12 +201,12 @@ extension type const LwFieldId(int value) {
   static const parts = LwFieldId(225);
   static const preferredInstIndex = LwFieldId(232);
   static const primIndex = LwFieldId(233);
-  static const primResID = LwFieldId(234);
+  static const primResId = LwFieldId(234);
   static const sizeExtent = LwFieldId(248);
   static const menu = LwFieldId(250);
   static const shortCount = LwFieldId(262);
   static const signals = LwFieldId(264);
-  static const srcDCORef = LwFieldId(275);
+  static const srcDcoRef = LwFieldId(275);
   static const stamp = LwFieldId(276);
   static const signalState = LwFieldId(277);
   static const oleCompoundFile = LwFieldId(279);
@@ -214,7 +214,7 @@ extension type const LwFieldId(int value) {
   static const structColor = LwFieldId(281);
   static const tableFlags = LwFieldId(288);
   static const tdOffset = LwFieldId(295);
-  static const termBMPs = LwFieldId(296);
+  static const termBmps = LwFieldId(296);
   static const termBounds = LwFieldId(297);
   static const termHotPoint = LwFieldId(298);
   static const terminals = LwFieldId(299);
@@ -228,12 +228,12 @@ extension type const LwFieldId(int value) {
   static const dataTypeDesc = LwFieldId(347);
   static const totalBounds = LwFieldId(355);
   static const srcRect = LwFieldId(356);
-  static const annexDDOFlag = LwFieldId(379);
+  static const annexDdoFlag = LwFieldId(379);
   static const xcontrolVariant = LwFieldId(380);
   static const cellPosRow = LwFieldId(434);
   static const cellPosCol = LwFieldId(435);
   static const flags = LwFieldId(440);
-  static const loopLimitDCORef = LwFieldId(445);
+  static const loopLimitDcoRef = LwFieldId(445);
   static const maxWordLength = LwFieldId(448);
   static const override = LwFieldId(449);
   static const overflow = LwFieldId(450);
@@ -250,7 +250,7 @@ extension type const LwFieldId(int value) {
   /// by
   static const rightBorderNode = LwFieldId(456);
   static const poserRef = LwFieldId(463);
-  static const dataValRefDCORef = LwFieldId(464);
+  static const dataValRefDcoRef = LwFieldId(464);
   static const tunnelLinkRef = LwFieldId(482);
   static const compressedWireTable = LwFieldId(487);
   static const ringValues = LwFieldId(490);
@@ -289,7 +289,7 @@ extension type const LwFieldId(int value) {
   static const attachedObjectRef = LwFieldId(649);
   static const attachmentRef = LwFieldId(650);
   static const graphValueList = LwFieldId(653);
-  static const defaultValueMatchesCtlVI = LwFieldId(655);
+  static const defaultValueMatchesCtlVi = LwFieldId(655);
   static const fpgaEnableBoundsMux = LwFieldId(657);
   static const selectorRef = LwFieldId(52);
   static const indexer = LwFieldId(148);
@@ -329,7 +329,7 @@ extension type const LwFieldId(int value) {
     58 => 'clumpNum',
     67 => 'conId',
     68 => 'conNum',
-    72 => 'connectorTM',
+    72 => 'connectorTm',
     74 => 'typeBounds',
     76 => 'dBounds',
     77 => 'dIdx',
@@ -339,7 +339,7 @@ extension type const LwFieldId(int value) {
     83 => 'ddoRef',
     85 => 'memberList',
     89 => 'reservedFlag',
-    90 => 'flag5A',
+    90 => 'flag5a',
     94 => 'frames',
     95 => 'docBounds',
     97 => 'dsw',
@@ -351,7 +351,7 @@ extension type const LwFieldId(int value) {
     137 => 'howGrow',
     138 => 'i',
     140 => 'xnodeTerminalText',
-    141 => 'imageResID',
+    141 => 'imageResId',
     144 => 'index',
     151 => 'inplace',
     154 => 'instrStyle',
@@ -361,11 +361,11 @@ extension type const LwFieldId(int value) {
     175 => 'masterPart',
     182 => 'methodName',
     183 => 'minPaneSize',
-    191 => 'nRC',
+    191 => 'nRc',
     192 => 'nVisItems',
     196 => 'nodeName',
-    201 => 'oMId',
-    202 => 'oRC',
+    201 => 'omid',
+    202 => 'oRc',
     203 => 'objFlags',
     206 => 'omidTypeDesc',
     208 => 'origin',
@@ -379,12 +379,12 @@ extension type const LwFieldId(int value) {
     225 => 'parts',
     232 => 'preferredInstIndex',
     233 => 'primIndex',
-    234 => 'primResID',
+    234 => 'primResId',
     248 => 'sizeExtent',
     250 => 'menu',
     262 => 'shortCount',
     264 => 'signals',
-    275 => 'srcDCORef',
+    275 => 'srcDcoRef',
     276 => 'stamp',
     277 => 'signalState',
     279 => 'oleCompoundFile',
@@ -392,7 +392,7 @@ extension type const LwFieldId(int value) {
     281 => 'structColor',
     288 => 'tableFlags',
     295 => 'tdOffset',
-    296 => 'termBMPs',
+    296 => 'termBmps',
     297 => 'termBounds',
     298 => 'termHotPoint',
     299 => 'terminals',
@@ -406,12 +406,12 @@ extension type const LwFieldId(int value) {
     347 => 'dataTypeDesc',
     355 => 'totalBounds',
     356 => 'srcRect',
-    379 => 'annexDDOFlag',
+    379 => 'annexDdoFlag',
     380 => 'xcontrolVariant',
     434 => 'cellPosRow',
     435 => 'cellPosCol',
     440 => 'flags',
-    445 => 'loopLimitDCORef',
+    445 => 'loopLimitDcoRef',
     448 => 'maxWordLength',
     449 => 'override',
     450 => 'overflow',
@@ -420,7 +420,7 @@ extension type const LwFieldId(int value) {
     455 => 'leftBorderNode',
     456 => 'rightBorderNode',
     463 => 'poserRef',
-    464 => 'dataValRefDCORef',
+    464 => 'dataValRefDcoRef',
     482 => 'tunnelLinkRef',
     487 => 'compressedWireTable',
     490 => 'ringValues',
@@ -459,7 +459,7 @@ extension type const LwFieldId(int value) {
     649 => 'attachedObjectRef',
     650 => 'attachmentRef',
     653 => 'graphValueList',
-    655 => 'defaultValueMatchesCtlVI',
+    655 => 'defaultValueMatchesCtlVi',
     657 => 'fpgaEnableBoundsMux',
     52 => 'selectorRef',
     148 => 'indexer',
@@ -1937,7 +1937,7 @@ extension type const LwPaintFlags(int bits) {
   /// a terminal on a structure's border painted as the square a wire meets
   bool get wireTerminal => bits & 16 != 0;
 
-  /// a terminal on a structure's border painted as the picture its termBMPs names
+  /// a terminal on a structure's border painted as the picture its term_bmps names
   bool get glyph => bits & 32 != 0;
 
   /// one of the boxes in which an array shell wraps its elements; `rect` is the box
@@ -2064,7 +2064,7 @@ extension type const LwWireSignalKind(int bits) {
 }
 
 /// Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
-/// indicator; any other terminal where its objFlags hold `sink`, or hold `input` and the part it owns is no
+/// indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
 /// indicator.
 enum LwTerminalHolderDirection {
   source,
@@ -2108,7 +2108,7 @@ enum LwTerminalHolderRole {
   /// a terminal of a feedback node
   feedback,
 
-  /// of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dcoAggRef
+  /// of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dco_agg_ref
   /// names, inside or outside the structure: the cluster the left node takes elements out of and the right node
   /// puts them back into
   inPlaceValue,
@@ -2606,7 +2606,7 @@ final class LwCatalogDataSpaceHeldStruct extends Struct {
 }
 
 /// A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
-/// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and
+/// before `before` saved: the object's td_offset names the entry of the data space of id 0 that holds it, and
 /// the field is written with no bytes or not at all.
 final class LwCatalogDataSpaceHeld extends LwView {
   LwCatalogDataSpaceHeld._(super.address, super.owner) : super._();
@@ -2747,7 +2747,7 @@ final class LwCatalogPrimitiveStruct extends Struct {
   external LwSliceStruct name;
 }
 
-/// A built-in function: the primResID of its nodes and its name.
+/// A built-in function: the prim_res_id of its nodes and its name.
 final class LwCatalogPrimitive extends LwView {
   LwCatalogPrimitive._(super.address, super.owner) : super._();
 
@@ -2767,7 +2767,7 @@ final class LwCatalogIconOffsetStruct extends Struct {
   external int at;
 }
 
-/// Where the termBounds of the terminals of a built-in function count from in its node, along one axis, for
+/// Where the term_bounds of the terminals of a built-in function count from in its node, along one axis, for
 /// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
 /// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
 /// the box leaves an odd count of pixels.
@@ -3421,7 +3421,7 @@ final class LwDataSpace extends LwView {
 
   /// the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags hold a
   /// whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose other
-  /// members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant or
+  /// members hold no bytes; else a value of no bytes. A value an object holds, the const_value of a constant or
   /// before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
   List<LwData> get values => LwSlice<LwData>._(address + 40, 24, LwData._, _owner);
 
@@ -5033,10 +5033,10 @@ final class LwObject extends LwView {
     ('oid', oid),
     ('owner', _ref('Object', owner)),
     ('children', _refs('Object', children)),
-    ('objFlags', objFlags),
+    ('obj_flags', objFlags),
     ('bounds', _ref('Rect', bounds)),
     ('area', _ref('Rect', area)),
-    ('typeDescIndex', _ref('Type', typeDescIndex)),
+    ('type_desc_index', _ref('Type', typeDescIndex)),
     ('frame', _ref('Frame', frame)),
     ('wire', _ref('Wire', wire)),
     ('node', _ref('Node', node)),
@@ -5588,7 +5588,7 @@ final class LwFrame extends LwView {
   List<(String, Object?)> get memberValues => [
     ('objects', _refs('Object', objects)),
     ('signals', _refs('Object', signals)),
-    ('backgroundColor', backgroundColor),
+    ('background_color', backgroundColor),
     ('index', index),
     ('ranges', _refs('CaseRange', ranges)),
   ];
@@ -5674,8 +5674,8 @@ final class LwWire extends LwView {
   /// what LabVIEW last drew the wire as
   LwWireSignalKind get lastSignalKind => LwWireSignalKind(_u16(address + 52));
 
-  /// Computed by parse: the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where it
-  /// gives none
+  /// Computed by parse: the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where
+  /// it gives none
   int get dimensions => _u32(address + 56);
 
   /// the route the wire takes
@@ -5696,10 +5696,10 @@ final class LwWire extends LwView {
     ('net', _ref('Object', net)),
     ('type', _ref('Type', type)),
     ('label', _ref('Object', label)),
-    ('signalState', signalState),
-    ('lastSignalKind', lastSignalKind),
+    ('signal_state', signalState),
+    ('last_signal_kind', lastSignalKind),
     ('dimensions', dimensions),
-    ('compressedWireTable', _ref('Route', compressedWireTable)),
+    ('compressed_wire_table', _ref('Route', compressedWireTable)),
     ('segments', _refs('Segment', segments)),
     ('ends', _refs('End', ends)),
   ];
@@ -5738,17 +5738,17 @@ final class LwNode extends LwView {
   List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
     ('label', _ref('Object', label)),
-    ('fgColor', fgColor),
-    ('backgroundColor', backgroundColor),
+    ('fg_color', fgColor),
+    ('background_color', backgroundColor),
     ('frame', _ref('Object', frame)),
-    ('dcoAggRef', _ref('Object', dcoAggRef)),
+    ('dco_agg_ref', _ref('Object', dcoAggRef)),
   ];
 }
 
 final class LwPrimitiveStruct extends Struct {
   external LwNodeStruct node;
   @Uint32()
-  external int primResID;
+  external int primResId;
   @Int32()
   external int primIndex;
 }
@@ -5760,14 +5760,14 @@ final class LwPrimitive extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the resource id of the function
-  int get primResID => _u32(address + 48);
+  int get primResId => _u32(address + 48);
   int get primIndex => _i32(address + 52);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
-    ('primResID', primResID),
-    ('primIndex', primIndex),
+    ('prim_res_id', primResId),
+    ('prim_index', primIndex),
   ];
 }
 
@@ -5812,7 +5812,7 @@ final class LwVariable extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
-    ('ddoRef', _ref('Object', ddoRef)),
+    ('ddo_ref', _ref('Object', ddoRef)),
     ('link', _ref('Link', link)),
   ];
 }
@@ -5843,7 +5843,7 @@ final class LwCallLibrary extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
-    ('nodeName', nodeName),
+    ('node_name', nodeName),
     ('path', path),
     ('library', _ref('Path', library)),
   ];
@@ -5863,7 +5863,7 @@ final class LwPropertyNode extends LwView {
   String get nodeName => _text(address + 48);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('nodeName', nodeName)];
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('node_name', nodeName)];
 }
 
 final class LwInvokeNodeStruct extends Struct {
@@ -5885,7 +5885,7 @@ final class LwInvokeNode extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
-    ('nodeName', nodeName),
+    ('node_name', nodeName),
     ('method_name', methodName),
   ];
 }
@@ -5902,7 +5902,7 @@ final class LwStructureStruct extends Struct {
   external int structColor;
   external Pointer<LwObjectStruct> shown;
   @Int32()
-  external int imageResID;
+  external int imageResId;
   external Pointer<LwImageStruct> image;
 }
 
@@ -5929,26 +5929,26 @@ final class LwStructure extends LwView {
   /// the color of its border
   LwColor get structColor => LwColor(_u32(address + 104));
 
-  /// Computed by parse: the frame the diagram shows, which dIdx names; null where it names none
+  /// Computed by parse: the frame the diagram shows, which d_idx names; null where it names none
   LwObject? get shown => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
 
   /// of an XNode or a timed loop node, the id of the image it is drawn with
-  int get imageResID => _i32(address + 120);
+  int get imageResId => _i32(address + 120);
 
-  /// Computed by parse: the image of `Doc.images` that imageResID names; null where none is named or found
+  /// Computed by parse: the image of `Doc.images` that image_res_id names; null where none is named or found
   LwImage? get image => _maybe(_ptr(address + 128), (p) => LwImage._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
     ('frames', _refs('Object', frames)),
-    ('dIdx', dIdx),
-    ('selectorRef', _ref('Object', selectorRef)),
-    ('selectorLabel', _ref('Object', selectorLabel)),
+    ('d_idx', dIdx),
+    ('selector_ref', _ref('Object', selectorRef)),
+    ('selector_label', _ref('Object', selectorLabel)),
     ('tunnels', _refs('Object', tunnels)),
-    ('structColor', structColor),
+    ('struct_color', structColor),
     ('shown', _ref('Object', shown)),
-    ('imageResID', imageResID),
+    ('image_res_id', imageResId),
     ('image', _ref('Image', image)),
   ];
 }
@@ -5956,7 +5956,7 @@ final class LwStructure extends LwView {
 final class LwLoopStruct extends Struct {
   external LwStructureStruct structure;
   external Pointer<LwObjectStruct> iteration;
-  external Pointer<LwObjectStruct> loopLimitDCORef;
+  external Pointer<LwObjectStruct> loopLimitDcoRef;
   external Pointer<LwObjectStruct> condition;
   external LwSliceStruct shiftRegisters;
   external LwSliceStruct tunnelConditions;
@@ -5972,7 +5972,7 @@ final class LwLoop extends LwView {
   LwObject? get iteration => _maybe(_ptr(address + 136), (p) => LwObject._(p, _owner));
 
   /// of a For Loop, the terminal that takes the count of iterations to run
-  LwObject? get loopLimitDCORef => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
+  LwObject? get loopLimitDcoRef => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
 
   /// the terminal that stops or continues the loop
   LwObject? get condition => _maybe(_ptr(address + 152), (p) => LwObject._(p, _owner));
@@ -5989,10 +5989,10 @@ final class LwLoop extends LwView {
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure)),
     ('iteration', _ref('Object', iteration)),
-    ('loopLimitDCORef', _ref('Object', loopLimitDCORef)),
+    ('loop_limit_dco_ref', _ref('Object', loopLimitDcoRef)),
     ('condition', _ref('Object', condition)),
-    ('shiftRegisters', _refs('Object', shiftRegisters)),
-    ('tunnelConditions', _refs('Object', tunnelConditions)),
+    ('shift_registers', _refs('Object', shiftRegisters)),
+    ('tunnel_conditions', _refs('Object', tunnelConditions)),
   ];
 }
 
@@ -6012,7 +6012,7 @@ final class LwFlatSequence extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure)),
-    ('sequenceFrames', _refs('Object', sequenceFrames)),
+    ('sequence_frames', _refs('Object', sequenceFrames)),
   ];
 }
 
@@ -6038,23 +6038,23 @@ final class LwCaseStructure extends LwView {
   List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 144, 20, LwCaseRange._, _owner);
 
   /// of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of
-  /// selectRangeList
+  /// select_range_list
   List<LwCaseRange> get selectRangeList2 => LwSlice<LwCaseRange>._(address + 160, 20, LwCaseRange._, _owner);
 
   /// of a selector of strings, the strings that the ranges name by place
   List<String> get selectStringList => LwSlice<String>._(address + 176, 16, (int e, LwDocument? o) => _text(e), _owner);
 
-  /// Computed by parse: the frame selectDefaultCase names; null where it names none
+  /// Computed by parse: the frame select_default_case names; null where it names none
   LwObject? get defaultFrame => _maybe(_ptr(address + 192), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure)),
-    ('selectDefaultCase', selectDefaultCase),
-    ('selectRangeList', _refs('CaseRange', selectRangeList)),
-    ('selectRangeList2', _refs('CaseRange', selectRangeList2)),
-    ('selectStringList', selectStringList),
-    ('defaultFrame', _ref('Object', defaultFrame)),
+    ('select_default_case', selectDefaultCase),
+    ('select_range_list', _refs('CaseRange', selectRangeList)),
+    ('select_range_list_2', _refs('CaseRange', selectRangeList2)),
+    ('select_string_list', selectStringList),
+    ('default_frame', _ref('Object', defaultFrame)),
   ];
 }
 
@@ -6119,14 +6119,14 @@ final class LwTerminalHolder extends LwView {
   /// panel terminal its own, of a constant's terminal that of the control that shows the value
   LwRect get area => LwRect._(address + 70, _owner);
 
-  /// Computed by parse: the point a wire meets it at: the middle of `area`, moved by the termHotPoint of the
+  /// Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
   /// part that draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a
   /// built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
   LwPoint get attach => LwPoint._(address + 78, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('dcoRef', _ref('Object', dcoRef)),
+    ('dco_ref', _ref('Object', dcoRef)),
     ('label', _ref('Object', label)),
     ('node', _ref('Object', node)),
     ('wire', _ref('Object', wire)),
@@ -6147,7 +6147,7 @@ final class LwTerminalStruct extends Struct {
   external LwRectStruct area;
   external LwPointStruct termHotPoint;
   @Uint32()
-  external int termBMPs;
+  external int termBmps;
   @Int32()
   external int paramIdx;
   @Int32()
@@ -6170,12 +6170,12 @@ final class LwTerminal extends LwView {
       LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
   LwRect get termBounds => LwRect._(address + 16, _owner);
 
-  /// Computed by parse: termBounds in the coordinates of the heap
+  /// Computed by parse: term_bounds in the coordinates of the heap
   LwRect get area => LwRect._(address + 24, _owner);
   LwPoint get termHotPoint => LwPoint._(address + 32, _owner);
 
   /// the picture drawn for the terminal
-  int get termBMPs => _u32(address + 36);
+  int get termBmps => _u32(address + 36);
 
   /// on a sub-VI call, the slot of the callee's connector pane
   int get paramIdx => _i32(address + 40);
@@ -6198,17 +6198,17 @@ final class LwTerminal extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
-    ('termBounds', _ref('Rect', termBounds)),
+    ('term_bounds', _ref('Rect', termBounds)),
     ('area', _ref('Rect', area)),
-    ('termHotPoint', _ref('Point', termHotPoint)),
-    ('termBMPs', termBMPs),
-    ('paramIdx', paramIdx),
-    ('primIndex', primIndex),
-    ('parmIndex', parmIndex),
-    ('tunnelRef', _ref('Object', tunnelRef)),
+    ('term_hot_point', _ref('Point', termHotPoint)),
+    ('term_bmps', termBmps),
+    ('param_idx', paramIdx),
+    ('prim_index', primIndex),
+    ('parm_index', parmIndex),
+    ('tunnel_ref', _ref('Object', tunnelRef)),
     ('i', i),
     ('xnode_terminal_text', xnodeTerminalText),
-    ('propertyItems', _refs('Object', propertyItems)),
+    ('property_items', _refs('Object', propertyItems)),
   ];
 }
 
@@ -6246,11 +6246,11 @@ final class LwTunnel extends LwView {
   List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Terminal', terminal)),
     ('indexer', _ref('Object', indexer)),
-    ('tunnelType', tunnelType),
-    ('defaultTunnelType', defaultTunnelType),
-    ('tunnelLinkRef', _ref('Object', tunnelLinkRef)),
-    ('conditionRef', _ref('Object', conditionRef)),
-    ('peerRef', _ref('Object', peerRef)),
+    ('tunnel_type', tunnelType),
+    ('default_tunnel_type', defaultTunnelType),
+    ('tunnel_link_ref', _ref('Object', tunnelLinkRef)),
+    ('condition_ref', _ref('Object', conditionRef)),
+    ('peer_ref', _ref('Object', peerRef)),
   ];
 }
 
@@ -6276,8 +6276,8 @@ final class LwShiftRegister extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Terminal', terminal)),
-    ('leftRegisters', _refs('Object', leftRegisters)),
-    ('rightRegister', _ref('Object', rightRegister)),
+    ('left_registers', _refs('Object', leftRegisters)),
+    ('right_register', _ref('Object', rightRegister)),
   ];
 }
 
@@ -6296,7 +6296,7 @@ final class LwPropertyItem extends LwView {
   int get propItemCode => _i32(address + 16);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('propItemName', propItemName), ('propItemCode', propItemCode)];
+  List<(String, Object?)> get memberValues => [('prop_item_name', propItemName), ('prop_item_code', propItemCode)];
 }
 
 final class LwTextStruct extends Struct {
@@ -6332,7 +6332,7 @@ final class LwText extends LwView {
     ('mode', mode),
     ('text', text),
     ('bounds', _ref('Rect', bounds)),
-    ('backgroundColor', backgroundColor),
+    ('background_color', backgroundColor),
     ('runs', _refs('FontRun', runs)),
   ];
 }
@@ -6372,13 +6372,13 @@ final class LwPart extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('partRole', partRole),
-    ('fgColor', fgColor),
-    ('backgroundColor', backgroundColor),
-    ('textRecField', _ref('Text', textRecField)),
-    ('textRecord', _ref('TextRecord', textRecord)),
-    ('bufValue', bufValue),
-    ('formatStyle', formatStyle),
+    ('part_role', partRole),
+    ('fg_color', fgColor),
+    ('background_color', backgroundColor),
+    ('text_rec_field', _ref('Text', textRecField)),
+    ('text_record', _ref('TextRecord', textRecord)),
+    ('buf_value', bufValue),
+    ('format_style', formatStyle),
   ];
 }
 
@@ -6399,7 +6399,7 @@ final class LwLabel extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('part', _ref('Part', part)),
-    ('attachmentRef', _ref('Object', attachmentRef)),
+    ('attachment_ref', _ref('Object', attachmentRef)),
   ];
 }
 
@@ -6415,13 +6415,13 @@ final class LwConstant extends LwView {
   LwObject? get ddoRef => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space
-  /// its tdOffset names, which emit writes there, and no bytes where that data space is not decoded
+  /// its td_offset names, which emit writes there, and no bytes where that data space is not decoded
   LwData get constValue => LwData._(address + 8, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('ddoRef', _ref('Object', ddoRef)),
-    ('constValue', _ref('Data', constValue)),
+    ('ddo_ref', _ref('Object', ddoRef)),
+    ('const_value', _ref('Data', constValue)),
   ];
 }
 
@@ -6453,16 +6453,16 @@ final class LwControl extends LwView {
   /// the step by which it changes its value
   LwData get stdNumInc => LwData._(address + 72, _owner);
 
-  /// Computed by parse: the label of the control, the first of its parts that is a text label of partRole 16
+  /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
   LwObject? get label => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('parts', _refs('Object', parts)),
-    ('borderColor', borderColor),
-    ('stdNumMin', _ref('Data', stdNumMin)),
-    ('stdNumMax', _ref('Data', stdNumMax)),
-    ('stdNumInc', _ref('Data', stdNumInc)),
+    ('border_color', borderColor),
+    ('std_num_min', _ref('Data', stdNumMin)),
+    ('std_num_max', _ref('Data', stdNumMax)),
+    ('std_num_inc', _ref('Data', stdNumInc)),
     ('label', _ref('Object', label)),
   ];
 }
@@ -6491,10 +6491,10 @@ final class LwDco extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('ddoRef', _ref('Object', ddoRef)),
+    ('ddo_ref', _ref('Object', ddoRef)),
     ('terminal', _ref('Object', terminal)),
-    ('conNum', conNum),
-    ('defaultData', _ref('Data', defaultData)),
+    ('con_num', conNum),
+    ('default_data', _ref('Data', defaultData)),
   ];
 }
 
@@ -6535,7 +6535,7 @@ final class LwArrow extends LwView {
   LwColor get backgroundColor => LwColor(_u32(address + 4));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('fgColor', fgColor), ('backgroundColor', backgroundColor)];
+  List<(String, Object?)> get memberValues => [('fg_color', fgColor), ('background_color', backgroundColor)];
 }
 
 final class LwTipStripStruct extends Struct {
@@ -6799,8 +6799,8 @@ final class LwCaseRange extends LwView {
   List<(String, Object?)> get memberValues => [
     ('low', low),
     ('high', high),
-    ('lowBound', lowBound),
-    ('highBound', highBound),
+    ('low_bound', lowBound),
+    ('high_bound', highBound),
     ('frame', frame),
   ];
 }

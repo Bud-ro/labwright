@@ -52,7 +52,6 @@ fn checkStored(S: type, comptime others: []const []const u8) void {
     }
 }
 
-// zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
 /// DRAFT: An object of a front panel or block diagram. Its oid is unique in the document. A member that
 /// `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field
 /// a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's
@@ -67,14 +66,14 @@ pub const Object = extern struct {
     owner: ?*const Object,
     /// DRAFT: the objects it holds as its own, in the order the file stores them
     children: Slice(*const Object) = .empty,
-    objFlags: Flags = .{},
+    obj_flags: Flags = .{},
     bounds: Rect = .{},
     /// DRAFT: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but
     /// those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a flat
     /// sequence for what it holds but its labels
     area: Rect = .{},
-    // TODO: a document whose types are not decoded keeps typeDescIndex in `rest`, as the number it stores.
-    typeDescIndex: ?*const *const Type = null,
+    // TODO: a document whose types are not decoded keeps type_desc_index in `rest`, as the number it stores.
+    type_desc_index: ?*const *const Type = null,
     /// DRAFT: the member `kind` names, the object's members of its kind; a null pointer for kind `other`
     as: extern union {
         frame: *Frame,
@@ -376,8 +375,6 @@ pub const Object = extern struct {
     };
 };
 
-// zlinter-enable field_naming
-
 /// DRAFT: A color as LabVIEW stores it.
 pub const Color = packed struct(u32) {
     blue: u8 = 0,
@@ -387,13 +384,12 @@ pub const Color = packed struct(u32) {
     high: u8 = 0,
 };
 
-// zlinter-disable field_naming - a member that holds a field is named as `catalog.FieldId` names it
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.
 pub const Frame = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Frame){ .index, .ranges };
     objects: Slice(*const Object) = .empty,
     signals: Slice(*const Object) = .empty,
-    backgroundColor: Color = .{},
+    background_color: Color = .{},
     /// DRAFT: its place among the frames of its structure; 0 for a diagram's own frame
     index: u32 = 0,
     /// DRAFT: of a frame of a case structure, the ranges of the selector values that choose it
@@ -415,13 +411,13 @@ pub const Wire = extern struct {
     type: ?*const *const Type = null,
     label: ?*const Object = null,
     // TODO: not decoded.
-    signalState: i32 = 0,
+    signal_state: i32 = 0,
     /// DRAFT: what LabVIEW last drew the wire as
-    lastSignalKind: SignalKind = .{},
-    /// DRAFT: the array dimensions lastSignalKind gives, which a viewer draws the wire by; 0 where it gives none
+    last_signal_kind: SignalKind = .{},
+    /// DRAFT: the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where it gives none
     dimensions: u32 = 0,
     /// DRAFT: the route the wire takes
-    compressedWireTable: Route = .{},
+    compressed_wire_table: Route = .{},
     /// DRAFT: the runs of the route in the coordinates of the heap, from the point where it leaves its first
     /// end; none where that point is not known or the route is not walked
     segments: Slice(Segment) = .empty,
@@ -471,14 +467,14 @@ pub const Node = extern struct {
     terminals: Slice(*const Object) = .empty,
     label: ?*const Object = null,
     /// DRAFT: of a formula node or a script node, the color of its text
-    fgColor: Color = .{},
+    fg_color: Color = .{},
     /// DRAFT: of a formula node or a script node, the color behind its text
-    backgroundColor: Color = .{},
+    background_color: Color = .{},
     /// DRAFT: the frame that holds the node
     frame: ?*const Object = null,
     // TODO: what the part a node names here is in general is not established; of a border node of class 0x150 of
     // an In Place Element structure, the part of the terminal of the cluster it works on.
-    dcoAggRef: ?*const Object = null,
+    dco_agg_ref: ?*const Object = null,
 };
 
 /// DRAFT: A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static
@@ -496,7 +492,7 @@ pub const Variable = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Variable){.link};
     node: Node = .{},
     /// DRAFT: of a local variable, the control of the front panel whose value it reads or writes
-    ddoRef: ?*const Object = null,
+    ddo_ref: ?*const Object = null,
     /// DRAFT: of a global variable, the link of the block diagram to the global VI it names
     link: ?*const Link = null,
 };
@@ -506,7 +502,7 @@ pub const CallLibrary = extern struct {
     pub const computed = [_]std.meta.FieldEnum(CallLibrary){.library};
     node: Node = .{},
     /// DRAFT: the function
-    nodeName: Slice(u8) = .empty,
+    node_name: Slice(u8) = .empty,
     /// DRAFT: the library as LabVIEW flattens a path
     path: Bytes = .empty,
     /// DRAFT: the library the function lies in, which `path` holds; `.none` where it holds no flattened path
@@ -516,14 +512,14 @@ pub const CallLibrary = extern struct {
 pub const PropertyNode = extern struct {
     node: Node = .{},
     /// DRAFT: the class whose properties it reads or writes
-    nodeName: Slice(u8) = .empty,
+    node_name: Slice(u8) = .empty,
 };
 
 /// DRAFT: An invoke node, or a constructor node of .NET.
 pub const InvokeNode = extern struct {
     node: Node = .{},
     /// DRAFT: the class whose method it calls
-    nodeName: Slice(u8) = .empty,
+    node_name: Slice(u8) = .empty,
     method_name: Slice(u8) = .empty,
 };
 
@@ -531,9 +527,9 @@ pub const InvokeNode = extern struct {
 pub const Primitive = extern struct {
     node: Node = .{},
     /// DRAFT: the resource id of the function
-    primResID: u32 = 0,
+    prim_res_id: u32 = 0,
     // TODO: what it counts is not established.
-    primIndex: i32 = 0,
+    prim_index: i32 = 0,
 };
 
 /// DRAFT: A structure: a node whose frames hold diagrams of their own.
@@ -542,21 +538,21 @@ pub const Structure = extern struct {
     node: Node = .{},
     frames: Slice(*const Object) = .empty,
     // TODO: the frame a structure shows; not established.
-    dIdx: i32 = 0,
+    d_idx: i32 = 0,
     /// DRAFT: the terminal that chooses the frame that runs: a case structure's selector, an event structure's
     /// event data
-    selectorRef: ?*const Object = null,
+    selector_ref: ?*const Object = null,
     /// DRAFT: the label that names the frame shown, on a case, disable or event structure
-    selectorLabel: ?*const Object = null,
+    selector_label: ?*const Object = null,
     /// DRAFT: the tunnels on the structure's border
     tunnels: Slice(*const Object) = .empty,
     /// DRAFT: the color of its border
-    structColor: Color = .{},
-    /// DRAFT: the frame the diagram shows, which dIdx names; null where it names none
+    struct_color: Color = .{},
+    /// DRAFT: the frame the diagram shows, which d_idx names; null where it names none
     shown: ?*const Object = null,
     /// DRAFT: of an XNode or a timed loop node, the id of the image it is drawn with
-    imageResID: i32 = 0,
-    /// DRAFT: the image of `Doc.images` that imageResID names; null where none is named or found
+    image_res_id: i32 = 0,
+    /// DRAFT: the image of `Doc.images` that image_res_id names; null where none is named or found
     image: ?*const Image = null,
 };
 
@@ -566,42 +562,42 @@ pub const Loop = extern struct {
     /// DRAFT: the terminal that gives the count of iterations done
     iteration: ?*const Object = null,
     /// DRAFT: of a For Loop, the terminal that takes the count of iterations to run
-    loopLimitDCORef: ?*const Object = null,
+    loop_limit_dco_ref: ?*const Object = null,
     /// DRAFT: the terminal that stops or continues the loop
     condition: ?*const Object = null,
     /// DRAFT: the right sides of the loop's shift registers
-    shiftRegisters: Slice(*const Object) = .empty,
+    shift_registers: Slice(*const Object) = .empty,
     /// DRAFT: the terminals that decide whether a conditional tunnel takes an iteration's value
-    tunnelConditions: Slice(*const Object) = .empty,
+    tunnel_conditions: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: A flat sequence: its frames, each a sequence frame structure of one frame.
 pub const FlatSequence = extern struct {
     structure: Structure = .{},
-    sequenceFrames: Slice(*const Object) = .empty,
+    sequence_frames: Slice(*const Object) = .empty,
 };
 
 pub const CaseStructure = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(CaseStructure){.defaultFrame};
+    pub const computed = [_]std.meta.FieldEnum(CaseStructure){.default_frame};
     structure: Structure = .{},
     /// DRAFT: the frame that runs when no selector value matches
-    selectDefaultCase: i32 = 0,
+    select_default_case: i32 = 0,
     /// DRAFT: the values of the selector that choose each frame
-    selectRangeList: Slice(CaseRange) = .empty,
+    select_range_list: Slice(CaseRange) = .empty,
     // TODO: a range holds its low and high in 32 bits; a list whose values do not fit stays in `rest`.
     /// DRAFT: of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of
-    /// selectRangeList
-    selectRangeList2: Slice(CaseRange) = .empty,
+    /// select_range_list
+    select_range_list_2: Slice(CaseRange) = .empty,
     /// DRAFT: of a selector of strings, the strings that the ranges name by place
-    selectStringList: Slice(Slice(u8)) = .empty,
-    /// DRAFT: the frame selectDefaultCase names; null where it names none
-    defaultFrame: ?*const Object = null,
+    select_string_list: Slice(Slice(u8)) = .empty,
+    /// DRAFT: the frame select_default_case names; null where it names none
+    default_frame: ?*const Object = null,
 };
 
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 pub const TerminalHolder = extern struct {
     pub const computed = [_]std.meta.FieldEnum(TerminalHolder){ .node, .wire, .frame, .pair, .name, .index, .direction, .role, .area, .attach };
-    dcoRef: ?*const Object = null,
+    dco_ref: ?*const Object = null,
     label: ?*const Object = null,
     /// DRAFT: the node whose terminal it is: the node whose terminals list it, the structure on
     /// whose border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal
@@ -629,13 +625,13 @@ pub const TerminalHolder = extern struct {
     /// DRAFT: where it lies in the coordinates of its heap: the area of the part that draws it, of a panel
     /// terminal its own, of a constant's terminal that of the control that shows the value
     area: Rect = .{},
-    /// DRAFT: the point a wire meets it at: the middle of `area`, moved by the termHotPoint of the part that
+    /// DRAFT: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the part that
     /// draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a built-in
     /// function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
     attach: Point = .{},
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for
-    /// an indicator; any other terminal where its objFlags hold `sink`, or hold `input` and the part it owns is no
+    /// an indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
     /// indicator.
     pub const Direction = enum(u8) { source, sink };
 
@@ -664,7 +660,7 @@ pub const TerminalHolder = extern struct {
         /// DRAFT: a terminal of a feedback node
         feedback,
         /// DRAFT: of a border node of class 0x150 of an In Place Element structure, a terminal of the value its
-        /// dcoAggRef names, inside or outside the structure: the cluster the left node takes elements out of and the
+        /// dco_agg_ref names, inside or outside the structure: the cluster the left node takes elements out of and the
         /// right node puts them back into
         in_place_value,
         /// DRAFT: of such a border node, the terminal inside the structure of an element of the value
@@ -677,34 +673,34 @@ pub const TerminalHolder = extern struct {
 pub const Terminal = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Terminal){.area};
     terminals: Slice(*const Object) = .empty,
-    termBounds: Rect = .{},
-    /// DRAFT: termBounds in the coordinates of the heap
+    term_bounds: Rect = .{},
+    /// DRAFT: term_bounds in the coordinates of the heap
     area: Rect = .{},
-    termHotPoint: Point = .{},
+    term_hot_point: Point = .{},
     /// DRAFT: the picture drawn for the terminal
-    termBMPs: u32 = 0,
+    term_bmps: u32 = 0,
     /// DRAFT: on a sub-VI call, the slot of the callee's connector pane
-    paramIdx: i32 = 0,
+    param_idx: i32 = 0,
     // TODO: on a primitive's terminal; what it counts is not established.
-    primIndex: i32 = 0,
+    prim_index: i32 = 0,
     // TODO: on a primitive's terminal; what it counts is not established.
-    parmIndex: i32 = 0,
+    parm_index: i32 = 0,
     /// DRAFT: of the indexer of a tunnel or a conditional terminal of a For Loop, the tunnel it serves
-    tunnelRef: ?*const Object = null,
+    tunnel_ref: ?*const Object = null,
     /// DRAFT: of a terminal of a Bundle or Unbundle By Name node, the place of the member of the cluster it names
     i: i32 = 0,
     /// DRAFT: of a terminal of an XNode, its name
     xnode_terminal_text: Slice(u8) = .empty,
     /// DRAFT: of a terminal of a property node, the properties it reads or writes
-    propertyItems: Slice(*const Object) = .empty,
+    property_items: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: A property a terminal of a property node reads or writes.
 pub const PropertyItem = extern struct {
     /// DRAFT: its name, such as App.UserName
-    propItemName: Slice(u8) = .empty,
+    prop_item_name: Slice(u8) = .empty,
     // TODO: not decoded.
-    propItemCode: i32 = 0,
+    prop_item_code: i32 = 0,
 };
 
 /// DRAFT: A tunnel through a structure's border: it owns the terminals of its outer and inner sides.
@@ -713,58 +709,58 @@ pub const Tunnel = extern struct {
     /// DRAFT: on a loop, the terminal that indexes an array per iteration
     indexer: ?*const Object = null,
     // TODO: not decoded.
-    tunnelType: i32 = 0,
+    tunnel_type: i32 = 0,
     // TODO: not decoded.
-    defaultTunnelType: i32 = 0,
+    default_tunnel_type: i32 = 0,
     // TODO: on a case or event structure; what it links is not established.
-    tunnelLinkRef: ?*const Object = null,
+    tunnel_link_ref: ?*const Object = null,
     /// DRAFT: on a For Loop, the terminal that decides whether the tunnel takes an iteration's value
-    conditionRef: ?*const Object = null,
+    condition_ref: ?*const Object = null,
     /// DRAFT: on a flat sequence, the tunnel of the next or previous frame it passes its value to
-    peerRef: ?*const Object = null,
+    peer_ref: ?*const Object = null,
 };
 
 /// DRAFT: A side of a shift register of a loop, or a terminal of a feedback node.
 pub const ShiftRegister = extern struct {
     terminal: Terminal = .{},
     /// DRAFT: of a right side, its left sides
-    leftRegisters: Slice(*const Object) = .empty,
+    left_registers: Slice(*const Object) = .empty,
     /// DRAFT: of a left side, its right side
-    rightRegister: ?*const Object = null,
+    right_register: ?*const Object = null,
 };
 
 /// DRAFT: A label: the part of an object that shows a text.
 pub const Label = extern struct {
     part: Part = .{},
     /// DRAFT: the object a comment is attached to
-    attachmentRef: ?*const Object = null,
+    attachment_ref: ?*const Object = null,
 };
 
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Part){.textRecord};
+    pub const computed = [_]std.meta.FieldEnum(Part){.text_record};
     // TODO: what part of its owner it is; of a label, 16 on the label of the object that owns it and 82 on its
     // caption; other values are not established.
-    partRole: i32 = 0,
-    fgColor: Color = .{},
-    backgroundColor: Color = .{},
+    part_role: i32 = 0,
+    fg_color: Color = .{},
+    background_color: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
     /// DRAFT: the text a part shows and how it is drawn
-    textRecField: Text = .{},
+    text_rec_field: Text = .{},
     /// DRAFT: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-    textRecord: ?*const TextRecord = null,
+    text_record: ?*const TextRecord = null,
     /// DRAFT: of the item list of a ring, an enumeration or a boolean, the texts of its items
-    bufValue: Slice(Slice(u8)) = .empty,
+    buf_value: Slice(Slice(u8)) = .empty,
     /// DRAFT: of the display of a number, the format it shows the number in, such as %.2f
-    formatStyle: Slice(u8) = .empty,
+    format_style: Slice(u8) = .empty,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.
 pub const Constant = extern struct {
-    ddoRef: ?*const Object = null,
+    ddo_ref: ?*const Object = null,
     /// DRAFT: the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data
-    /// space its tdOffset names, which emit writes there, and no bytes where that data space is not decoded
-    constValue: Data = .empty,
+    /// space its td_offset names, which emit writes there, and no bytes where that data space is not decoded
+    const_value: Data = .empty,
 };
 
 pub const Control = extern struct {
@@ -772,15 +768,15 @@ pub const Control = extern struct {
 
     parts: Slice(*const Object) = .empty,
     /// DRAFT: of a table, a listbox or a graph legend, the color of its border
-    borderColor: Color = .{},
+    border_color: Color = .{},
     /// DRAFT: of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where
     /// the file stores none
-    stdNumMin: Data = .empty,
+    std_num_min: Data = .empty,
     /// DRAFT: the greatest value it takes
-    stdNumMax: Data = .empty,
+    std_num_max: Data = .empty,
     /// DRAFT: the step by which it changes its value
-    stdNumInc: Data = .empty,
-    /// DRAFT: the label of the control, the first of its parts that is a text label of partRole 16
+    std_num_inc: Data = .empty,
+    /// DRAFT: the label of the control, the first of its parts that is a text label of part_role 16
     label: ?*const Object = null,
 };
 
@@ -788,20 +784,20 @@ pub const Control = extern struct {
 /// place on the connector pane.
 pub const Dco = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Dco){.terminal};
-    ddoRef: ?*const Object = null,
+    ddo_ref: ?*const Object = null,
     /// DRAFT: the panel terminal of the block diagram that stands for it; null where none does
     terminal: ?*const Object = null,
-    conNum: i32 = 0,
+    con_num: i32 = 0,
     // TODO: of a path, a refnum, a time stamp and the other types whose default value is not known, and of a
     // cluster that holds one, the member holds no bytes where the file stores no value.
     /// DRAFT: the value the control holds when the VI is loaded, of the object's type
-    defaultData: Data = .empty,
+    default_data: Data = .empty,
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.
 pub const Arrow = extern struct {
-    fgColor: Color = .{},
-    backgroundColor: Color = .{},
+    fg_color: Color = .{},
+    background_color: Color = .{},
 };
 
 /// DRAFT: The texts that describe the object that holds it.
@@ -817,9 +813,6 @@ pub const Pane = extern struct {
     origin: Point = .{},
 };
 
-// zlinter-enable field_naming
-
-// zlinter-disable field_naming - a member that holds a field is named as `catalog.recordSpec` names it
 /// DRAFT: A text and how it is drawn.
 pub const Text = extern struct {
     pub const record: catalog.RecordKind = .text;
@@ -831,7 +824,7 @@ pub const Text = extern struct {
     text: Slice(u8) = .empty,
     // TODO: not decoded; set on few texts.
     bounds: Rect = .{},
-    backgroundColor: Color = .{},
+    background_color: Color = .{},
     /// DRAFT: the runs of characters drawn in one font and color, ascending by start
     runs: Slice(FontRun) = .empty,
 
@@ -868,8 +861,8 @@ pub const CaseRange = extern struct {
 
     low: i32 = 0,
     high: i32 = 0,
-    lowBound: Bound = .single,
-    highBound: Bound = .single,
+    low_bound: Bound = .single,
+    high_bound: Bound = .single,
     /// DRAFT: the place of the frame among the structure's frames
     frame: u32 = 0,
 
@@ -882,8 +875,6 @@ pub const CaseRange = extern struct {
         open = 3,
     };
 };
-
-// zlinter-enable field_naming
 
 /// DRAFT: A value that has a class but, unlike an object, no oid.
 pub const Record = extern struct {

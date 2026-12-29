@@ -58,10 +58,10 @@ const Lifted = struct {
     pub fn object(s: *Lifted, held: objects.Held) void {
         for (held.object.rest.items()) |f| {
             if (!heap.lifts(held.object.kind, f.id)) continue;
-            if (f.id == .typeDescIndex and f.value.kind == .number and s.vi.types.heap.len == 0) {
-                s.ctx.fail("typeDescIndex {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
-            } else if (f.id == .textRecField and f.value.kind == .number) {
-                s.ctx.fail("textRecField {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });
+            if (f.id == .type_desc_index and f.value.kind == .number and s.vi.types.heap.len == 0) {
+                s.ctx.fail("type_desc_index {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
+            } else if (f.id == .text_rec_field and f.value.kind == .number) {
+                s.ctx.fail("text_rec_field {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });
             } else s.ctx.fail("field {t} of an object of class 0x{x} stays in rest, holding {t}", .{ f.id, @backingInt(held.object.class), f.value.kind });
         }
     }
@@ -96,7 +96,7 @@ const FlagBits = struct {
     seen: u32 = 0,
 
     pub fn object(s: *FlagBits, held: objects.Held) void {
-        const fresh = @as(u32, @bitCast(held.object.objFlags)) & ~named_flags & ~s.seen;
+        const fresh = @as(u32, @bitCast(held.object.obj_flags)) & ~named_flags & ~s.seen;
         s.seen |= fresh;
         for (0..32) |bit| {
             if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.tree.Object.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
@@ -165,13 +165,13 @@ const Kinds = struct {
                 s.each(o, "a frame", o.as.structure.frames.items(), .frame);
             },
             .terminal_holder => {
-                if (o.as.terminal_holder.dcoRef) |d| {
+                if (o.as.terminal_holder.dco_ref) |d| {
                     if (d.owner == o and d.kind != .terminal and d.kind != .tunnel and d.kind != .shift_register and d.kind != .constant) s.ctx.fail("the part of a terminal holder is an object of class 0x{x}", .{@backingInt(d.class)});
                 }
                 s.label(o, o.as.terminal_holder.label);
             },
-            .constant => s.one(o, "the control", o.as.constant.ddoRef, .control),
-            .dco => s.one(o, "the control", o.as.dco.ddoRef, .control),
+            .constant => s.one(o, "the control", o.as.constant.ddo_ref, .control),
+            .dco => s.one(o, "the control", o.as.dco.ddo_ref, .control),
             .terminal, .tunnel, .shift_register => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
             .property_item, .label, .part, .control, .pane, .arrow, .tip_strip => {},
         }
@@ -187,7 +187,7 @@ const Constants = struct {
         const o = held.object;
         if (o.class != .constant) return;
         if (!std.meta.eql(o.bounds, lw.tree.Rect{})) s.ctx.fail("constant {d} has bounds", .{o.oid});
-        const shown = o.as.constant.ddoRef orelse return s.ctx.fail("constant {d} shows no control", .{o.oid});
+        const shown = o.as.constant.ddo_ref orelse return s.ctx.fail("constant {d} shows no control", .{o.oid});
         if (std.meta.eql(shown.bounds, lw.tree.Rect{})) s.ctx.fail("the control of constant {d} has no bounds", .{o.oid});
         for (o.children.items()) |c| {
             if (c != shown and !std.meta.eql(c.bounds, lw.tree.Rect{})) s.ctx.fail("constant {d} holds object {d} of class 0x{x}, bounded beside its control", .{ o.oid, c.oid, @backingInt(c.class) });
@@ -196,7 +196,7 @@ const Constants = struct {
 };
 
 pub const laws = [_]law.Spec{
-    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .vi = visitWith(Lifted) }, .expect = .{ .documents = 240, .violations = 5386, .reason = "63 documents of LabVIEW 8.0 and 8.5 keep in rest 4839 textRecField fields, as the numbers they store; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnelConditions lists of loops in rest, which those versions write in some files and not in others; 3 documents keep 9 propertyItems lists that are no run of objects; 1 snippet keeps the 2 compressedWireTable fields of its broken wires, which store no route `rsrc/route.zig` reads; 13 documents keep the stdNumMin, stdNumMax and stdNumInc of 23 numerics, which store a record, not decoded; 3 documents keep the selectRangeList2 of 3 case structures whose first two fields are bytes, not decoded; 7 documents before LabVIEW 10.0 keep the defaultData of 14 DCOs, a value the data space holds, with which control_defaults_agree confirms it agrees" } },
+    .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .vi = visitWith(Lifted) }, .expect = .{ .documents = 240, .violations = 5386, .reason = "63 documents of LabVIEW 8.0 and 8.5 keep in rest 4839 text_rec_field fields, as the numbers they store; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnel_conditions lists of loops in rest, which those versions write in some files and not in others; 3 documents keep 9 property_items lists that are no run of objects; 1 snippet keeps the 2 compressed_wire_table fields of its broken wires, which store no route `rsrc/route.zig` reads; 13 documents keep the std_num_min, std_num_max and std_num_inc of 23 numerics, which store a record, not decoded; 3 documents keep the select_range_list_2 of 3 case structures whose first two fields are bytes, not decoded; 7 documents before LabVIEW 10.0 keep the default_data of 14 DCOs, a value the data space holds, with which control_defaults_agree confirms it agrees" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .vi = visitWith(Ordered) } },
     .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.tree.Object.Flags names", .check = .{ .vi = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .vi = visitWith(Owners) } },

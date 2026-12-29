@@ -114,7 +114,7 @@ fn sameData(a: Data, b: Data) bool {
 /// objects each owns the same in depth, and those it names but does not own of one oid.
 fn sameObject(a: *const Object, b: *const Object) bool {
     if (a.class != b.class or a.kind != b.kind or a.oid != b.oid) return false;
-    if (!eql(a.objFlags, b.objFlags) or !eql(a.bounds, b.bounds) or !eql(a.typeDescIndex, b.typeDescIndex) or !eql(a.owner, b.owner)) return false;
+    if (!eql(a.obj_flags, b.obj_flags) or !eql(a.bounds, b.bounds) or !eql(a.type_desc_index, b.type_desc_index) or !eql(a.owner, b.owner)) return false;
     if (a.rest.len != b.rest.len) return false;
     for (a.rest.items(), b.rest.items()) |x, y| {
         if (x.id != y.id or !sameValue(x.value, y.value)) return false;

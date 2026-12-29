@@ -731,7 +731,7 @@ class _Builder {
       if (_trimmed(terminal.name) case final name?) memberName[port] = name;
       drawnTop[port] = terminal.attach.v;
     }
-    final primResId = object.primitive?.primResID;
+    final primResId = object.primitive?.primResId;
     return LvPrimUnit(
       oid: object.oid,
       classCode: object.class$.value,

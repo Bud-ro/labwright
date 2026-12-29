@@ -114,13 +114,13 @@ fn numericLabel(s: []const u8) bool {
 }
 
 fn renderNumber(r: *const lw.tree.CaseRange, out: *Buffer) bool {
-    if (r.lowBound == .single) {
+    if (r.low_bound == .single) {
         out.print("{d}", .{r.low});
-    } else if (r.lowBound == .inclusive and r.highBound == .inclusive) {
+    } else if (r.low_bound == .inclusive and r.high_bound == .inclusive) {
         if (@as(i64, r.high) == @as(i64, r.low) + 1) out.print("{d}, {d}", .{ r.low, r.high }) else out.print("{d}..{d}", .{ r.low, r.high });
-    } else if (r.lowBound == .inclusive and r.highBound == .open and r.high == std.math.maxInt(i32)) {
+    } else if (r.low_bound == .inclusive and r.high_bound == .open and r.high == std.math.maxInt(i32)) {
         out.print("{d}..", .{r.low});
-    } else if (r.lowBound == .open and r.highBound == .inclusive and r.low == std.math.minInt(i32)) {
+    } else if (r.low_bound == .open and r.high_bound == .inclusive and r.low == std.math.minInt(i32)) {
         out.print("..{d}", .{r.high});
     } else return false;
     return true;
@@ -129,7 +129,7 @@ fn renderNumber(r: *const lw.tree.CaseRange, out: *Buffer) bool {
 fn textOf(o: *const lw.tree.Object) []const u8 {
     return switch (o.kind) {
         .label => internal.rsrc.diagram.labelText(o.as.part).items(),
-        .part => o.as.part.textRecField.text.items(),
+        .part => o.as.part.text_rec_field.text.items(),
         .other, .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .constant, .control, .dco, .pane, .arrow, .tip_strip => "",
     };
 }
@@ -148,7 +148,7 @@ const Labels = struct {
     fn check(s: *Labels, o: *const lw.tree.Object) void {
         const c = o.as.case_structure;
         const shown = c.structure.shown orelse return;
-        const label = c.structure.selectorLabel orelse return;
+        const label = c.structure.selector_label orelse return;
         const ranges = shown.as.frame.ranges.items();
         if (ranges.len == 0) return;
         var want: Buffer = .{};
@@ -161,11 +161,11 @@ const Labels = struct {
         for ([_][]const u8{ "True", "False", "Error", "No Error" }, [_]bool{ true, false, true, false }) |word, set| {
             if (!std.mem.eql(u8, w, word)) continue;
             const r = ranges[0];
-            const agrees = ranges.len == 1 and ((!set and r.lowBound == .open and r.highBound == .inclusive) or (r.lowBound == .single and r.low == @intFromBool(set)));
+            const agrees = ranges.len == 1 and ((!set and r.low_bound == .open and r.high_bound == .inclusive) or (r.low_bound == .single and r.low == @intFromBool(set)));
             if (!agrees) s.ctx.fail("case structure {d} labeled '{s}' over {d} ranges from {d}", .{ o.oid, w, ranges.len, r.low });
             return;
         }
-        const strings = c.selectStringList.items();
+        const strings = c.select_string_list.items();
         var got: Buffer = .{};
         var blank = true;
         for (ranges, 0..) |r, k| {
@@ -174,7 +174,7 @@ const Labels = struct {
                 if (!renderNumber(r, &got)) return;
                 continue;
             }
-            if (r.lowBound != .single or r.low < 0 or r.low >= strings.len) return;
+            if (r.low_bound != .single or r.low < 0 or r.low >= strings.len) return;
             const t = strings[@intCast(r.low)].items();
             for (t) |ch| blank = blank and isSpace(ch);
             got.add("\"");

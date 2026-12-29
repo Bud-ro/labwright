@@ -158,10 +158,10 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
     }
 }
 
-/// DRAFT: The value object `o` holds of a data space entry that names it: a constant's constValue, a DCO's defaultData.
+/// DRAFT: The value object `o` holds of a data space entry that names it: a constant's const_value, a DCO's default_data.
 fn heldBy(c: anytype, o: *const model.Object) @TypeOf(c.*).Error!*const Data {
-    if (o.kind == .constant) return &o.as.constant.constValue;
-    if (o.kind == .dco) return &o.as.dco.defaultData;
+    if (o.kind == .constant) return &o.as.constant.const_value;
+    if (o.kind == .dco) return &o.as.dco.default_data;
     return @TypeOf(c.*).refused;
 }
 

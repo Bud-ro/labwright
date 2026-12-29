@@ -1561,29 +1561,29 @@ const max_typed = 9;
 /// field for `version`.
 pub fn fillTypeDefaults(arena: std.mem.Allocator, entries: []const Entry, version: ?Version) error{OutOfMemory}!void {
     for (entries) |e| {
-        if (e.object.kind != .dco or dataSpaceHeld(e.object.class, .defaultData, version)) continue;
-        const v = &e.object.as.dco.defaultData;
+        if (e.object.kind != .dco or dataSpaceHeld(e.object.class, .default_data, version)) continue;
+        const v = &e.object.as.dco.default_data;
         if (eql(v.*, Data.empty)) v.* = if (typeOf(e.object)) |t| try flat.default(arena, t) else .empty;
     }
 }
 
 /// DRAFT: Moves to every constant and DCO whose value `catalog.data_space_held` holds in `space`, the data space of id
-/// 0, the value the entry its tdOffset names holds of it, as its constValue or defaultData, leaving in the entry the
+/// 0, the value the entry its td_offset names holds of it, as its const_value or default_data, leaving in the entry the
 /// object that holds it.
 pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, space: *const DataSpace, version: ?Version) error{OutOfMemory}!void {
     for (entries) |e| {
         const target = switch (e.object.kind) {
-            .constant => &e.object.as.constant.constValue,
-            .dco => &e.object.as.dco.defaultData,
+            .constant => &e.object.as.constant.const_value,
+            .dco => &e.object.as.dco.default_data,
             else => continue,
         };
-        if (!dataSpaceHeld(e.object.class, if (e.object.kind == .dco) .defaultData else .constValue, version)) continue;
+        if (!dataSpaceHeld(e.object.class, if (e.object.kind == .dco) .default_data else .const_value, version)) continue;
         const k = for (e.object.rest.items()) |f| {
-            if (f.id == .tdOffset and f.value.kind == .number) break f.value.as.number;
+            if (f.id == .td_offset and f.value.kind == .number) break f.value.as.number;
         } else continue;
         if (k < 0 or k >= space.values.len) continue;
         const at: usize = @intCast(k);
-        const t = e.object.typeDescIndex orelse continue;
+        const t = e.object.type_desc_index orelse continue;
         const entry_type, const v = heldOf(space, at) orelse continue;
         if (!sameUnlabeled(entry_type, t.*) and !sameUnlabeled(types.resolved(entry_type), types.resolved(t.*))) continue;
         // TODO: an entry of bit_11, which holds no value, read as giving the object the default value of its type;
@@ -1619,9 +1619,9 @@ fn sameUnlabeled(a: *const Type, b: *const Type) bool {
     return eql(relabeled, b.*);
 }
 
-/// DRAFT: The type of object `o`: what its typeDescIndex names, through the bases of typedefs.
+/// DRAFT: The type of object `o`: what its type_desc_index names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
-    return types.resolved((o.typeDescIndex orelse return null).*);
+    return types.resolved((o.type_desc_index orelse return null).*);
 }
 
 const Width = struct { len: u4, signed: bool };
@@ -1854,14 +1854,14 @@ test fieldsOf {
     try b.object(element, .primitive, 3);
     try b.list(.terminals, 1);
     try b.object(element, .terminal_holder, 4);
-    try b.object(@intCast(@backingInt(catalog.FieldId.dcoRef)), .primitive_terminal, 5);
-    try b.leaf(.termBounds, "\x00\x01\x00\x02\x00\x03\x00\x04");
-    try b.close(@intCast(@backingInt(catalog.FieldId.dcoRef)));
+    try b.object(@intCast(@backingInt(catalog.FieldId.dco_ref)), .primitive_terminal, 5);
+    try b.leaf(.term_bounds, "\x00\x01\x00\x02\x00\x03\x00\x04");
+    try b.close(@intCast(@backingInt(catalog.FieldId.dco_ref)));
     try b.close(element);
     try b.close(@intCast(@backingInt(catalog.FieldId.terminals)));
     try b.leaf(.bounds, "\x00\x0a\x00\x14\x00\x2a\x00\x34");
-    try b.leaf(.shortCount, "\x02");
-    try b.leaf(.primResID, "\x04\x4e");
+    try b.leaf(.short_count, "\x02");
+    try b.leaf(.prim_res_id, "\x04\x4e");
     try b.close(element);
     try b.close(@intCast(@backingInt(catalog.FieldId.objects)));
     try b.list(.signals, 1);
@@ -1883,24 +1883,24 @@ test fieldsOf {
     const frame = root.rest.items()[0].value.as.object.as.frame;
     const primitive = frame.objects.items()[0];
     const holder = primitive.as.primitive.node.terminals.items()[0];
-    const part = holder.as.terminal_holder.dcoRef.?;
+    const part = holder.as.terminal_holder.dco_ref.?;
     const wire = frame.signals.items()[0].as.wire;
     try std.testing.expectEqual(Object.Kind.primitive, primitive.kind);
     try std.testing.expectEqual(model.Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, primitive.bounds);
-    try std.testing.expectEqual(0x44e, primitive.as.primitive.primResID);
-    try std.testing.expectEqual(catalog.FieldId.shortCount, primitive.rest.items()[0].id);
+    try std.testing.expectEqual(0x44e, primitive.as.primitive.prim_res_id);
+    try std.testing.expectEqual(catalog.FieldId.short_count, primitive.rest.items()[0].id);
     try std.testing.expectEqual(holder, part.owner.?);
-    try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.termBounds);
+    try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.term_bounds);
     try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
     var ids: [4]catalog.FieldId = undefined;
     for (try fieldsOf(arena.allocator(), primitive, null), &ids) |f, *id| id.* = f.id;
-    try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .shortCount, .primResID }, &ids);
+    try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .short_count, .prim_res_id }, &ids);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 
 test Read {
     const element = @backingInt(Tag.element);
-    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.textRecField));
+    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.text_rec_field));
     var b: Builder = .{};
     try b.object(@backingInt(Tag.root), .text_label, 1);
     try b.record(text_field, 1);
@@ -1927,11 +1927,11 @@ test Read {
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const t = root.as.part.textRecField;
+    const t = root.as.part.text_rec_field;
     try std.testing.expectEqual(0, root.rest.len);
     try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());
-    try std.testing.expectEqual(model.Color{ .high = 1 }, t.backgroundColor);
+    try std.testing.expectEqual(model.Color{ .high = 1 }, t.background_color);
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);
@@ -1939,7 +1939,7 @@ test Read {
 }
 
 fn expectUnfitInRest() !void {
-    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.textRecField));
+    const text_field: u10 = @intCast(@backingInt(catalog.FieldId.text_rec_field));
     var b: Builder = .{};
     try b.object(@backingInt(Tag.root), .text_label, 1);
     try b.record(text_field, 1);
@@ -1953,7 +1953,7 @@ fn expectUnfitInRest() !void {
 
     const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).heaps[0].?;
 
-    try std.testing.expectEqual(catalog.FieldId.textRecField, root.rest.items()[0].id);
+    try std.testing.expectEqual(catalog.FieldId.text_rec_field, root.rest.items()[0].id);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 
@@ -1963,15 +1963,15 @@ test lifts {
     try b.object(@backingInt(Tag.root), .case_structure, 1);
     try b.list(.tunnels, 0);
     try b.close(@intCast(@backingInt(catalog.FieldId.tunnels)));
-    try b.list(.selectRangeList, 1);
+    try b.list(.select_range_list, 1);
     try b.record(element, 0x3a2);
     for ([_]u10{ 0x01f, 0x020, 0x021, 0x022, 0x023 }, [_][]const u8{ "\x00", "\x01", "\x01", "\x01", "\x01" }) |id, v| try b.leaf(@fromBackingInt(id), v);
     try b.close(element);
-    try b.close(@intCast(@backingInt(catalog.FieldId.selectRangeList)));
-    try b.list(.selectStringList, 2);
+    try b.close(@intCast(@backingInt(catalog.FieldId.select_range_list)));
+    try b.list(.select_string_list, 2);
     try b.leaf(@fromBackingInt(element), "ab");
     try b.leaf(@fromBackingInt(element), "longer");
-    try b.close(@intCast(@backingInt(catalog.FieldId.selectStringList)));
+    try b.close(@intCast(@backingInt(catalog.FieldId.select_string_list)));
     try b.close(@backingInt(Tag.root));
     const body = try b.body();
     defer std.testing.allocator.free(body);
@@ -1983,9 +1983,9 @@ test lifts {
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
     const c = root.as.case_structure;
-    try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .lowBound = .inclusive, .highBound = .inclusive, .frame = 1 }, c.selectRangeList.items()[0]);
-    try std.testing.expectEqualStrings("ab", c.selectStringList.items()[0].items());
-    try std.testing.expectEqualStrings("longer", c.selectStringList.items()[1].items());
+    try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .low_bound = .inclusive, .high_bound = .inclusive, .frame = 1 }, c.select_range_list.items()[0]);
+    try std.testing.expectEqualStrings("ab", c.select_string_list.items()[0].items());
+    try std.testing.expectEqualStrings("longer", c.select_string_list.items()[1].items());
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
     try expectUnfitInRest();
 }

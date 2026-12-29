@@ -58,7 +58,7 @@ fn hiddenLabels(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (!law.anyHeap(vi)) return ctx.skip();
     for (heaps(vi)) |h| {
         for (h[1], 0..) |p, k| {
-            if (p.object.class == .text_label and p.object.objFlags.label_hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
+            if (p.object.class == .text_label and p.object.obj_flags.label_hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
         }
     }
 }
@@ -77,7 +77,7 @@ fn underConstant(o: *const lw.tree.Object) bool {
 
 fn firstLabel(found: *?*const lw.tree.Object, o: *const lw.tree.Object) void {
     if (found.* != null or o.class != .text_label) return;
-    if (std.mem.trim(u8, o.as.part.textRecField.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
+    if (std.mem.trim(u8, o.as.part.text_rec_field.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
 }
 
 fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
@@ -89,7 +89,7 @@ fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
         var found: ?*const lw.tree.Object = null;
         heap.eachChild(o, &found, firstLabel);
         const label = found orelse continue;
-        if (label.objFlags.label_hidden or !holds(o.area, label.area)) continue;
+        if (label.obj_flags.label_hidden or !holds(o.area, label.area)) continue;
         const l = label.area;
         const r = p.rect;
         const hull: lw.tree.Rect = .{ .top = @min(r.top, l.top), .left = @min(r.left, l.left), .bottom = @max(r.bottom, l.bottom), .right = @max(r.right, l.right) };
@@ -143,7 +143,7 @@ fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     for (d.paint.items()) |p| {
         if (p.part != .arrow) continue;
         const label = p.object;
-        const arrow = label.as.label.attachmentRef.?;
+        const arrow = label.as.label.attachment_ref.?;
         const target = p.target.?;
         if (arrow.class != .attachment_arrow or std.meta.eql(target.bounds, lw.tree.Rect{})) continue;
         const at: lw.tree.Rect = .{ .top = arrow.bounds.top +% label.area.top, .left = arrow.bounds.left +% label.area.left, .bottom = arrow.bounds.bottom +% label.area.top, .right = arrow.bounds.right +% label.area.left };

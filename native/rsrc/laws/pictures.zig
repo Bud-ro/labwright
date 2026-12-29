@@ -74,8 +74,8 @@ fn imagesHold(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn walkImages(ctx: *Ctx, o: *const lw.tree.Object) void {
-    if (o.kind == .structure and o.as.structure.imageResID != 0 and o.as.structure.image == null) ctx.fail("{t} {d} names image {d}, which the document does not hold", .{ o.class, o.oid, o.as.structure.imageResID });
-    if (o.class == .xnode and o.as.structure.imageResID == 0) ctx.fail("XNode {d} names no image", .{o.oid});
+    if (o.kind == .structure and o.as.structure.image_res_id != 0 and o.as.structure.image == null) ctx.fail("{t} {d} names image {d}, which the document does not hold", .{ o.class, o.oid, o.as.structure.image_res_id });
+    if (o.class == .xnode and o.as.structure.image_res_id == 0) ctx.fail("XNode {d} names no image", .{o.oid});
     internal.rsrc.heap.eachChild(o, ctx, walkImages);
     for (o.rest.items()) |f| {
         if (f.value.kind == .object) walkImages(ctx, f.value.as.object);
@@ -116,7 +116,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .vi = metafileRecords } },
     .{ .name = "images_decoded", .statement = "no DSIM resource of a VI or a control stays undecoded", .check = .{ .vi = dsimDecoded } },
     .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .vi = imagesHold } },
-    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its imageResID, and every structure that names one names an image the document holds", .check = .{ .vi = xnodesDrawn } },
+    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its image_res_id, and every structure that names one names an image the document holds", .check = .{ .vi = xnodesDrawn } },
     .{ .name = "pictures_decoded", .statement = "no MNGI resource of a VI or a control stays undecoded", .check = .{ .vi = mngiDecoded } },
     .{ .name = "picture_files", .statement = "every picture is a PNG or an MNG file by its signature", .check = .{ .vi = imageFiles } },
     .{ .name = "compiled_code_decoded", .statement = "no VICD resource of a VI or a control stays undecoded", .check = .{ .vi = codeDecoded } },

@@ -216,7 +216,7 @@ fn isFramed(o: *const Object) bool {
 }
 
 fn textOf(o: *const Object) []const u8 {
-    const t = if (o.kind == .label or o.kind == .part) o.as.part.textRecField.text else return "";
+    const t = if (o.kind == .label or o.kind == .part) o.as.part.text_rec_field.text else return "";
     return std.mem.trim(u8, t.items(), &std.ascii.whitespace);
 }
 
@@ -244,7 +244,7 @@ fn hide(rows: []Row) void {
                 const st = o.as.structure;
                 const frames = st.frames.items();
                 if (frames.len >= 2 and isFramed(o) and geometry.isPositive(o.area)) {
-                    // TODO: where dIdx names no frame, which frame LabVIEW shows is not established; the first is.
+                    // TODO: where d_idx names no frame, which frame LabVIEW shows is not established; the first is.
                     const shown = st.shown orelse frames[0];
                     for (rows[k + 1 .. row.end], k + 1..) |r, at| {
                         if (r.parent == k and r.object.class == .frame and r.object != shown) hideSubtree(rows, @intCast(at));
@@ -304,7 +304,7 @@ fn anchor(e: *const Object) ?Rect {
 /// DRAFT: `anchor`, passing over the objects of class `skip`.
 fn anchorPast(e: *const Object, skip: ?Object.Class) ?Rect {
     if (e.kind == .terminal_holder) {
-        if (e.as.terminal_holder.dcoRef) |d| {
+        if (e.as.terminal_holder.dco_ref) |d| {
             if (d.kind == .constant) return e.as.terminal_holder.area;
         }
     }
@@ -354,7 +354,7 @@ fn visibleWire(rows: *const Rows, at: u32) bool {
 /// register or a selector.
 fn part(e: *const Object) ?*const Object {
     if (e.kind != .terminal_holder) return null;
-    const d = e.as.terminal_holder.dcoRef orelse return null;
+    const d = e.as.terminal_holder.dco_ref orelse return null;
     return switch (d.kind) {
         .terminal, .tunnel, .shift_register => d,
         else => null,
@@ -383,7 +383,7 @@ fn borders(rows: *Rows, visible: []const u32) void {
     var appear: u32 = 0;
     for (visible) |at| {
         const w = rows.all.items[at].object;
-        const d = w.as.wire.lastSignalKind.dimensions();
+        const d = w.as.wire.last_signal_kind.dimensions();
         for (w.as.wire.terminals.items()) |end| {
             const e = end orelse continue;
             const t = part(e) orelse continue;
@@ -408,8 +408,8 @@ fn borders(rows: *Rows, visible: []const u32) void {
     for (rows.all.items) |*r| {
         if (!r.flags.wire_terminal) continue;
         const t = r.object;
-        if (t.objFlags.tunnel_hollow or r.dims_differ) r.flags.hollow = true;
-        if (@as(u32, @bitCast(t.objFlags)) & center_dot_bits == center_dot_bits) r.flags.center_dot = true;
+        if (t.obj_flags.tunnel_hollow or r.dims_differ) r.flags.hollow = true;
+        if (@as(u32, @bitCast(t.obj_flags)) & center_dot_bits == center_dot_bits) r.flags.center_dot = true;
     }
 }
 
@@ -507,7 +507,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
         const o = row.object;
         if (o.kind != .terminal and o.kind != .tunnel and o.kind != .shift_register) continue;
         const t = o.as.terminal;
-        if (t.termBMPs == 0 or !geometry.isPositive(t.termBounds)) continue;
+        if (t.term_bmps == 0 or !geometry.isPositive(t.term_bounds)) continue;
         if (o.owner) |h| {
             if (glyphHiddenBy(h, o)) continue;
         }
@@ -527,7 +527,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
 
 /// DRAFT: Whether `h` is a terminal whose part `o` is, and which hides the picture of its part.
 fn glyphHiddenBy(h: *const Object, o: *const Object) bool {
-    return h.kind == .terminal_holder and h.as.terminal_holder.dcoRef == o and h.objFlags.glyph_hidden;
+    return h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.obj_flags.glyph_hidden;
 }
 
 const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };
@@ -593,13 +593,13 @@ fn kept(r: Row) bool {
 
 fn backed(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
-    if (o.kind != .label or o.objFlags.label_hidden) return false;
-    const color: u32 = @bitCast(o.as.part.backgroundColor);
+    if (o.kind != .label or o.obj_flags.label_hidden) return false;
+    const color: u32 = @bitCast(o.as.part.background_color);
     if (color == 0 or color == transparent or color == transparent_high) return false;
     const holder = o.owner orelse return false;
     return switch (holder.class) {
         .frame => true,
-        .array => !o.objFlags.label_no_backing,
+        .array => !o.obj_flags.label_no_backing,
         else => false,
     };
 }
@@ -609,9 +609,9 @@ const transparent_high = 0x01000000;
 
 fn arrowTarget(o: *const Object) ?*const Object {
     if (o.kind != .label) return null;
-    const arrow = o.as.label.attachmentRef orelse return null;
+    const arrow = o.as.label.attachment_ref orelse return null;
     for (arrow.rest.items()) |f| {
-        if (f.id == .attachedObjectRef and f.value.kind == .reference) return f.value.as.reference;
+        if (f.id == .attached_object_ref and f.value.kind == .reference) return f.value.as.reference;
     }
     return null;
 }
@@ -637,7 +637,7 @@ fn targetRect(o: *const Object) Rect {
 fn captioned(o: *const Object) bool {
     return switch (o.class) {
         .case_selector_label => true,
-        .text_label => !o.objFlags.label_hidden,
+        .text_label => !o.obj_flags.label_hidden,
         else => !isStructure(o) and !isNode(o) and (o.class == .constant or textOf(o).len != 0),
     };
 }
@@ -822,7 +822,7 @@ fn panelDrawable(rows: []const Row, at: u32) bool {
     const b = o.area;
     if (width(b) <= 0 or width(b) >= max_extent or height(b) <= 0 or height(b) >= max_extent) return false;
     if (o.class == .root) return false;
-    if (o.class == .text_label and (o.objFlags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
+    if (o.class == .text_label and (o.obj_flags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
     if (o.class == .chrome) return false;
     return switch (o.class) {
         .numeric_display, .control_part, .terminal_cluster, .item_list => !underControl(rows, at),
@@ -832,7 +832,7 @@ fn panelDrawable(rows: []const Row, at: u32) bool {
 
 /// DRAFT: A loop holding a frame that holds a node with a label, for the tests.
 const Tiny = struct {
-    label_members: model.Label = .{ .part = .{ .textRecField = .{ .text = .of("Add") } } },
+    label_members: model.Label = .{ .part = .{ .text_rec_field = .{ .text = .of("Add") } } },
     label: Object = undefined,
     node_members: model.Node = .{},
     node: Object = undefined,

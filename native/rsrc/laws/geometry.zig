@@ -51,9 +51,9 @@ const RoutesRead = struct {
     pub fn object(s: *RoutesRead, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         for (o.rest.items()) |f| {
-            if (f.id == .compressedWireTable) s.ctx.fail("wire {d} keeps a compressedWireTable of {d} bytes in rest", .{ o.oid, f.value.as.bytes.len });
+            if (f.id == .compressed_wire_table) s.ctx.fail("wire {d} keeps a compressed_wire_table of {d} bytes in rest", .{ o.oid, f.value.as.bytes.len });
         }
-        if (!route.fits(o.as.wire.compressedWireTable)) s.ctx.fail("the route of wire {d} is no route encode writes", .{o.oid});
+        if (!route.fits(o.as.wire.compressed_wire_table)) s.ctx.fail("the route of wire {d} is no route encode writes", .{o.oid});
     }
 };
 
@@ -65,12 +65,12 @@ const RouteShapes = struct {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const ends = w.terminals.len;
-        const ok = switch (w.compressedWireTable.shape) {
+        const ok = switch (w.compressed_wire_table.shape) {
             .none => true,
             .point, .path => ends == 2,
             .tree => ends >= 3,
         };
-        if (!ok) s.ctx.fail("wire {d} of {d} ends has a route of shape {t}{s}", .{ o.oid, ends, w.compressedWireTable.shape, if (w.compressedWireTable.marks.len != 0) " with marks" else "" });
+        if (!ok) s.ctx.fail("wire {d} of {d} ends has a route of shape {t}{s}", .{ o.oid, ends, w.compressed_wire_table.shape, if (w.compressed_wire_table.marks.len != 0) " with marks" else "" });
     }
 };
 
@@ -81,7 +81,7 @@ fn placed(t: *const lw.tree.Object) bool {
 
 fn partClass(t: *const lw.tree.Object) []const u8 {
     if (t.class == .panel_terminal) return "panel_terminal";
-    const d = t.as.terminal_holder.dcoRef orelse return "none";
+    const d = t.as.terminal_holder.dco_ref orelse return "none";
     return @tagName(d.class);
 }
 
@@ -92,7 +92,7 @@ const PathsClose = struct {
     pub fn object(s: *PathsClose, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
-        if (w.compressedWireTable.shape != .path or w.terminals.len != 2) return;
+        if (w.compressed_wire_table.shape != .path or w.terminals.len != 2) return;
         const a = w.terminals.items()[0] orelse return;
         const b = w.terminals.items()[1] orelse return;
         if (!placed(a) or !placed(b)) return;
@@ -111,13 +111,13 @@ const TreesReach = struct {
     pub fn object(s: *TreesReach, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
-        if (w.compressedWireTable.shape != .tree or w.segments.len == 0) return;
+        if (w.compressed_wire_table.shape != .tree or w.segments.len == 0) return;
         for (w.terminals.items()[1..]) |end| {
             const t = end orelse continue;
             if (!placed(t)) continue;
             for (w.ends.items()) |e| {
                 if (e.terminal == t) break;
-            } else s.ctx.fail("no leaf of the tree of wire {d} from {s}{s} meets its end {d}, a part of class {s}", .{ o.oid, partClass(w.terminals.items()[0].?), if (w.compressedWireTable.marks.len != 0) " with marks" else "", t.oid, partClass(t) });
+            } else s.ctx.fail("no leaf of the tree of wire {d} from {s}{s} meets its end {d}, a part of class {s}", .{ o.oid, partClass(w.terminals.items()[0].?), if (w.compressed_wire_table.marks.len != 0) " with marks" else "", t.oid, partClass(t) });
         }
     }
 };
@@ -129,7 +129,7 @@ const Walked = struct {
     pub fn object(s: *Walked, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
-        const r = w.compressedWireTable;
+        const r = w.compressed_wire_table;
         const terminals = w.terminals.items();
         if (r.shape == .none or terminals.len == 0 or w.segments.len != 0) return;
         const first = terminals[0] orelse return s.ctx.fail("the first end of wire {d} names no object", .{o.oid});
@@ -181,7 +181,7 @@ const Depths = struct {
 
     pub fn object(s: *Depths, o: *const lw.tree.Object) void {
         if (o.class != .signal) return;
-        const k = o.as.wire.lastSignalKind;
+        const k = o.as.wire.last_signal_kind;
         if (@as(u16, @bitCast(k)) == 0) return;
         const depth = k.depth;
         if (depth < 1 or depth > max_depth) s.ctx.fail("wire {d} records depth {d}", .{ o.oid, depth });
@@ -195,7 +195,7 @@ const DepthsCount = struct {
     pub fn object(s: *DepthsCount, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
-        const dims = w.lastSignalKind.dimensions() orelse return;
+        const dims = w.last_signal_kind.dimensions() orelse return;
         const t = lw.types.resolved((w.type orelse return).*);
         const held: usize = if (t.code == .array) t.as.array.dimensions.len else 0;
         if (dims != held) s.ctx.fail("wire {d} records {d} dimensions and carries {d}", .{ o.oid, dims, held });
@@ -209,7 +209,7 @@ const Square = struct {
     pub fn object(s: *Square, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
         const side = lw.catalog.primitive_side;
-        if (o.bounds.right -% o.bounds.left != side or o.bounds.bottom -% o.bounds.top != side) s.ctx.fail("the node {d} of built-in function {d} is not {d} by {d}", .{ o.oid, o.as.primitive.primResID, side, side });
+        if (o.bounds.right -% o.bounds.left != side or o.bounds.bottom -% o.bounds.top != side) s.ctx.fail("the node {d} of built-in function {d} is not {d} by {d}", .{ o.oid, o.as.primitive.prim_res_id, side, side });
     }
 };
 
@@ -219,7 +219,7 @@ const Named = struct {
 
     pub fn object(s: *Named, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
-        const id = o.as.primitive.primResID;
+        const id = o.as.primitive.prim_res_id;
         for (lw.catalog.primitives) |p| {
             if (p.id == id) return;
         }
@@ -234,7 +234,7 @@ const Indexing = struct {
     pub fn object(s: *Indexing, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
         const i = o.as.tunnel.indexer orelse return;
-        if (@as(u32, @bitCast(i.objFlags)) == 0) return;
+        if (@as(u32, @bitCast(i.obj_flags)) == 0) return;
         const sides = o.as.tunnel.terminal.terminals.items();
         for (sides, 0..) |a, k| {
             const wa = a.as.terminal_holder.wire orelse continue;
@@ -301,17 +301,17 @@ const collapsed = 32;
 
 pub const laws = [_]law.Spec{
     .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .vi = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
-    .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the lastSignalKind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
+    .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the last_signal_kind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
     .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 430, .violations = 863, .reason = "408 paths from constants, 331 from feedback nodes (class 0x144) and 79 from shared library calls, whose first point no rule found places, 12 from terminals of built-in functions, 12 from Scan From String, 10 others, and 11 paths that turn other than positive or negative" } },
     .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 581, .violations = 1565, .reason = "680 ends of trees from shared library calls, 57 from constants and 71 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 61 of trees from terminals of built-in functions and 238 of trees from other terminals" } },
     .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .vi = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
     .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .vi = check(EndsOnSegments) } },
-    .{ .name = "wire_depth_in_range", .statement = "every wire that records a lastSignalKind records a depth from 1 to 6", .check = .{ .vi = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose lastSignalKind gives depth 7" } },
+    .{ .name = "wire_depth_in_range", .statement = "every wire that records a last_signal_kind records a depth from 1 to 6", .check = .{ .vi = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose last_signal_kind gives depth 7" } },
     .{ .name = "indexing_splits_nets", .statement = "the wires of the sides of a tunnel whose indexer indexes are in different nets", .check = .{ .vi = check(Indexing) } },
     .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it, from the attach of their first end to that of their last", .check = .{ .vi = basicRoutes } },
     .{ .name = "segments_axis_aligned", .statement = "every segment of a wire is horizontal or vertical", .check = .{ .vi = check(AxisAligned) } },
-    .{ .name = "routes_read", .statement = "every compressedWireTable of a wire is read as its route, one that encode writes back to the same bytes", .check = .{ .vi = check(RoutesRead) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the 2 broken wires of a snippet whose tables hold more lengths than runs" } },
+    .{ .name = "routes_read", .statement = "every compressed_wire_table of a wire is read as its route, one that encode writes back to the same bytes", .check = .{ .vi = check(RoutesRead) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the 2 broken wires of a snippet whose tables hold more lengths than runs" } },
     .{ .name = "route_shapes_fit_ends", .statement = "a wire whose route is a point or a path has two ends, and one whose route is a tree three or more", .check = .{ .vi = check(RouteShapes) }, .expect = .{ .documents = 8, .violations = 15, .reason = "10 wires of one end whose route is a tree, in 6 documents, and 5 wires of two ends, in 2 documents, whose route is a tree that stores marks" } },
 };

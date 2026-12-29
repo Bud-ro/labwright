@@ -28,7 +28,7 @@ pub const Placing = struct {
         if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) o.area = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
         // TODO: the bounds of a source node do not move what it holds; what they record is not established.
         const inner = if (o.class == .source_node) origin else topLeft(o.area);
-        if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.termBounds, inner);
+        if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.term_bounds, inner);
         return inner;
     }
 
@@ -106,17 +106,17 @@ pub fn terminal(o: *const Object) void {
         h.attach = middle(o.area);
         return;
     }
-    const d = h.dcoRef orelse return;
+    const d = h.dco_ref orelse return;
     switch (d.kind) {
         .terminal, .tunnel, .shift_register => {
             h.area = d.as.terminal.area;
-            h.attach = add(add(middle(h.area), d.as.terminal.termHotPoint), hotPoint(d, h.direction));
+            h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
             if (h.node) |n| {
                 if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
             }
         },
         .constant => {
-            const c = d.as.constant.ddoRef orelse return;
+            const c = d.as.constant.ddo_ref orelse return;
             h.area = elementFrame(c) orelse body(c);
             h.attach = middle(h.area);
         },
@@ -150,7 +150,7 @@ pub fn body(c: *const Object) Rect {
     heap.eachChild(c, &b, Body.label);
     for (c.rest.items()) |f| b.value(f.value, Body.label);
     const label = b.found orelse return b.box;
-    if (label.objFlags.label_hidden or !inside(label.area, b.box)) return b.box;
+    if (label.obj_flags.label_hidden or !inside(label.area, b.box)) return b.box;
     heap.eachChild(c, &b, Body.child);
     for (c.rest.items()) |f| b.value(f.value, Body.child);
     const v = b.frame orelse b.all orelse return b.box;
@@ -167,7 +167,7 @@ const Body = struct {
 
     fn label(b: *Body, o: *const Object) void {
         if (b.found != null or o.class != .text_label) return;
-        if (std.mem.trim(u8, o.as.part.textRecField.text.items(), &std.ascii.whitespace).len != 0) b.found = o;
+        if (std.mem.trim(u8, o.as.part.text_rec_field.text.items(), &std.ascii.whitespace).len != 0) b.found = o;
     }
 
     fn child(b: *Body, o: *const Object) void {
@@ -199,7 +199,7 @@ fn join(a: Rect, b: Rect) Rect {
     return .{ .top = @min(a.top, b.top), .left = @min(a.left, b.left), .bottom = @max(a.bottom, b.bottom), .right = @max(a.right, b.right) };
 }
 
-/// DRAFT: Where a part that draws a terminal meets its wire when it stores no termHotPoint, from the middle of
+/// DRAFT: Where a part that draws a terminal meets its wire when it stores no term_hot_point, from the middle of
 /// its area: 8 to the left on the strip of 8 wide by which a cluster enters a Bundle or Bundle By Name node.
 fn hotPoint(d: *const Object, direction: model.TerminalHolder.Direction) Point {
     const a = d.as.terminal.area;
@@ -211,20 +211,20 @@ fn hotPoint(d: *const Object, direction: model.TerminalHolder.Direction) Point {
 
 const strip_width = 8;
 
-/// DRAFT: Where the termBounds of the terminals of `n`, a node of a built-in function, count from in the node:
-/// the offset `catalog.icon_offsets` gives, else that which centers the box of their termBounds in the node.
+/// DRAFT: Where the term_bounds of the terminals of `n`, a node of a built-in function, count from in the node:
+/// the offset `catalog.icon_offsets` gives, else that which centers the box of their term_bounds in the node.
 pub fn iconOffset(n: *const Object) Point {
     var box: ?Rect = null;
     for (n.as.primitive.node.terminals.items()) |t| {
-        const d = t.as.terminal_holder.dcoRef orelse continue;
+        const d = t.as.terminal_holder.dco_ref orelse continue;
         if (d.kind != .terminal) continue;
-        const r = d.as.terminal.termBounds;
+        const r = d.as.terminal.term_bounds;
         box = if (box) |b| join(b, r) else r;
     }
     const b = box orelse return .{};
     var at: Point = .{ .v = centered(b.top, b.bottom), .h = centered(b.left, b.right) };
     for (catalog.icon_offsets) |o| {
-        if (o.id != n.as.primitive.primResID) continue;
+        if (o.id != n.as.primitive.prim_res_id) continue;
         switch (o.axis) {
             .v => at.v = o.at,
             .h => at.h = o.at,
@@ -252,7 +252,7 @@ pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void 
     const terminals = w.terminals.items();
     if (terminals.len == 0) return;
     const start = placed(terminals[0]) orelse return;
-    const r = w.compressedWireTable;
+    const r = w.compressed_wire_table;
     const runs = switch (r.shape) {
         .none => return,
         .point => try arena.dupe(Segment, &.{.{ .from = start, .to = start }}),
@@ -540,12 +540,12 @@ test wire {
     var wired: [2]?*const Object = undefined;
     for (&parts, &part_objects, &holder_members, &holders, &wired, 0..) |*t, *p, *m, *h, *e, k| {
         p.* = .{ .class = .sub_vi_terminal, .kind = .terminal, .oid = @intCast(10 + k), .owner = null, .as = .{ .terminal = t }, .rest = .empty };
-        m.* = .{ .dcoRef = p };
+        m.* = .{ .dco_ref = p };
         h.* = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = @intCast(20 + k), .owner = null, .as = .{ .terminal_holder = m }, .rest = .empty };
         terminal(h);
         e.* = h;
     }
-    var wire_members: model.Wire = .{ .terminals = .of(&wired), .compressedWireTable = .{ .shape = .path, .start = .{ .right = true }, .turns = .of(&[_]Turn{.positive}), .lengths = .of(&[_]u16{30}) } };
+    var wire_members: model.Wire = .{ .terminals = .of(&wired), .compressed_wire_table = .{ .shape = .path, .start = .{ .right = true }, .turns = .of(&[_]Turn{.positive}), .lengths = .of(&[_]u16{30}) } };
     const signal: Object = .{ .class = .signal, .kind = .wire, .oid = 1, .owner = null, .as = .{ .wire = &wire_members }, .rest = .empty };
 
     try wire(arena.allocator(), &signal);

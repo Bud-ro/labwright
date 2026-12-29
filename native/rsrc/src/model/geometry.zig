@@ -138,7 +138,7 @@ pub const Paint = extern struct {
         center_dot: bool = false,
         /// DRAFT: a terminal on a structure's border painted as the square a wire meets
         wire_terminal: bool = false,
-        /// DRAFT: a terminal on a structure's border painted as the picture its termBMPs names
+        /// DRAFT: a terminal on a structure's border painted as the picture its term_bmps names
         glyph: bool = false,
         /// DRAFT: one of the boxes in which an array shell wraps its elements; `rect` is the box
         shell_wrap: bool = false,

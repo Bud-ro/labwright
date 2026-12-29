@@ -1425,7 +1425,7 @@ class BdDiagramPainter extends CustomPainter {
     while (owner != null && owner.structure == null) {
       owner = scene.table.parentOf(owner);
     }
-    final bmp = item.object.terminal?.termBMPs;
+    final bmp = item.object.terminal?.termBmps;
     if (owner == null || !_glyphStructures.contains(owner.cls) || bmp == null) {
       return;
     }

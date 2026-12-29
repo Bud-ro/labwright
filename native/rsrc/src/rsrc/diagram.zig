@@ -124,19 +124,19 @@ fn children(arena: std.mem.Allocator, rows: []const paint.Row, order: []const *O
 
 fn image(o: *const Object, images: []const Image) void {
     const s = o.as.structure;
-    if (s.imageResID == 0) return;
+    if (s.image_res_id == 0) return;
     for (images) |*i| {
-        if (i.id == s.imageResID) s.image = i;
+        if (i.id == s.image_res_id) s.image = i;
     }
 }
 
 /// DRAFT: Points a label or part that names a text record by its number at the record of that id.
 fn textRecord(o: *const Object, text_records: []const TextRecord) void {
     for (o.rest.items()) |f| {
-        if (f.id != .textRecField or f.value.kind != .number) continue;
+        if (f.id != .text_rec_field or f.value.kind != .number) continue;
         for (text_records) |*t| {
             if (t.id != f.value.as.number) continue;
-            o.as.part.textRecord = t;
+            o.as.part.text_record = t;
             return;
         }
     }
@@ -144,7 +144,7 @@ fn textRecord(o: *const Object, text_records: []const TextRecord) void {
 
 fn roleOf(o: *const Object) Role {
     if (o.class == .panel_terminal) return .panel;
-    const d = o.as.terminal_holder.dcoRef orelse return .plain;
+    const d = o.as.terminal_holder.dco_ref orelse return .plain;
     return switch (d.class) {
         .constant => .constant,
         .loop_tunnel, .case_tunnel, .disable_tunnel, .in_place_border_terminal => .tunnel,
@@ -164,33 +164,33 @@ fn roleOf(o: *const Object) Role {
 }
 
 /// DRAFT: Whether `o`, a terminal, takes its wire's value: a panel terminal of an indicator, else one whose
-/// objFlags hold sink, or input where the part it owns is no indicator.
+/// obj_flags hold sink, or input where the part it owns is no indicator.
 fn isSink(o: *const Object) bool {
-    const d = o.as.terminal_holder.dcoRef;
+    const d = o.as.terminal_holder.dco_ref;
     if (o.class == .panel_terminal) {
-        if (d) |x| return x.objFlags.indicator;
+        if (d) |x| return x.obj_flags.indicator;
     }
-    if (o.objFlags.sink) return true;
+    if (o.obj_flags.sink) return true;
     if (d) |x| {
-        if (x.owner == o and x.objFlags.indicator) return false;
+        if (x.owner == o and x.obj_flags.indicator) return false;
     }
-    return o.objFlags.input;
+    return o.obj_flags.input;
 }
 
 fn terminal(o: *const Object) void {
     const h = o.as.terminal_holder;
     h.role = roleOf(o);
     h.direction = if (isSink(o)) .sink else .source;
-    if (h.dcoRef) |d| {
+    if (h.dco_ref) |d| {
         if (d.kind == .terminal or d.kind == .tunnel or d.kind == .shift_register) h.name = typeLabel(d);
         if (d.class == .xnode_terminal) h.name = d.as.terminal.xnode_terminal_text;
-        if (d.class == .property_terminal and d.as.terminal.propertyItems.len != 0) {
-            const item = d.as.terminal.propertyItems.items()[0];
-            if (item.kind == .property_item) h.name = item.as.property_item.propItemName;
+        if (d.class == .property_terminal and d.as.terminal.property_items.len != 0) {
+            const item = d.as.terminal.property_items.items()[0];
+            if (item.kind == .property_item) h.name = item.as.property_item.prop_item_name;
         }
     }
     if (h.role == .panel) {
-        if (h.dcoRef) |d| {
+        if (h.dco_ref) |d| {
             if (d.kind == .dco and d.as.dco.terminal == null) d.as.dco.terminal = o;
         }
     }
@@ -200,7 +200,7 @@ fn terminal(o: *const Object) void {
         .plain => {},
         .in_place_value, .in_place_element => {},
         .tunnel, .sequence_tunnel, .frame_tunnel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback => {
-            const border = h.dcoRef.?;
+            const border = h.dco_ref.?;
             for (border.as.terminal.terminals.items(), 0..) |t, k| {
                 if (t == o) h.index = @intCast(k);
             }
@@ -223,21 +223,21 @@ fn wire(o: *const Object) void {
         }
     }
     w.source = if (sources == 1) source else null;
-    w.dimensions = w.lastSignalKind.dimensions() orelse 0;
+    w.dimensions = w.last_signal_kind.dimensions() orelse 0;
     const s = w.source orelse return;
-    w.type = s.typeDescIndex orelse partType(s);
+    w.type = s.type_desc_index orelse partType(s);
 }
 
 /// DRAFT: The type of the part that draws `o`, a terminal: of the inner side of a tunnel that indexes, its
-/// indexer; else the part its dcoRef names.
+/// indexer; else the part its dco_ref names.
 fn partType(o: *const Object) ?*const *const Type {
-    const d = o.as.terminal_holder.dcoRef orelse return null;
+    const d = o.as.terminal_holder.dco_ref orelse return null;
     if (d.kind == .tunnel and d.owner != o) {
         if (d.as.tunnel.indexer) |i| {
-            if (@as(u32, @bitCast(i.objFlags)) != 0) return i.typeDescIndex;
+            if (@as(u32, @bitCast(i.obj_flags)) != 0) return i.type_desc_index;
         }
     }
-    return d.typeDescIndex;
+    return d.type_desc_index;
 }
 
 /// DRAFT: The wire that passes `o` its value through the tunnel its source lies on: the wire of the one side
@@ -249,10 +249,10 @@ fn upstream(o: *const Object) ?*const Object {
         .tunnel, .sequence_tunnel, .frame_tunnel => {},
         .plain, .constant, .panel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback, .in_place_value, .in_place_element => return null,
     }
-    const border = h.dcoRef.?;
+    const border = h.dco_ref.?;
     if (border.kind == .tunnel) {
         if (border.as.tunnel.indexer) |i| {
-            if (@as(u32, @bitCast(i.objFlags)) != 0) return null;
+            if (@as(u32, @bitCast(i.obj_flags)) != 0) return null;
         }
     }
     var found: ?*const Object = null;
@@ -294,11 +294,11 @@ fn outside(d: *const Object, s: *const Object) ?*const Object {
 }
 
 /// DRAFT: The role of `t`, a terminal of `n`, a border node of class 0x150 of In Place Element structure `s`: of
-/// the value its dcoAggRef names, or of an element, inside `s` alone; null for a terminal whose part is no terminal.
+/// the value its dco_agg_ref names, or of an element, inside `s` alone; null for a terminal whose part is no terminal.
 fn inPlaceRole(n: *const Object, t: *const Object, s: *const Object) ?Role {
-    const d = t.as.terminal_holder.dcoRef orelse return null;
+    const d = t.as.terminal_holder.dco_ref orelse return null;
     if (d.kind != .terminal) return null;
-    if (d == n.as.node.dcoAggRef) return .in_place_value;
+    if (d == n.as.node.dco_agg_ref) return .in_place_value;
     return if (outside(d, s) == null) .in_place_element else null;
 }
 
@@ -308,7 +308,7 @@ fn nthOfRole(n: *const Object, s: *const Object, role: Role, k: usize) ?*const O
     var seen: usize = 0;
     for (n.as.node.terminals.items()) |t| {
         if (inPlaceRole(n, t, s) != role) continue;
-        if (seen == k) return if (role == .in_place_element) t else outside(t.as.terminal_holder.dcoRef.?, s);
+        if (seen == k) return if (role == .in_place_element) t else outside(t.as.terminal_holder.dco_ref.?, s);
         seen += 1;
     }
     return null;
@@ -331,7 +331,7 @@ fn inPlace(o: *const Object) void {
                     const role = inPlaceRole(n, t, o) orelse continue;
                     t.as.terminal_holder.role = role;
                     if (role == .in_place_element) continue;
-                    if (outside(t.as.terminal_holder.dcoRef.?, o)) |x| x.as.terminal_holder.role = role;
+                    if (outside(t.as.terminal_holder.dco_ref.?, o)) |x| x.as.terminal_holder.role = role;
                 }
             }
             for ([_]Role{ .in_place_value, .in_place_element }) |role| {
@@ -352,8 +352,8 @@ fn inPlace(o: *const Object) void {
 fn pair(o: *const Object) void {
     const h = o.as.terminal_holder;
     const other = switch (h.role) {
-        .shift_left => h.dcoRef.?.as.shift_register.rightRegister,
-        .shift_right => first(h.dcoRef.?.as.shift_register.leftRegisters.items()),
+        .shift_left => h.dco_ref.?.as.shift_register.right_register,
+        .shift_right => first(h.dco_ref.?.as.shift_register.left_registers.items()),
         else => return,
     } orelse return;
     if (other.kind != .shift_register) return;
@@ -371,7 +371,7 @@ fn first(all: []const *const Object) ?*const Object {
 /// DRAFT: The first label of the type of `o` and the bases of that type where it is a typedef; empty where
 /// none has one.
 fn typeLabel(o: *const Object) Slice(u8) {
-    var t = (o.typeDescIndex orelse return .empty).*;
+    var t = (o.type_desc_index orelse return .empty).*;
     while (t.label.len == 0 and t.code.shape() == .typedef) t = t.as.typedef.base;
     return t.label;
 }
@@ -381,10 +381,10 @@ fn typeLabel(o: *const Object) Slice(u8) {
 fn byName(o: *const Object) void {
     const h = o.as.terminal_holder;
     if (h.name.len != 0) return;
-    const d = h.dcoRef orelse return;
+    const d = h.dco_ref orelse return;
     const n = h.node orelse return;
     if (d.class != .by_name_terminal or n.class != .bundle_by_name or n.as.node.terminals.len == 0) return;
-    const part = n.as.node.terminals.items()[0].as.terminal_holder.dcoRef orelse return;
+    const part = n.as.node.terminals.items()[0].as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(part) orelse return;
     if (t.code.shape() != .cluster) return;
     const members = t.as.cluster.members.items();
@@ -401,12 +401,12 @@ fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void
     const s = o.as.structure;
     const frames = s.frames.items();
     for (frames, 0..) |f, k| f.as.frame.index = @intCast(k);
-    // TODO: the high bit of dIdx is masked; what it means is not established.
-    s.shown = frameAt(frames, s.dIdx & shown_mask);
+    // TODO: the high bit of d_idx is masked; what it means is not established.
+    s.shown = frameAt(frames, s.d_idx & shown_mask);
     if (o.kind != .case_structure) return;
     const c = o.as.case_structure;
-    c.defaultFrame = frameAt(frames, c.selectDefaultCase);
-    const ranges = if (c.selectRangeList.len != 0) c.selectRangeList.items() else c.selectRangeList2.items();
+    c.default_frame = frameAt(frames, c.select_default_case);
+    const ranges = if (c.select_range_list.len != 0) c.select_range_list.items() else c.select_range_list_2.items();
     if (ranges.len == 0) return;
     const counts = try arena.alloc(u32, frames.len + 1);
     @memset(counts, 0);
@@ -491,9 +491,9 @@ fn library(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: text.CodePage
 fn panelName(o: *const Object) void {
     const h = o.as.terminal_holder;
     if (h.role != .panel) return;
-    const d = h.dcoRef orelse return;
+    const d = h.dco_ref orelse return;
     if (d.kind != .dco) return;
-    const c = d.as.dco.ddoRef orelse return;
+    const c = d.as.dco.ddo_ref orelse return;
     if (c.kind != .control) return;
     const label = c.as.control.label orelse return;
     h.name = labelText(label.as.part);
@@ -502,14 +502,14 @@ fn panelName(o: *const Object) void {
 /// DRAFT: The text of a label: its own, or of a file of LabVIEW 8.5 or earlier that of the one run of the text
 /// record it names.
 pub fn labelText(l: *const model.Part) Slice(u8) {
-    if (l.textRecField.text.len != 0) return l.textRecField.text;
-    const r = l.textRecord orelse return .empty;
+    if (l.text_rec_field.text.len != 0) return l.text_rec_field.text;
+    const r = l.text_record orelse return .empty;
     return if (r.runs.len == 1) r.runs.items()[0] else .empty;
 }
 
 fn control(o: *const Object) void {
     for (o.as.control.parts.items()) |p| {
-        if (p.kind == .label and p.as.part.partRole == label_role) {
+        if (p.kind == .label and p.as.part.part_role == label_role) {
             o.as.control.label = p;
             return;
         }
@@ -521,10 +521,10 @@ test compute {
     defer arena.deinit();
     var constant_members: model.Constant = .{};
     var constant: Object = .{ .class = .constant, .kind = .constant, .oid = 5, .owner = null, .as = .{ .constant = &constant_members }, .rest = .empty };
-    var given_members: model.TerminalHolder = .{ .dcoRef = &constant };
+    var given_members: model.TerminalHolder = .{ .dco_ref = &constant };
     var given: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 4, .owner = null, .as = .{ .terminal_holder = &given_members }, .rest = .empty };
     var taken_members: model.TerminalHolder = .{};
-    var taken: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 3, .owner = null, .objFlags = .{ .sink = true }, .as = .{ .terminal_holder = &taken_members }, .rest = .empty };
+    var taken: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 3, .owner = null, .obj_flags = .{ .sink = true }, .as = .{ .terminal_holder = &taken_members }, .rest = .empty };
     const ends = [_]?*const Object{ &given, &taken };
     var wire_members: model.Wire = .{ .terminals = .of(&ends) };
     var signal: Object = .{ .class = .signal, .kind = .wire, .oid = 6, .owner = null, .as = .{ .wire = &wire_members }, .rest = .empty };

@@ -414,7 +414,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
     final here = <String, int>{};
     for (final object in _diagramObjects(unit)) {
       if (!_isLoweredNode(object)) continue;
-      final primResId = object.primitive?.primResID;
+      final primResId = object.primitive?.primResId;
       final op = primResId == null ? null : PrimOp.of(primResId);
       if (lvPrimHasRule(op: op, classCode: object.class$.value, primResId: primResId)) continue;
       final key = _reviewKey(op, primResId, object.class$.value);
@@ -727,7 +727,7 @@ void main() {
       for (final object in _diagramObjects(snippetUnit(name))) {
         if (!_isLoweredNode(object) && object.kind != LwObjectKind.callLibrary) continue;
         final classCode = object.class$.value;
-        final primResId = object.primitive?.primResID;
+        final primResId = object.primitive?.primResId;
         final op = primResId == null ? null : PrimOp.of(primResId);
         if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
         final key = _reviewKey(op, primResId, classCode);
