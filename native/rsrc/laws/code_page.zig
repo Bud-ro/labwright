@@ -43,7 +43,10 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
     visit.text(vi.front_panel.window_title.items());
     visit.text(vi.help.url.items());
     visit.text(vi.help.tag.items());
-    each(vi.selector_names, visit);
+    for (vi.polymorphic_instances.items()) |x| {
+        visit.text(x.menu_name.items());
+        visit.text(x.selector_name.items());
+    }
     for ([_]?*const lw.links.Path{ vi.help.path, vi.run_time_menu }) |p| {
         if (p) |x| each(x.components, visit);
     }

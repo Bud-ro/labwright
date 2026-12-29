@@ -27,6 +27,7 @@ const Icon = @import("../model/pictures.zig").Icon;
 const Link = @import("../model/links.zig").Link;
 const Llb = @import("../model/document.zig").Llb;
 const Object = @import("../model/tree.zig").Object;
+const PolymorphicInstance = @import("../model/info.zig").PolymorphicInstance;
 const Slice = @import("../model/slice.zig").Slice;
 const TextRecord = @import("../model/info.zig").TextRecord;
 const Vi = @import("../model/document.zig").Vi;
@@ -56,6 +57,9 @@ const position_len = 2;
 const type_map: Tag = "TM80".*;
 const data_space_values: Tag = "DFDS".*;
 const libraries: Tag = "LIBN".*;
+/// DRAFT: the selector names of the instances of a polymorphic VI, and their menu names
+const selector_names: Tag = "CPSP".*;
+const menu_names: Tag = "CPST".*;
 /// DRAFT: A link list resource, the member of `Vi` that holds it, the four characters it belongs to, null for those
 /// of the kind of file, and whether a file stores it exactly when it stores the values of the data space.
 const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, with_values: bool = false };
@@ -168,8 +172,6 @@ const singles = .{
     Single("VITS", 0, "tags", layouts.tags),
     Single("PRT ", 0, "page_setup", layouts.pageSetup),
     Single("BKMK", 0, "block_diagram.bookmarks", layouts.bookmarks),
-    Single("CPSP", 0, "selector_names", layouts.pascalTexts),
-    Single("CPST", 0, "polymorphic_menu", layouts.pascalTexts),
     Single("FPTS", 0, "front_panel.tags", layouts.objectTags),
     Single("BDTS", 0, "block_diagram.tags", layouts.objectTags),
     Single("CNST", 0, "block_diagram.constant_folded", layouts.objects),
@@ -272,6 +274,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var map_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
     var value_bodies: std.ArrayList(struct { i32, []const u8 }) = .empty;
     var library_body: ?[]const u8 = null;
+    var selector_body: ?[]const u8 = null;
+    var menu_body: ?[]const u8 = null;
     var read_icons: std.ArrayList(Icon) = .empty;
     var list_bodies: [link_lists.len]?[]const u8 = @splat(null);
     var single_bodies: [singles.len]?[]const u8 = @splat(null);
@@ -321,6 +325,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
                 if (is(r.tag, &t.tag)) b.* = body;
             }
             if (is(r.tag, &libraries)) library_body = body;
+            if (is(r.tag, &selector_names)) selector_body = body;
+            if (is(r.tag, &menu_names)) menu_body = body;
             if (is(r.tag, &max_oid)) max_oid_body = body;
         }
         inline for (manys, &many_bodies) |M, *b| {
@@ -342,6 +348,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body, types_form));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
+    const read_selector = if (selector_body) |b| try codec.decode(Slice(Slice(u8)), layouts.pascalTexts, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
+    const read_menu = if (menu_body) |b| try codec.decode(Slice(Slice(u8)), layouts.pascalTexts, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
     var single_reads: [singles.len]?*anyopaque = @splat(null);
     var single_fixups: [singles.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     inline for (singles, single_bodies, &single_reads, &single_fixups) |S, body, *read, *f| {
@@ -461,6 +469,17 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, version, l), library_body.?)) {
             vi.libraries = l.*;
             try taken.add(scratch, libraries, 0);
+        }
+    }
+    if (read_selector != null and read_menu != null) {
+        const selector = read_selector.?.items();
+        const menu = read_menu.?.items();
+        if (selector.len != 0 and selector.len == menu.len and try reverses(scratch, codec.encode(layouts.pascalTexts, scratch, page, version, read_selector.?), selector_body.?) and try reverses(scratch, codec.encode(layouts.pascalTexts, scratch, page, version, read_menu.?), menu_body.?)) {
+            const all = try arena.alloc(PolymorphicInstance, selector.len);
+            for (all, selector, menu) |*x, selector_name, menu_name| x.* = .{ .menu_name = menu_name, .selector_name = selector_name };
+            vi.polymorphic_instances = .of(all);
+            try taken.add(scratch, selector_names, 0);
+            try taken.add(scratch, menu_names, 0);
         }
     }
     inline for (singles, single_reads, single_bodies, single_fixups) |S, read, body, fixups| {
@@ -898,7 +917,7 @@ fn emitLlb(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc
 fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, page: CodePage, name: []const u8, form: Doc.Form, list: *std.ArrayList(container.Resource)) Doc.EmitError!void {
     const vi = doc.as.vi;
     const version = savedBy(vi.versions.items());
-    try list.ensureUnusedCapacity(scratch, vi.instances.len + vi.versions.len + 2 * vi.data_spaces.len + heaps.len + type_refs.len + link_lists.len + manyCount(vi) + singles.len + 7);
+    try list.ensureUnusedCapacity(scratch, vi.instances.len + vi.versions.len + 2 * vi.data_spaces.len + heaps.len + type_refs.len + link_lists.len + manyCount(vi) + singles.len + 9);
     if (vi.types.list.len != 0 and ownTypes(version)) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, version, vi.types.list.items(), vi.types.top.items(), .own) });
     } else if (vi.types.list.len != 0) {
@@ -930,6 +949,16 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
     if (vi.front_panel.root != null and vi.block_diagram.root != null) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, vi) });
     if (vi.instances.len != 0) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, vi, page) });
     if (vi.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, version, &vi.libraries) });
+    if (vi.polymorphic_instances.len != 0) {
+        const selector = try scratch.alloc(Slice(u8), vi.polymorphic_instances.len);
+        const menu = try scratch.alloc(Slice(u8), vi.polymorphic_instances.len);
+        for (vi.polymorphic_instances.items(), selector, menu) |x, *selector_name, *menu_name| {
+            selector_name.* = x.selector_name;
+            menu_name.* = x.menu_name;
+        }
+        list.appendAssumeCapacity(.{ .tag = selector_names, .id = 0, .name = "", .body = try codec.encode(layouts.pascalTexts, scratch, page, version, &Slice(Slice(u8)).of(selector)) });
+        list.appendAssumeCapacity(.{ .tag = menu_names, .id = 0, .name = "", .body = try codec.encode(layouts.pascalTexts, scratch, page, version, &Slice(Slice(u8)).of(menu)) });
+    }
     for (heaps, [_]?*const Object{ vi.front_panel.root, vi.block_diagram.root }) |t, root| {
         if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, version, r) });
     }

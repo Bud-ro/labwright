@@ -187,10 +187,8 @@ pub const Vi = extern struct {
     page_setup: ?*const info.PageSetup = null,
     /// DRAFT: the named values the VI keeps, in the order the file stores them
     tags: Slice(info.NamedValue) = .empty,
-    /// DRAFT: of a polymorphic VI, the names its selector shows
-    selector_names: Slice(Slice(u8)) = .empty,
-    /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
-    polymorphic_menu: Slice(Slice(u8)) = .empty,
+    /// DRAFT: of a polymorphic VI, its instances in the order its selector and menu list them
+    polymorphic_instances: Slice(info.PolymorphicInstance) = .empty,
     /// DRAFT: the LabVIEW libraries that own the VI, outermost first
     libraries: Slice(Slice(u8)) = .empty,
     /// DRAFT: what the VI as a whole links to

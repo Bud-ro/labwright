@@ -3339,8 +3339,7 @@ final class LwViStruct extends Struct {
   external Pointer<LwSliceStruct> symbols;
   external Pointer<LwPageSetupStruct> pageSetup;
   external LwSliceStruct tags;
-  external LwSliceStruct selectorNames;
-  external LwSliceStruct polymorphicMenu;
+  external LwSliceStruct polymorphicInstances;
   external LwSliceStruct libraries;
   external LwSliceStruct links;
   external LwSliceStruct dataSpaceLinks;
@@ -3408,25 +3407,23 @@ final class LwVi extends LwView {
   /// the named values the VI keeps, in the order the file stores them
   List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 720, 96, LwNamedValue._, _owner);
 
-  /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 736, 16, (int e, LwDocument? o) => _text(e), _owner);
-
-  /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String> get polymorphicMenu => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
+  /// of a polymorphic VI, its instances in the order its selector and menu list them
+  List<LwPolymorphicInstance> get polymorphicInstances =>
+      LwSlice<LwPolymorphicInstance>._(address + 736, 32, LwPolymorphicInstance._, _owner);
 
   /// the LabVIEW libraries that own the VI, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 768, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get libraries => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// what the VI as a whole links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 784, 64, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 768, 64, LwLink._, _owner);
 
   /// what the data space links to, which the file stores exactly when it stores the values of the data space
   /// (DFDS)
-  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 800, 64, LwLink._, _owner);
+  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 784, 64, LwLink._, _owner);
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
-  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 816, 48, LwDoc._, _owner);
+  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 800, 48, LwDoc._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3452,8 +3449,7 @@ final class LwVi extends LwView {
     ('symbols', _refs('Symbol', symbols)),
     ('page_setup', _ref('PageSetup', pageSetup)),
     ('tags', _refs('NamedValue', tags)),
-    ('selector_names', selectorNames),
-    ('polymorphic_menu', polymorphicMenu),
+    ('polymorphic_instances', _refs('PolymorphicInstance', polymorphicInstances)),
     ('libraries', libraries),
     ('links', _refs('Link', links)),
     ('data_space_links', _refs('Link', dataSpaceLinks)),
@@ -4052,6 +4048,23 @@ final class LwNamedValue extends LwView {
     ('value', _ref('Variant', value)),
     ('icon_edit', _ref('IconEdit', iconEdit)),
   ];
+}
+
+final class LwPolymorphicInstanceStruct extends Struct {
+  external LwSliceStruct menuName;
+  external LwSliceStruct selectorName;
+}
+
+/// An instance of a polymorphic VI: the name its menu shows, colons parting submenus, and the name its
+/// selector shows.
+final class LwPolymorphicInstance extends LwView {
+  LwPolymorphicInstance._(super.address, super.owner) : super._();
+
+  String get menuName => _text(address);
+  String get selectorName => _text(address + 16);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('menu_name', menuName), ('selector_name', selectorName)];
 }
 
 final class LwLinkAsUnion extends Union {
@@ -7743,6 +7756,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Data' => LwData._(address, owner).memberValues,
   'Variant' => LwVariant._(address, owner).memberValues,
   'NamedValue' => LwNamedValue._(address, owner).memberValues,
+  'PolymorphicInstance' => LwPolymorphicInstance._(address, owner).memberValues,
   'Link' => LwLink._(address, owner).memberValues,
   'LlbListing' => LwLlbListing._(address, owner).memberValues,
   'LlbMember' => LwLlbMember._(address, owner).memberValues,
@@ -7904,6 +7918,7 @@ Map<String, int> get lwStructSizes => {
   'Data': sizeOf<LwDataStruct>(),
   'Variant': sizeOf<LwVariantStruct>(),
   'NamedValue': sizeOf<LwNamedValueStruct>(),
+  'PolymorphicInstance': sizeOf<LwPolymorphicInstanceStruct>(),
   'LinkAs': sizeOf<LwLinkAsUnion>(),
   'Link': sizeOf<LwLinkStruct>(),
   'LlbListing': sizeOf<LwLlbListingStruct>(),

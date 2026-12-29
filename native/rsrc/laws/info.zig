@@ -132,16 +132,16 @@ fn instanceDirectory(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
-fn polymorphicMenu(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+fn polymorphicInstances(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     const s = vi.settings;
-    if (s.kind != .polymorphic) return if (vi.polymorphic_menu.len != 0) ctx.fail("a menu in a VI of kind {t}", .{s.kind}) else ctx.skip();
-    const menu = vi.polymorphic_menu;
-    if (menu.len == 0) return ctx.fail("a polymorphic VI without a menu", .{});
-    var instances: usize = 0;
+    const instances = vi.polymorphic_instances.len;
+    if (s.kind != .polymorphic) return if (instances != 0) ctx.fail("instances in a VI of kind {t}", .{s.kind}) else ctx.skip();
+    if (instances == 0) return ctx.fail("a polymorphic VI without instances", .{});
+    var linked: usize = 0;
     for (vi.links.items()) |k| {
-        if (k.kind == .vivi) instances += 1;
+        if (k.kind == .vivi) linked += 1;
     }
-    if (menu.len != instances) ctx.fail("{d} texts for {d} instances", .{ menu.len, instances });
+    if (instances != linked) ctx.fail("{d} instances for {d} VIVI links", .{ instances, linked });
 }
 
 fn objectTagsOwn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
@@ -155,7 +155,7 @@ fn objectTagsOwn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "menus_and_tags_decoded", .statement = "no FPTS or BDTS resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "FPTS", "BDTS" }) }, .expect = .{ .documents = 9, .violations = 10, .reason = "8 FPTS and BDTS resources whose first oid names no object of the document, and 2 whose first oid names an object of the block diagram, whose failure is not examined yet" } },
-    .{ .name = "polymorphic_menus", .statement = "a VI holds a polymorphic menu exactly when it is polymorphic, one text per VIVI link", .check = .{ .vi = polymorphicMenu } },
+    .{ .name = "polymorphic_instances", .statement = "a VI holds polymorphic instances exactly when it is polymorphic, as many as its VIVI links", .check = .{ .vi = polymorphicInstances } },
     .{ .name = "object_tags_own", .statement = "the objects whose tags FPTS and BDTS hold are of the front panel and the block diagram", .check = .{ .vi = objectTagsOwn }, .expect = .{ .documents = 1, .violations = 1, .reason = "one FPTS of a CSM example names an object of the block diagram" } },
     .{ .name = "member_texts_decoded", .statement = "no STRG or TITL resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts }, .expect = .{ .documents = 1, .violations = 1, .reason = "one member stores an empty window title, which the model holds as none" } },
     .{ .name = "undecoded_tags_named", .statement = "the catalog names the tag of every resource a document leaves undecoded", .check = .{ .document = undecodedNamed }, .expect = .{ .documents = 10, .violations = 16, .reason = "6 OMId, 1 RSID and 9 VIMV resources, tags whose role is not known" } },
@@ -170,7 +170,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "history_decoded", .statement = "no HIST resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("HIST") } },
     .{ .name = "description_decoded", .statement = "no STRG resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("STRG") }, .expect = .{ .documents = 67, .violations = 384, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known, and 66 STRG resources hold a text zero bytes follow up to a multiple of 32 bytes, which the model does not hold" } },
     .{ .name = "window_title_decoded", .statement = "no TITL resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("TITL") }, .expect = .{ .documents = 13, .violations = 13, .reason = "13 VIs store an empty window title, which the model holds as none, the VI showing its name" } },
-    .{ .name = "polymorphic_menu_decoded", .statement = "no CPST resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("CPST") }, .expect = .{ .documents = 1, .violations = 23, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 23 CPST resources of ids other than 0, whose role is not known" } },
+    .{ .name = "polymorphic_instances_decoded", .statement = "no CPSP or CPST resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "CPSP", "CPST" }) }, .expect = .{ .documents = 1, .violations = 23, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 23 CPST resources of ids other than 0, whose role is not known" } },
     .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("HLPT") } },
     .{ .name = "max_oid_computed", .statement = "no MUID resource of a VI or a control stays undecoded: it is the largest oid of the front panel and the block diagram", .check = .{ .vi = decoded("MUID") }, .expect = .{ .documents = 79, .violations = 79, .reason = "the 79 documents that hold their front panel and block diagram as FPHc and BDHc, which keep uids apart in an order not decoded" } },
     .{ .name = "digests_decoded", .statement = "no BDPW resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("BDPW") } },

@@ -89,6 +89,7 @@ typedef struct lw_slice_image lw_slice_image;
 typedef struct lw_slice_metafile lw_slice_metafile;
 typedef struct lw_slice_u8x16 lw_slice_u8x16;
 typedef struct lw_slice_named_value lw_slice_named_value;
+typedef struct lw_slice_polymorphic_instance lw_slice_polymorphic_instance;
 typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
 typedef struct lw_slice_doc lw_slice_doc;
 typedef struct lw_vi lw_vi;
@@ -113,6 +114,7 @@ typedef struct lw_data lw_data;
 typedef struct lw_slice_variant_attribute lw_slice_variant_attribute;
 typedef struct lw_variant lw_variant;
 typedef struct lw_named_value lw_named_value;
+typedef struct lw_polymorphic_instance lw_polymorphic_instance;
 typedef union lw_link_as lw_link_as;
 typedef struct lw_link lw_link;
 typedef struct lw_llb_listing lw_llb_listing;
@@ -2140,6 +2142,11 @@ struct lw_slice_named_value {
   size_t len;
 };
 
+struct lw_slice_polymorphic_instance {
+  const lw_polymorphic_instance *ptr;
+  size_t len;
+};
+
 struct lw_slice_slice_u8 {
   const lw_slice_u8 *ptr;
   size_t len;
@@ -2193,10 +2200,8 @@ struct lw_vi {
   const lw_page_setup *page_setup;
   // the named values the VI keeps, in the order the file stores them
   lw_slice_named_value tags;
-  // of a polymorphic VI, the names its selector shows
-  lw_slice_slice_u8 selector_names;
-  // of a polymorphic VI, the text its menu shows for each instance it links to
-  lw_slice_slice_u8 polymorphic_menu;
+  // of a polymorphic VI, its instances in the order its selector and menu list them
+  lw_slice_polymorphic_instance polymorphic_instances;
   // the LabVIEW libraries that own the VI, outermost first
   lw_slice_slice_u8 libraries;
   // what the VI as a whole links to
@@ -2432,6 +2437,13 @@ struct lw_named_value {
   lw_variant value;
   // of the tag NI_IconEditor, the icon edit its string holds
   const lw_icon_edit *icon_edit;
+};
+
+// An instance of a polymorphic VI: the name its menu shows, colons parting submenus, and the name its
+// selector shows.
+struct lw_polymorphic_instance {
+  lw_slice_u8 menu_name;
+  lw_slice_u8 selector_name;
 };
 
 // the member `Kind.holds` names; a null pointer for a kind that holds nothing more
@@ -4098,6 +4110,10 @@ static_assert(sizeof(lw_slice_named_value) == 16, "lw_slice_named_value");
 static_assert(alignof(lw_slice_named_value) == 8, "lw_slice_named_value");
 static_assert(offsetof(lw_slice_named_value, ptr) == 0, "lw_slice_named_value.ptr");
 static_assert(offsetof(lw_slice_named_value, len) == 8, "lw_slice_named_value.len");
+static_assert(sizeof(lw_slice_polymorphic_instance) == 16, "lw_slice_polymorphic_instance");
+static_assert(alignof(lw_slice_polymorphic_instance) == 8, "lw_slice_polymorphic_instance");
+static_assert(offsetof(lw_slice_polymorphic_instance, ptr) == 0, "lw_slice_polymorphic_instance.ptr");
+static_assert(offsetof(lw_slice_polymorphic_instance, len) == 8, "lw_slice_polymorphic_instance.len");
 static_assert(sizeof(lw_slice_slice_u8) == 16, "lw_slice_slice_u8");
 static_assert(alignof(lw_slice_slice_u8) == 8, "lw_slice_slice_u8");
 static_assert(offsetof(lw_slice_slice_u8, ptr) == 0, "lw_slice_slice_u8.ptr");
@@ -4106,7 +4122,7 @@ static_assert(sizeof(lw_slice_doc) == 16, "lw_slice_doc");
 static_assert(alignof(lw_slice_doc) == 8, "lw_slice_doc");
 static_assert(offsetof(lw_slice_doc, ptr) == 0, "lw_slice_doc.ptr");
 static_assert(offsetof(lw_slice_doc, len) == 8, "lw_slice_doc.len");
-static_assert(sizeof(lw_vi) == 832, "lw_vi");
+static_assert(sizeof(lw_vi) == 816, "lw_vi");
 static_assert(alignof(lw_vi) == 8, "lw_vi");
 static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
 static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
@@ -4130,12 +4146,11 @@ static_assert(offsetof(lw_vi, password_digests) == 688, "lw_vi.password_digests"
 static_assert(offsetof(lw_vi, symbols) == 704, "lw_vi.symbols");
 static_assert(offsetof(lw_vi, page_setup) == 712, "lw_vi.page_setup");
 static_assert(offsetof(lw_vi, tags) == 720, "lw_vi.tags");
-static_assert(offsetof(lw_vi, selector_names) == 736, "lw_vi.selector_names");
-static_assert(offsetof(lw_vi, polymorphic_menu) == 752, "lw_vi.polymorphic_menu");
-static_assert(offsetof(lw_vi, libraries) == 768, "lw_vi.libraries");
-static_assert(offsetof(lw_vi, links) == 784, "lw_vi.links");
-static_assert(offsetof(lw_vi, data_space_links) == 800, "lw_vi.data_space_links");
-static_assert(offsetof(lw_vi, instances) == 816, "lw_vi.instances");
+static_assert(offsetof(lw_vi, polymorphic_instances) == 736, "lw_vi.polymorphic_instances");
+static_assert(offsetof(lw_vi, libraries) == 752, "lw_vi.libraries");
+static_assert(offsetof(lw_vi, links) == 768, "lw_vi.links");
+static_assert(offsetof(lw_vi, data_space_links) == 784, "lw_vi.data_space_links");
+static_assert(offsetof(lw_vi, instances) == 800, "lw_vi.instances");
 static_assert(sizeof(lw_slice_llb_member) == 16, "lw_slice_llb_member");
 static_assert(alignof(lw_slice_llb_member) == 8, "lw_slice_llb_member");
 static_assert(offsetof(lw_slice_llb_member, ptr) == 0, "lw_slice_llb_member.ptr");
@@ -4268,6 +4283,10 @@ static_assert(alignof(lw_named_value) == 8, "lw_named_value");
 static_assert(offsetof(lw_named_value, name) == 0, "lw_named_value.name");
 static_assert(offsetof(lw_named_value, value) == 16, "lw_named_value.value");
 static_assert(offsetof(lw_named_value, icon_edit) == 88, "lw_named_value.icon_edit");
+static_assert(sizeof(lw_polymorphic_instance) == 32, "lw_polymorphic_instance");
+static_assert(alignof(lw_polymorphic_instance) == 8, "lw_polymorphic_instance");
+static_assert(offsetof(lw_polymorphic_instance, menu_name) == 0, "lw_polymorphic_instance.menu_name");
+static_assert(offsetof(lw_polymorphic_instance, selector_name) == 16, "lw_polymorphic_instance.selector_name");
 static_assert(sizeof(lw_link_as) == 8, "lw_link_as");
 static_assert(alignof(lw_link_as) == 8, "lw_link_as");
 static_assert(sizeof(lw_link) == 64, "lw_link");

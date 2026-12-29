@@ -198,6 +198,15 @@ pub const ObjectTags = extern struct {
     tags: Slice(NamedValue),
 };
 
+// TODO: the VI of each instance is not decoded: the VIVI links of the polymorphic VI name as many VIs, in another
+// order.
+/// DRAFT: An instance of a polymorphic VI: the name its menu shows, colons parting submenus, and the name its selector
+/// shows.
+pub const PolymorphicInstance = extern struct {
+    menu_name: Slice(u8),
+    selector_name: Slice(u8),
+};
+
 /// DRAFT: A conditional compilation symbol and its value when the VI was saved.
 pub const Symbol = extern struct {
     name: Slice(u8),

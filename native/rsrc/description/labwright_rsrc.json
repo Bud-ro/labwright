@@ -1270,7 +1270,7 @@
    {"name":"tag","type":"text","offset":0,"doc":"the topic of the VI in its help file"},
    {"name":"url","type":"text","offset":16,"doc":"the address of the VI's help on the web"},
    {"name":"path","type":{"pointer":{"ref":"Path"},"nullable":true},"offset":32,"doc":"the help file of the VI; null when it names none"}]},
-  {"kind":"struct","name":"Vi","c_name":"lw_vi","size":832,"align":8,"doc":"A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data space, and what LabVIEW keeps beside them.","members":[
+  {"kind":"struct","name":"Vi","c_name":"lw_vi","size":816,"align":8,"doc":"A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data space, and what LabVIEW keeps beside them.","members":[
    {"name":"name","type":"text","offset":0,"doc":"the name the settings resource (LVSR) carries, in UTF-8 like every text of the model; empty when it carries none"},
    {"name":"region","type":{"ref":"Region"},"offset":16,"doc":"the language of the LabVIEW that saved the file"},
    {"name":"versions","type":{"slice":{"ref":"Stamp"}},"offset":24,"doc":"the versions the file records, ascending by id; that of id 4 saved the file"},
@@ -1293,12 +1293,11 @@
    {"name":"symbols","type":{"pointer":{"slice":{"ref":"Symbol"}},"nullable":true},"offset":704,"doc":"the conditional compilation symbols and their values when the VI was saved; null when the file stores no list of them"},
    {"name":"page_setup","type":{"pointer":{"ref":"PageSetup"},"nullable":true},"offset":712,"doc":"the page setup for printing the VI; null when the VI keeps none of its own"},
    {"name":"tags","type":{"slice":{"ref":"NamedValue"}},"offset":720,"doc":"the named values the VI keeps, in the order the file stores them"},
-   {"name":"selector_names","type":{"slice":"text"},"offset":736,"doc":"of a polymorphic VI, the names its selector shows"},
-   {"name":"polymorphic_menu","type":{"slice":"text"},"offset":752,"doc":"of a polymorphic VI, the text its menu shows for each instance it links to"},
-   {"name":"libraries","type":{"slice":"text"},"offset":768,"doc":"the LabVIEW libraries that own the VI, outermost first"},
-   {"name":"links","type":{"slice":{"ref":"Link"}},"offset":784,"doc":"what the VI as a whole links to"},
-   {"name":"data_space_links","type":{"slice":{"ref":"Link"}},"offset":800,"doc":"what the data space links to, which the file stores exactly when it stores the values of the data space (DFDS)"},
-   {"name":"instances","type":{"slice":{"ref":"Doc"}},"offset":816,"doc":"of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from 1"}]},
+   {"name":"polymorphic_instances","type":{"slice":{"ref":"PolymorphicInstance"}},"offset":736,"doc":"of a polymorphic VI, its instances in the order its selector and menu list them"},
+   {"name":"libraries","type":{"slice":"text"},"offset":752,"doc":"the LabVIEW libraries that own the VI, outermost first"},
+   {"name":"links","type":{"slice":{"ref":"Link"}},"offset":768,"doc":"what the VI as a whole links to"},
+   {"name":"data_space_links","type":{"slice":{"ref":"Link"}},"offset":784,"doc":"what the data space links to, which the file stores exactly when it stores the values of the data space (DFDS)"},
+   {"name":"instances","type":{"slice":{"ref":"Doc"}},"offset":800,"doc":"of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from 1"}]},
   {"kind":"struct","name":"Llb","c_name":"lw_llb","size":16,"align":8,"doc":"An LLB: a file that holds other files, which its directory (ADir) lists.","members":[
    {"name":"members","type":{"slice":{"ref":"LlbMember"}},"offset":0,"doc":"ascending by id, as the directory lists them"}]},
   {"kind":"struct","name":"Stamp","c_name":"lw_stamp","size":32,"align":8,"doc":"A version a file records beside the one that saved it.","members":[
@@ -1409,6 +1408,9 @@
    {"name":"name","type":"text","offset":0},
    {"name":"value","type":{"ref":"Variant"},"offset":16,"doc":"its value; of no bytes where `icon_edit` holds the string it is"},
    {"name":"icon_edit","type":{"pointer":{"ref":"IconEdit"},"nullable":true},"offset":88,"doc":"of the tag NI_IconEditor, the icon edit its string holds"}]},
+  {"kind":"struct","name":"PolymorphicInstance","c_name":"lw_polymorphic_instance","size":32,"align":8,"doc":"An instance of a polymorphic VI: the name its menu shows, colons parting submenus, and the name its selector shows.","members":[
+   {"name":"menu_name","type":"text","offset":0},
+   {"name":"selector_name","type":"text","offset":16}]},
   {"kind":"union","name":"LinkAs","c_name":"lw_link_as","size":8,"align":8,"doc":"the member `Kind.holds` names; a null pointer for a kind that holds nothing more","members":[
    {"name":"typed","type":{"pointer":{"ref":"Typed"}},"tags":[1447641923,1447645270,1447645266,1447641430]},
    {"name":"use","type":{"pointer":{"ref":"Use"}},"tags":[1314079570]},
