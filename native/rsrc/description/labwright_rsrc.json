@@ -3,10 +3,10 @@
  "abi_version": 1,
  "doc": "The C interface of labwright_rsrc. `lw_parse` gives a document whose model a caller reads as the plain structs below, `lw_emit` writes it back as an RSRC file, and `lw_free` frees it. Every text of the model is UTF-8, a pointer and a length, and no text ends with a zero byte. `lw_get_catalog` gives what the library knows of the format as rows of plain structs.\n\nNeither this library nor its authors are affiliated with NI.",
  "types": [
-  {"kind":"enum","name":"DocSource","c_name":"lw_doc_source","backing":"u32","doc":"What the bytes `parse` reads are.","values":[
+  {"kind":"enum","name":"DocSource","c_name":"lw_doc_source","backing":"u32","bits":32,"doc":"What the bytes `parse` reads are.","values":[
    {"name":"rsrc","value":0,"doc":"an RSRC file"},
    {"name":"snippet","value":1,"doc":"a VI snippet: a PNG file that carries an RSRC file in its niVI chunk"}]},
-  {"kind":"enum","name":"Status","c_name":"lw_status","backing":"u32","doc":"Whether a function did what it was asked.","values":[
+  {"kind":"enum","name":"Status","c_name":"lw_status","backing":"u32","bits":32,"doc":"Whether a function did what it was asked.","values":[
    {"name":"ok","value":0},
    {"name":"not_rsrc","value":1,"doc":"the bytes hold no RSRC file where their source says"},
    {"name":"damaged","value":2,"doc":"the container breaks its own lengths and offsets or holds two resources of one tag and id, or a snippet's chunk breaks its length or its CRC"},
@@ -14,22 +14,22 @@
    {"name":"out_of_memory","value":4},
    {"name":"too_large","value":5,"doc":"the file would pass 4 GiB"},
    {"name":"not_in_code_page","value":6,"doc":"a text holds a character the document's code page has no code for"}]},
-  {"kind":"enum","name":"DocForm","c_name":"lw_doc_form","backing":"u32","doc":"How `emit` writes the resources LabVIEW stores compressed.","values":[
+  {"kind":"enum","name":"DocForm","c_name":"lw_doc_form","backing":"u32","bits":32,"doc":"How `emit` writes the resources LabVIEW stores compressed.","values":[
    {"name":"inflated","value":0,"doc":"as `lw.normalized` writes them"},
    {"name":"stored","value":1,"doc":"compressed, as LabVIEW stores them"}]},
-  {"kind":"enum","name":"DocKind","c_name":"lw_doc_kind","backing":"u32","values":[
+  {"kind":"enum","name":"DocKind","c_name":"lw_doc_kind","backing":"u32","bits":32,"values":[
    {"name":"vi","value":0,"doc":".vi, .vit, .vim"},
    {"name":"control","value":1,"doc":".ctl, .ctt"},
    {"name":"llb","value":2},
    {"name":"menu","value":3,"doc":".mnu"}]},
-  {"kind":"enum","name":"CodePage","c_name":"lw_code_page","backing":"u32","doc":"The code page of a document's texts: that of the machine that saved it, which the file does not record.","values":[
+  {"kind":"enum","name":"CodePage","c_name":"lw_code_page","backing":"u32","bits":32,"doc":"The code page of a document's texts: that of the machine that saved it, which the file does not record.","values":[
    {"name":"windows_1252","value":0},
    {"name":"shift_jis","value":1},
    {"name":"gbk","value":2},
    {"name":"euc_kr","value":3},
    {"name":"big5","value":4},
    {"name":"utf_8","value":5}]},
-  {"kind":"enum","name":"FieldId","c_name":"lw_field_id","backing":"u16","open":true,"doc":"The id of a field of an object.","values":[
+  {"kind":"enum","name":"FieldId","c_name":"lw_field_id","backing":"u16","bits":16,"open":true,"doc":"The id of a field of an object.","values":[
    {"name":"coord_x","value":0},
    {"name":"coord_y","value":1},
    {"name":"array_index","value":21},
@@ -198,7 +198,7 @@
    {"name":"condition","value":446},
    {"name":"tunnel_conditions","value":642},
    {"name":"condition_ref","value":643}]},
-  {"kind":"enum","name":"ObjectClass","c_name":"lw_object_class","backing":"u16","open":true,"doc":"The class of an object or record of a front panel or block diagram heap.","values":[
+  {"kind":"enum","name":"ObjectClass","c_name":"lw_object_class","backing":"u16","bits":16,"open":true,"doc":"The class of an object or record of a front panel or block diagram heap.","values":[
    {"name":"chrome","value":9},
    {"name":"text_label","value":10},
    {"name":"control_part","value":11},
@@ -414,11 +414,11 @@
    {"name":"in_place_part018f","value":399},
    {"name":"matlab_node","value":403},
    {"name":"matlab_terminal","value":404}]},
-  {"kind":"enum","name":"IconDepth","c_name":"lw_icon_depth","backing":"u32","doc":"Bits per pixel.","values":[
+  {"kind":"enum","name":"IconDepth","c_name":"lw_icon_depth","backing":"u32","bits":32,"doc":"Bits per pixel.","values":[
    {"name":"one","value":1},
    {"name":"four","value":4},
    {"name":"eight","value":8}]},
-  {"kind":"enum","name":"FieldHolds","c_name":"lw_field_holds","backing":"u8","doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
+  {"kind":"enum","name":"FieldHolds","c_name":"lw_field_holds","backing":"u8","bits":8,"doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
    {"name":"number","value":0,"doc":"a number, its bytes big-endian two's complement"},
    {"name":"boolean","value":1,"doc":"true, or false as an empty leaf"},
    {"name":"bytes","value":2},
@@ -430,11 +430,11 @@
    {"name":"typed_least","value":8,"doc":"a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in the bytes of its own width"},
    {"name":"typed_flat","value":9,"doc":"a value of the object's type, flattened, and one zero byte more when its bytes are all zero"},
    {"name":"type","value":10,"doc":"a type, as its place in the document's heap types, counted from 1"}]},
-  {"kind":"enum","name":"FieldWidth","c_name":"lw_field_width","backing":"u8","doc":"How many bytes the numbers of a field are written in.","values":[
+  {"kind":"enum","name":"FieldWidth","c_name":"lw_field_width","backing":"u8","bits":8,"doc":"How many bytes the numbers of a field are written in.","values":[
    {"name":"fewest","value":0,"doc":"the fewest that hold the number as a two's-complement integer"},
    {"name":"four","value":1},
    {"name":"two","value":2}]},
-  {"kind":"enum","name":"ObjectKind","c_name":"lw_object_kind","backing":"u8","doc":"What an object is, which says which member of `Object.as` it holds.","values":[
+  {"kind":"enum","name":"ObjectKind","c_name":"lw_object_kind","backing":"u8","bits":8,"doc":"What an object is, which says which member of `Object.as` it holds.","values":[
    {"name":"other","value":0},
    {"name":"frame","value":1},
    {"name":"wire","value":2},
@@ -461,11 +461,16 @@
    {"name":"dco","value":23},
    {"name":"pane","value":24},
    {"name":"arrow","value":25},
-   {"name":"tip_strip","value":26}]},
-  {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","values":[
+   {"name":"tip_strip","value":26},
+   {"name":"compound_arithmetic","value":27},
+   {"name":"compound_arithmetic_terminal","value":28},
+   {"name":"bundle_by_name","value":29},
+   {"name":"build_array_terminal","value":30},
+   {"name":"conditional_terminal","value":31}]},
+  {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","bits":8,"values":[
    {"name":"before","value":0},
    {"name":"after","value":1}]},
-  {"kind":"enum","name":"TypeCode","c_name":"lw_type_code","backing":"u8","open":true,"doc":"The code of a type descriptor, which says what the type is.","values":[
+  {"kind":"enum","name":"TypeCode","c_name":"lw_type_code","backing":"u8","bits":8,"open":true,"doc":"The code of a type descriptor, which says what the type is.","values":[
    {"name":"void","value":0},
    {"name":"i8","value":1},
    {"name":"i16","value":2},
@@ -524,7 +529,7 @@
    {"name":"typedef","value":241},
    {"name":"poly_vi","value":242},
    {"name":"untyped","value":255}]},
-  {"kind":"enum","name":"TypeShape","c_name":"lw_type_shape","backing":"u8","doc":"What a type holds beyond its code and label.","values":[
+  {"kind":"enum","name":"TypeShape","c_name":"lw_type_shape","backing":"u8","bits":8,"doc":"What a type holds beyond its code and label.","values":[
    {"name":"none","value":0},
    {"name":"numeric","value":1},
    {"name":"unit","value":2},
@@ -543,7 +548,7 @@
    {"name":"typedef","value":15},
    {"name":"fixed_point","value":16},
    {"name":"unknown","value":17}]},
-  {"kind":"enum","name":"TypeNumber","c_name":"lw_type_number","backing":"u8","doc":"How a number of a numeric type is held.","values":[
+  {"kind":"enum","name":"TypeNumber","c_name":"lw_type_number","backing":"u8","bits":8,"doc":"How a number of a numeric type is held.","values":[
    {"name":"none","value":0},
    {"name":"i8","value":1},
    {"name":"i16","value":2},
@@ -559,7 +564,7 @@
    {"name":"complex_single","value":12},
    {"name":"complex_double","value":13},
    {"name":"complex_extended","value":14}]},
-  {"kind":"enum","name":"TypeFamily","c_name":"lw_type_family","backing":"u8","doc":"The family of values a type holds, as `TypeCode.family` gives it.","values":[
+  {"kind":"enum","name":"TypeFamily","c_name":"lw_type_family","backing":"u8","bits":8,"doc":"The family of values a type holds, as `TypeCode.family` gives it.","values":[
    {"name":"other","value":0},
    {"name":"void","value":1},
    {"name":"integer","value":2},
@@ -578,7 +583,7 @@
    {"name":"function","value":15},
    {"name":"typedef","value":16},
    {"name":"tag","value":17}]},
-  {"kind":"enum","name":"RefnumKind","c_name":"lw_refnum_kind","backing":"u16","open":true,"doc":"The kind of a refnum type.","values":[
+  {"kind":"enum","name":"RefnumKind","c_name":"lw_refnum_kind","backing":"u16","bits":16,"open":true,"doc":"The kind of a refnum type.","values":[
    {"name":"generic","value":0},
    {"name":"data_log","value":1},
    {"name":"byte_stream","value":2},
@@ -608,7 +613,7 @@
    {"name":"data_value_reference","value":32},
    {"name":"fifo","value":33},
    {"name":"tdms_file","value":34}]},
-  {"kind":"enum","name":"RefnumLayoutMember","c_name":"lw_refnum_layout_member","backing":"u8","values":[
+  {"kind":"enum","name":"RefnumLayoutMember","c_name":"lw_refnum_layout_member","backing":"u8","bits":8,"values":[
    {"name":"none","value":0},
    {"name":"control","value":1},
    {"name":"class","value":2},
@@ -616,10 +621,10 @@
    {"name":"dot_net","value":4},
    {"name":"auto_ref","value":5},
    {"name":"tag","value":6}]},
-  {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","doc":"One of the two axes of the heap's coordinates.","values":[
+  {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","bits":8,"doc":"One of the two axes of the heap's coordinates.","values":[
    {"name":"v","value":0},
    {"name":"h","value":1}]},
-  {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
+  {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},
    {"name":"japanese","value":14},
@@ -775,14 +780,14 @@
    {"name":"bit_29","bit":29,"type":"bool"},
    {"name":"bit_30","bit":30,"type":"bool"},
    {"name":"bit_31","bit":31,"type":"bool"}]},
-  {"kind":"enum","name":"SettingsPriority","c_name":"lw_settings_priority","backing":"u16","open":true,"values":[
+  {"kind":"enum","name":"SettingsPriority","c_name":"lw_settings_priority","backing":"u16","bits":16,"open":true,"values":[
    {"name":"background","value":0},
    {"name":"normal","value":1},
    {"name":"above_normal","value":2},
    {"name":"high","value":3},
    {"name":"time_critical","value":4},
    {"name":"subroutine","value":5}]},
-  {"kind":"enum","name":"SettingsKind","c_name":"lw_settings_kind","backing":"u16","open":true,"values":[
+  {"kind":"enum","name":"SettingsKind","c_name":"lw_settings_kind","backing":"u16","bits":16,"open":true,"values":[
    {"name":"dialog","value":0},
    {"name":"probe","value":1},
    {"name":"standard","value":2},
@@ -797,7 +802,7 @@
    {"name":"polymorphic","value":11},
    {"name":"facade","value":12},
    {"name":"method","value":13}]},
-  {"kind":"enum","name":"SettingsExecutionSystem","c_name":"lw_settings_execution_system","backing":"i32","open":true,"values":[
+  {"kind":"enum","name":"SettingsExecutionSystem","c_name":"lw_settings_execution_system","backing":"i32","bits":32,"open":true,"values":[
    {"name":"same_as_caller","value":-1},
    {"name":"user_interface","value":0},
    {"name":"standard","value":1},
@@ -805,24 +810,24 @@
    {"name":"data_acquisition","value":3},
    {"name":"other1","value":4},
    {"name":"other2","value":5}]},
-  {"kind":"enum","name":"SettingsControlStyle","c_name":"lw_settings_control_style","backing":"u16","open":true,"values":[
+  {"kind":"enum","name":"SettingsControlStyle","c_name":"lw_settings_control_style","backing":"u16","bits":16,"open":true,"values":[
    {"name":"modern","value":0},
    {"name":"classic","value":1},
    {"name":"system","value":2},
    {"name":"silver","value":3},
    {"name":"nxg","value":4}]},
-  {"kind":"enum","name":"VersionStage","c_name":"lw_version_stage","backing":"u8","open":true,"values":[
+  {"kind":"enum","name":"VersionStage","c_name":"lw_version_stage","backing":"u8","bits":8,"open":true,"values":[
    {"name":"development","value":2},
    {"name":"alpha","value":4},
    {"name":"beta","value":6},
    {"name":"release","value":8}]},
-  {"kind":"enum","name":"PathKind","c_name":"lw_path_kind","backing":"u32","open":true,"values":[
+  {"kind":"enum","name":"PathKind","c_name":"lw_path_kind","backing":"u32","bits":32,"open":true,"values":[
    {"name":"absolute","value":0},
    {"name":"relative","value":1},
    {"name":"not_a_path","value":2},
    {"name":"unc","value":3,"doc":"a network path"},
    {"name":"none","value":4294967295,"doc":"no path is recorded"}]},
-  {"kind":"enum","name":"PathBase","c_name":"lw_path_base","backing":"u32","values":[
+  {"kind":"enum","name":"PathBase","c_name":"lw_path_base","backing":"u32","bits":32,"values":[
    {"name":"file_system","value":0},
    {"name":"vi_lib","value":1,"doc":"`<vilib>`, the vi.lib folder"},
    {"name":"user_lib","value":2,"doc":"`<userlib>`, the user.lib folder"},
@@ -831,10 +836,10 @@
    {"name":"extra_vi_lib","value":5,"doc":"`<extravilib>`"},
    {"name":"lib_dir","value":6,"doc":"`<libdir>`"},
    {"name":"inst_cache_dir","value":7,"doc":"`<instcachedir>`"}]},
-  {"kind":"enum","name":"ImageForm","c_name":"lw_image_form","backing":"u32","values":[
+  {"kind":"enum","name":"ImageForm","c_name":"lw_image_form","backing":"u32","bits":32,"values":[
    {"name":"png","value":0},
    {"name":"raster","value":1}]},
-  {"kind":"enum","name":"LinkKind","c_name":"lw_link_kind","backing":"u32","doc":"The kind of a link, named by the four characters the file stores.","values":[
+  {"kind":"enum","name":"LinkKind","c_name":"lw_link_kind","backing":"u32","bits":32,"doc":"The kind of a link, named by the four characters the file stores.","values":[
    {"name":"iuvi","value":1230329417,"doc":"a call of a subVI"},
    {"name":"vivi","value":1447646793,"doc":"a VI the VI depends on; of a polymorphic VI, its instances"},
    {"name":"tdcc","value":1413759811,"doc":"a use of a type definition or custom control by an object"},
@@ -887,7 +892,7 @@
    {"name":"vipr","value":1447645266},
    {"name":"viav","value":1447641430,"doc":"a malleable VI the VI depends on"},
    {"name":"dopi","value":1146048585}]},
-  {"kind":"enum","name":"LlbMemberKind","c_name":"lw_llb_member_kind","backing":"u32","values":[
+  {"kind":"enum","name":"LlbMemberKind","c_name":"lw_llb_member_kind","backing":"u32","bits":32,"values":[
    {"name":"doc","value":0,"doc":"an RSRC file the library reads as a document"},
    {"name":"file","value":1,"doc":"any other file, whole"}]},
   {"kind":"flags","name":"TypeFlags","c_name":"lw_type_flags","backing":"u8","fields":[
@@ -916,7 +921,7 @@
    {"name":"bit_14","bit":14,"type":"bool"},
    {"name":"bit_15","bit":15,"type":"bool"},
    {"name":"high","bit":16,"type":"u15"}]},
-  {"kind":"flags","name":"ObjectFlags","c_name":"lw_object_flags","backing":"u32","doc":"The flags of an object.","fields":[
+  {"kind":"flags","name":"ObjectFlags","c_name":"lw_object_flags","backing":"u32","doc":"The flags of an object: bits 0 to 15 of its obj_flags. Bits 16 to 31 mean what the object's class says, and the struct of its kind holds them where it declares an obj_flags of its own.","fields":[
    {"name":"indicator","bit":0,"type":"bool","doc":"a control that shows a value and takes none"},
    {"name":"unknown_1","bit":1,"type":"u2"},
    {"name":"label_hidden","bit":3,"type":"bool"},
@@ -925,15 +930,8 @@
    {"name":"unknown_12","bit":12,"type":"u2"},
    {"name":"input","bit":14,"type":"bool","doc":"a terminal that takes its wire's value"},
    {"name":"sink","bit":15,"type":"bool","doc":"a terminal that takes its wire's value"},
-   {"name":"concatenate","bit":16,"type":"bool","doc":"on Build Array, the inputs are joined; on a loop condition, stop if true"},
-   {"name":"unknown_17","bit":17,"type":"u5"},
-   {"name":"convert_legacy","bit":22,"type":"bool"},
-   {"name":"glyph_hidden","bit":23,"type":"bool"},
-   {"name":"tunnel_hollow","bit":24,"type":"bool","doc":"on a tunnel, drawn hollow; on a case structure, Case Insensitive Match"},
-   {"name":"unknown_25","bit":25,"type":"u1"},
-   {"name":"read_lines","bit":26,"type":"bool"},
-   {"name":"unknown_27","bit":27,"type":"u5"}]},
-  {"kind":"enum","name":"PaintPart","c_name":"lw_paint_part","backing":"u8","values":[
+   {"name":"unknown_16","bit":16,"type":"u16"}]},
+  {"kind":"enum","name":"PaintPart","c_name":"lw_paint_part","backing":"u8","bits":8,"values":[
    {"name":"whole","value":0,"doc":"all of the object that no other row of it paints"},
    {"name":"backing","value":1,"doc":"the box behind a label's text"},
    {"name":"text","value":2,"doc":"a label's text, or the value of a constant"},
@@ -950,11 +948,11 @@
    {"name":"label","bit":7,"type":"bool","doc":"a label of a front panel, whose text the row of the whole paints"},
    {"name":"shows_disabled","bit":8,"type":"bool","doc":"a disable structure that shows a disabled frame"},
    {"name":"unused_9","bit":9,"type":"u23"}]},
-  {"kind":"enum","name":"FontWeight","c_name":"lw_font_weight","backing":"u16","open":true,"values":[
+  {"kind":"enum","name":"FontWeight","c_name":"lw_font_weight","backing":"u16","bits":16,"open":true,"values":[
    {"name":"normal","value":0},
    {"name":"bold","value":1000},
    {"name":"not_set","value":32768}]},
-  {"kind":"enum","name":"MeasureFlavor","c_name":"lw_measure_flavor","backing":"u16","open":true,"doc":"The flavor of a measure type: which waveform or other measure it is.","values":[
+  {"kind":"enum","name":"MeasureFlavor","c_name":"lw_measure_flavor","backing":"u16","bits":16,"open":true,"doc":"The flavor of a measure type: which waveform or other measure it is.","values":[
    {"name":"old_float64_waveform","value":1},
    {"name":"int16_waveform","value":2},
    {"name":"float64_waveform","value":3},
@@ -974,7 +972,7 @@
    {"name":"complex_ext_waveform","value":18},
    {"name":"int64_waveform","value":19},
    {"name":"uint64_waveform","value":20}]},
-  {"kind":"enum","name":"DataKind","c_name":"lw_data_kind","backing":"u32","values":[
+  {"kind":"enum","name":"DataKind","c_name":"lw_data_kind","backing":"u32","bits":32,"values":[
    {"name":"typed","value":0},
    {"name":"boolean","value":1},
    {"name":"integer","value":2},
@@ -1001,10 +999,24 @@
    {"name":"unknown_12","bit":12,"type":"u2"},
    {"name":"unknown_14","bit":14,"type":"bool"},
    {"name":"unknown_15","bit":15,"type":"bool"}]},
-  {"kind":"enum","name":"TerminalHolderDirection","c_name":"lw_terminal_holder_direction","backing":"u8","doc":"Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no indicator.","values":[
+  {"kind":"flags","name":"PrimitiveFlags","c_name":"lw_primitive_flags","backing":"u16","doc":"Bits 16 to 31 of the obj_flags of a node of a built-in function, whose meaning depends on the function.","fields":[
+   {"name":"unknown_16","bit":0,"type":"u6"},
+   {"name":"convert_legacy","bit":6,"type":"bool"},
+   {"name":"unknown_23","bit":7,"type":"u3"},
+   {"name":"read_lines","bit":10,"type":"bool"},
+   {"name":"unknown_27","bit":11,"type":"u5"}]},
+  {"kind":"flags","name":"CaseStructureFlags","c_name":"lw_case_structure_flags","backing":"u16","fields":[
+   {"name":"unknown_16","bit":0,"type":"u8"},
+   {"name":"case_insensitive","bit":8,"type":"bool","doc":"Case Insensitive Match"},
+   {"name":"unknown_25","bit":9,"type":"u7"}]},
+  {"kind":"flags","name":"TerminalHolderFlags","c_name":"lw_terminal_holder_flags","backing":"u16","fields":[
+   {"name":"unknown_16","bit":0,"type":"u7"},
+   {"name":"glyph_hidden","bit":7,"type":"bool","doc":"the terminal hides the picture of the part it owns"},
+   {"name":"unknown_24","bit":8,"type":"u8"}]},
+  {"kind":"enum","name":"TerminalHolderDirection","c_name":"lw_terminal_holder_direction","backing":"u8","bits":8,"doc":"Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no indicator.","values":[
    {"name":"source","value":0},
    {"name":"sink","value":1}]},
-  {"kind":"enum","name":"TerminalHolderRole","c_name":"lw_terminal_holder_role","backing":"u8","values":[
+  {"kind":"enum","name":"TerminalHolderRole","c_name":"lw_terminal_holder_role","backing":"u8","bits":8,"values":[
    {"name":"plain","value":0,"doc":"a terminal of a node"},
    {"name":"constant","value":1},
    {"name":"panel","value":2,"doc":"a terminal of a control or indicator of the front panel"},
@@ -1022,7 +1034,29 @@
    {"name":"feedback","value":14,"doc":"a terminal of a feedback node"},
    {"name":"in_place_value","value":15,"doc":"of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dco_agg_ref names, inside or outside the structure: the cluster the left node takes elements out of and the right node puts them back into"},
    {"name":"in_place_element","value":16,"doc":"of such a border node, the terminal inside the structure of an element of the value"}]},
-  {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","values":[
+  {"kind":"flags","name":"TunnelFlags","c_name":"lw_tunnel_flags","backing":"u16","fields":[
+   {"name":"unknown_16","bit":0,"type":"u4"},
+   {"name":"unknown_20","bit":4,"type":"bool"},
+   {"name":"unknown_21","bit":5,"type":"bool"},
+   {"name":"unknown_22","bit":6,"type":"u2"},
+   {"name":"indexing","bit":8,"type":"bool"},
+   {"name":"unknown_25","bit":9,"type":"u7"}]},
+  {"kind":"flags","name":"CompoundArithmeticFlags","c_name":"lw_compound_arithmetic_flags","backing":"u16","fields":[
+   {"name":"operation","bit":0,"type":{"ref":"CompoundArithmeticOperation"}},
+   {"name":"unknown_19","bit":3,"type":"u13"}]},
+  {"kind":"flags","name":"CompoundArithmeticTerminalFlags","c_name":"lw_compound_arithmetic_terminal_flags","backing":"u16","fields":[
+   {"name":"invert","bit":0,"type":"bool","doc":"the terminal inverts the value it passes"},
+   {"name":"unknown_17","bit":1,"type":"u15"}]},
+  {"kind":"flags","name":"BundleByNameFlags","c_name":"lw_bundle_by_name_flags","backing":"u16","fields":[
+   {"name":"unbundle","bit":0,"type":"bool","doc":"the node takes members out of its cluster, as Unbundle By Name does"},
+   {"name":"unknown_17","bit":1,"type":"u15"}]},
+  {"kind":"flags","name":"BuildArrayTerminalFlags","c_name":"lw_build_array_terminal_flags","backing":"u16","fields":[
+   {"name":"concatenate","bit":0,"type":"bool","doc":"the input is joined to the array, not added to it as an element"},
+   {"name":"unknown_17","bit":1,"type":"u15"}]},
+  {"kind":"flags","name":"ConditionalTerminalFlags","c_name":"lw_conditional_terminal_flags","backing":"u16","fields":[
+   {"name":"stop_if_true","bit":0,"type":"bool","doc":"the loop stops when the value is true, where clear it continues while the value is true"},
+   {"name":"unknown_17","bit":1,"type":"u15"}]},
+  {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
    {"name":"bytes","value":2},
@@ -1048,12 +1082,12 @@
    {"name":"bit_14","bit":14,"type":"bool"},
    {"name":"bit_15","bit":15,"type":"bool"},
    {"name":"high","bit":16,"type":"u16"}]},
-  {"kind":"enum","name":"ColorKind","c_name":"lw_color_kind","backing":"u8","values":[
+  {"kind":"enum","name":"ColorKind","c_name":"lw_color_kind","backing":"u8","bits":8,"values":[
    {"name":"default","value":0,"doc":"the object or record stores no color: that of its class"},
    {"name":"rgb","value":1},
    {"name":"transparent","value":2,"doc":"LabVIEW's transparent color, which it stores as system color 0"},
    {"name":"system","value":3}]},
-  {"kind":"enum","name":"RouteShape","c_name":"lw_route_shape","backing":"u8","values":[
+  {"kind":"enum","name":"RouteShape","c_name":"lw_route_shape","backing":"u8","bits":8,"values":[
    {"name":"none","value":0,"doc":"LabVIEW stores no route for the wire"},
    {"name":"point","value":1,"doc":"one point and no run"},
    {"name":"path","value":2,"doc":"a line of runs from the first end to the second"},
@@ -1070,11 +1104,17 @@
    {"name":"unknown_6","bit":6,"type":"u17"},
    {"name":"inset","bit":23,"type":"bool","doc":"the text is drawn two pixels in from its bounds, not one"},
    {"name":"unknown_24","bit":24,"type":"u8"}]},
-  {"kind":"enum","name":"IconEditLayerPictureForm","c_name":"lw_icon_edit_layer_picture_form","backing":"u32","values":[
+  {"kind":"enum","name":"CompoundArithmeticOperation","c_name":"lw_compound_arithmetic_operation","backing":"u8","bits":3,"open":true,"doc":"The operation the node applies to its inputs.","values":[
+   {"name":"add","value":0},
+   {"name":"multiply","value":1},
+   {"name":"and","value":2},
+   {"name":"or","value":3},
+   {"name":"exclusive_or","value":4}]},
+  {"kind":"enum","name":"IconEditLayerPictureForm","c_name":"lw_icon_edit_layer_picture_form","backing":"u32","bits":32,"values":[
    {"name":"pixmap","value":0},
    {"name":"masked","value":1},
    {"name":"other","value":2}]},
-  {"kind":"enum","name":"RouteTurn","c_name":"lw_route_turn","backing":"u8","doc":"What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others left for `back`, a direction that goes back the way the route came becoming left.","values":[
+  {"kind":"enum","name":"RouteTurn","c_name":"lw_route_turn","backing":"u8","bits":8,"doc":"What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others left for `back`, a direction that goes back the way the route came becoming left.","values":[
    {"name":"positive","value":0,"doc":"turn toward the right or down"},
    {"name":"negative","value":1,"doc":"turn toward the left or up"},
    {"name":"unknown_2","value":2},
@@ -1083,14 +1123,14 @@
    {"name":"down_right","value":5,"doc":"fork down and right"},
    {"name":"up_right","value":6,"doc":"fork up and right"},
    {"name":"up_down","value":7,"doc":"fork up and down"}]},
-  {"kind":"enum","name":"SegmentFork","c_name":"lw_segment_fork","backing":"u8","doc":"How a route forks at a point: by a turn that forks, or at its first point by starting in several directions.","values":[
+  {"kind":"enum","name":"SegmentFork","c_name":"lw_segment_fork","backing":"u8","bits":8,"doc":"How a route forks at a point: by a turn that forks, or at its first point by starting in several directions.","values":[
    {"name":"none","value":0},
    {"name":"cross","value":1},
    {"name":"down_right","value":2},
    {"name":"up_right","value":3},
    {"name":"up_down","value":4},
    {"name":"start","value":5}]},
-  {"kind":"enum","name":"CaseRangeBound","c_name":"lw_case_range_bound","backing":"u32","doc":"How one end of a range is bounded.","values":[
+  {"kind":"enum","name":"CaseRangeBound","c_name":"lw_case_range_bound","backing":"u32","bits":32,"doc":"How one end of a range is bounded.","values":[
    {"name":"single","value":0,"doc":"one value, not a range"},
    {"name":"inclusive","value":1},
    {"name":"open","value":3,"doc":"the range has no bound at this end"}]},
@@ -1592,7 +1632,12 @@
    {"name":"dco","type":{"pointer":{"ref":"Dco"}},"tags":[23]},
    {"name":"pane","type":{"pointer":{"ref":"Pane"}},"tags":[24]},
    {"name":"arrow","type":{"pointer":{"ref":"Arrow"}},"tags":[25]},
-   {"name":"tip_strip","type":{"pointer":{"ref":"TipStrip"}},"tags":[26]}]},
+   {"name":"tip_strip","type":{"pointer":{"ref":"TipStrip"}},"tags":[26]},
+   {"name":"compound_arithmetic","type":{"pointer":{"ref":"CompoundArithmetic"}},"tags":[27]},
+   {"name":"compound_arithmetic_terminal","type":{"pointer":{"ref":"CompoundArithmeticTerminal"}},"tags":[28]},
+   {"name":"bundle_by_name","type":{"pointer":{"ref":"BundleByName"}},"tags":[29]},
+   {"name":"build_array_terminal","type":{"pointer":{"ref":"BuildArrayTerminal"}},"tags":[30]},
+   {"name":"conditional_terminal","type":{"pointer":{"ref":"ConditionalTerminal"}},"tags":[31]}]},
   {"kind":"struct","name":"Object","c_name":"lw_object","size":88,"align":8,"doc":"An object of a front panel or block diagram. Its oid is unique in the document. A member that `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"kind","type":{"ref":"ObjectKind"},"offset":2,"computed":true},
@@ -1838,10 +1883,11 @@
    {"name":"background_color","type":{"ref":"Color"},"offset":29,"doc":"of a formula node or a script node, the color behind its text"},
    {"name":"frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40,"computed":true,"doc":"the frame that holds the node"},
    {"name":"dco_agg_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":48}]},
-  {"kind":"struct","name":"Primitive","c_name":"lw_primitive","size":64,"align":8,"doc":"A node of a built-in function.","members":[
+  {"kind":"struct","name":"Primitive","c_name":"lw_primitive","size":72,"align":8,"doc":"A node of a built-in function.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"prim_res_id","type":"u32","offset":56,"doc":"the resource id of the function"},
-   {"name":"prim_index","type":"i32","offset":60}]},
+   {"name":"obj_flags","type":{"ref":"PrimitiveFlags"},"offset":56},
+   {"name":"prim_res_id","type":"u32","offset":60,"doc":"the resource id of the function"},
+   {"name":"prim_index","type":"i32","offset":64}]},
   {"kind":"struct","name":"SubVi","c_name":"lw_sub_vi","size":64,"align":8,"doc":"A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static reference to a VI.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":56,"computed":true,"doc":"the link of the block diagram to the VI it calls; null where no link of the kind its class calls names it alone"}]},
@@ -1884,24 +1930,26 @@
    {"name":"sequence_frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":144}]},
   {"kind":"struct","name":"CaseStructure","c_name":"lw_case_structure","size":208,"align":8,"members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"select_default_case","type":"i32","offset":144,"doc":"the frame that runs when no selector value matches"},
+   {"name":"obj_flags","type":{"ref":"CaseStructureFlags"},"offset":144},
+   {"name":"select_default_case","type":"i32","offset":148,"doc":"the frame that runs when no selector value matches"},
    {"name":"select_range_list","type":{"slice":{"ref":"CaseRange"}},"offset":152,"doc":"the values of the selector that choose each frame"},
    {"name":"select_range_list_2","type":{"slice":{"ref":"CaseRange"}},"offset":168,"doc":"of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of select_range_list"},
    {"name":"select_string_list","type":{"slice":"text"},"offset":184,"doc":"of a selector of strings, the strings that the ranges name by place"},
    {"name":"default_frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":200,"computed":true,"doc":"the frame select_default_case names; null where it names none"}]},
-  {"kind":"struct","name":"TerminalHolder","c_name":"lw_terminal_holder","size":88,"align":8,"doc":"The object a wire ends at: it holds the part that draws it, or names the object it stands for.","members":[
-   {"name":"dco_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8},
-   {"name":"node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16,"computed":true,"doc":"the node whose terminal it is: the node whose terminals list it, the structure on whose border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal is; null where none is found"},
-   {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"computed":true,"doc":"the wire that ends at it; null where none does"},
-   {"name":"frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"computed":true,"doc":"the frame it gives its value in or takes it from: for a terminal on a structure's border, the frame its side faces"},
-   {"name":"pair","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40,"computed":true,"doc":"of a side of a shift register, the terminal in the same frame of its right side, or of a right side that of its first left side; of a terminal of a border node of an In Place Element structure, the terminal of its role at its place on the other node of its pair"},
-   {"name":"name","type":"text","offset":48,"computed":true,"doc":"the name the terminal shows: of a panel terminal, the label of its control; of a property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty where none of these is"},
-   {"name":"index","type":"u32","offset":64,"computed":true,"doc":"its place in the terminals of its node, or of the border object it is a side of"},
-   {"name":"direction","type":{"ref":"TerminalHolderDirection"},"offset":68,"computed":true},
-   {"name":"role","type":{"ref":"TerminalHolderRole"},"offset":69,"computed":true,"doc":"what the terminal is, by the object it holds or names"},
-   {"name":"area","type":{"ref":"Rect"},"offset":70,"computed":true,"doc":"where it lies in the coordinates of its heap: the area of the part that draws it, of a panel terminal its own, of a constant's terminal that of the control that shows the value"},
-   {"name":"attach","type":{"ref":"Point"},"offset":78,"computed":true,"doc":"the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the part that draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out"}]},
+  {"kind":"struct","name":"TerminalHolder","c_name":"lw_terminal_holder","size":96,"align":8,"doc":"The object a wire ends at: it holds the part that draws it, or names the object it stands for.","members":[
+   {"name":"obj_flags","type":{"ref":"TerminalHolderFlags"},"offset":0},
+   {"name":"dco_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16},
+   {"name":"node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"computed":true,"doc":"the node whose terminal it is: the node whose terminals list it, the structure on whose border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal is; null where none is found"},
+   {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"computed":true,"doc":"the wire that ends at it; null where none does"},
+   {"name":"frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40,"computed":true,"doc":"the frame it gives its value in or takes it from: for a terminal on a structure's border, the frame its side faces"},
+   {"name":"pair","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":48,"computed":true,"doc":"of a side of a shift register, the terminal in the same frame of its right side, or of a right side that of its first left side; of a terminal of a border node of an In Place Element structure, the terminal of its role at its place on the other node of its pair"},
+   {"name":"name","type":"text","offset":56,"computed":true,"doc":"the name the terminal shows: of a panel terminal, the label of its control; of a property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty where none of these is"},
+   {"name":"index","type":"u32","offset":72,"computed":true,"doc":"its place in the terminals of its node, or of the border object it is a side of"},
+   {"name":"direction","type":{"ref":"TerminalHolderDirection"},"offset":76,"computed":true},
+   {"name":"role","type":{"ref":"TerminalHolderRole"},"offset":77,"computed":true,"doc":"what the terminal is, by the object it holds or names"},
+   {"name":"area","type":{"ref":"Rect"},"offset":78,"computed":true,"doc":"where it lies in the coordinates of its heap: the area of the part that draws it, of a panel terminal its own, of a constant's terminal that of the control that shows the value"},
+   {"name":"attach","type":{"ref":"Point"},"offset":86,"computed":true,"doc":"the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the part that draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out"}]},
   {"kind":"struct","name":"Terminal","c_name":"lw_terminal","size":104,"align":8,"doc":"The part that draws a terminal. On a structure's border, a tunnel or shift register owns the terminals of its outer and inner sides.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
    {"name":"term_bounds","type":{"ref":"Rect"},"offset":16},
@@ -1915,14 +1963,15 @@
    {"name":"i","type":"i32","offset":64,"doc":"of a terminal of a Bundle or Unbundle By Name node, the place of the member of the cluster it names"},
    {"name":"xnode_terminal_text","type":"text","offset":72,"doc":"of a terminal of an XNode, its name"},
    {"name":"property_items","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":88,"doc":"of a terminal of a property node, the properties it reads or writes"}]},
-  {"kind":"struct","name":"Tunnel","c_name":"lw_tunnel","size":144,"align":8,"doc":"A tunnel through a structure's border: it owns the terminals of its outer and inner sides.","members":[
+  {"kind":"struct","name":"Tunnel","c_name":"lw_tunnel","size":152,"align":8,"doc":"A tunnel through a structure's border: it owns the terminals of its outer and inner sides.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
-   {"name":"indexer","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":104,"doc":"on a loop, the terminal that indexes an array per iteration"},
-   {"name":"tunnel_type","type":"i32","offset":112},
-   {"name":"default_tunnel_type","type":"i32","offset":116},
-   {"name":"tunnel_link_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":120},
-   {"name":"condition_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":128,"doc":"on a For Loop, the terminal that decides whether the tunnel takes an iteration's value"},
-   {"name":"peer_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":136,"doc":"on a flat sequence, the tunnel of the next or previous frame it passes its value to"}]},
+   {"name":"obj_flags","type":{"ref":"TunnelFlags"},"offset":104},
+   {"name":"indexer","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"on a loop, the terminal that indexes an array per iteration"},
+   {"name":"tunnel_type","type":"i32","offset":120},
+   {"name":"default_tunnel_type","type":"i32","offset":124},
+   {"name":"tunnel_link_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":128},
+   {"name":"condition_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":136,"doc":"on a For Loop, the terminal that decides whether the tunnel takes an iteration's value"},
+   {"name":"peer_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":144,"doc":"on a flat sequence, the tunnel of the next or previous frame it passes its value to"}]},
   {"kind":"struct","name":"ShiftRegister","c_name":"lw_shift_register","size":128,"align":8,"doc":"A side of a shift register of a loop, or a terminal of a feedback node.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
    {"name":"left_registers","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":104,"doc":"of a right side, its left sides"},
@@ -1975,6 +2024,21 @@
    {"name":"background_color","type":{"ref":"Color"},"offset":5}]},
   {"kind":"struct","name":"TipStrip","c_name":"lw_tip_strip","size":16,"align":8,"doc":"The texts that describe the object that holds it.","members":[
    {"name":"tip_texts","type":{"slice":"text"},"offset":0}]},
+  {"kind":"struct","name":"CompoundArithmetic","c_name":"lw_compound_arithmetic","size":64,"align":8,"doc":"A Compound Arithmetic node.","members":[
+   {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
+   {"name":"obj_flags","type":{"ref":"CompoundArithmeticFlags"},"offset":56}]},
+  {"kind":"struct","name":"CompoundArithmeticTerminal","c_name":"lw_compound_arithmetic_terminal","size":112,"align":8,"doc":"A terminal of a Compound Arithmetic node.","members":[
+   {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
+   {"name":"obj_flags","type":{"ref":"CompoundArithmeticTerminalFlags"},"offset":104}]},
+  {"kind":"struct","name":"BundleByName","c_name":"lw_bundle_by_name","size":64,"align":8,"doc":"A Bundle By Name or an Unbundle By Name node.","members":[
+   {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
+   {"name":"obj_flags","type":{"ref":"BundleByNameFlags"},"offset":56}]},
+  {"kind":"struct","name":"BuildArrayTerminal","c_name":"lw_build_array_terminal","size":112,"align":8,"doc":"A terminal of a Build Array node.","members":[
+   {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
+   {"name":"obj_flags","type":{"ref":"BuildArrayTerminalFlags"},"offset":104}]},
+  {"kind":"struct","name":"ConditionalTerminal","c_name":"lw_conditional_terminal","size":112,"align":8,"doc":"The terminal that stops or continues a loop.","members":[
+   {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
+   {"name":"obj_flags","type":{"ref":"ConditionalTerminalFlags"},"offset":104}]},
   {"kind":"struct","name":"IconEditLayerPicture","c_name":"lw_icon_edit_layer_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
    {"name":"form","type":{"ref":"IconEditLayerPictureForm"},"offset":0},
    {"name":"bounds","type":{"ref":"Rect"},"offset":4},

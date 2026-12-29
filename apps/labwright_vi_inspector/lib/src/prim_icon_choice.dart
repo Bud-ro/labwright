@@ -17,8 +17,7 @@ const Set<LwObjectClass> _singleOpClasses = {
   LwObjectClass.replaceArraySubset,
 };
 
-const int _compoundOpShift = 16;
-const int _byteMask = 0xff;
+const int _compoundOperationBits = 3;
 const int _compoundRowsBase = 0x100;
 const int _buildArrayRowsLead = 1;
 const int _buildArrayRowsLimit = 36;
@@ -83,10 +82,11 @@ int? scenePrimResId(SceneObject o) => o.primResId;
 
 int? sceneIconBaseKey(SceneObject o) {
   final id = o.primResId;
+  final flags = o.model.primitive?.objFlags;
   if (id != null) {
     final name = primitiveName(id);
     for (final option in PrimIconOption.values) {
-      if (option.primitive == name && option.on(o.objFlags)) {
+      if (option.primitive == name && flags != null && option.on(flags)) {
         return primIconOptionKeyOf(id, option);
       }
     }
@@ -101,10 +101,12 @@ int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
       if (c.cls == LwObjectClass.terminalHolder) c,
   ];
   var rows = 0;
-  if (node.cls == LwObjectClass.compoundArithmetic) {
+  if (node.model.compoundArithmetic case final compound?) {
+    final flags = compound.objFlags;
     rows =
         _compoundRowsBase |
-        ((node.objFlags.bits >> _compoundOpShift) & _byteMask);
+        flags.operation.value |
+        flags.unknown19 << _compoundOperationBits;
   } else if (node.cls == LwObjectClass.buildArray &&
       holders.length >= 2 &&
       holders.length <= _buildArrayRowsLimit) {
@@ -112,7 +114,9 @@ int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
     for (final holder in holders.skip(1)) {
       final concatenates = scene
           .childrenOf(holder)
-          .any((t) => t.objFlags.concatenate);
+          .any(
+            (t) => t.model.buildArrayTerminal?.objFlags.concatenate ?? false,
+          );
       rows = (rows << 1) | (concatenates ? 1 : 0);
     }
   }

@@ -87,7 +87,27 @@ const Ordered = struct {
     }
 };
 
-const named_flags: u32 = @bitCast(lw.tree.Object.Flags{ .indicator = true, .label_hidden = true, .label_no_backing = true, .input = true, .sink = true, .concatenate = true, .convert_legacy = true, .glyph_hidden = true, .tunnel_hollow = true, .read_lines = true });
+/// DRAFT: The bits of a packed struct of flags `F` that a member of a name other than unknown_N holds.
+fn namedBits(F: type) u32 {
+    var mask: u32 = 0;
+    var at: u5 = 0;
+    for (@typeInfo(F).@"struct".field_names, @typeInfo(F).@"struct".field_types) |name, T| {
+        if (!std.mem.startsWith(u8, name, "unknown_")) mask |= ((1 << @bitSizeOf(T)) - 1) << at;
+        at +%= @bitSizeOf(T);
+    }
+    return mask;
+}
+
+/// DRAFT: The bits of the obj_flags of an object of `kind` that the model names: those of `Object.Flags`, and
+/// those of the obj_flags the struct of its kind holds.
+fn namedFlags(kind: lw.tree.Object.Kind) u32 {
+    inline for (comptime std.enums.values(lw.tree.Object.Kind)) |k| {
+        if (comptime heap.ClassFlags(k)) |F| {
+            if (kind == k) return comptime namedBits(lw.tree.Object.Flags) | namedBits(F) << 16;
+        }
+    }
+    return comptime namedBits(lw.tree.Object.Flags);
+}
 
 const FlagBits = struct {
     ctx: *Ctx,
@@ -96,10 +116,10 @@ const FlagBits = struct {
     seen: u32 = 0,
 
     pub fn object(s: *FlagBits, held: objects.Held) void {
-        const fresh = @as(u32, @bitCast(held.object.obj_flags)) & ~named_flags & ~s.seen;
+        const fresh = heap.flagsWord(held.object) & ~namedFlags(held.object.kind) & ~s.seen;
         s.seen |= fresh;
         for (0..32) |bit| {
-            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.tree.Object.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
+            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which the model does not name for its kind, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
         }
     }
 };
@@ -158,7 +178,7 @@ const Kinds = struct {
                 }
                 s.label(o, o.as.wire.label);
             },
-            .node, .sub_vi, .variable, .call_library, .property_node, .invoke_node => s.node(o, o.as.node.*),
+            .node, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .compound_arithmetic, .bundle_by_name => s.node(o, o.as.node.*),
             .primitive => s.node(o, o.as.primitive.node),
             .structure, .loop, .flat_sequence, .case_structure => {
                 s.node(o, o.as.structure.node);
@@ -166,13 +186,13 @@ const Kinds = struct {
             },
             .terminal_holder => {
                 if (o.as.terminal_holder.dco_ref) |d| {
-                    if (d.owner == o and d.kind != .terminal and d.kind != .tunnel and d.kind != .shift_register and d.kind != .constant) s.ctx.fail("the part of a terminal holder is an object of class 0x{x}", .{@backingInt(d.class)});
+                    if (d.owner == o and !d.kind.is(lw.tree.Terminal) and d.kind != .constant) s.ctx.fail("the part of a terminal holder is an object of class 0x{x}", .{@backingInt(d.class)});
                 }
                 s.label(o, o.as.terminal_holder.label);
             },
             .constant => s.one(o, "the control", o.as.constant.ddo_ref, .control),
             .dco => s.one(o, "the control", o.as.dco.ddo_ref, .control),
-            .terminal, .tunnel, .shift_register => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
+            .terminal, .tunnel, .shift_register, .compound_arithmetic_terminal, .build_array_terminal, .conditional_terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
             .property_item, .label, .part, .control, .pane, .arrow, .tip_strip => {},
         }
     }
@@ -198,7 +218,7 @@ const Constants = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .vi = visitWith(Lifted) }, .expect = .{ .documents = 240, .violations = 5386, .reason = "63 documents of LabVIEW 8.0 and 8.5 keep in rest 4839 text_rec_field fields, as the numbers they store; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnel_conditions lists of loops in rest, which those versions write in some files and not in others; 3 documents keep 9 property_items lists that are no run of objects; 1 snippet keeps the 2 compressed_wire_table fields of its broken wires, which store no route `rsrc/route.zig` reads; 13 documents keep the std_num_min, std_num_max and std_num_inc of 23 numerics, which store a record, not decoded; 3 documents keep the select_range_list_2 of 3 case structures whose first two fields are bytes, not decoded; 7 documents before LabVIEW 10.0 keep the default_data of 14 DCOs, a value the data space holds, with which control_defaults_agree confirms it agrees" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .vi = visitWith(Ordered) } },
-    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.tree.Object.Flags names", .check = .{ .vi = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
+    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that the model names for its kind: those lw.tree.Object.Flags names, and those the obj_flags of the struct of its kind names", .check = .{ .vi = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 190032, .reason = "a document violates it once per bit that an object sets where the model does not name it for the object's kind: bits 1, 4, 5, 6, 8, 10, 16, 17, 18, 20 and 21 in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 22 in 8696, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 24 in 3619, 23 in 2043, 30 in 2028, 27 in 1043, 26 in 908, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .vi = visitWith(Owners) } },
     .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .vi = visitWith(Kinds) } },
     .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has, alone of the objects it holds", .check = .{ .vi = visitWith(Constants) } },

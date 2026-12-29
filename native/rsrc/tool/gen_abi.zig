@@ -416,7 +416,7 @@ fn writeHeader(g: *Gen) !void {
                 const e = @typeInfo(T).@"enum";
                 try out.writeByte('\n');
                 try comment(g, g.docs.get(comptime docPath(T)), "");
-                try out.writeAll("typedef enum " ++ c ++ " : " ++ comptime cScalar(e.tag_type) ++ " {\n");
+                try out.writeAll("typedef enum " ++ c ++ " : " ++ comptime cScalar(@Int(@typeInfo(e.tag_type).int.signedness, @sizeOf(e.tag_type) * 8)) ++ " {\n");
                 inline for (e.field_names, e.field_values) |name, v| {
                     try comment(g, g.docs.get(comptime docPath(T) ++ "." ++ name), "  ");
                     try out.print("  {s}_{s} = {d},\n", .{ comptime upper(c), comptime upper(name), v });
@@ -563,7 +563,8 @@ fn writeJson(g: *Gen) !void {
         switch (comptime category(T)) {
             .@"enum" => {
                 const e = @typeInfo(T).@"enum";
-                try j.string("backing", @typeName(e.tag_type));
+                try j.string("backing", @typeName(@Int(@typeInfo(e.tag_type).int.signedness, @sizeOf(e.tag_type) * 8)));
+                try j.int("bits", @bitSizeOf(e.tag_type));
                 try j.flag("open", e.mode == .nonexhaustive);
                 try j.doc(g.docs.get(comptime docPath(T)));
                 try out.writeAll(",\"values\":[");

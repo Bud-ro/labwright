@@ -1507,7 +1507,7 @@ class BdDiagramPainter extends CustomPainter {
             disabled: structDisabled,
             error: errorCaseOids.contains(object.oid),
           );
-          if (object.objFlags.tunnelHollow) {
+          if (object.model.caseStructure?.objFlags.caseInsensitive ?? false) {
             _drawCaseInsensitiveBadge(
               canvas,
               rect,

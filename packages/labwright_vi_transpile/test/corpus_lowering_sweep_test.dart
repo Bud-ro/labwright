@@ -505,6 +505,8 @@ Iterable<LwObject> _diagramObjects(LvViUnit unit) sync* {
 const Set<LwObjectKind> _loweredKinds = {
   LwObjectKind.primitive,
   LwObjectKind.node,
+  LwObjectKind.compoundArithmetic,
+  LwObjectKind.bundleByName,
   LwObjectKind.propertyNode,
   LwObjectKind.invokeNode,
 };
@@ -799,6 +801,7 @@ List<String>? _loweringOf(LvPrimUnit node, LvDataflow flow) {
           port: port,
           type: edge.type,
           roleFlags: node.portRoleFlags[port] ?? 0,
+          inverts: node.invertedPorts.contains(port),
           expression: 'x',
           memberName: node.portMemberName[port],
         ),
@@ -814,7 +817,8 @@ List<String>? _loweringOf(LvPrimUnit node, LvDataflow flow) {
       portDrawnTop: node.portDrawnTop,
       requireImport: (_) {},
       names: LvNaming(),
-      nodeFlags: node.nodeFlags,
+      compoundOperation: node.compoundOperation,
+      unbundles: node.unbundles,
     ),
   );
 }

@@ -291,7 +291,7 @@ final class _Generator {
         out.writeln('int get $field => bits >> $bit & ${(1 << int.parse(type.substring(1))) - 1};');
       } else {
         final e = _named(type);
-        final mask = (1 << (8 * _sizes[e['backing']]!)) - 1;
+        final mask = (1 << (e['bits']! as int)) - 1;
         out.writeln(
           'Lw${e['name']} get $field => Lw${e['name']}${e['open'] == true ? '' : '.of'}(bits >> $bit & $mask);',
         );

@@ -639,6 +639,7 @@ class _FunctionEmitter {
         port: port,
         type: edge.type,
         roleFlags: unit.portRoleFlags[port] ?? 0,
+        inverts: unit.invertedPorts.contains(port),
         expression: isInput ? _bound(edge.source, unit.oid) : names.wire(edge.type, decoded: unit.label),
         memberName: unit.portMemberName[port],
         constantText: producer is LvConstUnit ? producer.constant?.text : null,
@@ -660,7 +661,8 @@ class _FunctionEmitter {
       portRoleFlags: unit.portRoleFlags,
       requireImport: library.imports.add,
       names: names,
-      nodeFlags: unit.nodeFlags,
+      compoundOperation: unit.compoundOperation,
+      unbundles: unit.unbundles,
     );
     final statements = lvPrimLowering(call);
     if (statements == null) {

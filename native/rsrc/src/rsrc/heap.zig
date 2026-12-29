@@ -444,7 +444,7 @@ fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []cons
     var all = before;
     const info = @typeInfo(S).@"struct";
     for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
-        if (model.isComputed(S, name)) continue;
+        if (model.isComputed(S, name) or in_kind and std.mem.eql(u8, name, class_flags)) continue;
         if (model.isBase(T)) {
             all = membersIn(T, in_kind, base + @offsetOf(S, name), all);
         } else if (@hasField(catalog.FieldId, name)) {
@@ -452,6 +452,43 @@ fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []cons
         }
     }
     return all;
+}
+
+/// DRAFT: The member of the struct of a kind that holds bits 16 to 31 of the obj_flags of its objects, which
+/// `Object.obj_flags` holds for every other kind.
+const class_flags = "obj_flags";
+const class_shift = 16;
+
+/// DRAFT: The type of the bits 16 to 31 of obj_flags that the struct of `kind` holds; null where it holds none.
+pub fn ClassFlags(comptime kind: Object.Kind) ?type {
+    if (kind == .other or !@hasField(KindOf(kind), class_flags)) return null;
+    return @FieldType(KindOf(kind), class_flags);
+}
+
+/// DRAFT: Moves bits 16 to 31 of `o.obj_flags` into the struct of its kind, where that struct holds them.
+fn splitFlags(o: *Object) void {
+    inline for (comptime std.enums.values(Object.Kind)) |k| {
+        if (comptime ClassFlags(k) != null) {
+            if (o.kind == k) {
+                @field(@field(o.as, @tagName(k)), class_flags) = @bitCast(o.obj_flags.unknown_16);
+                o.obj_flags.unknown_16 = 0;
+            }
+        }
+    }
+}
+
+/// DRAFT: The obj_flags `o` stores: `o.obj_flags`, and bits 16 to 31 from the struct of its kind where it holds them.
+pub fn flagsWord(o: *const Object) u32 {
+    const low: u32 = @bitCast(o.obj_flags);
+    inline for (comptime std.enums.values(Object.Kind)) |k| {
+        if (comptime ClassFlags(k) != null) {
+            if (o.kind == k) {
+                const high: u16 = @bitCast(@field(@field(o.as, @tagName(k)), class_flags));
+                return low | @as(u32, high) << class_shift;
+            }
+        }
+    }
+    return low;
 }
 
 /// DRAFT: The struct that holds the members of an object of `kind` beyond those of every object.
@@ -478,6 +515,7 @@ fn get(comptime m: Member, o: *const Object) *const m.T {
 
 fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
     if (m.T == Route) return v.shape == .none;
+    if (m.T == model.Object.Flags) return @as(u32, @bitCast(v.*)) == 0 and flagsWord(o) & ~@as(u32, std.math.maxInt(u16)) == 0;
     if (m.T == Data) {
         if (comptime std.mem.findScalar(catalog.FieldId, &catalog.type_defaulted, m.id) == null) return eql(v.*, Data.empty);
         const t = typeOf(o) orelse return eql(v.*, Data.empty);
@@ -673,7 +711,7 @@ fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{O
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
-        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip => |k| {
+        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal => |k| {
             const Pair = extern struct { object: Object, members: KindOf(k) };
             const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
             pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);
@@ -986,6 +1024,7 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
+                if (m.T == model.Object.Flags) splitFlags(o);
                 if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.scratch, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
                 if (m.T == Slice(u8)) try d.texts.append(d.scratch, @ptrCast(p));
                 if (comptime isRecord(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
@@ -1046,7 +1085,8 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v } },
         model.Point => .{ .kind = .point, .as = .{ .point = v } },
         model.Color => .{ .kind = .color, .as = .{ .color = v } },
-        model.Object.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
+        model.Object.Flags => .{ .kind = .number, .as = .{ .number = @bitCast(flagsWord(o)) } },
+        u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
         model.Wire.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },

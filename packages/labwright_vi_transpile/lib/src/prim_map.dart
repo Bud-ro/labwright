@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwCompoundArithmeticOperation, LwObjectClass;
 
 import 'format_string.dart';
 import 'naming.dart';
@@ -29,6 +29,7 @@ class LvPrimTerminal {
     required this.port,
     required this.type,
     required this.roleFlags,
+    this.inverts = false,
     required this.expression,
     this.memberName,
     this.constantText,
@@ -39,6 +40,8 @@ class LvPrimTerminal {
   final LvWireType type;
 
   final int roleFlags;
+
+  final bool inverts;
 
   final String? expression;
 
@@ -58,7 +61,8 @@ class LvPrimCall {
     required this.portDrawnTop,
     required this.requireImport,
     required this.names,
-    required this.nodeFlags,
+    this.compoundOperation,
+    this.unbundles,
     this.primResId,
     this.portRoleFlags = const {},
   });
@@ -69,7 +73,9 @@ class LvPrimCall {
 
   final int classCode;
 
-  final int? nodeFlags;
+  final LwCompoundArithmeticOperation? compoundOperation;
+
+  final bool? unbundles;
 
   final List<LvPrimTerminal> inputs;
 
@@ -277,35 +283,34 @@ abstract final class LvInitializeArrayRole {
 }
 
 enum LvCompoundMode {
-  add(0, 'Add'),
+  add(LwCompoundArithmeticOperation.add, 'Add'),
 
-  multiply(1, 'Multiply'),
+  multiply(LwCompoundArithmeticOperation.multiply, 'Multiply'),
 
-  and(2, 'AND'),
+  and(LwCompoundArithmeticOperation.and, 'AND'),
 
-  or(3, 'OR'),
+  or(LwCompoundArithmeticOperation.or, 'OR'),
 
-  exclusiveOr(4, 'Exclusive OR');
+  exclusiveOr(LwCompoundArithmeticOperation.exclusiveOr, 'Exclusive OR');
 
-  const LvCompoundMode(this.selector, this.opName);
+  const LvCompoundMode(this.operation, this.opName);
 
-  final int selector;
+  final LwCompoundArithmeticOperation operation;
 
   final String opName;
 
-  static LvCompoundMode? ofNodeFlags(int? nodeFlags) => nodeFlags == null ? null : _bySelector[(nodeFlags >> 16) & 0x7];
-
-  static final Map<int, LvCompoundMode> _bySelector = {for (final mode in values) mode.selector: mode};
+  static LvCompoundMode? of(LwCompoundArithmeticOperation? operation) {
+    for (final mode in values) {
+      if (mode.operation == operation) return mode;
+    }
+    return null;
+  }
 }
 
 const Map<LvCompoundMode, String> kLvLoweredCompoundModes = {
   LvCompoundMode.add: '+',
   LvCompoundMode.exclusiveOr: '^',
 };
-
-const int kLvCompoundInversionBit = 0x10000;
-
-const int kLvByNameUnbundlesBit = 0x10000;
 
 String lvPrimUnmappedReason(LvPrimCall call) {
   if (call.op case final op?) {
@@ -340,11 +345,11 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         ].join('/')})';
   }
   if (nodeClass == LvNodeClass.byName) {
-    if (call.nodeFlags == null) {
-      return 'Bundle/Unbundle By Name (class 0x${call.classCode.toRadixString(16)}) carries no '
-          'flags word, and [kLvByNameUnbundlesBit] is the only reading that separates the two';
+    final unbundles = call.unbundles;
+    if (unbundles == null) {
+      return 'Bundle/Unbundle By Name (class 0x${call.classCode.toRadixString(16)}) does not say '
+          'whether it unbundles';
     }
-    final unbundles = (call.nodeFlags! & kLvByNameUnbundlesBit) != 0;
     final members = unbundles ? call.outputs : call.inputs;
     final cluster = (unbundles ? call.inputs : call.outputs).firstOrNull?.type;
     final shape = cluster == null ? null : _ClusterShape.of(cluster);
@@ -355,11 +360,12 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'member terminals name no member on their own record';
   }
   if (nodeClass == LvNodeClass.compoundArithmetic) {
-    final mode = LvCompoundMode.ofNodeFlags(call.nodeFlags);
+    final mode = LvCompoundMode.of(call.compoundOperation);
     if (mode == null || !kLvLoweredCompoundModes.containsKey(mode)) {
-      final selects = call.nodeFlags == null
-          ? 'no mode, carrying no flags word'
-          : 'mode ${(call.nodeFlags! >> 16) & 0x7}';
+      final selects = switch (call.compoundOperation) {
+        null => 'no mode',
+        final operation => 'mode ${operation.value}',
+      };
       return 'Compound Arithmetic (class 0x${call.classCode.toRadixString(16)}) selects $selects'
           '${mode == null ? '' : ' (${mode.opName})'}, which no published test vector decides, '
           'and a wrong reduction is a silently wrong value';
@@ -367,7 +373,7 @@ String lvPrimUnmappedReason(LvPrimCall call) {
     final inverted = [
       ...call.inputs,
       ...call.outputs,
-    ].where((terminal) => terminal.roleFlags & kLvCompoundInversionBit != 0);
+    ].where((terminal) => terminal.inverts);
     if (inverted.isNotEmpty) {
       return 'Compound Arithmetic (class 0x${call.classCode.toRadixString(16)}) carries the '
           'per-terminal inversion bit on ${inverted.length} of ${call.inputs.length + call.outputs.length} '
@@ -877,10 +883,10 @@ List<String>? _unbundle(LvPrimCall call) {
   return statements;
 }
 
-List<String>? _byName(LvPrimCall call) => switch (call.nodeFlags) {
+List<String>? _byName(LvPrimCall call) => switch (call.unbundles) {
   null => null,
-  final flags when flags & kLvByNameUnbundlesBit != 0 => _unbundleByName(call),
-  _ => _bundleByName(call),
+  true => _unbundleByName(call),
+  false => _bundleByName(call),
 };
 
 List<String>? _unbundleByName(LvPrimCall call) {
@@ -1072,6 +1078,7 @@ List<String>? _elementwise(LvPrimCall call) {
           port: operand.port,
           type: operand.type.scalar,
           roleFlags: operand.roleFlags,
+          inverts: operand.inverts,
           expression: '${arrayOf[operand.port]}[$index]',
         ),
     ],
@@ -1081,6 +1088,7 @@ List<String>? _elementwise(LvPrimCall call) {
           port: result.port,
           type: result.type.scalar,
           roleFlags: result.roleFlags,
+          inverts: result.inverts,
           expression: scalarOf[result.port] = call.names.wire(result.type.scalar),
         ),
     ],
@@ -1088,7 +1096,8 @@ List<String>? _elementwise(LvPrimCall call) {
     portDrawnTop: call.portDrawnTop,
     requireImport: call.requireImport,
     names: call.names,
-    nodeFlags: call.nodeFlags,
+    compoundOperation: call.compoundOperation,
+    unbundles: call.unbundles,
   );
   final body = _lowerDirect(scalar);
   if (body == null) return null;
@@ -1361,18 +1370,18 @@ List<String>? _replaceArraySubset(LvPrimCall call) {
 
 List<String>? _compoundArithmetic(LvPrimCall call) {
   if (call.outputs.length != 1 || !call.hasSoleSourceTerminal || call.inputs.length < 2) return null;
-  final mode = LvCompoundMode.ofNodeFlags(call.nodeFlags);
+  final mode = LvCompoundMode.of(call.compoundOperation);
   final operator = kLvLoweredCompoundModes[mode];
   if (operator == null) return null;
   final out = call.outputs.single;
-  if (out.roleFlags & kLvCompoundInversionBit != 0) return null;
+  if (out.inverts) return null;
   final kind = out.type.numeric;
   if (kind == null || out.type.dims != 0) return null;
   if (kind.isFloat) return null;
   final ordered = call.inputsTopDown;
   if (ordered == null) return null;
   for (final operand in ordered) {
-    if (operand.roleFlags & kLvCompoundInversionBit != 0) return null;
+    if (operand.inverts) return null;
     if (operand.type.dims != 0 || operand.type.numeric != kind) return null;
   }
   final name = out.expression;

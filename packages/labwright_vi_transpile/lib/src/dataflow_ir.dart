@@ -147,7 +147,9 @@ class LvPrimUnit extends LvUnit {
     required this.outputPorts,
     required this.portRoleFlags,
     required this.portDrawnTop,
-    required this.nodeFlags,
+    required this.compoundOperation,
+    required this.unbundles,
+    required this.invertedPorts,
     required this.portMemberName,
   });
 
@@ -172,7 +174,11 @@ class LvPrimUnit extends LvUnit {
 
   final Map<int, int> portDrawnTop;
 
-  final int? nodeFlags;
+  final LwCompoundArithmeticOperation? compoundOperation;
+
+  final bool? unbundles;
+
+  final Set<int> invertedPorts;
 
   final Map<int, String> portMemberName;
 }
@@ -663,6 +669,8 @@ class _Builder {
     LwObjectKind.flatSequence ||
     LwObjectKind.caseStructure => object.class$ == LwObjectClass.xnode ? _primUnit(object) : _structUnit(object),
     LwObjectKind.node => _primUnit(object),
+    LwObjectKind.compoundArithmetic ||
+    LwObjectKind.bundleByName ||
     LwObjectKind.primitive ||
     LwObjectKind.callLibrary ||
     LwObjectKind.variable ||
@@ -721,6 +729,7 @@ class _Builder {
     final node = object.node!;
     final inputs = <int>[], outputs = <int>[];
     final roleFlags = <int, int>{}, drawnTop = <int, int>{};
+    final invertedPorts = <int>{};
     final memberName = <int, String>{};
     for (final holder in node.terminals) {
       final port = holder.oid;
@@ -728,6 +737,7 @@ class _Builder {
       ownerOfPort[port] = object.oid;
       (terminal.direction == LwTerminalHolderDirection.sink ? inputs : outputs).add(port);
       roleFlags[port] = terminal.dcoRef?.objFlags.bits ?? 0;
+      if (terminal.dcoRef?.compoundArithmeticTerminal?.objFlags.invert ?? false) invertedPorts.add(port);
       if (_trimmed(terminal.name) case final name?) memberName[port] = name;
       drawnTop[port] = terminal.attach.v;
     }
@@ -742,7 +752,9 @@ class _Builder {
       outputPorts: outputs,
       portRoleFlags: roleFlags,
       portDrawnTop: drawnTop,
-      nodeFlags: object.objFlags.bits,
+      compoundOperation: object.compoundArithmetic?.objFlags.operation,
+      unbundles: object.bundleByName?.objFlags.unbundle,
+      invertedPorts: invertedPorts,
       portMemberName: memberName,
     );
   }
@@ -838,7 +850,9 @@ class _Builder {
           partnerOid: partner,
           outerIsSink: outer?.terminalHolder!.direction == LwTerminalHolderDirection.sink,
           polarity: role == LvTerminalRole.conditional
-              ? (border.objFlags.concatenate ? LvConditionalPolarity.stopIfTrue : LvConditionalPolarity.continueIfTrue)
+              ? ((border.conditionalTerminal?.objFlags.stopIfTrue ?? false)
+                    ? LvConditionalPolarity.stopIfTrue
+                    : LvConditionalPolarity.continueIfTrue)
               : null,
         ),
       );

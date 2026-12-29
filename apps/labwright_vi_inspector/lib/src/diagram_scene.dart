@@ -105,6 +105,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.node =>
     o.class$ == LwObjectClass.sourceNode ? SceneRole.wire : SceneRole.node,
   LwObjectKind.primitive ||
+  LwObjectKind.compoundArithmetic ||
+  LwObjectKind.bundleByName ||
   LwObjectKind.subVi ||
   LwObjectKind.variable ||
   LwObjectKind.callLibrary ||
@@ -118,6 +120,9 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
         : SceneRole.terminal,
   LwObjectKind.terminalHolder ||
   LwObjectKind.terminal ||
+  LwObjectKind.compoundArithmeticTerminal ||
+  LwObjectKind.buildArrayTerminal ||
+  LwObjectKind.conditionalTerminal ||
   LwObjectKind.tunnel ||
   LwObjectKind.shiftRegister ||
   LwObjectKind.propertyItem ||

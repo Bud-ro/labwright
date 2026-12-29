@@ -48,11 +48,10 @@ fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc, *const l
     }.run;
 }
 
-const node_kinds = [_]lw.tree.Object.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
 const structure_kinds = [_]lw.tree.Object.Kind{ .structure, .loop, .flat_sequence, .case_structure };
 
 fn isNode(o: *const lw.tree.Object) bool {
-    return std.mem.findScalar(lw.tree.Object.Kind, &node_kinds, o.kind) != null;
+    return o.kind.is(lw.tree.Node);
 }
 
 fn isStructure(o: *const lw.tree.Object) bool {
@@ -485,8 +484,9 @@ const ByName = struct {
             if (t.as.terminal_holder.direction == .sink) sinks += 1;
         }
         const n = o.as.node.terminals.len;
-        const ok = if (o.obj_flags.concatenate) sinks == 1 else sinks + 1 == n;
-        if (!ok) s.ctx.fail("bundle by name {d} with bit 16 {} has {d} sinks of {d} terminals", .{ o.oid, o.obj_flags.concatenate, sinks, n });
+        const unbundle = o.as.bundle_by_name.obj_flags.unbundle;
+        const ok = if (unbundle) sinks == 1 else sinks + 1 == n;
+        if (!ok) s.ctx.fail("bundle by name {d} that unbundles {} has {d} sinks of {d} terminals", .{ o.oid, unbundle, sinks, n });
     }
 };
 
@@ -655,7 +655,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .vi = check(PanelTerminals, true) } },
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (part_role 16), and where it has a caption (part_role 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
-    .{ .name = "by_name_directions", .statement = "a Bundle or Unbundle By Name node (class 0x63) whose obj_flags bit 16 is set has exactly one sink, and one whose bit is clear exactly one source", .check = .{ .vi = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes whose bit is clear and that have no source or several, and 20 whose bit is set and that have no sink or several" } },
+    .{ .name = "by_name_directions", .statement = "a Bundle By Name node (class 0x63) that unbundles has exactly one sink, and one that does not exactly one source", .check = .{ .vi = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes that do not unbundle and have no source or several, and 20 that unbundle and have no sink or several" } },
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose obj_flags hold input and the obj_flags of the part it owns indicator has no wire and is a source", .check = .{ .vi = check(InputIndicators, true) } },
     .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a default_data and whose td_offset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .vi = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose default_data holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .vi = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },

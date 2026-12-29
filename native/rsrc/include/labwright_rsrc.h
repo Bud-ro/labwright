@@ -237,6 +237,11 @@ typedef struct lw_dco lw_dco;
 typedef struct lw_pane lw_pane;
 typedef struct lw_arrow lw_arrow;
 typedef struct lw_tip_strip lw_tip_strip;
+typedef struct lw_compound_arithmetic lw_compound_arithmetic;
+typedef struct lw_compound_arithmetic_terminal lw_compound_arithmetic_terminal;
+typedef struct lw_bundle_by_name lw_bundle_by_name;
+typedef struct lw_build_array_terminal lw_build_array_terminal;
+typedef struct lw_conditional_terminal lw_conditional_terminal;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -775,6 +780,11 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_PANE = 24,
   LW_OBJECT_KIND_ARROW = 25,
   LW_OBJECT_KIND_TIP_STRIP = 26,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 27,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 28,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 29,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 30,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 31,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -1335,7 +1345,8 @@ typedef uint32_t lw_data_space_flags;
 #define LW_DATA_SPACE_FLAGS_HIGH 0x7fff0000u
 #define LW_DATA_SPACE_FLAGS_HIGH_SHIFT 16
 
-// The flags of an object.
+// The flags of an object: bits 0 to 15 of its obj_flags. Bits 16 to 31 mean what the object's class says, and
+// the struct of its kind holds them where it declares an obj_flags of its own.
 typedef uint32_t lw_object_flags;
 // a control that shows a value and takes none
 #define LW_OBJECT_FLAGS_INDICATOR 0x1u
@@ -1351,18 +1362,8 @@ typedef uint32_t lw_object_flags;
 #define LW_OBJECT_FLAGS_INPUT 0x4000u
 // a terminal that takes its wire's value
 #define LW_OBJECT_FLAGS_SINK 0x8000u
-// on Build Array, the inputs are joined; on a loop condition, stop if true
-#define LW_OBJECT_FLAGS_CONCATENATE 0x10000u
-#define LW_OBJECT_FLAGS_UNKNOWN_17 0x3e0000u
-#define LW_OBJECT_FLAGS_UNKNOWN_17_SHIFT 17
-#define LW_OBJECT_FLAGS_CONVERT_LEGACY 0x400000u
-#define LW_OBJECT_FLAGS_GLYPH_HIDDEN 0x800000u
-// on a tunnel, drawn hollow; on a case structure, Case Insensitive Match
-#define LW_OBJECT_FLAGS_TUNNEL_HOLLOW 0x1000000u
-#define LW_OBJECT_FLAGS_UNKNOWN_25 0x2000000u
-#define LW_OBJECT_FLAGS_READ_LINES 0x4000000u
-#define LW_OBJECT_FLAGS_UNKNOWN_27 0xf8000000u
-#define LW_OBJECT_FLAGS_UNKNOWN_27_SHIFT 27
+#define LW_OBJECT_FLAGS_UNKNOWN_16 0xffff0000u
+#define LW_OBJECT_FLAGS_UNKNOWN_16_SHIFT 16
 
 typedef enum lw_paint_part : uint8_t {
   // all of the object that no other row of it paints
@@ -1467,6 +1468,33 @@ typedef uint16_t lw_wire_signal_kind;
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_14 0x4000u
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_15 0x8000u
 
+// Bits 16 to 31 of the obj_flags of a node of a built-in function, whose meaning depends on the function.
+typedef uint16_t lw_primitive_flags;
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_16 0x3fu
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_16_SHIFT 0
+#define LW_PRIMITIVE_FLAGS_CONVERT_LEGACY 0x40u
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_23 0x380u
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_23_SHIFT 7
+#define LW_PRIMITIVE_FLAGS_READ_LINES 0x400u
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_27 0xf800u
+#define LW_PRIMITIVE_FLAGS_UNKNOWN_27_SHIFT 11
+
+typedef uint16_t lw_case_structure_flags;
+#define LW_CASE_STRUCTURE_FLAGS_UNKNOWN_16 0xffu
+#define LW_CASE_STRUCTURE_FLAGS_UNKNOWN_16_SHIFT 0
+// Case Insensitive Match
+#define LW_CASE_STRUCTURE_FLAGS_CASE_INSENSITIVE 0x100u
+#define LW_CASE_STRUCTURE_FLAGS_UNKNOWN_25 0xfe00u
+#define LW_CASE_STRUCTURE_FLAGS_UNKNOWN_25_SHIFT 9
+
+typedef uint16_t lw_terminal_holder_flags;
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_16 0x7fu
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_16_SHIFT 0
+// the terminal hides the picture of the part it owns
+#define LW_TERMINAL_HOLDER_FLAGS_GLYPH_HIDDEN 0x80u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24 0xff00u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24_SHIFT 8
+
 // Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
 // indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
 // indicator.
@@ -1506,6 +1534,47 @@ typedef enum lw_terminal_holder_role : uint8_t {
   // of such a border node, the terminal inside the structure of an element of the value
   LW_TERMINAL_HOLDER_ROLE_IN_PLACE_ELEMENT = 16,
 } lw_terminal_holder_role;
+
+typedef uint16_t lw_tunnel_flags;
+#define LW_TUNNEL_FLAGS_UNKNOWN_16 0xfu
+#define LW_TUNNEL_FLAGS_UNKNOWN_16_SHIFT 0
+#define LW_TUNNEL_FLAGS_UNKNOWN_20 0x10u
+#define LW_TUNNEL_FLAGS_UNKNOWN_21 0x20u
+#define LW_TUNNEL_FLAGS_UNKNOWN_22 0xc0u
+#define LW_TUNNEL_FLAGS_UNKNOWN_22_SHIFT 6
+#define LW_TUNNEL_FLAGS_INDEXING 0x100u
+#define LW_TUNNEL_FLAGS_UNKNOWN_25 0xfe00u
+#define LW_TUNNEL_FLAGS_UNKNOWN_25_SHIFT 9
+
+typedef uint16_t lw_compound_arithmetic_flags;
+#define LW_COMPOUND_ARITHMETIC_FLAGS_OPERATION 0x7u
+#define LW_COMPOUND_ARITHMETIC_FLAGS_OPERATION_SHIFT 0
+#define LW_COMPOUND_ARITHMETIC_FLAGS_UNKNOWN_19 0xfff8u
+#define LW_COMPOUND_ARITHMETIC_FLAGS_UNKNOWN_19_SHIFT 3
+
+typedef uint16_t lw_compound_arithmetic_terminal_flags;
+// the terminal inverts the value it passes
+#define LW_COMPOUND_ARITHMETIC_TERMINAL_FLAGS_INVERT 0x1u
+#define LW_COMPOUND_ARITHMETIC_TERMINAL_FLAGS_UNKNOWN_17 0xfffeu
+#define LW_COMPOUND_ARITHMETIC_TERMINAL_FLAGS_UNKNOWN_17_SHIFT 1
+
+typedef uint16_t lw_bundle_by_name_flags;
+// the node takes members out of its cluster, as Unbundle By Name does
+#define LW_BUNDLE_BY_NAME_FLAGS_UNBUNDLE 0x1u
+#define LW_BUNDLE_BY_NAME_FLAGS_UNKNOWN_17 0xfffeu
+#define LW_BUNDLE_BY_NAME_FLAGS_UNKNOWN_17_SHIFT 1
+
+typedef uint16_t lw_build_array_terminal_flags;
+// the input is joined to the array, not added to it as an element
+#define LW_BUILD_ARRAY_TERMINAL_FLAGS_CONCATENATE 0x1u
+#define LW_BUILD_ARRAY_TERMINAL_FLAGS_UNKNOWN_17 0xfffeu
+#define LW_BUILD_ARRAY_TERMINAL_FLAGS_UNKNOWN_17_SHIFT 1
+
+typedef uint16_t lw_conditional_terminal_flags;
+// the loop stops when the value is true, where clear it continues while the value is true
+#define LW_CONDITIONAL_TERMINAL_FLAGS_STOP_IF_TRUE 0x1u
+#define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17 0xfffeu
+#define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17_SHIFT 1
 
 typedef enum lw_value_kind : uint32_t {
   LW_VALUE_KIND_NUMBER = 0,
@@ -1579,6 +1648,15 @@ typedef uint32_t lw_text_mode;
 #define LW_TEXT_MODE_INSET 0x800000u
 #define LW_TEXT_MODE_UNKNOWN_24 0xff000000u
 #define LW_TEXT_MODE_UNKNOWN_24_SHIFT 24
+
+// The operation the node applies to its inputs.
+typedef enum lw_compound_arithmetic_operation : uint8_t {
+  LW_COMPOUND_ARITHMETIC_OPERATION_ADD = 0,
+  LW_COMPOUND_ARITHMETIC_OPERATION_MULTIPLY = 1,
+  LW_COMPOUND_ARITHMETIC_OPERATION_AND = 2,
+  LW_COMPOUND_ARITHMETIC_OPERATION_OR = 3,
+  LW_COMPOUND_ARITHMETIC_OPERATION_EXCLUSIVE_OR = 4,
+} lw_compound_arithmetic_operation;
 
 typedef enum lw_icon_edit_layer_picture_form : uint32_t {
   LW_ICON_EDIT_LAYER_PICTURE_FORM_PIXMAP = 0,
@@ -2754,6 +2832,11 @@ union lw_object_as {
   lw_pane *pane;
   lw_arrow *arrow;
   lw_tip_strip *tip_strip;
+  lw_compound_arithmetic *compound_arithmetic;
+  lw_compound_arithmetic_terminal *compound_arithmetic_terminal;
+  lw_bundle_by_name *bundle_by_name;
+  lw_build_array_terminal *build_array_terminal;
+  lw_conditional_terminal *conditional_terminal;
 };
 
 struct lw_slice_field {
@@ -3265,6 +3348,7 @@ struct lw_node {
 // A node of a built-in function.
 struct lw_primitive {
   lw_node node;
+  lw_primitive_flags obj_flags;
   // the resource id of the function
   uint32_t prim_res_id;
   int32_t prim_index;
@@ -3364,6 +3448,7 @@ struct lw_slice_case_range {
 
 struct lw_case_structure {
   lw_structure structure;
+  lw_case_structure_flags obj_flags;
   // the frame that runs when no selector value matches
   int32_t select_default_case;
   // the values of the selector that choose each frame
@@ -3379,6 +3464,7 @@ struct lw_case_structure {
 
 // The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 struct lw_terminal_holder {
+  lw_terminal_holder_flags obj_flags;
   const lw_object *dco_ref;
   const lw_object *label;
   // Computed by parse: the node whose terminal it is: the node whose terminals list it, the structure on
@@ -3441,6 +3527,7 @@ struct lw_terminal {
 // A tunnel through a structure's border: it owns the terminals of its outer and inner sides.
 struct lw_tunnel {
   lw_terminal terminal;
+  lw_tunnel_flags obj_flags;
   // on a loop, the terminal that indexes an array per iteration
   const lw_object *indexer;
   int32_t tunnel_type;
@@ -3562,6 +3649,36 @@ struct lw_arrow {
 // The texts that describe the object that holds it.
 struct lw_tip_strip {
   lw_slice_slice_u8 tip_texts;
+};
+
+// A Compound Arithmetic node.
+struct lw_compound_arithmetic {
+  lw_node node;
+  lw_compound_arithmetic_flags obj_flags;
+};
+
+// A terminal of a Compound Arithmetic node.
+struct lw_compound_arithmetic_terminal {
+  lw_terminal terminal;
+  lw_compound_arithmetic_terminal_flags obj_flags;
+};
+
+// A Bundle By Name or an Unbundle By Name node.
+struct lw_bundle_by_name {
+  lw_node node;
+  lw_bundle_by_name_flags obj_flags;
+};
+
+// A terminal of a Build Array node.
+struct lw_build_array_terminal {
+  lw_terminal terminal;
+  lw_build_array_terminal_flags obj_flags;
+};
+
+// The terminal that stops or continues a loop.
+struct lw_conditional_terminal {
+  lw_terminal terminal;
+  lw_conditional_terminal_flags obj_flags;
 };
 
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
@@ -3771,14 +3888,24 @@ static_assert(sizeof(lw_measure_flavor) == 2, "lw_measure_flavor");
 static_assert(sizeof(lw_data_kind) == 4, "lw_data_kind");
 static_assert(sizeof(lw_type_function_connector) == 2, "lw_type_function_connector");
 static_assert(sizeof(lw_wire_signal_kind) == 2, "lw_wire_signal_kind");
+static_assert(sizeof(lw_primitive_flags) == 2, "lw_primitive_flags");
+static_assert(sizeof(lw_case_structure_flags) == 2, "lw_case_structure_flags");
+static_assert(sizeof(lw_terminal_holder_flags) == 2, "lw_terminal_holder_flags");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
+static_assert(sizeof(lw_tunnel_flags) == 2, "lw_tunnel_flags");
+static_assert(sizeof(lw_compound_arithmetic_flags) == 2, "lw_compound_arithmetic_flags");
+static_assert(sizeof(lw_compound_arithmetic_terminal_flags) == 2, "lw_compound_arithmetic_terminal_flags");
+static_assert(sizeof(lw_bundle_by_name_flags) == 2, "lw_bundle_by_name_flags");
+static_assert(sizeof(lw_build_array_terminal_flags) == 2, "lw_build_array_terminal_flags");
+static_assert(sizeof(lw_conditional_terminal_flags) == 2, "lw_conditional_terminal_flags");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_route_shape) == 1, "lw_route_shape");
 static_assert(sizeof(lw_headings) == 1, "lw_headings");
 static_assert(sizeof(lw_text_mode) == 4, "lw_text_mode");
+static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithmetic_operation");
 static_assert(sizeof(lw_icon_edit_layer_picture_form) == 4, "lw_icon_edit_layer_picture_form");
 static_assert(sizeof(lw_route_turn) == 1, "lw_route_turn");
 static_assert(sizeof(lw_segment_fork) == 1, "lw_segment_fork");
@@ -4787,11 +4914,12 @@ static_assert(offsetof(lw_node, fg_color) == 24, "lw_node.fg_color");
 static_assert(offsetof(lw_node, background_color) == 29, "lw_node.background_color");
 static_assert(offsetof(lw_node, frame) == 40, "lw_node.frame");
 static_assert(offsetof(lw_node, dco_agg_ref) == 48, "lw_node.dco_agg_ref");
-static_assert(sizeof(lw_primitive) == 64, "lw_primitive");
+static_assert(sizeof(lw_primitive) == 72, "lw_primitive");
 static_assert(alignof(lw_primitive) == 8, "lw_primitive");
 static_assert(offsetof(lw_primitive, node) == 0, "lw_primitive.node");
-static_assert(offsetof(lw_primitive, prim_res_id) == 56, "lw_primitive.prim_res_id");
-static_assert(offsetof(lw_primitive, prim_index) == 60, "lw_primitive.prim_index");
+static_assert(offsetof(lw_primitive, obj_flags) == 56, "lw_primitive.obj_flags");
+static_assert(offsetof(lw_primitive, prim_res_id) == 60, "lw_primitive.prim_res_id");
+static_assert(offsetof(lw_primitive, prim_index) == 64, "lw_primitive.prim_index");
 static_assert(sizeof(lw_sub_vi) == 64, "lw_sub_vi");
 static_assert(alignof(lw_sub_vi) == 8, "lw_sub_vi");
 static_assert(offsetof(lw_sub_vi, node) == 0, "lw_sub_vi.node");
@@ -4847,25 +4975,27 @@ static_assert(offsetof(lw_slice_case_range, len) == 8, "lw_slice_case_range.len"
 static_assert(sizeof(lw_case_structure) == 208, "lw_case_structure");
 static_assert(alignof(lw_case_structure) == 8, "lw_case_structure");
 static_assert(offsetof(lw_case_structure, structure) == 0, "lw_case_structure.structure");
-static_assert(offsetof(lw_case_structure, select_default_case) == 144, "lw_case_structure.select_default_case");
+static_assert(offsetof(lw_case_structure, obj_flags) == 144, "lw_case_structure.obj_flags");
+static_assert(offsetof(lw_case_structure, select_default_case) == 148, "lw_case_structure.select_default_case");
 static_assert(offsetof(lw_case_structure, select_range_list) == 152, "lw_case_structure.select_range_list");
 static_assert(offsetof(lw_case_structure, select_range_list_2) == 168, "lw_case_structure.select_range_list_2");
 static_assert(offsetof(lw_case_structure, select_string_list) == 184, "lw_case_structure.select_string_list");
 static_assert(offsetof(lw_case_structure, default_frame) == 200, "lw_case_structure.default_frame");
-static_assert(sizeof(lw_terminal_holder) == 88, "lw_terminal_holder");
+static_assert(sizeof(lw_terminal_holder) == 96, "lw_terminal_holder");
 static_assert(alignof(lw_terminal_holder) == 8, "lw_terminal_holder");
-static_assert(offsetof(lw_terminal_holder, dco_ref) == 0, "lw_terminal_holder.dco_ref");
-static_assert(offsetof(lw_terminal_holder, label) == 8, "lw_terminal_holder.label");
-static_assert(offsetof(lw_terminal_holder, node) == 16, "lw_terminal_holder.node");
-static_assert(offsetof(lw_terminal_holder, wire) == 24, "lw_terminal_holder.wire");
-static_assert(offsetof(lw_terminal_holder, frame) == 32, "lw_terminal_holder.frame");
-static_assert(offsetof(lw_terminal_holder, pair) == 40, "lw_terminal_holder.pair");
-static_assert(offsetof(lw_terminal_holder, name) == 48, "lw_terminal_holder.name");
-static_assert(offsetof(lw_terminal_holder, index) == 64, "lw_terminal_holder.index");
-static_assert(offsetof(lw_terminal_holder, direction) == 68, "lw_terminal_holder.direction");
-static_assert(offsetof(lw_terminal_holder, role) == 69, "lw_terminal_holder.role");
-static_assert(offsetof(lw_terminal_holder, area) == 70, "lw_terminal_holder.area");
-static_assert(offsetof(lw_terminal_holder, attach) == 78, "lw_terminal_holder.attach");
+static_assert(offsetof(lw_terminal_holder, obj_flags) == 0, "lw_terminal_holder.obj_flags");
+static_assert(offsetof(lw_terminal_holder, dco_ref) == 8, "lw_terminal_holder.dco_ref");
+static_assert(offsetof(lw_terminal_holder, label) == 16, "lw_terminal_holder.label");
+static_assert(offsetof(lw_terminal_holder, node) == 24, "lw_terminal_holder.node");
+static_assert(offsetof(lw_terminal_holder, wire) == 32, "lw_terminal_holder.wire");
+static_assert(offsetof(lw_terminal_holder, frame) == 40, "lw_terminal_holder.frame");
+static_assert(offsetof(lw_terminal_holder, pair) == 48, "lw_terminal_holder.pair");
+static_assert(offsetof(lw_terminal_holder, name) == 56, "lw_terminal_holder.name");
+static_assert(offsetof(lw_terminal_holder, index) == 72, "lw_terminal_holder.index");
+static_assert(offsetof(lw_terminal_holder, direction) == 76, "lw_terminal_holder.direction");
+static_assert(offsetof(lw_terminal_holder, role) == 77, "lw_terminal_holder.role");
+static_assert(offsetof(lw_terminal_holder, area) == 78, "lw_terminal_holder.area");
+static_assert(offsetof(lw_terminal_holder, attach) == 86, "lw_terminal_holder.attach");
 static_assert(sizeof(lw_terminal) == 104, "lw_terminal");
 static_assert(alignof(lw_terminal) == 8, "lw_terminal");
 static_assert(offsetof(lw_terminal, terminals) == 0, "lw_terminal.terminals");
@@ -4880,15 +5010,16 @@ static_assert(offsetof(lw_terminal, tunnel_ref) == 56, "lw_terminal.tunnel_ref")
 static_assert(offsetof(lw_terminal, i) == 64, "lw_terminal.i");
 static_assert(offsetof(lw_terminal, xnode_terminal_text) == 72, "lw_terminal.xnode_terminal_text");
 static_assert(offsetof(lw_terminal, property_items) == 88, "lw_terminal.property_items");
-static_assert(sizeof(lw_tunnel) == 144, "lw_tunnel");
+static_assert(sizeof(lw_tunnel) == 152, "lw_tunnel");
 static_assert(alignof(lw_tunnel) == 8, "lw_tunnel");
 static_assert(offsetof(lw_tunnel, terminal) == 0, "lw_tunnel.terminal");
-static_assert(offsetof(lw_tunnel, indexer) == 104, "lw_tunnel.indexer");
-static_assert(offsetof(lw_tunnel, tunnel_type) == 112, "lw_tunnel.tunnel_type");
-static_assert(offsetof(lw_tunnel, default_tunnel_type) == 116, "lw_tunnel.default_tunnel_type");
-static_assert(offsetof(lw_tunnel, tunnel_link_ref) == 120, "lw_tunnel.tunnel_link_ref");
-static_assert(offsetof(lw_tunnel, condition_ref) == 128, "lw_tunnel.condition_ref");
-static_assert(offsetof(lw_tunnel, peer_ref) == 136, "lw_tunnel.peer_ref");
+static_assert(offsetof(lw_tunnel, obj_flags) == 104, "lw_tunnel.obj_flags");
+static_assert(offsetof(lw_tunnel, indexer) == 112, "lw_tunnel.indexer");
+static_assert(offsetof(lw_tunnel, tunnel_type) == 120, "lw_tunnel.tunnel_type");
+static_assert(offsetof(lw_tunnel, default_tunnel_type) == 124, "lw_tunnel.default_tunnel_type");
+static_assert(offsetof(lw_tunnel, tunnel_link_ref) == 128, "lw_tunnel.tunnel_link_ref");
+static_assert(offsetof(lw_tunnel, condition_ref) == 136, "lw_tunnel.condition_ref");
+static_assert(offsetof(lw_tunnel, peer_ref) == 144, "lw_tunnel.peer_ref");
 static_assert(sizeof(lw_shift_register) == 128, "lw_shift_register");
 static_assert(alignof(lw_shift_register) == 8, "lw_shift_register");
 static_assert(offsetof(lw_shift_register, terminal) == 0, "lw_shift_register.terminal");
@@ -4956,6 +5087,26 @@ static_assert(offsetof(lw_arrow, background_color) == 5, "lw_arrow.background_co
 static_assert(sizeof(lw_tip_strip) == 16, "lw_tip_strip");
 static_assert(alignof(lw_tip_strip) == 8, "lw_tip_strip");
 static_assert(offsetof(lw_tip_strip, tip_texts) == 0, "lw_tip_strip.tip_texts");
+static_assert(sizeof(lw_compound_arithmetic) == 64, "lw_compound_arithmetic");
+static_assert(alignof(lw_compound_arithmetic) == 8, "lw_compound_arithmetic");
+static_assert(offsetof(lw_compound_arithmetic, node) == 0, "lw_compound_arithmetic.node");
+static_assert(offsetof(lw_compound_arithmetic, obj_flags) == 56, "lw_compound_arithmetic.obj_flags");
+static_assert(sizeof(lw_compound_arithmetic_terminal) == 112, "lw_compound_arithmetic_terminal");
+static_assert(alignof(lw_compound_arithmetic_terminal) == 8, "lw_compound_arithmetic_terminal");
+static_assert(offsetof(lw_compound_arithmetic_terminal, terminal) == 0, "lw_compound_arithmetic_terminal.terminal");
+static_assert(offsetof(lw_compound_arithmetic_terminal, obj_flags) == 104, "lw_compound_arithmetic_terminal.obj_flags");
+static_assert(sizeof(lw_bundle_by_name) == 64, "lw_bundle_by_name");
+static_assert(alignof(lw_bundle_by_name) == 8, "lw_bundle_by_name");
+static_assert(offsetof(lw_bundle_by_name, node) == 0, "lw_bundle_by_name.node");
+static_assert(offsetof(lw_bundle_by_name, obj_flags) == 56, "lw_bundle_by_name.obj_flags");
+static_assert(sizeof(lw_build_array_terminal) == 112, "lw_build_array_terminal");
+static_assert(alignof(lw_build_array_terminal) == 8, "lw_build_array_terminal");
+static_assert(offsetof(lw_build_array_terminal, terminal) == 0, "lw_build_array_terminal.terminal");
+static_assert(offsetof(lw_build_array_terminal, obj_flags) == 104, "lw_build_array_terminal.obj_flags");
+static_assert(sizeof(lw_conditional_terminal) == 112, "lw_conditional_terminal");
+static_assert(alignof(lw_conditional_terminal) == 8, "lw_conditional_terminal");
+static_assert(offsetof(lw_conditional_terminal, terminal) == 0, "lw_conditional_terminal.terminal");
+static_assert(offsetof(lw_conditional_terminal, obj_flags) == 104, "lw_conditional_terminal.obj_flags");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");

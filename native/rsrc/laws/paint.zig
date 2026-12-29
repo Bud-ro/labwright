@@ -34,7 +34,7 @@ fn rowsSayWhat(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
             if (o.class == .signal and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
             if (o.class == .signal and p.wire != o) ctx.fail("row {d} of wire {d} names another wire", .{ k, o.oid });
             if (p.wire != null and o.class != .signal and !p.flags.wire_terminal) ctx.fail("row {d} of object {d}, no wire and no wire terminal, names a wire", .{ k, o.oid });
-            if (p.flags.glyph and o.kind != .terminal and o.kind != .tunnel and o.kind != .shift_register) ctx.fail("row {d} paints object {d} of class {t}, which is no terminal, as a glyph", .{ k, o.oid, o.class });
+            if (p.flags.glyph and !o.kind.is(lw.tree.Terminal)) ctx.fail("row {d} paints object {d} of class {t}, which is no terminal, as a glyph", .{ k, o.oid, o.class });
             if ((p.target != null) != (p.part == .arrow)) ctx.fail("row {d} of part {t} names a target {}", .{ k, p.part, p.target != null });
         }
     }

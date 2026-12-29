@@ -48,7 +48,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip => {},
+            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal => {},
         }
     }
 };
@@ -182,7 +182,7 @@ fn terminal(o: *const Object) void {
     h.role = roleOf(o);
     h.direction = if (isSink(o)) .sink else .source;
     if (h.dco_ref) |d| {
-        if (d.kind == .terminal or d.kind == .tunnel or d.kind == .shift_register) h.name = typeLabel(d);
+        if (d.kind.is(model.Terminal)) h.name = typeLabel(d);
         if (d.class == .xnode_terminal) h.name = d.as.terminal.xnode_terminal_text;
         if (d.class == .property_terminal and d.as.terminal.property_items.len != 0) {
             const item = d.as.terminal.property_items.items()[0];

@@ -355,10 +355,7 @@ fn visibleWire(rows: *const Rows, at: u32) bool {
 fn part(e: *const Object) ?*const Object {
     if (e.kind != .terminal_holder) return null;
     const d = e.as.terminal_holder.dco_ref orelse return null;
-    return switch (d.kind) {
-        .terminal, .tunnel, .shift_register => d,
-        else => null,
-    };
+    return if (d.kind.is(model.Terminal)) d else null;
 }
 
 fn onBorder(o: *const Object) bool {
@@ -374,8 +371,6 @@ fn placedArea(e: *const Object) ?Rect {
     if (a.right == a.left and a.bottom == a.top) return null;
     return a;
 }
-
-const center_dot_bits = 0x3 << 20;
 
 /// DRAFT: Marks each terminal on a structure's border that a shown wire meets as a wire terminal, hollow where it
 /// says so or the wires it meets carry arrays of different dimensions.
@@ -408,8 +403,12 @@ fn borders(rows: *Rows, visible: []const u32) void {
     for (rows.all.items) |*r| {
         if (!r.flags.wire_terminal) continue;
         const t = r.object;
-        if (t.obj_flags.tunnel_hollow or r.dims_differ) r.flags.hollow = true;
-        if (@as(u32, @bitCast(t.obj_flags)) & center_dot_bits == center_dot_bits) r.flags.center_dot = true;
+        if (t.kind == .tunnel) {
+            const f = t.as.tunnel.obj_flags;
+            if (f.indexing) r.flags.hollow = true;
+            if (f.unknown_20 and f.unknown_21) r.flags.center_dot = true;
+        }
+        if (r.dims_differ) r.flags.hollow = true;
     }
 }
 
@@ -505,7 +504,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
     }
     for (rows, 0..) |row, k| {
         const o = row.object;
-        if (o.kind != .terminal and o.kind != .tunnel and o.kind != .shift_register) continue;
+        if (!o.kind.is(model.Terminal)) continue;
         const t = o.as.terminal;
         if (t.term_bmps == 0 or !geometry.isPositive(t.term_bounds)) continue;
         if (o.owner) |h| {
@@ -527,7 +526,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
 
 /// DRAFT: Whether `h` is a terminal whose part `o` is, and which hides the picture of its part.
 fn glyphHiddenBy(h: *const Object, o: *const Object) bool {
-    return h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.obj_flags.glyph_hidden;
+    return h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.as.terminal_holder.obj_flags.glyph_hidden;
 }
 
 const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };
@@ -617,7 +616,7 @@ fn arrowTarget(o: *const Object) ?*const Object {
 
 fn targetRect(o: *const Object) Rect {
     if (!bounded(o)) {
-        if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) return o.as.terminal.area;
+        if (o.kind.is(model.Terminal)) return o.as.terminal.area;
         return .{};
     }
     if (o.class != .array or o.kind != .control) return o.area;
@@ -641,10 +640,8 @@ fn captioned(o: *const Object) bool {
     };
 }
 
-const node_kinds = [_]Object.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
-
 fn isNode(o: *const Object) bool {
-    return std.mem.findScalar(Object.Kind, &node_kinds, o.kind) != null;
+    return o.kind.is(model.Node);
 }
 
 /// DRAFT: The rectangles an array shell wraps its elements in: the decorations of the array that no other of its

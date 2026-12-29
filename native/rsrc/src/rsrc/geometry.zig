@@ -28,7 +28,7 @@ pub const Placing = struct {
         if (p.panel and o.class == .pane and o.owner != null and o.owner.?.class == .panel_root) o.area = shift(o.bounds, .{ .v = -o.bounds.top, .h = -o.bounds.left });
         // TODO: the bounds of a source node do not move what it holds; what they record is not established.
         const inner = if (o.class == .source_node) origin else topLeft(o.area);
-        if (o.kind == .terminal or o.kind == .tunnel or o.kind == .shift_register) o.as.terminal.area = shift(o.as.terminal.term_bounds, inner);
+        if (o.kind.is(model.Terminal)) o.as.terminal.area = shift(o.as.terminal.term_bounds, inner);
         return inner;
     }
 
@@ -107,20 +107,16 @@ pub fn terminal(o: *const Object) void {
         return;
     }
     const d = h.dco_ref orelse return;
-    switch (d.kind) {
-        .terminal, .tunnel, .shift_register => {
-            h.area = d.as.terminal.area;
-            h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
-            if (h.node) |n| {
-                if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
-            }
-        },
-        .constant => {
-            const c = d.as.constant.ddo_ref orelse return;
-            h.area = elementFrame(c) orelse body(c);
-            h.attach = middle(h.area);
-        },
-        else => {},
+    if (d.kind.is(model.Terminal)) {
+        h.area = d.as.terminal.area;
+        h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
+        if (h.node) |n| {
+            if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
+        }
+    } else if (d.kind == .constant) {
+        const c = d.as.constant.ddo_ref orelse return;
+        h.area = elementFrame(c) orelse body(c);
+        h.attach = middle(h.area);
     }
 }
 
