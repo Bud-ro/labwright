@@ -232,7 +232,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, doc: *?*const lw.Doc) ca
 
 fn parse(arena: *std.heap.ArenaAllocator, bytes: []const u8) lw.Doc.ParseError!*Owned {
     const a = arena.allocator();
-    const doc = try lw.Doc.parse(a, bytes);
+    const doc = try lw.Doc.parse(std.heap.c_allocator, a, bytes);
     const owned = try a.create(Owned);
     owned.* = .{ .doc = doc, .arena = arena.* };
     return owned;

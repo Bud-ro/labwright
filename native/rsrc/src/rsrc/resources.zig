@@ -282,20 +282,23 @@ fn order(resources: []container.Resource) bool {
     return true;
 }
 
-pub fn parse(arena: std.mem.Allocator, bytes: []const u8) Doc.ParseError!Doc {
+pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) Doc.ParseError!Doc {
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
-    return parseFile(arena, &inflater, try rsrcFile(bytes), 0);
+    return parseFile(gpa, arena, &inflater, try rsrcFile(bytes), 0);
 }
 
 fn is(tag: Tag, name: []const u8) bool {
     return std.mem.eql(u8, &tag, name);
 }
 
-fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u8, depth: u32) container.Error!Doc {
-    const contents = try container.read(arena, file);
+fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u8, depth: u32) container.Error!Doc {
+    var scratch_state: std.heap.ArenaAllocator = .init(gpa);
+    defer scratch_state.deinit();
+    const scratch = scratch_state.allocator();
+    const contents = try container.read(scratch, file);
     if (!order(contents.resources)) return error.Damaged;
-    var undecoded: std.ArrayList(Doc.Resource) = try .initCapacity(arena, contents.resources.len);
+    var undecoded: std.ArrayList(Doc.Resource) = try .initCapacity(scratch, contents.resources.len);
     var members: std.ArrayList(Doc.File) = .empty;
     var other_members: std.ArrayList(Doc.OtherFile) = .empty;
     var instances: std.ArrayList(Doc.File) = .empty;
@@ -320,24 +323,24 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         const inflated = try inflater.inflate(arena, r.body);
         const body = inflated orelse r.body;
         const own_name = try arena.dupe(u8, r.name);
-        const held: ?Doc = if (holdsFile(r.tag) and depth < max_depth) parseFile(arena, inflater, body, depth + 1) catch |e| switch (e) {
+        const held: ?Doc = if (holdsFile(r.tag) and depth < max_depth) parseFile(gpa, arena, inflater, body, depth + 1) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRsrc, error.Damaged, error.Unsupported => null,
         } else null;
         if (held) |doc| {
             const files = if (is(r.tag, &member)) &members else &instances;
-            try files.append(arena, .{ .id = r.id, .name = .of(own_name), .doc = doc });
+            try files.append(scratch, .{ .id = r.id, .name = .of(own_name), .doc = doc });
             continue;
         }
         if (is(r.tag, &member)) {
-            try other_members.append(arena, .{ .id = r.id, .name = .of(own_name), .bytes = .of(inflated orelse try arena.dupe(u8, r.body)) });
+            try other_members.append(scratch, .{ .id = r.id, .name = .of(own_name), .bytes = .of(inflated orelse try arena.dupe(u8, r.body)) });
             continue;
         }
         const names_doc = is(r.tag, &named_by);
         if (names_doc) name = .of(own_name);
         const owned = inflated orelse try arena.dupe(u8, r.body);
         if (r.name.len == 0 and is(r.tag, &version_tag)) {
-            if (declared.readStamp(r.id, owned)) |s| try stamps.append(arena, .{ .read = s, .body = owned });
+            if (declared.readStamp(r.id, owned)) |s| try stamps.append(scratch, .{ .read = s, .body = owned });
         }
         if (names_doc and r.id == 0) {
             if (declared.readSettings(owned)) |s| read_settings = .{ .read = s, .body = owned };
@@ -346,10 +349,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
         }
         if (icons.depthOf(r.tag)) |d| {
-            if (icons.decode(d, owned)) |pixels| try read_icons.append(arena, .{ .id = r.id, .name = .of(own_name), .depth = d, .pixels = pixels });
+            if (icons.decode(d, owned)) |pixels| try read_icons.append(scratch, .{ .id = r.id, .name = .of(own_name), .depth = d, .pixels = pixels });
         }
-        if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(arena, .{ r.id, owned });
-        if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(arena, .{ r.id, owned });
+        if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(scratch, .{ r.id, owned });
+        if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(scratch, .{ r.id, owned });
         if (r.id == 0 and r.name.len == 0) {
             if (is(r.tag, &type_list)) types_body = owned;
             if (is(r.tag, &heap_type_run)) heap_types_body = owned;
@@ -364,7 +367,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (is(r.tag, &max_oid)) max_oid_body = owned;
         }
         inline for (manys, &many_bodies) |M, *b| {
-            if (is(r.tag, &M.t) and r.name.len == 0) try b.append(arena, .{ r.id, owned });
+            if (is(r.tag, &M.t) and r.name.len == 0) try b.append(scratch, .{ r.id, owned });
         }
         inline for (singles, &single_bodies) |S, *b| {
             if (is(r.tag, &S.t) and r.id == S.at and std.mem.eql(u8, r.name, S.stored_name)) b.* = owned;
@@ -378,20 +381,20 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     }
     const types_form: types.Form = if (ownTypes(saved_by)) .own else .list;
     const types_from = if (types_form == .own) heap_types_body else types_body;
-    const read_types = if (types_from) |b| try types.decode(arena, b, saved_by, &texts, types_form) else null;
-    var read_heaps = try heap.decode(heaps.len, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body, types_form));
+    const read_types = if (types_from) |b| try types.decode(scratch, arena, b, saved_by, &texts, types_form) else null;
+    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body, types_form));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
-    const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, arena, b, saved_by, &texts, &no_fixups) else null;
+    const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
     var single_reads: [singles.len]?*anyopaque = @splat(null);
     var single_fixups: [singles.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     inline for (singles, single_bodies, &single_reads, &single_fixups) |S, body, *read, *f| {
-        if (body) |b| read.* = try codec.decode(S.T, S.g, arena, b, saved_by, &texts, f);
+        if (body) |b| read.* = try codec.decode(S.T, S.g, scratch, arena, b, saved_by, &texts, f);
     }
     var many_reads: [manys.len][]?*anyopaque = undefined;
     inline for (manys, many_bodies, &many_reads) |M, bodies, *reads| {
-        reads.* = try arena.alloc(?*anyopaque, bodies.items.len);
+        reads.* = try scratch.alloc(?*anyopaque, bodies.items.len);
         for (bodies.items, reads.*) |b, *read| {
-            const v = try codec.decode(M.T, M.g, arena, b[1], saved_by, &texts, &no_fixups);
+            const v = try codec.decode(M.T, M.g, scratch, arena, b[1], saved_by, &texts, &no_fixups);
             if (v) |x| x.id = b[0];
             read.* = v;
         }
@@ -399,9 +402,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     var list_fixups: [link_lists.len]std.ArrayList(codec.Fixup) = @splat(.empty);
     var read_lists: [link_lists.len]?*links.List = @splat(null);
     for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
-        if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
+        if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .gpa = scratch, .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
     }
-    try texts.ensureUnusedCapacity(arena, 1 + read_icons.items.len + undecoded.items.len + members.items.len + other_members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
+    try texts.ensureUnusedCapacity(scratch, 1 + read_icons.items.len + undecoded.items.len + members.items.len + other_members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
     for (read_icons.items) |*i| texts.appendAssumeCapacity(&i.name);
@@ -413,13 +416,13 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     texts.appendSliceAssumeCapacity(read_heaps.texts);
     const page = try text.choose(region, texts.items);
     for (texts.items) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
-    var kept_stamps: std.ArrayList(Stamp) = try .initCapacity(arena, stamps.items.len);
+    var kept_stamps: std.ArrayList(Stamp) = try .initCapacity(scratch, stamps.items.len);
     for (stamps.items) |s| {
-        if (s.read.region == region and try reverses(arena, declared.writeStamp(arena, &s.read.stamp, region, page), s.body)) kept_stamps.appendAssumeCapacity(s.read.stamp);
+        if (s.read.region == region and try reverses(scratch, declared.writeStamp(scratch, &s.read.stamp, region, page), s.body)) kept_stamps.appendAssumeCapacity(s.read.stamp);
     }
     var kept_settings: ?*const Settings = null;
     if (read_settings) |s| {
-        if (s.read.region == region and try reverses(arena, declared.writeSettings(arena, &s.read.settings, region), s.body)) {
+        if (s.read.region == region and try reverses(scratch, declared.writeSettings(scratch, &s.read.settings, region), s.body)) {
             const own = try arena.create(Settings);
             own.* = s.read.settings;
             kept_settings = own;
@@ -431,7 +434,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         const types_version = for (kept_stamps.items) |s| {
             if (s.id == Doc.saved_by) break s.version;
         } else null;
-        if (t.types.len != 0 and heap_types_body != null and ownTypes(types_version) == (types_form == .own) and try reverses(arena, types.encode(arena, page, types_version, t.types, t.top, types_form), types_from.?)) {
+        if (t.types.len != 0 and heap_types_body != null and ownTypes(types_version) == (types_form == .own) and try reverses(scratch, types.encode(scratch, page, types_version, t.types, t.top, types_form), types_from.?)) {
             if (if (types_form == .own) Slice(*const types.Type).of(t.top) else heapTypes(t.top, heap_types_body.?)) |run| {
                 kept_types = t;
                 heap_types = run;
@@ -442,15 +445,15 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         if (s.id == Doc.saved_by) break s.version;
     } else null;
     if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(version, read_heaps.version)) {
-        read_heaps = try heap.decode(heaps.len, arena, heap_bodies, version, heap_types);
+        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, version, heap_types);
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
         const of = heap.typeOf(t.owner) orelse continue;
-        if (try heap.typedValue(arena, page, t.form, of, t.data.as.typed.items())) |v| t.data.* = v;
+        if (try heap.typedValue(scratch, arena, page, t.form, of, t.data.as.typed.items())) |v| t.data.* = v;
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
-    const decoded = try read_heaps.check(arena, page, heap_bodies);
+    const decoded = try read_heaps.check(scratch, page, heap_bodies);
     var doc: Doc = .{
         .kind = contents.kind,
         .name = name,
@@ -497,18 +500,18 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .unknown = .{},
     };
     if (kept_types.types.len != 0) {
-        var spaces: std.ArrayList(DataSpace) = try .initCapacity(arena, map_bodies.items.len);
+        var spaces: std.ArrayList(DataSpace) = try .initCapacity(scratch, map_bodies.items.len);
         for (map_bodies.items) |m| {
-            var space = (if (types_form == .own) try ownDataSpace(arena, page, version, m[0], m[1]) else try maps.decode(arena, m[0], kept_types.top, m[1])) orelse continue;
+            var space = (if (types_form == .own) try ownDataSpace(scratch, arena, page, version, m[0], m[1]) else try maps.decode(arena, m[0], kept_types.top, m[1])) orelse continue;
             for (value_bodies.items) |b| {
-                if (b[0] == space.id) space.values = try dataSpaceValues(arena, page, version, kept_types.top, space, b[1]);
+                if (b[0] == space.id) space.values = try dataSpaceValues(scratch, arena, page, version, kept_types.top, space, b[1]);
             }
             spaces.appendAssumeCapacity(space);
         }
-        doc.data_spaces = .of(spaces.items);
         for (spaces.items) |*space| {
             if (space.id == 0 and space.values.len != 0) try heap.fillDataSpaceValues(arena, read_heaps.entries, space, version);
         }
+        doc.data_spaces = .of(try arena.dupe(DataSpace, spaces.items));
     }
     inline for (type_refs, ref_bodies) |t, body| {
         if (body) |b| {
@@ -516,7 +519,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (p != 0 and p <= kept_types.top.len) memberOf(&doc, t.field).* = &kept_types.top[p - 1];
             if (t.own) |own| {
                 if (b.len != position_len and ownTypes(version)) {
-                    if (try ownTypeList(arena, page, version, b)) |read| {
+                    if (try ownTypeList(scratch, arena, page, version, b)) |read| {
                         memberOf(&doc, t.field).* = &read.top[0];
                         memberOf(&doc, own).* = .of(read.types);
                     }
@@ -525,30 +528,30 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         }
     }
     if (read_libraries) |l| {
-        if (l.len != 0 and try reverses(arena, codec.encode(libraryNames, arena, page, doc.version(), l), library_body.?)) doc.libraries = l.*;
+        if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, doc.version(), l), library_body.?)) doc.libraries = l.*;
     }
     inline for (singles, single_reads, single_bodies, single_fixups) |S, read, body, fixups| {
         if (read) |p| {
             const v: *const S.T = @ptrCast(@alignCast(p));
-            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(arena, codec.encode(S.g, arena, page, doc.version(), v), body.?)) S.keep(&doc, v);
+            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(scratch, codec.encode(S.g, scratch, page, doc.version(), v), body.?)) S.keep(&doc, v);
         }
     }
     inline for (manys, many_bodies, many_reads) |M, bodies, reads| {
-        var kept_items: std.ArrayList(M.T) = try .initCapacity(arena, bodies.items.len);
+        var kept_items: std.ArrayList(M.T) = try .initCapacity(scratch, bodies.items.len);
         for (bodies.items, reads) |b, read| {
             const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
-            if (try reverses(arena, codec.encode(M.g, arena, page, doc.version(), v), b[1])) kept_items.appendAssumeCapacity(v.*);
+            if (try reverses(scratch, codec.encode(M.g, scratch, page, doc.version(), v), b[1])) kept_items.appendAssumeCapacity(v.*);
         }
-        memberOf(&doc, M.name).* = .of(kept_items.items);
+        memberOf(&doc, M.name).* = .of(try arena.dupe(M.T, kept_items.items));
     }
-    const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;
-    const qualified = try qualifiedName(arena, &doc);
+    const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(scratch, writeMaxOid(scratch, &doc), b) else false;
+    const qualified = try qualifiedName(scratch, &doc);
     inline for (link_lists, read_lists, list_fixups, list_bodies, extra_bodies) |t, read, fixups, body, extra| {
         if (read) |l| {
             if (std.mem.eql(u8, &l.root, &rootOf(t, doc.kind)) and (doc.version() == null or doc.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
-                if (try reverses(arena, writeList(arena, &doc, t, l.links), body.?)) {
+                if (try reverses(scratch, writeList(scratch, &doc, t, l.links), body.?)) {
                     var kept_list: LinkList = .{ .items = l.links };
-                    if (extra) |e| kept_list.holds_extra = try readExtra(arena, &kept_list, e, doc.version());
+                    if (extra) |e| kept_list.holds_extra = try readExtra(scratch, arena, &kept_list, e, doc.version());
                     memberOf(&doc, t.field).* = try create(arena, LinkList, kept_list);
                 }
             }
@@ -559,7 +562,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             if (is(r.tag, &M.t)) {
                 for (members.items) |*f| {
                     if (f.id != r.id or !std.mem.eql(u8, r.name.items(), if (M.by_name) f.name.items() else "")) continue;
-                    if (try decodeWhole(M.T, M.g, arena, page, doc.version(), r.body.items())) |v| @field(f, M.name) = v;
+                    if (try decodeWhole(M.T, M.g, scratch, arena, page, doc.version(), r.body.items())) |v| @field(f, M.name) = v;
                 }
             }
         }
@@ -568,8 +571,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     for (undecoded.items) |r| {
         inline for (of_palettes) |P| {
             if (is(r.tag, &P.t) and P.palette(r.id) < 0 and r.name.len != 0) {
-                if (try decodeWhole(P.T, P.g, arena, page, doc.version(), r.body.items())) |v| {
-                    const p = try paletteOf(arena, &palettes, P.palette(r.id), r.name);
+                if (try decodeWhole(P.T, P.g, scratch, arena, page, doc.version(), r.body.items())) |v| {
+                    const p = try paletteOf(scratch, &palettes, P.palette(r.id), r.name);
                     if (p) |into| @field(into, P.name) = v;
                 }
             }
@@ -578,10 +581,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     std.mem.sort(Doc.Palette, palettes.items, {}, lessId);
     doc.palettes = .of(palettes.items);
     const listings_kept = for (undecoded.items) |r| {
-        if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(arena, page, doc.version(), members.items, other_members.items, r.body.items());
+        if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(scratch, arena, page, doc.version(), members.items, other_members.items, r.body.items());
     } else false;
     const directory_kept = for (undecoded.items) |r| {
-        if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0) break doc.instances.len != 0 and try reverses(arena, writeDirectory(arena, &doc), r.body.items());
+        if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0) break doc.instances.len != 0 and try reverses(scratch, writeDirectory(scratch, &doc), r.body.items());
     } else false;
     var kept: usize = 0;
     for (undecoded.items) |r| {
@@ -592,11 +595,17 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         undecoded.items[kept] = r;
         kept += 1;
     }
-    doc.undecoded = .of(undecoded.items[0..kept]);
-    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.code_page, doc.links.diagram, doc.text_records.items(), doc.images.items());
+    const paints = try computed.compute(arena, scratch, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.code_page, doc.links.diagram, doc.text_records.items(), doc.images.items());
     for ([_]*?*const Heap{ &doc.front_panel, &doc.block_diagram }, paints) |slot, p| {
         if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
     }
+    doc.versions = .of(try arena.dupe(Stamp, kept_stamps.items));
+    doc.icons = .of(try arena.dupe(Icon, read_icons.items));
+    doc.members = .of(try arena.dupe(Doc.File, members.items));
+    doc.other_members = .of(try arena.dupe(Doc.OtherFile, other_members.items));
+    doc.instances = .of(try arena.dupe(Doc.File, instances.items));
+    doc.palettes = .of(try arena.dupe(Doc.Palette, palettes.items));
+    doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     return doc;
 }
 
@@ -628,11 +637,11 @@ fn rootOf(t: ListTag, kind: Doc.Kind) Tag {
 
 /// DRAFT: The qualified name of `doc`: the libraries that own it, outermost first, then its name, joined
 /// by colons.
-fn qualifiedName(arena: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]const u8 {
-    var parts: std.ArrayList([]const u8) = try .initCapacity(arena, doc.libraries.len + 1);
+fn qualifiedName(scratch: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]const u8 {
+    var parts: std.ArrayList([]const u8) = try .initCapacity(scratch, doc.libraries.len + 1);
     for (doc.libraries.items()) |l| parts.appendAssumeCapacity(l.items());
     parts.appendAssumeCapacity(doc.name.items());
-    return std.mem.join(arena, qualifier, parts.items);
+    return std.mem.join(scratch, qualifier, parts.items);
 }
 
 /// DRAFT: Points every fixup at the object of its oid, and tells whether each names an object of a heap
@@ -647,10 +656,10 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
 }
 
 /// DRAFT: Whether `body`, an FPEx or BDEx resource, holds a word for each link of `list`, which it sets.
-fn readExtra(arena: std.mem.Allocator, list: *LinkList, body: []const u8, version: ?Version) error{OutOfMemory}!bool {
+fn readExtra(scratch: std.mem.Allocator, arena: std.mem.Allocator, list: *LinkList, body: []const u8, version: ?Version) error{OutOfMemory}!bool {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
-    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
+    var r: codec.Reader = .{ .gpa = scratch, .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
     links.extra(&r, &list.items) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
     return r.done();
 }
@@ -688,46 +697,46 @@ fn Candidate(T: type) type {
 
 /// DRAFT: The values `body`, a DFDS resource, holds of `space`, their texts in `page`; empty where it does not
 /// hold them in the form `maps.values` reads and writes.
-fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const types.Type, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Data) {
+fn dataSpaceValues(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const types.Type, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Data) {
     if (space.types.len == 0) return .empty;
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     var own = space;
-    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups, .named_variants = top };
+    var r: codec.Reader = .{ .gpa = scratch, .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups, .named_variants = top };
     maps.values(&r, &own) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .empty;
     if (!r.done()) return .empty;
     for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return .empty);
-    if (!try reverses(arena, codec.encodeIn(maps.values, .{ .gpa = arena, .page = page, .version = version, .named_variants = top }, &own), body)) return .empty;
+    if (!try reverses(scratch, codec.encodeIn(maps.values, .{ .gpa = scratch, .page = page, .version = version, .named_variants = top }, &own), body)) return .empty;
     return own.values;
 }
 
 /// DRAFT: The type map of `id` that `body` holds with types of its own, its texts in `page`; null where it does not
 /// encode back to `body`.
-fn ownDataSpace(arena: std.mem.Allocator, page: CodePage, version: ?Version, id: i32, body: []const u8) error{OutOfMemory}!?DataSpace {
+fn ownDataSpace(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, version: ?Version, id: i32, body: []const u8) error{OutOfMemory}!?DataSpace {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
-    const space = try maps.decodeOwn(arena, id, body, version, &texts) orelse return null;
+    const space = try maps.decodeOwn(scratch, arena, id, body, version, &texts) orelse return null;
     for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
-    return if (try reverses(arena, maps.encode(arena, page, version, &.{}, &space), body)) space else null;
+    return if (try reverses(scratch, maps.encode(scratch, page, version, &.{}, &space), body)) space else null;
 }
 
 /// DRAFT: The types `body`, a resource that names a type, holds of its own, its texts in `page`; null where it does not
 /// hold them with the one it names last and alone in its list, or does not encode back to `body`.
-fn ownTypeList(arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?types.Read {
+fn ownTypeList(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?types.Read {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
-    const read = try types.decode(arena, body, version, &texts, .own) orelse return null;
+    const read = try types.decode(scratch, arena, body, version, &texts, .own) orelse return null;
     if (read.types.len == 0 or read.top.len != 1 or read.top[0] != &read.types[read.types.len - 1]) return null;
     for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
-    return if (try reverses(arena, types.encode(arena, page, version, read.types, read.top, .own), body)) read else null;
+    return if (try reverses(scratch, types.encode(scratch, page, version, read.types, read.top, .own), body)) read else null;
 }
 
 /// DRAFT: What `grammar` reads of `body` whole, its texts in `page`; null where it does not encode back to `body`.
-fn decodeWhole(T: type, grammar: anytype, arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?*const T {
+fn decodeWhole(T: type, grammar: anytype, scratch: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, version: ?Version, body: []const u8) error{OutOfMemory}!?*const T {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
-    const v = try codec.decode(T, grammar, arena, body, version, &texts, &no_fixups) orelse return null;
+    const v = try codec.decode(T, grammar, scratch, arena, body, version, &texts, &no_fixups) orelse return null;
     if (no_fixups.items.len != 0) return null;
     for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return null);
-    return if (try reverses(arena, codec.encode(grammar, arena, page, version, v), body)) v else null;
+    return if (try reverses(scratch, codec.encode(grammar, scratch, page, version, v), body)) v else null;
 }
 
 /// DRAFT: Whether `emit` writes the directory of the instance VIs of `doc`: when it has any, none of the directory's
@@ -761,8 +770,8 @@ fn writeDirectory(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u
 
 /// DRAFT: Whether `body`, the directory of an LLB, lists the files of `members` and `others` in order of id, each by
 /// its id, name and kind, and sets what it lists of each.
-fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, members: []Doc.File, others: []Doc.OtherFile, body: []const u8) error{OutOfMemory}!bool {
-    const all = try decodeWhole(Slice(layouts.Listed), layouts.directory, arena, page, version, body) orelse return false;
+fn readListings(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, version: ?Version, members: []Doc.File, others: []Doc.OtherFile, body: []const u8) error{OutOfMemory}!bool {
+    const all = try decodeWhole(Slice(layouts.Listed), layouts.directory, scratch, arena, page, version, body) orelse return false;
     if (all.len != members.len + others.len) return false;
     var m: usize = 0;
     var o: usize = 0;
@@ -794,11 +803,11 @@ fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, mem
 // TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
 
 /// DRAFT: The palette of `id` in `all`, added where it has none; null where it has another name than `name`.
-fn paletteOf(arena: std.mem.Allocator, all: *std.ArrayList(Doc.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*Doc.Palette {
+fn paletteOf(scratch: std.mem.Allocator, all: *std.ArrayList(Doc.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*Doc.Palette {
     for (all.items) |*p| {
         if (p.id == id) return if (std.mem.eql(u8, p.name.items(), name.items())) p else null;
     }
-    const p = try all.addOne(arena);
+    const p = try all.addOne(scratch);
     p.* = .{ .id = id, .name = name };
     return p;
 }
@@ -842,9 +851,9 @@ fn writeListings(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u8
 }
 
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
-fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
+fn reverses(scratch: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
-    defer arena.free(bytes);
+    defer scratch.free(bytes);
     return std.mem.eql(u8, bytes, body);
 }
 

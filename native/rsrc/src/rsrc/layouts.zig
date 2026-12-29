@@ -669,7 +669,7 @@ test fonts {
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     const body = "\x00\x01\x00\x02\x00\x03\x00\x02" ++ "\x00\x00\x00\x28\x00\x0f\x04\x00\x00\x00\x00\x0f\x00\xd8\x00\xd5" ++ "\x00\x00\x00\x00\x80\x00\x84\x00\x80\x00\x00\x0f\x00\xd8\x00\xd5" ++ "\x04Sego";
 
-    const v = (try codec.decode(info.Fonts, fonts, a, body, null, &texts, &fixups)).?;
+    const v = (try codec.decode(info.Fonts, fonts, a, a, body, null, &texts, &fixups)).?;
 
     try std.testing.expectEqualStrings("Sego", v.items.items()[0].name.items());
     try std.testing.expectEqual(0, v.items.items()[1].name.len);
@@ -684,7 +684,7 @@ test textRecord {
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     const body = @as([12]u8, @splat(0)) ++ "\x00\x01\x00\x02\x00\x03\x00\x04".* ++ @as([52]u8, @splat(0)) ++ "\x00\x00\x00\x02hi\x00\x00\x00\x00".*;
 
-    const v = (try codec.decode(info.TextRecord, textRecord, a, &body, null, &texts, &fixups)).?;
+    const v = (try codec.decode(info.TextRecord, textRecord, a, a, &body, null, &texts, &fixups)).?;
 
     try std.testing.expectEqual(4, v.bounds.right);
     try std.testing.expectEqual(2, v.runs.len);
@@ -702,8 +702,8 @@ test image {
     const raster = head ++ "\x00\x00\x00\x21\x00\x1d\x00\x00\x00\x1b\x00\x00\x00\x02\x00\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00\x00\x00\x00\x00\xff\xff\xff\x00\x00" ++ "\x07\x09" ++ "\x01";
     const png = head ++ "\x00\x00\x00\x36\x00\x28\x00\x00\x00\x30\xff\xff\xfe\x00\x00\x00\x00\x00\x00\x02\x00\x01\x00\x08\x00\x00\x00\x00\x00\xff\xff\xff\x00\xff\x80\x00" ++ "\x89PNG\r\n\x1a\n\x00\x00\x00\x00IEND\x00\x00\x00\x00" ++ "\x05\x06";
 
-    const r = (try codec.decode(Image, image, a, raster, null, &texts, &fixups)).?;
-    const p = (try codec.decode(Image, image, a, png, null, &texts, &fixups)).?;
+    const r = (try codec.decode(Image, image, a, a, raster, null, &texts, &fixups)).?;
+    const p = (try codec.decode(Image, image, a, a, png, null, &texts, &fixups)).?;
 
     try std.testing.expectEqual(Image.Form.raster, r.form);
     try std.testing.expectEqualSlices(u8, "\x07\x09", r.data.items());
@@ -725,7 +725,7 @@ test tags {
         "\x00\x00\x00\x01a" ++ "\x00\x00\x00\x15" ++ "\x19\x00\x80\x00\x00\x00\x00\x01\x00\x04\x00\x21\x00\x01\x00\x00\x01\x00\x00\x00\x00" ++
         "\x00\x00\x00\x01b" ++ "\x00\x00\x00\x1e" ++ "\x19\x00\x80\x00\x00\x00\x00\x01\x00\x08\x00\x30\xff\xff\xff\xff\x00\x01\x00\x00\x00\x00\x00\x02\x01\x02\x00\x00\x00\x00";
 
-    const v = (try codec.decode(Slice(info.NamedValue), tags, a, body, null, &texts, &fixups)).?;
+    const v = (try codec.decode(Slice(info.NamedValue), tags, a, a, body, null, &texts, &fixups)).?;
 
     try std.testing.expectEqualStrings("a", v.items()[0].name.items());
     try std.testing.expect(v.items()[0].value.value.as.boolean);

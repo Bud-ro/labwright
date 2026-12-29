@@ -47,7 +47,7 @@ const Worker = struct {
         var arena: std.heap.ArenaAllocator = .init(w.gpa);
         defer arena.deinit();
         const t0 = w.now();
-        const result = lw.Doc.parse(arena.allocator(), bytes);
+        const result = lw.Doc.parse(w.gpa, arena.allocator(), bytes);
         w.parse_ns += w.now() - t0;
         const parsed: lw.Doc.ParseError!*const lw.Doc = if (result) |*d| d else |e| e;
         const doc = parsed catch null;

@@ -20,6 +20,8 @@ const Undecodable = error{ Undecodable, OutOfMemory };
 pub const Fixup = struct { slot: **const Object, oid: u32 };
 
 pub const Reader = struct {
+    /// DRAFT: allocates `texts` and `fixups`
+    gpa: std.mem.Allocator,
     arena: std.mem.Allocator,
     body: []const u8,
     at: usize = 0,
@@ -71,7 +73,7 @@ pub const Reader = struct {
     }
 
     fn keep(r: *Reader, v: *Slice(u8)) Error!void {
-        try r.texts.append(r.arena, v);
+        try r.texts.append(r.gpa, v);
     }
 
     /// DRAFT: A text after a count of type `N`.
@@ -135,7 +137,7 @@ pub const Reader = struct {
     pub fn object(r: *Reader, v: **const Object) Error!void {
         var oid: u32 = undefined;
         try r.int(u32, &oid);
-        try r.fixups.append(r.arena, .{ .slot = v, .oid = oid });
+        try r.fixups.append(r.gpa, .{ .slot = v, .oid = oid });
     }
 
     pub fn done(r: *const Reader) bool {
@@ -280,10 +282,10 @@ pub fn pascal(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.text(u8, v);
 }
 
-/// DRAFT: Reads `body` with `grammar` into a value of `T`, allocated with `arena`; null when the body does
-/// not take the layout to its end.
-pub fn decode(T: type, grammar: anytype, arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), fixups: *std.ArrayList(Fixup)) error{OutOfMemory}!?*T {
-    return decodeIn(T, grammar, .{ .arena = arena, .body = body, .version = version, .texts = texts, .fixups = fixups });
+/// DRAFT: Reads `body` with `grammar` into a value of `T`, allocated with `arena`, appending to `texts` and
+/// `fixups` with `gpa`; null when the body does not take the layout to its end.
+pub fn decode(T: type, grammar: anytype, gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), fixups: *std.ArrayList(Fixup)) error{OutOfMemory}!?*T {
+    return decodeIn(T, grammar, .{ .gpa = gpa, .arena = arena, .body = body, .version = version, .texts = texts, .fixups = fixups });
 }
 
 /// DRAFT: As `decode`, with the reader `start`.
@@ -337,10 +339,10 @@ test decode {
     var fixups: std.ArrayList(Fixup) = .empty;
     const body = "\x00\x07\x02ab\x00\x00\x01\x00\x00\x00\x09";
 
-    const v = (try decode(Example, example, a, body, null, &texts, &fixups)).?;
+    const v = (try decode(Example, example, a, a, body, null, &texts, &fixups)).?;
 
     try std.testing.expectEqualStrings("ab", v.name.items());
     try std.testing.expectEqual(9, v.words.items()[0]);
     try std.testing.expectEqualSlices(u8, body, try encode(example, a, .windows_1252, null, v));
-    try std.testing.expectEqual(null, try decode(Example, example, a, body[0 .. body.len - 1], null, &texts, &fixups));
+    try std.testing.expectEqual(null, try decode(Example, example, a, a, body[0 .. body.len - 1], null, &texts, &fixups));
 }

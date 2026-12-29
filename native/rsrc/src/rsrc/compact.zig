@@ -179,7 +179,7 @@ test heap {
     const body = "\x00\x00\x00\x20" ++ "\x10\x18\x02\xfe\x00\x7e\xf8" ++ "\x14\x19\x01\xfd" ++ "\x04\x2d" ++ "\x24\xdf\x10" ++ "\x08\x18" ++
         "\x00\x07\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x00\x00\x00\x0a";
 
-    const v = (try codec.decode(Heap, heap, a, body, null, &texts, &fixups)).?;
+    const v = (try codec.decode(Heap, heap, a, a, body, null, &texts, &fixups)).?;
 
     try std.testing.expectEqual(Node.Form.object, v.root.form);
     try std.testing.expect(!v.root.keeps_uid);
@@ -190,5 +190,5 @@ test heap {
 
     const unclosed = "\x00\x00\x00\x0b" ++ "\x10\x18\x02\xfe\x00\x7e\xf8" ++ "\x00\x00\x00\x00";
 
-    try std.testing.expectEqual(null, try codec.decode(Heap, heap, a, unclosed, null, &texts, &fixups));
+    try std.testing.expectEqual(null, try codec.decode(Heap, heap, a, a, unclosed, null, &texts, &fixups));
 }

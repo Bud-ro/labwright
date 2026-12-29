@@ -449,7 +449,7 @@ test list {
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     const body = "\x00\x01LVIN\x00\x00\x00\x01" ++ "\x00\x02VILB" ++ "\x00\x00\x00\x01\x07a.lvlib" ++ "PTH0\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x00\x00\x00\x02" ++ "\x00\x03";
 
-    const read = (try codec.decode(List, list, a, body, null, &texts, &fixups)).?;
+    const read = (try codec.decode(List, list, a, a, body, null, &texts, &fixups)).?;
 
     const l = read.links.items()[0];
     try std.testing.expectEqual(Link.Kind.vilb, l.kind);

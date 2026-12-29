@@ -155,9 +155,9 @@ test eql {
     const file = try container.write(a, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
     const other = try container.write(a, .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abd" }});
 
-    const first = try Doc.parse(a, file);
-    const second = try Doc.parse(a, file);
-    const third = try Doc.parse(a, other);
+    const first = try Doc.parse(std.testing.allocator, a, file);
+    const second = try Doc.parse(std.testing.allocator, a, file);
+    const third = try Doc.parse(std.testing.allocator, a, other);
 
     try std.testing.expect(eql(first, second));
     try std.testing.expect(!eql(first, third));

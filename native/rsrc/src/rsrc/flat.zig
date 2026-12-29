@@ -178,7 +178,7 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
     var n: u32 = if (C.reads) 0 else @intCast(v.types.len);
     try c.int(u32, &n);
     if (C.reads) {
-        const own, c.at = try type_list.decodeOwn(c.arena, c.body, c.at, n, v.version, c.texts, .variant) orelse return C.refused;
+        const own, c.at = try type_list.decodeOwn(c.gpa, c.arena, c.body, c.at, n, v.version, c.texts, .variant) orelse return C.refused;
         v.types = .of(own);
     } else try type_list.encodeOwn(c.gpa, &c.out, c.page, v.version, v.types.items(), .variant);
     var held: u32 = if (C.reads) 0 else @intFromBool(v.type != null);
@@ -353,11 +353,13 @@ fn float(c: anytype, Bits: type, x: anytype, v: ?*Data, kind: Data.Kind) @TypeOf
 }
 
 /// DRAFT: The value of type `t` that `bytes` hold whole, its texts in `page` and its parts allocated with
-/// `arena`; null where they hold no value of `t` or one this grammar does not read.
-pub fn read(arena: std.mem.Allocator, page: text.CodePage, t: *const Type, bytes: []const u8) error{OutOfMemory}!?Data {
+/// `arena`, working memory with `gpa`; null where they hold no value of `t` or one this grammar does not read.
+pub fn read(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: text.CodePage, t: *const Type, bytes: []const u8) error{OutOfMemory}!?Data {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
+    defer texts.deinit(gpa);
     var fixups: std.ArrayList(codec.Fixup) = .empty;
-    var r: codec.Reader = .{ .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
+    defer fixups.deinit(gpa);
+    var r: codec.Reader = .{ .gpa = gpa, .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
     var v: Data = .empty;
     value(&r, t, &v) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
     if (!r.done()) return null;
@@ -484,7 +486,7 @@ test read {
     array.as = .{ .array = .{ .dimensions = .of(&[_]i32{-1}), .element = &cluster } };
     const bytes = "\x00\x00\x00\x02" ++ "\xff\xfe\x00\x00\x00\x02ab" ++ "\x00\x07\x00\x00\x00\x00";
 
-    const v = (try read(a, .windows_1252, &array, bytes)).?;
+    const v = (try read(a, a, .windows_1252, &array, bytes)).?;
 
     try std.testing.expectEqual(Data.Kind.array, v.kind);
     try std.testing.expectEqual(2, v.as.array.dimensions.items()[0]);
@@ -492,7 +494,7 @@ test read {
     try std.testing.expectEqual(-2, first[0].as.integer);
     try std.testing.expectEqualStrings("ab", first[1].as.text.items());
     try std.testing.expectEqualSlices(u8, bytes, (try write(a, .windows_1252, &array, &v)).?);
-    try std.testing.expect(try read(a, .windows_1252, &array, bytes[0 .. bytes.len - 1]) == null);
+    try std.testing.expect(try read(a, a, .windows_1252, &array, bytes[0 .. bytes.len - 1]) == null);
 }
 
 test write {
@@ -513,7 +515,7 @@ test write {
     try std.testing.expectEqualSlices(u8, "\x00\x00\x00\x00\x00\x00\x00\x01\x80\x00\x00\x00\x00\x00\x00\x00", t);
     try std.testing.expectEqualSlices(u8, "\x3f\x80\x00\x00\xbf\x80\x00\x00", z);
     try std.testing.expectEqualSlices(u8, "PTH0\x00\x00\x00\x09\x00\x00\x00\x02\x02C:\x01x", w);
-    try std.testing.expectEqualStrings("x", (try read(a, .windows_1252, &path, w)).?.as.path.components.items()[1].items());
+    try std.testing.expectEqualStrings("x", (try read(a, a, .windows_1252, &path, w)).?.as.path.components.items()[1].items());
     try std.testing.expectEqual(null, try write(a, .windows_1252, &complex, &.{ .kind = .single, .as = .{ .single = 1 } }));
 }
 
@@ -530,7 +532,7 @@ test default {
     const bytes = "\x00\x00\x00\x01\x00\x00\x00\x02\x01\x02\xff\xfe";
 
     const empty = try default(a, &matrix);
-    const read_back = (try read(a, .windows_1252, &matrix, bytes)).?;
+    const read_back = (try read(a, a, .windows_1252, &matrix, bytes)).?;
 
     try std.testing.expectEqual(2, empty.as.array.dimensions.len);
     try std.testing.expect(isDefault(&matrix, empty));
@@ -554,7 +556,7 @@ test variant {
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     const bytes = "\x18\x00\x80\x00" ++ "\x00\x01" ++ "\xff\xfe" ++ "\x00\x00\x00\x00";
 
-    const v = (try codec.decodeIn(Variant, topVariant, .{ .arena = a, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups, .named_variants = &top })).?;
+    const v = (try codec.decodeIn(Variant, topVariant, .{ .gpa = a, .arena = a, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups, .named_variants = &top })).?;
 
     try std.testing.expect(v.type == &i16_type);
     try std.testing.expectEqual(0, v.types.len);

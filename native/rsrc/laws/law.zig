@@ -61,7 +61,7 @@ pub const Memo = struct {
     /// DRAFT: The document emitted in `form` and parsed again, or null when that parse fails.
     pub fn reparse(m: *Memo, form: lw.Doc.Form) ?*const lw.Doc {
         const slot = &m.reparsed[@backingInt(form)];
-        if (slot.* == null) slot.* = lw.Doc.parse(m.arena.allocator(), m.emit(form)) catch |e| switch (e) {
+        if (slot.* == null) slot.* = lw.Doc.parse(m.arena.child_allocator, m.arena.allocator(), m.emit(form)) catch |e| switch (e) {
             error.OutOfMemory => oom(),
             error.NotRsrc, error.NoFileInside, error.Damaged, error.Unsupported => return null,
         };

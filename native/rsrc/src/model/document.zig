@@ -253,9 +253,10 @@ pub const Doc = extern struct {
     pub const EmitError = error{ OutOfMemory, TooLarge, NotInCodePage };
 
     /// DRAFT: Parses an RSRC file, or the one a PNG file carries. Everything the document reaches is
-    /// allocated in `arena`, which the caller frees whole, and nothing refers to `bytes`.
-    pub fn parse(arena: std.mem.Allocator, bytes: []const u8) ParseError!Doc {
-        return resources.parse(arena, bytes);
+    /// allocated in `arena`, which the caller frees whole, and nothing refers to `bytes`. What the parse
+    /// works with is allocated with `gpa` and freed before it returns.
+    pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8) ParseError!Doc {
+        return resources.parse(gpa, arena, bytes);
     }
 
     test parse {
@@ -263,7 +264,7 @@ pub const Doc = extern struct {
         defer arena.deinit();
         const vi = try container.write(arena.allocator(), .vi, &.{.{ .tag = "LVSR".*, .id = 0, .name = "a.vi", .body = "abc" }});
 
-        const doc = try parse(arena.allocator(), vi);
+        const doc = try parse(std.testing.allocator, arena.allocator(), vi);
 
         try std.testing.expectEqual(Kind.vi, doc.kind);
         try std.testing.expectEqualStrings("a.vi", doc.name.items());
@@ -288,11 +289,11 @@ pub const Doc = extern struct {
             .{ .tag = "UCRF".*, .id = 2, .name = "member.vi", .body = member },
             .{ .tag = "BDHb".*, .id = 0, .name = "", .body = "a block diagram" },
         });
-        const doc = try parse(a, llb);
+        const doc = try parse(std.testing.allocator, a, llb);
 
         const inflated = try doc.emit(a, .inflated);
         const stored = try doc.emit(a, .stored);
-        const again = try parse(a, stored);
+        const again = try parse(std.testing.allocator, a, stored);
 
         try std.testing.expectEqualStrings("member.vi", doc.members.items()[0].doc.name.items());
         try std.testing.expect(stored.len != inflated.len);

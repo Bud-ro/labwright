@@ -60,10 +60,10 @@ pub fn decode(arena: std.mem.Allocator, id: i32, top: []const *const Type, body:
 /// DRAFT: The type map of `id` a TM80 body of a file before LabVIEW 8.6 holds with types of its own: a half-word
 /// 0, a half-word count of the types, the types, then the count of entries and, for each, the place of its type
 /// among them, counted from 0, and its flags, in packed words. Allocated with `arena`, its texts still in the
-/// document's code page, their places appended to `texts`; null when the body does not take the form.
-pub fn decodeOwn(arena: std.mem.Allocator, id: i32, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?DataSpace {
+/// document's code page, their places appended to `texts` with `gpa`; null when the body does not take the form.
+pub fn decodeOwn(gpa: std.mem.Allocator, arena: std.mem.Allocator, id: i32, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?DataSpace {
     if (body.len < own_head_len or std.mem.readInt(u16, body[0..2], .big) != 0) return null;
-    const own, var at = try types.decodeOwn(arena, body, own_head_len, std.mem.readInt(u16, body[2..4], .big), version, texts, .own) orelse return null;
+    const own, var at = try types.decodeOwn(gpa, arena, body, own_head_len, std.mem.readInt(u16, body[2..4], .big), version, texts, .own) orelse return null;
     const n = take(body, &at) orelse return null;
     if (n > body.len) return null;
     const entries = try arena.alloc(*const Type, n);
@@ -177,7 +177,7 @@ test decodeOwn {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     const body = "\x00\x00\x00\x02" ++ "\x00\x04\x00\x03" ++ "\x00\x04\x00\x21" ++ "\x00\x02\x00\x01\x20\x00\x00\x00\x00\x01";
 
-    const map = (try decodeOwn(a, 0, body, null, &texts)).?;
+    const map = (try decodeOwn(a, a, 0, body, null, &texts)).?;
 
     try std.testing.expectEqual(.boolean, map.types.items()[0].code);
     try std.testing.expectEqual(&map.own_types.items()[0], map.types.items()[1]);
@@ -198,7 +198,7 @@ test values {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var fixups: std.ArrayList(codec.Fixup) = .empty;
     const body = "\x00\x07\xff\xfe";
-    var r: codec.Reader = .{ .arena = a, .body = body, .version = .{ .major = 9, .minor = 0, .patch = 0, .stage = .release, .build = 0 }, .texts = &texts, .fixups = &fixups };
+    var r: codec.Reader = .{ .gpa = a, .arena = a, .body = body, .version = .{ .major = 9, .minor = 0, .patch = 0, .stage = .release, .build = 0 }, .texts = &texts, .fixups = &fixups };
 
     try values(&r, &space);
 

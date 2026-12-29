@@ -41,6 +41,8 @@ pub const Read = struct { types: []Type, top: []*const Type };
 const Undecodable = error{ Undecodable, OutOfMemory };
 
 pub const Reader = struct {
+    /// DRAFT: allocates `texts`
+    gpa: std.mem.Allocator,
     arena: std.mem.Allocator,
     body: []const u8,
     at: usize = 0,
@@ -82,12 +84,12 @@ pub const Reader = struct {
 
     fn text(r: *Reader, v: *Slice(u8)) Undecodable!void {
         v.* = .of(try r.take((try r.take(1))[0]));
-        try r.texts.append(r.arena, v);
+        try r.texts.append(r.gpa, v);
     }
 
     fn counted(r: *Reader, N: type, v: *Slice(u8)) Undecodable!void {
         v.* = .of(try r.take(try r.count(N)));
-        try r.texts.append(r.arena, v);
+        try r.texts.append(r.gpa, v);
     }
 
     fn raw(r: *Reader, N: type, v: *Bytes) Undecodable!void {
@@ -259,9 +261,10 @@ fn className(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
         const saved = c.end;
         c.end = start + n - 1;
         var parts: std.ArrayList(Slice(u8)) = .empty;
+        defer parts.deinit(c.gpa);
         while (c.at < c.end) {
             if (c.body[c.at] == 0) return error.Undecodable;
-            try parts.append(c.arena, undefined);
+            try parts.append(c.gpa, undefined);
             const p = &parts.items[parts.items.len - 1];
             p.* = .of(try c.take(c.body[c.at] + 1));
             p.* = .of(p.items()[1..]);
@@ -269,8 +272,8 @@ fn className(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
         c.end = saved;
         if ((try c.take(1))[0] != 0 or parts.items.len == 0) return error.Undecodable;
         if (parts.items.len == 1 and std.mem.eql(u8, parts.items[0].items(), root_class)) return error.Undecodable;
-        v.* = .of(parts.items);
-        for (@constCast(v.items())) |*p| try c.texts.append(c.arena, p);
+        v.* = .of(try c.arena.dupe(Slice(u8), parts.items));
+        for (@constCast(v.items())) |*p| try c.texts.append(c.gpa, p);
     } else {
         const parts = v.items();
         if (parts.len == 1 and std.mem.eql(u8, parts[0].items(), root_class)) return c.text(&parts[0]);
@@ -480,11 +483,11 @@ fn writeDescriptor(w: *Writer, t: *const Type, excess: u16) Writer.Error!void {
 pub const Form = enum { list, own, variant };
 
 /// DRAFT: The types and top types of a VCTP body, or of the own types a DTHP body of `form` own holds, allocated
-/// with `arena`, their texts still in the document's code page; each text's place is appended to `texts`. Null
-/// when the body does not read.
-pub fn decode(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?Read {
+/// with `arena`, their texts still in the document's code page; each text's place is appended to `texts` with
+/// `gpa`. Null when the body does not read.
+pub fn decode(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?Read {
     const mark = texts.items.len;
-    return decodeAll(arena, body, version, texts, form) catch |e| switch (e) {
+    return decodeAll(gpa, arena, body, version, texts, form) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Undecodable => {
             texts.shrinkRetainingCapacity(mark);
@@ -493,8 +496,8 @@ pub fn decode(arena: std.mem.Allocator, body: []const u8, version: ?Version, tex
     };
 }
 
-fn decodeAll(arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) Undecodable!Read {
-    var r: Reader = .{ .arena = arena, .body = body, .end = body.len, .wide = wideFlags(version), .form = form, .texts = texts };
+fn decodeAll(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) Undecodable!Read {
+    var r: Reader = .{ .gpa = gpa, .arena = arena, .body = body, .end = body.len, .wide = wideFlags(version), .form = form, .texts = texts };
     var n: u32 = undefined;
     try r.int(u32, &n);
     try pool(&r, n);
@@ -520,9 +523,9 @@ fn pool(r: *Reader, n: usize) Undecodable!void {
 
 /// DRAFT: The `n` types of `form`, own or variant, that `body` holds from `start`, and where they end; null when
 /// they do not read.
-pub fn decodeOwn(arena: std.mem.Allocator, body: []const u8, start: usize, n: usize, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?struct { []Type, usize } {
+pub fn decodeOwn(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8, start: usize, n: usize, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?struct { []Type, usize } {
     const mark = texts.items.len;
-    var r: Reader = .{ .arena = arena, .body = body, .at = start, .end = body.len, .wide = wideFlags(version), .form = form, .texts = texts };
+    var r: Reader = .{ .gpa = gpa, .arena = arena, .body = body, .at = start, .end = body.len, .wide = wideFlags(version), .form = form, .texts = texts };
     pool(&r, n) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Undecodable => {
@@ -563,7 +566,7 @@ test decode {
         "\x00\x0a\x00\x50\x00\x02\x00\x00\x00\x01" ++
         "\x00\x02\x00\x02\x00\x01";
 
-    const read = (try decode(a, body, null, &texts, .list)).?;
+    const read = (try decode(a, a, body, null, &texts, .list)).?;
 
     try std.testing.expectEqual(catalog.TypeCode.cluster, read.types[2].code);
     try std.testing.expectEqualStrings("s", read.types[1].label.items());
@@ -577,7 +580,7 @@ test decode {
         "\x00\x18\x00\x70\x00\x1e\x00\x00\x0eLabVIEW Object\x00" ++
         "\x00\x02\x00\x00\x00\x01";
 
-    const refs = (try decode(a, classes, null, &texts, .list)).?;
+    const refs = (try decode(a, a, classes, null, &texts, .list)).?;
 
     for (refs.types, [_][]const u8{ "A.lvclass", "LabVIEW Object" }) |t, name| {
         try std.testing.expectEqual(catalog.RefnumKind.class_instance, t.as.refnum.kind);

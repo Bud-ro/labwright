@@ -91,7 +91,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
     for (g.structures.items) |o| image(o, images);
     if (diagram_links) |l| try links(gpa, g.calls.items, l.items.items());
     for (g.controls.items) |o| control(o);
-    for (g.libraries.items) |o| o.as.call_library.library = try library(arena, page, o.as.call_library.path.items());
+    for (g.libraries.items) |o| o.as.call_library.library = try library(gpa, arena, page, o.as.call_library.path.items());
     if (text_records.len != 0) {
         for (g.texts.items) |o| textRecord(o, text_records);
     }
@@ -476,10 +476,12 @@ fn links(gpa: std.mem.Allocator, calls: []const *const Object, all: []const Link
 
 /// DRAFT: The path `bytes` hold whole in LabVIEW's flattened form, its texts in `page`; `.none` where they hold
 /// none.
-fn library(arena: std.mem.Allocator, page: text.CodePage, bytes: []const u8) error{OutOfMemory}!Path {
+fn library(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: text.CodePage, bytes: []const u8) error{OutOfMemory}!Path {
     var texts: std.ArrayList(*Slice(u8)) = .empty;
+    defer texts.deinit(gpa);
     var fixups: std.ArrayList(codec.Fixup) = .empty;
-    var r: codec.Reader = .{ .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
+    defer fixups.deinit(gpa);
+    var r: codec.Reader = .{ .gpa = gpa, .arena = arena, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups };
     var p: Path = .{};
     links_grammar.path(&r, &p) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .{};
     if (!r.done()) return .{};
