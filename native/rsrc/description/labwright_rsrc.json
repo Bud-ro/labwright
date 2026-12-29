@@ -103,9 +103,9 @@
    {"name":"preferred_inst_index","value":232},
    {"name":"prim_index","value":233},
    {"name":"prim_res_id","value":234},
-   {"name":"size_extent","value":248},
+   {"name":"rsrc_id","value":248},
    {"name":"root","value":245},
-   {"name":"menu","value":250},
+   {"name":"rt_popup_string","value":250},
    {"name":"short_count","value":262},
    {"name":"signals","value":264},
    {"name":"src_dco_ref","value":275},
@@ -260,7 +260,8 @@
    {"name":"poser_interface","value":34},
    {"name":"root","value":35},
    {"name":"panel_root","value":36},
-   {"name":"con_pane","value":37}]},
+   {"name":"con_pane","value":37},
+   {"name":"annex","value":38}]},
   {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","bits":8,"values":[
    {"name":"before","value":0},
    {"name":"after","value":1}]},
@@ -338,7 +339,7 @@
    {"name":"type_definition","value":100},
    {"name":"convert_unit","value":102},
    {"name":"variable_terminal","value":103},
-   {"name":"connector_terminal","value":104},
+   {"name":"annex","value":104},
    {"name":"call_library","value":106},
    {"name":"call_library_terminal","value":107},
    {"name":"compound_arithmetic","value":108},
@@ -1652,7 +1653,8 @@
    {"name":"poser_interface","type":{"pointer":{"ref":"PoserInterface"}},"tags":[34]},
    {"name":"root","type":{"pointer":{"ref":"Root"}},"tags":[35]},
    {"name":"panel_root","type":{"pointer":{"ref":"PanelRoot"}},"tags":[36]},
-   {"name":"con_pane","type":{"pointer":{"ref":"ConPane"}},"tags":[37]}]},
+   {"name":"con_pane","type":{"pointer":{"ref":"ConPane"}},"tags":[37]},
+   {"name":"annex","type":{"pointer":{"ref":"Annex"}},"tags":[38]}]},
   {"kind":"struct","name":"Object","c_name":"lw_object","size":88,"align":8,"doc":"An object of a front panel or block diagram. Its oid is unique in the document. A member that `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"kind","type":{"ref":"ObjectKind"},"offset":2,"computed":true},
@@ -2093,6 +2095,10 @@
    {"name":"key_mapping_list","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40}]},
   {"kind":"struct","name":"ConPane","c_name":"lw_con_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
    {"name":"con_id","type":"i32","offset":0}]},
+  {"kind":"struct","name":"Annex","c_name":"lw_annex","size":12,"align":4,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
+   {"name":"part_role","type":"i32","offset":0},
+   {"name":"rsrc_id","type":"i32","offset":4},
+   {"name":"annex_ddo_flag","type":"i32","offset":8}]},
   {"kind":"struct","name":"IconEditLayerPicture","c_name":"lw_icon_edit_layer_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
    {"name":"form","type":{"ref":"IconEditLayerPictureForm"},"offset":0},
    {"name":"bounds","type":{"ref":"Rect"},"offset":4},

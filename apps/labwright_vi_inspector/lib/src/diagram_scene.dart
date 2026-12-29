@@ -131,7 +131,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.tipStrip ||
   LwObjectKind.poserInterface ||
   LwObjectKind.panelRoot ||
-  LwObjectKind.conPane => SceneRole.terminal,
+  LwObjectKind.conPane ||
+  LwObjectKind.annex => SceneRole.terminal,
   LwObjectKind.root => SceneRole.structure,
   LwObjectKind.wire => SceneRole.wire,
   LwObjectKind.dco => SceneRole.control,

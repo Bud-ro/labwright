@@ -82,9 +82,9 @@ pub const FieldId = enum(u16) {
     preferred_inst_index = 0x0e8,
     prim_index = 0x0e9,
     prim_res_id = 0x0ea,
-    size_extent = 0x0f8,
+    rsrc_id = 0x0f8,
     root = 0x0f5,
-    menu = 0x0fa,
+    rt_popup_string = 0x0fa,
     short_count = 0x106,
     signals = 0x108,
     src_dco_ref = 0x113,
@@ -362,6 +362,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .root, .classes = &.{.root} },
     .{ .kind = .panel_root, .classes = &.{.panel_root} },
     .{ .kind = .con_pane, .classes = &.{.con_pane} },
+    .{ .kind = .annex, .classes = &.{.annex} },
     .{ .kind = .poser_interface, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
 };
 
@@ -394,7 +395,7 @@ pub const Always = struct { field: FieldId, classes: []const Object.Class, from:
 
 pub const always = [_]Always{
     .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_pages, .control_group } },
-    .{ .field = .bounds, .classes = &.{.connector_terminal}, .before = .{ .major = 8, .minor = 6 } },
+    .{ .field = .bounds, .classes = &.{.annex}, .before = .{ .major = 8, .minor = 6 } },
     .{ .field = .objects, .classes = &.{ .frame, .pane } },
     .{ .field = .signals, .classes = &.{.frame} },
     .{ .field = .terminals, .classes = &.{ .source_node, .signal, .while_loop, .disable_structure, .sequence_frame, .in_place_element_structure, .stacked_sequence } },
@@ -452,7 +453,7 @@ pub const order = [_]FieldId{
     unnamed(0x0c6),       unnamed(0x0c5),                .pane_flags,             .min_pane_size,       .short_count,                .clump_num,                  .signal_state,        unnamed(0x134),
     unnamed(0x02c),       unnamed(0x111),                .win_flags,              .p_bounds,            .d_bounds,                   .origin,                     .doc_bounds,          .instr_style,
     .plot_color,          unnamed(0x0b8),                unnamed(0x0e3),          unnamed(0x0fe),       unnamed(0x147),              .objects,                    unnamed(0x07b),       .source_nodes,
-    .signals,             unnamed(0x155),                unnamed(0x156),          .ref_list_length,     .h_grow_node_list_length,    .size_extent,                unnamed(0x0fb),       .menu,
+    .signals,             unnamed(0x155),                unnamed(0x156),          .ref_list_length,     .h_grow_node_list_length,    .rsrc_id,                    unnamed(0x0fb),       .rt_popup_string,
     unnamed(0x165),       unnamed(0x166),                unnamed(0x172),          unnamed(0x171),       unnamed(0x174),              unnamed(0x175),              unnamed(0x176),       unnamed(0x177),
     unnamed(0x173),       unnamed(0x17a),                .annex_ddo_flag,         unnamed(0x196),       unnamed(0x197),              unnamed(0x19b),              unnamed(0x1a6),       unnamed(0x075),
     .left_border_node,    .right_border_node,            unnamed(0x1d1),          unnamed(0x1d3),       unnamed(0x1d6),              .compressed_wire_table,      .last_signal_kind,    .flag_5a,

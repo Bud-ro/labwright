@@ -250,6 +250,7 @@ typedef struct lw_poser_interface lw_poser_interface;
 typedef struct lw_root lw_root;
 typedef struct lw_panel_root lw_panel_root;
 typedef struct lw_con_pane lw_con_pane;
+typedef struct lw_annex lw_annex;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -396,9 +397,9 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_PREFERRED_INST_INDEX = 232,
   LW_FIELD_ID_PRIM_INDEX = 233,
   LW_FIELD_ID_PRIM_RES_ID = 234,
-  LW_FIELD_ID_SIZE_EXTENT = 248,
+  LW_FIELD_ID_RSRC_ID = 248,
   LW_FIELD_ID_ROOT = 245,
-  LW_FIELD_ID_MENU = 250,
+  LW_FIELD_ID_RT_POPUP_STRING = 250,
   LW_FIELD_ID_SHORT_COUNT = 262,
   LW_FIELD_ID_SIGNALS = 264,
   LW_FIELD_ID_SRC_DCO_REF = 275,
@@ -579,6 +580,7 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_ROOT = 35,
   LW_OBJECT_KIND_PANEL_ROOT = 36,
   LW_OBJECT_KIND_CON_PANE = 37,
+  LW_OBJECT_KIND_ANNEX = 38,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -661,7 +663,7 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_TYPE_DEFINITION = 100,
   LW_OBJECT_CLASS_CONVERT_UNIT = 102,
   LW_OBJECT_CLASS_VARIABLE_TERMINAL = 103,
-  LW_OBJECT_CLASS_CONNECTOR_TERMINAL = 104,
+  LW_OBJECT_CLASS_ANNEX = 104,
   LW_OBJECT_CLASS_CALL_LIBRARY = 106,
   LW_OBJECT_CLASS_CALL_LIBRARY_TERMINAL = 107,
   LW_OBJECT_CLASS_COMPOUND_ARITHMETIC = 108,
@@ -2854,6 +2856,7 @@ union lw_object_as {
   lw_root *root;
   lw_panel_root *panel_root;
   lw_con_pane *con_pane;
+  lw_annex *annex;
 };
 
 struct lw_slice_field {
@@ -3770,6 +3773,13 @@ struct lw_panel_root {
 // The connector pane of a VI.
 struct lw_con_pane {
   int32_t con_id;
+};
+
+// The part of a control or a pane that LabVIEW calls its annex.
+struct lw_annex {
+  int32_t part_role;
+  int32_t rsrc_id;
+  int32_t annex_ddo_flag;
 };
 
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
@@ -5244,6 +5254,11 @@ static_assert(offsetof(lw_panel_root, key_mapping_list) == 40, "lw_panel_root.ke
 static_assert(sizeof(lw_con_pane) == 4, "lw_con_pane");
 static_assert(alignof(lw_con_pane) == 4, "lw_con_pane");
 static_assert(offsetof(lw_con_pane, con_id) == 0, "lw_con_pane.con_id");
+static_assert(sizeof(lw_annex) == 12, "lw_annex");
+static_assert(alignof(lw_annex) == 4, "lw_annex");
+static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
+static_assert(offsetof(lw_annex, rsrc_id) == 4, "lw_annex.rsrc_id");
+static_assert(offsetof(lw_annex, annex_ddo_flag) == 8, "lw_annex.annex_ddo_flag");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");

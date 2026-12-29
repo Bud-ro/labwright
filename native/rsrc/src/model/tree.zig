@@ -115,6 +115,7 @@ pub const Object = extern struct {
         root: *Root,
         panel_root: *PanelRoot,
         con_pane: *ConPane,
+        annex: *Annex,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -199,7 +200,7 @@ pub const Object = extern struct {
         type_definition = 0x0064,
         convert_unit = 0x0066,
         variable_terminal = 0x0067,
-        connector_terminal = 0x0068,
+        annex = 0x0068,
         call_library = 0x006a,
         call_library_terminal = 0x006b,
         compound_arithmetic = 0x006c,
@@ -392,6 +393,7 @@ pub const Object = extern struct {
         root,
         panel_root,
         con_pane,
+        annex,
 
         /// DRAFT: Whether the struct of the kind is `S` or leads with it, as the struct of every kind of node leads with
         /// `Node`.
@@ -1033,6 +1035,16 @@ pub const CosmImage = extern struct {
     image_res_id: i32 = 0,
     // TODO: not decoded.
     image_internals_res_id: i32 = 0,
+};
+
+/// DRAFT: The part of a control or a pane that LabVIEW calls its annex.
+pub const Annex = extern struct {
+    // TODO: 66 on every annex; what it says of the part is not established.
+    part_role: i32 = 0,
+    // TODO: not decoded.
+    rsrc_id: i32 = 0,
+    // TODO: not decoded.
+    annex_ddo_flag: i32 = 0,
 };
 
 /// DRAFT: A label: the part of an object that shows a text.

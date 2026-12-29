@@ -193,7 +193,7 @@ const Kinds = struct {
             .constant => s.one(o, "the control", o.as.constant.ddo_ref, .control),
             .dco => s.one(o, "the control", o.as.dco.ddo_ref, .control),
             .terminal, .tunnel, .shift_register, .compound_arithmetic_terminal, .build_array_terminal, .conditional_terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
-            .property_item, .label, .part, .control, .pane, .arrow, .tip_strip, .poser_interface, .root, .panel_root, .con_pane => {},
+            .property_item, .label, .part, .control, .pane, .arrow, .tip_strip, .poser_interface, .root, .panel_root, .con_pane, .annex => {},
         }
     }
 };

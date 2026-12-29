@@ -47,7 +47,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .poser_interface, .root, .panel_root, .con_pane => {},
+            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .poser_interface, .root, .panel_root, .con_pane, .annex => {},
         }
     }
 };

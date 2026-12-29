@@ -416,7 +416,7 @@ fn scaffolding(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     switch (o.class) {
         .chrome, .pane, .polymorphic_selector => return true,
-        .connector_terminal => if (!bounded(o)) return true,
+        .annex => if (!bounded(o)) return true,
         .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
         .numeric_display, .control_part, .terminal_cluster, .item_list => if (rows[at].under_control_terminal) return true,
         else => {},

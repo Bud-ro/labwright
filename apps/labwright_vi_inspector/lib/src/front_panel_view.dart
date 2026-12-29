@@ -53,7 +53,7 @@ enum PanelRole {
     if (o.kind == LwObjectKind.part ||
         o.kind == LwObjectKind.label ||
         o.kind == LwObjectKind.tipStrip ||
-        c == LwObjectClass.connectorTerminal ||
+        c == LwObjectClass.annex ||
         c == LwObjectClass.listItem ||
         c == LwObjectClass.mixedSignalPlotArea ||
         c == LwObjectClass.scale) {

@@ -205,9 +205,9 @@ extension type const LwFieldId(int value) {
   static const preferredInstIndex = LwFieldId(232);
   static const primIndex = LwFieldId(233);
   static const primResId = LwFieldId(234);
-  static const sizeExtent = LwFieldId(248);
+  static const rsrcId = LwFieldId(248);
   static const root = LwFieldId(245);
-  static const menu = LwFieldId(250);
+  static const rtPopupString = LwFieldId(250);
   static const shortCount = LwFieldId(262);
   static const signals = LwFieldId(264);
   static const srcDcoRef = LwFieldId(275);
@@ -380,9 +380,9 @@ extension type const LwFieldId(int value) {
     232 => 'preferredInstIndex',
     233 => 'primIndex',
     234 => 'primResId',
-    248 => 'sizeExtent',
+    248 => 'rsrcId',
     245 => 'root',
-    250 => 'menu',
+    250 => 'rtPopupString',
     262 => 'shortCount',
     264 => 'signals',
     275 => 'srcDcoRef',
@@ -595,6 +595,7 @@ enum LwObjectKind {
   root,
   panelRoot,
   conPane,
+  annex,
   ;
 
   int get value => index;
@@ -688,7 +689,7 @@ extension type const LwObjectClass(int value) {
   static const typeDefinition = LwObjectClass(100);
   static const convertUnit = LwObjectClass(102);
   static const variableTerminal = LwObjectClass(103);
-  static const connectorTerminal = LwObjectClass(104);
+  static const annex = LwObjectClass(104);
   static const callLibrary = LwObjectClass(106);
   static const callLibraryTerminal = LwObjectClass(107);
   static const compoundArithmetic = LwObjectClass(108);
@@ -906,7 +907,7 @@ extension type const LwObjectClass(int value) {
     100 => 'typeDefinition',
     102 => 'convertUnit',
     103 => 'variableTerminal',
-    104 => 'connectorTerminal',
+    104 => 'annex',
     106 => 'callLibrary',
     107 => 'callLibraryTerminal',
     108 => 'compoundArithmetic',
@@ -5165,6 +5166,7 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwRootStruct> root;
   external Pointer<LwPanelRootStruct> panelRoot;
   external Pointer<LwConPaneStruct> conPane;
+  external Pointer<LwAnnexStruct> annex;
 }
 
 final class LwObjectStruct extends Struct {
@@ -5357,6 +5359,9 @@ final class LwObject extends LwView {
   /// Null unless `kind` selects it.
   LwConPane? get conPane => _u8(address + 2) == 37 ? LwConPane._(_ptr(address + 64), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwAnnex? get annex => _u8(address + 2) == 38 ? LwAnnex._(_ptr(address + 64), _owner) : null;
+
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 72, 32, LwField._, _owner);
 
@@ -5408,6 +5413,7 @@ final class LwObject extends LwView {
     ('root', _ref('Root', root)),
     ('panel_root', _ref('PanelRoot', panelRoot)),
     ('con_pane', _ref('ConPane', conPane)),
+    ('annex', _ref('Annex', annex)),
     ('rest', _refs('Field', rest)),
   ];
 }
@@ -7838,6 +7844,31 @@ final class LwConPane extends LwView {
   List<(String, Object?)> get memberValues => [('con_id', conId)];
 }
 
+final class LwAnnexStruct extends Struct {
+  @Int32()
+  external int partRole;
+  @Int32()
+  external int rsrcId;
+  @Int32()
+  external int annexDdoFlag;
+}
+
+/// The part of a control or a pane that LabVIEW calls its annex.
+final class LwAnnex extends LwView {
+  LwAnnex._(super.address, super.owner) : super._();
+
+  int get partRole => _i32(address);
+  int get rsrcId => _i32(address + 4);
+  int get annexDdoFlag => _i32(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('part_role', partRole),
+    ('rsrc_id', rsrcId),
+    ('annex_ddo_flag', annexDdoFlag),
+  ];
+}
+
 final class LwIconEditLayerPictureStruct extends Struct {
   @Uint32()
   external int form;
@@ -8395,6 +8426,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Root' => LwRoot._(address, owner).memberValues,
   'PanelRoot' => LwPanelRoot._(address, owner).memberValues,
   'ConPane' => LwConPane._(address, owner).memberValues,
+  'Annex' => LwAnnex._(address, owner).memberValues,
   'IconEditLayerPicture' => LwIconEditLayerPicture._(address, owner).memberValues,
   'IconEditLayer' => LwIconEditLayer._(address, owner).memberValues,
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
@@ -8577,6 +8609,7 @@ Map<String, int> get lwStructSizes => {
   'Root': sizeOf<LwRootStruct>(),
   'PanelRoot': sizeOf<LwPanelRootStruct>(),
   'ConPane': sizeOf<LwConPaneStruct>(),
+  'Annex': sizeOf<LwAnnexStruct>(),
   'IconEditLayerPicture': sizeOf<LwIconEditLayerPictureStruct>(),
   'IconEditLayer': sizeOf<LwIconEditLayerStruct>(),
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),
