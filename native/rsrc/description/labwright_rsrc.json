@@ -1946,14 +1946,16 @@
   {"kind":"struct","name":"Constant","c_name":"lw_constant","size":32,"align":8,"doc":"A constant of a block diagram: the control that shows its value.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"const_value","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its td_offset names, which emit writes there, and no bytes where that data space is not decoded"}]},
-  {"kind":"struct","name":"Control","c_name":"lw_control","size":120,"align":8,"members":[
+  {"kind":"struct","name":"Control","c_name":"lw_control","size":152,"align":8,"members":[
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
    {"name":"border_color","type":{"ref":"Color"},"offset":16,"doc":"of a table, a listbox or a graph legend, the color of its border"},
    {"name":"std_num_min","type":{"ref":"Data"},"offset":24,"doc":"of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the file stores none"},
    {"name":"std_num_max","type":{"ref":"Data"},"offset":48,"doc":"the greatest value it takes"},
    {"name":"std_num_inc","type":{"ref":"Data"},"offset":72,"doc":"the step by which it changes its value"},
    {"name":"index_values","type":{"slice":"i32"},"offset":96,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
+   {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":112,"doc":"of a cluster or radio buttons, the controls of its members, in the order of the members"},
+   {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":128,"doc":"of a ring, the value of each item, of its type"},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":144,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
   {"kind":"struct","name":"Dco","c_name":"lw_dco","size":48,"align":8,"doc":"The object of a front panel that holds a control's data: the control that shows it, and its place on the connector pane.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"terminal","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the panel terminal of the block diagram that stands for it; null where none does"},

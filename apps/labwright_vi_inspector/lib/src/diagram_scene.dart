@@ -561,17 +561,14 @@ final class _SceneBuilder {
       }
     }
     if (display == null) return;
-    for (final f in _objects[display].model.rest) {
-      if (f.id != LwFieldId.memberList) continue;
-      final items = f.value.list?.items ?? const <LwValueListItem>[];
-      if (items.length != values.length) return;
-      for (final (k, item) in items.indexed) {
-        final m = _index[item.value.reference];
-        if (m == null) continue;
-        _objects[m].constant = values[k];
-        _members(m, values[k]);
-      }
-      return;
+    final controls =
+        _objects[display].model.control?.memberList ?? const <LwObject>[];
+    if (controls.length != values.length) return;
+    for (final (k, control) in controls.indexed) {
+      final m = _index[control];
+      if (m == null) continue;
+      _objects[m].constant = values[k];
+      _members(m, values[k]);
     }
   }
 

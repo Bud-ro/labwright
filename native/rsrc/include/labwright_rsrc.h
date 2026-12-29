@@ -3520,6 +3520,10 @@ struct lw_control {
   lw_data std_num_inc;
   // of an array, the index of the element it shows first, one for each dimension of its type
   lw_slice_i32 index_values;
+  // of a cluster or radio buttons, the controls of its members, in the order of the members
+  lw_slice_object_ptr member_list;
+  // of a ring, the value of each item, of its type
+  lw_slice_data ring_values;
   // Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
   const lw_object *label;
 };
@@ -4908,7 +4912,7 @@ static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 120, "lw_control");
+static_assert(sizeof(lw_control) == 152, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, parts) == 0, "lw_control.parts");
 static_assert(offsetof(lw_control, border_color) == 16, "lw_control.border_color");
@@ -4916,7 +4920,9 @@ static_assert(offsetof(lw_control, std_num_min) == 24, "lw_control.std_num_min")
 static_assert(offsetof(lw_control, std_num_max) == 48, "lw_control.std_num_max");
 static_assert(offsetof(lw_control, std_num_inc) == 72, "lw_control.std_num_inc");
 static_assert(offsetof(lw_control, index_values) == 96, "lw_control.index_values");
-static_assert(offsetof(lw_control, label) == 112, "lw_control.label");
+static_assert(offsetof(lw_control, member_list) == 112, "lw_control.member_list");
+static_assert(offsetof(lw_control, ring_values) == 128, "lw_control.ring_values");
+static_assert(offsetof(lw_control, label) == 144, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");

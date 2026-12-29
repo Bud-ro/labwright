@@ -7195,6 +7195,8 @@ final class LwControlStruct extends Struct {
   external LwDataStruct stdNumMax;
   external LwDataStruct stdNumInc;
   external LwSliceStruct indexValues;
+  external LwSliceStruct memberList;
+  external LwSliceStruct ringValues;
   external Pointer<LwObjectStruct> label;
 }
 
@@ -7219,8 +7221,15 @@ final class LwControl extends LwView {
   /// of an array, the index of the element it shows first, one for each dimension of its type
   Int32List get indexValues => _i32s(address + 96, _owner);
 
+  /// of a cluster or radio buttons, the controls of its members, in the order of the members
+  List<LwObject> get memberList =>
+      LwSlice<LwObject>._(address + 112, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// of a ring, the value of each item, of its type
+  List<LwData> get ringValues => LwSlice<LwData>._(address + 128, 24, LwData._, _owner);
+
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
-  LwObject? get label => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7230,6 +7239,8 @@ final class LwControl extends LwView {
     ('std_num_max', _ref('Data', stdNumMax)),
     ('std_num_inc', _ref('Data', stdNumInc)),
     ('index_values', indexValues),
+    ('member_list', _refs('Object', memberList)),
+    ('ring_values', _refs('Data', ringValues)),
     ('label', _ref('Object', label)),
   ];
 }

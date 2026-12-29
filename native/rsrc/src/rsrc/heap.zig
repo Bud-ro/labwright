@@ -547,6 +547,7 @@ fn fits(T: type, v: Value) ?bool {
     switch (T) {
         u32, i32 => return if (v.kind == .number) v.as.number == 0 else null,
         model.Color => return if (v.kind == .color) @as(u32, @bitCast(v.as.color)) == 0 else null,
+        Data => return if (v.kind == .data) false else null,
         model.Rect => return if (v.kind == .rect) std.meta.eql(v.as.rect, model.Rect{}) else null,
         Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
         else => {},
@@ -617,6 +618,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
         i32 => return v.as.number,
         model.Color => return v.as.color,
         model.Rect => return v.as.rect,
+        Data => return v.as.data.*,
         Slice(u8) => return v.as.text,
         else => {},
     }
@@ -992,6 +994,14 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                     assert(d.typed.items[d.typed.items.len - 1].data == v.as.data);
                     d.typed.items[d.typed.items.len - 1].data = p;
                 }
+                if (m.T == Slice(Data)) {
+                    const items = v.as.list.items.items();
+                    const first = d.typed.items.len - items.len;
+                    for (items, @constCast(p.items()), d.typed.items[first..]) |item, *kept, *t| {
+                        assert(t.data == item.value.as.data);
+                        t.data = kept;
+                    }
+                }
                 if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
                     const items = v.as.list.items.items();
                     var at = d.fixups.items.len - (references(v.as.list) orelse 0);
@@ -1130,6 +1140,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         model.Color => return .{ .kind = .color, .as = .{ .color = v.* } },
         model.Rect => return .{ .kind = .rect, .as = .{ .rect = v.* } },
         Slice(u8) => return .{ .kind = .text, .as = .{ .text = v.* } },
+        Data => return .{ .kind = .data, .as = .{ .data = v } },
         else => {},
     }
     if (comptime isWord(T)) return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } };
@@ -1178,6 +1189,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
         model.Color => .{ .kind = .color, .as = .{ .color = v.* } },
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v.* } },
         Slice(u8) => .{ .kind = .text, .as = .{ .text = v.* } },
+        Data => .{ .kind = .data, .as = .{ .data = v } },
         else => .{ .kind = .number, .as = .{ .number = if (comptime isWord(T)) @bitCast(v.*) else @intCast(@backingInt(v.*)) } },
     };
     encodeValue(sink, id, value, .{ .list = decl }, null);

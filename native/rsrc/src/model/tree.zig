@@ -783,6 +783,10 @@ pub const Control = extern struct {
     std_num_inc: Data = .empty,
     /// DRAFT: of an array, the index of the element it shows first, one for each dimension of its type
     index_values: Slice(i32) = .empty,
+    /// DRAFT: of a cluster or radio buttons, the controls of its members, in the order of the members
+    member_list: Slice(*const Object) = .empty,
+    /// DRAFT: of a ring, the value of each item, of its type
+    ring_values: Slice(Data) = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role 16
     label: ?*const Object = null,
 };

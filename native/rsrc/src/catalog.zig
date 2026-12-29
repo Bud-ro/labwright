@@ -391,6 +391,7 @@ pub const always = [_]Always{
     .{ .field = .const_value, .classes = &.{.constant}, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .tunnels, .classes = &.{ .case_structure, .disable_structure, .event_structure, .for_loop, .while_loop, .in_place_element_structure, .sequence_frame, .stacked_sequence, .timed_loop, .timed_loop_node, .xnode } },
     .{ .field = .shift_registers, .classes = &.{ .for_loop, .while_loop } },
+    .{ .field = .member_list, .classes = &.{ .cluster, .radio_buttons } },
     .{ .field = .tunnel_conditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
 };
 
