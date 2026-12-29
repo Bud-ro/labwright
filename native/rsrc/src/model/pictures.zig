@@ -1,5 +1,6 @@
 //! DRAFT: The icons and pictures of a document. Every type is laid out for C.
 
+const Bytes = @import("slice.zig").Bytes;
 const Slice = @import("slice.zig").Slice;
 
 /// DRAFT: An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a
@@ -71,7 +72,7 @@ pub const Icon = extern struct {
 /// DRAFT: A picture of a document, a whole PNG or MNG file.
 pub const Picture = extern struct {
     id: i32,
-    file: Slice(u8),
+    file: Bytes,
 };
 
 /// DRAFT: An image of a document, which an XNode and other objects draw: its size and depth, and a PNG file
@@ -95,10 +96,10 @@ pub const Image = extern struct {
     unknown_46: u16,
     form: Form,
     /// DRAFT: the PNG file, or the pixels of a raster, rows top first
-    data: Slice(u8),
+    data: Bytes,
     // TODO: the bytes the image stores after its data: 6 or 7 after most PNG files, more after some, and after
     // the pixels of a raster of depth 8 2048 bytes that may be its palette; not decoded.
-    unknown: Slice(u8),
+    unknown: Bytes,
 
     pub const Form = enum(u32) { png, raster };
 };
@@ -132,10 +133,10 @@ pub const Metafile = extern struct {
     device_width_mm: u32,
     device_height_mm: u32,
     /// DRAFT: the bytes of the header past its fields
-    header_rest: Slice(u8),
+    header_rest: Bytes,
     records: Slice(Record),
     /// DRAFT: the bytes after the end record
-    rest: Slice(u8),
+    rest: Bytes,
 
     pub const Rect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 
@@ -146,12 +147,12 @@ pub const Metafile = extern struct {
         type: u32,
         words: Slice(u32) = .empty,
         /// DRAFT: of a bitmap record, the header and colors of its bitmap
-        bitmap_info: Slice(u8) = .empty,
+        bitmap_info: Bytes = .empty,
         /// DRAFT: of a bitmap record, the pixels of its bitmap
-        bits: Slice(u8) = .empty,
+        bits: Bytes = .empty,
         /// DRAFT: of a comment, the Windows metafile it holds
-        windows_metafile: Slice(u8) = .empty,
+        windows_metafile: Bytes = .empty,
         /// DRAFT: the parameters not read
-        rest: Slice(u8) = .empty,
+        rest: Bytes = .empty,
     };
 };

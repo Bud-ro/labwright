@@ -32,7 +32,7 @@ fn category(T: type) Category {
 }
 
 fn isSlice(T: type) bool {
-    return @hasField(T, "ptr") and @hasField(T, "len") and T == lw.Slice(Elem(T));
+    return @hasField(T, "ptr") and @hasField(T, "len") and (T == lw.Slice(Elem(T)) or T == lw.Bytes);
 }
 
 fn Elem(S: type) type {
@@ -256,13 +256,6 @@ fn cDecl(T: type, comptime inner: []const u8, comptime qualified: bool) []const 
     };
 }
 
-fn isBytes(Holder: type, comptime name: []const u8) bool {
-    for (abi.bytes_members) |b| {
-        if (b.holder == Holder and std.mem.eql(u8, b.name, name)) return true;
-    }
-    return false;
-}
-
 fn taggedOf(S: type) ?abi.Tagged {
     for (abi.tagged) |t| {
         if (t.holder == S) return t;
@@ -410,7 +403,8 @@ fn writeHeader(g: *Gen) !void {
     try out.writeAll("\n#ifndef " ++ comptime upper(library) ++ "_H\n#define " ++ upper(library) ++ "_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
     try out.print("#define {s}_ABI_VERSION {d}\n\n", .{ comptime upper(prefix), abi.abi_version });
     inline for (ordered) |T| switch (comptime category(T)) {
-        .@"struct", .slice => try out.writeAll("typedef struct " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
+        .@"struct" => try out.writeAll("typedef struct " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
+        .slice => if (comptime firstSlice(T)) try out.writeAll("typedef struct " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
         .@"union" => try out.writeAll("typedef union " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
         else => {},
     };
@@ -477,6 +471,7 @@ fn writeHeader(g: *Gen) !void {
     }
     try out.writeAll("\n#ifdef " ++ comptime upper(prefix) ++ "_ASSERT_LAYOUT\n");
     inline for (ordered) |T| {
+        if (comptime category(T) == .slice and !firstSlice(T)) continue;
         const c = comptime cName(T);
         try out.print("static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ c, @sizeOf(T), c });
         switch (comptime category(T)) {
@@ -526,22 +521,22 @@ const Json = struct {
 /// DRAFT: Writes the description of type `T`: a scalar by its Zig name, `"text"` for UTF-8, and otherwise an
 /// object: `ref` names a declared type, `pointer` (and `nullable`), `slice` and `array` (and `len`) give their
 /// element.
-fn writeType(out: *std.Io.Writer, T: type, comptime text: bool) !void {
+fn writeType(out: *std.Io.Writer, T: type) !void {
     switch (comptime category(T)) {
         .scalar => try out.print("\"{s}\"", .{@typeName(T)}),
-        .slice => if (comptime Elem(T) == u8 and text) try out.writeAll("\"text\"") else {
+        .slice => if (comptime T == lw.Slice(u8)) try out.writeAll("\"text\"") else {
             try out.writeAll("{\"slice\":");
-            try writeType(out, Elem(T), true);
+            try writeType(out, Elem(T));
             try out.writeAll("}");
         },
         .pointer => {
             try out.writeAll("{\"pointer\":");
-            try writeType(out, pointerInfo(T).child, true);
+            try writeType(out, pointerInfo(T).child);
             try out.writeAll(if (@typeInfo(T) == .optional) ",\"nullable\":true}" else "}");
         },
         .array => {
             try out.writeAll("{\"array\":");
-            try writeType(out, @typeInfo(T).array.child, true);
+            try writeType(out, @typeInfo(T).array.child);
             try out.print(",\"len\":{d}}}", .{@typeInfo(T).array.len});
         },
         else => try out.print("{{\"ref\":\"{s}\"}}", .{comptime nameOf(T)}),
@@ -594,7 +589,7 @@ fn writeJson(g: *Gen) !void {
                     try m.string("name", name);
                     try m.int("bit", @bitOffsetOf(T, name));
                     try m.key("type");
-                    try writeType(out, F, true);
+                    try writeType(out, F);
                     try m.doc(g.docs.get(comptime docPath(T) ++ "." ++ name));
                     try out.writeAll("}");
                 }
@@ -610,7 +605,7 @@ fn writeJson(g: *Gen) !void {
                     try m.string("name", name);
                     if (comptime !std.mem.eql(u8, cMember(name), name)) try m.string("c_name", comptime cMember(name));
                     try m.key("type");
-                    try writeType(out, F, comptime !isBytes(T, name));
+                    try writeType(out, F);
                     if (comptime category(T) == .@"struct") try m.int("offset", @offsetOf(T, name));
                     if (comptime category(T) == .@"union") {
                         try m.key("tags");
@@ -638,12 +633,12 @@ fn writeJson(g: *Gen) !void {
         try j.string("name", f[prefix.len + 1 ..]);
         try j.string("symbol", f);
         try j.key("returns");
-        if (info.return_type.? == void) try out.writeAll("\"void\"") else try writeType(out, info.return_type.?, true);
+        if (info.return_type.? == void) try out.writeAll("\"void\"") else try writeType(out, info.return_type.?);
         try j.doc(g.docs.get("c." ++ f));
         try out.writeAll(",\"params\":[");
         inline for (info.param_types, 0..) |P, k| {
             try out.print("{s}{{\"name\":\"{s}\",\"type\":", .{ if (k == 0) "" else ",", names[k] });
-            try writeType(out, P.?, true);
+            try writeType(out, P.?);
             try out.writeAll("}");
         }
         try out.writeAll("]}");

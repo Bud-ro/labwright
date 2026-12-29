@@ -1,6 +1,7 @@
 //! DRAFT: What a document links to: the VIs it calls, the type definitions and classes it uses, the
 //! libraries that own it and others. Every type is laid out for C.
 
+const Bytes = @import("slice.zig").Bytes;
 const Object = @import("tree.zig").Object;
 const Slice = @import("slice.zig").Slice;
 
@@ -48,7 +49,7 @@ pub const Link = extern struct {
     // TODO: a boolean whose role is not known; one byte from LabVIEW 4.5, else two.
     unknown_boolean: u16 = 0,
     // TODO: the bytes a link of its kind stores in fixed places, end to end; not decoded.
-    unknown: Slice(u8) = .empty,
+    unknown: Bytes = .empty,
     // TODO: a name and a path whose roles are not known.
     unknown_target: Named = .{},
     api: Api = .{},
@@ -130,9 +131,9 @@ pub const Link = extern struct {
     pub const Api = extern struct {
         // TODO: not decoded; 8 bytes from LabVIEW 8.0, else 4, then 4 more before 8.0.4, then one byte, one
         // more from 8.1 and one more from 9.0.
-        unknown_head: Slice(u8) = .empty,
+        unknown_head: Bytes = .empty,
         // TODO: not decoded.
-        unknown_data: Slice(u8) = .empty,
+        unknown_data: Bytes = .empty,
         /// DRAFT: from LabVIEW 16
         classes: Slice(Class) = .empty,
         // TODO: not decoded; stored from LabVIEW 16.

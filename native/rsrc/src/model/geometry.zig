@@ -1,6 +1,7 @@
 //! DRAFT: The geometry of a block diagram: the routes of its wires as LabVIEW stores them and the runs they
 //! give, and what a viewer paints of a heap. Every type is laid out for C.
 
+const Bytes = @import("slice.zig").Bytes;
 const Object = @import("tree.zig").Object;
 const Point = @import("tree.zig").Point;
 const Rect = @import("tree.zig").Rect;
@@ -15,7 +16,7 @@ pub const Route = extern struct {
     start: Headings = .{},
     // TODO: bytes some routes store before `start`, each less than the route's count of points; what they
     // name is not known.
-    marks: Slice(u8) = .empty,
+    marks: Bytes = .empty,
     /// DRAFT: what the route does at the end of each run but the last
     turns: Slice(Turn) = .empty,
     /// DRAFT: the length of each run, in pixels

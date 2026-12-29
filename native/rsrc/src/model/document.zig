@@ -3,6 +3,7 @@
 
 const std = @import("std");
 
+const Bytes = @import("slice.zig").Bytes;
 const CompactHeap = @import("tree.zig").CompactHeap;
 const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
@@ -341,7 +342,7 @@ const Palette = extern struct {
 const OtherFile = extern struct {
     id: i32,
     name: Slice(u8),
-    bytes: Slice(u8),
+    bytes: Bytes,
     /// DRAFT: what the LLB's directory lists of it beside its id and name
     listing: ?*const Listing = null,
 };
@@ -366,5 +367,5 @@ const Resource = extern struct {
     id: i32,
     /// DRAFT: empty when it has none
     name: Slice(u8),
-    body: Slice(u8),
+    body: Bytes,
 };

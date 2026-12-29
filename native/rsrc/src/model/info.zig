@@ -1,6 +1,7 @@
 //! DRAFT: What a document records about itself beside its panels and diagrams: its fonts, its history and
 //! its signatures. Every type is laid out for C.
 
+const Bytes = @import("slice.zig").Bytes;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
 const Rect = @import("tree.zig").Rect;
@@ -136,7 +137,7 @@ pub const IconEdit = extern struct {
     // TODO: a path not decoded.
     unknown_path: Path,
     // TODO: bytes perhaps of the composite picture; not decoded.
-    composite: Slice(u8),
+    composite: Bytes,
     layers: Slice(IconLayer),
     // TODO: four texts not decoded.
     texts: Slice(Slice(u8)),
@@ -177,11 +178,11 @@ pub const IconPicture = extern struct {
     unknown_20: u32 = 0,
     unknown_24: u32 = 0,
     unknown_28: u16 = 0,
-    pixels: Slice(u8) = .empty,
+    pixels: Bytes = .empty,
     /// DRAFT: of form masked, the mask
-    mask: Slice(u8) = .empty,
+    mask: Bytes = .empty,
     // TODO: of form other, the bytes not decoded.
-    unknown: Slice(u8) = .empty,
+    unknown: Bytes = .empty,
 
     pub const Form = enum(u32) { pixmap, masked, other };
 };
@@ -283,5 +284,5 @@ pub const Symbol = extern struct {
 /// DRAFT: The compiled code of a VI for one target.
 pub const Code = extern struct {
     id: i32,
-    bytes: Slice(u8),
+    bytes: Bytes,
 };

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 
+const Bytes = @import("slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
@@ -40,7 +41,7 @@ pub const Type = extern struct {
     },
     // TODO: the bytes between what is decoded of the type and its label; empty for a code whose layout is
     // decoded whole.
-    unknown: Slice(u8),
+    unknown: Bytes,
 
     // TODO: what the bits named bit_N mean is not known.
     pub const Flags = packed struct(u8) {
@@ -109,7 +110,7 @@ pub const Function = extern struct {
     flags: u16,
     connector: Connector,
     // TODO: what the bytes mean is not known.
-    unknown_list: Slice(u8),
+    unknown_list: Bytes,
 
     pub const Parameter = extern struct {
         type: *const Type,
@@ -255,7 +256,7 @@ pub const Data = extern struct {
         // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
         // number, a variant, a picture, a refnum of a kind whose flattened form is not decoded or a type that holds
         // one, or of an object whose type is not known; in a data space, also of a block or a pointer.
-        typed: Slice(u8),
+        typed: Bytes,
         boolean: bool,
         /// DRAFT: a value of an integer or enumeration type
         integer: i64,
@@ -272,7 +273,7 @@ pub const Data = extern struct {
         complex_double: [2]f64,
         text: Slice(u8),
         /// DRAFT: a string a variant holds that holds a control character but tab, line feed and carriage return
-        bytes: Slice(u8),
+        bytes: Bytes,
         timestamp: Timestamp,
         path: *const Path,
         /// DRAFT: a value of a refnum type: the word that names the object it refers to while the VI runs
@@ -297,7 +298,7 @@ pub const Elements = extern struct {
     dimensions: Slice(u32),
     /// DRAFT: of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in
     /// the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
-    numbers: Slice(u8),
+    numbers: Bytes,
     /// DRAFT: of an array of any other type, the elements; else empty
     elements: Slice(Data),
 };

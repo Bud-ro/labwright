@@ -4,6 +4,7 @@
 
 const std = @import("std");
 
+const Bytes = @import("../model/slice.zig").Bytes;
 const Header = @import("heap.zig").Header;
 const Slice = @import("../model/slice.zig").Slice;
 const tree = @import("../model/tree.zig");
@@ -129,7 +130,7 @@ fn node(c: anytype, v: *Node) @TypeOf(c.*).Error!void {
     if (h.scope == .open) try nodes(c, v, h.id);
 }
 
-fn counted(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
+fn counted(c: anytype, v: *Bytes) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     var n: u32 = @intCast(v.len);
     var lead: u8 = if (n < counted_u32) @intCast(n) else if (n <= std.math.maxInt(u16)) counted_u16 else counted_u32;

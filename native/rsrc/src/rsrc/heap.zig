@@ -15,6 +15,7 @@ const DataSpace = types.DataSpace;
 const Field = model.Field;
 const Item = model.Item;
 const Object = model.Object;
+const Bytes = @import("../model/slice.zig").Bytes;
 const Slice = @import("../model/slice.zig").Slice;
 const Type = types.Type;
 const types = @import("../model/types.zig");
@@ -449,7 +450,7 @@ fn isWord(T: type) bool {
 }
 
 fn isRun(T: type) bool {
-    return @typeInfo(T) == .@"struct" and @hasField(T, "ptr") and @hasField(T, "len");
+    return @typeInfo(T) == .@"struct" and @hasField(T, "ptr") and @hasField(T, "len") and T != Bytes;
 }
 
 /// DRAFT: Whether `T` is a struct of the model that holds a record of a kind `catalog.recordSpec` names.
@@ -857,10 +858,13 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             .reference => @as(m.T, null),
             .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .record, .list, .type, .data => null,
         },
-        Slice(u8) => return switch (comptime holdsOf(m.id)) {
-            .bytes => if (v.kind == .bytes) v.as.bytes else null,
-            .text => if (v.kind == .text) v.as.text else null,
-            else => @compileError("a member of bytes holds a field of bytes or text"),
+        Slice(u8) => {
+            if (comptime holdsOf(m.id) != .text) @compileError("a member of text holds a field of text");
+            return if (v.kind == .text) v.as.text else null;
+        },
+        Bytes => {
+            if (comptime holdsOf(m.id) != .bytes) @compileError("a member of bytes holds a field of bytes");
+            return if (v.kind == .bytes) v.as.bytes else null;
         },
         Slice(*const Object), Slice(?*const Object) => {
             if (v.kind != .list) return null;
@@ -908,7 +912,7 @@ fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!boo
                 p.* = x;
                 taken.* |= bit;
                 if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.arena, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
-                if (m.T == Slice(u8) and holdsOf(m.id) == .text) try d.texts.append(d.arena, @ptrCast(p));
+                if (m.T == Slice(u8)) try d.texts.append(d.arena, @ptrCast(p));
                 if (comptime isRecord(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
                 if (comptime isTextRun(m.T) and holdsOf(m.id) == .texts) {
                     for (@constCast(p.items())) |*t| try d.texts.append(d.arena, t);
@@ -966,7 +970,8 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         ?*const Object => pointed(o, v),
         Data => .{ .kind = .data, .as = .{ .data = get(m, o) } },
         Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
-        Slice(u8) => if (holdsOf(m.id) == .text) .{ .kind = .text, .as = .{ .text = v } } else .{ .kind = .bytes, .as = .{ .bytes = v } },
+        Slice(u8) => .{ .kind = .text, .as = .{ .text = v } },
+        Bytes => .{ .kind = .bytes, .as = .{ .bytes = v } },
         else => @compileError("a list member has no single value"),
     };
 }

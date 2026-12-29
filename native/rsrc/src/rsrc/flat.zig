@@ -5,6 +5,7 @@
 
 const std = @import("std");
 
+const Bytes = @import("../model/slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
 const codec = @import("codec.zig");
 const links = @import("links.zig");
@@ -259,7 +260,7 @@ fn size(c: anytype, n: *u32) @TypeOf(c.*).Error!void {
 
 /// DRAFT: Reads or writes `len` bytes of numbers each `unit` bytes wide, flattened big-endian and held in the
 /// machine's byte order.
-fn numbers(c: anytype, len: usize, unit: usize, all: *Slice(u8)) @TypeOf(c.*).Error!void {
+fn numbers(c: anytype, len: usize, unit: usize, all: *Bytes) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (C.reads) {
         const stored = try c.take(len);

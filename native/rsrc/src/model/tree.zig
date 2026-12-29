@@ -2,6 +2,7 @@
 
 const std = @import("std");
 
+const Bytes = @import("slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
 const Data = @import("types.zig").Data;
 const geometry = @import("geometry.zig");
@@ -280,7 +281,7 @@ pub const CallLibrary = extern struct {
     /// DRAFT: the function
     nodeName: Slice(u8) = .empty,
     /// DRAFT: the library as LabVIEW flattens a path
-    path: Slice(u8) = .empty,
+    path: Bytes = .empty,
     /// DRAFT: the library the function lies in, which `path` holds; `.none` where it holds no flattened path
     library: Path = .{},
 };
@@ -676,7 +677,7 @@ pub const Value = extern struct {
     as: extern union {
         number: i32,
         boolean: bool,
-        bytes: Slice(u8),
+        bytes: Bytes,
         text: Slice(u8),
         texts: Slice(Slice(u8)),
         rect: Rect,
@@ -735,7 +736,7 @@ pub const CompactNode = extern struct {
     /// DRAFT: of a list, its length
     len: u32 = 0,
     /// DRAFT: of a number, its zero to four bytes; of bytes, the bytes
-    bytes: Slice(u8) = .empty,
+    bytes: Bytes = .empty,
     /// DRAFT: of an object, a record or a list, the nodes it holds in the order the file stores them
     nodes: Slice(CompactNode) = .empty,
 

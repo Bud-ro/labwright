@@ -6,6 +6,7 @@
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
+const Bytes = @import("../model/slice.zig").Bytes;
 const encoding = @import("text.zig");
 const fixed = @import("fixed.zig");
 const Object = @import("../model/tree.zig").Object;
@@ -80,17 +81,17 @@ pub const Reader = struct {
     }
 
     /// DRAFT: Bytes after a count of type `N`.
-    pub fn bytes(r: *Reader, N: type, v: *Slice(u8)) Error!void {
+    pub fn bytes(r: *Reader, N: type, v: *Bytes) Error!void {
         v.* = .of(try r.take(try r.count(N)));
     }
 
-    /// DRAFT: Exactly `n` bytes.
-    pub fn run(r: *Reader, n: usize, v: *Slice(u8)) Error!void {
+    /// DRAFT: Exactly `n` bytes, into `v`, a `Bytes` or a `Slice(u8)`.
+    pub fn run(r: *Reader, n: usize, v: anytype) Error!void {
         v.* = .of(try r.take(n));
     }
 
     /// DRAFT: The bytes to the end of the body.
-    pub fn rest(r: *Reader, v: *Slice(u8)) Error!void {
+    pub fn rest(r: *Reader, v: *Bytes) Error!void {
         v.* = .of(try r.take(r.body.len - r.at));
     }
 
@@ -185,17 +186,17 @@ pub const Writer = struct {
         try w.out.appendSlice(w.gpa, stored);
     }
 
-    pub fn bytes(w: *Writer, N: type, v: *const Slice(u8)) Error!void {
+    pub fn bytes(w: *Writer, N: type, v: *const Bytes) Error!void {
         try w.count(N, v.len);
         try w.out.appendSlice(w.gpa, v.items());
     }
 
-    pub fn run(w: *Writer, n: usize, v: *const Slice(u8)) Error!void {
+    pub fn run(w: *Writer, n: usize, v: anytype) Error!void {
         assert(v.len == n);
         try w.out.appendSlice(w.gpa, v.items());
     }
 
-    pub fn rest(w: *Writer, v: *const Slice(u8)) Error!void {
+    pub fn rest(w: *Writer, v: *const Bytes) Error!void {
         try w.out.appendSlice(w.gpa, v.items());
     }
 

@@ -7,6 +7,7 @@
 const std = @import("std");
 
 pub const assert = @import("assert.zig").assert;
+pub const Bytes = @import("model/slice.zig").Bytes;
 pub const catalog = @import("catalog.zig");
 pub const Doc = @import("model/document.zig").Doc;
 pub const geometry = @import("model/geometry.zig");

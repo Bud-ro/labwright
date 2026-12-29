@@ -168,40 +168,6 @@ const the_catalog: Catalog = blk: {
     };
 };
 
-/// DRAFT: A member of the model that holds bytes; every other `Slice(u8)` holds UTF-8 text.
-pub const BytesMember = struct { holder: type, name: []const u8 };
-
-pub const bytes_members = [_]BytesMember{
-    .{ .holder = lw.Doc.Resource, .name = "body" },
-    .{ .holder = lw.Doc.OtherFile, .name = "bytes" },
-    .{ .holder = lw.pictures.Metafile, .name = "header_rest" },
-    .{ .holder = lw.pictures.Metafile, .name = "rest" },
-    .{ .holder = lw.pictures.Metafile.Record, .name = "bitmap_info" },
-    .{ .holder = lw.pictures.Metafile.Record, .name = "bits" },
-    .{ .holder = lw.pictures.Metafile.Record, .name = "windows_metafile" },
-    .{ .holder = lw.pictures.Metafile.Record, .name = "rest" },
-    .{ .holder = lw.pictures.Picture, .name = "file" },
-    .{ .holder = lw.pictures.Image, .name = "data" },
-    .{ .holder = lw.pictures.Image, .name = "unknown" },
-    .{ .holder = lw.info.Code, .name = "bytes" },
-    .{ .holder = lw.tree.CompactNode, .name = "bytes" },
-    .{ .holder = lw.info.IconEdit, .name = "composite" },
-    .{ .holder = lw.info.IconPicture, .name = "pixels" },
-    .{ .holder = lw.info.IconPicture, .name = "mask" },
-    .{ .holder = lw.info.IconPicture, .name = "unknown" },
-    .{ .holder = lw.tree.CallLibrary, .name = "path" },
-    .{ .holder = lw.geometry.Route, .name = "marks" },
-    .{ .holder = lw.types.Type, .name = "unknown" },
-    .{ .holder = lw.types.Function, .name = "unknown_list" },
-    .{ .holder = lw.links.Link, .name = "unknown" },
-    .{ .holder = lw.links.Link.Api, .name = "unknown_head" },
-    .{ .holder = lw.links.Link.Api, .name = "unknown_data" },
-    .{ .holder = lw.types.Elements, .name = "numbers" },
-    .{ .holder = @FieldType(lw.tree.Value, "as"), .name = "bytes" },
-    .{ .holder = @FieldType(lw.types.Data, "as"), .name = "bytes" },
-    .{ .holder = @FieldType(lw.types.Data, "as"), .name = "typed" },
-};
-
 /// DRAFT: A union member `as` of `holder`, and the member of `holder` whose value says which of its
 /// members holds: `select` names that member for each value, or none.
 pub const Tagged = struct { holder: type, tag: []const u8, select: fn (comptime_int) ?[]const u8 };

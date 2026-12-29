@@ -8,6 +8,7 @@
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
+const Bytes = @import("../model/slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
 const encoding = @import("text.zig");
 const fixed = @import("fixed.zig");
@@ -89,7 +90,7 @@ pub const Reader = struct {
         try r.texts.append(r.arena, v);
     }
 
-    fn raw(r: *Reader, N: type, v: *Slice(u8)) Undecodable!void {
+    fn raw(r: *Reader, N: type, v: *Bytes) Undecodable!void {
         v.* = .of(try r.take(try r.count(N)));
     }
 
@@ -161,7 +162,7 @@ pub const Writer = struct {
         try w.out.appendSlice(w.gpa, stored);
     }
 
-    fn raw(w: *Writer, N: type, v: *const Slice(u8)) Error!void {
+    fn raw(w: *Writer, N: type, v: *const Bytes) Error!void {
         try w.count(N, v.len);
         try w.out.appendSlice(w.gpa, v.items());
     }
