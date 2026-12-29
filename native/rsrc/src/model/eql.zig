@@ -5,7 +5,6 @@ const Doc = @import("document.zig").Doc;
 const Heap = tree.Heap;
 const Object = tree.Object;
 const Slice = @import("slice.zig").Slice;
-const Str = @import("info.zig").Str;
 const tree = @import("tree.zig");
 const Type = @import("types.zig").Type;
 const Value = @import("tree.zig").Value;
@@ -18,10 +17,6 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     const T = @TypeOf(a);
     if (T == Value) return sameValue(a, b);
     if (T == Data) return sameData(a, b);
-    if (T == Str) return a.id == b.id and a.kind == b.kind and switch (a.kind) {
-        .text => eql(a.as.text, b.as.text),
-        .variant => eql(a.as.variant, b.as.variant),
-    };
     if (T == Type) return sameType(a, b);
     if (T == Heap) return sameObject(a.root, b.root);
     if (T == *const Object) return a.oid == b.oid;

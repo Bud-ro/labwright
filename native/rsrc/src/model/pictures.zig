@@ -104,12 +104,6 @@ pub const Image = extern struct {
     pub const Form = enum(u32) { png, raster };
 };
 
-// TODO: what a PICC resource records is not known; every one is twelve bytes, held as six half-words.
-pub const Picc = extern struct {
-    id: i32,
-    unknown: [6]u16,
-};
-
 /// DRAFT: A Windows enhanced metafile (WEMF): its header, then its records, the end record last.
 pub const Metafile = extern struct {
     id: i32,

@@ -1337,74 +1337,136 @@ pub const tag_names = [_]TagName{
     .{ .tag = "BDHb".*, .name = "block diagram" },
     .{ .tag = "BDHc".*, .name = "block diagram, in the compact form" },
     .{ .tag = "BDPW".*, .name = "block diagram password digests" },
+    // TODO: two words from LabVIEW 8.0, one, never 0, from 9.0, in every VI and control of 8.0 or later; not decoded.
     .{ .tag = "BDSE".*, .name = "block diagram words" },
     .{ .tag = "BDTS".*, .name = "tags of block diagram objects" },
+    // TODO: records after a word that counts them, each two words and a byte, the first word an oid of the block
+    // diagram that never falls; not decoded.
+    .{ .tag = "BFAL".*, .name = "records that name block diagram objects" },
     .{ .tag = "BKMK".*, .name = "bookmarks" },
-    .{ .tag = "BNID".*, .name = "nodes of the block diagram and numbers" }, // TODO: what the list means is not known
+    // TODO: a word that counts the words after it, two zero words, then pairs of an oid of the block diagram and a
+    // word; held exactly where SUID is; not decoded.
+    .{ .tag = "BNID".*, .name = "nodes of the block diagram and numbers" },
+    // TODO: sixteen bytes, a digest whose input is not known.
     .{ .tag = "CCSG".*, .name = "compiled code signature" },
     .{ .tag = "CCST".*, .name = "conditional compilation symbols" },
     .{ .tag = "CNST".*, .name = "constant-folded objects" },
     .{ .tag = "CONP".*, .name = "connector pane type" },
-    .{ .tag = "CPC2".*, .name = "a type beside the connector pane's" }, // TODO: its role is not known
+    // TODO: a word 1, then two words; not decoded.
+    .{ .tag = "COUT".*, .name = "three words" },
+    // TODO: names an entry of the top types by its place as a half-word; before LabVIEW 8.6 it holds types of its own,
+    // the one it names last; its role is not known.
+    .{ .tag = "CPC2".*, .name = "a type beside the connector pane's" },
+    // TODO: names an entry of the top types by its place as a half-word, that of CPC2 in all but four documents; its
+    // role is not known.
+    .{ .tag = "CPD2".*, .name = "a type beside the connector pane's" },
+    // TODO: little-endian half-words after a little-endian half-word that counts them, one per parameter of the
+    // connector pane; not decoded.
     .{ .tag = "CPMp".*, .name = "a number per connector pane parameter" },
     .{ .tag = "CPSP".*, .name = "polymorphic selector names" },
-    .{ .tag = "CPTM".*, .name = "connector pane type, in a form of LabVIEW 7.0" },
+    // TODO: of a palette, Pascal strings after a word that counts them, file names of VIs among them; not decoded.
     .{ .tag = "CPST".*, .name = "polymorphic menu texts, or palette texts" },
+    .{ .tag = "CPTM".*, .name = "connector pane type, in a form of LabVIEW 7.0" },
     .{ .tag = "CURS".*, .name = "cursor" },
     .{ .tag = "DFDS".*, .name = "data space values" },
+    // TODO: seven words, from LabVIEW 8.0 1 and six zeros, held exactly by a standard or facade VI that holds DFDS; not
+    // decoded.
+    .{ .tag = "DLDR".*, .name = "seven words" },
+    // TODO: one path; not decoded.
     .{ .tag = "DLLP".*, .name = "path of a linked library" },
     .{ .tag = "DSIM".*, .name = "image" },
     .{ .tag = "DSTM".*, .name = "data space type map, in a form of LabVIEW 7.0" },
     .{ .tag = "DTHP".*, .name = "heap types" },
+    // TODO: of a palette, one byte, 0 or 2; not decoded.
     .{ .tag = "FLAG".*, .name = "palette flag" },
     .{ .tag = "FPEx".*, .name = "words per link of the front panel" },
     .{ .tag = "FPHP".*, .name = "front panel, in a form of LabVIEW 7.0" },
     .{ .tag = "FPHb".*, .name = "front panel" },
     .{ .tag = "FPHc".*, .name = "front panel, in the compact form" },
+    // TODO: held only by a facade VI: a half-word 0x0800, a zero half-word, then a rect; not decoded.
     .{ .tag = "FPRT".*, .name = "facade rect" },
+    // TODO: two words from LabVIEW 8.0, one, never 0, from 9.0, in every VI and control of 8.0 or later; not decoded.
     .{ .tag = "FPSE".*, .name = "front panel words" },
     .{ .tag = "FPTD".*, .name = "front panel datalog type" },
     .{ .tag = "FPTS".*, .name = "tags of front panel objects" },
     .{ .tag = "FTAB".*, .name = "fonts" },
+    // TODO: records after a word that counts them, each a byte 1, 2 or 3 and but for 3 a word, those of 2 and 3 nesting
+    // as brackets; not decoded.
+    .{ .tag = "GCDI".*, .name = "nested records" },
+    // TODO: thirteen zero bytes in every file; not decoded.
+    .{ .tag = "GCPR".*, .name = "thirteen bytes" },
+    // TODO: pairs of words after a word that counts them, the first words rising; not decoded.
+    .{ .tag = "GTMI".*, .name = "pairs of words" },
+    // TODO: a word 1, then entries of five words after a word that counts them; held exactly where HBUF is; not
+    // decoded.
+    .{ .tag = "HBIN".*, .name = "entries beside HBUF" },
+    // TODO: texts to the end of the body, each after a word that counts its bytes; not decoded.
+    .{ .tag = "HBUF".*, .name = "texts" },
     .{ .tag = "HIST".*, .name = "history" },
     .{ .tag = "HLPP".*, .name = "help path" },
     .{ .tag = "HLPT".*, .name = "help tag" },
+    // TODO: the little-endian word 1 in every file; not decoded.
+    .{ .tag = "HLPU".*, .name = "a help word" },
     .{ .tag = "HLPW".*, .name = "help URL" },
+    // TODO: the little-endian word 1 in every file; not decoded.
+    .{ .tag = "HLPX".*, .name = "a help word" },
     .{ .tag = "ICN#".*, .name = "icon list" },
     .{ .tag = "ICON".*, .name = "icon, 1 bit per pixel" },
+    // TODO: words that strictly rise, each less than the length of the compiled code; not decoded.
+    .{ .tag = "IPSR".*, .name = "rising words" },
     .{ .tag = "LIBN".*, .name = "owning libraries" },
     .{ .tag = "LIbd".*, .name = "block diagram links" },
     .{ .tag = "LIds".*, .name = "data space links" },
     .{ .tag = "LIfp".*, .name = "front panel links" },
     .{ .tag = "LIvi".*, .name = "VI links" },
     .{ .tag = "LPIN".*, .name = "loop-invariant objects" },
+    // TODO: of a palette, paths after a word that counts them; not decoded.
     .{ .tag = "LPTH".*, .name = "palette paths" },
     .{ .tag = "LST#".*, .name = "of a menu" }, // TODO: what it holds is not known
     .{ .tag = "LVSR".*, .name = "VI settings" },
     .{ .tag = "MNGI".*, .name = "picture" },
     .{ .tag = "MUID".*, .name = "largest object id" },
-    .{ .tag = "NUID".*, .name = "objects of the block diagram" }, // TODO: what the list means is not known
+    // TODO: a word that counts the words after it, a zero word, then oids of objects of the block diagram; not decoded.
+    .{ .tag = "NUID".*, .name = "objects of the block diagram" },
+    // TODO: sixteen bytes, a digest whose input is not known.
     .{ .tag = "OBSG".*, .name = "object signature" },
+    // TODO: of a palette of an LLB, of id -1 - k for the palette of id k: the little-endian word 0; not decoded.
     .{ .tag = "PALM".*, .name = "palette word" },
+    // TODO: of a palette, one path; not decoded.
     .{ .tag = "PATH".*, .name = "palette path" },
+    // TODO: six half-words; not decoded.
+    .{ .tag = "PICC".*, .name = "six half-words" },
     .{ .tag = "PICT".*, .name = "QuickDraw picture" },
     .{ .tag = "PLM2".*, .name = "of a palette" }, // TODO: what it holds is not known
     .{ .tag = "PRT ".*, .name = "page setup" },
     .{ .tag = "RTMP".*, .name = "run-time menu path" },
+    // TODO: sixteen bytes, a digest whose input is not known.
     .{ .tag = "RTSG".*, .name = "run-time signature" },
+    // TODO: a byte 1, then nineteen bytes; not decoded.
     .{ .tag = "SCSR".*, .name = "source signature" },
+    // TODO: one Pascal string filling it, else a flattened variant; in an LLB the texts "libraryn VIs" and "libraryn
+    // Ctrls" of ids 1 and 2; not decoded.
     .{ .tag = "STR ".*, .name = "string or variant" },
+    // TODO: Pascal strings after a half-word that counts them: of a member of an LLB its name alone; of a palette, none
+    // in most; not decoded.
     .{ .tag = "STR#".*, .name = "string list" },
     .{ .tag = "STRG".*, .name = "description" },
-    .{ .tag = "SUID".*, .name = "terminal holders of the block diagram and numbers" }, // TODO: what the list means is not known
+    // TODO: a word that counts the words after it, two zero words, then pairs of an oid of the block diagram and a
+    // word; held exactly where BNID is; not decoded.
+    .{ .tag = "SUID".*, .name = "terminal holders of the block diagram and numbers" },
     .{ .tag = "TITL".*, .name = "window title" },
     .{ .tag = "TM80".*, .name = "data space type map" },
     .{ .tag = "TRec".*, .name = "text record" },
     .{ .tag = "UCRF".*, .name = "LLB member" },
     .{ .tag = "VCTP".*, .name = "types" },
     .{ .tag = "VICD".*, .name = "compiled code" },
+    // TODO: the half-words 0xffff and 0, then pairs of half-words after a half-word that counts them, exactly one half
+    // of each 0xffff; not decoded.
+    .{ .tag = "VIMS".*, .name = "pairs of half-words" },
     .{ .tag = "VINS".*, .name = "instance VIs" },
     .{ .tag = "VITS".*, .name = "VI tags" },
+    // TODO: a word, 0 or 1; not decoded.
+    .{ .tag = "VPDP".*, .name = "a word" },
     .{ .tag = "WEMF".*, .name = "Windows enhanced metafile" },
     .{ .tag = "icl4".*, .name = "icon, 4 bits per pixel" },
     .{ .tag = "icl8".*, .name = "icon, 8 bits per pixel" },

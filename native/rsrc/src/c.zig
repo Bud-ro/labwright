@@ -177,7 +177,6 @@ pub const tagged = [_]Tagged{
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
     .{ .holder = lw.types.Type.Refnum, .tag = "kind", .select = refnumHolds },
-    .{ .holder = lw.info.Str, .tag = "kind", .select = byName(lw.info.Str.Kind) },
 };
 
 fn byName(E: type) fn (comptime_int) ?[]const u8 {

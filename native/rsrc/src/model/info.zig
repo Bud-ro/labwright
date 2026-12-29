@@ -83,39 +83,6 @@ pub const StoredText = extern struct {
     padded: bool,
 };
 
-// TODO: what a STR resource holds the string or variant of is not known: in a VI variants by id, in an LLB the texts
-// "libraryn VIs" and "libraryn Ctrls" of ids 1 and 2.
-/// DRAFT: A STR resource: one Pascal string filling it, else a flattened variant.
-pub const Str = extern struct {
-    id: i32,
-    kind: Kind,
-    as: extern union {
-        text: Slice(u8),
-        variant: *const Variant,
-    },
-
-    pub const Kind = enum(u32) { text, variant };
-};
-
-/// DRAFT: Two words whose meaning is not known.
-pub const WordPair = extern struct {
-    unknown_0: u32,
-    unknown_4: u32,
-};
-
-/// DRAFT: Two half-words whose meaning is not known.
-pub const HalfPair = extern struct {
-    unknown_0: u16,
-    unknown_2: u16,
-};
-
-// TODO: a record stored only in facade VIs; what it means is not known.
-pub const FacadeRect = extern struct {
-    // TODO: 0x0800 in every file.
-    unknown_0: u16,
-    bounds: Rect,
-};
-
 /// DRAFT: A named value a VI or control keeps beside its panels and diagrams.
 pub const NamedValue = extern struct {
     name: Slice(u8),
@@ -233,40 +200,10 @@ pub const Bookmarks = extern struct {
     };
 };
 
-/// DRAFT: An object of the block diagram and a number beside it, as SUID and BNID pair them.
-pub const NumberedObject = extern struct {
-    object: *const Object,
-    // TODO: not decoded; it does not fall from one pair to the next in most lists.
-    number: u32,
-};
-
-// TODO: what a BFAL record means is not decoded.
-pub const BfalRecord = extern struct {
-    // TODO: the oid of an object of the block diagram in nearly every record, not falling from one record to the next.
-    unknown_0: u32,
-    unknown_4: u32,
-    // TODO: odd in nearly every record.
-    unknown_8: u8,
-};
-
-// TODO: what a GCDI record means is not decoded.
-pub const GcdiRecord = extern struct {
-    kind: Kind,
-    /// DRAFT: 0 in a record that closes a scope, which stores none
-    word: u32,
-
-    pub const Kind = enum(u8) { item = 1, open = 2, close = 3, _ };
-};
-
 /// DRAFT: The tags of an object of the front panel or block diagram.
 pub const ObjectTags = extern struct {
     object: *const Object,
     tags: Slice(NamedValue),
-};
-
-// TODO: an entry of HBIN, beside the texts of HBUF; not decoded.
-pub const HbinEntry = extern struct {
-    unknown: [5]u32,
 };
 
 /// DRAFT: A conditional compilation symbol and its value when the VI was saved.

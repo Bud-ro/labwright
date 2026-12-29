@@ -15,7 +15,6 @@ const LinkList = @import("links.zig").Link.List;
 const Metafile = @import("pictures.zig").Metafile;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
-const Picc = @import("pictures.zig").Picc;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
@@ -65,7 +64,9 @@ pub const Doc = extern struct {
     metafiles: Slice(Metafile),
     /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
     text_records: Slice(info.TextRecord),
-    protection: Protection,
+    // TODO: the digests are not decoded; the first is the MD5 digest of no bytes in most files.
+    /// DRAFT: the digests of the password of the block diagram
+    password_digests: Slice([16]u8),
     /// DRAFT: the conditional compilation symbols and their values when the VI was saved
     symbols: ?*const Slice(info.Symbol),
     /// DRAFT: the page setup for printing the VI
@@ -100,7 +101,6 @@ pub const Doc = extern struct {
     instances: Slice(File),
     /// DRAFT: ascending by tag, then by id
     undecoded: Slice(Resource),
-    unknown: Unknown,
 
     /// DRAFT: The types of a document and the entries of its top types that the connector pane and the front panel's
     /// datalog record are of.
@@ -122,11 +122,6 @@ pub const Doc = extern struct {
         /// pane is
         datalog: ?*const *const Type = null,
         datalog_types: Slice(Type) = .empty,
-        // TODO: an entry of `top` beside the connector pane's, whose role is not known; held as the connector pane is.
-        unknown_cpc2: ?*const *const Type = null,
-        unknown_cpc2_types: Slice(Type) = .empty,
-        // TODO: an entry of `top` whose role is not known.
-        unknown_cpd2: ?*const *const Type = null,
     };
 
     /// DRAFT: Where the help of the VI lies.
@@ -137,10 +132,6 @@ pub const Doc = extern struct {
         url: ?*const info.StoredText = null,
         /// DRAFT: the help file of the VI
         path: ?*const Path = null,
-        // TODO: the little-endian word 1 in every file; not decoded.
-        unknown_hlpx: ?*const u32 = null,
-        // TODO: the little-endian word 1 in every file; not decoded.
-        unknown_hlpu: ?*const u32 = null,
     };
 
     /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
@@ -150,62 +141,6 @@ pub const Doc = extern struct {
         diagram: ?*const LinkList = null,
         /// DRAFT: null when the document has no data space
         data_space: ?*const LinkList = null,
-    };
-
-    /// DRAFT: The password digests and the signatures of the VI.
-    pub const Protection = extern struct {
-        // TODO: digests not decoded; the first is the MD5 digest of no bytes in most files.
-        password_digests: Slice([16]u8) = .empty,
-        // TODO: a word not decoded; 0 or 1.
-        unknown_vpdp: ?*const u32 = null,
-        // TODO: a byte 1, then 19 bytes, not decoded.
-        source_signature: ?*const [20]u8 = null,
-        // TODO: a digest whose input is not known.
-        compiled_code_signature: ?*const [16]u8 = null,
-        // TODO: a digest whose input is not known.
-        object_signature: ?*const [16]u8 = null,
-        // TODO: a digest whose input is not known.
-        run_time_signature: ?*const [16]u8 = null,
-    };
-
-    /// DRAFT: The resources the library reads and writes but whose meaning is not known, each named by its tag.
-    pub const Unknown = extern struct {
-        // TODO: words of the front panel not decoded: two from LabVIEW 8.0, one from 9.0.
-        fpse: Slice(u32) = .empty,
-        // TODO: words of the block diagram not decoded: two from LabVIEW 8.0, one from 9.0.
-        bdse: Slice(u32) = .empty,
-        /// DRAFT: ascending by id
-        picc: Slice(Picc) = .empty,
-        // TODO: seven words not decoded; 1 and six zeros in every file but one.
-        dldr: Slice(u32) = .empty,
-        // TODO: one number per parameter of the connector pane, 0xffff or a small number; not decoded.
-        cpmp: ?*const Slice(u16) = null,
-        // TODO: thirteen bytes, zero in every file; not decoded.
-        gcpr: ?*const [13]u8 = null,
-        // TODO: objects of the block diagram, nodes in nearly every list; what the list means is not known.
-        nuid: ?*const Slice(*const Object) = null,
-        // TODO: terminal holders of the block diagram and numbers; what the list means is not known.
-        suid: ?*const Slice(info.NumberedObject) = null,
-        // TODO: nodes of the block diagram and numbers; what the list means is not known.
-        bnid: ?*const Slice(info.NumberedObject) = null,
-        bfal: ?*const Slice(info.BfalRecord) = null,
-        gcdi: ?*const Slice(info.GcdiRecord) = null,
-        // TODO: words that strictly rise, each less than the length of the compiled code; not decoded.
-        ipsr: ?*const Slice(u32) = null,
-        // TODO: two words after a word 1; not decoded.
-        cout: ?*const [2]u32 = null,
-        // TODO: pairs whose first words rise; not decoded.
-        gtmi: ?*const Slice(info.WordPair) = null,
-        // TODO: pairs of which exactly one half-word is 0xffff; not decoded.
-        vims: ?*const Slice(info.HalfPair) = null,
-        fprt: ?*const info.FacadeRect = null,
-        // TODO: a path not decoded.
-        dllp: ?*const Path = null,
-        /// DRAFT: ascending by id
-        str: Slice(info.Str) = .empty,
-        // TODO: texts, each after a word that counts its bytes; not decoded.
-        hbuf: ?*const Slice(Slice(u8)) = null,
-        hbin: ?*const Slice(info.HbinEntry) = null,
     };
 
     /// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
@@ -219,8 +154,6 @@ pub const Doc = extern struct {
         description: ?*const info.StoredText = null,
         /// DRAFT: of a member of an LLB, its window title
         window_title: ?*const Slice(u8) = null,
-        // TODO: of a member of an LLB, texts, its name alone in nearly every list; not decoded.
-        unknown_texts: ?*const Slice(Slice(u8)) = null,
         /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
         listing: ?*const Listing = null,
     };
@@ -229,21 +162,8 @@ pub const Doc = extern struct {
     pub const Palette = extern struct {
         id: i32,
         name: Slice(u8),
-        // TODO: texts after a word that counts them, the file names of VIs among them (CPST); not decoded.
-        unknown_texts: ?*const Slice(Slice(u8)) = null,
-        // TODO: one byte, 0 or 2 (FLAG); not decoded.
-        unknown_flag: ?*const u8 = null,
-        // TODO: paths, of VIs among them (LPTH); not decoded.
-        unknown_paths: ?*const Slice(Path) = null,
-        // TODO: a path (PATH); not decoded.
-        unknown_path: ?*const Path = null,
-        // TODO: Pascal strings after a half-word that counts them, empty in most (STR#); not decoded.
-        unknown_strings: ?*const Slice(Slice(u8)) = null,
         /// DRAFT: the topic of the palette in its help file
         help_tag: ?*const Slice(u8) = null,
-        // TODO: of a palette of an LLB, the little-endian word 0 (PALM), whose id counts up from 0 as the palette's counts
-        // down from -1; not decoded.
-        unknown_palm: ?*const u32 = null,
     };
 
     /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.

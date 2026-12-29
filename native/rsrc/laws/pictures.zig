@@ -57,10 +57,6 @@ fn imageFiles(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn piccDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"PICC"}) == 0 and doc.unknown.picc.len == 0) ctx.skip();
-}
-
 fn dsimDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
     if (law.undecoded(ctx, doc, &.{"DSIM"}) == 0 and doc.images.len == 0) ctx.skip();
 }
@@ -119,7 +115,6 @@ fn metafileRecords(ctx: *Ctx, doc: *const lw.Doc) void {
 pub const laws = [_]law.Spec{
     .{ .name = "metafiles_decoded", .statement = "no WEMF resource of a document stays undecoded: each is a Windows enhanced metafile, its header and its records to the end record", .check = .{ .document = metafilesDecoded } },
     .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .document = metafileRecords } },
-    .{ .name = "picc_decoded", .statement = "no PICC resource of a document stays undecoded", .check = .{ .document = piccDecoded } },
     .{ .name = "images_decoded", .statement = "no DSIM resource of a document stays undecoded", .check = .{ .document = dsimDecoded } },
     .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .document = imagesHold } },
     .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its imageResID, and every structure that names one names an image the document holds", .check = .{ .document = xnodesDrawn } },

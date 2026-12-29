@@ -9,8 +9,6 @@ const info = @import("../model/info.zig");
 const links = @import("links.zig");
 const Listing = @import("../model/document.zig").Doc.Listing;
 const Object = @import("../model/tree.zig").Object;
-const Path = @import("../model/links.zig").Path;
-const Picc = @import("../model/pictures.zig").Picc;
 const pictures = @import("../model/pictures.zig");
 const Slice = @import("../model/slice.zig").Slice;
 const Variant = @import("../model/types.zig").Variant;
@@ -125,65 +123,6 @@ pub fn storedText(c: anytype, v: *info.StoredText) @TypeOf(c.*).Error!void {
     }
 }
 
-/// DRAFT: A little-endian word.
-pub fn littleWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
-    try c.little(u32, v);
-}
-
-/// DRAFT: COUT: a word 1, then two words.
-pub fn cout(c: anytype, v: *[2]u32) @TypeOf(c.*).Error!void {
-    try c.constant("\x00\x00\x00\x01");
-    for (v) |*w| try c.int(u32, w);
-}
-
-/// DRAFT: GTMI: pairs of words after a word that counts them.
-pub fn wordPairs(c: anytype, v: *Slice(info.WordPair)) @TypeOf(c.*).Error!void {
-    try c.list(u32, info.WordPair, v, wordPair);
-}
-
-fn wordPair(c: anytype, v: *info.WordPair) @TypeOf(c.*).Error!void {
-    try c.int(u32, &v.unknown_0);
-    try c.int(u32, &v.unknown_4);
-}
-
-/// DRAFT: VIMS: the half-words 0xffff and 0, then pairs of half-words after a half-word that counts them.
-pub fn halfPairs(c: anytype, v: *Slice(info.HalfPair)) @TypeOf(c.*).Error!void {
-    try c.constant("\xff\xff\x00\x00");
-    try c.list(u16, info.HalfPair, v, halfPair);
-}
-
-fn halfPair(c: anytype, v: *info.HalfPair) @TypeOf(c.*).Error!void {
-    try c.int(u16, &v.unknown_0);
-    try c.int(u16, &v.unknown_2);
-}
-
-/// DRAFT: FPRT: a half-word, a zero half-word, then a rect as four half-words.
-pub fn facadeRect(c: anytype, v: *info.FacadeRect) @TypeOf(c.*).Error!void {
-    try c.int(u16, &v.unknown_0);
-    try c.constant("\x00\x00");
-    try c.int(i16, &v.bounds.top);
-    try c.int(i16, &v.bounds.left);
-    try c.int(i16, &v.bounds.bottom);
-    try c.int(i16, &v.bounds.right);
-}
-
-/// DRAFT: STR: one Pascal string filling the body, else a flattened variant.
-pub fn str(c: anytype, v: *info.Str) @TypeOf(c.*).Error!void {
-    if (@TypeOf(c.*).reads) v.kind = if (c.body.len != 0 and c.body[0] == c.body.len - 1) .text else .variant;
-    switch (v.kind) {
-        .text => try c.text(u8, &v.as.text),
-        .variant => {
-            if (@TypeOf(c.*).reads) v.as = .{ .variant = try c.arena.create(Variant) };
-            try flat.variant(c, @constCast(v.as.variant), 0);
-        },
-    }
-}
-
-/// DRAFT: Big-endian words to the end of the body, which may be none.
-pub fn allWords(c: anytype, v: *Slice(u32)) @TypeOf(c.*).Error!void {
-    try words(c, v);
-}
-
 /// DRAFT: A text after a byte that counts its bytes.
 pub fn pascalText(c: anytype, v: *Slice(u8)) @TypeOf(c.*).Error!void {
     try c.text(u8, v);
@@ -228,22 +167,6 @@ pub fn objectTags(c: anytype, v: *Slice(info.ObjectTags)) @TypeOf(c.*).Error!voi
 fn objectTag(c: anytype, v: *info.ObjectTags) @TypeOf(c.*).Error!void {
     try c.object(&v.object);
     try c.list(u32, info.NamedValue, &v.tags, tag);
-}
-
-/// DRAFT: HBUF: texts to the end of the body, each after a word that counts its bytes.
-pub fn countedTextList(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
-    const n = if (@TypeOf(c.*).reads) countedTexts(c.body[c.at..]) else v.len;
-    try c.many(n, Slice(u8), v, countedText);
-}
-
-/// DRAFT: HBIN: a word 1, then entries of five words after a word that counts them.
-pub fn hbin(c: anytype, v: *Slice(info.HbinEntry)) @TypeOf(c.*).Error!void {
-    try c.constant("\x00\x00\x00\x01");
-    try c.list(u32, info.HbinEntry, v, hbinEntry);
-}
-
-fn hbinEntry(c: anytype, v: *info.HbinEntry) @TypeOf(c.*).Error!void {
-    for (&v.unknown) |*w| try c.int(u32, w);
 }
 
 fn tag(c: anytype, t: *info.NamedValue) @TypeOf(c.*).Error!void {
@@ -421,24 +344,9 @@ fn listed(c: anytype, v: *Listed) @TypeOf(c.*).Error!void {
     try c.pad(4);
 }
 
-/// DRAFT: One byte.
-pub fn byte(c: anytype, v: *u8) @TypeOf(c.*).Error!void {
-    try c.int(u8, v);
-}
-
-/// DRAFT: LPTH: paths after a word that counts them.
-pub fn paths(c: anytype, v: *Slice(Path)) @TypeOf(c.*).Error!void {
-    try c.list(u32, Path, v, links.path);
-}
-
 /// DRAFT: Pascal strings after a word that counts them.
 pub fn pascalTexts(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
     try c.list(u32, Slice(u8), v, codec.pascal);
-}
-
-/// DRAFT: Pascal strings after a half-word that counts them.
-pub fn shortPascalTexts(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
-    try c.list(u16, Slice(u8), v, codec.pascal);
 }
 
 /// DRAFT: Sixteen-byte digests to the end of the body.
@@ -455,10 +363,6 @@ pub fn objects(c: anytype, v: *Slice(*const Object)) @TypeOf(c.*).Error!void {
 
 fn object(c: anytype, v: **const Object) @TypeOf(c.*).Error!void {
     try c.object(v);
-}
-
-pub fn word32(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
-    try c.int(u32, v);
 }
 
 /// DRAFT: A value whose member `bytes` or `file` holds the whole body.
@@ -534,11 +438,6 @@ fn pngLen(bytes: []const u8) error{Undecodable}!usize {
     return error.Undecodable;
 }
 
-/// DRAFT: PICC: six half-words.
-pub fn picc(c: anytype, v: *Picc) @TypeOf(c.*).Error!void {
-    for (&v.unknown) |*h| try c.int(u16, h);
-}
-
 /// DRAFT: PRT: the page setup: little-endian words and half-words, a zero word at 0, 16 and 24, 28 zero bytes at
 /// 48 and 8 at 120, then big-endian words to the end of the body.
 pub fn pageSetup(c: anytype, v: *info.PageSetup) @TypeOf(c.*).Error!void {
@@ -566,41 +465,6 @@ pub fn pageSetup(c: anytype, v: *info.PageSetup) @TypeOf(c.*).Error!void {
     try words(c, &v.unknown_tail);
 }
 
-/// DRAFT: Little-endian half-words after a little-endian half-word that counts them.
-pub fn littleHalves(c: anytype, v: *Slice(u16)) @TypeOf(c.*).Error!void {
-    var n: u16 = if (@TypeOf(c.*).reads) 0 else @intCast(v.len);
-    try c.little(u16, &n);
-    try c.many(n, u16, v, littleHalf);
-}
-
-fn littleHalf(c: anytype, v: *u16) @TypeOf(c.*).Error!void {
-    try c.little(u16, v);
-}
-
-/// DRAFT: NUID: a word that counts the words after it, a zero word, then objects named by their oids.
-pub fn objectList(c: anytype, v: *Slice(*const Object)) @TypeOf(c.*).Error!void {
-    var n: u32 = if (@TypeOf(c.*).reads) 0 else @intCast(v.len + 1);
-    try c.int(u32, &n);
-    if (n == 0) return @TypeOf(c.*).refused;
-    try c.constant(zero_word);
-    try c.many(n - 1, *const Object, v, object);
-}
-
-/// DRAFT: SUID and BNID: a word that counts the words after it, two zero words, then pairs of an object named by its
-/// oid and a word.
-pub fn numberedObjects(c: anytype, v: *Slice(info.NumberedObject)) @TypeOf(c.*).Error!void {
-    var n: u32 = if (@TypeOf(c.*).reads) 0 else @intCast(2 * v.len + 2);
-    try c.int(u32, &n);
-    if (n < 2 or n % 2 != 0) return @TypeOf(c.*).refused;
-    try c.constant(zero_word ++ zero_word);
-    try c.many(n / 2 - 1, info.NumberedObject, v, numberedObject);
-}
-
-fn numberedObject(c: anytype, v: *info.NumberedObject) @TypeOf(c.*).Error!void {
-    try c.object(&v.object);
-    try c.int(u32, &v.number);
-}
-
 /// DRAFT: BKMK: the numbered bookmarks after a word that counts them, then the bookmarks after one; each a number,
 /// in the first list, then the label named by its oid and the name after a word that counts its bytes.
 pub fn bookmarks(c: anytype, v: *info.Bookmarks) @TypeOf(c.*).Error!void {
@@ -616,44 +480,6 @@ fn numberedBookmark(c: anytype, v: *info.Bookmarks.Numbered) @TypeOf(c.*).Error!
 fn bookmark(c: anytype, v: *info.Bookmarks.Bookmark) @TypeOf(c.*).Error!void {
     try c.object(&v.label);
     try countedText(c, &v.name);
-}
-
-/// DRAFT: BFAL: records after a word that counts them, each two words and a byte.
-pub fn bfal(c: anytype, v: *Slice(info.BfalRecord)) @TypeOf(c.*).Error!void {
-    try c.list(u32, info.BfalRecord, v, bfalRecord);
-}
-
-fn bfalRecord(c: anytype, v: *info.BfalRecord) @TypeOf(c.*).Error!void {
-    try c.int(u32, &v.unknown_0);
-    try c.int(u32, &v.unknown_4);
-    try c.int(u8, &v.unknown_8);
-}
-
-/// DRAFT: GCDI: records after a word that counts them, each a byte of its kind and, but for one that closes a scope,
-/// a word.
-pub fn gcdi(c: anytype, v: *Slice(info.GcdiRecord)) @TypeOf(c.*).Error!void {
-    try c.list(u32, info.GcdiRecord, v, gcdiRecord);
-}
-
-fn gcdiRecord(c: anytype, v: *info.GcdiRecord) @TypeOf(c.*).Error!void {
-    try c.int(info.GcdiRecord.Kind, &v.kind);
-    switch (v.kind) {
-        .item, .open => try c.int(u32, &v.word),
-        .close => if (@TypeOf(c.*).reads) {
-            v.word = 0;
-        } else if (v.word != 0) return @TypeOf(c.*).refused,
-        _ => return @TypeOf(c.*).refused,
-    }
-}
-
-/// DRAFT: Thirteen bytes.
-pub fn bytes13(c: anytype, v: *[13]u8) @TypeOf(c.*).Error!void {
-    try c.int([13]u8, v);
-}
-
-/// DRAFT: Twenty bytes.
-pub fn bytes20(c: anytype, v: *[20]u8) @TypeOf(c.*).Error!void {
-    try c.int([20]u8, v);
 }
 
 /// DRAFT: Sixteen bytes of a digest.
@@ -844,4 +670,8 @@ fn metafileRecord(c: anytype, x: *pictures.Metafile.Record) @TypeOf(c.*).Error!v
     try c.run(parts.windows_metafile, &x.windows_metafile);
     const rest = if (C.reads) head[1] - emf_record_head - emf_word * parts.words - parts.info - parts.bits - parts.windows_metafile else x.rest.len;
     try c.run(rest, &x.rest);
+}
+
+fn littleWord(c: anytype, v: *u32) @TypeOf(c.*).Error!void {
+    try c.little(u32, v);
 }

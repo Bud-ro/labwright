@@ -48,8 +48,6 @@ const heap_type_run: Tag = "DTHP".*;
 const TypeRef = struct { tag: Tag, field: []const u8, own: ?[]const u8 = null };
 const type_refs = [_]TypeRef{
     .{ .tag = "CONP".*, .field = "types.connector_pane", .own = "types.connector_pane_types" },
-    .{ .tag = "CPC2".*, .field = "types.unknown_cpc2", .own = "types.unknown_cpc2_types" },
-    .{ .tag = "CPD2".*, .field = "types.unknown_cpd2" },
     .{ .tag = "FPTD".*, .field = "types.datalog", .own = "types.datalog_types" },
 };
 const position_len = 2;
@@ -140,33 +138,20 @@ fn MemberRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime na
 const about_members = .{
     MemberRes("STRG", "description", true, layouts.storedText),
     MemberRes("TITL", "window_title", true, layouts.pascalText),
-    MemberRes("STR#", "unknown_texts", true, layouts.shortPascalTexts),
 };
-/// DRAFT: A resource of a palette, its id that of the palette but where `counts_up`, that the member `field` of
-/// `Doc.Palette` holds through `grammar`.
-fn PaletteRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime up: bool, comptime grammar: anytype) type {
+/// DRAFT: A resource of a palette, of the palette's id and name, that the member `field` of `Doc.Palette` holds
+/// through `grammar`.
+fn PaletteRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar: anytype) type {
     return struct {
         const t: Tag = tag.*;
         const name = field;
-        const counts_up = up;
         const g = grammar;
         const T = @typeInfo(@typeInfo(@FieldType(Doc.Palette, field)).optional.child).pointer.child;
-
-        /// DRAFT: The id of the palette of the resource of id `id`, which is negative.
-        fn palette(id: i32) i32 {
-            return if (counts_up) -1 - id else id;
-        }
     };
 }
 
 const of_palettes = .{
-    PaletteRes("CPST", "unknown_texts", false, layouts.pascalTexts),
-    PaletteRes("FLAG", "unknown_flag", false, layouts.byte),
-    PaletteRes("LPTH", "unknown_paths", false, layouts.paths),
-    PaletteRes("PATH", "unknown_path", false, links.path),
-    PaletteRes("STR#", "unknown_strings", false, layouts.shortPascalTexts),
-    PaletteRes("HLPT", "help_tag", false, layouts.countedText),
-    PaletteRes("PALM", "unknown_palm", true, layouts.littleWord),
+    PaletteRes("HLPT", "help_tag", layouts.countedText),
 };
 const directory_id = 0;
 const llb_directory: Tag = "ADir".*;
@@ -177,9 +162,7 @@ const manys = .{
     Many("MNGI", "pictures", layouts.whole),
     Many("DSIM", "images", layouts.image),
     Many("WEMF", "metafiles", layouts.metafile),
-    Many("PICC", "unknown.picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
-    Many("STR ", "unknown.str", layouts.str),
 };
 
 const singles = .{
@@ -187,42 +170,17 @@ const singles = .{
     Single("HIST", 0, "history", layouts.history),
     Single("STRG", 0, "description", layouts.storedText),
     Single("HLPW", 0, "help.url", layouts.storedText),
-    Single("HLPX", 0, "help.unknown_hlpx", layouts.littleWord),
-    Single("HLPU", 0, "help.unknown_hlpu", layouts.littleWord),
-    Single("IPSR", 0, "unknown.ipsr", layouts.allWords),
-    Single("COUT", 0, "unknown.cout", layouts.cout),
-    Single("GTMI", 0, "unknown.gtmi", layouts.wordPairs),
-    Single("VIMS", 0, "unknown.vims", layouts.halfPairs),
-    Named("FPRT", 0, "FP Rect", "unknown.fprt", layouts.facadeRect),
-    Single("DLLP", 0, "unknown.dllp", links.path),
     Single("TITL", 0, "window_title", layouts.pascalText),
     Single("HLPT", 0, "help.tag", layouts.countedText),
-    Single("RTSG", 0, "protection.run_time_signature", layouts.digest),
-    Single("FPSE", 0, "unknown.fpse", layouts.words),
-    Single("BDSE", 0, "unknown.bdse", layouts.words),
-    Single("BDPW", 0, "protection.password_digests", layouts.digests),
-    Single("VPDP", 0, "protection.unknown_vpdp", layouts.word32),
-    Single("SCSR", 0, "protection.source_signature", layouts.bytes20),
-    Single("CCSG", 0, "protection.compiled_code_signature", layouts.digest),
-    Single("OBSG", 0, "protection.object_signature", layouts.digest),
-    Single("DLDR", 0, "unknown.dldr", layouts.words),
+    Single("BDPW", 0, "password_digests", layouts.digests),
     Single("CCST", 0, "symbols", layouts.symbols),
     Single("VITS", 0, "tags", layouts.tags),
     Single("PRT ", 0, "page_setup", layouts.pageSetup),
-    Single("CPMp", 0, "unknown.cpmp", layouts.littleHalves),
-    Single("GCPR", 0, "unknown.gcpr", layouts.bytes13),
     Single("BKMK", 0, "bookmarks", layouts.bookmarks),
-    Single("NUID", 0, "unknown.nuid", layouts.objectList),
-    Single("SUID", 0, "unknown.suid", layouts.numberedObjects),
-    Single("BNID", 0, "unknown.bnid", layouts.numberedObjects),
-    Single("BFAL", 0, "unknown.bfal", layouts.bfal),
-    Single("GCDI", 0, "unknown.gcdi", layouts.gcdi),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CPST", 0, "polymorphic_menu", layouts.pascalTexts),
     Single("FPTS", 0, "panel_tags", layouts.objectTags),
     Single("BDTS", 0, "diagram_tags", layouts.objectTags),
-    Single("HBUF", 0, "unknown.hbuf", layouts.countedTextList),
-    Single("HBIN", 0, "unknown.hbin", layouts.hbin),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
     Single("HLPP", 0, "help.path", links.path),
@@ -481,7 +439,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .images = .empty,
         .metafiles = .empty,
         .text_records = .empty,
-        .protection = .{},
+        .password_digests = .empty,
         .symbols = null,
         .page_setup = null,
         .bookmarks = null,
@@ -499,7 +457,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .palettes = .empty,
         .instances = .of(instances.items),
         .undecoded = .empty,
-        .unknown = .{},
     };
     if (kept_types.types.len != 0) {
         var spaces: std.ArrayList(DataSpace) = try .initCapacity(scratch, map_bodies.items.len);
@@ -572,9 +529,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var palettes: std.ArrayList(Doc.Palette) = .empty;
     for (undecoded.items) |r| {
         inline for (of_palettes) |P| {
-            if (is(r.tag, &P.t) and P.palette(r.id) < 0 and r.name.len != 0) {
+            if (is(r.tag, &P.t) and r.id < 0 and r.name.len != 0) {
                 if (try decodeWhole(P.T, P.g, scratch, arena, page, doc.version(), r.body.items())) |v| {
-                    const p = try paletteOf(scratch, &palettes, P.palette(r.id), r.name);
+                    const p = try paletteOf(scratch, &palettes, r.id, r.name);
                     if (p) |into| @field(into, P.name) = v;
                 }
             }
@@ -914,7 +871,7 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
     inline for (of_palettes) |P| {
         if (is(tag, &P.t)) {
             for (doc.palettes.items()) |p| {
-                if (p.id == P.palette(id) and @field(p, P.name) != null and std.mem.eql(u8, name, p.name.items())) return true;
+                if (p.id == id and @field(p, P.name) != null and std.mem.eql(u8, name, p.name.items())) return true;
             }
         }
     }
@@ -1023,7 +980,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     for (doc.palettes.items()) |*p| {
         inline for (of_palettes) |P| {
-            if (@field(p, P.name)) |v| list.appendAssumeCapacity(.{ .tag = P.t, .id = P.palette(p.id), .name = try stored(scratch, page, p.name.items()), .body = try codec.encode(P.g, scratch, page, doc.version(), v) });
+            if (@field(p, P.name)) |v| list.appendAssumeCapacity(.{ .tag = P.t, .id = p.id, .name = try stored(scratch, page, p.name.items()), .body = try codec.encode(P.g, scratch, page, doc.version(), v) });
         }
     }
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
