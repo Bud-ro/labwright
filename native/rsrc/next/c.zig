@@ -164,6 +164,7 @@ pub const BytesMember = struct { holder: type, name: []const u8 };
 
 pub const bytes_members = [_]BytesMember{
     .{ .holder = lw.Resource, .name = "body" },
+    .{ .holder = lw.OtherFile, .name = "bytes" },
     .{ .holder = lw.Picture, .name = "file" },
     .{ .holder = lw.Image, .name = "data" },
     .{ .holder = lw.Image, .name = "unknown" },

@@ -41,6 +41,7 @@ typedef struct lwn_slice_u8x16 lwn_slice_u8x16;
 typedef struct lwn_slice_str lwn_slice_str;
 typedef struct lwn_slice_slice_u8 lwn_slice_slice_u8;
 typedef struct lwn_slice_file lwn_slice_file;
+typedef struct lwn_slice_other_file lwn_slice_other_file;
 typedef struct lwn_slice_resource lwn_slice_resource;
 typedef struct lwn_doc lwn_doc;
 typedef struct lwn_slice_catalog_field lwn_slice_catalog_field;
@@ -129,6 +130,7 @@ typedef struct lwn_slice_named_value lwn_slice_named_value;
 typedef struct lwn_slice_link lwn_slice_link;
 typedef struct lwn_link_list lwn_link_list;
 typedef struct lwn_file lwn_file;
+typedef struct lwn_other_file lwn_other_file;
 typedef struct lwn_resource lwn_resource;
 typedef struct lwn_catalog_field lwn_catalog_field;
 typedef struct lwn_slice_class lwn_slice_class;
@@ -170,6 +172,7 @@ typedef struct lwn_slice_link_api_class lwn_slice_link_api_class;
 typedef struct lwn_slice_link_api_ancestor lwn_slice_link_api_ancestor;
 typedef struct lwn_link_api lwn_link_api;
 typedef struct lwn_link lwn_link;
+typedef struct lwn_listing lwn_listing;
 typedef struct lwn_flat_class lwn_flat_class;
 typedef struct lwn_slice_icon_layer lwn_slice_icon_layer;
 typedef struct lwn_icon_edit lwn_icon_edit;
@@ -1651,6 +1654,11 @@ struct lwn_slice_file {
   size_t len;
 };
 
+struct lwn_slice_other_file {
+  const lwn_other_file *ptr;
+  size_t len;
+};
+
 struct lwn_slice_resource {
   const lwn_resource *ptr;
   size_t len;
@@ -1785,6 +1793,9 @@ struct lwn_doc {
   const lwn_link_list *data_space_links;
   // the files of an LLB, ascending by id
   lwn_slice_file members;
+  // the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
+  // id
+  lwn_slice_other_file other_members;
   // the instance VIs of an Express VI, ascending by id
   lwn_slice_file instances;
   // ascending by tag, then by id
@@ -2445,6 +2456,17 @@ struct lwn_file {
   // of a member of an LLB, its window title
   const lwn_slice_u8 *window_title;
   const lwn_slice_slice_u8 *unknown_texts;
+  // of a member of an LLB, what the LLB's directory lists of it beside its id and name
+  const lwn_listing *listing;
+};
+
+// A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
+struct lwn_other_file {
+  int32_t id;
+  lwn_slice_u8 name;
+  lwn_slice_u8 bytes;
+  // what the LLB's directory lists of it beside its id and name
+  const lwn_listing *listing;
 };
 
 // A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
@@ -2854,6 +2876,17 @@ struct lwn_link {
   lwn_slice_u8 unknown;
   lwn_named unknown_target;
   lwn_link_api api;
+};
+
+// What the directory of an LLB (ADir) lists of a member beside its id and its name.
+struct lwn_listing {
+  // the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+  uint8_t kind[4];
+  // a version of the major version of LabVIEW that saved the member
+  lwn_version version;
+  uint32_t unknown_12;
+  uint32_t unknown_24;
+  uint32_t unknown_28;
 };
 
 // The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
@@ -3566,11 +3599,15 @@ static_assert(sizeof(lwn_slice_file) == 16, "lwn_slice_file");
 static_assert(alignof(lwn_slice_file) == 8, "lwn_slice_file");
 static_assert(offsetof(lwn_slice_file, ptr) == 0, "lwn_slice_file.ptr");
 static_assert(offsetof(lwn_slice_file, len) == 8, "lwn_slice_file.len");
+static_assert(sizeof(lwn_slice_other_file) == 16, "lwn_slice_other_file");
+static_assert(alignof(lwn_slice_other_file) == 8, "lwn_slice_other_file");
+static_assert(offsetof(lwn_slice_other_file, ptr) == 0, "lwn_slice_other_file.ptr");
+static_assert(offsetof(lwn_slice_other_file, len) == 8, "lwn_slice_other_file.len");
 static_assert(sizeof(lwn_slice_resource) == 16, "lwn_slice_resource");
 static_assert(alignof(lwn_slice_resource) == 8, "lwn_slice_resource");
 static_assert(offsetof(lwn_slice_resource, ptr) == 0, "lwn_slice_resource.ptr");
 static_assert(offsetof(lwn_slice_resource, len) == 8, "lwn_slice_resource.len");
-static_assert(sizeof(lwn_doc) == 840, "lwn_doc");
+static_assert(sizeof(lwn_doc) == 856, "lwn_doc");
 static_assert(alignof(lwn_doc) == 8, "lwn_doc");
 static_assert(offsetof(lwn_doc, kind) == 0, "lwn_doc.kind");
 static_assert(offsetof(lwn_doc, name) == 8, "lwn_doc.name");
@@ -3650,8 +3687,9 @@ static_assert(offsetof(lwn_doc, panel_links) == 768, "lwn_doc.panel_links");
 static_assert(offsetof(lwn_doc, diagram_links) == 776, "lwn_doc.diagram_links");
 static_assert(offsetof(lwn_doc, data_space_links) == 784, "lwn_doc.data_space_links");
 static_assert(offsetof(lwn_doc, members) == 792, "lwn_doc.members");
-static_assert(offsetof(lwn_doc, instances) == 808, "lwn_doc.instances");
-static_assert(offsetof(lwn_doc, undecoded) == 824, "lwn_doc.undecoded");
+static_assert(offsetof(lwn_doc, other_members) == 808, "lwn_doc.other_members");
+static_assert(offsetof(lwn_doc, instances) == 824, "lwn_doc.instances");
+static_assert(offsetof(lwn_doc, undecoded) == 840, "lwn_doc.undecoded");
 static_assert(sizeof(lwn_slice_catalog_field) == 16, "lwn_slice_catalog_field");
 static_assert(alignof(lwn_slice_catalog_field) == 8, "lwn_slice_catalog_field");
 static_assert(offsetof(lwn_slice_catalog_field, ptr) == 0, "lwn_slice_catalog_field.ptr");
@@ -4092,14 +4130,21 @@ static_assert(sizeof(lwn_link_list) == 24, "lwn_link_list");
 static_assert(alignof(lwn_link_list) == 8, "lwn_link_list");
 static_assert(offsetof(lwn_link_list, items) == 0, "lwn_link_list.items");
 static_assert(offsetof(lwn_link_list, holds_extra) == 16, "lwn_link_list.holds_extra");
-static_assert(sizeof(lwn_file) == 888, "lwn_file");
+static_assert(sizeof(lwn_file) == 912, "lwn_file");
 static_assert(alignof(lwn_file) == 8, "lwn_file");
 static_assert(offsetof(lwn_file, id) == 0, "lwn_file.id");
 static_assert(offsetof(lwn_file, name) == 8, "lwn_file.name");
 static_assert(offsetof(lwn_file, doc) == 24, "lwn_file.doc");
-static_assert(offsetof(lwn_file, description) == 864, "lwn_file.description");
-static_assert(offsetof(lwn_file, window_title) == 872, "lwn_file.window_title");
-static_assert(offsetof(lwn_file, unknown_texts) == 880, "lwn_file.unknown_texts");
+static_assert(offsetof(lwn_file, description) == 880, "lwn_file.description");
+static_assert(offsetof(lwn_file, window_title) == 888, "lwn_file.window_title");
+static_assert(offsetof(lwn_file, unknown_texts) == 896, "lwn_file.unknown_texts");
+static_assert(offsetof(lwn_file, listing) == 904, "lwn_file.listing");
+static_assert(sizeof(lwn_other_file) == 48, "lwn_other_file");
+static_assert(alignof(lwn_other_file) == 8, "lwn_other_file");
+static_assert(offsetof(lwn_other_file, id) == 0, "lwn_other_file.id");
+static_assert(offsetof(lwn_other_file, name) == 8, "lwn_other_file.name");
+static_assert(offsetof(lwn_other_file, bytes) == 24, "lwn_other_file.bytes");
+static_assert(offsetof(lwn_other_file, listing) == 40, "lwn_other_file.listing");
 static_assert(sizeof(lwn_resource) == 40, "lwn_resource");
 static_assert(alignof(lwn_resource) == 8, "lwn_resource");
 static_assert(offsetof(lwn_resource, tag) == 0, "lwn_resource.tag");
@@ -4324,6 +4369,13 @@ static_assert(offsetof(lwn_link, unknown_boolean) == 240, "lwn_link.unknown_bool
 static_assert(offsetof(lwn_link, unknown) == 248, "lwn_link.unknown");
 static_assert(offsetof(lwn_link, unknown_target) == 264, "lwn_link.unknown_target");
 static_assert(offsetof(lwn_link, api) == 304, "lwn_link.api");
+static_assert(sizeof(lwn_listing) == 24, "lwn_listing");
+static_assert(alignof(lwn_listing) == 4, "lwn_listing");
+static_assert(offsetof(lwn_listing, kind) == 0, "lwn_listing.kind");
+static_assert(offsetof(lwn_listing, version) == 4, "lwn_listing.version");
+static_assert(offsetof(lwn_listing, unknown_12) == 12, "lwn_listing.unknown_12");
+static_assert(offsetof(lwn_listing, unknown_24) == 16, "lwn_listing.unknown_24");
+static_assert(offsetof(lwn_listing, unknown_28) == 20, "lwn_listing.unknown_28");
 static_assert(sizeof(lwn_flat_class) == 24, "lwn_flat_class");
 static_assert(alignof(lwn_flat_class) == 8, "lwn_flat_class");
 static_assert(offsetof(lwn_flat_class, names) == 0, "lwn_flat_class.names");

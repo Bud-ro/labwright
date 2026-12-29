@@ -2366,6 +2366,7 @@ final class LwDocStruct extends Struct {
   external Pointer<LwLinkListStruct> diagramLinks;
   external Pointer<LwLinkListStruct> dataSpaceLinks;
   external LwSliceStruct members;
+  external LwSliceStruct otherMembers;
   external LwSliceStruct instances;
   external LwSliceStruct undecoded;
 }
@@ -2559,13 +2560,17 @@ extension type const LwDoc._(int address) {
   LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 784), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 888, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 912, LwFile._);
+
+  /// the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
+  /// id
+  List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 808, 48, LwOtherFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 808, 888, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 824, 912, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 824, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 840, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2647,6 +2652,7 @@ extension type const LwDoc._(int address) {
     ('diagram_links', _ref('LinkList', diagramLinks?.address)),
     ('data_space_links', _ref('LinkList', dataSpaceLinks?.address)),
     ('members', _refs('File', members)),
+    ('other_members', _refs('OtherFile', otherMembers)),
     ('instances', _refs('File', instances)),
     ('undecoded', _refs('Resource', undecoded)),
   ];
@@ -4200,6 +4206,7 @@ final class LwFileStruct extends Struct {
   external Pointer<LwStoredTextStruct> description;
   external Pointer<LwSliceStruct> windowTitle;
   external Pointer<LwSliceStruct> unknownTexts;
+  external Pointer<LwListingStruct> listing;
 }
 
 /// A whole file that a document holds, and what an LLB keeps about it beside it.
@@ -4215,11 +4222,14 @@ extension type const LwFile._(int address) {
   LwDoc get doc => LwDoc._(address + 24);
 
   /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 864), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 880), LwStoredText._);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 872), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 880), (int p) => LwSlice<String>._(p, 16, _text));
+  String? get windowTitle => _maybe(_ptr(address + 888), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 896), (int p) => LwSlice<String>._(p, 16, _text));
+
+  /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
+  LwListing? get listing => _maybe(_ptr(address + 904), LwListing._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4229,6 +4239,36 @@ extension type const LwFile._(int address) {
     ('description', _ref('StoredText', description?.address)),
     ('window_title', windowTitle),
     ('unknown_texts', unknownTexts),
+    ('listing', _ref('Listing', listing?.address)),
+  ];
+}
+
+final class LwOtherFileStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external LwSliceStruct bytes;
+  external Pointer<LwListingStruct> listing;
+}
+
+/// A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
+extension type const LwOtherFile._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwOtherFileStruct get ref => Pointer<LwOtherFileStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  String get name => _text(address + 8);
+  Uint8List get bytes => _u8s(address + 24);
+
+  /// what the LLB's directory lists of it beside its id and name
+  LwListing? get listing => _maybe(_ptr(address + 40), LwListing._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('bytes', bytes),
+    ('listing', _ref('Listing', listing?.address)),
   ];
 }
 
@@ -5465,6 +5505,42 @@ extension type const LwLink._(int address) {
     ('unknown', unknown),
     ('unknown_target', _ref('Named', unknownTarget.address)),
     ('api', _ref('LinkApi', api.address)),
+  ];
+}
+
+final class LwListingStruct extends Struct {
+  @Array(4)
+  external Array<Uint8> kind;
+  external LwVersionStruct version;
+  @Uint32()
+  external int unknown12;
+  @Uint32()
+  external int unknown24;
+  @Uint32()
+  external int unknown28;
+}
+
+/// What the directory of an LLB (ADir) lists of a member beside its id and its name.
+extension type const LwListing._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwListingStruct get ref => Pointer<LwListingStruct>.fromAddress(address).ref;
+
+  /// the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+  Uint8List get kind => _u8n(address, 4);
+
+  /// a version of the major version of LabVIEW that saved the member
+  LwVersion get version => LwVersion._(address + 4);
+  int get unknown12 => _u32(address + 12);
+  int get unknown24 => _u32(address + 16);
+  int get unknown28 => _u32(address + 20);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('version', _ref('Version', version.address)),
+    ('unknown_12', unknown12),
+    ('unknown_24', unknown24),
+    ('unknown_28', unknown28),
   ];
 }
 
@@ -7080,6 +7156,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Str' => LwStr._(address).memberValues,
   'LinkList' => LwLinkList._(address).memberValues,
   'File' => LwFile._(address).memberValues,
+  'OtherFile' => LwOtherFile._(address).memberValues,
   'Resource' => LwResource._(address).memberValues,
   'CatalogField' => LwCatalogField._(address).memberValues,
   'CatalogKindOf' => LwCatalogKindOf._(address).memberValues,
@@ -7114,6 +7191,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Named' => LwNamed._(address).memberValues,
   'LinkApi' => LwLinkApi._(address).memberValues,
   'Link' => LwLink._(address).memberValues,
+  'Listing' => LwListing._(address).memberValues,
   'FlatClass' => LwFlatClass._(address).memberValues,
   'IconEdit' => LwIconEdit._(address).memberValues,
   'UnitTerm' => LwUnitTerm._(address).memberValues,
@@ -7217,6 +7295,7 @@ Map<String, int> get lwStructSizes => {
   'Str': sizeOf<LwStrStruct>(),
   'LinkList': sizeOf<LwLinkListStruct>(),
   'File': sizeOf<LwFileStruct>(),
+  'OtherFile': sizeOf<LwOtherFileStruct>(),
   'Resource': sizeOf<LwResourceStruct>(),
   'CatalogField': sizeOf<LwCatalogFieldStruct>(),
   'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),
@@ -7253,6 +7332,7 @@ Map<String, int> get lwStructSizes => {
   'Named': sizeOf<LwNamedStruct>(),
   'LinkApi': sizeOf<LwLinkApiStruct>(),
   'Link': sizeOf<LwLinkStruct>(),
+  'Listing': sizeOf<LwListingStruct>(),
   'FlatClass': sizeOf<LwFlatClassStruct>(),
   'IconEdit': sizeOf<LwIconEditStruct>(),
   'UnitTerm': sizeOf<LwUnitTermStruct>(),

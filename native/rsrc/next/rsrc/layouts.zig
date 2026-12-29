@@ -7,6 +7,7 @@ const flat = @import("flat.zig");
 const Image = @import("../model/pictures.zig").Image;
 const info = @import("../model/info.zig");
 const links = @import("links.zig");
+const Listing = @import("../model/document.zig").Listing;
 const Object = @import("../model/tree.zig").Object;
 const Picc = @import("../model/pictures.zig").Picc;
 const Slice = @import("../model/slice.zig").Slice;
@@ -393,6 +394,29 @@ fn iconPicture(c: anytype, v: *info.IconPicture) @TypeOf(c.*).Error!void {
 
 fn topVariant(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try flat.variant(c, v, 0);
+}
+
+/// DRAFT: An entry of the directory of an LLB: the member's id and name, and what it lists of it.
+pub const Listed = struct { id: i32, name: Slice(u8), listing: Listing };
+
+/// DRAFT: ADir: a zero word, the characters adir, a word 2 and two zero words, then the entries after a word that
+/// counts them, each the member's id, its kind, a version, a word, two zero words, two words and the member's name as
+/// a Pascal string, then zero bytes up to a multiple of four.
+pub fn directory(c: anytype, v: *Slice(Listed)) @TypeOf(c.*).Error!void {
+    try c.constant("\x00\x00\x00\x00adir\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00");
+    try c.list(u32, Listed, v, listed);
+}
+
+fn listed(c: anytype, v: *Listed) @TypeOf(c.*).Error!void {
+    try c.int(i32, &v.id);
+    try c.int([4]u8, &v.listing.kind);
+    try c.int(@TypeOf(v.listing.version), &v.listing.version);
+    try c.int(u32, &v.listing.unknown_12);
+    try c.constant(zero_word ++ zero_word);
+    try c.int(u32, &v.listing.unknown_24);
+    try c.int(u32, &v.listing.unknown_28);
+    try codec.pascal(c, &v.name);
+    try c.pad(4);
 }
 
 /// DRAFT: Pascal strings after a word that counts them.

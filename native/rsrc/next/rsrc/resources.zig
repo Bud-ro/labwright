@@ -131,6 +131,7 @@ const about_members = .{
     MemberRes("STR#", "unknown_texts", true, layouts.shortPascalTexts),
 };
 const directory_id = 0;
+const llb_directory: Tag = "ADir".*;
 const slot_len = 256;
 
 const manys = .{
@@ -195,7 +196,6 @@ const singles = .{
 // STR# of a menu: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0
 // path.
 // PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
-// ADir: a directory of version 2, one entry per UCRF, naming its id, name, kind and major version.
 // WEMF: a Windows enhanced metafile; FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
@@ -262,6 +262,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     if (!order(contents.resources)) return error.Damaged;
     var undecoded: std.ArrayList(model.Resource) = try .initCapacity(arena, contents.resources.len);
     var members: std.ArrayList(model.File) = .empty;
+    var other_members: std.ArrayList(model.OtherFile) = .empty;
     var instances: std.ArrayList(model.File) = .empty;
     var stamps: std.ArrayList(Candidate(declared.Stamped)) = .empty;
     var read_settings: ?Candidate(declared.Read) = null;
@@ -291,6 +292,10 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         if (held) |doc| {
             const files = if (is(r.tag, &member)) &members else &instances;
             try files.append(arena, .{ .id = r.id, .name = .of(own_name), .doc = doc });
+            continue;
+        }
+        if (is(r.tag, &member)) {
+            try other_members.append(arena, .{ .id = r.id, .name = .of(own_name), .bytes = .of(inflated orelse try arena.dupe(u8, r.body)) });
             continue;
         }
         const names_doc = is(r.tag, &named_by);
@@ -361,13 +366,14 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     for (link_lists, list_bodies, &read_lists, &list_fixups) |t, body, *l, *f| {
         if (body) |b| l.* = try codec.decodeIn(links.List, links.list, .{ .arena = arena, .body = b, .version = saved_by, .texts = &texts, .fixups = f, .data_space = t.root != null and std.mem.eql(u8, &t.root.?, &data_space_root) });
     }
-    try texts.ensureUnusedCapacity(arena, 1 + read_icons.items.len + undecoded.items.len + members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
+    try texts.ensureUnusedCapacity(arena, 1 + read_icons.items.len + undecoded.items.len + members.items.len + other_members.items.len + instances.items.len + stamps.items.len + read_heaps.texts.len);
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
     for (read_icons.items) |*i| texts.appendAssumeCapacity(&i.name);
     for ([_][]model.File{ members.items, instances.items }) |files| {
         for (files) |*f| texts.appendAssumeCapacity(&f.name);
     }
+    for (other_members.items) |*f| texts.appendAssumeCapacity(&f.name);
     for (stamps.items) |*s| texts.appendAssumeCapacity(&s.read.stamp.note);
     texts.appendSliceAssumeCapacity(read_heaps.texts);
     const page = try text.choose(region, texts.items);
@@ -489,6 +495,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .diagram_links = null,
         .data_space_links = null,
         .members = .of(members.items),
+        .other_members = .of(other_members.items),
         .instances = .of(instances.items),
         .undecoded = .empty,
     };
@@ -560,6 +567,9 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
+    const listings_kept = for (undecoded.items) |r| {
+        if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(arena, page, doc.version(), members.items, other_members.items, r.body.items());
+    } else false;
     const directory_kept = for (undecoded.items) |r| {
         if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0) break doc.instances.len != 0 and try reverses(arena, writeDirectory(arena, &doc), r.body.items());
     } else false;
@@ -567,6 +577,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     for (undecoded.items) |r| {
         if (max_oid_kept and is(r.tag, &max_oid) and r.id == 0) continue;
         if (directory_kept and is(r.tag, &instance) and r.id == directory_id) continue;
+        if (listings_kept and is(r.tag, &llb_directory) and r.id == directory_id) continue;
         if (holds(&doc, r.tag, r.id, r.name.items())) continue;
         undecoded.items[kept] = r;
         kept += 1;
@@ -738,6 +749,74 @@ fn writeDirectory(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u
     return out;
 }
 
+/// DRAFT: Whether `body`, the directory of an LLB, lists the files of `members` and `others` in order of id, each by
+/// its id, name and kind, and sets what it lists of each.
+fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, members: []model.File, others: []model.OtherFile, body: []const u8) error{OutOfMemory}!bool {
+    const all = try decodeWhole(Slice(layouts.Listed), layouts.directory, arena, page, version, body) orelse return false;
+    if (all.len != members.len + others.len) return false;
+    var m: usize = 0;
+    var o: usize = 0;
+    for (all.items()) |e| {
+        if (m < members.len and members[m].id == e.id) {
+            const f = &members[m];
+            if (!std.mem.eql(u8, e.name.items(), f.name.items()) or !std.mem.eql(u8, &e.listing.kind, container.fourcc(f.doc.kind))) return false;
+            m += 1;
+        } else if (o < others.len and others[o].id == e.id and std.mem.eql(u8, e.name.items(), others[o].name.items())) {
+            o += 1;
+        } else return false;
+    }
+    m = 0;
+    o = 0;
+    for (all.items()) |*e| {
+        if (m < members.len and members[m].id == e.id) {
+            members[m].listing = &e.listing;
+            m += 1;
+        } else {
+            others[o].listing = &e.listing;
+            o += 1;
+        }
+    }
+    return true;
+}
+
+/// DRAFT: The kind an LLB's directory lists of a file it holds that is not read as a document: what follows the file's
+/// name after its last dot, as LabVIEW lists it.
+// TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
+
+/// DRAFT: Whether `emit` writes the directory of the members of `doc`: when every member has a listing and it keeps no
+/// ADir resource undecoded.
+fn writesListings(doc: *const Doc) bool {
+    if (doc.members.len + doc.other_members.len == 0) return false;
+    for (doc.members.items()) |f| {
+        if (f.listing == null) return false;
+    }
+    for (doc.other_members.items()) |f| {
+        if (f.listing == null) return false;
+    }
+    for (doc.undecoded.items()) |r| {
+        if (is(r.tag, &llb_directory)) return false;
+    }
+    return true;
+}
+
+fn writeListings(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u8 {
+    const members = doc.members.items();
+    const others = doc.other_members.items();
+    const all = try scratch.alloc(layouts.Listed, members.len + others.len);
+    var m: usize = 0;
+    var o: usize = 0;
+    for (all) |*e| {
+        if (o == others.len or (m < members.len and members[m].id < others[o].id)) {
+            e.* = .{ .id = members[m].id, .name = members[m].name, .listing = members[m].listing.?.* };
+            m += 1;
+        } else {
+            e.* = .{ .id = others[o].id, .name = others[o].name, .listing = others[o].listing.?.* };
+            o += 1;
+        }
+    }
+    return codec.encode(layouts.directory, scratch, doc.code_page, doc.version(), &Slice(layouts.Listed).of(all));
+}
+
 /// DRAFT: Whether the encoding `encoded` gives back `body` exactly.
 fn reverses(arena: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []const u8) error{OutOfMemory}!bool {
     const bytes = encoded catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else false;
@@ -859,7 +938,7 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + 6);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + 7);
     if (doc.types.len != 0 and ownTypes(doc.version())) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
     } else if (doc.types.len != 0) {
@@ -893,6 +972,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     if (writesMaxOid(doc)) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, doc) });
     if (writesDirectory(doc)) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, doc) });
+    if (writesListings(doc)) list.appendAssumeCapacity(.{ .tag = llb_directory, .id = directory_id, .name = "", .body = try writeListings(scratch, doc) });
     for (doc.members.items()) |*f| {
         inline for (about_members) |M| {
             if (@field(f, M.name)) |v| list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) try stored(scratch, page, f.name.items()) else "", .body = try codec.encode(M.g, scratch, page, doc.version(), v) });
@@ -912,6 +992,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         list.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = if (names_doc) name else try stored(scratch, page, r.name.items()), .body = r.body.items() });
     }
     assert(named);
+    for (doc.other_members.items()) |f| list.appendAssumeCapacity(.{ .tag = member, .id = f.id, .name = try stored(scratch, page, f.name.items()), .body = f.bytes.items() });
     for ([_]struct { Tag, []const model.File }{ .{ member, doc.members.items() }, .{ instance, doc.instances.items() } }) |held| {
         for (held[1]) |*f| list.appendAssumeCapacity(.{ .tag = held[0], .id = f.id, .name = try stored(scratch, page, f.name.items()), .body = try emitFile(scratch, scratch, deflater, &f.doc, form) });
     }

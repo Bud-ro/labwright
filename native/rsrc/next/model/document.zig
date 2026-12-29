@@ -175,6 +175,9 @@ pub const Doc = extern struct {
     data_space_links: ?*const LinkList,
     /// DRAFT: the files of an LLB, ascending by id
     members: Slice(File),
+    /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
+    /// by id
+    other_members: Slice(OtherFile),
     /// DRAFT: the instance VIs of an Express VI, ascending by id
     instances: Slice(File),
     /// DRAFT: ascending by tag, then by id
@@ -279,6 +282,30 @@ pub const File = extern struct {
     window_title: ?*const Slice(u8) = null,
     // TODO: of a member of an LLB, texts, its name alone in nearly every list; not decoded.
     unknown_texts: ?*const Slice(Slice(u8)) = null,
+    /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
+    listing: ?*const Listing = null,
+};
+
+/// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
+pub const OtherFile = extern struct {
+    id: i32,
+    name: Slice(u8),
+    bytes: Slice(u8),
+    /// DRAFT: what the LLB's directory lists of it beside its id and name
+    listing: ?*const Listing = null,
+};
+
+/// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
+pub const Listing = extern struct {
+    /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+    kind: [4]u8,
+    /// DRAFT: a version of the major version of LabVIEW that saved the member
+    version: versions.Version,
+    // TODO: 0 or 0x10; not decoded.
+    unknown_12: u32,
+    // TODO: two words not decoded.
+    unknown_24: u32,
+    unknown_28: u32,
 };
 
 /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it

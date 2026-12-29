@@ -241,6 +241,16 @@ fn memberTexts(ctx: *Ctx, doc: *const lw.Doc) void {
     _ = law.undecoded(ctx, doc, &.{ "STRG", "TITL", "STR#" });
 }
 
+fn listings(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.kind != .llb) return ctx.skip();
+    _ = law.undecoded(ctx, doc, &.{"ADir"});
+    for (doc.members.items()) |f| {
+        const l = f.listing orelse continue;
+        const v = f.doc.version() orelse continue;
+        if (l.version.major != v.major or l.version.stage != .release) ctx.fail("member {d} listed of version {d}.{d}.{d} stage {t}, saved by {d}.{d}.{d}", .{ f.id, l.version.major, l.version.minor, l.version.patch, l.version.stage, v.major, v.minor, v.patch });
+    }
+}
+
 fn instanceDirectory(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.instances.len == 0) return ctx.skip();
     for (doc.undecoded.items()) |r| {
@@ -290,6 +300,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "hbin_beside_hbuf", .statement = "a document holds HBIN exactly when it holds HBUF", .check = .{ .document = hbinBesideHbuf } },
     .{ .name = "member_texts_decoded", .statement = "no STRG, TITL or STR# resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts } },
     .{ .name = "member_texts_name_members", .statement = "the texts an LLB keeps in STR# of a member are its name alone", .check = .{ .document = memberNames } },
+    .{ .name = "directory_members", .statement = "no ADir resource of an LLB stays undecoded: it lists every member, the documents and the other files, in order of id by its id and name, a document by the kind its header names, after a word 0, adir, a word 2 and two zero words, each entry with two zero words; the version it lists of a document is of the stage release and of the major version of the document's", .check = .{ .document = listings } },
     .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },
     .{ .name = "small_resources_decoded", .statement = "no HLPW, HLPX, HLPU, IPSR, COUT, GTMI, VIMS, FPRT or DLLP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPW", "HLPX", "HLPU", "IPSR", "COUT", "GTMI", "VIMS", "FPRT", "DLLP" }) } },
     .{ .name = "small_words", .statement = "HLPX and HLPU hold the little-endian word 1", .check = .{ .document = smallWords } },
