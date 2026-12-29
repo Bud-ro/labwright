@@ -10,6 +10,7 @@ const encoding = @import("text.zig");
 const fixed = @import("fixed.zig");
 const Object = @import("../model/tree.zig").Object;
 const Slice = @import("../model/slice.zig").Slice;
+const Type = @import("../model/types.zig").Type;
 const Version = @import("../model/versions.zig").Version;
 
 const Undecodable = error{ Undecodable, OutOfMemory };
@@ -28,9 +29,9 @@ pub const Reader = struct {
     fixups: *std.ArrayList(Fixup),
     /// DRAFT: whether the places a link names are places of the data space rather than objects
     data_space: bool = false,
-    /// DRAFT: whether a variant flattened by LabVIEW 8.6 or later names its type among the document's top types
-    /// rather than holding its own, as one in a data space does
-    named_variants: bool = false,
+    /// DRAFT: the document's top types, among which a variant flattened by LabVIEW 8.6 or later names its type rather
+    /// than holding its own, as one in a data space does; null where variants hold their own
+    named_variants: ?[]const *const Type = null,
 
     pub const Error = Undecodable;
     pub const reads = true;
@@ -147,6 +148,7 @@ pub const Writer = struct {
     page: encoding.CodePage,
     version: ?Version,
     data_space: bool = false,
+    named_variants: ?[]const *const Type = null,
 
     pub const Error = error{ OutOfMemory, NotInCodePage, TooLarge };
     pub const reads = false;

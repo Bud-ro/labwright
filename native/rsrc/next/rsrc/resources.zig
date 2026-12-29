@@ -497,7 +497,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         for (map_bodies.items) |m| {
             var space = (if (types_form == .own) try ownDataSpace(arena, page, version, m[0], m[1]) else try maps.decode(arena, m[0], kept_types.top, m[1])) orelse continue;
             for (value_bodies.items) |b| {
-                if (b[0] == space.id) space.values = try dataSpaceValues(arena, page, version, space, b[1]);
+                if (b[0] == space.id) space.values = try dataSpaceValues(arena, page, version, kept_types.top, space, b[1]);
             }
             spaces.appendAssumeCapacity(space);
         }
@@ -667,16 +667,16 @@ fn Candidate(T: type) type {
 
 /// DRAFT: The values `body`, a DFDS resource, holds of `space`, their texts in `page`; empty where it does not
 /// hold them in the form `maps.values` reads and writes.
-fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Value) {
+fn dataSpaceValues(arena: std.mem.Allocator, page: CodePage, version: ?Version, top: []const *const types.Type, space: DataSpace, body: []const u8) error{OutOfMemory}!Slice(Value) {
     if (space.types.len == 0) return .empty;
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     var own = space;
-    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups };
+    var r: codec.Reader = .{ .arena = arena, .body = body, .version = version, .texts = &texts, .fixups = &no_fixups, .named_variants = top };
     maps.values(&r, &own) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else .empty;
     if (!r.done()) return .empty;
     for (texts.items) |t| t.* = .of(try text.toUtf8(arena, page, t.items()) orelse return .empty);
-    if (!try reverses(arena, codec.encode(maps.values, arena, page, version, &own), body)) return .empty;
+    if (!try reverses(arena, codec.encodeIn(maps.values, .{ .gpa = arena, .page = page, .version = version, .named_variants = top }, &own), body)) return .empty;
     return own.values;
 }
 
@@ -868,7 +868,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     for (doc.data_spaces.items()) |*m| {
         list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, page, doc.version(), doc.top_types.items(), m) });
-        if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encode(maps.values, scratch, page, doc.version(), m) });
+        if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encodeIn(maps.values, .{ .gpa = scratch, .page = page, .version = doc.version(), .named_variants = doc.top_types.items() }, m) });
     }
     inline for (type_refs) |t| {
         if (@field(doc, t.field)) |entry| {

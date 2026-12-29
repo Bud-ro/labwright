@@ -171,7 +171,9 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (depth >= max_depth) return C.refused;
     try c.int(Version, &v.version);
-    if (C.reads and c.named_variants and v.version.atLeast(8, 6)) return C.refused;
+    if (c.named_variants) |top| {
+        if (v.version.atLeast(8, 6)) return namedVariant(c, v, top, depth);
+    }
     var n: u32 = if (C.reads) 0 else @intCast(v.types.len);
     try c.int(u32, &n);
     if (C.reads) {
@@ -187,6 +189,26 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
         try codec.packedWord(c, &place);
         if (place >= v.types.len) return C.refused;
         v.type = &v.types.items()[place];
+        try heldValue(c, v.type.?, &v.value, depth);
+    }
+    try c.list(u32, Variant.Attribute, &v.attributes, attribute);
+}
+
+/// DRAFT: Reads or writes the rest of a variant flattened by LabVIEW 8.6 or later in a data space, which names the
+/// type of its value among the document's top types `top`: the packed place of the entry, counted from 1, or 0
+/// where it holds no value, the value, then its attributes.
+fn namedVariant(c: anytype, v: *Variant, top: []const *const Type, depth: usize) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var place: u32 = 0;
+    if (!C.reads) {
+        if (v.types.len != 0) return C.refused;
+        if (v.type) |t| place = @intCast(1 + (std.mem.findScalar(*const Type, top, t) orelse return C.refused));
+    }
+    try codec.packedWord(c, &place);
+    if (C.reads) v.* = .{ .version = v.version, .types = .empty, .type = null, .value = .empty, .attributes = .empty };
+    if (place != 0) {
+        if (place > top.len) return C.refused;
+        v.type = top[place - 1];
         try heldValue(c, v.type.?, &v.value, depth);
     }
     try c.list(u32, Variant.Attribute, &v.attributes, attribute);
@@ -516,4 +538,26 @@ test default {
     try std.testing.expectEqual(0xfffe, std.mem.bytesToValue(u16, read_back.as.array.numbers.items()[2..4]));
     try std.testing.expectEqualSlices(u8, bytes, (try write(a, .windows_1252, &matrix, &read_back)).?);
     try std.testing.expectEqual(Value.Kind.typed, (try default(a, &with_path)).kind);
+}
+
+fn topVariant(c: anytype, v: *Variant) @TypeOf(c.*).Error!void {
+    try variant(c, v, 0);
+}
+
+test variant {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const i16_type = testType(.i16);
+    const top = [_]*const Type{ &i16_type, &i16_type };
+    var texts: std.ArrayList(*Slice(u8)) = .empty;
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    const bytes = "\x18\x00\x80\x00" ++ "\x00\x01" ++ "\xff\xfe" ++ "\x00\x00\x00\x00";
+
+    const v = (try codec.decodeIn(Variant, topVariant, .{ .arena = a, .body = bytes, .version = null, .texts = &texts, .fixups = &fixups, .named_variants = &top })).?;
+
+    try std.testing.expect(v.type == &i16_type);
+    try std.testing.expectEqual(0, v.types.len);
+    try std.testing.expectEqual(-2, v.value.as.integer);
+    try std.testing.expectEqualSlices(u8, bytes, try codec.encodeIn(topVariant, .{ .gpa = a, .page = .windows_1252, .version = null, .named_variants = &top }, v));
 }
