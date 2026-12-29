@@ -156,20 +156,24 @@ pub const Vi = extern struct {
     region: versions.Region = .us,
     /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
     versions: Slice(versions.Stamp) = .empty,
-    settings: ?*const versions.Settings = null,
+    settings: versions.Settings = std.mem.zeroes(versions.Settings),
     types: Types = .{},
     /// DRAFT: ascending by id
     data_spaces: Slice(DataSpace) = .empty,
+    /// DRAFT: null when the file holds the front panel in a form the library does not decode, which `undecoded`
+    /// then holds
     front_panel: ?*const Heap = null,
+    /// DRAFT: null when the file holds the block diagram in a form the library does not decode, which `undecoded`
+    /// then holds
     block_diagram: ?*const Heap = null,
-    fonts: ?*const info.Fonts = null,
-    history: ?*const info.History = null,
+    fonts: info.Fonts = std.mem.zeroes(info.Fonts),
+    history: info.History = std.mem.zeroes(info.History),
     /// DRAFT: the VI's description, which the Context Help window shows
-    description: ?*const Slice(u8) = null,
-    /// DRAFT: the front panel's window title; null when the VI shows its name
-    window_title: ?*const Slice(u8) = null,
+    description: Slice(u8) = .empty,
+    /// DRAFT: the front panel's window title; empty when the VI shows its name
+    window_title: Slice(u8) = .empty,
     help: Help = .{},
-    /// DRAFT: the file of the run-time menu of the VI
+    /// DRAFT: the file of the VI's own run-time menu; null when it has none
     run_time_menu: ?*const Path = null,
     /// DRAFT: ascending by id
     compiled_code: Slice(info.Code) = .empty,
@@ -184,26 +188,32 @@ pub const Vi = extern struct {
     // TODO: the digests are not decoded; the first is the MD5 digest of no bytes in most files.
     /// DRAFT: the digests of the password of the block diagram
     password_digests: Slice([16]u8) = .empty,
-    /// DRAFT: the conditional compilation symbols and their values when the VI was saved
+    // TODO: a file of one version may store an empty list or none; what tells them apart is not known.
+    /// DRAFT: the conditional compilation symbols and their values when the VI was saved; null when the file stores
+    /// no list of them
     symbols: ?*const Slice(info.Symbol) = null,
-    /// DRAFT: the page setup for printing the VI
+    /// DRAFT: the page setup for printing the VI; null when the VI keeps none of its own
     page_setup: ?*const info.PageSetup = null,
-    /// DRAFT: the bookmarks of the block diagram
+    // TODO: a file may store a bookmark resource that holds none or no bookmark resource; what tells them apart is
+    // not known.
+    /// DRAFT: the bookmarks of the block diagram; null when the file stores no bookmark resource
     bookmarks: ?*const info.Bookmarks = null,
-    /// DRAFT: the tags of objects of the front panel
+    // TODO: a file may store resources of tags of objects that hold none or no such resources; what tells them apart
+    // is not known.
+    /// DRAFT: the tags of objects of the front panel; null when the file stores no such resource
     panel_tags: ?*const Slice(info.ObjectTags) = null,
-    /// DRAFT: the tags of objects of the block diagram
+    /// DRAFT: the tags of objects of the block diagram; null when the file stores no such resource
     diagram_tags: ?*const Slice(info.ObjectTags) = null,
     /// DRAFT: the named values the VI keeps, in the order the file stores them
-    tags: ?*const Slice(info.NamedValue) = null,
+    tags: Slice(info.NamedValue) = .empty,
     /// DRAFT: of a polymorphic VI, the names its selector shows
     selector_names: Slice(Slice(u8)) = .empty,
     /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
-    polymorphic_menu: ?*const Slice(Slice(u8)) = null,
+    polymorphic_menu: Slice(Slice(u8)) = .empty,
     /// DRAFT: the objects of the block diagram LabVIEW folded into constants
-    constant_folded: ?*const Slice(*const Object) = null,
+    constant_folded: Slice(*const Object) = .empty,
     /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops
-    loop_invariant: ?*const Slice(*const Object) = null,
+    loop_invariant: Slice(*const Object) = .empty,
     /// DRAFT: the LabVIEW libraries that own the VI, outermost first
     libraries: Slice(Slice(u8)) = .empty,
     links: Links = .{},
@@ -238,18 +248,18 @@ pub const Vi = extern struct {
         /// DRAFT: the topic of the VI in its help file
         tag: Slice(u8) = .empty,
         /// DRAFT: the address of the VI's help on the web
-        url: ?*const Slice(u8) = null,
-        /// DRAFT: the help file of the VI
+        url: Slice(u8) = .empty,
+        /// DRAFT: the help file of the VI; null when it names none
         path: ?*const Path = null,
     };
 
     /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
     pub const Links = extern struct {
-        vi: ?*const Slice(Link) = null,
-        panel: ?*const Slice(Link) = null,
-        diagram: ?*const Slice(Link) = null,
-        /// DRAFT: null when the VI has no data space
-        data_space: ?*const Slice(Link) = null,
+        vi: Slice(Link) = .empty,
+        panel: Slice(Link) = .empty,
+        diagram: Slice(Link) = .empty,
+        /// DRAFT: which the file stores exactly when it stores the values of the data space (DFDS)
+        data_space: Slice(Link) = .empty,
     };
 
     /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
@@ -275,11 +285,11 @@ pub const Llb = extern struct {
         /// DRAFT: empty when it has none
         name: Slice(u8),
         /// DRAFT: what the directory lists of it beside its id and name
-        listing: ?*const Listing = null,
+        listing: Listing = std.mem.zeroes(Listing),
         /// DRAFT: of a VI or a control, its description
-        description: ?*const Slice(u8) = null,
+        description: Slice(u8) = .empty,
         /// DRAFT: of a VI or a control, its window title
-        window_title: ?*const Slice(u8) = null,
+        window_title: Slice(u8) = .empty,
         kind: Kind,
         /// DRAFT: the member `kind` names
         as: extern union {

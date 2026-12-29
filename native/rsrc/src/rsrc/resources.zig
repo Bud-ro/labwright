@@ -55,14 +55,14 @@ const position_len = 2;
 const type_map: Tag = "TM80".*;
 const data_space_values: Tag = "DFDS".*;
 const libraries: Tag = "LIBN".*;
-/// DRAFT: A link list resource, the member of `Doc` that holds it, and the four characters it belongs to;
-/// null for those of the kind of file.
-const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag };
+/// DRAFT: A link list resource, the member of `Vi` that holds it, the four characters it belongs to, null for those
+/// of the kind of file, and whether a file stores it exactly when it stores the values of the data space.
+const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, with_values: bool = false };
 const link_lists = [_]ListTag{
     .{ .tag = "LIvi".*, .field = "links.vi", .root = null },
     .{ .tag = "LIfp".*, .field = "links.panel", .root = "FPHP".* },
     .{ .tag = "LIbd".*, .field = "links.diagram", .root = "BDHP".* },
-    .{ .tag = "LIds".*, .field = "links.data_space", .root = data_space_root },
+    .{ .tag = "LIds".*, .field = "links.data_space", .root = data_space_root, .with_values = true },
 };
 const data_space_root: Tag = "VIDS".*;
 const qualifier = ":";
@@ -80,8 +80,8 @@ fn memberOf(vi: anytype, comptime path: []const u8) if (@TypeOf(vi) == *Vi) *Mem
     return if (dot) |d| &@field(@field(vi, path[0..d]), path[d + 1 ..]) else &@field(vi, path);
 }
 
-/// DRAFT: The resource of `tag` and `id` that the member `field` of `Vi` holds whole through `grammar`: a
-/// member that is null, or a run that is empty, when the VI has no such resource.
+/// DRAFT: The resource of `tag` and `id` that the member `field` of `Vi` holds whole through `grammar`: a member
+/// that is null, or a run that is empty, when the VI has no such resource, and a struct by value that every VI holds.
 fn Single(comptime tag: *const [4]u8, comptime id: i32, comptime field: []const u8, comptime grammar: anytype) type {
     return Named(tag, id, "", field, grammar);
 }
@@ -95,20 +95,23 @@ fn Named(comptime tag: *const [4]u8, comptime id: i32, comptime label: []const u
         const name = field;
         const g = grammar;
         const Member = MemberType(Vi, field);
-        const optional = @typeInfo(Member) == .optional;
-        const T = if (optional) @typeInfo(@typeInfo(Member).optional.child).pointer.child else Member;
+        const form: enum { pointer, run, value } = if (@typeInfo(Member) == .optional) .pointer else if (@hasField(Member, "ptr") and @hasField(Member, "len")) .run else .value;
+        const T = if (form == .pointer) @typeInfo(@typeInfo(Member).optional.child).pointer.child else Member;
 
         fn set(vi: *const Vi) ?*const T {
-            if (optional) return memberOf(vi, name).*;
-            return if (memberOf(vi, name).len != 0) memberOf(vi, name) else null;
+            return switch (form) {
+                .pointer => memberOf(vi, name).*,
+                .run => if (memberOf(vi, name).len != 0) memberOf(vi, name) else null,
+                .value => memberOf(vi, name),
+            };
         }
 
         fn keep(vi: *Vi, v: *const T) void {
-            if (optional) memberOf(vi, name).* = v else memberOf(vi, name).* = v.*;
+            if (form == .pointer) memberOf(vi, name).* = v else memberOf(vi, name).* = v.*;
         }
 
         fn present(v: *const T) bool {
-            return optional or v.len != 0;
+            return form != .run or v.len != 0;
         }
     };
 }
@@ -132,7 +135,7 @@ fn MemberRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime na
         const name = field;
         const by_name = named;
         const g = grammar;
-        const T = @typeInfo(@typeInfo(@FieldType(Llb.Member, field)).optional.child).pointer.child;
+        const T = @FieldType(Llb.Member, field);
     };
 }
 
@@ -366,16 +369,20 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     texts.appendSliceAssumeCapacity(read_heaps.texts);
     const page = try text.choose(region, texts.items);
     for (texts.items) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
+    var taken: Kept = .{};
+    for (read_icons.items) |i| try taken.add(scratch, icons.tagOf(i.depth), i.id);
     var kept_stamps: std.ArrayList(Stamp) = try .initCapacity(scratch, stamps.items.len);
     for (stamps.items) |s| {
-        if (s.read.region == region and try reverses(scratch, declared.writeStamp(scratch, &s.read.stamp, region, page), s.body)) kept_stamps.appendAssumeCapacity(s.read.stamp);
+        if (s.read.region == region and try reverses(scratch, declared.writeStamp(scratch, &s.read.stamp, region, page), s.body)) {
+            kept_stamps.appendAssumeCapacity(s.read.stamp);
+            try taken.add(scratch, version_tag, s.read.stamp.id);
+        }
     }
-    var kept_settings: ?*const Settings = null;
+    var kept_settings: Settings = std.mem.zeroes(Settings);
     if (read_settings) |s| {
         if (s.read.region == region and try reverses(scratch, declared.writeSettings(scratch, &s.read.settings, region), s.body)) {
-            const own = try arena.create(Settings);
-            own.* = s.read.settings;
-            kept_settings = own;
+            kept_settings = s.read.settings;
+            try taken.add(scratch, named_by, 0);
         }
     }
     var kept_types: types.Read = .{ .types = &.{}, .top = &.{} };
@@ -405,6 +412,13 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
     const decoded = try read_heaps.check(scratch, page, heap_bodies);
+    for (heaps, decoded) |t, h| {
+        if (h != null) try taken.add(scratch, t, 0);
+    }
+    if (kept_types.types.len != 0) {
+        if (types_form == .list) try taken.add(scratch, type_list, 0);
+        try taken.add(scratch, heap_type_run, 0);
+    }
     var vi: Vi = .{
         .name = name,
         .region = region,
@@ -422,6 +436,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
                 if (b[0] == space.id) space.values = try dataSpaceValues(scratch, arena, page, version, kept_types.top, space, b[1]);
             }
             spaces.appendAssumeCapacity(space);
+            try taken.add(scratch, type_map, space.id);
+            if (space.values.len != 0) try taken.add(scratch, data_space_values, space.id);
         }
         for (spaces.items) |*space| {
             if (space.id == 0 and space.values.len != 0) try heap.fillDataSpaceValues(arena, read_heaps.entries, space, version);
@@ -440,31 +456,46 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
                     }
                 }
             }
+            if (memberOf(&vi, t.field).* != null) try taken.add(scratch, t.tag, 0);
         }
     }
     if (read_libraries) |l| {
-        if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, vi.version(), l), library_body.?)) vi.libraries = l.*;
+        if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, vi.version(), l), library_body.?)) {
+            vi.libraries = l.*;
+            try taken.add(scratch, libraries, 0);
+        }
     }
     inline for (singles, single_reads, single_bodies, single_fixups) |S, read, body, fixups| {
         if (read) |p| {
             const v: *const S.T = @ptrCast(@alignCast(p));
-            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(scratch, codec.encode(S.g, scratch, page, vi.version(), v), body.?)) S.keep(&vi, v);
+            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(scratch, codec.encode(S.g, scratch, page, vi.version(), v), body.?)) {
+                S.keep(&vi, v);
+                try taken.add(scratch, S.t, S.at);
+            }
         }
     }
     inline for (manys, many_bodies, many_reads) |M, bodies, reads| {
         var kept_items: std.ArrayList(M.T) = try .initCapacity(scratch, bodies.items.len);
         for (bodies.items, reads) |b, read| {
             const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
-            if (try reverses(scratch, codec.encode(M.g, scratch, page, vi.version(), v), b[1])) kept_items.appendAssumeCapacity(v.*);
+            if (try reverses(scratch, codec.encode(M.g, scratch, page, vi.version(), v), b[1])) {
+                kept_items.appendAssumeCapacity(v.*);
+                try taken.add(scratch, M.t, b[0]);
+            }
         }
         memberOf(&vi, M.name).* = .of(try arena.dupe(M.T, kept_items.items));
     }
-    const max_oid_kept = if (max_oid_body) |b| vi.front_panel != null and vi.block_diagram != null and try reverses(scratch, writeMaxOid(scratch, &vi), b) else false;
+    if (max_oid_body) |b| {
+        if (vi.front_panel != null and vi.block_diagram != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
+    }
     const qualified = try qualifiedName(scratch, &vi);
     inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
         if (read) |l| {
-            if (std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (vi.version() == null or vi.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
-                if (try reverses(scratch, writeList(scratch, &vi, contents.kind, page, t, l.links), body.?)) memberOf(&vi, t.field).* = try create(arena, Slice(Link), l.links);
+            if ((!t.with_values or value_bodies.items.len != 0) and std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (vi.version() == null or vi.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
+                if (try reverses(scratch, writeList(scratch, &vi, contents.kind, page, t, l.links), body.?)) {
+                    memberOf(&vi, t.field).* = l.links;
+                    try taken.add(scratch, t.tag, 0);
+                }
             }
         }
     }
@@ -473,31 +504,27 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             if (is(r.tag, &M.t)) {
                 for (members.items) |*f| {
                     if (f.kind != .doc or f.id != r.id or !std.mem.eql(u8, r.name.items(), if (M.by_name) f.name.items() else "")) continue;
-                    if (try decodeWhole(M.T, M.g, scratch, arena, page, null, r.body.items())) |v| @field(f, M.name) = v;
+                    const v = try decodeWhole(M.T, M.g, scratch, arena, page, null, r.body.items()) orelse continue;
+                    if (v.len == 0) continue;
+                    @field(f, M.name) = v.*;
+                    try taken.add(scratch, M.t, r.id);
                 }
             }
         }
     }
-    const listings_kept = for (undecoded.items) |r| {
-        if (contents.kind == .llb and is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(scratch, arena, page, members.items, r.body.items());
-    } else false;
+    for (undecoded.items) |r| {
+        if (contents.kind == .llb and is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0 and try readListings(scratch, arena, page, members.items, r.body.items())) try taken.add(scratch, llb_directory, directory_id);
+    }
     vi.instances = try instancesOf(arena, instances.items);
-    const directory_kept = for (undecoded.items) |r| {
-        if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0) break vi.instances.len != 0 and try reverses(scratch, writeDirectory(scratch, &vi, page), r.body.items());
-    } else false;
+    for (vi.instances.items(), 1..) |_, id| try taken.add(scratch, instance, @intCast(id));
+    for (undecoded.items) |r| {
+        if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0 and vi.instances.len != 0 and try reverses(scratch, writeDirectory(scratch, &vi, page), r.body.items())) try taken.add(scratch, instance, directory_id);
+    }
     const llb: Llb = .{ .members = .of(try arena.dupe(Llb.Member, members.items)) };
     var doc: Doc = .{ .kind = contents.kind, .code_page = page, .icons = .of(try arena.dupe(Icon, read_icons.items)), .as = undefined, .undecoded = .empty };
-    switch (contents.kind) {
-        .vi, .control => doc.as = .{ .vi = &vi },
-        .llb => doc.as = .{ .llb = &llb },
-        .menu => {},
-    }
     var kept: usize = 0;
     for (undecoded.items) |r| {
-        if (max_oid_kept and is(r.tag, &max_oid) and r.id == 0) continue;
-        if (directory_kept and is(r.tag, &instance) and r.id == directory_id) continue;
-        if (listings_kept and is(r.tag, &llb_directory) and r.id == directory_id) continue;
-        if (holds(&doc, r.tag, r.id, r.name.items())) continue;
+        if (taken.has(r.tag, r.id)) continue;
         undecoded.items[kept] = r;
         kept += 1;
     }
@@ -505,7 +532,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     switch (contents.kind) {
         .vi, .control => {
-            const paints = try computed.compute(arena, scratch, .{ vi.front_panel, vi.block_diagram }, read_heaps.order, vi.version(), page, vi.links.diagram, vi.text_records.items(), vi.images.items());
+            const paints = try computed.compute(arena, scratch, .{ vi.front_panel, vi.block_diagram }, read_heaps.order, vi.version(), page, vi.links.diagram.items(), vi.text_records.items(), vi.images.items());
             for ([_]*?*const Heap{ &vi.front_panel, &vi.block_diagram }, paints) |slot, p| {
                 if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
             }
@@ -569,22 +596,47 @@ fn writeList(scratch: std.mem.Allocator, vi: *const Vi, kind: Doc.Kind, page: Co
     return codec.encodeIn(links.list, .{ .gpa = scratch, .page = page, .version = vi.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
 }
 
-/// DRAFT: Whether `undecoded` holds a resource of `tag` and `id`.
-fn keeps(undecoded: []const Doc.Resource, tag: Tag, id: i32) bool {
-    for (undecoded) |r| {
-        if (is(r.tag, &tag) and r.id == id) return true;
+/// DRAFT: The resources a parse decodes into the model, by tag and id, which no two resources of a file share.
+const Kept = struct {
+    keys: std.AutoHashMapUnmanaged(u64, void) = .empty,
+
+    fn key(tag: Tag, id: i32) u64 {
+        return @as(u64, std.mem.readInt(u32, &tag, .big)) << 32 | @as(u32, @bitCast(id));
     }
-    return false;
+
+    fn add(k: *Kept, gpa: std.mem.Allocator, tag: Tag, id: i32) error{OutOfMemory}!void {
+        try k.keys.put(gpa, key(tag, id), {});
+    }
+
+    fn has(k: *const Kept, tag: Tag, id: i32) bool {
+        return k.keys.contains(key(tag, id));
+    }
+};
+
+/// DRAFT: Drops from `list`, the resources the model of a document writes, each of a tag and id that `undecoded`
+/// holds: the document holds that resource whole, and the member that would write it holds its default.
+fn dropUndecoded(list: *std.ArrayList(container.Resource), undecoded: []const Doc.Resource) void {
+    var kept: usize = 0;
+    for (list.items) |r| {
+        const held = for (undecoded) |u| {
+            if (is(u.tag, &r.tag) and u.id == r.id) break true;
+        } else false;
+        if (held) continue;
+        list.items[kept] = r;
+        kept += 1;
+    }
+    list.shrinkRetainingCapacity(kept);
 }
 
-/// DRAFT: Whether `emit` writes the largest oid of `vi`: when it has a front panel and a block diagram and
-/// `undecoded` holds no MUID resource.
-fn writesMaxOid(vi: *const Vi, undecoded: []const Doc.Resource) bool {
-    if (vi.front_panel == null or vi.block_diagram == null) return false;
-    for (undecoded) |r| {
-        if (is(r.tag, &max_oid)) return false;
+/// DRAFT: Whether `doc`, a VI or a control, holds the values of a data space, in the model or undecoded.
+fn holdsValues(doc: *const Doc) bool {
+    for (doc.as.vi.data_spaces.items()) |m| {
+        if (m.values.len != 0) return true;
     }
-    return true;
+    for (doc.undecoded.items()) |r| {
+        if (is(r.tag, &data_space_values)) return true;
+    }
+    return false;
 }
 
 /// DRAFT: The MUID body of `doc`: the largest oid of its front panel and block diagram as a word.
@@ -658,12 +710,6 @@ fn instancesOf(arena: std.mem.Allocator, held: []const struct { i32, []const u8,
     return .of(all);
 }
 
-/// DRAFT: Whether `emit` writes the directory of the instance VIs of `vi`: when it has any and `undecoded` holds no
-/// VINS resource of the directory's id.
-fn writesDirectory(vi: *const Vi, undecoded: []const Doc.Resource) bool {
-    return vi.instances.len != 0 and !keeps(undecoded, instance, directory_id);
-}
-
 /// DRAFT: The VINS body of the directory of the instance VIs of `vi`: a word that counts them, then the name of each
 /// in order of id, a Pascal string in a slot of 256 bytes filled with zeros.
 fn writeDirectory(scratch: std.mem.Allocator, vi: *const Vi, page: CodePage) Doc.EmitError![]u8 {
@@ -689,7 +735,7 @@ fn readListings(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: Code
         if (e.id != m.id or !std.mem.eql(u8, e.name.items(), m.name.items())) return false;
         if (m.kind == .doc and !std.mem.eql(u8, &e.listing.kind, container.fourcc(m.as.doc.kind))) return false;
     }
-    for (all.items(), members) |*e, *m| m.listing = &e.listing;
+    for (all.items(), members) |e, *m| m.listing = e.listing;
     return true;
 }
 
@@ -697,22 +743,9 @@ fn readListings(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: Code
 /// name after its last dot, as LabVIEW lists it.
 // TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
 
-/// DRAFT: Whether `emit` writes the directory of the members of `llb`: when every member has a listing and
-/// `undecoded` holds no ADir resource.
-fn writesListings(llb: *const Llb, undecoded: []const Doc.Resource) bool {
-    if (llb.members.len == 0) return false;
-    for (llb.members.items()) |f| {
-        if (f.listing == null) return false;
-    }
-    for (undecoded) |r| {
-        if (is(r.tag, &llb_directory)) return false;
-    }
-    return true;
-}
-
 fn writeListings(scratch: std.mem.Allocator, llb: *const Llb, page: CodePage) Doc.EmitError![]u8 {
     const all = try scratch.alloc(layouts.Listed, llb.members.len);
-    for (all, llb.members.items()) |*e, m| e.* = .{ .id = m.id, .name = m.name, .listing = m.listing.?.* };
+    for (all, llb.members.items()) |*e, m| e.* = .{ .id = m.id, .name = m.name, .listing = m.listing };
     return codec.encode(layouts.directory, scratch, page, null, &Slice(layouts.Listed).of(all));
 }
 
@@ -765,74 +798,6 @@ fn place(vi: *const Vi, entry: *const *const types.Type) usize {
     return at;
 }
 
-/// DRAFT: Whether the decoded parts of `doc` hold the resource of `tag`, `id` and `name`.
-fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
-    if (icons.depthOf(tag)) |depth| {
-        for (doc.icons.items()) |i| {
-            if (i.depth == depth and i.id == id) return true;
-        }
-        return false;
-    }
-    return switch (doc.kind) {
-        .vi, .control => viHolds(doc.as.vi, tag, id, name),
-        .llb => llbHolds(doc.as.llb, tag, id, name),
-        .menu => false,
-    };
-}
-
-fn llbHolds(llb: *const Llb, tag: Tag, id: i32, name: []const u8) bool {
-    inline for (about_members) |M| {
-        if (is(tag, &M.t)) {
-            for (llb.members.items()) |f| {
-                if (f.id == id and @field(f, M.name) != null and std.mem.eql(u8, name, if (M.by_name) f.name.items() else "")) return true;
-            }
-        }
-    }
-    return false;
-}
-
-fn viHolds(vi: *const Vi, tag: Tag, id: i32, name: []const u8) bool {
-    inline for (singles) |S| {
-        if (is(tag, &S.t)) return S.set(vi) != null and id == S.at and std.mem.eql(u8, name, S.stored_name);
-    }
-    if (name.len != 0) return false;
-    if (is(tag, &instance)) return id > 0 and id <= vi.instances.len;
-    if (is(tag, &version_tag)) {
-        for (vi.versions.items()) |s| {
-            if (s.id == id) return true;
-        }
-        return false;
-    }
-    if (is(tag, &named_by)) return vi.settings != null and id == 0;
-    if (is(tag, &type_list)) return vi.types.list.len != 0 and !ownTypes(vi.version()) and id == 0;
-    if (is(tag, &heap_type_run)) return vi.types.list.len != 0 and id == 0;
-    if (is(tag, &type_map) or is(tag, &data_space_values)) {
-        for (vi.data_spaces.items()) |m| {
-            if (m.id == id) return is(tag, &type_map) or m.values.len != 0;
-        }
-        return false;
-    }
-    inline for (type_refs) |t| {
-        if (is(tag, &t.tag)) return memberOf(vi, t.field).* != null and id == 0;
-    }
-    inline for (link_lists) |t| {
-        if (is(tag, &t.tag)) return memberOf(vi, t.field).* != null and id == 0;
-    }
-    if (is(tag, &libraries)) return vi.libraries.len != 0 and id == 0;
-    inline for (manys) |M| {
-        if (is(tag, &M.t)) {
-            for (memberOf(vi, M.name).items()) |x| {
-                if (x.id == id) return true;
-            }
-            return false;
-        }
-    }
-    for (heaps, [_]?*const Heap{ vi.front_panel, vi.block_diagram }) |t, h| {
-        if (is(tag, &t)) return h != null and id == 0;
-    }
-    return false;
-}
-
 pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
@@ -860,6 +825,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         .llb => try emitLlb(scratch, deflater, doc, page, form, &list),
         .menu => {},
     }
+    dropUndecoded(&list, doc.undecoded.items());
     try list.ensureUnusedCapacity(scratch, doc.undecoded.len);
     for (doc.undecoded.items()) |r| {
         const names_doc = doc.vi() != null and std.mem.eql(u8, &r.tag, &named_by);
@@ -878,11 +844,11 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
 fn emitLlb(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, page: CodePage, form: Doc.Form, list: *std.ArrayList(container.Resource)) Doc.EmitError!void {
     const llb = doc.as.llb;
     try list.ensureUnusedCapacity(scratch, 1 + (1 + about_members.len) * llb.members.len);
-    if (writesListings(llb, doc.undecoded.items())) list.appendAssumeCapacity(.{ .tag = llb_directory, .id = directory_id, .name = "", .body = try writeListings(scratch, llb, page) });
+    if (llb.members.len != 0) list.appendAssumeCapacity(.{ .tag = llb_directory, .id = directory_id, .name = "", .body = try writeListings(scratch, llb, page) });
     for (llb.members.items()) |*f| {
         const name = try stored(scratch, page, f.name.items());
         inline for (about_members) |M| {
-            if (@field(f, M.name)) |v| list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) name else "", .body = try codec.encode(M.g, scratch, page, null, v) });
+            if (@field(f, M.name).len != 0) list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) name else "", .body = try codec.encode(M.g, scratch, page, null, &@field(f, M.name)) });
         }
         list.appendAssumeCapacity(.{ .tag = member, .id = f.id, .name = name, .body = switch (f.kind) {
             .doc => try emitFile(scratch, scratch, deflater, f.as.doc, form),
@@ -914,9 +880,7 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
         }
     }
     inline for (link_lists) |t| {
-        if (memberOf(vi, t.field).*) |l| {
-            list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, vi, doc.kind, page, t, l.*) });
-        }
+        if (!t.with_values or holdsValues(doc)) list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, vi, doc.kind, page, t, memberOf(vi, t.field).*) });
     }
     inline for (manys) |M| {
         for (memberOf(vi, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, version, x) });
@@ -924,14 +888,14 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
     inline for (singles) |S| {
         if (S.set(vi)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, version, v) });
     }
-    if (writesMaxOid(vi, doc.undecoded.items())) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, vi) });
-    if (writesDirectory(vi, doc.undecoded.items())) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, vi, page) });
+    if (vi.front_panel != null and vi.block_diagram != null) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, vi) });
+    if (vi.instances.len != 0) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, vi, page) });
     if (vi.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, version, &vi.libraries) });
     for (heaps, [_]?*const Heap{ vi.front_panel, vi.block_diagram }) |t, h| {
         if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, version, present) });
     }
     for (vi.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, vi.region, page) });
-    if (vi.settings) |s| list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, s, vi.region) });
+    list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, &vi.settings, vi.region) });
     for (vi.instances.items(), 1..) |*d, id| list.appendAssumeCapacity(.{ .tag = instance, .id = @intCast(id), .name = "", .body = try emitFile(scratch, scratch, deflater, d, form) });
 }
 

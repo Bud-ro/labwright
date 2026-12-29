@@ -120,7 +120,7 @@ void main() {
         );
       }
       for (final list in [vi.links.vi, vi.links.diagram, vi.links.panel]) {
-        for (final link in list ?? const <LwLink>[]) {
+        for (final link in list) {
           links++;
           expect(link.name.join(':'), isA<String>());
         }
@@ -129,7 +129,7 @@ void main() {
         icons++;
         expect(icon.pixels.length, 32 * 32);
       }
-      fonts += vi.fonts?.items.length ?? 0;
+      fonts += vi.fonts.items.length;
       file.release();
     }
     expect([clusters, links, icons, fonts], everyElement(isPositive));

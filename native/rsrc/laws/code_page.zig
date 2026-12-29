@@ -15,9 +15,8 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
         .vi, .control => viTexts(gpa, doc, doc.as.vi, visit),
         .llb => for (doc.as.llb.members.items()) |m| {
             visit.text(m.name.items());
-            for ([_]?*const lw.Slice(u8){ m.description, m.window_title }) |t| {
-                if (t) |x| visit.text(x.items());
-            }
+            visit.text(m.description.items());
+            visit.text(m.window_title.items());
         },
         .menu => {},
     }
@@ -39,11 +38,10 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
     @import("objects.zig").walk(gpa, doc, &heaps);
     for (vi.types.list.items()) |*t| typeTexts(t, visit);
     each(vi.libraries, visit);
-    if (vi.fonts) |f| {
-        for (f.items.items()) |x| visit.text(x.name.items());
-    }
-    if (vi.description) |d| visit.text(d.items());
-    if (vi.window_title) |t| visit.text(t.items());
+    for (vi.fonts.items.items()) |x| visit.text(x.name.items());
+    visit.text(vi.description.items());
+    visit.text(vi.window_title.items());
+    visit.text(vi.help.url.items());
     visit.text(vi.help.tag.items());
     each(vi.selector_names, visit);
     for ([_]?*const lw.links.Path{ vi.help.path, vi.run_time_menu }) |p| {
@@ -55,8 +53,8 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
             visit.text(x.value.items());
         }
     }
-    for ([_]?*const lw.Slice(lw.links.Link){ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space }) |l| {
-        for ((l orelse continue).items()) |*link| linkTexts(link, visit);
+    for ([_]lw.Slice(lw.links.Link){ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space }) |l| {
+        for (l.items()) |*link| linkTexts(link, visit);
     }
 }
 

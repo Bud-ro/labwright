@@ -133,7 +133,7 @@ fn dotNetAutoRef(ctx: *Ctx, t: *const lw.types.Type) void {
 
 fn tagVersions(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!anyDecoded(ctx, doc)) return;
-    const saved = (vi.settings orelse return ctx.skip()).version;
+    const saved = vi.settings.version;
     for (vi.types.list.items()) |t| {
         if (t.code.shape() != .refnum) continue;
         switch (t.as.refnum.kind) {
@@ -177,7 +177,7 @@ fn parameterFlags(ctx: *Ctx, t: *const lw.types.Type) void {
 }
 
 fn connectorByKind(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const s = vi.settings orelse return ctx.skip();
+    const s = vi.settings;
     const pane = vi.types.connector_pane orelse return ctx.skip();
     const paneless = switch (s.kind) {
         .control, .global, .polymorphic => true,

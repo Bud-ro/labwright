@@ -438,7 +438,7 @@ const Calls = struct {
 };
 
 fn callsLink(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.links.diagram == null) return ctx.skip();
+    if (law.keeps(doc, "LIbd")) return ctx.skip();
     check(Calls, true)(ctx, doc, vi);
 }
 
@@ -620,7 +620,7 @@ const RunFonts = struct {
     pub fn object(s: *RunFonts, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const t = o.as.part.textRecField;
-        const count = if (s.doc.as.vi.fonts) |f| f.items.len else 0;
+        const count = s.doc.as.vi.fonts.items.len;
         for (t.runs.items()) |r| {
             if (r.font + lw.tree.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
         }

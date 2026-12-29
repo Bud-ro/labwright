@@ -64,7 +64,7 @@ void main() {
           final document = documentOfPng(bytes);
           if (document == null) continue;
           final table = DiagramScene.of(document);
-          final status = document.doc.vi?.settings?.status;
+          final status = document.doc.vi?.settings.status;
           final hasWatermark =
               status != null && (status.evaluation || status.student);
           final v = document.doc.version;

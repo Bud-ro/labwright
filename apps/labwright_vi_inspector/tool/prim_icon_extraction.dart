@@ -562,7 +562,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       final document = documentOfPng(f.readAsBytesSync());
       if (document == null) continue;
       final table = DiagramScene.of(document);
-      final status = document.doc.vi?.settings?.status;
+      final status = document.doc.vi?.settings.status;
       final watermarked =
           status != null && (status.evaluation || status.student);
       if (table.isEmpty) continue;

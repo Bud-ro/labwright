@@ -494,7 +494,7 @@ final class DiagramScene {
 
 final class _SceneBuilder {
   _SceneBuilder(this.document, this.heap)
-    : _fonts = document.doc.vi?.fonts?.items;
+    : _fonts = document.doc.vi?.fonts.items;
 
   final LwDocument document;
   final LwHeap heap;

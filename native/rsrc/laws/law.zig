@@ -123,6 +123,14 @@ pub fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tags: []const []const u8) usize 
     return n;
 }
 
+/// DRAFT: Whether `doc` holds a resource of `tag` undecoded.
+pub fn keeps(doc: *const lw.Doc, tag: []const u8) bool {
+    for (doc.undecoded.items()) |r| {
+        if (std.mem.eql(u8, &r.tag, tag)) return true;
+    }
+    return false;
+}
+
 /// DRAFT: The fields of `o` of `doc` as the file stores them, allocated with `arena`.
 pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.tree.Object) []const lw.tree.Field {
     return internal.rsrc.heap.fieldsOf(arena, o, doc.version()) catch oom();

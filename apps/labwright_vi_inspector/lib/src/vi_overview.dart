@@ -40,7 +40,10 @@ class ViOverview {
       kind: doc.kind,
       name: vi?.name ?? '',
       version: version == null ? null : versionText(version),
-      title: vi?.windowTitle,
+      title: switch (vi?.windowTitle) {
+        null || '' => null,
+        final title => title,
+      },
       subViNames: {
         for (final o in scene?.objects ?? const <SceneObject>[])
           if (o.subViName case final name?) name,

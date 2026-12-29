@@ -45,7 +45,37 @@ fn instancesCount(ctx: *Ctx, bytes: []const u8) void {
     if (next == 1) ctx.skip();
 }
 
+/// DRAFT: The resources every VI and control holds, which `lw.Vi` holds by value.
+const held_by_every_vi = [_]struct { []const u8, i32 }{ .{ "LVSR", 0 }, .{ "vers", 4 }, .{ "FTAB", 128 }, .{ "HIST", 0 }, .{ "LIvi", 0 }, .{ "LIfp", 0 }, .{ "LIbd", 0 } };
+
+fn heldByEveryVi(ctx: *Ctx, bytes: []const u8) void {
+    const read = container.read(ctx.gpa, bytes) catch return ctx.skip();
+    defer ctx.gpa.free(read.resources);
+    if (read.kind != .vi and read.kind != .control) return ctx.skip();
+    for (held_by_every_vi) |want| {
+        for (read.resources) |r| {
+            if (std.mem.eql(u8, &r.tag, want[0]) and r.id == want[1]) break;
+        } else ctx.fail("no {s} {d}", .{ want[0], want[1] });
+    }
+}
+
+fn holds(read: container.Contents, tag: []const u8) bool {
+    for (read.resources) |r| {
+        if (std.mem.eql(u8, &r.tag, tag)) return true;
+    }
+    return false;
+}
+
+fn dataSpaceLinks(ctx: *Ctx, bytes: []const u8) void {
+    const read = container.read(ctx.gpa, bytes) catch return ctx.skip();
+    defer ctx.gpa.free(read.resources);
+    if (read.kind != .vi and read.kind != .control) return ctx.skip();
+    if (holds(read, "LIds") != holds(read, "DFDS")) ctx.fail("LIds without DFDS or DFDS without LIds", .{});
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "held_by_every_vi", .statement = "every VI and control holds LVSR 0, vers 4, FTAB 128, HIST 0, LIvi 0, LIfp 0 and LIbd 0", .check = .{ .rsrc = heldByEveryVi } },
+    .{ .name = "data_space_links_with_values", .statement = "a VI or a control holds its data space links (LIds) exactly when it holds the values of its data space (DFDS)", .check = .{ .rsrc = dataSpaceLinks } },
     .{ .name = "tags_by_kind", .statement = "an LLB holds resources only of the tags ADir, CONP, CPC2, CPST, ICON, PALM, PLM2, STR, STR#, STRG, TITL, UCRF, icl4 and icl8; a menu only of CPST, FLAG, HLPT, ICON, LPTH, LST#, PATH, PLM2, STR#, icl4 and icl8; a VI or a control none of ADir, FLAG, LPTH, LST#, PALM, PATH, PLM2 and UCRF", .check = .{ .rsrc = tagsOf } },
     .{ .name = "instances_count_from_one", .statement = "the VINS resources of a file but that of id 0 belong to a VI, have no name and have the ids 1, 2, 3 and on, one each", .check = .{ .rsrc = instancesCount } },
 };

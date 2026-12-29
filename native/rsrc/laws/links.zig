@@ -7,32 +7,24 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 
-fn lists(doc: *const lw.Doc) [4]?*const lw.Slice(lw.links.Link) {
-    const vi = doc.vi() orelse return @splat(null);
+fn lists(doc: *const lw.Doc) [4]lw.Slice(lw.links.Link) {
+    const vi = doc.vi() orelse return @splat(.empty);
     return .{ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space };
 }
 
-fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    const any = for (lists(doc)) |l| {
-        if (l != null) break true;
-    } else false;
-    if (law.undecoded(ctx, doc, &.{ "LIvi", "LIfp", "LIbd", "LIds" }) == 0 and !any) ctx.skip();
+fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc, _: *const lw.Vi) void {
+    _ = law.undecoded(ctx, doc, &.{ "LIvi", "LIfp", "LIbd", "LIds" });
 }
 
 fn librariesDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (law.undecoded(ctx, doc, &.{"LIBN"}) == 0 and vi.libraries.len == 0) ctx.skip();
 }
 
-fn byKind(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    const l = lists(doc);
-    if (vi.settings != null and (l[0] == null or l[1] == null or l[2] == null)) ctx.fail("a {t} without the links of the VI, its front panel or its block diagram", .{doc.kind});
-}
-
 fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     const heaps = [_]?*const lw.tree.Heap{ null, vi.front_panel, vi.block_diagram, null };
     var any = false;
     for (lists(doc), heaps) |l, h| {
-        const list = l orelse continue;
+        const list = l;
         const heap = h orelse continue;
         any = true;
         for (list.items()) |link| {
@@ -47,7 +39,7 @@ fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
     for (lists(doc)) |l| {
-        const list = l orelse continue;
+        const list = l;
         any = true;
         for (list.items()) |link| {
             for ([_]lw.links.Path{ link.path, link.library_path, link.unknown_target.path }) |p| {
@@ -59,8 +51,8 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn guids(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const l = vi.links.vi orelse return ctx.skip();
-    for (l.items()) |link| {
+    if (vi.links.vi.len == 0) return ctx.skip();
+    for (vi.links.vi.items()) |link| {
         const g = link.guid.items();
         if (g.len == 0) continue;
         for (g, 0..) |b, k| {
@@ -83,7 +75,7 @@ fn clean(text: []const u8) bool {
 fn namesClean(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
     for (lists(doc)) |l| {
-        for ((l orelse continue).items()) |link| {
+        for (l.items()) |link| {
             any = true;
             for (link.name.items(), 0..) |part, k| {
                 if (part.len == 0 or !clean(part.items())) ctx.fail("part {d} of the name of a {t} link is '{s}'", .{ k, link.kind, part.items() });
@@ -104,7 +96,7 @@ fn pathClean(ctx: *Ctx, p: lw.links.Path) void {
 fn pathsClean(ctx: *Ctx, doc: *const lw.Doc) void {
     var any = false;
     for (lists(doc)) |l| {
-        for ((l orelse continue).items()) |link| {
+        for (l.items()) |link| {
             any = true;
             pathClean(ctx, link.path);
             pathClean(ctx, link.library_path);
@@ -129,7 +121,7 @@ fn bracketed(ctx: *Ctx, p: lw.links.Path) void {
 
 fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
     for (lists(doc)) |l| {
-        for ((l orelse continue).items()) |k| {
+        for (l.items()) |k| {
             bracketed(ctx, k.path);
             bracketed(ctx, k.library_path);
         }
@@ -137,9 +129,8 @@ fn pathBases(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "links_decoded", .statement = "no LIvi, LIfp, LIbd or LIds resource of a document stays undecoded", .check = .{ .document = listsDecoded }, .expect = .{ .documents = 69, .violations = 114, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
+    .{ .name = "links_decoded", .statement = "no LIvi, LIfp, LIbd or LIds resource of a document stays undecoded", .check = .{ .vi = listsDecoded }, .expect = .{ .documents = 69, .violations = 114, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
     .{ .name = "libraries_decoded", .statement = "no LIBN resource of a VI or a control stays undecoded", .check = .{ .vi = librariesDecoded } },
-    .{ .name = "links_by_kind", .statement = "every VI and control with settings has the links of the VI, its front panel and its block diagram", .check = .{ .vi = byKind }, .expect = .{ .documents = 69, .violations = 69, .reason = "66 documents of LabVIEW 8 whose front panel or block diagram is not decoded, which the users of their links name, two that store a path in the PTH2 form, and LABORATORIOS.vi of LabVIEW 7.0, whose LVSR names no VI" } },
     .{ .name = "link_users_in_own_heap", .statement = "the users of a link of the front panel are objects of the front panel, and of the block diagram of the block diagram", .check = .{ .vi = usersInOwnHeap } },
     .{ .name = "link_path_kinds_named", .statement = "every path of a link has a named kind", .check = .{ .document = pathKindsNamed } },
     .{ .name = "link_path_bases", .statement = "no component of the path of a link or of its library is a name in angle brackets: each such first component of an absolute path, as `<vilib>`, is its base", .check = .{ .document = pathBases } },
