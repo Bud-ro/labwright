@@ -509,7 +509,7 @@ fn decodeAll(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8,
 }
 
 fn pool(r: *Reader, n: usize) Undecodable!void {
-    if (n > (r.body.len - r.at) / head_len) return error.Undecodable;
+    if (!spans(r.body[r.at..r.end], n)) return error.Undecodable;
     r.pool = try r.arena.alloc(Type, n);
     for (r.pool) |*t| try descriptor(r, t, 0);
     for (r.pool) |*t| {
@@ -520,6 +520,20 @@ fn pool(r: *Reader, n: usize) Undecodable!void {
             x = @constCast(x.as.typedef.base);
         }
     }
+}
+
+/// DRAFT: Whether `bytes` begin with `n` descriptors end to end, each as long as the half-word it leads with counts,
+/// at least `head_len`: what the types of a pool take before they are read.
+fn spans(bytes: []const u8, n: usize) bool {
+    if (n > bytes.len / head_len) return false;
+    var from: usize = 0;
+    for (0..n) |_| {
+        if (bytes.len - from < head_len) return false;
+        const len = std.mem.readInt(u16, bytes[from..][0..2], .big);
+        if (len < head_len or len > bytes.len - from) return false;
+        from += len;
+    }
+    return true;
 }
 
 /// DRAFT: The `n` types of `form`, own or variant, that `body` holds from `start`, and where they end; null when

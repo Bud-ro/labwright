@@ -122,13 +122,16 @@ pub const Entry = struct { oid: u32, object: *Object, heap: usize };
 /// DRAFT: Carves the model out of large blocks of the arena, so that each object and run costs no call to it.
 const Bump = struct {
     arena: std.mem.Allocator,
+    /// DRAFT: the block carved last
+    block: []u8 = &.{},
     free: []u8 = &.{},
 
-    fn alloc(b: *Bump, T: type, n: usize) error{OutOfMemory}![]T {
+    pub fn alloc(b: *Bump, T: type, n: usize) error{OutOfMemory}![]T {
         const size = @sizeOf(T) * n;
         var at = std.mem.alignForward(usize, @intFromPtr(b.free.ptr), @alignOf(T)) - @intFromPtr(b.free.ptr);
         if (at + size > b.free.len) {
-            b.free = try b.arena.alignedAlloc(u8, .of(T), @max(size, chunk_len));
+            b.block = try b.arena.alignedAlloc(u8, .of(T), @max(size, chunk_len));
+            b.free = b.block;
             at = 0;
         }
         const out: [*]T = @ptrCast(@alignCast(b.free.ptr + at));
@@ -141,13 +144,22 @@ const Bump = struct {
         p.* = v;
         return p;
     }
+
+    /// DRAFT: Gives the arena back what is left free of the last block, where nothing was allocated after it.
+    fn release(b: *Bump) void {
+        if (b.arena.resize(b.block, b.block.len - b.free.len)) b.free = &.{};
+    }
 };
 
 const Decoder = struct {
     /// DRAFT: allocates the lists the decoder works with, which `Read` hands on
     scratch: std.mem.Allocator,
-    arena: std.mem.Allocator,
+    /// DRAFT: carves the model out of the arena
     bump: Bump,
+    /// DRAFT: carves, in `scratch`, what a value is built of that a member of its object takes a copy of
+    work: Bump,
+    /// DRAFT: whether the value being read is one a member of its object takes a copy of, built in `work`
+    transient: bool = false,
     body: []const u8,
     at: usize,
     which: usize = 0,
@@ -169,6 +181,10 @@ const Decoder = struct {
     typed: std.ArrayList(Typed) = .empty,
     /// DRAFT: the innermost object being read
     object: ?*Object = null,
+
+    fn box(d: *Decoder) *Bump {
+        return if (d.transient) &d.work else &d.bump;
+    }
 
     /// DRAFT: Moves the entry of `d.texts` that names `old`, searching back from the last, to name `new`.
     fn repoint(d: *Decoder, old: *const Slice(u8), new: *Slice(u8)) void {
@@ -245,7 +261,7 @@ const Decoder = struct {
                 }
                 if (a.are(.{ .class = true })) return .{ .kind = .record, .as = .{ .record = try d.record(n) } };
                 if (!a.are(.{ .elements = true })) return error.Undecodable;
-                const l = try d.bump.create(model.Value.List, .{ .len = a.elements, .items = .of(try d.list(n.header.id, holder.decl(id))) });
+                const l = try d.box().create(model.Value.List, .{ .len = a.elements, .items = .of(try d.list(n.header.id, holder.decl(id))) });
                 return .{ .kind = .list, .as = .{ .list = l } };
             },
             .leaf => {
@@ -280,23 +296,23 @@ const Decoder = struct {
             .boolean => if (bytes.len == 0) return .{ .kind = .boolean, .as = .{ .boolean = false } },
             .bytes => {},
             .typed_least, .typed_flat => {
-                const data = try d.bump.create(Data, .{ .kind = .typed, .as = .{ .typed = .of(bytes) } });
+                const data = try d.box().create(Data, .{ .kind = .typed, .as = .{ .typed = .of(bytes) } });
                 try d.typed.append(d.scratch, .{ .data = data, .owner = d.object.?, .form = holds });
                 return .{ .kind = .data, .as = .{ .data = data } };
             },
             .text => return .{ .kind = .text, .as = .{ .text = .of(bytes) } },
-            .texts => if (try pascals(d.arena, bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
+            .texts => if (try pascals(d.box(), bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
             .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = @bitCast(be(u32, bytes[0..4])) } },
         }
-        const own = try d.bump.alloc(u8, bytes.len);
+        const own = try d.box().alloc(u8, bytes.len);
         @memcpy(own, bytes);
         return .{ .kind = .bytes, .as = .{ .bytes = .of(own) } };
     }
 
     fn record(d: *Decoder, n: Node) Undecodable!*const model.Record {
-        const r = try d.bump.create(model.Record, .{ .class = try class(n.attributes.class), .rest = .empty });
+        const r = try d.box().create(model.Record, .{ .class = try class(n.attributes.class), .rest = .empty });
         r.rest = .of(try d.scope(n.header.id, .{ .record = r.class }, null));
         return r;
     }
@@ -321,19 +337,41 @@ const Decoder = struct {
         const mark = d.pending.items.len;
         var taken: u32 = 0;
         while (true) {
+            const start = d.at;
             const n = try d.node();
             if (try d.closes(n, id)) break;
-            const v = try d.value(n, holder, n.header.id);
-            if (o) |object| {
-                if (try lift(d, object, n.header.id, v, &taken)) continue;
-            }
+            const v = if (o) |object| try d.field(object, n, start, &taken) orelse continue else try d.value(n, holder, n.header.id);
             try d.fields.append(d.scratch, .{ .id = @fromBackingInt(@intCast(n.header.id)), .value = v });
         }
-        const own = try d.bump.alloc(Field, d.fields.items.len - first);
+        const own = try (if (o != null) &d.bump else d.box()).alloc(Field, d.fields.items.len - first);
         @memcpy(own, d.fields.items[first..]);
         d.fields.shrinkRetainingCapacity(first);
         try d.fix(own, mark);
         return own;
+    }
+
+    /// DRAFT: The value of field `n` of `o`, whose node starts at `start`, or null where a member of `o` takes it.
+    /// A value a member would take a copy of is built in `work`; where the member does not take it after all, it is
+    /// read again from `start`, built where the document holds it.
+    fn field(d: *Decoder, o: *Object, n: Node, start: usize, taken: *u32) Undecodable!?Value {
+        const outer = d.transient;
+        defer d.transient = outer;
+        const place = places[@backingInt(o.kind)][n.header.id];
+        d.transient = false;
+        if (place == no_member) return try d.value(n, .object, n.header.id);
+        d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.version);
+        const marks: [5]usize = .{ d.pending.items.len, d.objects.items.len, d.fixups.items.len, d.texts.items.len, d.typed.items.len };
+        const v = try d.value(n, .object, n.header.id);
+        if (try lift(d, o, place, v, taken)) return null;
+        if (!d.transient) return v;
+        d.pending.shrinkRetainingCapacity(marks[0]);
+        d.objects.shrinkRetainingCapacity(marks[1]);
+        d.fixups.shrinkRetainingCapacity(marks[2]);
+        d.texts.shrinkRetainingCapacity(marks[3]);
+        d.typed.shrinkRetainingCapacity(marks[4]);
+        d.at = start;
+        d.transient = false;
+        return try d.value(try d.node(), .object, n.header.id);
     }
 
     /// DRAFT: Records where each reference of `own`, a scope just closed, sits, with the oid it names, and
@@ -372,7 +410,7 @@ const Decoder = struct {
             next = item.index + 1;
             try d.items.append(d.scratch, item);
         }
-        const own = try d.bump.alloc(Item, d.items.items.len - first);
+        const own = try d.box().alloc(Item, d.items.items.len - first);
         @memcpy(own, d.items.items[first..]);
         d.items.shrinkRetainingCapacity(first);
         try d.fix(own, mark);
@@ -884,7 +922,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         },
         Route => {
             if (v.kind != .bytes) return null;
-            const r = try route.decode(d.arena, v.as.bytes.items()) orelse return null;
+            const r = try route.decode(&d.bump, v.as.bytes.items()) orelse return null;
             var buf: [route.max_len]u8 = undefined;
             return if (std.mem.eql(u8, route.encode(r, &buf), v.as.bytes.items())) r else null;
         },
@@ -898,14 +936,40 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
     }
 }
 
-/// DRAFT: Moves `v`, the value read for field `id` of `o`, into the member that holds the field, and tells
-/// whether it did: not when the member holds a field already, no value of its type stands for `v`, or emit
-/// would not write it back.
-fn lift(d: *Decoder, o: *Object, id: u10, v: Value, taken: *u32) Undecodable!bool {
+const kind_count = std.enums.values(Object.Kind).len;
+const no_member = std.math.maxInt(u8);
+
+/// DRAFT: For each kind of object and field id, the place among `members(kind)` of the member that holds the field;
+/// `no_member` where none does.
+const places = table: {
+    @setEvalBranchQuota(1 << 16);
+    var t: [kind_count][1 << @bitSizeOf(u10)]u8 = @splat(@splat(no_member));
+    for (std.enums.values(Object.Kind)) |k| {
+        for (members(k), 0..) |m, i| t[@backingInt(k)][@backingInt(m.id)] = i;
+    }
+    break :table t;
+};
+
+/// DRAFT: For each kind of object and place among its members, whether the member holds a copy of the value read
+/// for its field, so that what the value is built of need not outlive the parse: a member of bytes, or of texts the
+/// field holds as Pascal strings, holds the value's own run.
+const copies = table: {
+    @setEvalBranchQuota(1 << 16);
+    var t: [kind_count][@bitSizeOf(u32)]bool = @splat(@splat(false));
+    for (std.enums.values(Object.Kind)) |k| {
+        for (members(k), 0..) |m, i| t[@backingInt(k)][i] = !(m.T == Bytes or isTextRun(m.T) and holdsOf(m.id) == .texts);
+    }
+    break :table t;
+};
+
+/// DRAFT: Moves `v`, the value read for the field the member of `o` at `place` among those of its kind holds, into
+/// that member, and tells whether it did: not when the member holds a field already, no value of its type stands
+/// for `v`, or emit would not write it back.
+fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!bool {
     @setEvalBranchQuota(1 << 14);
     switch (o.kind) {
         inline else => |k| inline for (comptime members(k), 0..) |m, i| {
-            if (@backingInt(m.id) == id) {
+            if (i == place) {
                 const bit = @as(u32, 1) << i;
                 if (taken.* & bit != 0) return false;
                 const x = try convert(d, m, v) orelse return false;
@@ -1202,7 +1266,7 @@ pub fn Read(comptime n: usize) type {
 pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const Object = @splat(null);
     var ranges: [n][2]usize = @splat(.{ 0, 0 });
-    var d: Decoder = .{ .scratch = scratch, .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0, .version = version, .run = run };
+    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .version = version, .run = run };
     for (bodies, &ranges, 0..) |body, *range, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
@@ -1232,6 +1296,7 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
         if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run };
     }
     settle(n, &heaps, d.fixups.items, entries);
+    d.bump.release();
     return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run };
 }
 
@@ -1471,13 +1536,13 @@ fn maxIn(v: Value) u32 {
     return m;
 }
 
-/// DRAFT: The Pascal strings that `bytes` holds end to end, allocated with `arena`, or null when they do not.
-fn pascals(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?[]Slice(u8) {
+/// DRAFT: The Pascal strings that `bytes` holds end to end, carved from `bump`, or null when they do not.
+fn pascals(bump: *Bump, bytes: []const u8) error{OutOfMemory}!?[]Slice(u8) {
     var n: usize = 0;
     var at: usize = 0;
     while (at < bytes.len) : (n += 1) at += 1 + @as(usize, bytes[at]);
     if (at != bytes.len) return null;
-    const all = try arena.alloc(Slice(u8), n);
+    const all = try bump.alloc(Slice(u8), n);
     at = 0;
     for (all) |*t| {
         t.* = .of(bytes[at + 1 ..][0..bytes[at]]);

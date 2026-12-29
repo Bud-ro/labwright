@@ -14,34 +14,34 @@ const wide = 0xff;
 /// DRAFT: The most bytes a route takes: 255 points, 255 marks, and every length wide.
 pub const max_len = 2 + 255 + 1 + 253 + 3 * 254;
 
-/// DRAFT: The route `bytes` store, its runs allocated with `arena`, or null where they store none `encode`
-/// writes back to the same bytes.
-pub fn decode(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?Route {
+/// DRAFT: The route `bytes` store, its marks and runs allocated with `into`, an allocator or anything that allocates
+/// as its `alloc` does, or null where they store none `encode` writes back to the same bytes.
+pub fn decode(into: anytype, bytes: []const u8) error{OutOfMemory}!?Route {
     if (bytes.len == 0) return null;
     const n = bytes[0];
     if (n == 1 and bytes.len == 1) return .{ .shape = .point };
     if (n < 2 or bytes.len < 2) return null;
     if (@popCount(bytes[1]) == 1 and bytes[1] < 0x10) {
-        if (try body(arena, bytes[1..], n, &.{})) |r| {
+        if (try body(into, bytes[1..], n, &.{})) |r| {
             if (r.shape == .path) return r;
         }
     }
     const k = bytes[1];
     if (bytes.len < 2 + @as(usize, k)) return null;
-    return body(arena, bytes[2 + @as(usize, k) ..], n, bytes[2..][0..k]);
+    return body(into, bytes[2 + @as(usize, k) ..], n, bytes[2..][0..k]);
 }
 
-fn body(arena: std.mem.Allocator, b: []const u8, n: u8, marks: []const u8) error{OutOfMemory}!?Route {
+fn body(into: anytype, b: []const u8, n: u8, marks: []const u8) error{OutOfMemory}!?Route {
     if (b.len < n - 1) return null;
     const start: Headings = @bitCast(b[0]);
     if (start.unknown_4 != 0 or b[0] == 0) return null;
-    const turns = try arena.alloc(Turn, n - 2);
+    const turns = try into.alloc(Turn, n - 2);
     for (turns, b[1 .. n - 1]) |*t, x| t.* = std.enums.fromInt(Turn, x) orelse return null;
     var count: usize = 0;
     var at: usize = n - 1;
     while (at < b.len) : (count += 1) at += if (b[at] == wide) 3 else 1;
     if (at != b.len or (count != n - 2 and count != n - 1)) return null;
-    const lengths = try arena.alloc(u16, count);
+    const lengths = try into.alloc(u16, count);
     at = n - 1;
     for (lengths) |*l| {
         if (b[at] == wide) {
@@ -52,7 +52,9 @@ fn body(arena: std.mem.Allocator, b: []const u8, n: u8, marks: []const u8) error
             at += 1;
         }
     }
-    return .{ .shape = if (count == n - 2) .path else .tree, .start = start, .marks = .of(marks), .turns = .of(turns), .lengths = .of(lengths) };
+    const own_marks = try into.alloc(u8, marks.len);
+    @memcpy(own_marks, marks);
+    return .{ .shape = if (count == n - 2) .path else .tree, .start = start, .marks = .of(own_marks), .turns = .of(turns), .lengths = .of(lengths) };
 }
 
 /// DRAFT: The bytes of `r`, written to `buf`; empty for a route of shape none.
