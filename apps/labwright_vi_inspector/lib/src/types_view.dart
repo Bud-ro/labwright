@@ -21,7 +21,7 @@ class _ViTypesViewState extends State<ViTypesView> {
       setState(() => _fontSize = (_fontSize + delta).clamp(_minFont, _maxFont));
 
   late final String? _listing = switch (widget.document) {
-    final doc? when doc.types.isNotEmpty || doc.dataSpaces.isNotEmpty =>
+    final doc? when doc.types.list.isNotEmpty || doc.dataSpaces.isNotEmpty =>
       typeListing(doc),
     _ => null,
   };
@@ -77,7 +77,7 @@ const int _lineCap = 2000;
 const int _itemCap = 64;
 
 String typeListing(LwDoc doc) {
-  final index = {for (final (i, t) in doc.types.indexed) t: i};
+  final index = {for (final (i, t) in doc.types.list.indexed) t: i};
   String ref(LwType t) => switch (index[t]) {
     final i? => '#$i',
     null => describeType(t),
@@ -95,8 +95,8 @@ String typeListing(LwDoc doc) {
     if (lines++ < _lineCap) out.writeln(text);
   }
 
-  line('types (${doc.types.length})');
-  for (final (i, t) in doc.types.indexed) {
+  line('types (${doc.types.list.length})');
+  for (final (i, t) in doc.types.list.indexed) {
     final label = t.label.isEmpty ? '' : " '${t.label}'";
     final detail = switch (t) {
       LwType(enumeration: final e?) => ' { ${items(e.items)} }',
@@ -109,16 +109,16 @@ String typeListing(LwDoc doc) {
     };
     line('  #$i ${typeCodeName(t.code)}$label$detail');
   }
-  if (doc.topTypes.isNotEmpty) {
+  if (doc.types.top.isNotEmpty) {
     line('');
     line(
-      'top types (${doc.topTypes.length}, ${doc.heapTypes.length} named by the heaps)',
+      'top types (${doc.types.top.length}, ${doc.types.heap.length} named by the heaps)',
     );
-    final connector = switch (doc.connectorPane) {
-      final c? => doc.topTypes.indexOf(c),
+    final connector = switch (doc.types.connectorPane) {
+      final c? => doc.types.top.indexOf(c),
       null => -1,
     };
-    for (final (i, t) in doc.topTypes.indexed) {
+    for (final (i, t) in doc.types.top.indexed) {
       line('  $i: ${ref(t)}${i == connector ? '  (connector pane)' : ''}');
     }
   }

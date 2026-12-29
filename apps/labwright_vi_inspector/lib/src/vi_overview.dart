@@ -30,7 +30,7 @@ class ViOverview {
   factory ViOverview.of(LwDoc doc, DiagramScene? scene) {
     final histogram = <String, int>{};
     var named = 0;
-    for (final t in doc.types) {
+    for (final t in doc.types.list) {
       histogram.update(typeCodeName(t.code), (n) => n + 1, ifAbsent: () => 1);
       if (t.label.isNotEmpty) named++;
     }
@@ -44,7 +44,7 @@ class ViOverview {
         for (final o in scene?.objects ?? const <SceneObject>[])
           if (o.subViName case final name?) name,
       }.toList(),
-      typeCount: doc.types.length,
+      typeCount: doc.types.list.length,
       namedTypeCount: named,
       typeHistogram: histogram,
       libraryNames: doc.libraries.toList(),
@@ -56,12 +56,12 @@ class ViOverview {
       hasFrontPanel: doc.frontPanel != null,
       hasBlockDiagram: doc.blockDiagram != null,
       hasConnectorPane:
-          doc.connectorPane?.function?.parameters.isNotEmpty ?? false,
+          doc.types.connectorPane?.function?.parameters.isNotEmpty ?? false,
       hasLinks: [
-        doc.viLinks,
-        doc.panelLinks,
-        doc.diagramLinks,
-        doc.dataSpaceLinks,
+        doc.links.vi,
+        doc.links.panel,
+        doc.links.diagram,
+        doc.links.dataSpace,
       ].any((l) => l != null && l.items.isNotEmpty),
     );
   }

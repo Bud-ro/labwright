@@ -47,10 +47,10 @@ const heap_type_run: Tag = "DTHP".*;
 /// names last.
 const TypeRef = struct { tag: Tag, field: []const u8, own: ?[]const u8 = null };
 const type_refs = [_]TypeRef{
-    .{ .tag = "CONP".*, .field = "connector_pane", .own = "connector_pane_types" },
-    .{ .tag = "CPC2".*, .field = "unknown_cpc2", .own = "unknown_cpc2_types" },
-    .{ .tag = "CPD2".*, .field = "unknown_cpd2" },
-    .{ .tag = "FPTD".*, .field = "datalog_type", .own = "datalog_type_types" },
+    .{ .tag = "CONP".*, .field = "types.connector_pane", .own = "types.connector_pane_types" },
+    .{ .tag = "CPC2".*, .field = "types.unknown_cpc2", .own = "types.unknown_cpc2_types" },
+    .{ .tag = "CPD2".*, .field = "types.unknown_cpd2" },
+    .{ .tag = "FPTD".*, .field = "types.datalog", .own = "types.datalog_types" },
 };
 const position_len = 2;
 const type_map: Tag = "TM80".*;
@@ -60,14 +60,26 @@ const libraries: Tag = "LIBN".*;
 /// null for those of the kind of file.
 const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, extra: ?Tag = null };
 const link_lists = [_]ListTag{
-    .{ .tag = "LIvi".*, .field = "vi_links", .root = null },
-    .{ .tag = "LIfp".*, .field = "panel_links", .root = "FPHP".*, .extra = "FPEx".* },
-    .{ .tag = "LIbd".*, .field = "diagram_links", .root = "BDHP".*, .extra = "BDEx".* },
-    .{ .tag = "LIds".*, .field = "data_space_links", .root = data_space_root },
+    .{ .tag = "LIvi".*, .field = "links.vi", .root = null },
+    .{ .tag = "LIfp".*, .field = "links.panel", .root = "FPHP".*, .extra = "FPEx".* },
+    .{ .tag = "LIbd".*, .field = "links.diagram", .root = "BDHP".*, .extra = "BDEx".* },
+    .{ .tag = "LIds".*, .field = "links.data_space", .root = data_space_root },
 };
 const data_space_root: Tag = "VIDS".*;
 const qualifier = ":";
 const max_oid: Tag = "MUID".*;
+
+/// DRAFT: The type of the member of `T` at `path`, the names of a member and of one of its own joined by a dot.
+fn MemberType(T: type, comptime path: []const u8) type {
+    const dot = std.mem.findScalar(u8, path, '.') orelse return @FieldType(T, path);
+    return @FieldType(@FieldType(T, path[0..dot]), path[dot + 1 ..]);
+}
+
+/// DRAFT: The member of `doc` at `path`, as `MemberType` names it.
+fn memberOf(doc: anytype, comptime path: []const u8) if (@TypeOf(doc) == *Doc) *MemberType(Doc, path) else *const MemberType(Doc, path) {
+    const dot = comptime std.mem.findScalar(u8, path, '.');
+    return if (dot) |d| &@field(@field(doc, path[0..d]), path[d + 1 ..]) else &@field(doc, path);
+}
 
 /// DRAFT: The resource of `tag` and `id` that the member `field` of `Doc` holds whole through `grammar`: a
 /// member that is null, or a run that is empty, when the document has no such resource.
@@ -83,17 +95,17 @@ fn Named(comptime tag: *const [4]u8, comptime id: i32, comptime label: []const u
         const stored_name = label;
         const name = field;
         const g = grammar;
-        const Member = @FieldType(Doc, field);
+        const Member = MemberType(Doc, field);
         const optional = @typeInfo(Member) == .optional;
         const T = if (optional) @typeInfo(@typeInfo(Member).optional.child).pointer.child else Member;
 
         fn set(doc: *const Doc) ?*const T {
-            if (optional) return @field(doc, name);
-            return if (@field(doc, name).len != 0) &@field(doc, name) else null;
+            if (optional) return memberOf(doc, name).*;
+            return if (memberOf(doc, name).len != 0) memberOf(doc, name) else null;
         }
 
         fn keep(doc: *Doc, v: *const T) void {
-            if (optional) @field(doc, name) = v else @field(doc, name) = v.*;
+            if (optional) memberOf(doc, name).* = v else memberOf(doc, name).* = v.*;
         }
 
         fn present(v: *const T) bool {
@@ -109,7 +121,7 @@ fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar
         const t: Tag = tag.*;
         const name = field;
         const g = grammar;
-        const T = @typeInfo(@FieldType(@FieldType(Doc, field), "ptr")).pointer.child;
+        const T = @typeInfo(@FieldType(MemberType(Doc, field), "ptr")).pointer.child;
     };
 }
 
@@ -165,55 +177,55 @@ const manys = .{
     Many("MNGI", "pictures", layouts.whole),
     Many("DSIM", "images", layouts.image),
     Many("WEMF", "metafiles", layouts.metafile),
-    Many("PICC", "unknown_picc", layouts.picc),
+    Many("PICC", "unknown.picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
-    Many("STR ", "unknown_str", layouts.str),
+    Many("STR ", "unknown.str", layouts.str),
 };
 
 const singles = .{
     Single("FTAB", 128, "fonts", layouts.fonts),
     Single("HIST", 0, "history", layouts.history),
     Single("STRG", 0, "description", layouts.storedText),
-    Single("HLPW", 0, "help_url", layouts.storedText),
-    Single("HLPX", 0, "unknown_hlpx", layouts.littleWord),
-    Single("HLPU", 0, "unknown_hlpu", layouts.littleWord),
-    Single("IPSR", 0, "unknown_ipsr", layouts.allWords),
-    Single("COUT", 0, "unknown_cout", layouts.cout),
-    Single("GTMI", 0, "unknown_gtmi", layouts.wordPairs),
-    Single("VIMS", 0, "unknown_vims", layouts.halfPairs),
-    Named("FPRT", 0, "FP Rect", "unknown_fprt", layouts.facadeRect),
-    Single("DLLP", 0, "unknown_dllp", links.path),
+    Single("HLPW", 0, "help.url", layouts.storedText),
+    Single("HLPX", 0, "help.unknown_hlpx", layouts.littleWord),
+    Single("HLPU", 0, "help.unknown_hlpu", layouts.littleWord),
+    Single("IPSR", 0, "unknown.ipsr", layouts.allWords),
+    Single("COUT", 0, "unknown.cout", layouts.cout),
+    Single("GTMI", 0, "unknown.gtmi", layouts.wordPairs),
+    Single("VIMS", 0, "unknown.vims", layouts.halfPairs),
+    Named("FPRT", 0, "FP Rect", "unknown.fprt", layouts.facadeRect),
+    Single("DLLP", 0, "unknown.dllp", links.path),
     Single("TITL", 0, "window_title", layouts.pascalText),
-    Single("HLPT", 0, "help_tag", layouts.countedText),
-    Single("RTSG", 0, "run_time_signature", layouts.digest),
-    Single("FPSE", 0, "unknown_fpse", layouts.words),
-    Single("BDSE", 0, "unknown_bdse", layouts.words),
-    Single("BDPW", 0, "password_digests", layouts.digests),
-    Single("VPDP", 0, "unknown_vpdp", layouts.word32),
-    Single("SCSR", 0, "source_signature", layouts.bytes20),
-    Single("CCSG", 0, "compiled_code_signature", layouts.digest),
-    Single("OBSG", 0, "object_signature", layouts.digest),
-    Single("DLDR", 0, "unknown_dldr", layouts.words),
+    Single("HLPT", 0, "help.tag", layouts.countedText),
+    Single("RTSG", 0, "protection.run_time_signature", layouts.digest),
+    Single("FPSE", 0, "unknown.fpse", layouts.words),
+    Single("BDSE", 0, "unknown.bdse", layouts.words),
+    Single("BDPW", 0, "protection.password_digests", layouts.digests),
+    Single("VPDP", 0, "protection.unknown_vpdp", layouts.word32),
+    Single("SCSR", 0, "protection.source_signature", layouts.bytes20),
+    Single("CCSG", 0, "protection.compiled_code_signature", layouts.digest),
+    Single("OBSG", 0, "protection.object_signature", layouts.digest),
+    Single("DLDR", 0, "unknown.dldr", layouts.words),
     Single("CCST", 0, "symbols", layouts.symbols),
     Single("VITS", 0, "tags", layouts.tags),
     Single("PRT ", 0, "page_setup", layouts.pageSetup),
-    Single("CPMp", 0, "unknown_cpmp", layouts.littleHalves),
-    Single("GCPR", 0, "unknown_gcpr", layouts.bytes13),
+    Single("CPMp", 0, "unknown.cpmp", layouts.littleHalves),
+    Single("GCPR", 0, "unknown.gcpr", layouts.bytes13),
     Single("BKMK", 0, "bookmarks", layouts.bookmarks),
-    Single("NUID", 0, "unknown_nuid", layouts.objectList),
-    Single("SUID", 0, "unknown_suid", layouts.numberedObjects),
-    Single("BNID", 0, "unknown_bnid", layouts.numberedObjects),
-    Single("BFAL", 0, "unknown_bfal", layouts.bfal),
-    Single("GCDI", 0, "unknown_gcdi", layouts.gcdi),
+    Single("NUID", 0, "unknown.nuid", layouts.objectList),
+    Single("SUID", 0, "unknown.suid", layouts.numberedObjects),
+    Single("BNID", 0, "unknown.bnid", layouts.numberedObjects),
+    Single("BFAL", 0, "unknown.bfal", layouts.bfal),
+    Single("GCDI", 0, "unknown.gcdi", layouts.gcdi),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CPST", 0, "polymorphic_menu", layouts.pascalTexts),
     Single("FPTS", 0, "panel_tags", layouts.objectTags),
     Single("BDTS", 0, "diagram_tags", layouts.objectTags),
-    Single("HBUF", 0, "unknown_hbuf", layouts.countedTextList),
-    Single("HBIN", 0, "unknown_hbin", layouts.hbin),
+    Single("HBUF", 0, "unknown.hbuf", layouts.countedTextList),
+    Single("HBIN", 0, "unknown.hbin", layouts.hbin),
     Single("CNST", 0, "constant_folded", layouts.objects),
     Single("LPIN", 0, "loop_invariant", layouts.objects),
-    Single("HLPP", 0, "help_path", links.path),
+    Single("HLPP", 0, "help.path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
     Single("FPHc", 0, "compact_front_panel", compact.heap),
     Single("BDHc", 0, "compact_block_diagram", compact.heap),
@@ -446,83 +458,43 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .code_page = page,
         .versions = .of(kept_stamps.items),
         .settings = kept_settings,
-        .types = .of(kept_types.types),
-        .top_types = .of(kept_types.top),
-        .heap_types = heap_types,
-        .connector_pane = null,
-        .connector_pane_types = .empty,
-        .unknown_cpc2 = null,
-        .unknown_cpc2_types = .empty,
-        .unknown_cpd2 = null,
-        .datalog_type = null,
-        .datalog_type_types = .empty,
+        .types = .{ .list = .of(kept_types.types), .top = .of(kept_types.top), .heap = heap_types },
         .data_spaces = .empty,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
+        .compact_front_panel = null,
+        .compact_block_diagram = null,
         .icons = .of(read_icons.items),
         .fonts = null,
         .history = null,
         .description = null,
-        .help_url = null,
-        .unknown_hlpx = null,
-        .unknown_hlpu = null,
-        .unknown_ipsr = null,
-        .unknown_cout = null,
-        .unknown_gtmi = null,
-        .unknown_vims = null,
-        .unknown_fprt = null,
-        .unknown_dllp = null,
-        .unknown_str = .empty,
         .window_title = null,
-        .help_tag = .empty,
-        .run_time_signature = null,
-        .unknown_fpse = .empty,
-        .unknown_bdse = .empty,
-        .password_digests = .empty,
+        .help = .{},
+        .run_time_menu = null,
         .compiled_code = .empty,
         .pictures = .empty,
         .images = .empty,
         .metafiles = .empty,
-        .unknown_picc = .empty,
         .text_records = .empty,
-        .unknown_vpdp = null,
-        .source_signature = null,
-        .compiled_code_signature = null,
-        .object_signature = null,
-        .unknown_dldr = .empty,
+        .protection = .{},
         .symbols = null,
-        .tags = null,
         .page_setup = null,
-        .unknown_cpmp = null,
-        .unknown_gcpr = null,
         .bookmarks = null,
-        .unknown_nuid = null,
-        .unknown_suid = null,
-        .unknown_bnid = null,
-        .unknown_bfal = null,
-        .unknown_gcdi = null,
-        .selector_names = .empty,
-        .polymorphic_menu = null,
         .panel_tags = null,
         .diagram_tags = null,
-        .unknown_hbuf = null,
-        .unknown_hbin = null,
+        .tags = null,
+        .selector_names = .empty,
+        .polymorphic_menu = null,
         .constant_folded = null,
         .loop_invariant = null,
-        .help_path = null,
-        .run_time_menu = null,
-        .compact_front_panel = null,
-        .compact_block_diagram = null,
         .libraries = .empty,
-        .vi_links = null,
-        .panel_links = null,
-        .diagram_links = null,
-        .data_space_links = null,
+        .links = .{},
         .members = .of(members.items),
-        .palettes = .empty,
         .other_members = .of(other_members.items),
+        .palettes = .empty,
         .instances = .of(instances.items),
         .undecoded = .empty,
+        .unknown = .{},
     };
     if (kept_types.types.len != 0) {
         var spaces: std.ArrayList(DataSpace) = try .initCapacity(arena, map_bodies.items.len);
@@ -541,12 +513,12 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     inline for (type_refs, ref_bodies) |t, body| {
         if (body) |b| {
             const p = if (b.len == position_len) std.mem.readInt(u16, b[0..position_len], .big) else 0;
-            if (p != 0 and p <= kept_types.top.len) @field(doc, t.field) = &kept_types.top[p - 1];
+            if (p != 0 and p <= kept_types.top.len) memberOf(&doc, t.field).* = &kept_types.top[p - 1];
             if (t.own) |own| {
                 if (b.len != position_len and ownTypes(version)) {
                     if (try ownTypeList(arena, page, version, b)) |read| {
-                        @field(doc, t.field) = &read.top[0];
-                        @field(doc, own) = .of(read.types);
+                        memberOf(&doc, t.field).* = &read.top[0];
+                        memberOf(&doc, own).* = .of(read.types);
                     }
                 }
             }
@@ -567,7 +539,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
             if (try reverses(arena, codec.encode(M.g, arena, page, doc.version(), v), b[1])) kept_items.appendAssumeCapacity(v.*);
         }
-        @field(doc, M.name) = .of(kept_items.items);
+        memberOf(&doc, M.name).* = .of(kept_items.items);
     }
     const max_oid_kept = if (max_oid_body) |b| doc.front_panel != null and doc.block_diagram != null and try reverses(arena, writeMaxOid(arena, &doc), b) else false;
     const qualified = try qualifiedName(arena, &doc);
@@ -577,7 +549,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
                 if (try reverses(arena, writeList(arena, &doc, t, l.links), body.?)) {
                     var kept_list: LinkList = .{ .items = l.links };
                     if (extra) |e| kept_list.holds_extra = try readExtra(arena, &kept_list, e, doc.version());
-                    @field(doc, t.field) = try create(arena, LinkList, kept_list);
+                    memberOf(&doc, t.field).* = try create(arena, LinkList, kept_list);
                 }
             }
         }
@@ -621,7 +593,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         kept += 1;
     }
     doc.undecoded = .of(undecoded.items[0..kept]);
-    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.code_page, doc.diagram_links, doc.text_records.items(), doc.images.items());
+    const paints = try computed.compute(arena, arena, .{ doc.front_panel, doc.block_diagram }, read_heaps.order, doc.version(), doc.code_page, doc.links.diagram, doc.text_records.items(), doc.images.items());
     for ([_]*?*const Heap{ &doc.front_panel, &doc.block_diagram }, paints) |slot, p| {
         if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
     }
@@ -904,7 +876,7 @@ fn heapTypes(top: []const *const types.Type, body: []const u8) ?Slice(*const typ
 }
 
 fn writeHeapTypes(scratch: std.mem.Allocator, doc: *const Doc) error{OutOfMemory}![]u8 {
-    const run = doc.heap_types;
+    const run = doc.types.heap;
     const out = try scratch.alloc(u8, if (run.len == 0) position_len else 2 * position_len);
     std.mem.writeInt(u16, out[0..2], @intCast(run.len), .big);
     if (run.len != 0) std.mem.writeInt(u16, out[2..4], @intCast(place(doc, &run.items()[0]) + 1), .big);
@@ -913,8 +885,8 @@ fn writeHeapTypes(scratch: std.mem.Allocator, doc: *const Doc) error{OutOfMemory
 
 /// DRAFT: The place in the top types of `doc` of `entry`, one of them.
 fn place(doc: *const Doc, entry: *const *const types.Type) usize {
-    const at = (@intFromPtr(entry) - @intFromPtr(doc.top_types.ptr)) / @sizeOf(*const types.Type);
-    assert(at < doc.top_types.len);
+    const at = (@intFromPtr(entry) - @intFromPtr(doc.types.top.ptr)) / @sizeOf(*const types.Type);
+    assert(at < doc.types.top.len);
     return at;
 }
 
@@ -945,8 +917,8 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
         return false;
     }
     if (is(tag, &named_by)) return doc.settings != null and id == 0;
-    if (is(tag, &type_list)) return doc.types.len != 0 and !ownTypes(doc.version()) and id == 0;
-    if (is(tag, &heap_type_run)) return doc.types.len != 0 and id == 0;
+    if (is(tag, &type_list)) return doc.types.list.len != 0 and !ownTypes(doc.version()) and id == 0;
+    if (is(tag, &heap_type_run)) return doc.types.list.len != 0 and id == 0;
     if (is(tag, &type_map) or is(tag, &data_space_values)) {
         for (doc.data_spaces.items()) |m| {
             if (m.id == id) return is(tag, &type_map) or m.values.len != 0;
@@ -954,16 +926,16 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
         return false;
     }
     inline for (type_refs) |t| {
-        if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
+        if (is(tag, &t.tag)) return memberOf(doc, t.field).* != null and id == 0;
     }
     inline for (link_lists) |t| {
-        if (is(tag, &t.tag)) return @field(doc, t.field) != null and id == 0;
-        if (t.extra != null and is(tag, &t.extra.?)) return if (@field(doc, t.field)) |l| l.holds_extra and id == 0 else false;
+        if (is(tag, &t.tag)) return memberOf(doc, t.field).* != null and id == 0;
+        if (t.extra != null and is(tag, &t.extra.?)) return if (memberOf(doc, t.field).*) |l| l.holds_extra and id == 0 else false;
     }
     if (is(tag, &libraries)) return doc.libraries.len != 0 and id == 0;
     inline for (manys) |M| {
         if (is(tag, &M.t)) {
-            for (@field(doc, M.name).items()) |x| {
+            for (memberOf(doc, M.name).items()) |x| {
                 if (x.id == id) return true;
             }
             return false;
@@ -991,40 +963,40 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 
 fn manyCount(doc: *const Doc) usize {
     var n: usize = 0;
-    inline for (manys) |M| n += @field(doc, M.name).len;
+    inline for (manys) |M| n += memberOf(doc, M.name).len;
     return n;
 }
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
     var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + of_palettes.len * doc.palettes.len + 7);
-    if (doc.types.len != 0 and ownTypes(doc.version())) {
-        list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
-    } else if (doc.types.len != 0) {
-        list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .list) });
+    if (doc.types.list.len != 0 and ownTypes(doc.version())) {
+        list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.list.items(), doc.types.top.items(), .own) });
+    } else if (doc.types.list.len != 0) {
+        list.appendAssumeCapacity(.{ .tag = type_list, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.list.items(), doc.types.top.items(), .list) });
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try writeHeapTypes(scratch, doc) });
     }
     for (doc.data_spaces.items()) |*m| {
-        list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, page, doc.version(), doc.top_types.items(), m) });
-        if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encodeIn(maps.values, .{ .gpa = scratch, .page = page, .version = doc.version(), .named_variants = doc.top_types.items() }, m) });
+        list.appendAssumeCapacity(.{ .tag = type_map, .id = m.id, .name = "", .body = try maps.encode(scratch, page, doc.version(), doc.types.top.items(), m) });
+        if (m.values.len != 0) list.appendAssumeCapacity(.{ .tag = data_space_values, .id = m.id, .name = "", .body = try codec.encodeIn(maps.values, .{ .gpa = scratch, .page = page, .version = doc.version(), .named_variants = doc.types.top.items() }, m) });
     }
     inline for (type_refs) |t| {
-        if (@field(doc, t.field)) |entry| {
-            const own: Slice(types.Type) = if (t.own) |o| @field(doc, o) else .empty;
+        if (memberOf(doc, t.field).*) |entry| {
+            const own: Slice(types.Type) = if (t.own) |o| memberOf(doc, o).* else .empty;
             const b = if (own.len != 0) try types.encode(scratch, page, doc.version(), own.items(), &.{entry.*}, .own) else try scratch.alloc(u8, position_len);
             if (own.len == 0) std.mem.writeInt(u16, b[0..position_len], @intCast(place(doc, entry) + 1), .big);
             list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = b });
         }
     }
     inline for (link_lists) |t| {
-        if (@field(doc, t.field)) |l| {
+        if (memberOf(doc, t.field).*) |l| {
             list.appendAssumeCapacity(.{ .tag = t.tag, .id = 0, .name = "", .body = try writeList(scratch, doc, t, l.items) });
             if (l.holds_extra) list.appendAssumeCapacity(.{ .tag = t.extra.?, .id = 0, .name = "", .body = try codec.encode(links.extra, scratch, page, doc.version(), &l.items) });
         }
     }
     for (doc.icons.items()) |*i| list.appendAssumeCapacity(.{ .tag = icons.tagOf(i.depth), .id = i.id, .name = try stored(scratch, page, i.name.items()), .body = try icons.encode(scratch, i) });
     inline for (manys) |M| {
-        for (@field(doc, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, doc.version(), x) });
+        for (memberOf(doc, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, doc.version(), x) });
     }
     inline for (singles) |S| {
         if (S.set(doc)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, doc.version(), v) });
@@ -1044,7 +1016,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
     for (heaps, [_]?*const Heap{ doc.front_panel, doc.block_diagram }) |t, h| {
-        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.heap_types, doc.version(), present) });
+        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, doc.types.heap, doc.version(), present) });
     }
     for (doc.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, doc.region, page) });
     const name = try stored(scratch, page, doc.name.items());

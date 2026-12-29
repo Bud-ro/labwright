@@ -26,7 +26,7 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     };
     var heaps: Heaps = .{ .inner = visit };
     @import("objects.zig").walk(gpa, doc, &heaps);
-    for (doc.types.items()) |*t| typeTexts(t, visit);
+    for (doc.types.list.items()) |*t| typeTexts(t, visit);
     each(doc.libraries, visit);
     for (doc.icons.items()) |i| visit.text(i.name.items());
     if (doc.fonts) |f| {
@@ -34,9 +34,9 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     }
     if (doc.description) |d| visit.text(d.text.items());
     if (doc.window_title) |t| visit.text(t.items());
-    visit.text(doc.help_tag.items());
+    visit.text(doc.help.tag.items());
     each(doc.selector_names, visit);
-    for ([_]?*const lw.links.Path{ doc.help_path, doc.run_time_menu }) |p| {
+    for ([_]?*const lw.links.Path{ doc.help.path, doc.run_time_menu }) |p| {
         if (p) |x| each(x.components, visit);
     }
     if (doc.symbols) |all| {
@@ -45,7 +45,7 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
             visit.text(x.value.items());
         }
     }
-    for ([_]?*const lw.links.Link.List{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links }) |l| {
+    for ([_]?*const lw.links.Link.List{ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space }) |l| {
         for ((l orelse continue).items.items()) |*link| linkTexts(link, visit);
     }
 }

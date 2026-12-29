@@ -284,7 +284,7 @@ const Nets = struct {
             return;
         };
         if (n.as.wire.net != n) s.ctx.fail("the net of wire {d} is wire {d}, whose net is another", .{ o.oid, n.oid });
-        if (w.type == null and s.doc.heap_types.len != 0) s.ctx.fail("wire {d} has a source and no type", .{o.oid});
+        if (w.type == null and s.doc.types.heap.len != 0) s.ctx.fail("wire {d} has a source and no type", .{o.oid});
     }
 };
 
@@ -414,7 +414,7 @@ const Calls = struct {
 };
 
 fn callsLink(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.diagram_links == null) return ctx.skip();
+    if (doc.links.diagram == null) return ctx.skip();
     check(Calls, true)(ctx, doc);
 }
 
@@ -539,7 +539,7 @@ const Names = struct {
     doc: *const lw.Doc,
 
     pub fn object(s: *Names, o: *const lw.tree.Object) void {
-        if (o.kind != .terminal_holder or s.doc.heap_types.len == 0) return;
+        if (o.kind != .terminal_holder or s.doc.types.heap.len == 0) return;
         const d = o.as.terminal_holder.dcoRef orelse return;
         if (d.class != .by_name_terminal and d.class != .property_terminal and d.class != .xnode_terminal) return;
         if (o.as.terminal_holder.name.len == 0) s.ctx.fail("terminal {d} of a part of class {t} has no name", .{ o.oid, d.class });

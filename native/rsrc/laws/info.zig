@@ -68,7 +68,7 @@ fn holdsDataSpaceValues(doc: *const lw.Doc) bool {
 fn dldrByKind(ctx: *Ctx, doc: *const lw.Doc) void {
     const s = doc.settings orelse return ctx.skip();
     const want = holdsDataSpaceValues(doc) and (s.kind == .standard or s.kind == .facade);
-    const w = doc.unknown_dldr.items();
+    const w = doc.unknown.dldr.items();
     if (want != (w.len != 0)) ctx.fail("DLDR {s} in a VI of kind {t}", .{ if (w.len != 0) "held" else "absent", s.kind });
     if (w.len == 0) return;
     if (w.len != dldr_words) return ctx.fail("DLDR holds {d} words", .{w.len});
@@ -80,7 +80,7 @@ fn dldrByKind(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn helpPaths(ctx: *Ctx, doc: *const lw.Doc) void {
-    const p = doc.help_path orelse return ctx.skip();
+    const p = doc.help.path orelse return ctx.skip();
     const c = p.components.items();
     const in_help_dir = p.kind == .absolute and p.base == .file_system and c.len != 0 and std.mem.eql(u8, c[0].items(), "<helpdir>");
     const none = c.len == 1 and std.mem.eql(u8, c[0].items(), "<Not A Path>");
@@ -99,7 +99,7 @@ fn maxOidWithHeaps(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
-    const has = doc.fonts != null and doc.history != null and doc.unknown_fpse.len != 0 and doc.unknown_bdse.len != 0;
+    const has = doc.fonts != null and doc.history != null and doc.unknown.fpse.len != 0 and doc.unknown.bdse.len != 0;
     switch (doc.kind) {
         .vi, .control => if (doc.settings != null and !has) ctx.fail("a {t} without fonts, history or FPSE and BDSE", .{doc.kind}),
         .llb, .menu => if (doc.fonts != null or doc.history != null or doc.description != null) ctx.fail("a {t} with fonts, history or a description", .{doc.kind}),
@@ -108,10 +108,10 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
 
 fn sectionWords(ctx: *Ctx, doc: *const lw.Doc) void {
     const v = doc.version() orelse return ctx.skip();
-    if (doc.unknown_fpse.len == 0 and doc.unknown_bdse.len == 0) return ctx.skip();
+    if (doc.unknown.fpse.len == 0 and doc.unknown.bdse.len == 0) return ctx.skip();
     const want: usize = if (v.atLeast(9, 0)) 1 else 2;
-    if (!v.atLeast(8, 0) or doc.unknown_fpse.len != want or doc.unknown_bdse.len != want) return ctx.fail("{d} and {d} words in a file of {d}.{d}", .{ doc.unknown_fpse.len, doc.unknown_bdse.len, v.major, v.minor });
-    if (want == 1 and (doc.unknown_fpse.items()[0] == 0 or doc.unknown_bdse.items()[0] == 0)) ctx.fail("a word 0 in a file of {d}.{d}", .{ v.major, v.minor });
+    if (!v.atLeast(8, 0) or doc.unknown.fpse.len != want or doc.unknown.bdse.len != want) return ctx.fail("{d} and {d} words in a file of {d}.{d}", .{ doc.unknown.fpse.len, doc.unknown.bdse.len, v.major, v.minor });
+    if (want == 1 and (doc.unknown.fpse.items()[0] == 0 or doc.unknown.bdse.items()[0] == 0)) ctx.fail("a word 0 in a file of {d}.{d}", .{ v.major, v.minor });
 }
 
 fn fontsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -126,25 +126,25 @@ fn pageSetupWords(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn paneNumbers(ctx: *Ctx, doc: *const lw.Doc) void {
-    const numbers = doc.unknown_cpmp orelse return ctx.skip();
-    const pane = doc.connector_pane orelse return ctx.skip();
+    const numbers = doc.unknown.cpmp orelse return ctx.skip();
+    const pane = doc.types.connector_pane orelse return ctx.skip();
     if (pane.*.code != .function) return ctx.fail("the connector pane is of code {t}", .{pane.*.code});
     const n = pane.*.as.function.parameters.len;
     if (numbers.len != n) ctx.fail("{d} numbers for {d} parameters", .{ numbers.len, n });
 }
 
 fn gcprZero(ctx: *Ctx, doc: *const lw.Doc) void {
-    const b = doc.unknown_gcpr orelse return ctx.skip();
+    const b = doc.unknown.gcpr orelse return ctx.skip();
     if (!std.mem.allEqual(u8, b, 0)) ctx.fail("GCPR holds a byte not zero", .{});
 }
 
 fn uidLists(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.unknown_nuid == null and doc.unknown_suid == null and doc.unknown_bnid == null) return ctx.skip();
+    if (doc.unknown.nuid == null and doc.unknown.suid == null and doc.unknown.bnid == null) return ctx.skip();
     const bd = doc.block_diagram orelse return ctx.fail("lists without a block diagram", .{});
-    if (doc.unknown_nuid) |l| for (l.items()) |o| {
+    if (doc.unknown.nuid) |l| for (l.items()) |o| {
         if (!law.inHeap(bd, o)) ctx.fail("NUID names object {d}, not of the block diagram", .{o.oid});
     };
-    for ([_]?*const lw.Slice(lw.info.NumberedObject){ doc.unknown_suid, doc.unknown_bnid }) |list| {
+    for ([_]?*const lw.Slice(lw.info.NumberedObject){ doc.unknown.suid, doc.unknown.bnid }) |list| {
         for ((list orelse continue).items()) |p| {
             if (!law.inHeap(bd, p.object)) ctx.fail("object {d} is not of the block diagram", .{p.object.oid});
         }
@@ -152,8 +152,8 @@ fn uidLists(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn uidsTogether(ctx: *Ctx, doc: *const lw.Doc) void {
-    const suid = doc.unknown_suid != null or holds(doc, "SUID");
-    const bnid = doc.unknown_bnid != null or holds(doc, "BNID");
+    const suid = doc.unknown.suid != null or holds(doc, "SUID");
+    const bnid = doc.unknown.bnid != null or holds(doc, "BNID");
     if (!suid and !bnid) return ctx.skip();
     if (suid != bnid) ctx.fail("SUID and BNID apart", .{});
 }
@@ -166,14 +166,14 @@ fn holds(doc: *const lw.Doc, tag: []const u8) bool {
 }
 
 fn bfalRising(ctx: *Ctx, doc: *const lw.Doc) void {
-    const records = (doc.unknown_bfal orelse return ctx.skip()).items();
+    const records = (doc.unknown.bfal orelse return ctx.skip()).items();
     for (records[@min(1, records.len)..], 0..) |r, k| {
         if (r.unknown_0 < records[k].unknown_0) return ctx.fail("record {d} falls from {d} to {d}", .{ k + 1, records[k].unknown_0, r.unknown_0 });
     }
 }
 
 fn gcdiNests(ctx: *Ctx, doc: *const lw.Doc) void {
-    const records = (doc.unknown_gcdi orelse return ctx.skip()).items();
+    const records = (doc.unknown.gcdi orelse return ctx.skip()).items();
     var depth: usize = 0;
     for (records, 0..) |r, k| switch (r.kind) {
         .open => depth += 1,
@@ -199,18 +199,18 @@ fn check(ctx: *Ctx, bd: *const lw.tree.Heap, b: lw.info.Bookmark) void {
 }
 
 fn strDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"STR "}) == 0 and doc.unknown_str.len == 0) ctx.skip();
+    if (law.undecoded(ctx, doc, &.{"STR "}) == 0 and doc.unknown.str.len == 0) ctx.skip();
 }
 
 fn smallWords(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.unknown_hlpx == null and doc.unknown_hlpu == null and doc.unknown_cout == null) return ctx.skip();
-    for ([_]?*const u32{ doc.unknown_hlpx, doc.unknown_hlpu }, [_][]const u8{ "HLPX", "HLPU" }) |w, tag| {
+    if (doc.help.unknown_hlpx == null and doc.help.unknown_hlpu == null and doc.unknown.cout == null) return ctx.skip();
+    for ([_]?*const u32{ doc.help.unknown_hlpx, doc.help.unknown_hlpu }, [_][]const u8{ "HLPX", "HLPU" }) |w, tag| {
         if (w != null and w.?.* != 1) ctx.fail("{s} holds {d}", .{ tag, w.?.* });
     }
 }
 
 fn ipsrRising(ctx: *Ctx, doc: *const lw.Doc) void {
-    const w = (doc.unknown_ipsr orelse return ctx.skip()).items();
+    const w = (doc.unknown.ipsr orelse return ctx.skip()).items();
     var code_len: usize = 0;
     for (doc.compiled_code.items()) |c| code_len = @max(code_len, c.bytes.len);
     for (w, 0..) |x, k| {
@@ -220,17 +220,17 @@ fn ipsrRising(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn pairsHold(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.unknown_gtmi == null and doc.unknown_vims == null) return ctx.skip();
-    if (doc.unknown_gtmi) |g| for (g.items(), 0..) |p, k| {
+    if (doc.unknown.gtmi == null and doc.unknown.vims == null) return ctx.skip();
+    if (doc.unknown.gtmi) |g| for (g.items(), 0..) |p, k| {
         if (k > 0 and p.unknown_0 <= g.items()[k - 1].unknown_0) ctx.fail("GTMI pair {d} does not rise", .{k});
     };
-    if (doc.unknown_vims) |v| for (v.items(), 0..) |p, k| {
+    if (doc.unknown.vims) |v| for (v.items(), 0..) |p, k| {
         if ((p.unknown_0 == 0xffff) == (p.unknown_2 == 0xffff)) ctx.fail("VIMS pair {d} is {x} {x}", .{ k, p.unknown_0, p.unknown_2 });
     };
 }
 
 fn facadeRects(ctx: *Ctx, doc: *const lw.Doc) void {
-    const r = doc.unknown_fprt orelse return ctx.skip();
+    const r = doc.unknown.fprt orelse return ctx.skip();
     if (doc.settings == null or doc.settings.?.kind != .facade) ctx.fail("FPRT in a VI not a facade", .{});
     if (r.unknown_0 != 0x0800) ctx.fail("FPRT leads with 0x{x}", .{r.unknown_0});
     if (r.bounds.top > r.bounds.bottom or r.bounds.left > r.bounds.right) ctx.fail("FPRT holds no rect", .{});
@@ -300,7 +300,7 @@ fn polymorphicMenu(ctx: *Ctx, doc: *const lw.Doc) void {
     if (s.kind != .polymorphic) return if (doc.polymorphic_menu != null) ctx.fail("a menu in a VI of kind {t}", .{s.kind}) else ctx.skip();
     const menu = doc.polymorphic_menu orelse return ctx.fail("a polymorphic VI without a menu", .{});
     var instances: usize = 0;
-    if (doc.vi_links) |l| for (l.items.items()) |k| {
+    if (doc.links.vi) |l| for (l.items.items()) |k| {
         if (k.kind == .vivi) instances += 1;
     };
     if (menu.len != instances) ctx.fail("{d} texts for {d} instances", .{ menu.len, instances });
@@ -316,8 +316,8 @@ fn objectTagsOwn(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn hbinBesideHbuf(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.unknown_hbin == null and doc.unknown_hbuf == null) return ctx.skip();
-    if ((doc.unknown_hbin == null) != (doc.unknown_hbuf == null)) ctx.fail("HBIN and HBUF apart", .{});
+    if (doc.unknown.hbin == null and doc.unknown.hbuf == null) return ctx.skip();
+    if ((doc.unknown.hbin == null) != (doc.unknown.hbuf == null)) ctx.fail("HBIN and HBUF apart", .{});
 }
 
 pub const laws = [_]law.Spec{

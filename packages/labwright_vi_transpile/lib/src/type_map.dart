@@ -579,7 +579,7 @@ LvTypeMapping lvClassObjectType(List<String> qualifiedName, LwDoc? privateData, 
   }
   final classFile = qualifiedName.last;
   LwType? own;
-  for (final type in privateData.types) {
+  for (final type in privateData.types.list) {
     final components = type.typedef?.name ?? const <String>[];
     if (components.length >= 2 && components[components.length - 2] == classFile) {
       own = type;

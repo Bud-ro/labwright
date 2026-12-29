@@ -8,7 +8,7 @@ const lw = internal.lw;
 const Ctx = law.Ctx;
 
 fn lists(doc: *const lw.Doc) [4]?*const lw.links.Link.List {
-    return .{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links };
+    return .{ doc.links.vi, doc.links.panel, doc.links.diagram, doc.links.data_space };
 }
 
 fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -19,7 +19,7 @@ fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn extraDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    const held = for ([_]?*const lw.links.Link.List{ doc.panel_links, doc.diagram_links }) |l| {
+    const held = for ([_]?*const lw.links.Link.List{ doc.links.panel, doc.links.diagram }) |l| {
         if (l != null and l.?.holds_extra) break true;
     } else false;
     if (law.undecoded(ctx, doc, &.{ "FPEx", "BDEx" }) == 0 and !held) ctx.skip();
@@ -68,7 +68,7 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
-    const l = doc.vi_links orelse return ctx.skip();
+    const l = doc.links.vi orelse return ctx.skip();
     for (l.items.items()) |link| {
         const g = link.guid.items();
         if (g.len == 0) continue;

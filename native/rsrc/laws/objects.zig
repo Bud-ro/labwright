@@ -470,7 +470,7 @@ fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = doc.types.len == 0 };
+    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = doc.types.list.len == 0 };
     for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
         if (heap) |present| h.fields(depths.fields(0, present.root), null, 0);
     }
@@ -503,7 +503,7 @@ const NamedTypes = struct {
 
     pub fn value(s: *NamedTypes, v: lw.tree.Value) void {
         if (v.kind != .type) return;
-        const run = s.doc.heap_types;
+        const run = s.doc.types.heap;
         const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.types.Type);
         if (at >= run.len) return s.ctx.fail("a field names an entry outside the heap types", .{});
         s.lowest = @min(s.lowest orelse at, at);
@@ -511,7 +511,7 @@ const NamedTypes = struct {
 };
 
 fn typesInRun(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: NamedTypes = .{ .ctx = ctx, .doc = doc };
     walk(ctx.gpa, doc, &v);
     if (v.lowest) |l| {
@@ -606,7 +606,7 @@ const Rings = struct {
 };
 
 fn ringValues(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var v: Rings = .{ .ctx = ctx };
     walk(ctx.gpa, doc, &v);
 }
@@ -633,7 +633,7 @@ const Valued = struct {
 fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc) void {
     return struct {
         fn check(ctx: *Ctx, doc: *const lw.Doc) void {
-            if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+            if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
             if (kind == .dco and (doc.version() == null or doc.version().?.atLeast(10, 0))) return ctx.skip();
             var v: Valued = .{ .ctx = ctx, .doc = doc, .kind = kind };
             walk(ctx.gpa, doc, &v);
@@ -682,7 +682,7 @@ fn dated(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.
 }
 
 fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
@@ -691,7 +691,7 @@ fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (doc.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {

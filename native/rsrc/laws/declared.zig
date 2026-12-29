@@ -29,7 +29,7 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
     const holds = doc.settings != null and doc.version() != null;
     switch (doc.kind) {
         .vi, .control => if (!holds) ctx.fail("a {t} without settings or the version that saved it", .{doc.kind}),
-        .llb, .menu => if (doc.settings != null or doc.versions.len != 0 or doc.types.len != 0) ctx.fail("a {t} with settings, versions or types", .{doc.kind}),
+        .llb, .menu => if (doc.settings != null or doc.versions.len != 0 or doc.types.list.len != 0) ctx.fail("a {t} with settings, versions or types", .{doc.kind}),
     }
 }
 

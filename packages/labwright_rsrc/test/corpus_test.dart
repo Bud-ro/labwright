@@ -101,7 +101,7 @@ void main() {
       final file = parsed(path);
       if (file == null) continue;
       final doc = file.doc;
-      for (final t in doc.types) {
+      for (final t in doc.types.list) {
         if (t.cluster case final c?) {
           clusters++;
           expect(c.members.map((m) => m.code.name), everyElement(isNotNull), reason: path);
@@ -111,7 +111,7 @@ void main() {
           t.code.name != null && lwCatalog.typeCodes.any((r) => r.code == t.code && r.shape == LwShape.numeric),
         );
       }
-      for (final list in [doc.viLinks, doc.diagramLinks, doc.panelLinks]) {
+      for (final list in [doc.links.vi, doc.links.diagram, doc.links.panel]) {
         for (final link in list?.items ?? const <LwLink>[]) {
           links++;
           expect(link.name.join(':'), isA<String>());

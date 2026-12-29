@@ -63,7 +63,7 @@ const Lifted = struct {
     pub fn object(s: *Lifted, held: objects.Held) void {
         for (held.object.rest.items()) |f| {
             if (!heap.lifts(held.object.kind, f.id)) continue;
-            if (f.id == .typeDescIndex and f.value.kind == .number and s.doc.heap_types.len == 0) {
+            if (f.id == .typeDescIndex and f.value.kind == .number and s.doc.types.heap.len == 0) {
                 s.ctx.fail("typeDescIndex {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
             } else if (f.id == .textRecField and f.value.kind == .number) {
                 s.ctx.fail("textRecField {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });

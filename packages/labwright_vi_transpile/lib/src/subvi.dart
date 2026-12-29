@@ -58,11 +58,11 @@ class LvViUnit {
   late final List<LwLink> links =
       _links ??
       [
-        for (final link in doc.diagramLinks?.items ?? const <LwLink>[])
+        for (final link in doc.links.diagram?.items ?? const <LwLink>[])
           if (link.kind == LwLinkKind.iuvi) link,
       ];
 
-  late final List<LwFunctionParameter> _pane = doc.connectorPane?.function?.parameters ?? const [];
+  late final List<LwFunctionParameter> _pane = doc.types.connectorPane?.function?.parameters ?? const [];
 
   int get paneWidth => _pane.length;
 

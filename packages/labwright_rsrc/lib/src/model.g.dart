@@ -1192,6 +1192,184 @@ extension type const LwSettingsControlStyle(int value) {
   };
 }
 
+/// Bits per pixel.
+enum LwIconDepth {
+  one(1),
+  four(4),
+  eight(8),
+  ;
+
+  const LwIconDepth(this.value);
+  final int value;
+
+  static LwIconDepth of(int value) => switch (value) {
+    1 => one,
+    4 => four,
+    8 => eight,
+    _ => throw ArgumentError.value(value, 'value', 'no LwIconDepth'),
+  };
+}
+
+/// Values not named here are kept as they are.
+extension type const LwPathKind(int value) {
+  static const absolute = LwPathKind(0);
+  static const relative = LwPathKind(1);
+  static const notAPath = LwPathKind(2);
+
+  /// a network path
+  static const unc = LwPathKind(3);
+
+  /// no path is recorded
+  static const none = LwPathKind(4294967295);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    0 => 'absolute',
+    1 => 'relative',
+    2 => 'notAPath',
+    3 => 'unc',
+    4294967295 => 'none',
+    _ => null,
+  };
+}
+
+enum LwPathBase {
+  fileSystem,
+
+  /// `<vilib>`, the vi.lib folder
+  viLib,
+
+  /// `<userlib>`, the user.lib folder
+  userLib,
+
+  /// `<instrlib>`, the instr.lib folder
+  instrLib,
+
+  /// `<resource>`, the resource folder
+  resource,
+
+  /// `<extravilib>`
+  extraViLib,
+
+  /// `<libdir>`
+  libDir,
+  ;
+
+  int get value => index;
+
+  static LwPathBase of(int value) => values[value];
+}
+
+enum LwImageForm {
+  png,
+  raster,
+  ;
+
+  int get value => index;
+
+  static LwImageForm of(int value) => values[value];
+}
+
+/// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
+/// or counted when longer, or else stands for true.
+enum LwHolds {
+  /// a number, its bytes big-endian two's complement
+  number,
+
+  /// true, or false as an empty leaf
+  boolean,
+  bytes,
+
+  /// text in the file's code page
+  text,
+
+  /// texts in the file's code page, each a Pascal string, end to end
+  texts,
+
+  /// top, left, bottom and right, two bytes each
+  rect,
+
+  /// vertical and horizontal, two bytes each
+  point,
+
+  /// four bytes
+  color,
+
+  /// a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
+  /// the bytes of its own width
+  typedLeast,
+
+  /// a value of the object's type, flattened, and one zero byte more when its bytes are all zero
+  typedFlat,
+
+  /// a type, as its place in the document's heap types, counted from 1
+  type,
+  ;
+
+  int get value => index;
+
+  static LwHolds of(int value) => values[value];
+}
+
+/// How many bytes the numbers of a field are written in.
+enum LwWidth {
+  /// the fewest that hold the number as a two's-complement integer
+  fewest,
+  four,
+  two,
+  ;
+
+  int get value => index;
+
+  static LwWidth of(int value) => values[value];
+}
+
+/// What an object is, which says which member of `Object.as` it holds.
+enum LwKind {
+  other,
+  frame,
+  wire,
+  node,
+  primitive,
+  subVi,
+  variable,
+  callLibrary,
+  propertyNode,
+  invokeNode,
+  structure,
+  loop,
+  flatSequence,
+  caseStructure,
+  terminalHolder,
+  terminal,
+  tunnel,
+  shiftRegister,
+  propertyItem,
+  label,
+  part,
+  constant,
+  control,
+  dco,
+  pane,
+  arrow,
+  tipStrip,
+  ;
+
+  int get value => index;
+
+  static LwKind of(int value) => values[value];
+}
+
+enum LwSide {
+  before,
+  after,
+  ;
+
+  int get value => index;
+
+  static LwSide of(int value) => values[value];
+}
+
 /// The code of a type descriptor, which says what the type is. Values not named here are kept as they are.
 extension type const LwTypeCode(int value) {
   static const void$ = LwTypeCode(0);
@@ -1315,204 +1493,6 @@ extension type const LwTypeCode(int value) {
     255 => 'untyped',
     _ => null,
   };
-}
-
-extension type const LwTypeFlags(int bits) {
-  bool get bit0 => bits & 1 != 0;
-  bool get bit1 => bits & 2 != 0;
-  bool get bit2 => bits & 4 != 0;
-  bool get bit3 => bits & 8 != 0;
-  bool get bit4 => bits & 16 != 0;
-  bool get bit5 => bits & 32 != 0;
-  bool get bit7 => bits & 128 != 0;
-}
-
-/// Bits per pixel.
-enum LwIconDepth {
-  one(1),
-  four(4),
-  eight(8),
-  ;
-
-  const LwIconDepth(this.value);
-  final int value;
-
-  static LwIconDepth of(int value) => switch (value) {
-    1 => one,
-    4 => four,
-    8 => eight,
-    _ => throw ArgumentError.value(value, 'value', 'no LwIconDepth'),
-  };
-}
-
-/// Values not named here are kept as they are.
-extension type const LwPathKind(int value) {
-  static const absolute = LwPathKind(0);
-  static const relative = LwPathKind(1);
-  static const notAPath = LwPathKind(2);
-
-  /// a network path
-  static const unc = LwPathKind(3);
-
-  /// no path is recorded
-  static const none = LwPathKind(4294967295);
-
-  /// The name of the value, or null for a value not named here.
-  String? get name => switch (value) {
-    0 => 'absolute',
-    1 => 'relative',
-    2 => 'notAPath',
-    3 => 'unc',
-    4294967295 => 'none',
-    _ => null,
-  };
-}
-
-enum LwPathBase {
-  fileSystem,
-
-  /// `<vilib>`, the vi.lib folder
-  viLib,
-
-  /// `<userlib>`, the user.lib folder
-  userLib,
-
-  /// `<instrlib>`, the instr.lib folder
-  instrLib,
-
-  /// `<resource>`, the resource folder
-  resource,
-
-  /// `<extravilib>`
-  extraViLib,
-
-  /// `<libdir>`
-  libDir,
-  ;
-
-  int get value => index;
-
-  static LwPathBase of(int value) => values[value];
-}
-
-enum LwImageForm {
-  png,
-  raster,
-  ;
-
-  int get value => index;
-
-  static LwImageForm of(int value) => values[value];
-}
-
-enum LwStrKind {
-  text,
-  variant,
-  ;
-
-  int get value => index;
-
-  static LwStrKind of(int value) => values[value];
-}
-
-/// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
-/// or counted when longer, or else stands for true.
-enum LwHolds {
-  /// a number, its bytes big-endian two's complement
-  number,
-
-  /// true, or false as an empty leaf
-  boolean,
-  bytes,
-
-  /// text in the file's code page
-  text,
-
-  /// texts in the file's code page, each a Pascal string, end to end
-  texts,
-
-  /// top, left, bottom and right, two bytes each
-  rect,
-
-  /// vertical and horizontal, two bytes each
-  point,
-
-  /// four bytes
-  color,
-
-  /// a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
-  /// the bytes of its own width
-  typedLeast,
-
-  /// a value of the object's type, flattened, and one zero byte more when its bytes are all zero
-  typedFlat,
-
-  /// a type, as its place in the document's heap types, counted from 1
-  type,
-  ;
-
-  int get value => index;
-
-  static LwHolds of(int value) => values[value];
-}
-
-/// How many bytes the numbers of a field are written in.
-enum LwWidth {
-  /// the fewest that hold the number as a two's-complement integer
-  fewest,
-  four,
-  two,
-  ;
-
-  int get value => index;
-
-  static LwWidth of(int value) => values[value];
-}
-
-/// What an object is, which says which member of `Object.as` it holds.
-enum LwKind {
-  other,
-  frame,
-  wire,
-  node,
-  primitive,
-  subVi,
-  variable,
-  callLibrary,
-  propertyNode,
-  invokeNode,
-  structure,
-  loop,
-  flatSequence,
-  caseStructure,
-  terminalHolder,
-  terminal,
-  tunnel,
-  shiftRegister,
-  propertyItem,
-  label,
-  part,
-  constant,
-  control,
-  dco,
-  pane,
-  arrow,
-  tipStrip,
-  ;
-
-  int get value => index;
-
-  static LwKind of(int value) => values[value];
-}
-
-enum LwSide {
-  before,
-  after,
-  ;
-
-  int get value => index;
-
-  static LwSide of(int value) => values[value];
 }
 
 /// What a type holds beyond its code and label.
@@ -1703,6 +1683,68 @@ extension type const LwVersionStage(int value) {
   };
 }
 
+extension type const LwTypeFlags(int bits) {
+  bool get bit0 => bits & 1 != 0;
+  bool get bit1 => bits & 2 != 0;
+  bool get bit2 => bits & 4 != 0;
+  bool get bit3 => bits & 8 != 0;
+  bool get bit4 => bits & 16 != 0;
+  bool get bit5 => bits & 32 != 0;
+  bool get bit7 => bits & 128 != 0;
+}
+
+extension type const LwDataSpaceFlags(int bits) {
+  /// the entry's whole value is held
+  bool get wholeValue => bits & 1 != 0;
+  bool get bit1 => bits & 2 != 0;
+
+  /// of a cluster, one member is held: member 2 before LabVIEW 10.0, member 1 from 10.0
+  bool get panelOperation => bits & 4 != 0;
+  bool get bit3 => bits & 8 != 0;
+
+  /// of a cluster, members 1 to 3 are held
+  bool get chartHistory => bits & 16 != 0;
+  bool get bit5 => bits & 32 != 0;
+  bool get bit6 => bits & 64 != 0;
+  bool get bit7 => bits & 128 != 0;
+  bool get bit8 => bits & 256 != 0;
+  bool get bit9 => bits & 512 != 0;
+  bool get bit10 => bits & 1024 != 0;
+  bool get bit11 => bits & 2048 != 0;
+  bool get bit12 => bits & 4096 != 0;
+
+  /// the entry's whole value is held, unless it has bit_3, bit_10 or bit_11
+  bool get hasSaveData => bits & 8192 != 0;
+  bool get bit14 => bits & 16384 != 0;
+  bool get bit15 => bits & 32768 != 0;
+  int get high => bits >> 16 & 32767;
+}
+
+enum LwCompactNodeForm {
+  object,
+  record,
+  list,
+  reference,
+  number,
+  bytes,
+  set,
+  ;
+
+  int get value => index;
+
+  static LwCompactNodeForm of(int value) => values[value];
+}
+
+enum LwStrKind {
+  text,
+  variant,
+  ;
+
+  int get value => index;
+
+  static LwStrKind of(int value) => values[value];
+}
+
 /// The flavor of a measure type: which waveform or other measure it is. Values not named here are kept as
 /// they are.
 extension type const LwMeasureFlavor(int value) {
@@ -1749,69 +1791,6 @@ extension type const LwMeasureFlavor(int value) {
     20 => 'uint64Waveform',
     _ => null,
   };
-}
-
-extension type const LwDataSpaceFlags(int bits) {
-  /// the entry's whole value is held
-  bool get wholeValue => bits & 1 != 0;
-  bool get bit1 => bits & 2 != 0;
-
-  /// of a cluster, one member is held: member 2 before LabVIEW 10.0, member 1 from 10.0
-  bool get panelOperation => bits & 4 != 0;
-  bool get bit3 => bits & 8 != 0;
-
-  /// of a cluster, members 1 to 3 are held
-  bool get chartHistory => bits & 16 != 0;
-  bool get bit5 => bits & 32 != 0;
-  bool get bit6 => bits & 64 != 0;
-  bool get bit7 => bits & 128 != 0;
-  bool get bit8 => bits & 256 != 0;
-  bool get bit9 => bits & 512 != 0;
-  bool get bit10 => bits & 1024 != 0;
-  bool get bit11 => bits & 2048 != 0;
-  bool get bit12 => bits & 4096 != 0;
-
-  /// the entry's whole value is held, unless it has bit_3, bit_10 or bit_11
-  bool get hasSaveData => bits & 8192 != 0;
-  bool get bit14 => bits & 16384 != 0;
-  bool get bit15 => bits & 32768 != 0;
-  int get high => bits >> 16 & 32767;
-}
-
-enum LwCompactNodeForm {
-  object,
-  record,
-  list,
-  reference,
-  number,
-  bytes,
-  set,
-  ;
-
-  int get value => index;
-
-  static LwCompactNodeForm of(int value) => values[value];
-}
-
-/// Values not named here are kept as they are.
-extension type const LwGcdiRecordKind(int value) {
-  static const item = LwGcdiRecordKind(1);
-  static const open = LwGcdiRecordKind(2);
-  static const close = LwGcdiRecordKind(3);
-
-  /// The name of the value, or null for a value not named here.
-  String? get name => switch (value) {
-    1 => 'item',
-    2 => 'open',
-    3 => 'close',
-    _ => null,
-  };
-}
-
-/// The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.
-extension type const LwFunctionConnector(int bits) {
-  int get turn => bits >> 0 & 7;
-  int get pattern => bits >> 3 & 8191;
 }
 
 enum LwValueKind {
@@ -1944,6 +1923,35 @@ extension type const LwFontWeight(int value) {
   };
 }
 
+/// Values not named here are kept as they are.
+extension type const LwGcdiRecordKind(int value) {
+  static const item = LwGcdiRecordKind(1);
+  static const open = LwGcdiRecordKind(2);
+  static const close = LwGcdiRecordKind(3);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    1 => 'item',
+    2 => 'open',
+    3 => 'close',
+    _ => null,
+  };
+}
+
+/// The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.
+extension type const LwFunctionConnector(int bits) {
+  int get turn => bits >> 0 & 7;
+  int get pattern => bits >> 3 & 8191;
+}
+
+/// A color as LabVIEW stores it.
+extension type const LwColor(int bits) {
+  int get blue => bits >> 0 & 255;
+  int get green => bits >> 8 & 255;
+  int get red => bits >> 16 & 255;
+  int get high => bits >> 24 & 255;
+}
+
 /// The kind of a link, named by the four characters the file stores.
 enum LwLinkKind {
   /// a call of a subVI
@@ -2067,14 +2075,6 @@ enum LwLinkKind {
     1146048585 => dopi,
     _ => throw ArgumentError.value(value, 'value', 'no LwLinkKind'),
   };
-}
-
-/// A color as LabVIEW stores it.
-extension type const LwColor(int bits) {
-  int get blue => bits >> 0 & 255;
-  int get green => bits >> 8 & 255;
-  int get red => bits >> 16 & 255;
-  int get high => bits >> 24 & 255;
 }
 
 extension type const LwFunctionParameterFlags(int bits) {
@@ -2281,6 +2281,241 @@ enum LwCaseRangeBound {
   };
 }
 
+final class LwDocTypesStruct extends Struct {
+  external LwSliceStruct list;
+  external LwSliceStruct top;
+  external LwSliceStruct heap;
+  external Pointer<Pointer<LwTypeStruct>> connectorPane;
+  external LwSliceStruct connectorPaneTypes;
+  external Pointer<Pointer<LwTypeStruct>> datalog;
+  external LwSliceStruct datalogTypes;
+  external Pointer<Pointer<LwTypeStruct>> unknownCpc2;
+  external LwSliceStruct unknownCpc2Types;
+  external Pointer<Pointer<LwTypeStruct>> unknownCpd2;
+}
+
+/// The types of a document and the entries of its top types that the connector pane and the front panel's
+/// datalog record are of.
+extension type const LwDocTypes._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDocTypesStruct get ref => Pointer<LwDocTypesStruct>.fromAddress(address).ref;
+
+  /// in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its heap
+  /// type resource (DTHP) holds of its own
+  List<LwType> get list => LwSlice<LwType>._(address, 120, LwType._);
+
+  /// the types the document names by place: its data space, its heaps and its connector pane name entries of
+  /// this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
+  List<LwType> get top => LwSlice<LwType>._(address + 16, 8, (int e) => LwType._(_ptr(e)));
+
+  /// the run of `top` that the heaps name types from
+  List<LwType> get heap => LwSlice<LwType>._(address + 32, 8, (int e) => LwType._(_ptr(e)));
+
+  /// the entry of `top` that is the type of the connector pane; in a file before LabVIEW 8.6, the type last of
+  /// `connector_pane_types`
+  LwType? get connectorPane => _maybe(_ptr(address + 48), (int p) => LwType._(_ptr(p)));
+
+  /// in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
+  List<LwType> get connectorPaneTypes => LwSlice<LwType>._(address + 56, 120, LwType._);
+
+  /// the entry of `top` that is the type of the front panel's datalog record; held as the connector pane is
+  LwType? get datalog => _maybe(_ptr(address + 72), (int p) => LwType._(_ptr(p)));
+  List<LwType> get datalogTypes => LwSlice<LwType>._(address + 80, 120, LwType._);
+  LwType? get unknownCpc2 => _maybe(_ptr(address + 96), (int p) => LwType._(_ptr(p)));
+  List<LwType> get unknownCpc2Types => LwSlice<LwType>._(address + 104, 120, LwType._);
+  LwType? get unknownCpd2 => _maybe(_ptr(address + 120), (int p) => LwType._(_ptr(p)));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('list', _refs('Type', list)),
+    ('top', _refs('Type', top)),
+    ('heap', _refs('Type', heap)),
+    ('connector_pane', _ref('Type', connectorPane?.address)),
+    ('connector_pane_types', _refs('Type', connectorPaneTypes)),
+    ('datalog', _ref('Type', datalog?.address)),
+    ('datalog_types', _refs('Type', datalogTypes)),
+    ('unknown_cpc2', _ref('Type', unknownCpc2?.address)),
+    ('unknown_cpc2_types', _refs('Type', unknownCpc2Types)),
+    ('unknown_cpd2', _ref('Type', unknownCpd2?.address)),
+  ];
+}
+
+final class LwDocHelpStruct extends Struct {
+  external LwSliceStruct tag;
+  external Pointer<LwStoredTextStruct> url;
+  external Pointer<LwPathStruct> path;
+  external Pointer<Uint32> unknownHlpx;
+  external Pointer<Uint32> unknownHlpu;
+}
+
+/// Where the help of the VI lies.
+extension type const LwDocHelp._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDocHelpStruct get ref => Pointer<LwDocHelpStruct>.fromAddress(address).ref;
+
+  /// the topic of the VI in its help file
+  String get tag => _text(address);
+
+  /// the address of the VI's help on the web
+  LwStoredText? get url => _maybe(_ptr(address + 16), LwStoredText._);
+
+  /// the help file of the VI
+  LwPath? get path => _maybe(_ptr(address + 24), LwPath._);
+  int? get unknownHlpx => _maybe(_ptr(address + 32), _u32);
+  int? get unknownHlpu => _maybe(_ptr(address + 40), _u32);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('tag', tag),
+    ('url', _ref('StoredText', url?.address)),
+    ('path', _ref('Path', path?.address)),
+    ('unknown_hlpx', unknownHlpx),
+    ('unknown_hlpu', unknownHlpu),
+  ];
+}
+
+final class LwDocProtectionStruct extends Struct {
+  external LwSliceStruct passwordDigests;
+  external Pointer<Uint32> unknownVpdp;
+  external Pointer<Uint8> sourceSignature;
+  external Pointer<Uint8> compiledCodeSignature;
+  external Pointer<Uint8> objectSignature;
+  external Pointer<Uint8> runTimeSignature;
+}
+
+/// The password digests and the signatures of the VI.
+extension type const LwDocProtection._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDocProtectionStruct get ref => Pointer<LwDocProtectionStruct>.fromAddress(address).ref;
+
+  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address, 16, (int e) => _u8n(e, 16));
+  int? get unknownVpdp => _maybe(_ptr(address + 16), _u32);
+  Uint8List? get sourceSignature => _maybe(_ptr(address + 24), (int p) => _u8n(p, 20));
+  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 32), (int p) => _u8n(p, 16));
+  Uint8List? get objectSignature => _maybe(_ptr(address + 40), (int p) => _u8n(p, 16));
+  Uint8List? get runTimeSignature => _maybe(_ptr(address + 48), (int p) => _u8n(p, 16));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('password_digests', passwordDigests),
+    ('unknown_vpdp', unknownVpdp),
+    ('source_signature', sourceSignature),
+    ('compiled_code_signature', compiledCodeSignature),
+    ('object_signature', objectSignature),
+    ('run_time_signature', runTimeSignature),
+  ];
+}
+
+final class LwDocLinksStruct extends Struct {
+  external Pointer<LwLinkListStruct> vi;
+  external Pointer<LwLinkListStruct> panel;
+  external Pointer<LwLinkListStruct> diagram;
+  external Pointer<LwLinkListStruct> dataSpace;
+}
+
+/// What the VI as a whole, its front panel, its block diagram and its data space link to.
+extension type const LwDocLinks._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDocLinksStruct get ref => Pointer<LwDocLinksStruct>.fromAddress(address).ref;
+
+  LwLinkList? get vi => _maybe(_ptr(address), LwLinkList._);
+  LwLinkList? get panel => _maybe(_ptr(address + 8), LwLinkList._);
+  LwLinkList? get diagram => _maybe(_ptr(address + 16), LwLinkList._);
+
+  /// null when the document has no data space
+  LwLinkList? get dataSpace => _maybe(_ptr(address + 24), LwLinkList._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('vi', _ref('LinkList', vi?.address)),
+    ('panel', _ref('LinkList', panel?.address)),
+    ('diagram', _ref('LinkList', diagram?.address)),
+    ('data_space', _ref('LinkList', dataSpace?.address)),
+  ];
+}
+
+final class LwDocUnknownStruct extends Struct {
+  external LwSliceStruct fpse;
+  external LwSliceStruct bdse;
+  external LwSliceStruct picc;
+  external LwSliceStruct dldr;
+  external Pointer<LwSliceStruct> cpmp;
+  external Pointer<Uint8> gcpr;
+  external Pointer<LwSliceStruct> nuid;
+  external Pointer<LwSliceStruct> suid;
+  external Pointer<LwSliceStruct> bnid;
+  external Pointer<LwSliceStruct> bfal;
+  external Pointer<LwSliceStruct> gcdi;
+  external Pointer<LwSliceStruct> ipsr;
+  external Pointer<Uint32> cout;
+  external Pointer<LwSliceStruct> gtmi;
+  external Pointer<LwSliceStruct> vims;
+  external Pointer<LwFacadeRectStruct> fprt;
+  external Pointer<LwPathStruct> dllp;
+  external LwSliceStruct str;
+  external Pointer<LwSliceStruct> hbuf;
+  external Pointer<LwSliceStruct> hbin;
+}
+
+/// The resources the library reads and writes but whose meaning is not known, each named by its tag.
+extension type const LwDocUnknown._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDocUnknownStruct get ref => Pointer<LwDocUnknownStruct>.fromAddress(address).ref;
+
+  Uint32List get fpse => _u32s(address);
+  Uint32List get bdse => _u32s(address + 16);
+
+  /// ascending by id
+  List<LwPicc> get picc => LwSlice<LwPicc>._(address + 32, 16, LwPicc._);
+  Uint32List get dldr => _u32s(address + 48);
+  Uint16List? get cpmp => _maybe(_ptr(address + 64), _u16s);
+  Uint8List? get gcpr => _maybe(_ptr(address + 72), (int p) => _u8n(p, 13));
+  List<LwObject>? get nuid =>
+      _maybe(_ptr(address + 80), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+  List<LwNumberedObject>? get suid =>
+      _maybe(_ptr(address + 88), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+  List<LwNumberedObject>? get bnid =>
+      _maybe(_ptr(address + 96), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+  List<LwBfalRecord>? get bfal =>
+      _maybe(_ptr(address + 104), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
+  List<LwGcdiRecord>? get gcdi => _maybe(_ptr(address + 112), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
+  Uint32List? get ipsr => _maybe(_ptr(address + 120), _u32s);
+  Uint32List? get cout => _maybe(_ptr(address + 128), (int p) => _u32n(p, 2));
+  List<LwWordPair>? get gtmi => _maybe(_ptr(address + 136), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
+  List<LwHalfPair>? get vims => _maybe(_ptr(address + 144), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
+  LwFacadeRect? get fprt => _maybe(_ptr(address + 152), LwFacadeRect._);
+  LwPath? get dllp => _maybe(_ptr(address + 160), LwPath._);
+
+  /// ascending by id
+  List<LwStr> get str => LwSlice<LwStr>._(address + 168, 24, LwStr._);
+  List<String>? get hbuf => _maybe(_ptr(address + 184), (int p) => LwSlice<String>._(p, 16, _text));
+  List<LwHbinEntry>? get hbin => _maybe(_ptr(address + 192), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('fpse', fpse),
+    ('bdse', bdse),
+    ('picc', _refs('Picc', picc)),
+    ('dldr', dldr),
+    ('cpmp', cpmp),
+    ('gcpr', gcpr),
+    ('nuid', _refs('Object', nuid)),
+    ('suid', _refs('NumberedObject', suid)),
+    ('bnid', _refs('NumberedObject', bnid)),
+    ('bfal', _refs('BfalRecord', bfal)),
+    ('gcdi', _refs('GcdiRecord', gcdi)),
+    ('ipsr', ipsr),
+    ('cout', cout),
+    ('gtmi', _refs('WordPair', gtmi)),
+    ('vims', _refs('HalfPair', vims)),
+    ('fprt', _ref('FacadeRect', fprt?.address)),
+    ('dllp', _ref('Path', dllp?.address)),
+    ('str', _refs('Str', str)),
+    ('hbuf', hbuf),
+    ('hbin', _refs('HbinEntry', hbin)),
+  ];
+}
+
 final class LwDocStruct extends Struct {
   @Uint32()
   external int kind;
@@ -2291,16 +2526,7 @@ final class LwDocStruct extends Struct {
   external int codePage;
   external LwSliceStruct versions;
   external Pointer<LwSettingsStruct> settings;
-  external LwSliceStruct types;
-  external LwSliceStruct topTypes;
-  external LwSliceStruct heapTypes;
-  external Pointer<Pointer<LwTypeStruct>> connectorPane;
-  external LwSliceStruct connectorPaneTypes;
-  external Pointer<Pointer<LwTypeStruct>> unknownCpc2;
-  external LwSliceStruct unknownCpc2Types;
-  external Pointer<Pointer<LwTypeStruct>> unknownCpd2;
-  external Pointer<Pointer<LwTypeStruct>> datalogType;
-  external LwSliceStruct datalogTypeTypes;
+  external LwDocTypesStruct types;
   external LwSliceStruct dataSpaces;
   external Pointer<LwHeapStruct> frontPanel;
   external Pointer<LwHeapStruct> blockDiagram;
@@ -2311,66 +2537,36 @@ final class LwDocStruct extends Struct {
   external Pointer<LwHistoryStruct> history;
   external Pointer<LwStoredTextStruct> description;
   external Pointer<LwSliceStruct> windowTitle;
-  external LwSliceStruct helpTag;
-  external Pointer<LwStoredTextStruct> helpUrl;
-  external Pointer<Uint32> unknownHlpx;
-  external Pointer<Uint32> unknownHlpu;
-  external Pointer<LwPathStruct> helpPath;
+  external LwDocHelpStruct help;
   external Pointer<LwPathStruct> runTimeMenu;
-  external Pointer<Uint8> runTimeSignature;
-  external LwSliceStruct unknownFpse;
-  external LwSliceStruct unknownBdse;
   external LwSliceStruct compiledCode;
   external LwSliceStruct pictures;
   external LwSliceStruct images;
   external LwSliceStruct metafiles;
-  external LwSliceStruct unknownPicc;
   external LwSliceStruct textRecords;
-  external LwSliceStruct passwordDigests;
-  external Pointer<Uint32> unknownVpdp;
-  external Pointer<Uint8> sourceSignature;
-  external Pointer<Uint8> compiledCodeSignature;
-  external Pointer<Uint8> objectSignature;
-  external LwSliceStruct unknownDldr;
+  external LwDocProtectionStruct protection;
   external Pointer<LwSliceStruct> symbols;
   external Pointer<LwPageSetupStruct> pageSetup;
-  external Pointer<LwSliceStruct> unknownCpmp;
-  external Pointer<Uint8> unknownGcpr;
   external Pointer<LwBookmarksStruct> bookmarks;
-  external Pointer<LwSliceStruct> unknownNuid;
-  external Pointer<LwSliceStruct> unknownSuid;
-  external Pointer<LwSliceStruct> unknownBnid;
-  external Pointer<LwSliceStruct> unknownBfal;
-  external Pointer<LwSliceStruct> unknownGcdi;
-  external Pointer<LwSliceStruct> unknownIpsr;
-  external Pointer<Uint32> unknownCout;
-  external Pointer<LwSliceStruct> unknownGtmi;
-  external Pointer<LwSliceStruct> unknownVims;
-  external Pointer<LwFacadeRectStruct> unknownFprt;
-  external Pointer<LwPathStruct> unknownDllp;
-  external LwSliceStruct unknownStr;
   external Pointer<LwSliceStruct> panelTags;
   external Pointer<LwSliceStruct> diagramTags;
-  external Pointer<LwSliceStruct> unknownHbuf;
-  external Pointer<LwSliceStruct> unknownHbin;
   external Pointer<LwSliceStruct> tags;
   external LwSliceStruct selectorNames;
   external Pointer<LwSliceStruct> polymorphicMenu;
   external Pointer<LwSliceStruct> constantFolded;
   external Pointer<LwSliceStruct> loopInvariant;
   external LwSliceStruct libraries;
-  external Pointer<LwLinkListStruct> viLinks;
-  external Pointer<LwLinkListStruct> panelLinks;
-  external Pointer<LwLinkListStruct> diagramLinks;
-  external Pointer<LwLinkListStruct> dataSpaceLinks;
+  external LwDocLinksStruct links;
   external LwSliceStruct members;
   external LwSliceStruct otherMembers;
   external LwSliceStruct palettes;
   external LwSliceStruct instances;
   external LwSliceStruct undecoded;
+  external LwDocUnknownStruct unknown;
 }
 
 /// A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.
+/// `settings`, `fonts`, `history` and `links.vi` are null in an LLB or a menu.
 extension type const LwDoc._(int address) {
   /// The struct as dart:ffi lays it out.
   LwDocStruct get ref => Pointer<LwDocStruct>.fromAddress(address).ref;
@@ -2388,35 +2584,8 @@ extension type const LwDoc._(int address) {
 
   /// the versions the file records, ascending by id; that of id 4 saved the file
   List<LwStamp> get versions => LwSlice<LwStamp>._(address + 32, 32, LwStamp._);
-
-  /// null in an LLB or a menu
   LwSettings? get settings => _maybe(_ptr(address + 48), LwSettings._);
-
-  /// the types of the document, in the order of its type list resource; in a file before LabVIEW 8.6, which
-  /// holds none, those its heap type resource (DTHP) holds of its own
-  List<LwType> get types => LwSlice<LwType>._(address + 56, 120, LwType._);
-
-  /// the types the document names by place: its data space, its heaps and its connector pane name entries of
-  /// this list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
-  List<LwType> get topTypes => LwSlice<LwType>._(address + 72, 8, (int e) => LwType._(_ptr(e)));
-
-  /// the run of `top_types` that the heaps name types from
-  List<LwType> get heapTypes => LwSlice<LwType>._(address + 88, 8, (int e) => LwType._(_ptr(e)));
-
-  /// the entry of `top_types` that is the type of the connector pane; in a file before LabVIEW 8.6, the type
-  /// last of `connector_pane_types`
-  LwType? get connectorPane => _maybe(_ptr(address + 104), (int p) => LwType._(_ptr(p)));
-
-  /// in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
-  List<LwType> get connectorPaneTypes => LwSlice<LwType>._(address + 112, 120, LwType._);
-  LwType? get unknownCpc2 => _maybe(_ptr(address + 128), (int p) => LwType._(_ptr(p)));
-  List<LwType> get unknownCpc2Types => LwSlice<LwType>._(address + 136, 120, LwType._);
-  LwType? get unknownCpd2 => _maybe(_ptr(address + 152), (int p) => LwType._(_ptr(p)));
-
-  /// the entry of `top_types` that is the type of the front panel's datalog record; held as the connector pane
-  /// is
-  LwType? get datalogType => _maybe(_ptr(address + 160), (int p) => LwType._(_ptr(p)));
-  List<LwType> get datalogTypeTypes => LwSlice<LwType>._(address + 168, 120, LwType._);
+  LwDocTypes get types => LwDocTypes._(address + 56);
 
   /// ascending by id
   List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 184, 72, LwDataSpace._);
@@ -2431,11 +2600,7 @@ extension type const LwDoc._(int address) {
 
   /// ascending by depth, then by id
   List<LwIcon> get icons => LwSlice<LwIcon>._(address + 232, 1056, LwIcon._);
-
-  /// null in an LLB or a menu
   LwFonts? get fonts => _maybe(_ptr(address + 248), LwFonts._);
-
-  /// null in an LLB or a menu
   LwHistory? get history => _maybe(_ptr(address + 256), LwHistory._);
 
   /// the VI's description, which the Context Help window shows
@@ -2443,139 +2608,82 @@ extension type const LwDoc._(int address) {
 
   /// the front panel's window title; null when the VI shows its name
   String? get windowTitle => _maybe(_ptr(address + 272), _text);
-
-  /// the topic of the VI in its help file
-  String get helpTag => _text(address + 280);
-
-  /// the address of the VI's help on the web
-  LwStoredText? get helpUrl => _maybe(_ptr(address + 296), LwStoredText._);
-  int? get unknownHlpx => _maybe(_ptr(address + 304), _u32);
-  int? get unknownHlpu => _maybe(_ptr(address + 312), _u32);
-
-  /// the help file of the VI
-  LwPath? get helpPath => _maybe(_ptr(address + 320), LwPath._);
+  LwDocHelp get help => LwDocHelp._(address + 280);
 
   /// the file of the run-time menu of the VI
   LwPath? get runTimeMenu => _maybe(_ptr(address + 328), LwPath._);
-  Uint8List? get runTimeSignature => _maybe(_ptr(address + 336), (int p) => _u8n(p, 16));
-  Uint32List get unknownFpse => _u32s(address + 344);
-  Uint32List get unknownBdse => _u32s(address + 360);
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 376, 24, LwCode._);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 336, 24, LwCode._);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 392, 24, LwPicture._);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 352, 24, LwPicture._);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 408, 64, LwImage._);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 368, 64, LwImage._);
 
   /// ascending by id
-  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 424, 128, LwMetafile._);
-
-  /// ascending by id
-  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 440, 16, LwPicc._);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 384, 128, LwMetafile._);
 
   /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 456, 96, LwTextRecord._);
-  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 472, 16, (int e) => _u8n(e, 16));
-  int? get unknownVpdp => _maybe(_ptr(address + 488), _u32);
-  Uint8List? get sourceSignature => _maybe(_ptr(address + 496), (int p) => _u8n(p, 20));
-  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 504), (int p) => _u8n(p, 16));
-  Uint8List? get objectSignature => _maybe(_ptr(address + 512), (int p) => _u8n(p, 16));
-  Uint32List get unknownDldr => _u32s(address + 520);
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 400, 96, LwTextRecord._);
+  LwDocProtection get protection => LwDocProtection._(address + 416);
 
   /// the conditional compilation symbols and their values when the VI was saved
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 536), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 472), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
 
   /// the page setup for printing the VI
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 544), LwPageSetup._);
-  Uint16List? get unknownCpmp => _maybe(_ptr(address + 552), _u16s);
-  Uint8List? get unknownGcpr => _maybe(_ptr(address + 560), (int p) => _u8n(p, 13));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 480), LwPageSetup._);
 
   /// the bookmarks of the block diagram
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 568), LwBookmarks._);
-  List<LwObject>? get unknownNuid =>
-      _maybe(_ptr(address + 576), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
-  List<LwNumberedObject>? get unknownSuid =>
-      _maybe(_ptr(address + 584), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
-  List<LwNumberedObject>? get unknownBnid =>
-      _maybe(_ptr(address + 592), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
-  List<LwBfalRecord>? get unknownBfal =>
-      _maybe(_ptr(address + 600), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
-  List<LwGcdiRecord>? get unknownGcdi =>
-      _maybe(_ptr(address + 608), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
-  Uint32List? get unknownIpsr => _maybe(_ptr(address + 616), _u32s);
-  Uint32List? get unknownCout => _maybe(_ptr(address + 624), (int p) => _u32n(p, 2));
-  List<LwWordPair>? get unknownGtmi =>
-      _maybe(_ptr(address + 632), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
-  List<LwHalfPair>? get unknownVims =>
-      _maybe(_ptr(address + 640), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
-  LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 648), LwFacadeRect._);
-  LwPath? get unknownDllp => _maybe(_ptr(address + 656), LwPath._);
-
-  /// ascending by id
-  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 664, 24, LwStr._);
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 488), LwBookmarks._);
 
   /// the tags of objects of the front panel
   List<LwObjectTags>? get panelTags =>
-      _maybe(_ptr(address + 680), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+      _maybe(_ptr(address + 496), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
 
   /// the tags of objects of the block diagram
   List<LwObjectTags>? get diagramTags =>
-      _maybe(_ptr(address + 688), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
-  List<String>? get unknownHbuf => _maybe(_ptr(address + 696), (int p) => LwSlice<String>._(p, 16, _text));
-  List<LwHbinEntry>? get unknownHbin =>
-      _maybe(_ptr(address + 704), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
+      _maybe(_ptr(address + 504), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 712), (int p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._));
+      _maybe(_ptr(address + 512), (int p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 720, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 520, 16, _text);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String>? get polymorphicMenu => _maybe(_ptr(address + 736), (int p) => LwSlice<String>._(p, 16, _text));
+  List<String>? get polymorphicMenu => _maybe(_ptr(address + 536), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 744), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 544), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 752), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 552), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 760, 16, _text);
-
-  /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 776), LwLinkList._);
-
-  /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 784), LwLinkList._);
-
-  /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 792), LwLinkList._);
-
-  /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 800), LwLinkList._);
+  List<String> get libraries => LwSlice<String>._(address + 560, 16, _text);
+  LwDocLinks get links => LwDocLinks._(address + 576);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 808, 944, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 608, 944, LwFile._);
 
   /// the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
   /// id
-  List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 824, 48, LwOtherFile._);
+  List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 624, 48, LwOtherFile._);
 
   /// the palettes of a menu file or an LLB, ascending by id
-  List<LwPalette> get palettes => LwSlice<LwPalette>._(address + 840, 80, LwPalette._);
+  List<LwPalette> get palettes => LwSlice<LwPalette>._(address + 640, 80, LwPalette._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 856, 944, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 656, 944, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 872, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 672, 40, LwResource._);
+  LwDocUnknown get unknown => LwDocUnknown._(address + 688);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2585,16 +2693,7 @@ extension type const LwDoc._(int address) {
     ('code_page', codePage),
     ('versions', _refs('Stamp', versions)),
     ('settings', _ref('Settings', settings?.address)),
-    ('types', _refs('Type', types)),
-    ('top_types', _refs('Type', topTypes)),
-    ('heap_types', _refs('Type', heapTypes)),
-    ('connector_pane', _ref('Type', connectorPane?.address)),
-    ('connector_pane_types', _refs('Type', connectorPaneTypes)),
-    ('unknown_cpc2', _ref('Type', unknownCpc2?.address)),
-    ('unknown_cpc2_types', _refs('Type', unknownCpc2Types)),
-    ('unknown_cpd2', _ref('Type', unknownCpd2?.address)),
-    ('datalog_type', _ref('Type', datalogType?.address)),
-    ('datalog_type_types', _refs('Type', datalogTypeTypes)),
+    ('types', _ref('DocTypes', types.address)),
     ('data_spaces', _refs('DataSpace', dataSpaces)),
     ('front_panel', _ref('Heap', frontPanel?.address)),
     ('block_diagram', _ref('Heap', blockDiagram?.address)),
@@ -2605,63 +2704,32 @@ extension type const LwDoc._(int address) {
     ('history', _ref('History', history?.address)),
     ('description', _ref('StoredText', description?.address)),
     ('window_title', windowTitle),
-    ('help_tag', helpTag),
-    ('help_url', _ref('StoredText', helpUrl?.address)),
-    ('unknown_hlpx', unknownHlpx),
-    ('unknown_hlpu', unknownHlpu),
-    ('help_path', _ref('Path', helpPath?.address)),
+    ('help', _ref('DocHelp', help.address)),
     ('run_time_menu', _ref('Path', runTimeMenu?.address)),
-    ('run_time_signature', runTimeSignature),
-    ('unknown_fpse', unknownFpse),
-    ('unknown_bdse', unknownBdse),
     ('compiled_code', _refs('Code', compiledCode)),
     ('pictures', _refs('Picture', pictures)),
     ('images', _refs('Image', images)),
     ('metafiles', _refs('Metafile', metafiles)),
-    ('unknown_picc', _refs('Picc', unknownPicc)),
     ('text_records', _refs('TextRecord', textRecords)),
-    ('password_digests', passwordDigests),
-    ('unknown_vpdp', unknownVpdp),
-    ('source_signature', sourceSignature),
-    ('compiled_code_signature', compiledCodeSignature),
-    ('object_signature', objectSignature),
-    ('unknown_dldr', unknownDldr),
+    ('protection', _ref('DocProtection', protection.address)),
     ('symbols', _refs('Symbol', symbols)),
     ('page_setup', _ref('PageSetup', pageSetup?.address)),
-    ('unknown_cpmp', unknownCpmp),
-    ('unknown_gcpr', unknownGcpr),
     ('bookmarks', _ref('Bookmarks', bookmarks?.address)),
-    ('unknown_nuid', _refs('Object', unknownNuid)),
-    ('unknown_suid', _refs('NumberedObject', unknownSuid)),
-    ('unknown_bnid', _refs('NumberedObject', unknownBnid)),
-    ('unknown_bfal', _refs('BfalRecord', unknownBfal)),
-    ('unknown_gcdi', _refs('GcdiRecord', unknownGcdi)),
-    ('unknown_ipsr', unknownIpsr),
-    ('unknown_cout', unknownCout),
-    ('unknown_gtmi', _refs('WordPair', unknownGtmi)),
-    ('unknown_vims', _refs('HalfPair', unknownVims)),
-    ('unknown_fprt', _ref('FacadeRect', unknownFprt?.address)),
-    ('unknown_dllp', _ref('Path', unknownDllp?.address)),
-    ('unknown_str', _refs('Str', unknownStr)),
     ('panel_tags', _refs('ObjectTags', panelTags)),
     ('diagram_tags', _refs('ObjectTags', diagramTags)),
-    ('unknown_hbuf', unknownHbuf),
-    ('unknown_hbin', _refs('HbinEntry', unknownHbin)),
     ('tags', _refs('NamedValue', tags)),
     ('selector_names', selectorNames),
     ('polymorphic_menu', polymorphicMenu),
     ('constant_folded', _refs('Object', constantFolded)),
     ('loop_invariant', _refs('Object', loopInvariant)),
     ('libraries', libraries),
-    ('vi_links', _ref('LinkList', viLinks?.address)),
-    ('panel_links', _ref('LinkList', panelLinks?.address)),
-    ('diagram_links', _ref('LinkList', diagramLinks?.address)),
-    ('data_space_links', _ref('LinkList', dataSpaceLinks?.address)),
+    ('links', _ref('DocLinks', links.address)),
     ('members', _refs('File', members)),
     ('other_members', _refs('OtherFile', otherMembers)),
     ('palettes', _refs('Palette', palettes)),
     ('instances', _refs('File', instances)),
     ('undecoded', _refs('Resource', undecoded)),
+    ('unknown', _ref('DocUnknown', unknown.address)),
   ];
 }
 
@@ -2956,6 +3024,1144 @@ extension type const LwSettings._(int address) {
     ('digest_144', digest144),
     ('stored_len', storedLen),
   ];
+}
+
+final class LwDataSpaceStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct types;
+  external LwSliceStruct flags;
+  external LwSliceStruct values;
+  external LwSliceStruct ownTypes;
+}
+
+/// A data space: the run of the top types it holds values of, and how it holds each.
+extension type const LwDataSpace._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwDataSpaceStruct get ref => Pointer<LwDataSpaceStruct>.fromAddress(address).ref;
+
+  /// the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of id 0
+  int get id => _i32(address);
+
+  /// a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
+  List<LwType> get types => LwSlice<LwType>._(address + 8, 8, (int e) => LwType._(_ptr(e)));
+
+  /// one for each of `types`
+  List<LwDataSpaceFlags> get flags =>
+      LwSlice<LwDataSpaceFlags>._(address + 24, 4, (int e) => LwDataSpaceFlags(_u32(e)));
+
+  /// the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags hold a
+  /// whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose other
+  /// members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant or
+  /// before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
+  List<LwValue> get values => LwSlice<LwValue>._(address + 40, 24, LwValue._);
+
+  /// of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
+  List<LwType> get ownTypes => LwSlice<LwType>._(address + 56, 120, LwType._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('types', _refs('Type', types)),
+    ('flags', flags),
+    ('values', _refs('Value', values)),
+    ('own_types', _refs('Type', ownTypes)),
+  ];
+}
+
+final class LwHeapStruct extends Struct {
+  external Pointer<LwObjectStruct> root;
+  external LwSliceStruct paint;
+}
+
+/// A front panel or a block diagram: a tree of objects under one root.
+extension type const LwHeap._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwHeapStruct get ref => Pointer<LwHeapStruct>.fromAddress(address).ref;
+
+  LwObject get root => LwObject._(_ptr(address));
+
+  /// Computed by parse: what a viewer paints of the heap, in the order to paint it
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('root', _ref('Object', root.address)),
+    ('paint', _refs('Paint', paint)),
+  ];
+}
+
+final class LwCompactNodeStruct extends Struct {
+  @Uint8()
+  external int form;
+  @Uint16()
+  external int id;
+  @Uint16()
+  external int class$;
+  @Bool()
+  external bool keepsUid;
+  @Uint32()
+  external int len;
+  external LwSliceStruct bytes;
+  external LwSliceStruct nodes;
+}
+
+/// A node of a compact heap: what it is, its field id in what holds it, and what it holds by `form`.
+extension type const LwCompactNode._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCompactNodeStruct get ref => Pointer<LwCompactNodeStruct>.fromAddress(address).ref;
+
+  LwCompactNodeForm get form => LwCompactNodeForm.of(_u8(address));
+
+  /// of a list item, the root and a field of a record, the id as the file stores it
+  LwFieldId get id => LwFieldId(_u16(address + 2));
+
+  /// of an object or a record
+  LwClass get class$ => LwClass(_u16(address + 4));
+
+  /// of an object or a reference, whether it keeps a uid apart; one that does not names none
+  bool get keepsUid => _u8(address + 6) != 0;
+
+  /// of a list, its length
+  int get len => _u32(address + 8);
+
+  /// of a number, its zero to four bytes; of bytes, the bytes
+  Uint8List get bytes => _u8s(address + 16);
+
+  /// of an object, a record or a list, the nodes it holds in the order the file stores them
+  List<LwCompactNode> get nodes => LwSlice<LwCompactNode>._(address + 32, 48, LwCompactNode._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('form', form),
+    ('id', id),
+    ('class', class$),
+    ('keeps_uid', keepsUid),
+    ('len', len),
+    ('bytes', bytes),
+    ('nodes', _refs('CompactNode', nodes)),
+  ];
+}
+
+final class LwCompactHeapStruct extends Struct {
+  external LwCompactNodeStruct root;
+  external LwSliceStruct unknownValues;
+}
+
+/// A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
+/// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in
+/// `unknown_values`, or names none.
+extension type const LwCompactHeap._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCompactHeapStruct get ref => Pointer<LwCompactHeapStruct>.fromAddress(address).ref;
+
+  LwCompactNode get root => LwCompactNode._(address);
+  Uint16List get unknownValues => _u16s(address + 48);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('root', _ref('CompactNode', root.address)),
+    ('unknown_values', unknownValues),
+  ];
+}
+
+final class LwIconStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  @Uint32()
+  external int depth;
+  @Array(1024)
+  external Array<Uint8> pixels;
+}
+
+/// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
+/// icons of many ids.
+extension type const LwIcon._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwIconStruct get ref => Pointer<LwIconStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+
+  /// empty when it has none
+  String get name => _text(address + 8);
+  LwIconDepth get depth => LwIconDepth.of(_u32(address + 24));
+
+  /// the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
+  /// `rgb`
+  Uint8List get pixels => _u8n(address + 28, 1024);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
+}
+
+final class LwFontsStruct extends Struct {
+  @Uint16()
+  external int platform;
+  external LwSliceStruct items;
+}
+
+/// The fonts of a document; the first three are predefined.
+extension type const LwFonts._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwFontsStruct get ref => Pointer<LwFontsStruct>.fromAddress(address).ref;
+
+  int get platform => _u16(address);
+  List<LwFont> get items => LwSlice<LwFont>._(address + 8, 32, LwFont._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('platform', platform), ('items', _refs('Font', items))];
+}
+
+final class LwRectStruct extends Struct {
+  @Int16()
+  external int top;
+  @Int16()
+  external int left;
+  @Int16()
+  external int bottom;
+  @Int16()
+  external int right;
+}
+
+extension type const LwRect._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwRectStruct get ref => Pointer<LwRectStruct>.fromAddress(address).ref;
+
+  int get top => _i16(address);
+  int get left => _i16(address + 2);
+  int get bottom => _i16(address + 4);
+  int get right => _i16(address + 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
+}
+
+final class LwHistoryStruct extends Struct {
+  @Uint32()
+  external int flags;
+  @Uint32()
+  external int revision;
+  @Uint32()
+  external int unknown16;
+  external LwRectStruct unknownRect;
+  @Uint32()
+  external int unknown36;
+}
+
+/// The revision history of a VI, which the History window shows.
+extension type const LwHistory._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwHistoryStruct get ref => Pointer<LwHistoryStruct>.fromAddress(address).ref;
+
+  int get flags => _u32(address);
+
+  /// the revision number
+  int get revision => _u32(address + 4);
+  int get unknown16 => _u32(address + 8);
+  LwRect get unknownRect => LwRect._(address + 12);
+  int get unknown36 => _u32(address + 20);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('flags', flags),
+    ('revision', revision),
+    ('unknown_16', unknown16),
+    ('unknown_rect', _ref('Rect', unknownRect.address)),
+    ('unknown_36', unknown36),
+  ];
+}
+
+final class LwStoredTextStruct extends Struct {
+  external LwSliceStruct text;
+  @Bool()
+  external bool padded;
+}
+
+/// A text after a word that counts its bytes, as STRG and HLPW store one.
+extension type const LwStoredText._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwStoredTextStruct get ref => Pointer<LwStoredTextStruct>.fromAddress(address).ref;
+
+  String get text => _text(address);
+  bool get padded => _u8(address + 16) != 0;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('text', text), ('padded', padded)];
+}
+
+final class LwPathStruct extends Struct {
+  @Uint32()
+  external int kind;
+  @Uint32()
+  external int base;
+  external LwSliceStruct components;
+}
+
+/// A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its
+/// components.
+extension type const LwPath._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPathStruct get ref => Pointer<LwPathStruct>.fromAddress(address).ref;
+
+  LwPathKind get kind => LwPathKind(_u32(address));
+
+  /// of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first
+  /// component, such as `<vilib>`; `file_system` for a path that names none
+  LwPathBase get base => LwPathBase.of(_u32(address + 4));
+
+  /// the components after `base`
+  List<String> get components => LwSlice<String>._(address + 8, 16, _text);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('kind', kind), ('base', base), ('components', components)];
+}
+
+final class LwCodeStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct bytes;
+}
+
+/// The compiled code of a VI for one target.
+extension type const LwCode._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCodeStruct get ref => Pointer<LwCodeStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  Uint8List get bytes => _u8s(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('bytes', bytes)];
+}
+
+final class LwPictureStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct file;
+}
+
+/// A picture of a document, a whole PNG or MNG file.
+extension type const LwPicture._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPictureStruct get ref => Pointer<LwPictureStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  Uint8List get file => _u8s(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('file', file)];
+}
+
+final class LwImageStruct extends Struct {
+  @Int32()
+  external int id;
+  @Uint16()
+  external int width;
+  @Uint16()
+  external int height;
+  @Uint16()
+  external int depth;
+  @Uint16()
+  external int unknown16;
+  @Uint32()
+  external int unknown22;
+  @Uint32()
+  external int unknown40;
+  @Uint16()
+  external int unknown44;
+  @Uint16()
+  external int unknown46;
+  @Uint32()
+  external int form;
+  external LwSliceStruct data;
+  external LwSliceStruct unknown;
+}
+
+/// An image of a document, which an XNode and other objects draw: its size and depth, and a PNG file or the
+/// pixels of a raster.
+extension type const LwImage._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwImageStruct get ref => Pointer<LwImageStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  int get width => _u16(address + 4);
+  int get height => _u16(address + 6);
+
+  /// bits per pixel
+  int get depth => _u16(address + 8);
+  int get unknown16 => _u16(address + 10);
+  int get unknown22 => _u32(address + 12);
+  int get unknown40 => _u32(address + 16);
+  int get unknown44 => _u16(address + 20);
+  int get unknown46 => _u16(address + 22);
+  LwImageForm get form => LwImageForm.of(_u32(address + 24));
+
+  /// the PNG file, or the pixels of a raster, rows top first
+  Uint8List get data => _u8s(address + 32);
+  Uint8List get unknown => _u8s(address + 48);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('width', width),
+    ('height', height),
+    ('depth', depth),
+    ('unknown_16', unknown16),
+    ('unknown_22', unknown22),
+    ('unknown_40', unknown40),
+    ('unknown_44', unknown44),
+    ('unknown_46', unknown46),
+    ('form', form),
+    ('data', data),
+    ('unknown', unknown),
+  ];
+}
+
+final class LwMetafileRectStruct extends Struct {
+  @Int32()
+  external int left;
+  @Int32()
+  external int top;
+  @Int32()
+  external int right;
+  @Int32()
+  external int bottom;
+}
+
+extension type const LwMetafileRect._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwMetafileRectStruct get ref => Pointer<LwMetafileRectStruct>.fromAddress(address).ref;
+
+  int get left => _i32(address);
+  int get top => _i32(address + 4);
+  int get right => _i32(address + 8);
+  int get bottom => _i32(address + 12);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('left', left), ('top', top), ('right', right), ('bottom', bottom)];
+}
+
+final class LwMetafileStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwMetafileRectStruct bounds;
+  external LwMetafileRectStruct frame;
+  @Uint32()
+  external int version;
+  @Uint32()
+  external int size;
+  @Uint32()
+  external int recordCount;
+  @Uint16()
+  external int handleCount;
+  @Uint32()
+  external int descriptionLength;
+  @Uint32()
+  external int descriptionOffset;
+  @Uint32()
+  external int paletteEntries;
+  @Uint32()
+  external int deviceWidth;
+  @Uint32()
+  external int deviceHeight;
+  @Uint32()
+  external int deviceWidthMm;
+  @Uint32()
+  external int deviceHeightMm;
+  external LwSliceStruct headerRest;
+  external LwSliceStruct records;
+  external LwSliceStruct rest;
+}
+
+/// A Windows enhanced metafile (WEMF): its header, then its records, the end record last.
+extension type const LwMetafile._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwMetafileStruct get ref => Pointer<LwMetafileStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+
+  /// in device units
+  LwMetafileRect get bounds => LwMetafileRect._(address + 4);
+
+  /// in hundredths of a millimeter
+  LwMetafileRect get frame => LwMetafileRect._(address + 20);
+  int get version => _u32(address + 36);
+
+  /// the size of the metafile the header states
+  int get size => _u32(address + 40);
+
+  /// the count of records the header states
+  int get recordCount => _u32(address + 44);
+  int get handleCount => _u16(address + 48);
+  int get descriptionLength => _u32(address + 52);
+  int get descriptionOffset => _u32(address + 56);
+  int get paletteEntries => _u32(address + 60);
+
+  /// the size of the reference device, in pixels
+  int get deviceWidth => _u32(address + 64);
+  int get deviceHeight => _u32(address + 68);
+
+  /// the size of the reference device, in millimeters
+  int get deviceWidthMm => _u32(address + 72);
+  int get deviceHeightMm => _u32(address + 76);
+
+  /// the bytes of the header past its fields
+  Uint8List get headerRest => _u8s(address + 80);
+  List<LwMetafileRecord> get records => LwSlice<LwMetafileRecord>._(address + 96, 88, LwMetafileRecord._);
+
+  /// the bytes after the end record
+  Uint8List get rest => _u8s(address + 112);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('bounds', _ref('MetafileRect', bounds.address)),
+    ('frame', _ref('MetafileRect', frame.address)),
+    ('version', version),
+    ('size', size),
+    ('record_count', recordCount),
+    ('handle_count', handleCount),
+    ('description_length', descriptionLength),
+    ('description_offset', descriptionOffset),
+    ('palette_entries', paletteEntries),
+    ('device_width', deviceWidth),
+    ('device_height', deviceHeight),
+    ('device_width_mm', deviceWidthMm),
+    ('device_height_mm', deviceHeightMm),
+    ('header_rest', headerRest),
+    ('records', _refs('MetafileRecord', records)),
+    ('rest', rest),
+  ];
+}
+
+final class LwTextRecordStruct extends Struct {
+  @Int32()
+  external int id;
+  @Uint32()
+  external int unknown0;
+  @Uint32()
+  external int unknown4;
+  @Uint32()
+  external int unknown8;
+  external LwRectStruct bounds;
+  @Array(4)
+  external Array<Uint32> unknown20;
+  @Array(2)
+  external Array<Uint32> unknown36;
+  @Array(7)
+  external Array<Uint32> unknown44;
+  external LwSliceStruct runs;
+}
+
+/// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
+/// names by id.
+extension type const LwTextRecord._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwTextRecordStruct get ref => Pointer<LwTextRecordStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  int get unknown0 => _u32(address + 4);
+  int get unknown4 => _u32(address + 8);
+  int get unknown8 => _u32(address + 12);
+  LwRect get bounds => LwRect._(address + 16);
+  Uint32List get unknown20 => _u32n(address + 24, 4);
+  Uint32List get unknown36 => _u32n(address + 40, 2);
+  Uint32List get unknown44 => _u32n(address + 48, 7);
+
+  /// the texts of its runs, in order
+  List<String> get runs => LwSlice<String>._(address + 80, 16, _text);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('unknown_0', unknown0),
+    ('unknown_4', unknown4),
+    ('unknown_8', unknown8),
+    ('bounds', _ref('Rect', bounds.address)),
+    ('unknown_20', unknown20),
+    ('unknown_36', unknown36),
+    ('unknown_44', unknown44),
+    ('runs', runs),
+  ];
+}
+
+final class LwPageSetupStruct extends Struct {
+  @Uint32()
+  external int unknown4;
+  @Uint32()
+  external int unknown8;
+  @Uint32()
+  external int unknown12;
+  @Uint16()
+  external int printableHeightPixels;
+  @Uint16()
+  external int printableWidthPixels;
+  @Uint16()
+  external int printableHeightPoints;
+  @Uint16()
+  external int printableWidthPoints;
+  @Uint32()
+  external int pixelsPerPoint;
+  @Uint32()
+  external int unknown36;
+  @Uint32()
+  external int unknown40;
+  @Uint32()
+  external int unknown44;
+  @Array(4)
+  external Array<Uint32> unknown76;
+  @Array(4)
+  external Array<Uint32> margins;
+  @Uint32()
+  external int unknown108;
+  @Array(2)
+  external Array<Uint16> unknown112;
+  @Float()
+  external double unknown116;
+  external LwSliceStruct unknownTail;
+}
+
+/// The page setup of a VI for printing.
+extension type const LwPageSetup._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPageSetupStruct get ref => Pointer<LwPageSetupStruct>.fromAddress(address).ref;
+
+  int get unknown4 => _u32(address);
+  int get unknown8 => _u32(address + 4);
+  int get unknown12 => _u32(address + 8);
+  int get printableHeightPixels => _u16(address + 12);
+  int get printableWidthPixels => _u16(address + 14);
+  int get printableHeightPoints => _u16(address + 16);
+  int get printableWidthPoints => _u16(address + 18);
+  int get pixelsPerPoint => _u32(address + 20);
+  int get unknown36 => _u32(address + 24);
+  int get unknown40 => _u32(address + 28);
+  int get unknown44 => _u32(address + 32);
+  Uint32List get unknown76 => _u32n(address + 36, 4);
+  Uint32List get margins => _u32n(address + 52, 4);
+  int get unknown108 => _u32(address + 68);
+  Uint16List get unknown112 => _u16n(address + 72, 2);
+  double get unknown116 => _f32(address + 76);
+  Uint32List get unknownTail => _u32s(address + 80);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('unknown_4', unknown4),
+    ('unknown_8', unknown8),
+    ('unknown_12', unknown12),
+    ('printable_height_pixels', printableHeightPixels),
+    ('printable_width_pixels', printableWidthPixels),
+    ('printable_height_points', printableHeightPoints),
+    ('printable_width_points', printableWidthPoints),
+    ('pixels_per_point', pixelsPerPoint),
+    ('unknown_36', unknown36),
+    ('unknown_40', unknown40),
+    ('unknown_44', unknown44),
+    ('unknown_76', unknown76),
+    ('margins', margins),
+    ('unknown_108', unknown108),
+    ('unknown_112', unknown112),
+    ('unknown_116', unknown116),
+    ('unknown_tail', unknownTail),
+  ];
+}
+
+final class LwBookmarksStruct extends Struct {
+  external LwSliceStruct unknownNumbered;
+  external LwSliceStruct items;
+}
+
+/// The bookmarks of the block diagram: free labels whose text holds a word led by '#'.
+extension type const LwBookmarks._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwBookmarksStruct get ref => Pointer<LwBookmarksStruct>.fromAddress(address).ref;
+
+  List<LwNumberedBookmark> get unknownNumbered => LwSlice<LwNumberedBookmark>._(address, 32, LwNumberedBookmark._);
+  List<LwBookmark> get items => LwSlice<LwBookmark>._(address + 16, 24, LwBookmark._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('unknown_numbered', _refs('NumberedBookmark', unknownNumbered)),
+    ('items', _refs('Bookmark', items)),
+  ];
+}
+
+final class LwFileStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external LwDocStruct doc;
+  external Pointer<LwStoredTextStruct> description;
+  external Pointer<LwSliceStruct> windowTitle;
+  external Pointer<LwSliceStruct> unknownTexts;
+  external Pointer<LwListingStruct> listing;
+}
+
+/// A whole file that a document holds, and what an LLB keeps about it beside it.
+extension type const LwFile._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwFileStruct get ref => Pointer<LwFileStruct>.fromAddress(address).ref;
+
+  /// the id that ties the file to the other resources about it
+  int get id => _i32(address);
+
+  /// empty when it has none
+  String get name => _text(address + 8);
+  LwDoc get doc => LwDoc._(address + 24);
+
+  /// of a member of an LLB, its description
+  LwStoredText? get description => _maybe(_ptr(address + 912), LwStoredText._);
+
+  /// of a member of an LLB, its window title
+  String? get windowTitle => _maybe(_ptr(address + 920), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 928), (int p) => LwSlice<String>._(p, 16, _text));
+
+  /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
+  LwListing? get listing => _maybe(_ptr(address + 936), LwListing._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('doc', _ref('Doc', doc.address)),
+    ('description', _ref('StoredText', description?.address)),
+    ('window_title', windowTitle),
+    ('unknown_texts', unknownTexts),
+    ('listing', _ref('Listing', listing?.address)),
+  ];
+}
+
+final class LwOtherFileStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external LwSliceStruct bytes;
+  external Pointer<LwListingStruct> listing;
+}
+
+/// A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
+extension type const LwOtherFile._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwOtherFileStruct get ref => Pointer<LwOtherFileStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  String get name => _text(address + 8);
+  Uint8List get bytes => _u8s(address + 24);
+
+  /// what the LLB's directory lists of it beside its id and name
+  LwListing? get listing => _maybe(_ptr(address + 40), LwListing._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('bytes', bytes),
+    ('listing', _ref('Listing', listing?.address)),
+  ];
+}
+
+final class LwPaletteStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external Pointer<LwSliceStruct> unknownTexts;
+  external Pointer<Uint8> unknownFlag;
+  external Pointer<LwSliceStruct> unknownPaths;
+  external Pointer<LwPathStruct> unknownPath;
+  external Pointer<LwSliceStruct> unknownStrings;
+  external Pointer<LwSliceStruct> helpTag;
+  external Pointer<Uint32> unknownPalm;
+}
+
+/// A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
+extension type const LwPalette._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPaletteStruct get ref => Pointer<LwPaletteStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  String get name => _text(address + 8);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 24), (int p) => LwSlice<String>._(p, 16, _text));
+  int? get unknownFlag => _maybe(_ptr(address + 32), _u8);
+  List<LwPath>? get unknownPaths => _maybe(_ptr(address + 40), (int p) => LwSlice<LwPath>._(p, 24, LwPath._));
+  LwPath? get unknownPath => _maybe(_ptr(address + 48), LwPath._);
+  List<String>? get unknownStrings => _maybe(_ptr(address + 56), (int p) => LwSlice<String>._(p, 16, _text));
+
+  /// the topic of the palette in its help file
+  String? get helpTag => _maybe(_ptr(address + 64), _text);
+  int? get unknownPalm => _maybe(_ptr(address + 72), _u32);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('unknown_texts', unknownTexts),
+    ('unknown_flag', unknownFlag),
+    ('unknown_paths', _refs('Path', unknownPaths)),
+    ('unknown_path', _ref('Path', unknownPath?.address)),
+    ('unknown_strings', unknownStrings),
+    ('help_tag', helpTag),
+    ('unknown_palm', unknownPalm),
+  ];
+}
+
+final class LwResourceStruct extends Struct {
+  @Array(4)
+  external Array<Uint8> tag;
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external LwSliceStruct body;
+}
+
+/// A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
+extension type const LwResource._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwResourceStruct get ref => Pointer<LwResourceStruct>.fromAddress(address).ref;
+
+  Uint8List get tag => _u8n(address, 4);
+  int get id => _i32(address + 4);
+
+  /// empty when it has none
+  String get name => _text(address + 8);
+  Uint8List get body => _u8s(address + 24);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('tag', tag), ('id', id), ('name', name), ('body', body)];
+}
+
+final class LwCatalogFieldStruct extends Struct {
+  @Uint16()
+  external int id;
+  @Uint8()
+  external int holds;
+  @Uint8()
+  external int width;
+}
+
+extension type const LwCatalogField._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogFieldStruct get ref => Pointer<LwCatalogFieldStruct>.fromAddress(address).ref;
+
+  LwFieldId get id => LwFieldId(_u16(address));
+  LwHolds get holds => LwHolds.of(_u8(address + 2));
+  LwWidth get width => LwWidth.of(_u8(address + 3));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('holds', holds), ('width', width)];
+}
+
+final class LwCatalogKindOfStruct extends Struct {
+  @Uint8()
+  external int kind;
+  external LwSliceStruct classes;
+}
+
+extension type const LwCatalogKindOf._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogKindOfStruct get ref => Pointer<LwCatalogKindOfStruct>.fromAddress(address).ref;
+
+  LwKind get kind => LwKind.of(_u8(address));
+  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('kind', kind), ('classes', classes)];
+}
+
+final class LwCatalogReleaseStruct extends Struct {
+  @Uint8()
+  external int major;
+  @Uint8()
+  external int minor;
+}
+
+/// A LabVIEW release, major then minor.
+extension type const LwCatalogRelease._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogReleaseStruct get ref => Pointer<LwCatalogReleaseStruct>.fromAddress(address).ref;
+
+  int get major => _u8(address);
+  int get minor => _u8(address + 1);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('major', major), ('minor', minor)];
+}
+
+final class LwCatalogAlwaysStruct extends Struct {
+  @Uint16()
+  external int field;
+  external LwSliceStruct classes;
+  external LwCatalogReleaseStruct from;
+  external LwCatalogReleaseStruct before;
+}
+
+/// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
+/// `from` and before `before` saved. Every other field it writes only where its value differs from its
+/// default, which the member that holds it declares.
+extension type const LwCatalogAlways._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogAlwaysStruct get ref => Pointer<LwCatalogAlwaysStruct>.fromAddress(address).ref;
+
+  LwFieldId get field => LwFieldId(_u16(address));
+  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
+  LwCatalogRelease get from => LwCatalogRelease._(address + 24);
+  LwCatalogRelease get before => LwCatalogRelease._(address + 26);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('field', field),
+    ('classes', classes),
+    ('from', _ref('CatalogRelease', from.address)),
+    ('before', _ref('CatalogRelease', before.address)),
+  ];
+}
+
+final class LwCatalogReplacementStruct extends Struct {
+  @Uint16()
+  external int field;
+  @Uint16()
+  external int by;
+  external LwSliceStruct classes;
+}
+
+/// A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
+/// whatever `always` says.
+extension type const LwCatalogReplacement._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogReplacementStruct get ref => Pointer<LwCatalogReplacementStruct>.fromAddress(address).ref;
+
+  LwFieldId get field => LwFieldId(_u16(address));
+  LwFieldId get by => LwFieldId(_u16(address + 2));
+  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('field', field), ('by', by), ('classes', classes)];
+}
+
+final class LwCatalogDataSpaceHeldStruct extends Struct {
+  @Uint16()
+  external int field;
+  external LwSliceStruct classes;
+  external LwCatalogReleaseStruct before;
+}
+
+/// A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
+/// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and
+/// the field is written with no bytes or not at all.
+extension type const LwCatalogDataSpaceHeld._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogDataSpaceHeldStruct get ref => Pointer<LwCatalogDataSpaceHeldStruct>.fromAddress(address).ref;
+
+  LwFieldId get field => LwFieldId(_u16(address));
+  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
+  LwCatalogRelease get before => LwCatalogRelease._(address + 24);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('field', field),
+    ('classes', classes),
+    ('before', _ref('CatalogRelease', before.address)),
+  ];
+}
+
+final class LwCatalogPlacementStruct extends Struct {
+  external LwSliceStruct classes;
+  @Uint16()
+  external int field;
+  @Uint8()
+  external int side;
+  @Uint16()
+  external int of;
+}
+
+/// A field that the objects of `classes` write just before or just after another, not where `order` puts it.
+extension type const LwCatalogPlacement._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogPlacementStruct get ref => Pointer<LwCatalogPlacementStruct>.fromAddress(address).ref;
+
+  List<LwClass> get classes => LwSlice<LwClass>._(address, 2, (int e) => LwClass(_u16(e)));
+  LwFieldId get field => LwFieldId(_u16(address + 16));
+  LwSide get side => LwSide.of(_u8(address + 18));
+  LwFieldId get of => LwFieldId(_u16(address + 20));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('classes', classes), ('field', field), ('side', side), ('of', of)];
+}
+
+final class LwCatalogRecordFieldStruct extends Struct {
+  @Uint16()
+  external int class$;
+  @Uint16()
+  external int id;
+  @Uint8()
+  external int holds;
+  @Uint8()
+  external int width;
+}
+
+extension type const LwCatalogRecordField._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogRecordFieldStruct get ref => Pointer<LwCatalogRecordFieldStruct>.fromAddress(address).ref;
+
+  LwClass get class$ => LwClass(_u16(address));
+  LwFieldId get id => LwFieldId(_u16(address + 2));
+  LwHolds get holds => LwHolds.of(_u8(address + 4));
+  LwWidth get width => LwWidth.of(_u8(address + 5));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', class$), ('id', id), ('holds', holds), ('width', width)];
+}
+
+final class LwCatalogTypeCodeStruct extends Struct {
+  @Uint8()
+  external int code;
+  @Uint8()
+  external int shape;
+  @Uint8()
+  external int number;
+  @Uint8()
+  external int family;
+}
+
+/// What a type of a code holds.
+extension type const LwCatalogTypeCode._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogTypeCodeStruct get ref => Pointer<LwCatalogTypeCodeStruct>.fromAddress(address).ref;
+
+  LwTypeCode get code => LwTypeCode(_u8(address));
+
+  /// the member of the type's `as` it holds
+  LwShape get shape => LwShape.of(_u8(address + 1));
+
+  /// how a number of the type is held
+  LwNumber get number => LwNumber.of(_u8(address + 2));
+
+  /// the family of values the type holds
+  LwFamily get family => LwFamily.of(_u8(address + 3));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('code', code),
+    ('shape', shape),
+    ('number', number),
+    ('family', family),
+  ];
+}
+
+final class LwCatalogRefnumKindStruct extends Struct {
+  @Uint16()
+  external int kind;
+  @Uint8()
+  external int holds;
+  @Bool()
+  external bool clients;
+  @Bool()
+  external bool library;
+}
+
+/// What a refnum type of a kind holds.
+extension type const LwCatalogRefnumKind._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogRefnumKindStruct get ref => Pointer<LwCatalogRefnumKindStruct>.fromAddress(address).ref;
+
+  LwRefnumKind get kind => LwRefnumKind(_u16(address));
+
+  /// the member of the refnum's `as` it holds
+  LwRefnumLayoutMember get holds => LwRefnumLayoutMember.of(_u8(address + 2));
+
+  /// whether it lists the types of its clients after its kind
+  bool get clients => _u8(address + 3) != 0;
+
+  /// whether a tag refnum of the kind names a library after its values
+  bool get library => _u8(address + 4) != 0;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('holds', holds),
+    ('clients', clients),
+    ('library', library),
+  ];
+}
+
+final class LwCatalogPrimitiveStruct extends Struct {
+  @Uint32()
+  external int id;
+  external LwSliceStruct name;
+}
+
+/// A built-in function: the primResID of its nodes and its name.
+extension type const LwCatalogPrimitive._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogPrimitiveStruct get ref => Pointer<LwCatalogPrimitiveStruct>.fromAddress(address).ref;
+
+  int get id => _u32(address);
+  String get name => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name)];
+}
+
+final class LwCatalogIconOffsetStruct extends Struct {
+  @Uint32()
+  external int id;
+  @Uint8()
+  external int axis;
+  @Int16()
+  external int at;
+}
+
+/// Where the termBounds of the terminals of a built-in function count from in its node, along one axis, for
+/// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
+/// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
+/// the box leaves an odd count of pixels.
+extension type const LwCatalogIconOffset._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogIconOffsetStruct get ref => Pointer<LwCatalogIconOffsetStruct>.fromAddress(address).ref;
+
+  int get id => _u32(address);
+  LwAxis get axis => LwAxis.of(_u8(address + 4));
+  int get at => _i16(address + 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('axis', axis), ('at', at)];
+}
+
+final class LwCatalogTagNameStruct extends Struct {
+  @Array(4)
+  external Array<Uint8> tag;
+  external LwSliceStruct name;
+}
+
+/// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
+extension type const LwCatalogTagName._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogTagNameStruct get ref => Pointer<LwCatalogTagNameStruct>.fromAddress(address).ref;
+
+  Uint8List get tag => _u8n(address, 4);
+  String get name => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('tag', tag), ('name', name)];
+}
+
+final class LwCatalogProducedStruct extends Struct {
+  @Uint32()
+  external int id;
+  @Uint8()
+  external int code;
+}
+
+/// The type code of what an output terminal of a built-in function carries where the terminal names no type.
+extension type const LwCatalogProduced._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogProducedStruct get ref => Pointer<LwCatalogProducedStruct>.fromAddress(address).ref;
+
+  int get id => _u32(address);
+  LwTypeCode get code => LwTypeCode(_u8(address + 4));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('code', code)];
 }
 
 final class LwNumericStruct extends Struct {
@@ -3587,1233 +4793,6 @@ extension type const LwType._(int address) {
   ];
 }
 
-final class LwDataSpaceStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct types;
-  external LwSliceStruct flags;
-  external LwSliceStruct values;
-  external LwSliceStruct ownTypes;
-}
-
-/// A data space: the run of the top types it holds values of, and how it holds each.
-extension type const LwDataSpace._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwDataSpaceStruct get ref => Pointer<LwDataSpaceStruct>.fromAddress(address).ref;
-
-  /// the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of id 0
-  int get id => _i32(address);
-
-  /// a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
-  List<LwType> get types => LwSlice<LwType>._(address + 8, 8, (int e) => LwType._(_ptr(e)));
-
-  /// one for each of `types`
-  List<LwDataSpaceFlags> get flags =>
-      LwSlice<LwDataSpaceFlags>._(address + 24, 4, (int e) => LwDataSpaceFlags(_u32(e)));
-
-  /// the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags hold a
-  /// whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose other
-  /// members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant or
-  /// before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
-  List<LwValue> get values => LwSlice<LwValue>._(address + 40, 24, LwValue._);
-
-  /// of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
-  List<LwType> get ownTypes => LwSlice<LwType>._(address + 56, 120, LwType._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('types', _refs('Type', types)),
-    ('flags', flags),
-    ('values', _refs('Value', values)),
-    ('own_types', _refs('Type', ownTypes)),
-  ];
-}
-
-final class LwHeapStruct extends Struct {
-  external Pointer<LwObjectStruct> root;
-  external LwSliceStruct paint;
-}
-
-/// A front panel or a block diagram: a tree of objects under one root.
-extension type const LwHeap._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwHeapStruct get ref => Pointer<LwHeapStruct>.fromAddress(address).ref;
-
-  LwObject get root => LwObject._(_ptr(address));
-
-  /// Computed by parse: what a viewer paints of the heap, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('root', _ref('Object', root.address)),
-    ('paint', _refs('Paint', paint)),
-  ];
-}
-
-final class LwCompactNodeStruct extends Struct {
-  @Uint8()
-  external int form;
-  @Uint16()
-  external int id;
-  @Uint16()
-  external int class$;
-  @Bool()
-  external bool keepsUid;
-  @Uint32()
-  external int len;
-  external LwSliceStruct bytes;
-  external LwSliceStruct nodes;
-}
-
-/// A node of a compact heap: what it is, its field id in what holds it, and what it holds by `form`.
-extension type const LwCompactNode._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCompactNodeStruct get ref => Pointer<LwCompactNodeStruct>.fromAddress(address).ref;
-
-  LwCompactNodeForm get form => LwCompactNodeForm.of(_u8(address));
-
-  /// of a list item, the root and a field of a record, the id as the file stores it
-  LwFieldId get id => LwFieldId(_u16(address + 2));
-
-  /// of an object or a record
-  LwClass get class$ => LwClass(_u16(address + 4));
-
-  /// of an object or a reference, whether it keeps a uid apart; one that does not names none
-  bool get keepsUid => _u8(address + 6) != 0;
-
-  /// of a list, its length
-  int get len => _u32(address + 8);
-
-  /// of a number, its zero to four bytes; of bytes, the bytes
-  Uint8List get bytes => _u8s(address + 16);
-
-  /// of an object, a record or a list, the nodes it holds in the order the file stores them
-  List<LwCompactNode> get nodes => LwSlice<LwCompactNode>._(address + 32, 48, LwCompactNode._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('form', form),
-    ('id', id),
-    ('class', class$),
-    ('keeps_uid', keepsUid),
-    ('len', len),
-    ('bytes', bytes),
-    ('nodes', _refs('CompactNode', nodes)),
-  ];
-}
-
-final class LwCompactHeapStruct extends Struct {
-  external LwCompactNodeStruct root;
-  external LwSliceStruct unknownValues;
-}
-
-/// A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
-/// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in
-/// `unknown_values`, or names none.
-extension type const LwCompactHeap._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCompactHeapStruct get ref => Pointer<LwCompactHeapStruct>.fromAddress(address).ref;
-
-  LwCompactNode get root => LwCompactNode._(address);
-  Uint16List get unknownValues => _u16s(address + 48);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('root', _ref('CompactNode', root.address)),
-    ('unknown_values', unknownValues),
-  ];
-}
-
-final class LwIconStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  @Uint32()
-  external int depth;
-  @Array(1024)
-  external Array<Uint8> pixels;
-}
-
-/// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
-/// icons of many ids.
-extension type const LwIcon._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwIconStruct get ref => Pointer<LwIconStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-
-  /// empty when it has none
-  String get name => _text(address + 8);
-  LwIconDepth get depth => LwIconDepth.of(_u32(address + 24));
-
-  /// the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
-  /// `rgb`
-  Uint8List get pixels => _u8n(address + 28, 1024);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
-}
-
-final class LwFontsStruct extends Struct {
-  @Uint16()
-  external int platform;
-  external LwSliceStruct items;
-}
-
-/// The fonts of a document; the first three are predefined.
-extension type const LwFonts._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwFontsStruct get ref => Pointer<LwFontsStruct>.fromAddress(address).ref;
-
-  int get platform => _u16(address);
-  List<LwFont> get items => LwSlice<LwFont>._(address + 8, 32, LwFont._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('platform', platform), ('items', _refs('Font', items))];
-}
-
-final class LwRectStruct extends Struct {
-  @Int16()
-  external int top;
-  @Int16()
-  external int left;
-  @Int16()
-  external int bottom;
-  @Int16()
-  external int right;
-}
-
-extension type const LwRect._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwRectStruct get ref => Pointer<LwRectStruct>.fromAddress(address).ref;
-
-  int get top => _i16(address);
-  int get left => _i16(address + 2);
-  int get bottom => _i16(address + 4);
-  int get right => _i16(address + 6);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
-}
-
-final class LwHistoryStruct extends Struct {
-  @Uint32()
-  external int flags;
-  @Uint32()
-  external int revision;
-  @Uint32()
-  external int unknown16;
-  external LwRectStruct unknownRect;
-  @Uint32()
-  external int unknown36;
-}
-
-/// The revision history of a VI, which the History window shows.
-extension type const LwHistory._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwHistoryStruct get ref => Pointer<LwHistoryStruct>.fromAddress(address).ref;
-
-  int get flags => _u32(address);
-
-  /// the revision number
-  int get revision => _u32(address + 4);
-  int get unknown16 => _u32(address + 8);
-  LwRect get unknownRect => LwRect._(address + 12);
-  int get unknown36 => _u32(address + 20);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('flags', flags),
-    ('revision', revision),
-    ('unknown_16', unknown16),
-    ('unknown_rect', _ref('Rect', unknownRect.address)),
-    ('unknown_36', unknown36),
-  ];
-}
-
-final class LwStoredTextStruct extends Struct {
-  external LwSliceStruct text;
-  @Bool()
-  external bool padded;
-}
-
-/// A text after a word that counts its bytes, as STRG and HLPW store one.
-extension type const LwStoredText._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwStoredTextStruct get ref => Pointer<LwStoredTextStruct>.fromAddress(address).ref;
-
-  String get text => _text(address);
-  bool get padded => _u8(address + 16) != 0;
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('text', text), ('padded', padded)];
-}
-
-final class LwPathStruct extends Struct {
-  @Uint32()
-  external int kind;
-  @Uint32()
-  external int base;
-  external LwSliceStruct components;
-}
-
-/// A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its
-/// components.
-extension type const LwPath._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPathStruct get ref => Pointer<LwPathStruct>.fromAddress(address).ref;
-
-  LwPathKind get kind => LwPathKind(_u32(address));
-
-  /// of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first
-  /// component, such as `<vilib>`; `file_system` for a path that names none
-  LwPathBase get base => LwPathBase.of(_u32(address + 4));
-
-  /// the components after `base`
-  List<String> get components => LwSlice<String>._(address + 8, 16, _text);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('kind', kind), ('base', base), ('components', components)];
-}
-
-final class LwCodeStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct bytes;
-}
-
-/// The compiled code of a VI for one target.
-extension type const LwCode._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCodeStruct get ref => Pointer<LwCodeStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  Uint8List get bytes => _u8s(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('bytes', bytes)];
-}
-
-final class LwPictureStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct file;
-}
-
-/// A picture of a document, a whole PNG or MNG file.
-extension type const LwPicture._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPictureStruct get ref => Pointer<LwPictureStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  Uint8List get file => _u8s(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('file', file)];
-}
-
-final class LwImageStruct extends Struct {
-  @Int32()
-  external int id;
-  @Uint16()
-  external int width;
-  @Uint16()
-  external int height;
-  @Uint16()
-  external int depth;
-  @Uint16()
-  external int unknown16;
-  @Uint32()
-  external int unknown22;
-  @Uint32()
-  external int unknown40;
-  @Uint16()
-  external int unknown44;
-  @Uint16()
-  external int unknown46;
-  @Uint32()
-  external int form;
-  external LwSliceStruct data;
-  external LwSliceStruct unknown;
-}
-
-/// An image of a document, which an XNode and other objects draw: its size and depth, and a PNG file or the
-/// pixels of a raster.
-extension type const LwImage._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwImageStruct get ref => Pointer<LwImageStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  int get width => _u16(address + 4);
-  int get height => _u16(address + 6);
-
-  /// bits per pixel
-  int get depth => _u16(address + 8);
-  int get unknown16 => _u16(address + 10);
-  int get unknown22 => _u32(address + 12);
-  int get unknown40 => _u32(address + 16);
-  int get unknown44 => _u16(address + 20);
-  int get unknown46 => _u16(address + 22);
-  LwImageForm get form => LwImageForm.of(_u32(address + 24));
-
-  /// the PNG file, or the pixels of a raster, rows top first
-  Uint8List get data => _u8s(address + 32);
-  Uint8List get unknown => _u8s(address + 48);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('width', width),
-    ('height', height),
-    ('depth', depth),
-    ('unknown_16', unknown16),
-    ('unknown_22', unknown22),
-    ('unknown_40', unknown40),
-    ('unknown_44', unknown44),
-    ('unknown_46', unknown46),
-    ('form', form),
-    ('data', data),
-    ('unknown', unknown),
-  ];
-}
-
-final class LwMetafileRectStruct extends Struct {
-  @Int32()
-  external int left;
-  @Int32()
-  external int top;
-  @Int32()
-  external int right;
-  @Int32()
-  external int bottom;
-}
-
-extension type const LwMetafileRect._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwMetafileRectStruct get ref => Pointer<LwMetafileRectStruct>.fromAddress(address).ref;
-
-  int get left => _i32(address);
-  int get top => _i32(address + 4);
-  int get right => _i32(address + 8);
-  int get bottom => _i32(address + 12);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('left', left), ('top', top), ('right', right), ('bottom', bottom)];
-}
-
-final class LwMetafileStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwMetafileRectStruct bounds;
-  external LwMetafileRectStruct frame;
-  @Uint32()
-  external int version;
-  @Uint32()
-  external int size;
-  @Uint32()
-  external int recordCount;
-  @Uint16()
-  external int handleCount;
-  @Uint32()
-  external int descriptionLength;
-  @Uint32()
-  external int descriptionOffset;
-  @Uint32()
-  external int paletteEntries;
-  @Uint32()
-  external int deviceWidth;
-  @Uint32()
-  external int deviceHeight;
-  @Uint32()
-  external int deviceWidthMm;
-  @Uint32()
-  external int deviceHeightMm;
-  external LwSliceStruct headerRest;
-  external LwSliceStruct records;
-  external LwSliceStruct rest;
-}
-
-/// A Windows enhanced metafile (WEMF): its header, then its records, the end record last.
-extension type const LwMetafile._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwMetafileStruct get ref => Pointer<LwMetafileStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-
-  /// in device units
-  LwMetafileRect get bounds => LwMetafileRect._(address + 4);
-
-  /// in hundredths of a millimeter
-  LwMetafileRect get frame => LwMetafileRect._(address + 20);
-  int get version => _u32(address + 36);
-
-  /// the size of the metafile the header states
-  int get size => _u32(address + 40);
-
-  /// the count of records the header states
-  int get recordCount => _u32(address + 44);
-  int get handleCount => _u16(address + 48);
-  int get descriptionLength => _u32(address + 52);
-  int get descriptionOffset => _u32(address + 56);
-  int get paletteEntries => _u32(address + 60);
-
-  /// the size of the reference device, in pixels
-  int get deviceWidth => _u32(address + 64);
-  int get deviceHeight => _u32(address + 68);
-
-  /// the size of the reference device, in millimeters
-  int get deviceWidthMm => _u32(address + 72);
-  int get deviceHeightMm => _u32(address + 76);
-
-  /// the bytes of the header past its fields
-  Uint8List get headerRest => _u8s(address + 80);
-  List<LwMetafileRecord> get records => LwSlice<LwMetafileRecord>._(address + 96, 88, LwMetafileRecord._);
-
-  /// the bytes after the end record
-  Uint8List get rest => _u8s(address + 112);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('bounds', _ref('MetafileRect', bounds.address)),
-    ('frame', _ref('MetafileRect', frame.address)),
-    ('version', version),
-    ('size', size),
-    ('record_count', recordCount),
-    ('handle_count', handleCount),
-    ('description_length', descriptionLength),
-    ('description_offset', descriptionOffset),
-    ('palette_entries', paletteEntries),
-    ('device_width', deviceWidth),
-    ('device_height', deviceHeight),
-    ('device_width_mm', deviceWidthMm),
-    ('device_height_mm', deviceHeightMm),
-    ('header_rest', headerRest),
-    ('records', _refs('MetafileRecord', records)),
-    ('rest', rest),
-  ];
-}
-
-final class LwPiccStruct extends Struct {
-  @Int32()
-  external int id;
-  @Array(6)
-  external Array<Uint16> unknown;
-}
-
-extension type const LwPicc._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPiccStruct get ref => Pointer<LwPiccStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  Uint16List get unknown => _u16n(address + 4, 6);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('unknown', unknown)];
-}
-
-final class LwTextRecordStruct extends Struct {
-  @Int32()
-  external int id;
-  @Uint32()
-  external int unknown0;
-  @Uint32()
-  external int unknown4;
-  @Uint32()
-  external int unknown8;
-  external LwRectStruct bounds;
-  @Array(4)
-  external Array<Uint32> unknown20;
-  @Array(2)
-  external Array<Uint32> unknown36;
-  @Array(7)
-  external Array<Uint32> unknown44;
-  external LwSliceStruct runs;
-}
-
-/// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
-/// names by id.
-extension type const LwTextRecord._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwTextRecordStruct get ref => Pointer<LwTextRecordStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  int get unknown0 => _u32(address + 4);
-  int get unknown4 => _u32(address + 8);
-  int get unknown8 => _u32(address + 12);
-  LwRect get bounds => LwRect._(address + 16);
-  Uint32List get unknown20 => _u32n(address + 24, 4);
-  Uint32List get unknown36 => _u32n(address + 40, 2);
-  Uint32List get unknown44 => _u32n(address + 48, 7);
-
-  /// the texts of its runs, in order
-  List<String> get runs => LwSlice<String>._(address + 80, 16, _text);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('unknown_0', unknown0),
-    ('unknown_4', unknown4),
-    ('unknown_8', unknown8),
-    ('bounds', _ref('Rect', bounds.address)),
-    ('unknown_20', unknown20),
-    ('unknown_36', unknown36),
-    ('unknown_44', unknown44),
-    ('runs', runs),
-  ];
-}
-
-final class LwPageSetupStruct extends Struct {
-  @Uint32()
-  external int unknown4;
-  @Uint32()
-  external int unknown8;
-  @Uint32()
-  external int unknown12;
-  @Uint16()
-  external int printableHeightPixels;
-  @Uint16()
-  external int printableWidthPixels;
-  @Uint16()
-  external int printableHeightPoints;
-  @Uint16()
-  external int printableWidthPoints;
-  @Uint32()
-  external int pixelsPerPoint;
-  @Uint32()
-  external int unknown36;
-  @Uint32()
-  external int unknown40;
-  @Uint32()
-  external int unknown44;
-  @Array(4)
-  external Array<Uint32> unknown76;
-  @Array(4)
-  external Array<Uint32> margins;
-  @Uint32()
-  external int unknown108;
-  @Array(2)
-  external Array<Uint16> unknown112;
-  @Float()
-  external double unknown116;
-  external LwSliceStruct unknownTail;
-}
-
-/// The page setup of a VI for printing.
-extension type const LwPageSetup._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPageSetupStruct get ref => Pointer<LwPageSetupStruct>.fromAddress(address).ref;
-
-  int get unknown4 => _u32(address);
-  int get unknown8 => _u32(address + 4);
-  int get unknown12 => _u32(address + 8);
-  int get printableHeightPixels => _u16(address + 12);
-  int get printableWidthPixels => _u16(address + 14);
-  int get printableHeightPoints => _u16(address + 16);
-  int get printableWidthPoints => _u16(address + 18);
-  int get pixelsPerPoint => _u32(address + 20);
-  int get unknown36 => _u32(address + 24);
-  int get unknown40 => _u32(address + 28);
-  int get unknown44 => _u32(address + 32);
-  Uint32List get unknown76 => _u32n(address + 36, 4);
-  Uint32List get margins => _u32n(address + 52, 4);
-  int get unknown108 => _u32(address + 68);
-  Uint16List get unknown112 => _u16n(address + 72, 2);
-  double get unknown116 => _f32(address + 76);
-  Uint32List get unknownTail => _u32s(address + 80);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_4', unknown4),
-    ('unknown_8', unknown8),
-    ('unknown_12', unknown12),
-    ('printable_height_pixels', printableHeightPixels),
-    ('printable_width_pixels', printableWidthPixels),
-    ('printable_height_points', printableHeightPoints),
-    ('printable_width_points', printableWidthPoints),
-    ('pixels_per_point', pixelsPerPoint),
-    ('unknown_36', unknown36),
-    ('unknown_40', unknown40),
-    ('unknown_44', unknown44),
-    ('unknown_76', unknown76),
-    ('margins', margins),
-    ('unknown_108', unknown108),
-    ('unknown_112', unknown112),
-    ('unknown_116', unknown116),
-    ('unknown_tail', unknownTail),
-  ];
-}
-
-final class LwBookmarksStruct extends Struct {
-  external LwSliceStruct unknownNumbered;
-  external LwSliceStruct items;
-}
-
-/// The bookmarks of the block diagram: free labels whose text holds a word led by '#'.
-extension type const LwBookmarks._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwBookmarksStruct get ref => Pointer<LwBookmarksStruct>.fromAddress(address).ref;
-
-  List<LwNumberedBookmark> get unknownNumbered => LwSlice<LwNumberedBookmark>._(address, 32, LwNumberedBookmark._);
-  List<LwBookmark> get items => LwSlice<LwBookmark>._(address + 16, 24, LwBookmark._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_numbered', _refs('NumberedBookmark', unknownNumbered)),
-    ('items', _refs('Bookmark', items)),
-  ];
-}
-
-final class LwFacadeRectStruct extends Struct {
-  @Uint16()
-  external int unknown0;
-  external LwRectStruct bounds;
-}
-
-extension type const LwFacadeRect._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwFacadeRectStruct get ref => Pointer<LwFacadeRectStruct>.fromAddress(address).ref;
-
-  int get unknown0 => _u16(address);
-  LwRect get bounds => LwRect._(address + 2);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('bounds', _ref('Rect', bounds.address))];
-}
-
-final class LwStrAsUnion extends Union {
-  external LwSliceStruct text;
-  external Pointer<LwVariantStruct> variant;
-}
-
-final class LwStrStruct extends Struct {
-  @Int32()
-  external int id;
-  @Uint32()
-  external int kind;
-  external LwStrAsUnion as;
-}
-
-/// A STR resource: one Pascal string filling it, else a flattened variant.
-extension type const LwStr._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwStrStruct get ref => Pointer<LwStrStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  LwStrKind get kind => LwStrKind.of(_u32(address + 4));
-
-  /// Null unless `kind` selects it.
-  String? get text => _u32(address + 4) == 0 ? _text(address + 8) : null;
-
-  /// Null unless `kind` selects it.
-  LwVariant? get variant => _u32(address + 4) == 1 ? LwVariant._(_ptr(address + 8)) : null;
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('kind', kind),
-    ('text', text),
-    ('variant', _ref('Variant', variant?.address)),
-  ];
-}
-
-final class LwLinkListStruct extends Struct {
-  external LwSliceStruct items;
-  @Bool()
-  external bool holdsExtra;
-}
-
-/// The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
-extension type const LwLinkList._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwLinkListStruct get ref => Pointer<LwLinkListStruct>.fromAddress(address).ref;
-
-  List<LwLink> get items => LwSlice<LwLink>._(address, 376, LwLink._);
-  bool get holdsExtra => _u8(address + 16) != 0;
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('items', _refs('Link', items)), ('holds_extra', holdsExtra)];
-}
-
-final class LwFileStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  external LwDocStruct doc;
-  external Pointer<LwStoredTextStruct> description;
-  external Pointer<LwSliceStruct> windowTitle;
-  external Pointer<LwSliceStruct> unknownTexts;
-  external Pointer<LwListingStruct> listing;
-}
-
-/// A whole file that a document holds, and what an LLB keeps about it beside it.
-extension type const LwFile._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwFileStruct get ref => Pointer<LwFileStruct>.fromAddress(address).ref;
-
-  /// the id that ties the file to the other resources about it
-  int get id => _i32(address);
-
-  /// empty when it has none
-  String get name => _text(address + 8);
-  LwDoc get doc => LwDoc._(address + 24);
-
-  /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 912), LwStoredText._);
-
-  /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 920), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 928), (int p) => LwSlice<String>._(p, 16, _text));
-
-  /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
-  LwListing? get listing => _maybe(_ptr(address + 936), LwListing._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('name', name),
-    ('doc', _ref('Doc', doc.address)),
-    ('description', _ref('StoredText', description?.address)),
-    ('window_title', windowTitle),
-    ('unknown_texts', unknownTexts),
-    ('listing', _ref('Listing', listing?.address)),
-  ];
-}
-
-final class LwOtherFileStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  external LwSliceStruct bytes;
-  external Pointer<LwListingStruct> listing;
-}
-
-/// A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
-extension type const LwOtherFile._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwOtherFileStruct get ref => Pointer<LwOtherFileStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  String get name => _text(address + 8);
-  Uint8List get bytes => _u8s(address + 24);
-
-  /// what the LLB's directory lists of it beside its id and name
-  LwListing? get listing => _maybe(_ptr(address + 40), LwListing._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('name', name),
-    ('bytes', bytes),
-    ('listing', _ref('Listing', listing?.address)),
-  ];
-}
-
-final class LwPaletteStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  external Pointer<LwSliceStruct> unknownTexts;
-  external Pointer<Uint8> unknownFlag;
-  external Pointer<LwSliceStruct> unknownPaths;
-  external Pointer<LwPathStruct> unknownPath;
-  external Pointer<LwSliceStruct> unknownStrings;
-  external Pointer<LwSliceStruct> helpTag;
-  external Pointer<Uint32> unknownPalm;
-}
-
-/// A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
-extension type const LwPalette._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwPaletteStruct get ref => Pointer<LwPaletteStruct>.fromAddress(address).ref;
-
-  int get id => _i32(address);
-  String get name => _text(address + 8);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 24), (int p) => LwSlice<String>._(p, 16, _text));
-  int? get unknownFlag => _maybe(_ptr(address + 32), _u8);
-  List<LwPath>? get unknownPaths => _maybe(_ptr(address + 40), (int p) => LwSlice<LwPath>._(p, 24, LwPath._));
-  LwPath? get unknownPath => _maybe(_ptr(address + 48), LwPath._);
-  List<String>? get unknownStrings => _maybe(_ptr(address + 56), (int p) => LwSlice<String>._(p, 16, _text));
-
-  /// the topic of the palette in its help file
-  String? get helpTag => _maybe(_ptr(address + 64), _text);
-  int? get unknownPalm => _maybe(_ptr(address + 72), _u32);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('name', name),
-    ('unknown_texts', unknownTexts),
-    ('unknown_flag', unknownFlag),
-    ('unknown_paths', _refs('Path', unknownPaths)),
-    ('unknown_path', _ref('Path', unknownPath?.address)),
-    ('unknown_strings', unknownStrings),
-    ('help_tag', helpTag),
-    ('unknown_palm', unknownPalm),
-  ];
-}
-
-final class LwResourceStruct extends Struct {
-  @Array(4)
-  external Array<Uint8> tag;
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  external LwSliceStruct body;
-}
-
-/// A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
-extension type const LwResource._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwResourceStruct get ref => Pointer<LwResourceStruct>.fromAddress(address).ref;
-
-  Uint8List get tag => _u8n(address, 4);
-  int get id => _i32(address + 4);
-
-  /// empty when it has none
-  String get name => _text(address + 8);
-  Uint8List get body => _u8s(address + 24);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('tag', tag), ('id', id), ('name', name), ('body', body)];
-}
-
-final class LwCatalogFieldStruct extends Struct {
-  @Uint16()
-  external int id;
-  @Uint8()
-  external int holds;
-  @Uint8()
-  external int width;
-}
-
-extension type const LwCatalogField._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogFieldStruct get ref => Pointer<LwCatalogFieldStruct>.fromAddress(address).ref;
-
-  LwFieldId get id => LwFieldId(_u16(address));
-  LwHolds get holds => LwHolds.of(_u8(address + 2));
-  LwWidth get width => LwWidth.of(_u8(address + 3));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('holds', holds), ('width', width)];
-}
-
-final class LwCatalogKindOfStruct extends Struct {
-  @Uint8()
-  external int kind;
-  external LwSliceStruct classes;
-}
-
-extension type const LwCatalogKindOf._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogKindOfStruct get ref => Pointer<LwCatalogKindOfStruct>.fromAddress(address).ref;
-
-  LwKind get kind => LwKind.of(_u8(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('kind', kind), ('classes', classes)];
-}
-
-final class LwCatalogReleaseStruct extends Struct {
-  @Uint8()
-  external int major;
-  @Uint8()
-  external int minor;
-}
-
-/// A LabVIEW release, major then minor.
-extension type const LwCatalogRelease._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogReleaseStruct get ref => Pointer<LwCatalogReleaseStruct>.fromAddress(address).ref;
-
-  int get major => _u8(address);
-  int get minor => _u8(address + 1);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('major', major), ('minor', minor)];
-}
-
-final class LwCatalogAlwaysStruct extends Struct {
-  @Uint16()
-  external int field;
-  external LwSliceStruct classes;
-  external LwCatalogReleaseStruct from;
-  external LwCatalogReleaseStruct before;
-}
-
-/// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
-/// `from` and before `before` saved. Every other field it writes only where its value differs from its
-/// default, which the member that holds it declares.
-extension type const LwCatalogAlways._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogAlwaysStruct get ref => Pointer<LwCatalogAlwaysStruct>.fromAddress(address).ref;
-
-  LwFieldId get field => LwFieldId(_u16(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
-  LwCatalogRelease get from => LwCatalogRelease._(address + 24);
-  LwCatalogRelease get before => LwCatalogRelease._(address + 26);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('field', field),
-    ('classes', classes),
-    ('from', _ref('CatalogRelease', from.address)),
-    ('before', _ref('CatalogRelease', before.address)),
-  ];
-}
-
-final class LwCatalogReplacementStruct extends Struct {
-  @Uint16()
-  external int field;
-  @Uint16()
-  external int by;
-  external LwSliceStruct classes;
-}
-
-/// A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
-/// whatever `always` says.
-extension type const LwCatalogReplacement._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogReplacementStruct get ref => Pointer<LwCatalogReplacementStruct>.fromAddress(address).ref;
-
-  LwFieldId get field => LwFieldId(_u16(address));
-  LwFieldId get by => LwFieldId(_u16(address + 2));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('field', field), ('by', by), ('classes', classes)];
-}
-
-final class LwCatalogDataSpaceHeldStruct extends Struct {
-  @Uint16()
-  external int field;
-  external LwSliceStruct classes;
-  external LwCatalogReleaseStruct before;
-}
-
-/// A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
-/// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and
-/// the field is written with no bytes or not at all.
-extension type const LwCatalogDataSpaceHeld._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogDataSpaceHeldStruct get ref => Pointer<LwCatalogDataSpaceHeldStruct>.fromAddress(address).ref;
-
-  LwFieldId get field => LwFieldId(_u16(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e) => LwClass(_u16(e)));
-  LwCatalogRelease get before => LwCatalogRelease._(address + 24);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('field', field),
-    ('classes', classes),
-    ('before', _ref('CatalogRelease', before.address)),
-  ];
-}
-
-final class LwCatalogPlacementStruct extends Struct {
-  external LwSliceStruct classes;
-  @Uint16()
-  external int field;
-  @Uint8()
-  external int side;
-  @Uint16()
-  external int of;
-}
-
-/// A field that the objects of `classes` write just before or just after another, not where `order` puts it.
-extension type const LwCatalogPlacement._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogPlacementStruct get ref => Pointer<LwCatalogPlacementStruct>.fromAddress(address).ref;
-
-  List<LwClass> get classes => LwSlice<LwClass>._(address, 2, (int e) => LwClass(_u16(e)));
-  LwFieldId get field => LwFieldId(_u16(address + 16));
-  LwSide get side => LwSide.of(_u8(address + 18));
-  LwFieldId get of => LwFieldId(_u16(address + 20));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('classes', classes), ('field', field), ('side', side), ('of', of)];
-}
-
-final class LwCatalogRecordFieldStruct extends Struct {
-  @Uint16()
-  external int class$;
-  @Uint16()
-  external int id;
-  @Uint8()
-  external int holds;
-  @Uint8()
-  external int width;
-}
-
-extension type const LwCatalogRecordField._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogRecordFieldStruct get ref => Pointer<LwCatalogRecordFieldStruct>.fromAddress(address).ref;
-
-  LwClass get class$ => LwClass(_u16(address));
-  LwFieldId get id => LwFieldId(_u16(address + 2));
-  LwHolds get holds => LwHolds.of(_u8(address + 4));
-  LwWidth get width => LwWidth.of(_u8(address + 5));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('class', class$), ('id', id), ('holds', holds), ('width', width)];
-}
-
-final class LwCatalogTypeCodeStruct extends Struct {
-  @Uint8()
-  external int code;
-  @Uint8()
-  external int shape;
-  @Uint8()
-  external int number;
-  @Uint8()
-  external int family;
-}
-
-/// What a type of a code holds.
-extension type const LwCatalogTypeCode._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogTypeCodeStruct get ref => Pointer<LwCatalogTypeCodeStruct>.fromAddress(address).ref;
-
-  LwTypeCode get code => LwTypeCode(_u8(address));
-
-  /// the member of the type's `as` it holds
-  LwShape get shape => LwShape.of(_u8(address + 1));
-
-  /// how a number of the type is held
-  LwNumber get number => LwNumber.of(_u8(address + 2));
-
-  /// the family of values the type holds
-  LwFamily get family => LwFamily.of(_u8(address + 3));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('code', code),
-    ('shape', shape),
-    ('number', number),
-    ('family', family),
-  ];
-}
-
-final class LwCatalogRefnumKindStruct extends Struct {
-  @Uint16()
-  external int kind;
-  @Uint8()
-  external int holds;
-  @Bool()
-  external bool clients;
-  @Bool()
-  external bool library;
-}
-
-/// What a refnum type of a kind holds.
-extension type const LwCatalogRefnumKind._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogRefnumKindStruct get ref => Pointer<LwCatalogRefnumKindStruct>.fromAddress(address).ref;
-
-  LwRefnumKind get kind => LwRefnumKind(_u16(address));
-
-  /// the member of the refnum's `as` it holds
-  LwRefnumLayoutMember get holds => LwRefnumLayoutMember.of(_u8(address + 2));
-
-  /// whether it lists the types of its clients after its kind
-  bool get clients => _u8(address + 3) != 0;
-
-  /// whether a tag refnum of the kind names a library after its values
-  bool get library => _u8(address + 4) != 0;
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('kind', kind),
-    ('holds', holds),
-    ('clients', clients),
-    ('library', library),
-  ];
-}
-
-final class LwCatalogPrimitiveStruct extends Struct {
-  @Uint32()
-  external int id;
-  external LwSliceStruct name;
-}
-
-/// A built-in function: the primResID of its nodes and its name.
-extension type const LwCatalogPrimitive._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogPrimitiveStruct get ref => Pointer<LwCatalogPrimitiveStruct>.fromAddress(address).ref;
-
-  int get id => _u32(address);
-  String get name => _text(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('name', name)];
-}
-
-final class LwCatalogIconOffsetStruct extends Struct {
-  @Uint32()
-  external int id;
-  @Uint8()
-  external int axis;
-  @Int16()
-  external int at;
-}
-
-/// Where the termBounds of the terminals of a built-in function count from in its node, along one axis, for
-/// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
-/// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
-/// the box leaves an odd count of pixels.
-extension type const LwCatalogIconOffset._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogIconOffsetStruct get ref => Pointer<LwCatalogIconOffsetStruct>.fromAddress(address).ref;
-
-  int get id => _u32(address);
-  LwAxis get axis => LwAxis.of(_u8(address + 4));
-  int get at => _i16(address + 6);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('axis', axis), ('at', at)];
-}
-
-final class LwCatalogTagNameStruct extends Struct {
-  @Array(4)
-  external Array<Uint8> tag;
-  external LwSliceStruct name;
-}
-
-/// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
-extension type const LwCatalogTagName._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogTagNameStruct get ref => Pointer<LwCatalogTagNameStruct>.fromAddress(address).ref;
-
-  Uint8List get tag => _u8n(address, 4);
-  String get name => _text(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('tag', tag), ('name', name)];
-}
-
-final class LwCatalogProducedStruct extends Struct {
-  @Uint32()
-  external int id;
-  @Uint8()
-  external int code;
-}
-
-/// The type code of what an output terminal of a built-in function carries where the terminal names no type.
-extension type const LwCatalogProduced._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwCatalogProducedStruct get ref => Pointer<LwCatalogProducedStruct>.fromAddress(address).ref;
-
-  int get id => _u32(address);
-  LwTypeCode get code => LwTypeCode(_u8(address + 4));
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('code', code)];
-}
-
 final class LwSymbolStruct extends Struct {
   external LwSliceStruct name;
   external LwSliceStruct value;
@@ -4829,107 +4808,6 @@ extension type const LwSymbol._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('name', name), ('value', value)];
-}
-
-final class LwNumberedObjectStruct extends Struct {
-  external Pointer<LwObjectStruct> object;
-  @Uint32()
-  external int number;
-}
-
-/// An object of the block diagram and a number beside it, as SUID and BNID pair them.
-extension type const LwNumberedObject._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwNumberedObjectStruct get ref => Pointer<LwNumberedObjectStruct>.fromAddress(address).ref;
-
-  LwObject get object => LwObject._(_ptr(address));
-  int get number => _u32(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('object', _ref('Object', object.address)), ('number', number)];
-}
-
-final class LwBfalRecordStruct extends Struct {
-  @Uint32()
-  external int unknown0;
-  @Uint32()
-  external int unknown4;
-  @Uint8()
-  external int unknown8;
-}
-
-extension type const LwBfalRecord._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwBfalRecordStruct get ref => Pointer<LwBfalRecordStruct>.fromAddress(address).ref;
-
-  int get unknown0 => _u32(address);
-  int get unknown4 => _u32(address + 4);
-  int get unknown8 => _u8(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_0', unknown0),
-    ('unknown_4', unknown4),
-    ('unknown_8', unknown8),
-  ];
-}
-
-final class LwGcdiRecordStruct extends Struct {
-  @Uint8()
-  external int kind;
-  @Uint32()
-  external int word;
-}
-
-extension type const LwGcdiRecord._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwGcdiRecordStruct get ref => Pointer<LwGcdiRecordStruct>.fromAddress(address).ref;
-
-  LwGcdiRecordKind get kind => LwGcdiRecordKind(_u8(address));
-
-  /// 0 in a record that closes a scope, which stores none
-  int get word => _u32(address + 4);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('kind', kind), ('word', word)];
-}
-
-final class LwWordPairStruct extends Struct {
-  @Uint32()
-  external int unknown0;
-  @Uint32()
-  external int unknown4;
-}
-
-/// Two words whose meaning is not known.
-extension type const LwWordPair._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwWordPairStruct get ref => Pointer<LwWordPairStruct>.fromAddress(address).ref;
-
-  int get unknown0 => _u32(address);
-  int get unknown4 => _u32(address + 4);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_4', unknown4)];
-}
-
-final class LwHalfPairStruct extends Struct {
-  @Uint16()
-  external int unknown0;
-  @Uint16()
-  external int unknown2;
-}
-
-/// Two half-words whose meaning is not known.
-extension type const LwHalfPair._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwHalfPairStruct get ref => Pointer<LwHalfPairStruct>.fromAddress(address).ref;
-
-  int get unknown0 => _u16(address);
-  int get unknown2 => _u16(address + 2);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_2', unknown2)];
 }
 
 final class LwObjectTagsStruct extends Struct {
@@ -4950,21 +4828,6 @@ extension type const LwObjectTags._(int address) {
     ('object', _ref('Object', object.address)),
     ('tags', _refs('NamedValue', tags)),
   ];
-}
-
-final class LwHbinEntryStruct extends Struct {
-  @Array(5)
-  external Array<Uint32> unknown;
-}
-
-extension type const LwHbinEntry._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwHbinEntryStruct get ref => Pointer<LwHbinEntryStruct>.fromAddress(address).ref;
-
-  Uint32List get unknown => _u32n(address, 5);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('unknown', unknown)];
 }
 
 final class LwPointStruct extends Struct {
@@ -5230,6 +5093,95 @@ extension type const LwNamedValue._(int address) {
     ('name', name),
     ('value', _ref('Variant', value.address)),
     ('icon_edit', _ref('IconEdit', iconEdit?.address)),
+  ];
+}
+
+final class LwLinkListStruct extends Struct {
+  external LwSliceStruct items;
+  @Bool()
+  external bool holdsExtra;
+}
+
+/// The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
+extension type const LwLinkList._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwLinkListStruct get ref => Pointer<LwLinkListStruct>.fromAddress(address).ref;
+
+  List<LwLink> get items => LwSlice<LwLink>._(address, 376, LwLink._);
+  bool get holdsExtra => _u8(address + 16) != 0;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('items', _refs('Link', items)), ('holds_extra', holdsExtra)];
+}
+
+final class LwPiccStruct extends Struct {
+  @Int32()
+  external int id;
+  @Array(6)
+  external Array<Uint16> unknown;
+}
+
+extension type const LwPicc._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPiccStruct get ref => Pointer<LwPiccStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  Uint16List get unknown => _u16n(address + 4, 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('unknown', unknown)];
+}
+
+final class LwFacadeRectStruct extends Struct {
+  @Uint16()
+  external int unknown0;
+  external LwRectStruct bounds;
+}
+
+extension type const LwFacadeRect._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwFacadeRectStruct get ref => Pointer<LwFacadeRectStruct>.fromAddress(address).ref;
+
+  int get unknown0 => _u16(address);
+  LwRect get bounds => LwRect._(address + 2);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('bounds', _ref('Rect', bounds.address))];
+}
+
+final class LwStrAsUnion extends Union {
+  external LwSliceStruct text;
+  external Pointer<LwVariantStruct> variant;
+}
+
+final class LwStrStruct extends Struct {
+  @Int32()
+  external int id;
+  @Uint32()
+  external int kind;
+  external LwStrAsUnion as;
+}
+
+/// A STR resource: one Pascal string filling it, else a flattened variant.
+extension type const LwStr._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwStrStruct get ref => Pointer<LwStrStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  LwStrKind get kind => LwStrKind.of(_u32(address + 4));
+
+  /// Null unless `kind` selects it.
+  String? get text => _u32(address + 4) == 0 ? _text(address + 8) : null;
+
+  /// Null unless `kind` selects it.
+  LwVariant? get variant => _u32(address + 4) == 1 ? LwVariant._(_ptr(address + 8)) : null;
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('kind', kind),
+    ('text', text),
+    ('variant', _ref('Variant', variant?.address)),
   ];
 }
 
@@ -5611,6 +5563,247 @@ extension type const LwNumberedBookmark._(int address) {
   List<(String, Object?)> get memberValues => [('number', number), ('bookmark', _ref('Bookmark', bookmark.address))];
 }
 
+final class LwListingStruct extends Struct {
+  @Array(4)
+  external Array<Uint8> kind;
+  external LwVersionStruct version;
+  @Uint32()
+  external int unknown12;
+  @Uint32()
+  external int unknown24;
+  @Uint32()
+  external int unknown28;
+}
+
+/// What the directory of an LLB (ADir) lists of a member beside its id and its name.
+extension type const LwListing._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwListingStruct get ref => Pointer<LwListingStruct>.fromAddress(address).ref;
+
+  /// the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+  Uint8List get kind => _u8n(address, 4);
+
+  /// a version of the major version of LabVIEW that saved the member
+  LwVersion get version => LwVersion._(address + 4);
+  int get unknown12 => _u32(address + 12);
+  int get unknown24 => _u32(address + 16);
+  int get unknown28 => _u32(address + 20);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('version', _ref('Version', version.address)),
+    ('unknown_12', unknown12),
+    ('unknown_24', unknown24),
+    ('unknown_28', unknown28),
+  ];
+}
+
+final class LwNumberedObjectStruct extends Struct {
+  external Pointer<LwObjectStruct> object;
+  @Uint32()
+  external int number;
+}
+
+/// An object of the block diagram and a number beside it, as SUID and BNID pair them.
+extension type const LwNumberedObject._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwNumberedObjectStruct get ref => Pointer<LwNumberedObjectStruct>.fromAddress(address).ref;
+
+  LwObject get object => LwObject._(_ptr(address));
+  int get number => _u32(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('object', _ref('Object', object.address)), ('number', number)];
+}
+
+final class LwBfalRecordStruct extends Struct {
+  @Uint32()
+  external int unknown0;
+  @Uint32()
+  external int unknown4;
+  @Uint8()
+  external int unknown8;
+}
+
+extension type const LwBfalRecord._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwBfalRecordStruct get ref => Pointer<LwBfalRecordStruct>.fromAddress(address).ref;
+
+  int get unknown0 => _u32(address);
+  int get unknown4 => _u32(address + 4);
+  int get unknown8 => _u8(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('unknown_0', unknown0),
+    ('unknown_4', unknown4),
+    ('unknown_8', unknown8),
+  ];
+}
+
+final class LwGcdiRecordStruct extends Struct {
+  @Uint8()
+  external int kind;
+  @Uint32()
+  external int word;
+}
+
+extension type const LwGcdiRecord._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwGcdiRecordStruct get ref => Pointer<LwGcdiRecordStruct>.fromAddress(address).ref;
+
+  LwGcdiRecordKind get kind => LwGcdiRecordKind(_u8(address));
+
+  /// 0 in a record that closes a scope, which stores none
+  int get word => _u32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('kind', kind), ('word', word)];
+}
+
+final class LwWordPairStruct extends Struct {
+  @Uint32()
+  external int unknown0;
+  @Uint32()
+  external int unknown4;
+}
+
+/// Two words whose meaning is not known.
+extension type const LwWordPair._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwWordPairStruct get ref => Pointer<LwWordPairStruct>.fromAddress(address).ref;
+
+  int get unknown0 => _u32(address);
+  int get unknown4 => _u32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_4', unknown4)];
+}
+
+final class LwHalfPairStruct extends Struct {
+  @Uint16()
+  external int unknown0;
+  @Uint16()
+  external int unknown2;
+}
+
+/// Two half-words whose meaning is not known.
+extension type const LwHalfPair._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwHalfPairStruct get ref => Pointer<LwHalfPairStruct>.fromAddress(address).ref;
+
+  int get unknown0 => _u16(address);
+  int get unknown2 => _u16(address + 2);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('unknown_2', unknown2)];
+}
+
+final class LwHbinEntryStruct extends Struct {
+  @Array(5)
+  external Array<Uint32> unknown;
+}
+
+extension type const LwHbinEntry._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwHbinEntryStruct get ref => Pointer<LwHbinEntryStruct>.fromAddress(address).ref;
+
+  Uint32List get unknown => _u32n(address, 5);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('unknown', unknown)];
+}
+
+final class LwFlatClassStruct extends Struct {
+  external LwSliceStruct names;
+  @Uint16()
+  external int major;
+  @Uint16()
+  external int minor;
+  @Uint16()
+  external int fix;
+  @Uint16()
+  external int build;
+}
+
+/// The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
+/// version.
+extension type const LwFlatClass._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwFlatClassStruct get ref => Pointer<LwFlatClassStruct>.fromAddress(address).ref;
+
+  List<String> get names => LwSlice<String>._(address, 16, _text);
+  int get major => _u16(address + 16);
+  int get minor => _u16(address + 18);
+  int get fix => _u16(address + 20);
+  int get build => _u16(address + 22);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('names', names),
+    ('major', major),
+    ('minor', minor),
+    ('fix', fix),
+    ('build', build),
+  ];
+}
+
+final class LwIconEditStruct extends Struct {
+  external LwSliceStruct version;
+  external LwFlatClassStruct class$;
+  @Uint16()
+  external int unknown0;
+  @Uint16()
+  external int unknown2;
+  external LwPathStruct unknownPath;
+  external LwSliceStruct composite;
+  external LwSliceStruct layers;
+  external LwSliceStruct texts;
+  @Array(4)
+  external Array<Uint32> unknownWords;
+  external LwSliceStruct font;
+  @Array(5)
+  external Array<Uint8> unknownEnd;
+}
+
+/// What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the
+/// layers the icon is composed of.
+extension type const LwIconEdit._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwIconEditStruct get ref => Pointer<LwIconEditStruct>.fromAddress(address).ref;
+
+  /// the version of the icon editor, in printable ASCII
+  String get version => _text(address);
+  LwFlatClass get class$ => LwFlatClass._(address + 16);
+  int get unknown0 => _u16(address + 40);
+  int get unknown2 => _u16(address + 42);
+  LwPath get unknownPath => LwPath._(address + 48);
+  Uint8List get composite => _u8s(address + 72);
+  List<LwIconLayer> get layers => LwSlice<LwIconLayer>._(address + 88, 136, LwIconLayer._);
+  List<String> get texts => LwSlice<String>._(address + 104, 16, _text);
+  Uint32List get unknownWords => _u32n(address + 120, 4);
+
+  /// the name of a font
+  String get font => _text(address + 136);
+  Uint8List get unknownEnd => _u8n(address + 152, 5);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('version', version),
+    ('class', _ref('FlatClass', class$.address)),
+    ('unknown_0', unknown0),
+    ('unknown_2', unknown2),
+    ('unknown_path', _ref('Path', unknownPath.address)),
+    ('composite', composite),
+    ('layers', _refs('IconLayer', layers)),
+    ('texts', texts),
+    ('unknown_words', unknownWords),
+    ('font', font),
+    ('unknown_end', unknownEnd),
+  ];
+}
+
 final class LwNamedStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
@@ -5771,129 +5964,37 @@ extension type const LwLink._(int address) {
   ];
 }
 
-final class LwListingStruct extends Struct {
-  @Array(4)
-  external Array<Uint8> kind;
-  external LwVersionStruct version;
-  @Uint32()
-  external int unknown12;
-  @Uint32()
-  external int unknown24;
-  @Uint32()
-  external int unknown28;
+final class LwFieldStruct extends Struct {
+  @Uint16()
+  external int id;
+  external LwValueStruct value;
 }
 
-/// What the directory of an LLB (ADir) lists of a member beside its id and its name.
-extension type const LwListing._(int address) {
+extension type const LwField._(int address) {
   /// The struct as dart:ffi lays it out.
-  LwListingStruct get ref => Pointer<LwListingStruct>.fromAddress(address).ref;
+  LwFieldStruct get ref => Pointer<LwFieldStruct>.fromAddress(address).ref;
 
-  /// the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
-  Uint8List get kind => _u8n(address, 4);
-
-  /// a version of the major version of LabVIEW that saved the member
-  LwVersion get version => LwVersion._(address + 4);
-  int get unknown12 => _u32(address + 12);
-  int get unknown24 => _u32(address + 16);
-  int get unknown28 => _u32(address + 20);
+  LwFieldId get id => LwFieldId(_u16(address));
+  LwValue get value => LwValue._(address + 8);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('kind', kind),
-    ('version', _ref('Version', version.address)),
-    ('unknown_12', unknown12),
-    ('unknown_24', unknown24),
-    ('unknown_28', unknown28),
-  ];
+  List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Value', value.address))];
 }
 
-final class LwFlatClassStruct extends Struct {
-  external LwSliceStruct names;
-  @Uint16()
-  external int major;
-  @Uint16()
-  external int minor;
-  @Uint16()
-  external int fix;
-  @Uint16()
-  external int build;
+final class LwVariantAttributeStruct extends Struct {
+  external LwSliceStruct name;
+  external LwVariantStruct value;
 }
 
-/// The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
-/// version.
-extension type const LwFlatClass._(int address) {
+extension type const LwVariantAttribute._(int address) {
   /// The struct as dart:ffi lays it out.
-  LwFlatClassStruct get ref => Pointer<LwFlatClassStruct>.fromAddress(address).ref;
+  LwVariantAttributeStruct get ref => Pointer<LwVariantAttributeStruct>.fromAddress(address).ref;
 
-  List<String> get names => LwSlice<String>._(address, 16, _text);
-  int get major => _u16(address + 16);
-  int get minor => _u16(address + 18);
-  int get fix => _u16(address + 20);
-  int get build => _u16(address + 22);
+  String get name => _text(address);
+  LwVariant get value => LwVariant._(address + 16);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('names', names),
-    ('major', major),
-    ('minor', minor),
-    ('fix', fix),
-    ('build', build),
-  ];
-}
-
-final class LwIconEditStruct extends Struct {
-  external LwSliceStruct version;
-  external LwFlatClassStruct class$;
-  @Uint16()
-  external int unknown0;
-  @Uint16()
-  external int unknown2;
-  external LwPathStruct unknownPath;
-  external LwSliceStruct composite;
-  external LwSliceStruct layers;
-  external LwSliceStruct texts;
-  @Array(4)
-  external Array<Uint32> unknownWords;
-  external LwSliceStruct font;
-  @Array(5)
-  external Array<Uint8> unknownEnd;
-}
-
-/// What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the
-/// layers the icon is composed of.
-extension type const LwIconEdit._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwIconEditStruct get ref => Pointer<LwIconEditStruct>.fromAddress(address).ref;
-
-  /// the version of the icon editor, in printable ASCII
-  String get version => _text(address);
-  LwFlatClass get class$ => LwFlatClass._(address + 16);
-  int get unknown0 => _u16(address + 40);
-  int get unknown2 => _u16(address + 42);
-  LwPath get unknownPath => LwPath._(address + 48);
-  Uint8List get composite => _u8s(address + 72);
-  List<LwIconLayer> get layers => LwSlice<LwIconLayer>._(address + 88, 136, LwIconLayer._);
-  List<String> get texts => LwSlice<String>._(address + 104, 16, _text);
-  Uint32List get unknownWords => _u32n(address + 120, 4);
-
-  /// the name of a font
-  String get font => _text(address + 136);
-  Uint8List get unknownEnd => _u8n(address + 152, 5);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('version', version),
-    ('class', _ref('FlatClass', class$.address)),
-    ('unknown_0', unknown0),
-    ('unknown_2', unknown2),
-    ('unknown_path', _ref('Path', unknownPath.address)),
-    ('composite', composite),
-    ('layers', _refs('IconLayer', layers)),
-    ('texts', texts),
-    ('unknown_words', unknownWords),
-    ('font', font),
-    ('unknown_end', unknownEnd),
-  ];
+  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
 }
 
 final class LwUnitTermStruct extends Struct {
@@ -5931,39 +6032,6 @@ extension type const LwFunctionParameter._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('type', _ref('Type', type.address)), ('flags', flags)];
-}
-
-final class LwFieldStruct extends Struct {
-  @Uint16()
-  external int id;
-  external LwValueStruct value;
-}
-
-extension type const LwField._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwFieldStruct get ref => Pointer<LwFieldStruct>.fromAddress(address).ref;
-
-  LwFieldId get id => LwFieldId(_u16(address));
-  LwValue get value => LwValue._(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('value', _ref('Value', value.address))];
-}
-
-final class LwVariantAttributeStruct extends Struct {
-  external LwSliceStruct name;
-  external LwVariantStruct value;
-}
-
-extension type const LwVariantAttribute._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwVariantAttributeStruct get ref => Pointer<LwVariantAttributeStruct>.fromAddress(address).ref;
-
-  String get name => _text(address);
-  LwVariant get value => LwVariant._(address + 16);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
 }
 
 final class LwRecordStruct extends Struct {
@@ -7371,11 +7439,52 @@ extension type const LwFontRun._(int address) {
 }
 
 List<(String, Object?)> _members(String type, int address) => switch (type) {
+  'DocTypes' => LwDocTypes._(address).memberValues,
+  'DocHelp' => LwDocHelp._(address).memberValues,
+  'DocProtection' => LwDocProtection._(address).memberValues,
+  'DocLinks' => LwDocLinks._(address).memberValues,
+  'DocUnknown' => LwDocUnknown._(address).memberValues,
   'Doc' => LwDoc._(address).memberValues,
   'Catalog' => LwCatalog._(address).memberValues,
   'Version' => LwVersion._(address).memberValues,
   'Stamp' => LwStamp._(address).memberValues,
   'Settings' => LwSettings._(address).memberValues,
+  'DataSpace' => LwDataSpace._(address).memberValues,
+  'Heap' => LwHeap._(address).memberValues,
+  'CompactNode' => LwCompactNode._(address).memberValues,
+  'CompactHeap' => LwCompactHeap._(address).memberValues,
+  'Icon' => LwIcon._(address).memberValues,
+  'Fonts' => LwFonts._(address).memberValues,
+  'Rect' => LwRect._(address).memberValues,
+  'History' => LwHistory._(address).memberValues,
+  'StoredText' => LwStoredText._(address).memberValues,
+  'Path' => LwPath._(address).memberValues,
+  'Code' => LwCode._(address).memberValues,
+  'Picture' => LwPicture._(address).memberValues,
+  'Image' => LwImage._(address).memberValues,
+  'MetafileRect' => LwMetafileRect._(address).memberValues,
+  'Metafile' => LwMetafile._(address).memberValues,
+  'TextRecord' => LwTextRecord._(address).memberValues,
+  'PageSetup' => LwPageSetup._(address).memberValues,
+  'Bookmarks' => LwBookmarks._(address).memberValues,
+  'File' => LwFile._(address).memberValues,
+  'OtherFile' => LwOtherFile._(address).memberValues,
+  'Palette' => LwPalette._(address).memberValues,
+  'Resource' => LwResource._(address).memberValues,
+  'CatalogField' => LwCatalogField._(address).memberValues,
+  'CatalogKindOf' => LwCatalogKindOf._(address).memberValues,
+  'CatalogRelease' => LwCatalogRelease._(address).memberValues,
+  'CatalogAlways' => LwCatalogAlways._(address).memberValues,
+  'CatalogReplacement' => LwCatalogReplacement._(address).memberValues,
+  'CatalogDataSpaceHeld' => LwCatalogDataSpaceHeld._(address).memberValues,
+  'CatalogPlacement' => LwCatalogPlacement._(address).memberValues,
+  'CatalogRecordField' => LwCatalogRecordField._(address).memberValues,
+  'CatalogTypeCode' => LwCatalogTypeCode._(address).memberValues,
+  'CatalogRefnumKind' => LwCatalogRefnumKind._(address).memberValues,
+  'CatalogPrimitive' => LwCatalogPrimitive._(address).memberValues,
+  'CatalogIconOffset' => LwCatalogIconOffset._(address).memberValues,
+  'CatalogTagName' => LwCatalogTagName._(address).memberValues,
+  'CatalogProduced' => LwCatalogProduced._(address).memberValues,
   'Numeric' => LwNumeric._(address).memberValues,
   'Unit' => LwUnit._(address).memberValues,
   'Enumeration' => LwEnumeration._(address).memberValues,
@@ -7398,75 +7507,39 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'FixedPointValue' => LwFixedPointValue._(address).memberValues,
   'FixedPoint' => LwFixedPoint._(address).memberValues,
   'Type' => LwType._(address).memberValues,
-  'DataSpace' => LwDataSpace._(address).memberValues,
-  'Heap' => LwHeap._(address).memberValues,
-  'CompactNode' => LwCompactNode._(address).memberValues,
-  'CompactHeap' => LwCompactHeap._(address).memberValues,
-  'Icon' => LwIcon._(address).memberValues,
-  'Fonts' => LwFonts._(address).memberValues,
-  'Rect' => LwRect._(address).memberValues,
-  'History' => LwHistory._(address).memberValues,
-  'StoredText' => LwStoredText._(address).memberValues,
-  'Path' => LwPath._(address).memberValues,
-  'Code' => LwCode._(address).memberValues,
-  'Picture' => LwPicture._(address).memberValues,
-  'Image' => LwImage._(address).memberValues,
-  'MetafileRect' => LwMetafileRect._(address).memberValues,
-  'Metafile' => LwMetafile._(address).memberValues,
-  'Picc' => LwPicc._(address).memberValues,
-  'TextRecord' => LwTextRecord._(address).memberValues,
-  'PageSetup' => LwPageSetup._(address).memberValues,
-  'Bookmarks' => LwBookmarks._(address).memberValues,
-  'FacadeRect' => LwFacadeRect._(address).memberValues,
-  'Str' => LwStr._(address).memberValues,
-  'LinkList' => LwLinkList._(address).memberValues,
-  'File' => LwFile._(address).memberValues,
-  'OtherFile' => LwOtherFile._(address).memberValues,
-  'Palette' => LwPalette._(address).memberValues,
-  'Resource' => LwResource._(address).memberValues,
-  'CatalogField' => LwCatalogField._(address).memberValues,
-  'CatalogKindOf' => LwCatalogKindOf._(address).memberValues,
-  'CatalogRelease' => LwCatalogRelease._(address).memberValues,
-  'CatalogAlways' => LwCatalogAlways._(address).memberValues,
-  'CatalogReplacement' => LwCatalogReplacement._(address).memberValues,
-  'CatalogDataSpaceHeld' => LwCatalogDataSpaceHeld._(address).memberValues,
-  'CatalogPlacement' => LwCatalogPlacement._(address).memberValues,
-  'CatalogRecordField' => LwCatalogRecordField._(address).memberValues,
-  'CatalogTypeCode' => LwCatalogTypeCode._(address).memberValues,
-  'CatalogRefnumKind' => LwCatalogRefnumKind._(address).memberValues,
-  'CatalogPrimitive' => LwCatalogPrimitive._(address).memberValues,
-  'CatalogIconOffset' => LwCatalogIconOffset._(address).memberValues,
-  'CatalogTagName' => LwCatalogTagName._(address).memberValues,
-  'CatalogProduced' => LwCatalogProduced._(address).memberValues,
   'Symbol' => LwSymbol._(address).memberValues,
-  'NumberedObject' => LwNumberedObject._(address).memberValues,
-  'BfalRecord' => LwBfalRecord._(address).memberValues,
-  'GcdiRecord' => LwGcdiRecord._(address).memberValues,
-  'WordPair' => LwWordPair._(address).memberValues,
-  'HalfPair' => LwHalfPair._(address).memberValues,
   'ObjectTags' => LwObjectTags._(address).memberValues,
-  'HbinEntry' => LwHbinEntry._(address).memberValues,
   'Point' => LwPoint._(address).memberValues,
   'Timestamp' => LwTimestamp._(address).memberValues,
   'Value' => LwValue._(address).memberValues,
   'Variant' => LwVariant._(address).memberValues,
   'NamedValue' => LwNamedValue._(address).memberValues,
+  'LinkList' => LwLinkList._(address).memberValues,
+  'Picc' => LwPicc._(address).memberValues,
+  'FacadeRect' => LwFacadeRect._(address).memberValues,
+  'Str' => LwStr._(address).memberValues,
   'Object' => LwObject._(address).memberValues,
   'Paint' => LwPaint._(address).memberValues,
   'Font' => LwFont._(address).memberValues,
   'MetafileRecord' => LwMetafileRecord._(address).memberValues,
   'Bookmark' => LwBookmark._(address).memberValues,
   'NumberedBookmark' => LwNumberedBookmark._(address).memberValues,
+  'Listing' => LwListing._(address).memberValues,
+  'NumberedObject' => LwNumberedObject._(address).memberValues,
+  'BfalRecord' => LwBfalRecord._(address).memberValues,
+  'GcdiRecord' => LwGcdiRecord._(address).memberValues,
+  'WordPair' => LwWordPair._(address).memberValues,
+  'HalfPair' => LwHalfPair._(address).memberValues,
+  'HbinEntry' => LwHbinEntry._(address).memberValues,
+  'FlatClass' => LwFlatClass._(address).memberValues,
+  'IconEdit' => LwIconEdit._(address).memberValues,
   'Named' => LwNamed._(address).memberValues,
   'LinkApi' => LwLinkApi._(address).memberValues,
   'Link' => LwLink._(address).memberValues,
-  'Listing' => LwListing._(address).memberValues,
-  'FlatClass' => LwFlatClass._(address).memberValues,
-  'IconEdit' => LwIconEdit._(address).memberValues,
-  'UnitTerm' => LwUnitTerm._(address).memberValues,
-  'FunctionParameter' => LwFunctionParameter._(address).memberValues,
   'Field' => LwField._(address).memberValues,
   'VariantAttribute' => LwVariantAttribute._(address).memberValues,
+  'UnitTerm' => LwUnitTerm._(address).memberValues,
+  'FunctionParameter' => LwFunctionParameter._(address).memberValues,
   'Record' => LwRecord._(address).memberValues,
   'List' => LwList._(address).memberValues,
   'Elements' => LwElements._(address).memberValues,
@@ -7513,11 +7586,52 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
 
 /// The size dart:ffi gives the class of each struct and union, by name, which a test holds to the description.
 Map<String, int> get lwStructSizes => {
+  'DocTypes': sizeOf<LwDocTypesStruct>(),
+  'DocHelp': sizeOf<LwDocHelpStruct>(),
+  'DocProtection': sizeOf<LwDocProtectionStruct>(),
+  'DocLinks': sizeOf<LwDocLinksStruct>(),
+  'DocUnknown': sizeOf<LwDocUnknownStruct>(),
   'Doc': sizeOf<LwDocStruct>(),
   'Catalog': sizeOf<LwCatalogStruct>(),
   'Version': sizeOf<LwVersionStruct>(),
   'Stamp': sizeOf<LwStampStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
+  'DataSpace': sizeOf<LwDataSpaceStruct>(),
+  'Heap': sizeOf<LwHeapStruct>(),
+  'CompactNode': sizeOf<LwCompactNodeStruct>(),
+  'CompactHeap': sizeOf<LwCompactHeapStruct>(),
+  'Icon': sizeOf<LwIconStruct>(),
+  'Fonts': sizeOf<LwFontsStruct>(),
+  'Rect': sizeOf<LwRectStruct>(),
+  'History': sizeOf<LwHistoryStruct>(),
+  'StoredText': sizeOf<LwStoredTextStruct>(),
+  'Path': sizeOf<LwPathStruct>(),
+  'Code': sizeOf<LwCodeStruct>(),
+  'Picture': sizeOf<LwPictureStruct>(),
+  'Image': sizeOf<LwImageStruct>(),
+  'MetafileRect': sizeOf<LwMetafileRectStruct>(),
+  'Metafile': sizeOf<LwMetafileStruct>(),
+  'TextRecord': sizeOf<LwTextRecordStruct>(),
+  'PageSetup': sizeOf<LwPageSetupStruct>(),
+  'Bookmarks': sizeOf<LwBookmarksStruct>(),
+  'File': sizeOf<LwFileStruct>(),
+  'OtherFile': sizeOf<LwOtherFileStruct>(),
+  'Palette': sizeOf<LwPaletteStruct>(),
+  'Resource': sizeOf<LwResourceStruct>(),
+  'CatalogField': sizeOf<LwCatalogFieldStruct>(),
+  'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),
+  'CatalogRelease': sizeOf<LwCatalogReleaseStruct>(),
+  'CatalogAlways': sizeOf<LwCatalogAlwaysStruct>(),
+  'CatalogReplacement': sizeOf<LwCatalogReplacementStruct>(),
+  'CatalogDataSpaceHeld': sizeOf<LwCatalogDataSpaceHeldStruct>(),
+  'CatalogPlacement': sizeOf<LwCatalogPlacementStruct>(),
+  'CatalogRecordField': sizeOf<LwCatalogRecordFieldStruct>(),
+  'CatalogTypeCode': sizeOf<LwCatalogTypeCodeStruct>(),
+  'CatalogRefnumKind': sizeOf<LwCatalogRefnumKindStruct>(),
+  'CatalogPrimitive': sizeOf<LwCatalogPrimitiveStruct>(),
+  'CatalogIconOffset': sizeOf<LwCatalogIconOffsetStruct>(),
+  'CatalogTagName': sizeOf<LwCatalogTagNameStruct>(),
+  'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'Numeric': sizeOf<LwNumericStruct>(),
   'Unit': sizeOf<LwUnitStruct>(),
   'Enumeration': sizeOf<LwEnumerationStruct>(),
@@ -7542,61 +7656,19 @@ Map<String, int> get lwStructSizes => {
   'FixedPoint': sizeOf<LwFixedPointStruct>(),
   'TypeAs': sizeOf<LwTypeAsUnion>(),
   'Type': sizeOf<LwTypeStruct>(),
-  'DataSpace': sizeOf<LwDataSpaceStruct>(),
-  'Heap': sizeOf<LwHeapStruct>(),
-  'CompactNode': sizeOf<LwCompactNodeStruct>(),
-  'CompactHeap': sizeOf<LwCompactHeapStruct>(),
-  'Icon': sizeOf<LwIconStruct>(),
-  'Fonts': sizeOf<LwFontsStruct>(),
-  'Rect': sizeOf<LwRectStruct>(),
-  'History': sizeOf<LwHistoryStruct>(),
-  'StoredText': sizeOf<LwStoredTextStruct>(),
-  'Path': sizeOf<LwPathStruct>(),
-  'Code': sizeOf<LwCodeStruct>(),
-  'Picture': sizeOf<LwPictureStruct>(),
-  'Image': sizeOf<LwImageStruct>(),
-  'MetafileRect': sizeOf<LwMetafileRectStruct>(),
-  'Metafile': sizeOf<LwMetafileStruct>(),
-  'Picc': sizeOf<LwPiccStruct>(),
-  'TextRecord': sizeOf<LwTextRecordStruct>(),
-  'PageSetup': sizeOf<LwPageSetupStruct>(),
-  'Bookmarks': sizeOf<LwBookmarksStruct>(),
-  'FacadeRect': sizeOf<LwFacadeRectStruct>(),
-  'StrAs': sizeOf<LwStrAsUnion>(),
-  'Str': sizeOf<LwStrStruct>(),
-  'LinkList': sizeOf<LwLinkListStruct>(),
-  'File': sizeOf<LwFileStruct>(),
-  'OtherFile': sizeOf<LwOtherFileStruct>(),
-  'Palette': sizeOf<LwPaletteStruct>(),
-  'Resource': sizeOf<LwResourceStruct>(),
-  'CatalogField': sizeOf<LwCatalogFieldStruct>(),
-  'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),
-  'CatalogRelease': sizeOf<LwCatalogReleaseStruct>(),
-  'CatalogAlways': sizeOf<LwCatalogAlwaysStruct>(),
-  'CatalogReplacement': sizeOf<LwCatalogReplacementStruct>(),
-  'CatalogDataSpaceHeld': sizeOf<LwCatalogDataSpaceHeldStruct>(),
-  'CatalogPlacement': sizeOf<LwCatalogPlacementStruct>(),
-  'CatalogRecordField': sizeOf<LwCatalogRecordFieldStruct>(),
-  'CatalogTypeCode': sizeOf<LwCatalogTypeCodeStruct>(),
-  'CatalogRefnumKind': sizeOf<LwCatalogRefnumKindStruct>(),
-  'CatalogPrimitive': sizeOf<LwCatalogPrimitiveStruct>(),
-  'CatalogIconOffset': sizeOf<LwCatalogIconOffsetStruct>(),
-  'CatalogTagName': sizeOf<LwCatalogTagNameStruct>(),
-  'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'Symbol': sizeOf<LwSymbolStruct>(),
-  'NumberedObject': sizeOf<LwNumberedObjectStruct>(),
-  'BfalRecord': sizeOf<LwBfalRecordStruct>(),
-  'GcdiRecord': sizeOf<LwGcdiRecordStruct>(),
-  'WordPair': sizeOf<LwWordPairStruct>(),
-  'HalfPair': sizeOf<LwHalfPairStruct>(),
   'ObjectTags': sizeOf<LwObjectTagsStruct>(),
-  'HbinEntry': sizeOf<LwHbinEntryStruct>(),
   'Point': sizeOf<LwPointStruct>(),
   'Timestamp': sizeOf<LwTimestampStruct>(),
   'ValueAs': sizeOf<LwValueAsUnion>(),
   'Value': sizeOf<LwValueStruct>(),
   'Variant': sizeOf<LwVariantStruct>(),
   'NamedValue': sizeOf<LwNamedValueStruct>(),
+  'LinkList': sizeOf<LwLinkListStruct>(),
+  'Picc': sizeOf<LwPiccStruct>(),
+  'FacadeRect': sizeOf<LwFacadeRectStruct>(),
+  'StrAs': sizeOf<LwStrAsUnion>(),
+  'Str': sizeOf<LwStrStruct>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
@@ -7604,16 +7676,22 @@ Map<String, int> get lwStructSizes => {
   'MetafileRecord': sizeOf<LwMetafileRecordStruct>(),
   'Bookmark': sizeOf<LwBookmarkStruct>(),
   'NumberedBookmark': sizeOf<LwNumberedBookmarkStruct>(),
+  'Listing': sizeOf<LwListingStruct>(),
+  'NumberedObject': sizeOf<LwNumberedObjectStruct>(),
+  'BfalRecord': sizeOf<LwBfalRecordStruct>(),
+  'GcdiRecord': sizeOf<LwGcdiRecordStruct>(),
+  'WordPair': sizeOf<LwWordPairStruct>(),
+  'HalfPair': sizeOf<LwHalfPairStruct>(),
+  'HbinEntry': sizeOf<LwHbinEntryStruct>(),
+  'FlatClass': sizeOf<LwFlatClassStruct>(),
+  'IconEdit': sizeOf<LwIconEditStruct>(),
   'Named': sizeOf<LwNamedStruct>(),
   'LinkApi': sizeOf<LwLinkApiStruct>(),
   'Link': sizeOf<LwLinkStruct>(),
-  'Listing': sizeOf<LwListingStruct>(),
-  'FlatClass': sizeOf<LwFlatClassStruct>(),
-  'IconEdit': sizeOf<LwIconEditStruct>(),
-  'UnitTerm': sizeOf<LwUnitTermStruct>(),
-  'FunctionParameter': sizeOf<LwFunctionParameterStruct>(),
   'Field': sizeOf<LwFieldStruct>(),
   'VariantAttribute': sizeOf<LwVariantAttributeStruct>(),
+  'UnitTerm': sizeOf<LwUnitTermStruct>(),
+  'FunctionParameter': sizeOf<LwFunctionParameterStruct>(),
   'Record': sizeOf<LwRecordStruct>(),
   'List': sizeOf<LwListStruct>(),
   'Elements': sizeOf<LwElementsStruct>(),

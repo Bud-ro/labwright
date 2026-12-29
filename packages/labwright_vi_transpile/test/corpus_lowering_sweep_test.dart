@@ -260,7 +260,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
     if (path == null) return null;
     try {
       final document = LwDocument.parse(File(path).readAsBytesSync());
-      final width = document.doc.connectorPane?.function?.parameters.length ?? 0;
+      final width = document.doc.types.connectorPane?.function?.parameters.length ?? 0;
       document.release();
       return width;
     } on LwException {

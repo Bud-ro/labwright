@@ -21,7 +21,7 @@ const Front = struct {
             return null;
         };
         var p: Front = .{};
-        if (doc.connector_pane) |c| {
+        if (doc.types.connector_pane) |c| {
             if (c.*.code == .function) p.parameters = c.*.as.function.parameters.items();
         }
         var collect: Collect = .{ .gpa = ctx.gpa, .into = &p.dcos };

@@ -58,7 +58,7 @@ fn imageFiles(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn piccDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (law.undecoded(ctx, doc, &.{"PICC"}) == 0 and doc.unknown_picc.len == 0) ctx.skip();
+    if (law.undecoded(ctx, doc, &.{"PICC"}) == 0 and doc.unknown.picc.len == 0) ctx.skip();
 }
 
 fn dsimDecoded(ctx: *Ctx, doc: *const lw.Doc) void {

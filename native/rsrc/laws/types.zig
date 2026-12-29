@@ -16,7 +16,7 @@ fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tags: []const []const u8) void {
             ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
         }
     }
-    if (!any and doc.types.len == 0) ctx.skip();
+    if (!any and doc.types.list.len == 0) ctx.skip();
 }
 
 fn vctpDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -35,7 +35,7 @@ fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
     const v = doc.version() orelse return ctx.skip();
     const before = !v.atLeast(8, 6);
     var any = false;
-    for ([_]?*const *const lw.types.Type{ doc.connector_pane, doc.unknown_cpc2, doc.datalog_type }, [_]lw.Slice(lw.types.Type){ doc.connector_pane_types, doc.unknown_cpc2_types, doc.datalog_type_types }, [_][]const u8{ "CONP", "CPC2", "FPTD" }) |entry, own, tag| {
+    for ([_]?*const *const lw.types.Type{ doc.types.connector_pane, doc.types.unknown_cpc2, doc.types.datalog }, [_]lw.Slice(lw.types.Type){ doc.types.connector_pane_types, doc.types.unknown_cpc2_types, doc.types.datalog_types }, [_][]const u8{ "CONP", "CPC2", "FPTD" }) |entry, own, tag| {
         const e = entry orelse continue;
         any = true;
         if (before != (own.len != 0)) ctx.fail("{s} holds {d} types of its own in a file of LabVIEW {d}.{d}", .{ tag, own.len, v.major, v.minor });
@@ -70,7 +70,7 @@ fn entriesNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
-    if (doc.types.len != 0) return true;
+    if (doc.types.list.len != 0) return true;
     ctx.skip();
     return false;
 }
@@ -78,7 +78,7 @@ fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
 /// DRAFT: Calls `check(ctx, t)` on every type of `doc` and every base of a typedef.
 fn everyOne(ctx: *Ctx, doc: *const lw.Doc, comptime check: fn (*Ctx, *const lw.types.Type) void) void {
     if (!anyDecoded(ctx, doc)) return;
-    for (doc.types.items()) |*t| {
+    for (doc.types.list.items()) |*t| {
         var at: *const lw.types.Type = t;
         check(ctx, at);
         while (at.code.shape() == .typedef) {
@@ -129,7 +129,7 @@ fn dotNetAutoRef(ctx: *Ctx, t: *const lw.types.Type) void {
 fn tagVersions(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyDecoded(ctx, doc)) return;
     const saved = (doc.settings orelse return ctx.skip()).version;
-    for (doc.types.items()) |t| {
+    for (doc.types.list.items()) |t| {
         if (t.code.shape() != .refnum) continue;
         switch (t.as.refnum.kind) {
             .visa, .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => {
@@ -145,13 +145,13 @@ const last_pattern = 35;
 
 fn connectorPatterns(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyDecoded(ctx, doc)) return;
-    for (doc.types.items()) |t| {
+    for (doc.types.list.items()) |t| {
         if (t.code.shape() != .function) continue;
         const c = t.as.function.connector;
         if (c.pattern > last_pattern) ctx.fail("pattern {d}", .{c.pattern});
         if (c.turn != 0 and c.turn != 1 and c.turn != 2 and c.turn != 3 and c.turn != 6) ctx.fail("turn {d}", .{c.turn});
     }
-    const pane = doc.connector_pane orelse return;
+    const pane = doc.types.connector_pane orelse return;
     if (pane.*.code.shape() == .function and pane.*.as.function.connector.turn > 2) ctx.fail("the connector pane's turn is {d}", .{pane.*.as.function.connector.turn});
 }
 
@@ -173,7 +173,7 @@ fn parameterFlags(ctx: *Ctx, t: *const lw.types.Type) void {
 
 fn connectorByKind(ctx: *Ctx, doc: *const lw.Doc) void {
     const s = doc.settings orelse return ctx.skip();
-    const pane = doc.connector_pane orelse return ctx.skip();
+    const pane = doc.types.connector_pane orelse return ctx.skip();
     const paneless = switch (s.kind) {
         .control, .global, .polymorphic => true,
         else => false,
@@ -183,14 +183,14 @@ fn connectorByKind(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn heapTypesAtTail(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyDecoded(ctx, doc) or doc.heap_types.len == 0) return ctx.skip();
-    const end = @intFromPtr(doc.heap_types.ptr + doc.heap_types.len);
-    if (end != @intFromPtr(doc.top_types.ptr + doc.top_types.len)) ctx.fail("the heap types end short of the top types", .{});
+    if (!anyDecoded(ctx, doc) or doc.types.heap.len == 0) return ctx.skip();
+    const end = @intFromPtr(doc.types.heap.ptr + doc.types.heap.len);
+    if (end != @intFromPtr(doc.types.top.ptr + doc.types.top.len)) ctx.fail("the heap types end short of the top types", .{});
 }
 
 fn cpd2(ctx: *Ctx, doc: *const lw.Doc) void {
-    const d = doc.unknown_cpd2 orelse return ctx.skip();
-    if (doc.unknown_cpc2 != d) ctx.fail("unknown_cpd2 is entry {d}, unknown_cpc2 {d}", .{ (@intFromPtr(d) - @intFromPtr(doc.top_types.ptr)) / 8, if (doc.unknown_cpc2) |c| (@intFromPtr(c) - @intFromPtr(doc.top_types.ptr)) / 8 else 0 });
+    const d = doc.types.unknown_cpd2 orelse return ctx.skip();
+    if (doc.types.unknown_cpc2 != d) ctx.fail("unknown_cpd2 is entry {d}, unknown_cpc2 {d}", .{ (@intFromPtr(d) - @intFromPtr(doc.types.top.ptr)) / 8, if (doc.types.unknown_cpc2) |c| (@intFromPtr(c) - @intFromPtr(doc.types.top.ptr)) / 8 else 0 });
 }
 
 const Scaled = struct {
