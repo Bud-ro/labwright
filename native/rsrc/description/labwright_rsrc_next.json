@@ -1180,7 +1180,7 @@
    {"name":"palettes","type":{"slice":{"ref":"Palette"}},"offset":840,"doc":"the palettes of a menu file or an LLB, ascending by id"},
    {"name":"instances","type":{"slice":{"ref":"File"}},"offset":856,"doc":"the instance VIs of an Express VI, ascending by id"},
    {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":872,"doc":"ascending by tag, then by id"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lwn_catalog","size":216,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lwn_catalog","size":248,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1194,7 +1194,9 @@
    {"name":"refnum_kinds","type":{"slice":{"ref":"CatalogRefnumKind"}},"offset":160,"doc":"every refnum kind the library names"},
    {"name":"primitives","type":{"slice":{"ref":"CatalogPrimitive"}},"offset":176,"doc":"the built-in functions, ascending by id"},
    {"name":"primitive_side","type":"u32","offset":192,"doc":"the side of the square node of a built-in function, in pixels"},
-   {"name":"icon_offsets","type":{"slice":{"ref":"CatalogIconOffset"}},"offset":200,"doc":"where the terminals of a built-in function count from in its node, for the functions whose terminals do not span their icon"}]},
+   {"name":"icon_offsets","type":{"slice":{"ref":"CatalogIconOffset"}},"offset":200,"doc":"where the terminals of a built-in function count from in its node, for the functions whose terminals do not span their icon"},
+   {"name":"tag_names","type":{"slice":{"ref":"CatalogTagName"}},"offset":216,"doc":"what the resources of each tag hold, ascending by tag"},
+   {"name":"produced","type":{"slice":{"ref":"CatalogProduced"}},"offset":232,"doc":"what an output terminal of a built-in function carries where the terminal names no type"}]},
   {"kind":"struct","name":"Version","c_name":"lwn_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1552,6 +1554,12 @@
    {"name":"id","type":"u32","offset":0},
    {"name":"axis","type":{"ref":"Axis"},"offset":4},
    {"name":"at","type":"i16","offset":6}]},
+  {"kind":"struct","name":"CatalogTagName","c_name":"lwn_catalog_tag_name","size":24,"align":8,"doc":"A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.","members":[
+   {"name":"tag","type":{"array":"u8","len":4},"offset":0},
+   {"name":"name","type":"text","offset":8}]},
+  {"kind":"struct","name":"CatalogProduced","c_name":"lwn_catalog_produced","size":8,"align":4,"doc":"The type code of what an output terminal of a built-in function carries where the terminal names no type.","members":[
+   {"name":"id","type":"u32","offset":0},
+   {"name":"code","type":{"ref":"TypeCode"},"offset":4}]},
   {"kind":"struct","name":"Symbol","c_name":"lwn_symbol","size":32,"align":8,"doc":"A conditional compilation symbol and its value when the VI was saved.","members":[
    {"name":"name","type":"text","offset":0},
    {"name":"value","type":"text","offset":16}]},

@@ -2684,6 +2684,8 @@ final class LwCatalogStruct extends Struct {
   @Uint32()
   external int primitiveSide;
   external LwSliceStruct iconOffsets;
+  external LwSliceStruct tagNames;
+  external LwSliceStruct produced;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -2737,6 +2739,12 @@ extension type const LwCatalog._(int address) {
   /// not span their icon
   List<LwCatalogIconOffset> get iconOffsets => LwSlice<LwCatalogIconOffset>._(address + 200, 8, LwCatalogIconOffset._);
 
+  /// what the resources of each tag hold, ascending by tag
+  List<LwCatalogTagName> get tagNames => LwSlice<LwCatalogTagName>._(address + 216, 24, LwCatalogTagName._);
+
+  /// what an output terminal of a built-in function carries where the terminal names no type
+  List<LwCatalogProduced> get produced => LwSlice<LwCatalogProduced>._(address + 232, 8, LwCatalogProduced._);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -2753,6 +2761,8 @@ extension type const LwCatalog._(int address) {
     ('primitives', _refs('CatalogPrimitive', primitives)),
     ('primitive_side', primitiveSide),
     ('icon_offsets', _refs('CatalogIconOffset', iconOffsets)),
+    ('tag_names', _refs('CatalogTagName', tagNames)),
+    ('produced', _refs('CatalogProduced', produced)),
   ];
 }
 
@@ -4763,6 +4773,43 @@ extension type const LwCatalogIconOffset._(int address) {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('id', id), ('axis', axis), ('at', at)];
+}
+
+final class LwCatalogTagNameStruct extends Struct {
+  @Array(4)
+  external Array<Uint8> tag;
+  external LwSliceStruct name;
+}
+
+/// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
+extension type const LwCatalogTagName._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogTagNameStruct get ref => Pointer<LwCatalogTagNameStruct>.fromAddress(address).ref;
+
+  Uint8List get tag => _u8n(address, 4);
+  String get name => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('tag', tag), ('name', name)];
+}
+
+final class LwCatalogProducedStruct extends Struct {
+  @Uint32()
+  external int id;
+  @Uint8()
+  external int code;
+}
+
+/// The type code of what an output terminal of a built-in function carries where the terminal names no type.
+extension type const LwCatalogProduced._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCatalogProducedStruct get ref => Pointer<LwCatalogProducedStruct>.fromAddress(address).ref;
+
+  int get id => _u32(address);
+  LwTypeCode get code => LwTypeCode(_u8(address + 4));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('code', code)];
 }
 
 final class LwSymbolStruct extends Struct {
@@ -7387,6 +7434,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'CatalogRefnumKind' => LwCatalogRefnumKind._(address).memberValues,
   'CatalogPrimitive' => LwCatalogPrimitive._(address).memberValues,
   'CatalogIconOffset' => LwCatalogIconOffset._(address).memberValues,
+  'CatalogTagName' => LwCatalogTagName._(address).memberValues,
+  'CatalogProduced' => LwCatalogProduced._(address).memberValues,
   'Symbol' => LwSymbol._(address).memberValues,
   'NumberedObject' => LwNumberedObject._(address).memberValues,
   'BfalRecord' => LwBfalRecord._(address).memberValues,
@@ -7530,6 +7579,8 @@ Map<String, int> get lwStructSizes => {
   'CatalogRefnumKind': sizeOf<LwCatalogRefnumKindStruct>(),
   'CatalogPrimitive': sizeOf<LwCatalogPrimitiveStruct>(),
   'CatalogIconOffset': sizeOf<LwCatalogIconOffsetStruct>(),
+  'CatalogTagName': sizeOf<LwCatalogTagNameStruct>(),
+  'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'Symbol': sizeOf<LwSymbolStruct>(),
   'NumberedObject': sizeOf<LwNumberedObjectStruct>(),
   'BfalRecord': sizeOf<LwBfalRecordStruct>(),

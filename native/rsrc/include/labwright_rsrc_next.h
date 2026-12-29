@@ -58,6 +58,8 @@ typedef struct lwn_slice_catalog_type_code lwn_slice_catalog_type_code;
 typedef struct lwn_slice_catalog_refnum_kind lwn_slice_catalog_refnum_kind;
 typedef struct lwn_slice_catalog_primitive lwn_slice_catalog_primitive;
 typedef struct lwn_slice_catalog_icon_offset lwn_slice_catalog_icon_offset;
+typedef struct lwn_slice_catalog_tag_name lwn_slice_catalog_tag_name;
+typedef struct lwn_slice_catalog_produced lwn_slice_catalog_produced;
 typedef struct lwn_catalog lwn_catalog;
 typedef struct lwn_version lwn_version;
 typedef struct lwn_stamp lwn_stamp;
@@ -151,6 +153,8 @@ typedef struct lwn_catalog_type_code lwn_catalog_type_code;
 typedef struct lwn_catalog_refnum_kind lwn_catalog_refnum_kind;
 typedef struct lwn_catalog_primitive lwn_catalog_primitive;
 typedef struct lwn_catalog_icon_offset lwn_catalog_icon_offset;
+typedef struct lwn_catalog_tag_name lwn_catalog_tag_name;
+typedef struct lwn_catalog_produced lwn_catalog_produced;
 typedef struct lwn_symbol lwn_symbol;
 typedef struct lwn_numbered_object lwn_numbered_object;
 typedef struct lwn_bfal_record lwn_bfal_record;
@@ -1884,6 +1888,16 @@ struct lwn_slice_catalog_icon_offset {
   size_t len;
 };
 
+struct lwn_slice_catalog_tag_name {
+  const lwn_catalog_tag_name *ptr;
+  size_t len;
+};
+
+struct lwn_slice_catalog_produced {
+  const lwn_catalog_produced *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lwn_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -1915,6 +1929,10 @@ struct lwn_catalog {
   // where the terminals of a built-in function count from in its node, for the functions whose terminals do
   // not span their icon
   lwn_slice_catalog_icon_offset icon_offsets;
+  // what the resources of each tag hold, ascending by tag
+  lwn_slice_catalog_tag_name tag_names;
+  // what an output terminal of a built-in function carries where the terminal names no type
+  lwn_slice_catalog_produced produced;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2655,6 +2673,18 @@ struct lwn_catalog_icon_offset {
   uint32_t id;
   lwn_axis axis;
   int16_t at;
+};
+
+// A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
+struct lwn_catalog_tag_name {
+  uint8_t tag[4];
+  lwn_slice_u8 name;
+};
+
+// The type code of what an output terminal of a built-in function carries where the terminal names no type.
+struct lwn_catalog_produced {
+  uint32_t id;
+  lwn_type_code code;
 };
 
 // A conditional compilation symbol and its value when the VI was saved.
@@ -3846,7 +3876,15 @@ static_assert(sizeof(lwn_slice_catalog_icon_offset) == 16, "lwn_slice_catalog_ic
 static_assert(alignof(lwn_slice_catalog_icon_offset) == 8, "lwn_slice_catalog_icon_offset");
 static_assert(offsetof(lwn_slice_catalog_icon_offset, ptr) == 0, "lwn_slice_catalog_icon_offset.ptr");
 static_assert(offsetof(lwn_slice_catalog_icon_offset, len) == 8, "lwn_slice_catalog_icon_offset.len");
-static_assert(sizeof(lwn_catalog) == 216, "lwn_catalog");
+static_assert(sizeof(lwn_slice_catalog_tag_name) == 16, "lwn_slice_catalog_tag_name");
+static_assert(alignof(lwn_slice_catalog_tag_name) == 8, "lwn_slice_catalog_tag_name");
+static_assert(offsetof(lwn_slice_catalog_tag_name, ptr) == 0, "lwn_slice_catalog_tag_name.ptr");
+static_assert(offsetof(lwn_slice_catalog_tag_name, len) == 8, "lwn_slice_catalog_tag_name.len");
+static_assert(sizeof(lwn_slice_catalog_produced) == 16, "lwn_slice_catalog_produced");
+static_assert(alignof(lwn_slice_catalog_produced) == 8, "lwn_slice_catalog_produced");
+static_assert(offsetof(lwn_slice_catalog_produced, ptr) == 0, "lwn_slice_catalog_produced.ptr");
+static_assert(offsetof(lwn_slice_catalog_produced, len) == 8, "lwn_slice_catalog_produced.len");
+static_assert(sizeof(lwn_catalog) == 248, "lwn_catalog");
 static_assert(alignof(lwn_catalog) == 8, "lwn_catalog");
 static_assert(offsetof(lwn_catalog, fields) == 0, "lwn_catalog.fields");
 static_assert(offsetof(lwn_catalog, kinds) == 16, "lwn_catalog.kinds");
@@ -3862,6 +3900,8 @@ static_assert(offsetof(lwn_catalog, refnum_kinds) == 160, "lwn_catalog.refnum_ki
 static_assert(offsetof(lwn_catalog, primitives) == 176, "lwn_catalog.primitives");
 static_assert(offsetof(lwn_catalog, primitive_side) == 192, "lwn_catalog.primitive_side");
 static_assert(offsetof(lwn_catalog, icon_offsets) == 200, "lwn_catalog.icon_offsets");
+static_assert(offsetof(lwn_catalog, tag_names) == 216, "lwn_catalog.tag_names");
+static_assert(offsetof(lwn_catalog, produced) == 232, "lwn_catalog.produced");
 static_assert(sizeof(lwn_version) == 6, "lwn_version");
 static_assert(alignof(lwn_version) == 2, "lwn_version");
 static_assert(offsetof(lwn_version, major) == 0, "lwn_version.major");
@@ -4365,6 +4405,14 @@ static_assert(alignof(lwn_catalog_icon_offset) == 4, "lwn_catalog_icon_offset");
 static_assert(offsetof(lwn_catalog_icon_offset, id) == 0, "lwn_catalog_icon_offset.id");
 static_assert(offsetof(lwn_catalog_icon_offset, axis) == 4, "lwn_catalog_icon_offset.axis");
 static_assert(offsetof(lwn_catalog_icon_offset, at) == 6, "lwn_catalog_icon_offset.at");
+static_assert(sizeof(lwn_catalog_tag_name) == 24, "lwn_catalog_tag_name");
+static_assert(alignof(lwn_catalog_tag_name) == 8, "lwn_catalog_tag_name");
+static_assert(offsetof(lwn_catalog_tag_name, tag) == 0, "lwn_catalog_tag_name.tag");
+static_assert(offsetof(lwn_catalog_tag_name, name) == 8, "lwn_catalog_tag_name.name");
+static_assert(sizeof(lwn_catalog_produced) == 8, "lwn_catalog_produced");
+static_assert(alignof(lwn_catalog_produced) == 4, "lwn_catalog_produced");
+static_assert(offsetof(lwn_catalog_produced, id) == 0, "lwn_catalog_produced.id");
+static_assert(offsetof(lwn_catalog_produced, code) == 4, "lwn_catalog_produced.code");
 static_assert(sizeof(lwn_symbol) == 32, "lwn_symbol");
 static_assert(alignof(lwn_symbol) == 8, "lwn_symbol");
 static_assert(offsetof(lwn_symbol, name) == 0, "lwn_symbol.name");

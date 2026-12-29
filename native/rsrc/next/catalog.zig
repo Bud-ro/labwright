@@ -1311,3 +1311,98 @@ pub const icon_offsets = [_]IconOffset{
     .{ .id = 8402, .axis = .v, .at = 0 },
     .{ .id = 23059, .axis = .v, .at = 5 },
 };
+
+/// DRAFT: A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
+pub const TagName = struct { tag: [4]u8, name: []const u8 };
+
+/// DRAFT: Ascending by tag.
+pub const tag_names = [_]TagName{
+    .{ .tag = "ADir".*, .name = "LLB directory" },
+    .{ .tag = "BDEx".*, .name = "words per link of the block diagram" },
+    .{ .tag = "BDHP".*, .name = "block diagram, in a form of LabVIEW 7.0" },
+    .{ .tag = "BDHb".*, .name = "block diagram" },
+    .{ .tag = "BDHc".*, .name = "block diagram, in the compact form" },
+    .{ .tag = "BDPW".*, .name = "block diagram password digests" },
+    .{ .tag = "BDSE".*, .name = "block diagram words" },
+    .{ .tag = "BDTS".*, .name = "tags of block diagram objects" },
+    .{ .tag = "BKMK".*, .name = "bookmarks" },
+    .{ .tag = "BNID".*, .name = "nodes of the block diagram and numbers" }, // TODO: what the list means is not known
+    .{ .tag = "CCSG".*, .name = "compiled code signature" },
+    .{ .tag = "CCST".*, .name = "conditional compilation symbols" },
+    .{ .tag = "CNST".*, .name = "constant-folded objects" },
+    .{ .tag = "CONP".*, .name = "connector pane type" },
+    .{ .tag = "CPC2".*, .name = "a type beside the connector pane's" }, // TODO: its role is not known
+    .{ .tag = "CPMp".*, .name = "a number per connector pane parameter" },
+    .{ .tag = "CPSP".*, .name = "polymorphic selector names" },
+    .{ .tag = "CPTM".*, .name = "connector pane type, in a form of LabVIEW 7.0" },
+    .{ .tag = "CPST".*, .name = "polymorphic menu texts, or palette texts" },
+    .{ .tag = "CURS".*, .name = "cursor" },
+    .{ .tag = "DFDS".*, .name = "data space values" },
+    .{ .tag = "DLLP".*, .name = "path of a linked library" },
+    .{ .tag = "DSIM".*, .name = "image" },
+    .{ .tag = "DSTM".*, .name = "data space type map, in a form of LabVIEW 7.0" },
+    .{ .tag = "DTHP".*, .name = "heap types" },
+    .{ .tag = "FLAG".*, .name = "palette flag" },
+    .{ .tag = "FPEx".*, .name = "words per link of the front panel" },
+    .{ .tag = "FPHP".*, .name = "front panel, in a form of LabVIEW 7.0" },
+    .{ .tag = "FPHb".*, .name = "front panel" },
+    .{ .tag = "FPHc".*, .name = "front panel, in the compact form" },
+    .{ .tag = "FPRT".*, .name = "facade rect" },
+    .{ .tag = "FPSE".*, .name = "front panel words" },
+    .{ .tag = "FPTD".*, .name = "front panel datalog type" },
+    .{ .tag = "FPTS".*, .name = "tags of front panel objects" },
+    .{ .tag = "FTAB".*, .name = "fonts" },
+    .{ .tag = "HIST".*, .name = "history" },
+    .{ .tag = "HLPP".*, .name = "help path" },
+    .{ .tag = "HLPT".*, .name = "help tag" },
+    .{ .tag = "HLPW".*, .name = "help URL" },
+    .{ .tag = "ICN#".*, .name = "icon list" },
+    .{ .tag = "ICON".*, .name = "icon, 1 bit per pixel" },
+    .{ .tag = "LIBN".*, .name = "owning libraries" },
+    .{ .tag = "LIbd".*, .name = "block diagram links" },
+    .{ .tag = "LIds".*, .name = "data space links" },
+    .{ .tag = "LIfp".*, .name = "front panel links" },
+    .{ .tag = "LIvi".*, .name = "VI links" },
+    .{ .tag = "LPIN".*, .name = "loop-invariant objects" },
+    .{ .tag = "LPTH".*, .name = "palette paths" },
+    .{ .tag = "LST#".*, .name = "of a menu" }, // TODO: what it holds is not known
+    .{ .tag = "LVSR".*, .name = "VI settings" },
+    .{ .tag = "MNGI".*, .name = "picture" },
+    .{ .tag = "MUID".*, .name = "largest object id" },
+    .{ .tag = "NUID".*, .name = "objects of the block diagram" }, // TODO: what the list means is not known
+    .{ .tag = "OBSG".*, .name = "object signature" },
+    .{ .tag = "PALM".*, .name = "palette word" },
+    .{ .tag = "PATH".*, .name = "palette path" },
+    .{ .tag = "PICT".*, .name = "QuickDraw picture" },
+    .{ .tag = "PLM2".*, .name = "of a palette" }, // TODO: what it holds is not known
+    .{ .tag = "PRT ".*, .name = "page setup" },
+    .{ .tag = "RTMP".*, .name = "run-time menu path" },
+    .{ .tag = "RTSG".*, .name = "run-time signature" },
+    .{ .tag = "SCSR".*, .name = "source signature" },
+    .{ .tag = "STR ".*, .name = "string or variant" },
+    .{ .tag = "STR#".*, .name = "string list" },
+    .{ .tag = "STRG".*, .name = "description" },
+    .{ .tag = "SUID".*, .name = "terminal holders of the block diagram and numbers" }, // TODO: what the list means is not known
+    .{ .tag = "TITL".*, .name = "window title" },
+    .{ .tag = "TM80".*, .name = "data space type map" },
+    .{ .tag = "TRec".*, .name = "text record" },
+    .{ .tag = "UCRF".*, .name = "LLB member" },
+    .{ .tag = "VCTP".*, .name = "types" },
+    .{ .tag = "VICD".*, .name = "compiled code" },
+    .{ .tag = "VINS".*, .name = "instance VIs" },
+    .{ .tag = "VITS".*, .name = "VI tags" },
+    .{ .tag = "WEMF".*, .name = "Windows enhanced metafile" },
+    .{ .tag = "icl4".*, .name = "icon, 4 bits per pixel" },
+    .{ .tag = "icl8".*, .name = "icon, 8 bits per pixel" },
+    .{ .tag = "ics#".*, .name = "small icon list" },
+    .{ .tag = "ics4".*, .name = "small icon, 4 bits per pixel" },
+    .{ .tag = "ics8".*, .name = "small icon, 8 bits per pixel" },
+    .{ .tag = "vers".*, .name = "version" },
+};
+
+/// DRAFT: The type code of what an output terminal of a built-in function carries where the terminal names no type.
+pub const Produced = struct { id: u32, code: TypeCode };
+
+pub const produced = [_]Produced{
+    .{ .id = 1608, .code = .u8 }, // TODO: whether String To Byte Array's output is of this code or an array of it, as the old reader gave it the code alone, is not established
+};

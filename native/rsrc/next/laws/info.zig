@@ -269,6 +269,15 @@ fn paletteWords(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
+fn undecodedNamed(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.undecoded.len == 0) return ctx.skip();
+    for (doc.undecoded.items()) |r| {
+        for (lw.catalog.tag_names) |t| {
+            if (std.mem.eql(u8, &t.tag, &r.tag)) break;
+        } else ctx.fail("{s} {d} of a tag the catalog does not name", .{ &r.tag, r.id });
+    }
+}
+
 fn instanceDirectory(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.instances.len == 0) return ctx.skip();
     for (doc.undecoded.items()) |r| {
@@ -320,6 +329,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "member_texts_name_members", .statement = "the texts an LLB keeps in STR# of a member are its name alone", .check = .{ .document = memberNames } },
     .{ .name = "palettes_decoded", .statement = "no CPST, FLAG, LPTH, PATH, STR#, HLPT or PALM resource of a menu or an LLB stays undecoded: those of a negative id, or for PALM of an id k the id -1 - k, and of one name are a palette's; CPST holds Pascal strings after a word that counts them, FLAG one byte, LPTH paths after a word that counts them, PATH one path, STR# Pascal strings after a half-word that counts them and HLPT a text after a word that counts its bytes", .check = .{ .document = palettesDecoded } },
     .{ .name = "palette_words", .statement = "PALM, only in an LLB, is the little-endian word 0, and FLAG the byte 0 or 2", .check = .{ .document = paletteWords } },
+    .{ .name = "undecoded_tags_named", .statement = "the catalog names the tag of every resource a document leaves undecoded", .check = .{ .document = undecodedNamed }, .expect = .{ .documents = 10, .violations = 16, .reason = "6 OMId, 1 RSID and 9 VIMV resources, tags whose role is not known" } },
     .{ .name = "directory_members", .statement = "no ADir resource of an LLB stays undecoded: it lists every member, the documents and the other files, in order of id by its id and name, a document by the kind its header names, after a word 0, adir, a word 2 and two zero words, each entry with two zero words; the version it lists of a document is of the stage release and of the major version of the document's", .check = .{ .document = listings } },
     .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },
     .{ .name = "small_resources_decoded", .statement = "no HLPW, HLPX, HLPU, IPSR, COUT, GTMI, VIMS, FPRT or DLLP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPW", "HLPX", "HLPU", "IPSR", "COUT", "GTMI", "VIMS", "FPRT", "DLLP" }) } },

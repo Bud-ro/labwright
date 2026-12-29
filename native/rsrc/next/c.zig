@@ -64,6 +64,10 @@ pub const Catalog = extern struct {
     /// DRAFT: where the terminals of a built-in function count from in its node, for the functions whose
     /// terminals do not span their icon
     icon_offsets: Slice(Row(catalog.IconOffset)),
+    /// DRAFT: what the resources of each tag hold, ascending by tag
+    tag_names: Slice(Row(catalog.TagName)),
+    /// DRAFT: what an output terminal of a built-in function carries where the terminal names no type
+    produced: Slice(Row(catalog.Produced)),
 };
 
 /// DRAFT: What a type of a code holds.
@@ -89,7 +93,7 @@ pub const CatalogRefnumKind = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -156,6 +160,8 @@ const the_catalog: Catalog = blk: {
         .primitives = rows(catalog.Primitive, &catalog.primitives),
         .primitive_side = catalog.primitive_side,
         .icon_offsets = rows(catalog.IconOffset, &catalog.icon_offsets),
+        .tag_names = rows(catalog.TagName, &catalog.tag_names),
+        .produced = rows(catalog.Produced, &catalog.produced),
     };
 };
 

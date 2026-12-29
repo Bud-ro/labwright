@@ -275,7 +275,17 @@ pub const Symbol = extern struct {
     value: Slice(u8),
 };
 
-// TODO: the regions of machine code and data, the fixups and the trailer are not decoded.
+// TODO: the regions of machine code and data, the fixups and the trailer are not decoded. The old reader framed them,
+// its words little-endian: a word, the architecture (i386 and m386 of 4-byte addresses, wx64, mx64 and AM64 of 8), the
+// place of the fixup table, a word whose bit 0x100 adds two words after the head, a word and the characters code; then
+// a zero address and an address that places the trailer. In one form the table is the mark 0xBADEEBAD, the counts of
+// imports and regions, two zero words and the start of each region, the regions filling the body from the head to the
+// table; then each import, two half-words and its fixups, then each region's start and its fixups, a fixup a half-word,
+// the index of its region, an offset and a word, all after a word that counts them; then the trailer, the characters
+// CODE, a word, two zero addresses and its own place, and texts each after a word that counts it, padded to four. In
+// the other form one region runs to the table, then pairs of words up to a word 1, a zero address, runs of half-words
+// each after a half-word that counts them, after a half-word that counts the runs, zeros, the trailer and, where the
+// body goes on, the texts.
 /// DRAFT: The compiled code of a VI for one target.
 pub const Code = extern struct {
     id: i32,
