@@ -65,6 +65,17 @@ void main() {
     llb.release();
   });
 
+  test('a document parsed in the background reads on the calling isolate', () async {
+    final file = await LwDocument.parseInBackground(fixture());
+    expect(file.doc.windowTitle, 'Café window');
+    expect(file.emit(LwDocForm.inflated), LwDocument.parse(fixture()).emit(LwDocForm.inflated));
+    file.release();
+    await expectLater(
+      LwDocument.parseInBackground(Uint8List.fromList(utf8.encode('not a file'))),
+      throwsA(isA<LwException>().having((e) => e.status, 'status', LwStatus.notRsrc)),
+    );
+  });
+
   test('bytes that are no RSRC file throw', () {
     expect(
       () => LwDocument.parse(Uint8List.fromList(utf8.encode('not a file'))),

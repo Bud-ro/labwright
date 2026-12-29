@@ -5,6 +5,7 @@ library;
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -22,7 +23,13 @@ final class LwDocument implements Finalizable {
   }
 
   /// Parses an RSRC file, or the one a PNG file carries. Throws [LwException] when the bytes are neither.
-  factory LwDocument.parse(Uint8List bytes) {
+  factory LwDocument.parse(Uint8List bytes) => LwDocument._(Pointer.fromAddress(_parse(bytes)));
+
+  /// Parses as [LwDocument.parse] does on another isolate, and gives the document to this one.
+  static Future<LwDocument> parseInBackground(Uint8List bytes) async =>
+      LwDocument._(Pointer.fromAddress(await Isolate.run(() => _parse(bytes))));
+
+  static int _parse(Uint8List bytes) {
     if (_lwAbiVersion() != lwAbiVersion) {
       throw StateError('the native library is not the one the binding was generated for');
     }
@@ -32,7 +39,7 @@ final class LwDocument implements Finalizable {
       input.asTypedList(bytes.length).setAll(0, bytes);
       final status = LwStatus.of(_lwParse(input, bytes.length, out));
       if (status != LwStatus.ok) throw LwException(status, 'lw_parse');
-      return LwDocument._(out.value);
+      return out.value.address;
     } finally {
       malloc.free(input);
       malloc.free(out);

@@ -19,10 +19,20 @@ ViLoad openVi(Uint8List bytes) {
   try {
     return ViLoad.ok(LwDocument.parse(bytes));
   } on LwException catch (e) {
-    return ViLoad.failed(switch (e.status) {
-      LwStatus.noFileInside => kNoEmbeddedViMessage,
-      LwStatus.notRsrc => 'Neither a LabVIEW file nor a VI-snippet PNG',
-      _ => 'Could not read this LabVIEW file: ${e.status.name}',
-    });
+    return _failed(e);
   }
 }
+
+Future<ViLoad> openViInBackground(Uint8List bytes) async {
+  try {
+    return ViLoad.ok(await LwDocument.parseInBackground(bytes));
+  } on LwException catch (e) {
+    return _failed(e);
+  }
+}
+
+ViLoad _failed(LwException e) => ViLoad.failed(switch (e.status) {
+  LwStatus.noFileInside => kNoEmbeddedViMessage,
+  LwStatus.notRsrc => 'Neither a LabVIEW file nor a VI-snippet PNG',
+  _ => 'Could not read this LabVIEW file: ${e.status.name}',
+});

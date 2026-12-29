@@ -154,8 +154,12 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       setState(() => _fail(read.error!, source));
       return;
     }
-    final load = openVi(data);
+    final load = await openViInBackground(data);
     final doc = load.document;
+    if (!mounted || ticket != _opening) {
+      doc?.release();
+      return;
+    }
     if (doc == null) {
       setState(() => _fail(load.error!, source));
       return;

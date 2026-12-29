@@ -19,6 +19,17 @@ void main() {
     expect(overview.kind, LwDocKind.vi);
   });
 
+  test(
+    'openViInBackground opens the demo VI and reports junk as openVi does',
+    () async {
+      final load = await openViInBackground(kDemoVi);
+      addTearDown(load.document!.release);
+      expect(load.document!.doc.name, 'demo.vi');
+      final junk = await openViInBackground(Uint8List(64));
+      expect(junk.error, openVi(Uint8List(64)).error);
+    },
+  );
+
   test('openVi reports a friendly error on non-VI bytes (never throws)', () {
     final load = openVi(Uint8List.fromList(List.filled(64, 0)));
     expect(load.isOk, isFalse);
