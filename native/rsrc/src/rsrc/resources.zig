@@ -218,9 +218,8 @@ const singles = .{
     Single("FPHc", 0, "compact_front_panel", compact.heap),
     Single("BDHc", 0, "compact_block_diagram", compact.heap),
 };
-// TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
-// PLM2 of a palette, and LST# of a menu, named apart from its palettes.
-// FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
+// TODO: no decoder yet for PLM2 of an LLB or menu, LST# of a menu, VIMV of an instance VI, nor CPTM, DSTM, OMId, RSID,
+// FPHP and BDHP, which one file of LabVIEW 7.0 holds.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 

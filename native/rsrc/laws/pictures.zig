@@ -34,6 +34,21 @@ fn codeDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
     if (law.undecoded(ctx, doc, &.{"VICD"}) == 0 and doc.compiled_code.len == 0) ctx.skip();
 }
 
+const architectures = [_]*const [4]u8{ "i386", "m386", "wx64", "mx64", "AM64" };
+const architecture_at = 4;
+
+fn codeFrame(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.compiled_code.len == 0) return ctx.skip();
+    for (doc.compiled_code.items()) |c| {
+        const b = c.bytes.items();
+        const named = b.len >= architecture_at + 4 and for (architectures) |a| {
+            if (std.mem.eql(u8, b[architecture_at..][0..4], a)) break true;
+        } else false;
+        if (!named) ctx.fail("compiled code {d} names no architecture at byte 4", .{c.id});
+        if (std.mem.find(u8, b, "CODE") == null) ctx.fail("compiled code {d} holds no CODE", .{c.id});
+    }
+}
+
 fn imageFiles(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.pictures.len == 0) return ctx.skip();
     for (doc.pictures.items()) |p| {
@@ -111,6 +126,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "pictures_decoded", .statement = "no MNGI resource of a document stays undecoded", .check = .{ .document = mngiDecoded } },
     .{ .name = "picture_files", .statement = "every picture is a PNG or an MNG file by its signature", .check = .{ .document = imageFiles } },
     .{ .name = "compiled_code_decoded", .statement = "no VICD resource of a document stays undecoded", .check = .{ .document = codeDecoded } },
+    .{ .name = "compiled_code_frame", .statement = "every compiled code names its architecture in its bytes 4 to 8, i386 or m386 or wx64 or mx64 or AM64, and holds the characters CODE", .check = .{ .document = codeFrame } },
     .{ .name = "icons_decoded", .statement = "no ICON, icl4 or icl8 resource of a document stays undecoded", .check = .{ .document = iconsDecoded } },
     .{ .name = "vi_icons_unnamed", .statement = "the icons of a VI or control have id 0 and no name, at most one at each depth", .check = .{ .document = iconsByKind } },
 };
