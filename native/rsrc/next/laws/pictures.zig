@@ -76,7 +76,34 @@ fn xnodesDrawn(ctx: *Ctx, doc: *const lw.Doc) void {
     walkImages(ctx, d.root);
 }
 
+fn metafilesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (law.undecoded(ctx, doc, &.{"WEMF"}) == 0 and doc.metafiles.len == 0) ctx.skip();
+}
+
+const words_read = [_]u32{ 9, 10, 11, 14, 17, 18, 19, 20, 24, 25, 37, 38, 48, 49, 75 };
+
+fn metafileRecords(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.metafiles.len == 0) return ctx.skip();
+    for (doc.metafiles.items()) |m| {
+        if (m.records.len == 0 or m.records.items()[m.records.len - 1].type != 14) ctx.fail("metafile {d} ends in no end record", .{m.id});
+        for (m.records.items()) |x| {
+            const bitmap = x.type == 76 or x.type == 81;
+            if (bitmap and (x.words.len == 0 or x.rest.len != 0)) ctx.fail("bitmap record of type {d} not framed", .{x.type});
+            if (bitmap and x.bitmap_info.len != 0 and (x.bitmap_info.len < 4 or std.mem.readInt(u32, x.bitmap_info.items()[0..4], .little) != 40)) ctx.fail("bitmap info not led by the word 40", .{});
+            if (x.type == 70) {
+                const w = x.windows_metafile.items();
+                if (x.words.len != 7 or x.rest.len >= 4 or !std.mem.allEqual(u8, x.rest.items(), 0)) ctx.fail("comment of {d} words and {d} bytes left", .{ x.words.len, x.rest.len });
+                if (w.len < 6 or !std.mem.eql(u8, w[0..4], "\x01\x00\x09\x00") or !std.mem.endsWith(u8, w, "\x03\x00\x00\x00\x00\x00")) ctx.fail("comment holding no Windows metafile", .{});
+            }
+            if (std.mem.findScalar(u32, &words_read, x.type) != null and (x.words.len == 0 or x.rest.len != 0)) ctx.fail("record of type {d} not read as words", .{x.type});
+            if (x.type == 14 and x.words.len != 0 and x.words.items()[0] != m.palette_entries) ctx.fail("end record of {d} palette entries, the header's {d}", .{ x.words.items()[0], m.palette_entries });
+        }
+    }
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "metafiles_decoded", .statement = "no WEMF resource of a document stays undecoded: each is a Windows enhanced metafile, its header and its records to the end record", .check = .{ .document = metafilesDecoded } },
+    .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .document = metafileRecords } },
     .{ .name = "picc_decoded", .statement = "no PICC resource of a document stays undecoded", .check = .{ .document = piccDecoded } },
     .{ .name = "images_decoded", .statement = "no DSIM resource of a document stays undecoded", .check = .{ .document = dsimDecoded } },
     .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .document = imagesHold } },

@@ -164,6 +164,7 @@ const manys = .{
     Many("VICD", "compiled_code", layouts.whole),
     Many("MNGI", "pictures", layouts.whole),
     Many("DSIM", "images", layouts.image),
+    Many("WEMF", "metafiles", layouts.metafile),
     Many("PICC", "unknown_picc", layouts.picc),
     Many("TRec", "text_records", layouts.textRecord),
     Many("STR ", "unknown_str", layouts.str),
@@ -219,7 +220,7 @@ const singles = .{
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
 // PLM2 of a palette, and LST# of a menu, named apart from its palettes; the old reader read neither.
-// WEMF: a Windows enhanced metafile; FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
+// FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 
@@ -482,6 +483,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .compiled_code = .empty,
         .pictures = .empty,
         .images = .empty,
+        .metafiles = .empty,
         .unknown_picc = .empty,
         .text_records = .empty,
         .unknown_vpdp = null,

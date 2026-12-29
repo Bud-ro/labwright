@@ -2326,6 +2326,7 @@ final class LwDocStruct extends Struct {
   external LwSliceStruct compiledCode;
   external LwSliceStruct pictures;
   external LwSliceStruct images;
+  external LwSliceStruct metafiles;
   external LwSliceStruct unknownPicc;
   external LwSliceStruct textRecords;
   external LwSliceStruct passwordDigests;
@@ -2473,108 +2474,111 @@ extension type const LwDoc._(int address) {
   List<LwImage> get images => LwSlice<LwImage>._(address + 408, 64, LwImage._);
 
   /// ascending by id
-  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 424, 16, LwPicc._);
-
-  /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 440, 96, LwTextRecord._);
-  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 456, 16, (int e) => _u8n(e, 16));
-  int? get unknownVpdp => _maybe(_ptr(address + 472), _u32);
-  Uint8List? get sourceSignature => _maybe(_ptr(address + 480), (int p) => _u8n(p, 20));
-  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 488), (int p) => _u8n(p, 16));
-  Uint8List? get objectSignature => _maybe(_ptr(address + 496), (int p) => _u8n(p, 16));
-  Uint32List get unknownDldr => _u32s(address + 504);
-
-  /// the conditional compilation symbols and their values when the VI was saved
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 520), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
-
-  /// the page setup for printing the VI
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 528), LwPageSetup._);
-  Uint16List? get unknownCpmp => _maybe(_ptr(address + 536), _u16s);
-  Uint8List? get unknownGcpr => _maybe(_ptr(address + 544), (int p) => _u8n(p, 13));
-
-  /// the bookmarks of the block diagram
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 552), LwBookmarks._);
-  List<LwObject>? get unknownNuid =>
-      _maybe(_ptr(address + 560), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
-  List<LwNumberedObject>? get unknownSuid =>
-      _maybe(_ptr(address + 568), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
-  List<LwNumberedObject>? get unknownBnid =>
-      _maybe(_ptr(address + 576), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
-  List<LwBfalRecord>? get unknownBfal =>
-      _maybe(_ptr(address + 584), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
-  List<LwGcdiRecord>? get unknownGcdi =>
-      _maybe(_ptr(address + 592), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
-  Uint32List? get unknownIpsr => _maybe(_ptr(address + 600), _u32s);
-  Uint32List? get unknownCout => _maybe(_ptr(address + 608), (int p) => _u32n(p, 2));
-  List<LwWordPair>? get unknownGtmi =>
-      _maybe(_ptr(address + 616), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
-  List<LwHalfPair>? get unknownVims =>
-      _maybe(_ptr(address + 624), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
-  LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 632), LwFacadeRect._);
-  LwPath? get unknownDllp => _maybe(_ptr(address + 640), LwPath._);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 424, 128, LwMetafile._);
 
   /// ascending by id
-  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 648, 24, LwStr._);
+  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 440, 16, LwPicc._);
+
+  /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 456, 96, LwTextRecord._);
+  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 472, 16, (int e) => _u8n(e, 16));
+  int? get unknownVpdp => _maybe(_ptr(address + 488), _u32);
+  Uint8List? get sourceSignature => _maybe(_ptr(address + 496), (int p) => _u8n(p, 20));
+  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 504), (int p) => _u8n(p, 16));
+  Uint8List? get objectSignature => _maybe(_ptr(address + 512), (int p) => _u8n(p, 16));
+  Uint32List get unknownDldr => _u32s(address + 520);
+
+  /// the conditional compilation symbols and their values when the VI was saved
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 536), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
+
+  /// the page setup for printing the VI
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 544), LwPageSetup._);
+  Uint16List? get unknownCpmp => _maybe(_ptr(address + 552), _u16s);
+  Uint8List? get unknownGcpr => _maybe(_ptr(address + 560), (int p) => _u8n(p, 13));
+
+  /// the bookmarks of the block diagram
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 568), LwBookmarks._);
+  List<LwObject>? get unknownNuid =>
+      _maybe(_ptr(address + 576), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+  List<LwNumberedObject>? get unknownSuid =>
+      _maybe(_ptr(address + 584), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+  List<LwNumberedObject>? get unknownBnid =>
+      _maybe(_ptr(address + 592), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+  List<LwBfalRecord>? get unknownBfal =>
+      _maybe(_ptr(address + 600), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
+  List<LwGcdiRecord>? get unknownGcdi =>
+      _maybe(_ptr(address + 608), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
+  Uint32List? get unknownIpsr => _maybe(_ptr(address + 616), _u32s);
+  Uint32List? get unknownCout => _maybe(_ptr(address + 624), (int p) => _u32n(p, 2));
+  List<LwWordPair>? get unknownGtmi =>
+      _maybe(_ptr(address + 632), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
+  List<LwHalfPair>? get unknownVims =>
+      _maybe(_ptr(address + 640), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
+  LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 648), LwFacadeRect._);
+  LwPath? get unknownDllp => _maybe(_ptr(address + 656), LwPath._);
+
+  /// ascending by id
+  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 664, 24, LwStr._);
 
   /// the tags of objects of the front panel
   List<LwObjectTags>? get panelTags =>
-      _maybe(_ptr(address + 664), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+      _maybe(_ptr(address + 680), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
 
   /// the tags of objects of the block diagram
   List<LwObjectTags>? get diagramTags =>
-      _maybe(_ptr(address + 672), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
-  List<String>? get unknownHbuf => _maybe(_ptr(address + 680), (int p) => LwSlice<String>._(p, 16, _text));
+      _maybe(_ptr(address + 688), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+  List<String>? get unknownHbuf => _maybe(_ptr(address + 696), (int p) => LwSlice<String>._(p, 16, _text));
   List<LwHbinEntry>? get unknownHbin =>
-      _maybe(_ptr(address + 688), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
+      _maybe(_ptr(address + 704), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 696), (int p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._));
+      _maybe(_ptr(address + 712), (int p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 704, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 720, 16, _text);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String>? get polymorphicMenu => _maybe(_ptr(address + 720), (int p) => LwSlice<String>._(p, 16, _text));
+  List<String>? get polymorphicMenu => _maybe(_ptr(address + 736), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 728), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 744), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 736), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 752), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 744, 16, _text);
+  List<String> get libraries => LwSlice<String>._(address + 760, 16, _text);
 
   /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 760), LwLinkList._);
+  LwLinkList? get viLinks => _maybe(_ptr(address + 776), LwLinkList._);
 
   /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 768), LwLinkList._);
+  LwLinkList? get panelLinks => _maybe(_ptr(address + 784), LwLinkList._);
 
   /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 776), LwLinkList._);
+  LwLinkList? get diagramLinks => _maybe(_ptr(address + 792), LwLinkList._);
 
   /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 784), LwLinkList._);
+  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 800), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 928, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 808, 944, LwFile._);
 
   /// the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
   /// id
-  List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 808, 48, LwOtherFile._);
+  List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 824, 48, LwOtherFile._);
 
   /// the palettes of a menu file or an LLB, ascending by id
-  List<LwPalette> get palettes => LwSlice<LwPalette>._(address + 824, 80, LwPalette._);
+  List<LwPalette> get palettes => LwSlice<LwPalette>._(address + 840, 80, LwPalette._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 840, 928, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 856, 944, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 856, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 872, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2616,6 +2620,7 @@ extension type const LwDoc._(int address) {
     ('compiled_code', _refs('Code', compiledCode)),
     ('pictures', _refs('Picture', pictures)),
     ('images', _refs('Image', images)),
+    ('metafiles', _refs('Metafile', metafiles)),
     ('unknown_picc', _refs('Picc', unknownPicc)),
     ('text_records', _refs('TextRecord', textRecords)),
     ('password_digests', passwordDigests),
@@ -3962,6 +3967,123 @@ extension type const LwImage._(int address) {
   ];
 }
 
+final class LwMetafileRectStruct extends Struct {
+  @Int32()
+  external int left;
+  @Int32()
+  external int top;
+  @Int32()
+  external int right;
+  @Int32()
+  external int bottom;
+}
+
+extension type const LwMetafileRect._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwMetafileRectStruct get ref => Pointer<LwMetafileRectStruct>.fromAddress(address).ref;
+
+  int get left => _i32(address);
+  int get top => _i32(address + 4);
+  int get right => _i32(address + 8);
+  int get bottom => _i32(address + 12);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('left', left), ('top', top), ('right', right), ('bottom', bottom)];
+}
+
+final class LwMetafileStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwMetafileRectStruct bounds;
+  external LwMetafileRectStruct frame;
+  @Uint32()
+  external int version;
+  @Uint32()
+  external int size;
+  @Uint32()
+  external int recordCount;
+  @Uint16()
+  external int handleCount;
+  @Uint32()
+  external int descriptionLength;
+  @Uint32()
+  external int descriptionOffset;
+  @Uint32()
+  external int paletteEntries;
+  @Uint32()
+  external int deviceWidth;
+  @Uint32()
+  external int deviceHeight;
+  @Uint32()
+  external int deviceWidthMm;
+  @Uint32()
+  external int deviceHeightMm;
+  external LwSliceStruct headerRest;
+  external LwSliceStruct records;
+  external LwSliceStruct rest;
+}
+
+/// A Windows enhanced metafile (WEMF): its header, then its records, the end record last.
+extension type const LwMetafile._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwMetafileStruct get ref => Pointer<LwMetafileStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+
+  /// in device units
+  LwMetafileRect get bounds => LwMetafileRect._(address + 4);
+
+  /// in hundredths of a millimeter
+  LwMetafileRect get frame => LwMetafileRect._(address + 20);
+  int get version => _u32(address + 36);
+
+  /// the size of the metafile the header states
+  int get size => _u32(address + 40);
+
+  /// the count of records the header states
+  int get recordCount => _u32(address + 44);
+  int get handleCount => _u16(address + 48);
+  int get descriptionLength => _u32(address + 52);
+  int get descriptionOffset => _u32(address + 56);
+  int get paletteEntries => _u32(address + 60);
+
+  /// the size of the reference device, in pixels
+  int get deviceWidth => _u32(address + 64);
+  int get deviceHeight => _u32(address + 68);
+
+  /// the size of the reference device, in millimeters
+  int get deviceWidthMm => _u32(address + 72);
+  int get deviceHeightMm => _u32(address + 76);
+
+  /// the bytes of the header past its fields
+  Uint8List get headerRest => _u8s(address + 80);
+  List<LwMetafileRecord> get records => LwSlice<LwMetafileRecord>._(address + 96, 88, LwMetafileRecord._);
+
+  /// the bytes after the end record
+  Uint8List get rest => _u8s(address + 112);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('bounds', _ref('MetafileRect', bounds.address)),
+    ('frame', _ref('MetafileRect', frame.address)),
+    ('version', version),
+    ('size', size),
+    ('record_count', recordCount),
+    ('handle_count', handleCount),
+    ('description_length', descriptionLength),
+    ('description_offset', descriptionOffset),
+    ('palette_entries', paletteEntries),
+    ('device_width', deviceWidth),
+    ('device_height', deviceHeight),
+    ('device_width_mm', deviceWidthMm),
+    ('device_height_mm', deviceHeightMm),
+    ('header_rest', headerRest),
+    ('records', _refs('MetafileRecord', records)),
+    ('rest', rest),
+  ];
+}
+
 final class LwPiccStruct extends Struct {
   @Int32()
   external int id;
@@ -4227,14 +4349,14 @@ extension type const LwFile._(int address) {
   LwDoc get doc => LwDoc._(address + 24);
 
   /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 896), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 912), LwStoredText._);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 904), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 912), (int p) => LwSlice<String>._(p, 16, _text));
+  String? get windowTitle => _maybe(_ptr(address + 920), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 928), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
-  LwListing? get listing => _maybe(_ptr(address + 920), LwListing._);
+  LwListing? get listing => _maybe(_ptr(address + 936), LwListing._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -5359,6 +5481,49 @@ extension type const LwFont._(int address) {
     ('cell_height', cellHeight),
     ('unknown_12', unknown12),
     ('unknown_14', unknown14),
+  ];
+}
+
+final class LwMetafileRecordStruct extends Struct {
+  @Uint32()
+  external int type;
+  external LwSliceStruct words;
+  external LwSliceStruct bitmapInfo;
+  external LwSliceStruct bits;
+  external LwSliceStruct windowsMetafile;
+  external LwSliceStruct rest;
+}
+
+/// A record of a metafile: its type and its parameters, read as little-endian words where the type gives
+/// their layout: all of them for a record of a fixed layout, the fixed fields of a bitmap record or of a
+/// comment that holds a Windows metafile, followed by what those fields place.
+extension type const LwMetafileRecord._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwMetafileRecordStruct get ref => Pointer<LwMetafileRecordStruct>.fromAddress(address).ref;
+
+  int get type => _u32(address);
+  Uint32List get words => _u32s(address + 8);
+
+  /// of a bitmap record, the header and colors of its bitmap
+  Uint8List get bitmapInfo => _u8s(address + 24);
+
+  /// of a bitmap record, the pixels of its bitmap
+  Uint8List get bits => _u8s(address + 40);
+
+  /// of a comment, the Windows metafile it holds
+  Uint8List get windowsMetafile => _u8s(address + 56);
+
+  /// the parameters not read
+  Uint8List get rest => _u8s(address + 72);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('type', type),
+    ('words', words),
+    ('bitmap_info', bitmapInfo),
+    ('bits', bits),
+    ('windows_metafile', windowsMetafile),
+    ('rest', rest),
   ];
 }
 
@@ -7197,6 +7362,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Code' => LwCode._(address).memberValues,
   'Picture' => LwPicture._(address).memberValues,
   'Image' => LwImage._(address).memberValues,
+  'MetafileRect' => LwMetafileRect._(address).memberValues,
+  'Metafile' => LwMetafile._(address).memberValues,
   'Picc' => LwPicc._(address).memberValues,
   'TextRecord' => LwTextRecord._(address).memberValues,
   'PageSetup' => LwPageSetup._(address).memberValues,
@@ -7236,6 +7403,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Object' => LwObject._(address).memberValues,
   'Paint' => LwPaint._(address).memberValues,
   'Font' => LwFont._(address).memberValues,
+  'MetafileRecord' => LwMetafileRecord._(address).memberValues,
   'Bookmark' => LwBookmark._(address).memberValues,
   'NumberedBookmark' => LwNumberedBookmark._(address).memberValues,
   'Named' => LwNamed._(address).memberValues,
@@ -7336,6 +7504,8 @@ Map<String, int> get lwStructSizes => {
   'Code': sizeOf<LwCodeStruct>(),
   'Picture': sizeOf<LwPictureStruct>(),
   'Image': sizeOf<LwImageStruct>(),
+  'MetafileRect': sizeOf<LwMetafileRectStruct>(),
+  'Metafile': sizeOf<LwMetafileStruct>(),
   'Picc': sizeOf<LwPiccStruct>(),
   'TextRecord': sizeOf<LwTextRecordStruct>(),
   'PageSetup': sizeOf<LwPageSetupStruct>(),
@@ -7378,6 +7548,7 @@ Map<String, int> get lwStructSizes => {
   'Object': sizeOf<LwObjectStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
   'Font': sizeOf<LwFontStruct>(),
+  'MetafileRecord': sizeOf<LwMetafileRecordStruct>(),
   'Bookmark': sizeOf<LwBookmarkStruct>(),
   'NumberedBookmark': sizeOf<LwNumberedBookmarkStruct>(),
   'Named': sizeOf<LwNamedStruct>(),

@@ -165,6 +165,12 @@ pub const BytesMember = struct { holder: type, name: []const u8 };
 pub const bytes_members = [_]BytesMember{
     .{ .holder = lw.Resource, .name = "body" },
     .{ .holder = lw.OtherFile, .name = "bytes" },
+    .{ .holder = lw.Metafile, .name = "header_rest" },
+    .{ .holder = lw.Metafile, .name = "rest" },
+    .{ .holder = lw.MetafileRecord, .name = "bitmap_info" },
+    .{ .holder = lw.MetafileRecord, .name = "bits" },
+    .{ .holder = lw.MetafileRecord, .name = "windows_metafile" },
+    .{ .holder = lw.MetafileRecord, .name = "rest" },
     .{ .holder = lw.Picture, .name = "file" },
     .{ .holder = lw.Image, .name = "data" },
     .{ .holder = lw.Image, .name = "unknown" },

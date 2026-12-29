@@ -11,6 +11,7 @@ const Icon = @import("pictures.zig").Icon;
 const Image = @import("pictures.zig").Image;
 const info = @import("info.zig");
 const LinkList = @import("deps.zig").LinkList;
+const Metafile = @import("pictures.zig").Metafile;
 const Object = @import("tree.zig").Object;
 const Path = @import("deps.zig").Path;
 const Picc = @import("pictures.zig").Picc;
@@ -99,6 +100,8 @@ pub const Doc = extern struct {
     pictures: Slice(Picture),
     /// DRAFT: ascending by id
     images: Slice(Image),
+    /// DRAFT: ascending by id
+    metafiles: Slice(Metafile),
     /// DRAFT: ascending by id
     unknown_picc: Slice(Picc),
     /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id

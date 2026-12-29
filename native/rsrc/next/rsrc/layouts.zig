@@ -11,6 +11,7 @@ const Listing = @import("../model/document.zig").Listing;
 const Object = @import("../model/tree.zig").Object;
 const Path = @import("../model/deps.zig").Path;
 const Picc = @import("../model/pictures.zig").Picc;
+const pictures = @import("../model/pictures.zig");
 const Slice = @import("../model/slice.zig").Slice;
 const Variant = @import("../model/tree.zig").Variant;
 
@@ -730,4 +731,117 @@ test tags {
     try std.testing.expect(v.items()[0].value.value.as.boolean);
     try std.testing.expectEqual(.bytes, v.items()[1].value.value.kind);
     try std.testing.expectEqualSlices(u8, body, try codec.encode(tags, a, .windows_1252, null, v));
+}
+
+const emf_header_type = 1;
+const emf_end_type = 14;
+const emf_header_len = 88;
+const emf_record_head = 8;
+const emf_word = 4;
+
+/// DRAFT: WEMF: a Windows enhanced metafile, its numbers little-endian: the header record, of type 1, its size, the
+/// bounds, the frame, the characters " EMF", the version, the size of the metafile, the counts of records and of
+/// handles, a zero half-word, the length and place of the description, the count of palette entries, the size of the
+/// reference device in pixels and in millimeters and the rest of the header; then the records, each its type and its
+/// size, up to the end record of type 14; then what follows.
+pub fn metafile(c: anytype, v: *pictures.Metafile) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var head: [2]u32 = .{ emf_header_type, if (C.reads) 0 else std.math.cast(u32, emf_header_len + v.header_rest.len) orelse return C.refused };
+    for (&head) |*w| try c.little(u32, w);
+    if (head[0] != emf_header_type or head[1] < emf_header_len or head[1] % emf_word != 0) return C.refused;
+    for ([_]*pictures.MetafileRect{ &v.bounds, &v.frame }) |r| {
+        for ([_]*i32{ &r.left, &r.top, &r.right, &r.bottom }) |x| try c.little(i32, x);
+    }
+    try c.constant(" EMF");
+    for ([_]*u32{ &v.version, &v.size, &v.record_count }) |w| try c.little(u32, w);
+    try c.little(u16, &v.handle_count);
+    try c.constant("\x00\x00");
+    for ([_]*u32{ &v.description_length, &v.description_offset, &v.palette_entries, &v.device_width, &v.device_height, &v.device_width_mm, &v.device_height_mm }) |w| try c.little(u32, w);
+    try c.run(head[1] - emf_header_len, &v.header_rest);
+    if (C.reads) {
+        var records: std.ArrayList(pictures.MetafileRecord) = .empty;
+        while (records.items.len == 0 or records.items[records.items.len - 1].type != emf_end_type) try metafileRecord(c, try records.addOne(c.arena));
+        v.records = .of(records.items);
+    } else for (@constCast(v.records.items())) |*x| try metafileRecord(c, x);
+    try c.rest(&v.rest);
+}
+
+/// DRAFT: The parts of the parameters `d` of a record of type `kind`: the words, the bitmap info, the bits and the
+/// Windows metafile; the rest is what they leave.
+const RecordParts = struct { words: usize = 0, info: usize = 0, bits: usize = 0, windows_metafile: usize = 0 };
+
+const emf_comment_type = 70;
+const emf_comment_words = 7;
+const emf_comment_head = 24;
+const gdi_comment = 0x43494447;
+const windows_metafile_comment = 0x80000001;
+const emf_palette_version = 0x300;
+const emf_region_header = 32;
+const emf_region_rect = 16;
+/// DRAFT: A bitmap record: its type, its count of fixed words and the word of them that places its bitmap info.
+const EmfBitmap = struct { kind: u32, words: usize, info_word: usize };
+const emf_bitmaps = [_]EmfBitmap{ .{ .kind = 76, .words = 23, .info_word = 19 }, .{ .kind = 81, .words = 18, .info_word = 10 } };
+
+fn emfWord(d: []const u8, k: usize) u32 {
+    return std.mem.readInt(u32, d[k * emf_word ..][0..emf_word], .little);
+}
+
+/// DRAFT: Whether `d`, the parameters of a record of type `kind`, are all words of the layout of the type.
+fn emfWords(kind: u32, d: []const u8) bool {
+    const n = d.len / emf_word;
+    if (d.len % emf_word != 0 or n == 0) return false;
+    return switch (kind) {
+        9, 10, 11 => n == 2,
+        17, 18, 19, 20, 24, 25, 37, 48 => n == 1,
+        38 => n == 5,
+        49 => n >= 2 and emfWord(d, 1) & 0xffff == emf_palette_version and n == 2 + (emfWord(d, 1) >> 16),
+        emf_end_type => n >= 3 and emfWord(d, 1) == emf_record_head + 2 * emf_word and n == 3 + @as(u64, emfWord(d, 0)) and emfWord(d, n - 1) == emf_record_head + d.len,
+        75 => n >= 2 and d.len == 2 * emf_word + @as(u64, emfWord(d, 0)) and (emfWord(d, 0) == 0 or (d.len >= 2 * emf_word + emf_region_header and emfWord(d, 2) == emf_region_header and emfWord(d, 0) == emf_region_header + @as(u64, emfWord(d, 4)) * emf_region_rect)),
+        else => false,
+    };
+}
+
+fn recordParts(kind: u32, d: []const u8) RecordParts {
+    if (kind == emf_comment_type) {
+        if (d.len < emf_comment_words * emf_word or emfWord(d, 1) != gdi_comment or emfWord(d, 2) != windows_metafile_comment) return .{};
+        const data_len: u64 = emfWord(d, 0);
+        const inner = emfWord(d, 6);
+        if (emf_comment_head + @as(u64, inner) != data_len or emf_word + data_len > d.len or d.len - (emf_word + data_len) >= emf_word) return .{};
+        return .{ .words = emf_comment_words, .windows_metafile = inner };
+    }
+    if (emfWords(kind, d)) return .{ .words = d.len / emf_word };
+    const b = for (emf_bitmaps) |b| {
+        if (b.kind == kind) break b;
+    } else return .{};
+    if (d.len < b.words * emf_word) return .{};
+    const info_at: u64 = emfWord(d, b.info_word);
+    const info_len = emfWord(d, b.info_word + 1);
+    const bits_at: u64 = emfWord(d, b.info_word + 2);
+    const bits_len = emfWord(d, b.info_word + 3);
+    const fixed = emf_record_head + b.words * emf_word;
+    const record_len = emf_record_head + d.len;
+    const framed = if (info_len == 0 and bits_len == 0) record_len == fixed else info_at == fixed and bits_at == info_at + info_len and record_len == bits_at + bits_len;
+    return if (framed) .{ .words = b.words, .info = info_len, .bits = bits_len } else .{};
+}
+
+fn metafileRecord(c: anytype, x: *pictures.MetafileRecord) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var head: [2]u32 = @splat(0);
+    var parts: RecordParts = .{};
+    if (!C.reads) {
+        head = .{ x.type, std.math.cast(u32, emf_record_head + emf_word * x.words.len + x.bitmap_info.len + x.bits.len + x.windows_metafile.len + x.rest.len) orelse return C.refused };
+        parts = .{ .words = x.words.len, .info = x.bitmap_info.len, .bits = x.bits.len, .windows_metafile = x.windows_metafile.len };
+    }
+    for (&head) |*w| try c.little(u32, w);
+    if (C.reads) {
+        if (head[1] < emf_record_head or head[1] % emf_word != 0 or head[1] - emf_record_head > c.body.len - c.at) return C.refused;
+        parts = recordParts(head[0], c.body[c.at..][0 .. head[1] - emf_record_head]);
+        x.* = .{ .type = head[0] };
+    }
+    try c.many(parts.words, u32, &x.words, littleWord);
+    try c.run(parts.info, &x.bitmap_info);
+    try c.run(parts.bits, &x.bits);
+    try c.run(parts.windows_metafile, &x.windows_metafile);
+    const rest = if (C.reads) head[1] - emf_record_head - emf_word * parts.words - parts.info - parts.bits - parts.windows_metafile else x.rest.len;
+    try c.run(rest, &x.rest);
 }
