@@ -197,7 +197,7 @@
    {"name":"condition","value":446},
    {"name":"tunnelConditions","value":642},
    {"name":"conditionRef","value":643}]},
-  {"kind":"enum","name":"Class","c_name":"lw_class","backing":"u16","open":true,"doc":"The class of an object or record of a front panel or block diagram heap.","values":[
+  {"kind":"enum","name":"ObjectClass","c_name":"lw_object_class","backing":"u16","open":true,"doc":"The class of an object or record of a front panel or block diagram heap.","values":[
    {"name":"chrome","value":9},
    {"name":"text_label","value":10},
    {"name":"control_part","value":11},
@@ -417,7 +417,7 @@
    {"name":"one","value":1},
    {"name":"four","value":4},
    {"name":"eight","value":8}]},
-  {"kind":"enum","name":"Holds","c_name":"lw_holds","backing":"u8","doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
+  {"kind":"enum","name":"FieldHolds","c_name":"lw_field_holds","backing":"u8","doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
    {"name":"number","value":0,"doc":"a number, its bytes big-endian two's complement"},
    {"name":"boolean","value":1,"doc":"true, or false as an empty leaf"},
    {"name":"bytes","value":2},
@@ -429,11 +429,11 @@
    {"name":"typed_least","value":8,"doc":"a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in the bytes of its own width"},
    {"name":"typed_flat","value":9,"doc":"a value of the object's type, flattened, and one zero byte more when its bytes are all zero"},
    {"name":"type","value":10,"doc":"a type, as its place in the document's heap types, counted from 1"}]},
-  {"kind":"enum","name":"Width","c_name":"lw_width","backing":"u8","doc":"How many bytes the numbers of a field are written in.","values":[
+  {"kind":"enum","name":"FieldWidth","c_name":"lw_field_width","backing":"u8","doc":"How many bytes the numbers of a field are written in.","values":[
    {"name":"fewest","value":0,"doc":"the fewest that hold the number as a two's-complement integer"},
    {"name":"four","value":1},
    {"name":"two","value":2}]},
-  {"kind":"enum","name":"Kind","c_name":"lw_kind","backing":"u8","doc":"What an object is, which says which member of `Object.as` it holds.","values":[
+  {"kind":"enum","name":"ObjectKind","c_name":"lw_object_kind","backing":"u8","doc":"What an object is, which says which member of `Object.as` it holds.","values":[
    {"name":"other","value":0},
    {"name":"frame","value":1},
    {"name":"wire","value":2},
@@ -523,7 +523,7 @@
    {"name":"typedef","value":241},
    {"name":"poly_vi","value":242},
    {"name":"untyped","value":255}]},
-  {"kind":"enum","name":"Shape","c_name":"lw_shape","backing":"u8","doc":"What a type holds beyond its code and label.","values":[
+  {"kind":"enum","name":"TypeShape","c_name":"lw_type_shape","backing":"u8","doc":"What a type holds beyond its code and label.","values":[
    {"name":"none","value":0},
    {"name":"numeric","value":1},
    {"name":"unit","value":2},
@@ -542,7 +542,7 @@
    {"name":"typedef","value":15},
    {"name":"fixed_point","value":16},
    {"name":"unknown","value":17}]},
-  {"kind":"enum","name":"Number","c_name":"lw_number","backing":"u8","doc":"How a number of a numeric type is held.","values":[
+  {"kind":"enum","name":"TypeNumber","c_name":"lw_type_number","backing":"u8","doc":"How a number of a numeric type is held.","values":[
    {"name":"none","value":0},
    {"name":"i8","value":1},
    {"name":"i16","value":2},
@@ -558,7 +558,7 @@
    {"name":"complex_single","value":12},
    {"name":"complex_double","value":13},
    {"name":"complex_extended","value":14}]},
-  {"kind":"enum","name":"Family","c_name":"lw_family","backing":"u8","doc":"The family of values a type holds, as `TypeCode.family` gives it.","values":[
+  {"kind":"enum","name":"TypeFamily","c_name":"lw_type_family","backing":"u8","doc":"The family of values a type holds, as `TypeCode.family` gives it.","values":[
    {"name":"other","value":0},
    {"name":"void","value":1},
    {"name":"integer","value":2},
@@ -1106,7 +1106,7 @@
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
    {"name":"type_defaulted","type":{"slice":{"ref":"FieldId"}},"offset":48,"doc":"the fields LabVIEW writes only where their value differs from the default value of the object's type"},
-   {"name":"border_nodes","type":{"slice":{"ref":"Class"}},"offset":64,"doc":"the classes of the nodes that sit on the border of an In Place Element structure, held by its frame"},
+   {"name":"border_nodes","type":{"slice":{"ref":"ObjectClass"}},"offset":64,"doc":"the classes of the nodes that sit on the border of an In Place Element structure, held by its frame"},
    {"name":"replacements","type":{"slice":{"ref":"CatalogReplacement"}},"offset":80,"doc":"the fields LabVIEW writes on some classes in place of others"},
    {"name":"data_space_held","type":{"slice":{"ref":"CatalogDataSpaceHeld"}},"offset":96,"doc":"the fields LabVIEW holds in the data space in files of early releases"},
    {"name":"order","type":{"slice":{"ref":"FieldId"}},"offset":112,"doc":"the order LabVIEW writes the fields of an object in, but where a placement moves one"},
@@ -1131,42 +1131,42 @@
    {"name":"body","type":{"slice":"u8"},"offset":24}]},
   {"kind":"struct","name":"CatalogField","c_name":"lw_catalog_field","size":4,"align":2,"members":[
    {"name":"id","type":{"ref":"FieldId"},"offset":0},
-   {"name":"holds","type":{"ref":"Holds"},"offset":2},
-   {"name":"width","type":{"ref":"Width"},"offset":3}]},
+   {"name":"holds","type":{"ref":"FieldHolds"},"offset":2},
+   {"name":"width","type":{"ref":"FieldWidth"},"offset":3}]},
   {"kind":"struct","name":"CatalogKindOf","c_name":"lw_catalog_kind_of","size":24,"align":8,"members":[
-   {"name":"kind","type":{"ref":"Kind"},"offset":0},
-   {"name":"classes","type":{"slice":{"ref":"Class"}},"offset":8}]},
+   {"name":"kind","type":{"ref":"ObjectKind"},"offset":0},
+   {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":8}]},
   {"kind":"struct","name":"CatalogRelease","c_name":"lw_catalog_release","size":2,"align":1,"doc":"A LabVIEW release, major then minor.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1}]},
   {"kind":"struct","name":"CatalogAlways","c_name":"lw_catalog_always","size":32,"align":8,"doc":"A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from `from` and before `before` saved. Every other field it writes only where its value differs from its default, which the member that holds it declares.","members":[
    {"name":"field","type":{"ref":"FieldId"},"offset":0},
-   {"name":"classes","type":{"slice":{"ref":"Class"}},"offset":8},
+   {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":8},
    {"name":"from","type":{"ref":"CatalogRelease"},"offset":24},
    {"name":"before","type":{"ref":"CatalogRelease"},"offset":26}]},
   {"kind":"struct","name":"CatalogReplacement","c_name":"lw_catalog_replacement","size":24,"align":8,"doc":"A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out whatever `always` says.","members":[
    {"name":"field","type":{"ref":"FieldId"},"offset":0},
    {"name":"by","type":{"ref":"FieldId"},"offset":2},
-   {"name":"classes","type":{"slice":{"ref":"Class"}},"offset":8}]},
+   {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":8}]},
   {"kind":"struct","name":"CatalogDataSpaceHeld","c_name":"lw_catalog_data_space_held","size":32,"align":8,"doc":"A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and the field is written with no bytes or not at all.","members":[
    {"name":"field","type":{"ref":"FieldId"},"offset":0},
-   {"name":"classes","type":{"slice":{"ref":"Class"}},"offset":8},
+   {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":8},
    {"name":"before","type":{"ref":"CatalogRelease"},"offset":24}]},
   {"kind":"struct","name":"CatalogPlacement","c_name":"lw_catalog_placement","size":24,"align":8,"doc":"A field that the objects of `classes` write just before or just after another, not where `order` puts it.","members":[
-   {"name":"classes","type":{"slice":{"ref":"Class"}},"offset":0},
+   {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":0},
    {"name":"field","type":{"ref":"FieldId"},"offset":16},
    {"name":"side","type":{"ref":"PlacementSide"},"offset":18},
    {"name":"of","type":{"ref":"FieldId"},"offset":20}]},
   {"kind":"struct","name":"CatalogRecordField","c_name":"lw_catalog_record_field","size":6,"align":2,"members":[
-   {"name":"class","c_name":"class_","type":{"ref":"Class"},"offset":0},
+   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"id","type":{"ref":"FieldId"},"offset":2},
-   {"name":"holds","type":{"ref":"Holds"},"offset":4},
-   {"name":"width","type":{"ref":"Width"},"offset":5}]},
+   {"name":"holds","type":{"ref":"FieldHolds"},"offset":4},
+   {"name":"width","type":{"ref":"FieldWidth"},"offset":5}]},
   {"kind":"struct","name":"CatalogTypeCode","c_name":"lw_catalog_type_code","size":4,"align":1,"doc":"What a type of a code holds.","members":[
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
-   {"name":"shape","type":{"ref":"Shape"},"offset":1,"doc":"the member of the type's `as` it holds"},
-   {"name":"number","type":{"ref":"Number"},"offset":2,"doc":"how a number of the type is held"},
-   {"name":"family","type":{"ref":"Family"},"offset":3,"doc":"the family of values the type holds"}]},
+   {"name":"shape","type":{"ref":"TypeShape"},"offset":1,"doc":"the member of the type's `as` it holds"},
+   {"name":"number","type":{"ref":"TypeNumber"},"offset":2,"doc":"how a number of the type is held"},
+   {"name":"family","type":{"ref":"TypeFamily"},"offset":3,"doc":"the family of values the type holds"}]},
   {"kind":"struct","name":"CatalogRefnumKind","c_name":"lw_catalog_refnum_kind","size":6,"align":2,"doc":"What a refnum type of a kind holds.","members":[
    {"name":"kind","type":{"ref":"RefnumKind"},"offset":0},
    {"name":"holds","type":{"ref":"RefnumLayoutMember"},"offset":2,"doc":"the member of the refnum's `as` it holds"},
@@ -1561,8 +1561,8 @@
    {"name":"arrow","type":{"pointer":{"ref":"Arrow"}},"tags":[25]},
    {"name":"tip_strip","type":{"pointer":{"ref":"TipStrip"}},"tags":[26]}]},
   {"kind":"struct","name":"Object","c_name":"lw_object","size":88,"align":8,"doc":"An object of a front panel or block diagram. Its oid is unique in the document. A member that `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.","members":[
-   {"name":"class","c_name":"class_","type":{"ref":"Class"},"offset":0},
-   {"name":"kind","type":{"ref":"Kind"},"offset":2,"computed":true},
+   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
+   {"name":"kind","type":{"ref":"ObjectKind"},"offset":2,"computed":true},
    {"name":"oid","type":"u32","offset":4},
    {"name":"owner","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the object whose field holds it; null for a heap's root"},
    {"name":"children","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"computed":true,"doc":"the objects it holds as its own, in the order the file stores them"},
@@ -1602,7 +1602,7 @@
   {"kind":"struct","name":"BookmarksNumbered","c_name":"lw_bookmarks_numbered","size":32,"align":8,"members":[
    {"name":"number","type":"u32","offset":0},
    {"name":"bookmark","type":{"ref":"Bookmark"},"offset":8}]},
-  {"kind":"struct","name":"Named","c_name":"lw_named","size":40,"align":8,"doc":"A file by its qualified name and its path.","members":[
+  {"kind":"struct","name":"LinkTarget","c_name":"lw_link_target","size":40,"align":8,"doc":"A file a link names by its qualified name and its path.","members":[
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16}]},
   {"kind":"struct","name":"LinkApi","c_name":"lw_link_api","size":72,"align":8,"doc":"What a link to a LabVIEW class or a member of one records of the class's interface.","members":[
@@ -1632,7 +1632,7 @@
    {"name":"texts","type":{"slice":"text"},"offset":216},
    {"name":"unknown_boolean","type":"u16","offset":232},
    {"name":"unknown","type":{"slice":"u8"},"offset":240},
-   {"name":"unknown_target","type":{"ref":"Named"},"offset":256},
+   {"name":"unknown_target","type":{"ref":"LinkTarget"},"offset":256},
    {"name":"api","type":{"ref":"LinkApi"},"offset":296}]},
   {"kind":"struct","name":"LlbListing","c_name":"lw_llb_listing","size":24,"align":4,"doc":"What the directory of an LLB (ADir) lists of a member beside its id and its name.","members":[
    {"name":"kind","type":{"array":"u8","len":4},"offset":0,"doc":"the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI"},
@@ -1886,7 +1886,7 @@
   {"kind":"struct","name":"LinkApiAncestor","c_name":"lw_link_api_ancestor","size":56,"align":8,"members":[
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16},
-   {"name":"members","type":{"slice":{"ref":"Named"}},"offset":40}]},
+   {"name":"members","type":{"slice":{"ref":"LinkTarget"}},"offset":40}]},
   {"kind":"struct","name":"TypeRefnumEventRegistrationEvent","c_name":"lw_type_refnum_event_registration_event","size":12,"align":4,"members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u32","offset":4},
@@ -1912,7 +1912,7 @@
    {"name":"font","type":"u32","offset":4,"doc":"the font, as its place in `Doc.fonts` less `predefined`: no run names one of the predefined fonts"},
    {"name":"color","type":{"ref":"Color"},"offset":8}]},
   {"kind":"struct","name":"Record","c_name":"lw_record","size":24,"align":8,"doc":"A value that has a class but, unlike an object, no oid.","members":[
-   {"name":"class","c_name":"class_","type":{"ref":"Class"},"offset":0},
+   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":8,"doc":"its fields in the order the file stores them"}]},
   {"kind":"struct","name":"ValueList","c_name":"lw_value_list","size":24,"align":8,"doc":"An array: its length, and the items the file stores; an item it leaves out holds its default.","members":[
    {"name":"len","type":"u32","offset":0},

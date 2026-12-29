@@ -51,7 +51,7 @@ const max_depth = 1024;
 const chunk_len = 8 << 10;
 
 /// DRAFT: What the leaves of a field hold and how many bytes its numbers take.
-const Decl = struct { holds: catalog.Holds = .number, width: catalog.Width = .fewest };
+const Decl = struct { holds: catalog.Field.Holds = .number, width: catalog.Field.Width = .fewest };
 
 const object_decls = decls: {
     var all: [1 << @bitSizeOf(u10)]Decl = @splat(.{});
@@ -59,7 +59,7 @@ const object_decls = decls: {
     break :decls all;
 };
 
-fn recordDecl(class: catalog.Class, id: catalog.FieldId) Decl {
+fn recordDecl(class: Object.Class, id: catalog.FieldId) Decl {
     for (catalog.record_fields) |f| {
         if (f.class == class and f.id == id) return .{ .holds = f.holds, .width = f.width };
     }
@@ -103,7 +103,7 @@ const Undecodable = error{ Undecodable, OutOfMemory };
 /// whose items take the declaration of the list's field.
 const Holder = union(enum) {
     object,
-    record: catalog.Class,
+    record: Object.Class,
     list: Decl,
 
     fn decl(h: Holder, id: u10) Decl {
@@ -225,7 +225,7 @@ const Decoder = struct {
         return .{ .header = header, .attributes = attributes };
     }
 
-    fn class(code: u32) Undecodable!catalog.Class {
+    fn class(code: u32) Undecodable!Object.Class {
         return @fromBackingInt(@intCast(std.math.cast(u16, code) orelse return error.Undecodable));
     }
 
@@ -269,7 +269,7 @@ const Decoder = struct {
 
     /// DRAFT: The value of a leaf of `bytes` in a field that holds `holds`: a number or bytes when the bytes
     /// do not take the form it declares.
-    fn leaf(d: *Decoder, bytes: []const u8, holds: catalog.Holds) Undecodable!Value {
+    fn leaf(d: *Decoder, bytes: []const u8, holds: catalog.Field.Holds) Undecodable!Value {
         switch (holds) {
             .number, .type => if (bytes.len >= 1 and bytes.len <= word_len) {
                 var v: i32 = if (@as(i8, @bitCast(bytes[0])) < 0) -1 else 0;
@@ -415,12 +415,12 @@ fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []cons
 }
 
 /// DRAFT: The struct that holds the members of an object of `kind` beyond those of every object.
-fn KindOf(comptime kind: catalog.Kind) type {
+fn KindOf(comptime kind: Object.Kind) type {
     return @typeInfo(@FieldType(@FieldType(Object, "as"), @tagName(kind))).pointer.child;
 }
 
 /// DRAFT: The members of an object of `kind` that hold fields: those of every object, then those of its kind.
-fn members(comptime kind: catalog.Kind) []const Member {
+fn members(comptime kind: Object.Kind) []const Member {
     const common = membersIn(Object, false, 0, &.{});
     if (kind == .other) return common;
     return membersIn(KindOf(kind), true, 0, common);
@@ -624,7 +624,7 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
 
 /// DRAFT: A new object of `class` with every member at its default, and the struct of its kind beside it in
 /// one allocation.
-fn blank(b: *Bump, class: catalog.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
+fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
@@ -650,10 +650,10 @@ fn atLeast(v: ?Version, r: catalog.Release) bool {
 }
 
 /// DRAFT: Whether LabVIEW of `version` writes field `id` of an object of `class` whatever its value.
-pub fn always(class: catalog.Class, id: catalog.FieldId, version: ?Version) bool {
+pub fn always(class: Object.Class, id: catalog.FieldId, version: ?Version) bool {
     if (!has_always[@backingInt(id)]) return false;
     for (catalog.always) |a| {
-        if (a.field != id or std.mem.findScalar(catalog.Class, a.classes, class) == null) continue;
+        if (a.field != id or std.mem.findScalar(Object.Class, a.classes, class) == null) continue;
         if (atLeast(version, a.from) and !atLeast(version, a.before)) return true;
     }
     return false;
@@ -675,10 +675,10 @@ const placed = all: {
     break :all set;
 };
 
-fn rank(class: catalog.Class, id: catalog.FieldId) u32 {
+fn rank(class: Object.Class, id: catalog.FieldId) u32 {
     if (@backingInt(class) < placed.len and placed[@backingInt(class)]) {
         for (catalog.placements) |p| {
-            if (p.field != id or std.mem.findScalar(catalog.Class, p.classes, class) == null) continue;
+            if (p.field != id or std.mem.findScalar(Object.Class, p.classes, class) == null) continue;
             return switch (p.side) {
                 .before => ranks[@backingInt(p.of)] - 1,
                 .after => ranks[@backingInt(p.of)] + 1,
@@ -689,12 +689,12 @@ fn rank(class: catalog.Class, id: catalog.FieldId) u32 {
 }
 
 /// DRAFT: Whether an object of `class` writes field `a` before field `b`.
-pub fn precedes(class: catalog.Class, a: catalog.FieldId, b: catalog.FieldId) bool {
+pub fn precedes(class: Object.Class, a: catalog.FieldId, b: catalog.FieldId) bool {
     return rank(class, a) < rank(class, b);
 }
 
 /// DRAFT: Whether a member of the objects of `kind` holds field `id`.
-pub fn lifts(kind: catalog.Kind, id: catalog.FieldId) bool {
+pub fn lifts(kind: Object.Kind, id: catalog.FieldId) bool {
     switch (kind) {
         inline else => |k| inline for (comptime members(k)) |m| {
             if (m.id == id) return true;
@@ -716,16 +716,16 @@ fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
 }
 
 /// DRAFT: Whether LabVIEW of `version` holds field `id` of an object of `class` in the data space.
-pub fn dataSpaceHeld(class: catalog.Class, id: catalog.FieldId, version: ?Version) bool {
+pub fn dataSpaceHeld(class: Object.Class, id: catalog.FieldId, version: ?Version) bool {
     for (catalog.data_space_held) |h| {
-        if (h.field == id and std.mem.findScalar(catalog.Class, h.classes, class) != null and !atLeast(version, h.before)) return true;
+        if (h.field == id and std.mem.findScalar(Object.Class, h.classes, class) != null and !atLeast(version, h.before)) return true;
     }
     return false;
 }
 
 fn replaced(o: *const Object, id: catalog.FieldId) bool {
     for (catalog.replacements) |r| {
-        if (r.field == id and std.mem.findScalar(catalog.Class, r.classes, o.class) != null and (inRest(o, r.by) or held(o, r.by))) return true;
+        if (r.field == id and std.mem.findScalar(Object.Class, r.classes, o.class) != null and (inRest(o, r.by) or held(o, r.by))) return true;
     }
     return false;
 }
@@ -764,7 +764,7 @@ pub fn eachChild(o: *const Object, context: anytype, comptime visit: fn (@TypeOf
 }
 
 /// DRAFT: The members of an object of `kind` that may hold objects as its own.
-fn holders(comptime kind: catalog.Kind) []const Member {
+fn holders(comptime kind: Object.Kind) []const Member {
     var all: []const Member = &.{};
     for (members(kind)) |m| {
         if (m.T == ?*const Object or m.T == Slice(*const Object) or m.T == Slice(?*const Object)) all = all ++ .{m};
@@ -826,7 +826,7 @@ fn eachIn(v: Value, id: catalog.FieldId, context: anytype, comptime visit: fn (@
     }
 }
 
-fn holdsOf(id: catalog.FieldId) catalog.Holds {
+fn holdsOf(id: catalog.FieldId) catalog.Field.Holds {
     return object_decls[@backingInt(id)].holds;
 }
 
@@ -1487,7 +1487,7 @@ fn pascals(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?[]Sl
 }
 
 /// DRAFT: A value of a field that holds a value of its object's type, before it is read against that type.
-pub const Typed = struct { data: *Data, owner: *const Object, form: catalog.Holds };
+pub const Typed = struct { data: *Data, owner: *const Object, form: catalog.Field.Holds };
 
 const max_typed = 9;
 
@@ -1561,7 +1561,7 @@ pub fn typeOf(o: *const Object) ?*const Type {
 
 const Width = struct { len: u4, signed: bool };
 
-fn integerWidth(n: catalog.Number) ?Width {
+fn integerWidth(n: Type.Number) ?Width {
     return switch (n) {
         .i8 => .{ .len = 1, .signed = true },
         .i16 => .{ .len = 2, .signed = true },
@@ -1583,7 +1583,7 @@ fn fewestBytes(v: i64) u4 {
 
 /// DRAFT: `stored`, the bytes of a field of `form`, read as a value of type `t`; null when they are not the
 /// bytes of a value of `t` in that form. Its parts are allocated with `arena`, working memory with `gpa`.
-pub fn typedValue(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, form: catalog.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Data {
+pub fn typedValue(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: CodePage, form: catalog.Field.Holds, t: *const Type, stored: []const u8) error{OutOfMemory}!?Data {
     if (form == .typed_flat) {
         const b = if (stored.len != 0 and std.mem.allEqual(u8, stored, 0)) stored[0 .. stored.len - 1] else stored;
         const v = try flat.read(gpa, arena, page, t, b) orelse return null;
@@ -1652,7 +1652,7 @@ fn leastBytes(t: *const Type, v: Data, buf: *[max_typed]u8) ?[]const u8 {
     }
 }
 
-fn putNumber(sink: anytype, id: u10, number: i32, width: catalog.Width) void {
+fn putNumber(sink: anytype, id: u10, number: i32, width: catalog.Field.Width) void {
     const len: u3 = switch (width) {
         .fewest => fewest(number),
         .four => 4,
@@ -1694,7 +1694,7 @@ test decode {
     const heap = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     const root = heap.root;
-    try std.testing.expectEqual(catalog.Class.root, root.class);
+    try std.testing.expectEqual(Object.Class.root, root.class);
     const fields = root.rest.items();
     try std.testing.expectEqual(4, fields.len);
     try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, root.bounds);
@@ -1735,7 +1735,7 @@ const Builder = struct {
         try b.out.appendSlice(std.testing.allocator, &.{ @intCast(v >> 8), @truncate(v) });
     }
 
-    fn object(b: *Builder, id: u10, class: catalog.Class, oid: u16) !void {
+    fn object(b: *Builder, id: u10, class: Object.Class, oid: u16) !void {
         try b.header(id, .open, true, .none);
         try b.out.append(std.testing.allocator, 2);
         try b.attribute(.class, @backingInt(class));
@@ -1821,7 +1821,7 @@ test fieldsOf {
     const holder = primitive.as.primitive.node.terminals.items()[0];
     const part = holder.as.terminal_holder.dcoRef.?;
     const wire = frame.signals.items()[0].as.wire;
-    try std.testing.expectEqual(catalog.Kind.primitive, primitive.kind);
+    try std.testing.expectEqual(Object.Kind.primitive, primitive.kind);
     try std.testing.expectEqual(model.Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, primitive.bounds);
     try std.testing.expectEqual(0x44e, primitive.as.primitive.primResID);
     try std.testing.expectEqual(catalog.FieldId.shortCount, primitive.rest.items()[0].id);

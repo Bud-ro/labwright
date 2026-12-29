@@ -128,14 +128,14 @@ const Kinds = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    fn each(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, all: anytype, want: lw.catalog.Class) void {
+    fn each(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, all: anytype, want: lw.tree.Object.Class) void {
         for (all) |item| {
             const p: ?*const lw.tree.Object = item;
             if (p == null or p.?.class != want) s.ctx.fail("{s} of an object of class 0x{x} names class 0x{x}", .{ what, @backingInt(o.class), classOf(p) });
         }
     }
 
-    fn one(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, p: ?*const lw.tree.Object, want: lw.catalog.Kind) void {
+    fn one(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, p: ?*const lw.tree.Object, want: lw.tree.Object.Kind) void {
         const x = p orelse return;
         if (x.kind != want) s.ctx.fail("{s} of an object of class 0x{x} names one of class 0x{x}", .{ what, @backingInt(o.class), @backingInt(x.class) });
     }

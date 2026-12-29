@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClass, LwDocSource, LwDocument, LwException;
+    show LwObjectClass, LwDocSource, LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -58,7 +58,8 @@ GlobalHatchOffset deriveHatchOffset({
   final score = List.generate(4, (_) => List.filled(4, 0));
   var samples = 0;
   for (final frame in scene.drawable) {
-    if (frame.structure == null || frame.cls != LwClass.caseStructure) continue;
+    if (frame.structure == null || frame.cls != LwObjectClass.caseStructure)
+      continue;
     if (errorOids.contains(frame.oid) != errorStyle) continue;
     final bounds = frame.bounds;
     if (bounds == null) continue;

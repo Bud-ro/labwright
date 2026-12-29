@@ -1,4 +1,5 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass, lwCatalog;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwObjectClass, lwCatalog;
 
 import 'diagram_scene.dart';
 
@@ -7,7 +8,7 @@ const int _hexRadix = 16;
 final RegExp _wordStart = RegExp(r'(?<=[a-z0-9])(?=[A-Z])');
 
 String diagramClassName(int classCode) {
-  final name = LwClass(classCode).name;
+  final name = LwObjectClass(classCode).name;
   if (name == null) return 'class 0x${classCode.toRadixString(_hexRadix)}';
   final words = name.split(_wordStart).join(' ').toLowerCase();
   return words[0].toUpperCase() + words.substring(1);

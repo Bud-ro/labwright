@@ -1,239 +1,9 @@
-//! DRAFT: What the library knows of the front panel and block diagram heaps: the classes of their
-//! objects and records, the ids of their fields, and how many bytes a field's number is written in.
+//! DRAFT: What the library knows of the format: the ids of the fields of the objects of the front panel and block
+//! diagram heaps, how a field is written, the kind of each class of object, the type codes, the built-in
+//! functions and the tags of resources.
 
-/// DRAFT: The class of an object or record of a front panel or block diagram heap.
-pub const Class = enum(u16) {
-    chrome = 0x0009,
-    text_label = 0x000a,
-    control_part = 0x000b,
-    terminal_cluster = 0x000c,
-    item_list = 0x000d,
-    dco = 0x0012,
-    constant = 0x0013,
-    expression_node_terminal = 0x0014,
-    terminal_holder = 0x0015,
-    panel_terminal = 0x0016,
-    signal = 0x0017,
-    frame = 0x001b,
-    // TODO: named from its use: it owns the terminals that give their values inside a frame, the inner sides of
-    // the terminals on its structure's border, its constants and its panel terminals; why a frame holds several
-    // is not known.
-    source_node = 0x001d,
-    for_loop = 0x0020,
-    while_loop = 0x0021,
-    loop_tunnel = 0x0022,
-    tunnel_indexer = 0x0023,
-    iteration_terminal = 0x0024,
-    conditional_terminal = 0x0025,
-    count_terminal = 0x0026,
-    left_shift_register = 0x0027,
-    right_shift_register = 0x0028,
-    stacked_sequence = 0x0029,
-    sequence_tunnel = 0x002a,
-    sequence_local = 0x002b,
-    case_structure = 0x002c,
-    case_tunnel = 0x002d,
-    case_selector_terminal = 0x002e,
-    primitive = 0x002f,
-    primitive_terminal = 0x0030,
-    sub_vi_call = 0x0031,
-    variable = 0x0032,
-    sub_vi_terminal = 0x0033,
-    bundle = 0x0034,
-    bundle_terminal = 0x0035,
-    unbundle = 0x0036,
-    unbundle_terminal = 0x0037,
-    build_array = 0x003a,
-    build_array_terminal = 0x003b,
-    index_bundle_cluster_array = 0x003c,
-    index_bundle_cluster_array_terminal = 0x003d,
-    concatenate_strings = 0x003e,
-    concatenate_strings_terminal = 0x003f,
-    decimate_array = 0x0040,
-    decimate_array_terminal = 0x0041,
-    // TODO: named only from the shape of its objects
-    node0042 = 0x0042,
-    // TODO: named only from the shape of its objects
-    terminal0043 = 0x0043,
-    index_array = 0x0044,
-    index_array_terminal = 0x0045,
-    array_subset = 0x0048,
-    array_subset_terminal = 0x0049,
-    formula_node = 0x004a,
-    formula_node_terminal = 0x004b,
-    panel_root = 0x004c,
-    icon_constant = 0x004e,
-    boolean = 0x004f,
-    numeric = 0x0050,
-    string = 0x0051,
-    array = 0x0052,
-    cluster = 0x0053,
-    refnum = 0x0055,
-    color_box = 0x0056,
-    enum_ring = 0x0057,
-    slide = 0x0058,
-    gauge = 0x0059,
-    path = 0x005b,
-    graph = 0x005e,
-    picture = 0x005f,
-    by_name_terminal = 0x0062,
-    bundle_by_name = 0x0063,
-    type_definition = 0x0064,
-    convert_unit = 0x0066,
-    variable_terminal = 0x0067,
-    connector_terminal = 0x0068,
-    call_library = 0x006a,
-    call_library_terminal = 0x006b,
-    compound_arithmetic = 0x006c,
-    compound_arithmetic_terminal = 0x006d,
-    root = 0x007e,
-    panel_properties = 0x007f,
-    property_node = 0x008c,
-    property_terminal = 0x008d,
-    ref_error_terminal = 0x008e,
-    scale = 0x008f,
-    scan_from_string_terminal = 0x0090,
-    format_into_string_terminal = 0x0091,
-    scan_from_string = 0x0092,
-    format_into_string = 0x0093,
-    io_name = 0x0094,
-    // TODO: also read as ring_text in the front panel
-    case_selector_label = 0x0095,
-    invoke_node = 0x00a9,
-    invoke_terminal = 0x00aa,
-    control_group = 0x00ac,
-    call_by_reference = 0x00ae,
-    automation_refnum = 0x00af,
-    matlab_script_terminal = 0x00b3,
-    matlab_script_node = 0x00b4,
-    combo_box = 0x00b5,
-    local_variable = 0x00b6,
-    local_variable_terminal = 0x00b7,
-    waveform = 0x00b8,
-    replace_array_subset = 0x00b9,
-    replace_array_subset_terminal = 0x00ba,
-    insert_into_array = 0x00bb,
-    insert_into_array_terminal = 0x00bc,
-    delete_from_array = 0x00bd,
-    delete_from_array_terminal = 0x00be,
-    expression_node = 0x00c0,
-    tip_strip = 0x00c1,
-    variant = 0x00c2,
-    tab_control = 0x00c3,
-    polymorphic_vi_call = 0x00c5,
-    polymorphic_vi_terminal = 0x00c6,
-    tab_pages = 0x00c7,
-    tab_page = 0x00c8,
-    flat_sequence = 0x00ca,
-    sequence_frame_tunnel = 0x00cb,
-    express_vi_part = 0x00cc,
-    disable_structure = 0x00cd,
-    disable_tunnel = 0x00ce,
-    sub_panel = 0x00cf,
-    waveform_node = 0x00d0,
-    waveform_node_terminal = 0x00d1,
-    // TODO: also read as legend_item in the front panel
-    list_item = 0x00d2,
-    event_structure = 0x00d5,
-    event_data_node = 0x00d6,
-    event_data_terminal = 0x00d7,
-    event_timeout_terminal = 0x00d8,
-    time_stamp = 0x00df,
-    numeric_display = 0x00e0,
-    table = 0x00e1,
-    waveform00e2 = 0x00e2,
-    polymorphic_selector = 0x00e5,
-    listbox = 0x00e6,
-    graph_legend = 0x00e7,
-    register_for_events = 0x00eb,
-    register_for_events_terminal = 0x00ec,
-    constructor_node = 0x00ed,
-    image = 0x00ee,
-    radio_buttons = 0x00ef,
-    mixed_signal_plot_area = 0x00f2,
-    event_refnum_node = 0x00f4,
-    event_refnum_terminal = 0x00f5,
-    timed_loop_terminal = 0x00f9,
-    timed_loop = 0x00fb,
-    // TODO: named only from the shape of its objects
-    panel_record0101 = 0x0101,
-    xcontrol = 0x0102,
-    strict_static_vi_reference = 0x0103,
-    class_method_call = 0x0104,
-    xnode = 0x0105,
-    xnode_terminal = 0x0106,
-    class_method_call_part = 0x010b,
-    object_refnum = 0x010c,
-    property_item = 0x0110,
-    invoke_parameter0111 = 0x0111,
-    invoke_parameter0112 = 0x0112,
-    property_accessor_item = 0x0113,
-    initialize_array = 0x0114,
-    initialize_array_terminal = 0x0115,
-    reshape_array = 0x0116,
-    reshape_array_terminal = 0x0117,
-    pane = 0x011c,
-    splitter = 0x011d,
-    timed_loop_node = 0x0120,
-    sequence_frame = 0x0121,
-    class_method_call0124 = 0x0124,
-    math_script_node = 0x012a,
-    math_script_terminal = 0x012b,
-    math_script_frame = 0x0137,
-    feedback_terminal0144 = 0x0144,
-    feedback_initializer_terminal = 0x0145,
-    feedback_terminal0146 = 0x0146,
-    shared_variable = 0x0148,
-    shared_variable_terminal = 0x0149,
-    feedback_node = 0x014a,
-    // TODO: "cluster" in the name is not established; what sets this class of terminal apart from primitive_terminal
-    // is not known.
-    primitive_cluster_terminal = 0x014b,
-    enum014c = 0x014c,
-    in_place_element_structure = 0x014d,
-    in_place_border_terminal = 0x014e,
-    in_place_node014f = 0x014f,
-    in_place_node0150 = 0x0150,
-    in_place_node0152 = 0x0152,
-    in_place_node0153 = 0x0153,
-    in_place_part0154 = 0x0154,
-    in_place_terminal0155 = 0x0155,
-    in_place_terminal0156 = 0x0156,
-    in_place_part0158 = 0x0158,
-    in_place_part0159 = 0x0159,
-    in_place_part015b = 0x015b,
-    math_script_part = 0x015f,
-    in_place_terminal0163 = 0x0163,
-    math_script_sub_vi = 0x0167,
-    parallel_instances_terminal = 0x0169,
-    open_variable_connection = 0x016a,
-    write_variable = 0x016c,
-    variable_connection_terminal = 0x016d,
-    feedback_initializer_part = 0x016e,
-    feedback_initializer = 0x0170,
-    merge_errors = 0x0172,
-    merge_errors_terminal = 0x0173,
-    for_loop_conditional_terminal = 0x0176,
-    attachment_arrow = 0x0177,
-    python_node = 0x0183,
-    python_terminal = 0x0184,
-    set = 0x0185,
-    map = 0x0186,
-    // TODO: named only from the shape of its objects
-    node0189 = 0x0189,
-    // TODO: named only from the shape of its objects
-    terminal018a = 0x018a,
-    // TODO: named only from the shape of its objects
-    node018b = 0x018b,
-    // TODO: named only from the shape of its objects
-    terminal018c = 0x018c,
-    map_set_node = 0x018d,
-    map_set_terminal = 0x018e,
-    in_place_part018f = 0x018f,
-    matlab_node = 0x0193,
-    matlab_terminal = 0x0194,
-    _,
-};
+const Object = @import("model/tree.zig").Object;
+const Type = @import("model/types.zig").Type;
 
 // zlinter-disable field_naming - LabVIEW's own names for its fields, kept as LabVIEW spells them
 /// DRAFT: The id of a field of an object.
@@ -437,42 +207,46 @@ pub const FieldId = enum(u16) {
 };
 // zlinter-enable field_naming
 
-/// DRAFT: What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its
-/// header, or counted when longer, or else stands for true.
-pub const Holds = enum(u8) {
-    /// DRAFT: a number, its bytes big-endian two's complement
-    number,
-    /// DRAFT: true, or false as an empty leaf
-    boolean,
-    bytes,
-    /// DRAFT: text in the file's code page
-    text,
-    /// DRAFT: texts in the file's code page, each a Pascal string, end to end
-    texts,
-    /// DRAFT: top, left, bottom and right, two bytes each
-    rect,
-    /// DRAFT: vertical and horizontal, two bytes each
-    point,
-    /// DRAFT: four bytes
-    color,
-    /// DRAFT: a value of the object's type: an integer in the fewest bytes that hold it as two's complement,
-    /// a float in the bytes of its own width
-    typed_least,
-    /// DRAFT: a value of the object's type, flattened, and one zero byte more when its bytes are all zero
-    typed_flat,
-    /// DRAFT: a type, as its place in the document's heap types, counted from 1
-    type,
-};
+pub const Field = struct {
+    id: FieldId,
+    holds: Holds = .number,
+    width: Width = .fewest,
 
-/// DRAFT: How many bytes the numbers of a field are written in.
-pub const Width = enum(u8) {
-    /// DRAFT: the fewest that hold the number as a two's-complement integer
-    fewest,
-    four,
-    two,
-};
+    /// DRAFT: What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its
+    /// header, or counted when longer, or else stands for true.
+    pub const Holds = enum(u8) {
+        /// DRAFT: a number, its bytes big-endian two's complement
+        number,
+        /// DRAFT: true, or false as an empty leaf
+        boolean,
+        bytes,
+        /// DRAFT: text in the file's code page
+        text,
+        /// DRAFT: texts in the file's code page, each a Pascal string, end to end
+        texts,
+        /// DRAFT: top, left, bottom and right, two bytes each
+        rect,
+        /// DRAFT: vertical and horizontal, two bytes each
+        point,
+        /// DRAFT: four bytes
+        color,
+        /// DRAFT: a value of the object's type: an integer in the fewest bytes that hold it as two's complement,
+        /// a float in the bytes of its own width
+        typed_least,
+        /// DRAFT: a value of the object's type, flattened, and one zero byte more when its bytes are all zero
+        typed_flat,
+        /// DRAFT: a type, as its place in the document's heap types, counted from 1
+        type,
+    };
 
-pub const Field = struct { id: FieldId, holds: Holds = .number, width: Width = .fewest };
+    /// DRAFT: How many bytes the numbers of a field are written in.
+    pub const Width = enum(u8) {
+        /// DRAFT: the fewest that hold the number as a two's-complement integer
+        fewest,
+        four,
+        two,
+    };
+};
 
 // TODO: cosmFgColor (0x020) and cosmColorB (0x021) of objects of class 0 hold one byte in 2,080 fields, not read as
 // colors; read as colors, their values have high bytes 0x2a to 0x80.
@@ -545,10 +319,7 @@ pub const fields = [_]Field{
     .{ .id = @fromBackingInt(@intCast(0x299)), .holds = .boolean },
 };
 
-/// DRAFT: What an object is, which says which member of `Object.as` it holds.
-pub const Kind = enum(u8) { other, frame, wire, node, primitive, sub_vi, variable, call_library, property_node, invoke_node, structure, loop, flat_sequence, case_structure, terminal_holder, terminal, tunnel, shift_register, property_item, label, part, constant, control, dco, pane, arrow, tip_strip };
-
-pub const KindOf = struct { kind: Kind, classes: []const Class };
+pub const KindOf = struct { kind: Object.Kind, classes: []const Object.Class };
 
 /// DRAFT: The kind of the objects of each class; an object of a class not named here is of kind `other`.
 pub const kinds = [_]KindOf{
@@ -584,7 +355,7 @@ const max_class = 1 << 9;
 
 const kind_of = table: {
     @setEvalBranchQuota(1 << 12);
-    var all: [max_class]Kind = @splat(.other);
+    var all: [max_class]Object.Kind = @splat(.other);
     for (kinds) |k| {
         for (k.classes) |c| {
             if (all[@backingInt(c)] != .other) @compileError("a class is of two kinds: " ++ @tagName(c));
@@ -595,7 +366,7 @@ const kind_of = table: {
 };
 
 /// DRAFT: The kind of the objects of `class`.
-pub fn kindOf(class: Class) Kind {
+pub fn kindOf(class: Object.Class) Object.Kind {
     return if (@backingInt(class) < max_class) kind_of[@backingInt(class)] else .other;
 }
 
@@ -605,7 +376,7 @@ pub const Release = struct { major: u8, minor: u8 };
 /// DRAFT: A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a
 /// release from `from` and before `before` saved. Every other field it writes only where its value differs
 /// from its default, which the member that holds it declares.
-pub const Always = struct { field: FieldId, classes: []const Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
+pub const Always = struct { field: FieldId, classes: []const Object.Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
 
 pub const always = [_]Always{
     .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_pages, .control_group } },
@@ -623,14 +394,14 @@ pub const always = [_]Always{
 };
 
 /// DRAFT: The classes of the nodes that sit on the border of an In Place Element structure, held by its frame.
-pub const border_nodes = [_]Class{ .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153 };
+pub const border_nodes = [_]Object.Class{ .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153 };
 
 /// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.
 pub const type_defaulted = [_]FieldId{.defaultData};
 
 /// DRAFT: A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
 /// whatever `always` says.
-pub const Replacement = struct { field: FieldId, by: FieldId, classes: []const Class };
+pub const Replacement = struct { field: FieldId, by: FieldId, classes: []const Object.Class };
 
 pub const replacements = [_]Replacement{
     .{ .field = .selectRangeList, .by = .selectRangeList2, .classes = &.{.case_structure} },
@@ -639,7 +410,7 @@ pub const replacements = [_]Replacement{
 /// DRAFT: A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
 /// before `before` saved: the object's tdOffset names the entry of the data space of id 0 that holds it, and the
 /// field is written with no bytes or not at all.
-pub const DataSpaceHeld = struct { field: FieldId, classes: []const Class, before: Release };
+pub const DataSpaceHeld = struct { field: FieldId, classes: []const Object.Class, before: Release };
 
 pub const data_space_held = [_]DataSpaceHeld{
     .{ .field = .constValue, .classes = &.{.constant}, .before = .{ .major = 10, .minor = 0 } },
@@ -715,7 +486,7 @@ pub const order = [_]FieldId{
 /// DRAFT: A field that the objects of `classes` write just before or just after another, not where
 /// `order` puts it.
 pub const Placement = struct {
-    classes: []const Class,
+    classes: []const Object.Class,
     field: FieldId,
     side: Side,
     of: FieldId,
@@ -755,9 +526,9 @@ pub const FontRunFieldId = enum(u16) { start = 0x027, font = 0x028, color = 0x02
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, lowBound = 0x021, highBound = 0x022, frame = 0x023 };
 // zlinter-enable field_naming
 
-pub const RecordField = struct { class: Class, id: FieldId, holds: Holds = .number, width: Width = .fewest };
+pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 
-fn record(class: u16, id: u16, holds: Holds, width: Width) RecordField {
+fn record(class: u16, id: u16, holds: Field.Holds, width: Field.Width) RecordField {
     return .{ .class = @fromBackingInt(class), .id = @fromBackingInt(@intCast(id)), .holds = holds, .width = width };
 }
 
@@ -864,7 +635,7 @@ pub const TypeCode = enum(u8) {
     _,
 
     /// DRAFT: How a number of a type of the code is held.
-    pub fn number(code: TypeCode) Number {
+    pub fn number(code: TypeCode) Type.Number {
         return switch (code) {
             .i8 => .i8,
             .i16 => .i16,
@@ -885,7 +656,7 @@ pub const TypeCode = enum(u8) {
     }
 
     /// DRAFT: The family of values a type of the code holds, by which a viewer draws it.
-    pub fn family(code: TypeCode) Family {
+    pub fn family(code: TypeCode) Type.Family {
         return switch (code) {
             .void => .void,
             .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
@@ -909,7 +680,7 @@ pub const TypeCode = enum(u8) {
     }
 
     /// DRAFT: Which member of `Type.as` a type of the code holds.
-    pub fn shape(code: TypeCode) Shape {
+    pub fn shape(code: TypeCode) Type.Shape {
         return switch (code) {
             .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext => .numeric,
             .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .unit,
@@ -932,15 +703,6 @@ pub const TypeCode = enum(u8) {
         };
     }
 };
-
-/// DRAFT: How a number of a numeric type is held.
-pub const Number = enum(u8) { none, i8, i16, i32, i64, u8, u16, u32, u64, single, double, extended, complex_single, complex_double, complex_extended };
-
-/// DRAFT: The family of values a type holds, as `TypeCode.family` gives it.
-pub const Family = enum(u8) { other, void, integer, float, complex, fixed_point, enumeration, boolean, string, path, picture, array, cluster, variant, refnum, function, typedef, tag };
-
-/// DRAFT: What a type holds beyond its code and label.
-pub const Shape = enum(u8) { none, numeric, unit, enumeration, string, poly, tag, array, cluster, function, measure, refnum, pointer, block, block_of, typedef, fixed_point, unknown };
 
 /// DRAFT: The kind of a refnum type.
 pub const RefnumKind = enum(u16) {

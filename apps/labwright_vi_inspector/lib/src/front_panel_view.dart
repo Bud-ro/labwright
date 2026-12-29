@@ -35,33 +35,34 @@ enum PanelRole {
 
   static PanelRole of(LwObject o) {
     final c = o.class$;
-    if (o.kind == LwKind.pane || c == LwClass.splitter) return pane;
-    if (c == LwClass.array ||
-        c == LwClass.cluster ||
-        c == LwClass.controlGroup ||
-        c == LwClass.radioButtons ||
-        c == LwClass.tabControl ||
-        c == LwClass.tabPage ||
-        c == LwClass.tabPages ||
-        c == LwClass.typeDefinition) {
+    if (o.kind == LwObjectKind.pane || c == LwObjectClass.splitter) return pane;
+    if (c == LwObjectClass.array ||
+        c == LwObjectClass.cluster ||
+        c == LwObjectClass.controlGroup ||
+        c == LwObjectClass.radioButtons ||
+        c == LwObjectClass.tabControl ||
+        c == LwObjectClass.tabPage ||
+        c == LwObjectClass.tabPages ||
+        c == LwObjectClass.typeDefinition) {
       return container;
     }
-    if (c == LwClass.terminalCluster) return terminalCluster;
-    if (c == LwClass.graphLegend) return part;
-    if (o.kind == LwKind.control || o.kind == LwKind.dco) return control;
-    if (o.kind == LwKind.part ||
-        o.kind == LwKind.label ||
-        o.kind == LwKind.tipStrip ||
-        c == LwClass.connectorTerminal ||
-        c == LwClass.listItem ||
-        c == LwClass.mixedSignalPlotArea ||
-        c == LwClass.scale) {
+    if (c == LwObjectClass.terminalCluster) return terminalCluster;
+    if (c == LwObjectClass.graphLegend) return part;
+    if (o.kind == LwObjectKind.control || o.kind == LwObjectKind.dco)
+      return control;
+    if (o.kind == LwObjectKind.part ||
+        o.kind == LwObjectKind.label ||
+        o.kind == LwObjectKind.tipStrip ||
+        c == LwObjectClass.connectorTerminal ||
+        c == LwObjectClass.listItem ||
+        c == LwObjectClass.mixedSignalPlotArea ||
+        c == LwObjectClass.scale) {
       return part;
     }
-    if (c == LwClass.panelProperties ||
-        c == LwClass.panelRecord0101 ||
-        c == LwClass.panelRoot ||
-        c == LwClass.root) {
+    if (c == LwObjectClass.panelProperties ||
+        c == LwObjectClass.panelRecord0101 ||
+        c == LwObjectClass.panelRoot ||
+        c == LwObjectClass.root) {
       return root;
     }
     return unknown;
@@ -449,7 +450,7 @@ class _FpDetailsCard extends StatelessWidget {
     final owner = o.owner;
     final items = [
       for (final p in o.control?.parts ?? const <LwObject>[])
-        if (p.class$ == LwClass.itemList) ...p.part!.bufValue,
+        if (p.class$ == LwObjectClass.itemList) ...p.part!.bufValue,
     ];
     final control = o.control;
     return HeapDetailsCard(

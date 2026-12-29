@@ -43,7 +43,7 @@ pub const Catalog = extern struct {
     /// DRAFT: the fields LabVIEW writes only where their value differs from the default value of the object's type
     type_defaulted: Slice(catalog.FieldId),
     /// DRAFT: the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
-    border_nodes: Slice(catalog.Class),
+    border_nodes: Slice(lw.tree.Object.Class),
     /// DRAFT: the fields LabVIEW writes on some classes in place of others
     replacements: Slice(Row(catalog.Replacement)),
     /// DRAFT: the fields LabVIEW holds in the data space in files of early releases
@@ -74,11 +74,11 @@ pub const Catalog = extern struct {
     pub const TypeCode = extern struct {
         code: catalog.TypeCode,
         /// DRAFT: the member of the type's `as` it holds
-        shape: catalog.Shape,
+        shape: lw.types.Type.Shape,
         /// DRAFT: how a number of the type is held
-        number: catalog.Number,
+        number: lw.types.Type.Number,
         /// DRAFT: the family of values the type holds
-        family: catalog.Family,
+        family: lw.types.Type.Family,
     };
 
     /// DRAFT: What a refnum type of a kind holds.
@@ -174,7 +174,7 @@ pub const Tagged = struct { holder: type, tag: []const u8, select: fn (comptime_
 pub const tagged = [_]Tagged{
     .{ .holder = lw.Doc, .tag = "kind", .select = docHolds },
     .{ .holder = lw.Llb.Member, .tag = "kind", .select = byName(lw.Llb.Member.Kind) },
-    .{ .holder = lw.tree.Object, .tag = "kind", .select = byName(catalog.Kind) },
+    .{ .holder = lw.tree.Object, .tag = "kind", .select = byName(lw.tree.Object.Kind) },
     .{ .holder = lw.tree.Value, .tag = "kind", .select = byName(lw.tree.Value.Kind) },
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
@@ -302,5 +302,5 @@ test lw_get_catalog {
     const c = lw_get_catalog();
     try std.testing.expectEqualStrings("Add", c.primitives.items()[2].name.items());
     try std.testing.expectEqual(catalog.kinds.len, c.kinds.len);
-    try std.testing.expectEqual(catalog.Shape.cluster, c.type_codes.items()[std.mem.findScalar(catalog.TypeCode, std.enums.values(catalog.TypeCode), .cluster).?].shape);
+    try std.testing.expectEqual(lw.types.Type.Shape.cluster, c.type_codes.items()[std.mem.findScalar(catalog.TypeCode, std.enums.values(catalog.TypeCode), .cluster).?].shape);
 }

@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectClass;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -227,7 +227,8 @@ String? iconReviewKeyOf(
 
 bool insideDisableStructure(DiagramScene table, SceneObject o) {
   for (var a = table.parentOf(o); a != null; a = table.parentOf(a)) {
-    if (a.structure != null && a.cls == LwClass.disableStructure) return true;
+    if (a.structure != null && a.cls == LwObjectClass.disableStructure)
+      return true;
   }
   return false;
 }

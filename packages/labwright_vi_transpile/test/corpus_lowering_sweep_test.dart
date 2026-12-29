@@ -60,16 +60,16 @@ const Map<String, String> kSnippetLoweringOutcomes = {
   'vi_lib_dependency': 'subViCall',
 };
 
-const LwClass kLvInPlaceElementClass = LwClass.inPlaceElementStructure;
+const LwObjectClass kLvInPlaceElementClass = LwObjectClass.inPlaceElementStructure;
 
-const Set<LwClass> kLvInPlaceElementBorderClasses = {
+const Set<LwObjectClass> kLvInPlaceElementBorderClasses = {
   kLvDataValueRefBorderClass,
-  LwClass.inPlaceNode0150,
-  LwClass.inPlaceNode014f,
-  LwClass.inPlaceNode0152,
+  LwObjectClass.inPlaceNode0150,
+  LwObjectClass.inPlaceNode014f,
+  LwObjectClass.inPlaceNode0152,
 };
 
-const LwClass kLvDataValueRefBorderClass = LwClass.inPlaceNode0153;
+const LwObjectClass kLvDataValueRefBorderClass = LwObjectClass.inPlaceNode0153;
 
 const Map<String, int> kCorpusInPlaceElement = {
   'ipe.blocked': 524,
@@ -331,7 +331,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
   void censusInPlaceElement(LvViUnit unit, LvRefusal? refusal) {
     var structures = 0;
     final border = <int>[];
-    final classOf = <int, LwClass>{};
+    final classOf = <int, LwObjectClass>{};
     for (final object in _diagramObjects(unit)) {
       classOf[object.oid] = object.class$;
       if (object.class$ == kLvInPlaceElementClass) structures++;
@@ -502,12 +502,17 @@ Iterable<LwObject> _diagramObjects(LvViUnit unit) sync* {
   }
 }
 
-const Set<LwKind> _loweredKinds = {LwKind.primitive, LwKind.node, LwKind.propertyNode, LwKind.invokeNode};
+const Set<LwObjectKind> _loweredKinds = {
+  LwObjectKind.primitive,
+  LwObjectKind.node,
+  LwObjectKind.propertyNode,
+  LwObjectKind.invokeNode,
+};
 
 bool _isLoweredNode(LwObject object) =>
-    object.class$ == LwClass.xnode ||
+    object.class$ == LwObjectClass.xnode ||
     (_loweredKinds.contains(object.kind) &&
-        object.class$ != LwClass.sourceNode &&
+        object.class$ != LwObjectClass.sourceNode &&
         !(kLvInPlaceElementBorderClasses.contains(object.class$) &&
             object.owner?.owner?.class$ == kLvInPlaceElementClass));
 
@@ -720,7 +725,7 @@ void main() {
     final counts = <String, int>{};
     for (final name in snippets) {
       for (final object in _diagramObjects(snippetUnit(name))) {
-        if (!_isLoweredNode(object) && object.kind != LwKind.callLibrary) continue;
+        if (!_isLoweredNode(object) && object.kind != LwObjectKind.callLibrary) continue;
         final classCode = object.class$.value;
         final primResId = object.primitive?.primResID;
         final op = primResId == null ? null : PrimOp.of(primResId);

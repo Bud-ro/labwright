@@ -99,10 +99,10 @@ void main() {
     final catalog = lwCatalog;
     expect(catalog.primitiveSide, 32);
     expect(catalog.primitives.firstWhere((p) => p.id == 1050).name, 'Add');
-    expect(catalog.kinds.firstWhere((k) => k.kind == LwKind.frame).classes, contains(LwClass.frame));
-    expect(catalog.typeCodes.firstWhere((c) => c.code == LwTypeCode.cluster).shape, LwShape.cluster);
-    expect(LwClass.frame.name, 'frame');
-    expect(const LwClass(0x1ff).name, isNull);
+    expect(catalog.kinds.firstWhere((k) => k.kind == LwObjectKind.frame).classes, contains(LwObjectClass.frame));
+    expect(catalog.typeCodes.firstWhere((c) => c.code == LwTypeCode.cluster).shape, LwTypeShape.cluster);
+    expect(LwObjectClass.frame.name, 'frame');
+    expect(const LwObjectClass(0x1ff).name, isNull);
   });
 }
 

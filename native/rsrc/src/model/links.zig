@@ -49,8 +49,14 @@ pub const Link = extern struct {
     // TODO: the bytes a link of its kind stores in fixed places, end to end; not decoded.
     unknown: Bytes = .empty,
     // TODO: a name and a path whose roles are not known.
-    unknown_target: Named = .{},
+    unknown_target: Target = .{},
     api: Api = .{},
+
+    /// DRAFT: A file a link names by its qualified name and its path.
+    pub const Target = extern struct {
+        name: Slice(Slice(u8)) = .empty,
+        path: Path = .{},
+    };
 
     /// DRAFT: The kind of a link, named by the four characters the file stores.
     pub const Kind = enum(u32) {
@@ -141,15 +147,9 @@ pub const Link = extern struct {
         pub const Ancestor = extern struct {
             name: Slice(Slice(u8)),
             path: Path,
-            members: Slice(Named),
+            members: Slice(Target),
         };
     };
-};
-
-/// DRAFT: A file by its qualified name and its path.
-pub const Named = extern struct {
-    name: Slice(Slice(u8)) = .empty,
-    path: Path = .{},
 };
 
 /// DRAFT: A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its

@@ -48,15 +48,15 @@ fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc, *const l
     }.run;
 }
 
-const node_kinds = [_]lw.catalog.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
-const structure_kinds = [_]lw.catalog.Kind{ .structure, .loop, .flat_sequence, .case_structure };
+const node_kinds = [_]lw.tree.Object.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
+const structure_kinds = [_]lw.tree.Object.Kind{ .structure, .loop, .flat_sequence, .case_structure };
 
 fn isNode(o: *const lw.tree.Object) bool {
-    return std.mem.findScalar(lw.catalog.Kind, &node_kinds, o.kind) != null;
+    return std.mem.findScalar(lw.tree.Object.Kind, &node_kinds, o.kind) != null;
 }
 
 fn isStructure(o: *const lw.tree.Object) bool {
-    return std.mem.findScalar(lw.catalog.Kind, &structure_kinds, o.kind) != null;
+    return std.mem.findScalar(lw.tree.Object.Kind, &structure_kinds, o.kind) != null;
 }
 
 const NodeTerminals = struct {
@@ -92,7 +92,7 @@ const BorderNodes = struct {
     doc: *const lw.Doc,
 
     pub fn object(s: *BorderNodes, o: *const lw.tree.Object) void {
-        if (std.mem.findScalar(lw.catalog.Class, &lw.catalog.border_nodes, o.class) == null) return;
+        if (std.mem.findScalar(lw.tree.Object.Class, &lw.catalog.border_nodes, o.class) == null) return;
         const frame = o.owner orelse return s.ctx.fail("border node {d} has no owner", .{o.oid});
         const structure = frame.owner orelse return s.ctx.fail("border node {d} lies in a frame of no structure", .{o.oid});
         if (frame.kind != .frame or structure.class != .in_place_element_structure) s.ctx.fail("border node {d} of class 0x{x} is not held by the frame of an In Place Element structure", .{ o.oid, @backingInt(o.class) });

@@ -15,6 +15,15 @@ const Version = @import("versions.zig").Version;
 pub const Type = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Type){.error_cluster};
 
+    /// DRAFT: How a number of a numeric type is held.
+    pub const Number = enum(u8) { none, i8, i16, i32, i64, u8, u16, u32, u64, single, double, extended, complex_single, complex_double, complex_extended };
+
+    /// DRAFT: The family of values a type holds, as `TypeCode.family` gives it.
+    pub const Family = enum(u8) { other, void, integer, float, complex, fixed_point, enumeration, boolean, string, path, picture, array, cluster, variant, refnum, function, typedef, tag };
+
+    /// DRAFT: What a type holds beyond its code and label.
+    pub const Shape = enum(u8) { none, numeric, unit, enumeration, string, poly, tag, array, cluster, function, measure, refnum, pointer, block, block_of, typedef, fixed_point, unknown };
+
     code: catalog.TypeCode,
     flags: Flags,
     /// DRAFT: whether the type is LabVIEW's error cluster, as `isErrorCluster` says

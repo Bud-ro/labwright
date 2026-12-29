@@ -1,4 +1,5 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwFamily, LwTypeCode;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwTypeFamily, LwTypeCode;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -78,8 +79,10 @@ String? typeCodeGlyph(int code) => switch (LwTypeCode(code)) {
 };
 
 bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
-  LwFamily.integer || LwFamily.enumeration || LwFamily.float => true,
-  LwFamily.other || LwFamily.void$ || _ => false,
+  LwTypeFamily.integer ||
+  LwTypeFamily.enumeration ||
+  LwTypeFamily.float => true,
+  LwTypeFamily.other || LwTypeFamily.void$ || _ => false,
 };
 
 List<int>? sceneArrayDims(SceneConstant? constant) =>

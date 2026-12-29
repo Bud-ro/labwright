@@ -61,30 +61,30 @@ static void walk(const lw_object *o, const lw_object *owner, counts *n) {
   EXPECT((owner == NULL) == (o->owner == NULL));
   for (size_t i = 0; i < o->rest.len; i++) walk_value(o->rest.ptr[i].value, o, n);
   switch (o->kind) {
-    case LW_KIND_FRAME:
+    case LW_OBJECT_KIND_FRAME:
       for (size_t i = 0; i < o->as.frame->objects.len; i++) walk(o->as.frame->objects.ptr[i], o, n);
       for (size_t i = 0; i < o->as.frame->signals.len; i++) walk(o->as.frame->signals.ptr[i], o, n);
       break;
-    case LW_KIND_WIRE:
+    case LW_OBJECT_KIND_WIRE:
       n->wires++;
       n->segments += o->as.wire->segments.len;
       for (size_t i = 0; i < o->as.wire->ends.len; i++) EXPECT(o->as.wire->ends.ptr[i].segment < o->as.wire->segments.len);
       break;
-    case LW_KIND_PRIMITIVE:
-    case LW_KIND_NODE:
-    case LW_KIND_SUB_VI:
+    case LW_OBJECT_KIND_PRIMITIVE:
+    case LW_OBJECT_KIND_NODE:
+    case LW_OBJECT_KIND_SUB_VI:
       n->nodes++;
       for (size_t i = 0; i < o->as.node->terminals.len; i++) {
         const lw_object *t = o->as.node->terminals.ptr[i];
         n->terminals++;
-        EXPECT(t->kind == LW_KIND_TERMINAL_HOLDER);
+        EXPECT(t->kind == LW_OBJECT_KIND_TERMINAL_HOLDER);
         EXPECT(t->as.terminal_holder->index == i);
       }
       break;
-    case LW_KIND_STRUCTURE:
-    case LW_KIND_LOOP:
-    case LW_KIND_FLAT_SEQUENCE:
-    case LW_KIND_CASE_STRUCTURE:
+    case LW_OBJECT_KIND_STRUCTURE:
+    case LW_OBJECT_KIND_LOOP:
+    case LW_OBJECT_KIND_FLAT_SEQUENCE:
+    case LW_OBJECT_KIND_CASE_STRUCTURE:
       n->nodes++;
       for (size_t i = 0; i < o->as.structure->frames.len; i++) walk(o->as.structure->frames.ptr[i], o, n);
       break;
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
   EXPECT(catalog->primitives.len > 0 && catalog->primitives.ptr[0].id < catalog->primitives.ptr[1].id);
   size_t frames = 0;
   for (size_t i = 0; i < catalog->kinds.len; i++) {
-    if (catalog->kinds.ptr[i].kind == LW_KIND_FRAME) frames += catalog->kinds.ptr[i].classes.len;
+    if (catalog->kinds.ptr[i].kind == LW_OBJECT_KIND_FRAME) frames += catalog->kinds.ptr[i].classes.len;
   }
   EXPECT(frames > 0);
   for (int i = 1; i < argc; i++) check_file(argv[i]);

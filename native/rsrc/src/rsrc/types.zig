@@ -23,7 +23,7 @@ const root_class = "LabVIEW Object";
 const max_depth = 64;
 
 /// DRAFT: Whether the bytes of a type of `shape` end where what the shape holds ends, but for the label.
-fn whole(s: catalog.Shape) bool {
+fn whole(s: Type.Shape) bool {
     return switch (s) {
         .refnum, .tag, .unknown => false,
         .none, .numeric, .unit, .enumeration, .string, .poly, .array, .cluster, .function, .measure, .pointer, .block, .block_of, .typedef, .fixed_point => true,

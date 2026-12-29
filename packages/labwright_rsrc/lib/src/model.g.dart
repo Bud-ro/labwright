@@ -483,222 +483,222 @@ extension type const LwFieldId(int value) {
 
 /// The class of an object or record of a front panel or block diagram heap. Values not named here are kept as
 /// they are.
-extension type const LwClass(int value) {
-  static const chrome = LwClass(9);
-  static const textLabel = LwClass(10);
-  static const controlPart = LwClass(11);
-  static const terminalCluster = LwClass(12);
-  static const itemList = LwClass(13);
-  static const dco = LwClass(18);
-  static const constant = LwClass(19);
-  static const expressionNodeTerminal = LwClass(20);
-  static const terminalHolder = LwClass(21);
-  static const panelTerminal = LwClass(22);
-  static const signal = LwClass(23);
-  static const frame = LwClass(27);
-  static const sourceNode = LwClass(29);
-  static const forLoop = LwClass(32);
-  static const whileLoop = LwClass(33);
-  static const loopTunnel = LwClass(34);
-  static const tunnelIndexer = LwClass(35);
-  static const iterationTerminal = LwClass(36);
-  static const conditionalTerminal = LwClass(37);
-  static const countTerminal = LwClass(38);
-  static const leftShiftRegister = LwClass(39);
-  static const rightShiftRegister = LwClass(40);
-  static const stackedSequence = LwClass(41);
-  static const sequenceTunnel = LwClass(42);
-  static const sequenceLocal = LwClass(43);
-  static const caseStructure = LwClass(44);
-  static const caseTunnel = LwClass(45);
-  static const caseSelectorTerminal = LwClass(46);
-  static const primitive = LwClass(47);
-  static const primitiveTerminal = LwClass(48);
-  static const subViCall = LwClass(49);
-  static const variable = LwClass(50);
-  static const subViTerminal = LwClass(51);
-  static const bundle = LwClass(52);
-  static const bundleTerminal = LwClass(53);
-  static const unbundle = LwClass(54);
-  static const unbundleTerminal = LwClass(55);
-  static const buildArray = LwClass(58);
-  static const buildArrayTerminal = LwClass(59);
-  static const indexBundleClusterArray = LwClass(60);
-  static const indexBundleClusterArrayTerminal = LwClass(61);
-  static const concatenateStrings = LwClass(62);
-  static const concatenateStringsTerminal = LwClass(63);
-  static const decimateArray = LwClass(64);
-  static const decimateArrayTerminal = LwClass(65);
-  static const node0042 = LwClass(66);
-  static const terminal0043 = LwClass(67);
-  static const indexArray = LwClass(68);
-  static const indexArrayTerminal = LwClass(69);
-  static const arraySubset = LwClass(72);
-  static const arraySubsetTerminal = LwClass(73);
-  static const formulaNode = LwClass(74);
-  static const formulaNodeTerminal = LwClass(75);
-  static const panelRoot = LwClass(76);
-  static const iconConstant = LwClass(78);
-  static const boolean = LwClass(79);
-  static const numeric = LwClass(80);
-  static const string = LwClass(81);
-  static const array = LwClass(82);
-  static const cluster = LwClass(83);
-  static const refnum = LwClass(85);
-  static const colorBox = LwClass(86);
-  static const enumRing = LwClass(87);
-  static const slide = LwClass(88);
-  static const gauge = LwClass(89);
-  static const path = LwClass(91);
-  static const graph = LwClass(94);
-  static const picture = LwClass(95);
-  static const byNameTerminal = LwClass(98);
-  static const bundleByName = LwClass(99);
-  static const typeDefinition = LwClass(100);
-  static const convertUnit = LwClass(102);
-  static const variableTerminal = LwClass(103);
-  static const connectorTerminal = LwClass(104);
-  static const callLibrary = LwClass(106);
-  static const callLibraryTerminal = LwClass(107);
-  static const compoundArithmetic = LwClass(108);
-  static const compoundArithmeticTerminal = LwClass(109);
-  static const root = LwClass(126);
-  static const panelProperties = LwClass(127);
-  static const propertyNode = LwClass(140);
-  static const propertyTerminal = LwClass(141);
-  static const refErrorTerminal = LwClass(142);
-  static const scale = LwClass(143);
-  static const scanFromStringTerminal = LwClass(144);
-  static const formatIntoStringTerminal = LwClass(145);
-  static const scanFromString = LwClass(146);
-  static const formatIntoString = LwClass(147);
-  static const ioName = LwClass(148);
-  static const caseSelectorLabel = LwClass(149);
-  static const invokeNode = LwClass(169);
-  static const invokeTerminal = LwClass(170);
-  static const controlGroup = LwClass(172);
-  static const callByReference = LwClass(174);
-  static const automationRefnum = LwClass(175);
-  static const matlabScriptTerminal = LwClass(179);
-  static const matlabScriptNode = LwClass(180);
-  static const comboBox = LwClass(181);
-  static const localVariable = LwClass(182);
-  static const localVariableTerminal = LwClass(183);
-  static const waveform = LwClass(184);
-  static const replaceArraySubset = LwClass(185);
-  static const replaceArraySubsetTerminal = LwClass(186);
-  static const insertIntoArray = LwClass(187);
-  static const insertIntoArrayTerminal = LwClass(188);
-  static const deleteFromArray = LwClass(189);
-  static const deleteFromArrayTerminal = LwClass(190);
-  static const expressionNode = LwClass(192);
-  static const tipStrip = LwClass(193);
-  static const variant = LwClass(194);
-  static const tabControl = LwClass(195);
-  static const polymorphicViCall = LwClass(197);
-  static const polymorphicViTerminal = LwClass(198);
-  static const tabPages = LwClass(199);
-  static const tabPage = LwClass(200);
-  static const flatSequence = LwClass(202);
-  static const sequenceFrameTunnel = LwClass(203);
-  static const expressViPart = LwClass(204);
-  static const disableStructure = LwClass(205);
-  static const disableTunnel = LwClass(206);
-  static const subPanel = LwClass(207);
-  static const waveformNode = LwClass(208);
-  static const waveformNodeTerminal = LwClass(209);
-  static const listItem = LwClass(210);
-  static const eventStructure = LwClass(213);
-  static const eventDataNode = LwClass(214);
-  static const eventDataTerminal = LwClass(215);
-  static const eventTimeoutTerminal = LwClass(216);
-  static const timeStamp = LwClass(223);
-  static const numericDisplay = LwClass(224);
-  static const table = LwClass(225);
-  static const waveform00e2 = LwClass(226);
-  static const polymorphicSelector = LwClass(229);
-  static const listbox = LwClass(230);
-  static const graphLegend = LwClass(231);
-  static const registerForEvents = LwClass(235);
-  static const registerForEventsTerminal = LwClass(236);
-  static const constructorNode = LwClass(237);
-  static const image = LwClass(238);
-  static const radioButtons = LwClass(239);
-  static const mixedSignalPlotArea = LwClass(242);
-  static const eventRefnumNode = LwClass(244);
-  static const eventRefnumTerminal = LwClass(245);
-  static const timedLoopTerminal = LwClass(249);
-  static const timedLoop = LwClass(251);
-  static const panelRecord0101 = LwClass(257);
-  static const xcontrol = LwClass(258);
-  static const strictStaticViReference = LwClass(259);
-  static const classMethodCall = LwClass(260);
-  static const xnode = LwClass(261);
-  static const xnodeTerminal = LwClass(262);
-  static const classMethodCallPart = LwClass(267);
-  static const objectRefnum = LwClass(268);
-  static const propertyItem = LwClass(272);
-  static const invokeParameter0111 = LwClass(273);
-  static const invokeParameter0112 = LwClass(274);
-  static const propertyAccessorItem = LwClass(275);
-  static const initializeArray = LwClass(276);
-  static const initializeArrayTerminal = LwClass(277);
-  static const reshapeArray = LwClass(278);
-  static const reshapeArrayTerminal = LwClass(279);
-  static const pane = LwClass(284);
-  static const splitter = LwClass(285);
-  static const timedLoopNode = LwClass(288);
-  static const sequenceFrame = LwClass(289);
-  static const classMethodCall0124 = LwClass(292);
-  static const mathScriptNode = LwClass(298);
-  static const mathScriptTerminal = LwClass(299);
-  static const mathScriptFrame = LwClass(311);
-  static const feedbackTerminal0144 = LwClass(324);
-  static const feedbackInitializerTerminal = LwClass(325);
-  static const feedbackTerminal0146 = LwClass(326);
-  static const sharedVariable = LwClass(328);
-  static const sharedVariableTerminal = LwClass(329);
-  static const feedbackNode = LwClass(330);
-  static const primitiveClusterTerminal = LwClass(331);
-  static const enum014c = LwClass(332);
-  static const inPlaceElementStructure = LwClass(333);
-  static const inPlaceBorderTerminal = LwClass(334);
-  static const inPlaceNode014f = LwClass(335);
-  static const inPlaceNode0150 = LwClass(336);
-  static const inPlaceNode0152 = LwClass(338);
-  static const inPlaceNode0153 = LwClass(339);
-  static const inPlacePart0154 = LwClass(340);
-  static const inPlaceTerminal0155 = LwClass(341);
-  static const inPlaceTerminal0156 = LwClass(342);
-  static const inPlacePart0158 = LwClass(344);
-  static const inPlacePart0159 = LwClass(345);
-  static const inPlacePart015b = LwClass(347);
-  static const mathScriptPart = LwClass(351);
-  static const inPlaceTerminal0163 = LwClass(355);
-  static const mathScriptSubVi = LwClass(359);
-  static const parallelInstancesTerminal = LwClass(361);
-  static const openVariableConnection = LwClass(362);
-  static const writeVariable = LwClass(364);
-  static const variableConnectionTerminal = LwClass(365);
-  static const feedbackInitializerPart = LwClass(366);
-  static const feedbackInitializer = LwClass(368);
-  static const mergeErrors = LwClass(370);
-  static const mergeErrorsTerminal = LwClass(371);
-  static const forLoopConditionalTerminal = LwClass(374);
-  static const attachmentArrow = LwClass(375);
-  static const pythonNode = LwClass(387);
-  static const pythonTerminal = LwClass(388);
-  static const set = LwClass(389);
-  static const map = LwClass(390);
-  static const node0189 = LwClass(393);
-  static const terminal018a = LwClass(394);
-  static const node018b = LwClass(395);
-  static const terminal018c = LwClass(396);
-  static const mapSetNode = LwClass(397);
-  static const mapSetTerminal = LwClass(398);
-  static const inPlacePart018f = LwClass(399);
-  static const matlabNode = LwClass(403);
-  static const matlabTerminal = LwClass(404);
+extension type const LwObjectClass(int value) {
+  static const chrome = LwObjectClass(9);
+  static const textLabel = LwObjectClass(10);
+  static const controlPart = LwObjectClass(11);
+  static const terminalCluster = LwObjectClass(12);
+  static const itemList = LwObjectClass(13);
+  static const dco = LwObjectClass(18);
+  static const constant = LwObjectClass(19);
+  static const expressionNodeTerminal = LwObjectClass(20);
+  static const terminalHolder = LwObjectClass(21);
+  static const panelTerminal = LwObjectClass(22);
+  static const signal = LwObjectClass(23);
+  static const frame = LwObjectClass(27);
+  static const sourceNode = LwObjectClass(29);
+  static const forLoop = LwObjectClass(32);
+  static const whileLoop = LwObjectClass(33);
+  static const loopTunnel = LwObjectClass(34);
+  static const tunnelIndexer = LwObjectClass(35);
+  static const iterationTerminal = LwObjectClass(36);
+  static const conditionalTerminal = LwObjectClass(37);
+  static const countTerminal = LwObjectClass(38);
+  static const leftShiftRegister = LwObjectClass(39);
+  static const rightShiftRegister = LwObjectClass(40);
+  static const stackedSequence = LwObjectClass(41);
+  static const sequenceTunnel = LwObjectClass(42);
+  static const sequenceLocal = LwObjectClass(43);
+  static const caseStructure = LwObjectClass(44);
+  static const caseTunnel = LwObjectClass(45);
+  static const caseSelectorTerminal = LwObjectClass(46);
+  static const primitive = LwObjectClass(47);
+  static const primitiveTerminal = LwObjectClass(48);
+  static const subViCall = LwObjectClass(49);
+  static const variable = LwObjectClass(50);
+  static const subViTerminal = LwObjectClass(51);
+  static const bundle = LwObjectClass(52);
+  static const bundleTerminal = LwObjectClass(53);
+  static const unbundle = LwObjectClass(54);
+  static const unbundleTerminal = LwObjectClass(55);
+  static const buildArray = LwObjectClass(58);
+  static const buildArrayTerminal = LwObjectClass(59);
+  static const indexBundleClusterArray = LwObjectClass(60);
+  static const indexBundleClusterArrayTerminal = LwObjectClass(61);
+  static const concatenateStrings = LwObjectClass(62);
+  static const concatenateStringsTerminal = LwObjectClass(63);
+  static const decimateArray = LwObjectClass(64);
+  static const decimateArrayTerminal = LwObjectClass(65);
+  static const node0042 = LwObjectClass(66);
+  static const terminal0043 = LwObjectClass(67);
+  static const indexArray = LwObjectClass(68);
+  static const indexArrayTerminal = LwObjectClass(69);
+  static const arraySubset = LwObjectClass(72);
+  static const arraySubsetTerminal = LwObjectClass(73);
+  static const formulaNode = LwObjectClass(74);
+  static const formulaNodeTerminal = LwObjectClass(75);
+  static const panelRoot = LwObjectClass(76);
+  static const iconConstant = LwObjectClass(78);
+  static const boolean = LwObjectClass(79);
+  static const numeric = LwObjectClass(80);
+  static const string = LwObjectClass(81);
+  static const array = LwObjectClass(82);
+  static const cluster = LwObjectClass(83);
+  static const refnum = LwObjectClass(85);
+  static const colorBox = LwObjectClass(86);
+  static const enumRing = LwObjectClass(87);
+  static const slide = LwObjectClass(88);
+  static const gauge = LwObjectClass(89);
+  static const path = LwObjectClass(91);
+  static const graph = LwObjectClass(94);
+  static const picture = LwObjectClass(95);
+  static const byNameTerminal = LwObjectClass(98);
+  static const bundleByName = LwObjectClass(99);
+  static const typeDefinition = LwObjectClass(100);
+  static const convertUnit = LwObjectClass(102);
+  static const variableTerminal = LwObjectClass(103);
+  static const connectorTerminal = LwObjectClass(104);
+  static const callLibrary = LwObjectClass(106);
+  static const callLibraryTerminal = LwObjectClass(107);
+  static const compoundArithmetic = LwObjectClass(108);
+  static const compoundArithmeticTerminal = LwObjectClass(109);
+  static const root = LwObjectClass(126);
+  static const panelProperties = LwObjectClass(127);
+  static const propertyNode = LwObjectClass(140);
+  static const propertyTerminal = LwObjectClass(141);
+  static const refErrorTerminal = LwObjectClass(142);
+  static const scale = LwObjectClass(143);
+  static const scanFromStringTerminal = LwObjectClass(144);
+  static const formatIntoStringTerminal = LwObjectClass(145);
+  static const scanFromString = LwObjectClass(146);
+  static const formatIntoString = LwObjectClass(147);
+  static const ioName = LwObjectClass(148);
+  static const caseSelectorLabel = LwObjectClass(149);
+  static const invokeNode = LwObjectClass(169);
+  static const invokeTerminal = LwObjectClass(170);
+  static const controlGroup = LwObjectClass(172);
+  static const callByReference = LwObjectClass(174);
+  static const automationRefnum = LwObjectClass(175);
+  static const matlabScriptTerminal = LwObjectClass(179);
+  static const matlabScriptNode = LwObjectClass(180);
+  static const comboBox = LwObjectClass(181);
+  static const localVariable = LwObjectClass(182);
+  static const localVariableTerminal = LwObjectClass(183);
+  static const waveform = LwObjectClass(184);
+  static const replaceArraySubset = LwObjectClass(185);
+  static const replaceArraySubsetTerminal = LwObjectClass(186);
+  static const insertIntoArray = LwObjectClass(187);
+  static const insertIntoArrayTerminal = LwObjectClass(188);
+  static const deleteFromArray = LwObjectClass(189);
+  static const deleteFromArrayTerminal = LwObjectClass(190);
+  static const expressionNode = LwObjectClass(192);
+  static const tipStrip = LwObjectClass(193);
+  static const variant = LwObjectClass(194);
+  static const tabControl = LwObjectClass(195);
+  static const polymorphicViCall = LwObjectClass(197);
+  static const polymorphicViTerminal = LwObjectClass(198);
+  static const tabPages = LwObjectClass(199);
+  static const tabPage = LwObjectClass(200);
+  static const flatSequence = LwObjectClass(202);
+  static const sequenceFrameTunnel = LwObjectClass(203);
+  static const expressViPart = LwObjectClass(204);
+  static const disableStructure = LwObjectClass(205);
+  static const disableTunnel = LwObjectClass(206);
+  static const subPanel = LwObjectClass(207);
+  static const waveformNode = LwObjectClass(208);
+  static const waveformNodeTerminal = LwObjectClass(209);
+  static const listItem = LwObjectClass(210);
+  static const eventStructure = LwObjectClass(213);
+  static const eventDataNode = LwObjectClass(214);
+  static const eventDataTerminal = LwObjectClass(215);
+  static const eventTimeoutTerminal = LwObjectClass(216);
+  static const timeStamp = LwObjectClass(223);
+  static const numericDisplay = LwObjectClass(224);
+  static const table = LwObjectClass(225);
+  static const waveform00e2 = LwObjectClass(226);
+  static const polymorphicSelector = LwObjectClass(229);
+  static const listbox = LwObjectClass(230);
+  static const graphLegend = LwObjectClass(231);
+  static const registerForEvents = LwObjectClass(235);
+  static const registerForEventsTerminal = LwObjectClass(236);
+  static const constructorNode = LwObjectClass(237);
+  static const image = LwObjectClass(238);
+  static const radioButtons = LwObjectClass(239);
+  static const mixedSignalPlotArea = LwObjectClass(242);
+  static const eventRefnumNode = LwObjectClass(244);
+  static const eventRefnumTerminal = LwObjectClass(245);
+  static const timedLoopTerminal = LwObjectClass(249);
+  static const timedLoop = LwObjectClass(251);
+  static const panelRecord0101 = LwObjectClass(257);
+  static const xcontrol = LwObjectClass(258);
+  static const strictStaticViReference = LwObjectClass(259);
+  static const classMethodCall = LwObjectClass(260);
+  static const xnode = LwObjectClass(261);
+  static const xnodeTerminal = LwObjectClass(262);
+  static const classMethodCallPart = LwObjectClass(267);
+  static const objectRefnum = LwObjectClass(268);
+  static const propertyItem = LwObjectClass(272);
+  static const invokeParameter0111 = LwObjectClass(273);
+  static const invokeParameter0112 = LwObjectClass(274);
+  static const propertyAccessorItem = LwObjectClass(275);
+  static const initializeArray = LwObjectClass(276);
+  static const initializeArrayTerminal = LwObjectClass(277);
+  static const reshapeArray = LwObjectClass(278);
+  static const reshapeArrayTerminal = LwObjectClass(279);
+  static const pane = LwObjectClass(284);
+  static const splitter = LwObjectClass(285);
+  static const timedLoopNode = LwObjectClass(288);
+  static const sequenceFrame = LwObjectClass(289);
+  static const classMethodCall0124 = LwObjectClass(292);
+  static const mathScriptNode = LwObjectClass(298);
+  static const mathScriptTerminal = LwObjectClass(299);
+  static const mathScriptFrame = LwObjectClass(311);
+  static const feedbackTerminal0144 = LwObjectClass(324);
+  static const feedbackInitializerTerminal = LwObjectClass(325);
+  static const feedbackTerminal0146 = LwObjectClass(326);
+  static const sharedVariable = LwObjectClass(328);
+  static const sharedVariableTerminal = LwObjectClass(329);
+  static const feedbackNode = LwObjectClass(330);
+  static const primitiveClusterTerminal = LwObjectClass(331);
+  static const enum014c = LwObjectClass(332);
+  static const inPlaceElementStructure = LwObjectClass(333);
+  static const inPlaceBorderTerminal = LwObjectClass(334);
+  static const inPlaceNode014f = LwObjectClass(335);
+  static const inPlaceNode0150 = LwObjectClass(336);
+  static const inPlaceNode0152 = LwObjectClass(338);
+  static const inPlaceNode0153 = LwObjectClass(339);
+  static const inPlacePart0154 = LwObjectClass(340);
+  static const inPlaceTerminal0155 = LwObjectClass(341);
+  static const inPlaceTerminal0156 = LwObjectClass(342);
+  static const inPlacePart0158 = LwObjectClass(344);
+  static const inPlacePart0159 = LwObjectClass(345);
+  static const inPlacePart015b = LwObjectClass(347);
+  static const mathScriptPart = LwObjectClass(351);
+  static const inPlaceTerminal0163 = LwObjectClass(355);
+  static const mathScriptSubVi = LwObjectClass(359);
+  static const parallelInstancesTerminal = LwObjectClass(361);
+  static const openVariableConnection = LwObjectClass(362);
+  static const writeVariable = LwObjectClass(364);
+  static const variableConnectionTerminal = LwObjectClass(365);
+  static const feedbackInitializerPart = LwObjectClass(366);
+  static const feedbackInitializer = LwObjectClass(368);
+  static const mergeErrors = LwObjectClass(370);
+  static const mergeErrorsTerminal = LwObjectClass(371);
+  static const forLoopConditionalTerminal = LwObjectClass(374);
+  static const attachmentArrow = LwObjectClass(375);
+  static const pythonNode = LwObjectClass(387);
+  static const pythonTerminal = LwObjectClass(388);
+  static const set = LwObjectClass(389);
+  static const map = LwObjectClass(390);
+  static const node0189 = LwObjectClass(393);
+  static const terminal018a = LwObjectClass(394);
+  static const node018b = LwObjectClass(395);
+  static const terminal018c = LwObjectClass(396);
+  static const mapSetNode = LwObjectClass(397);
+  static const mapSetTerminal = LwObjectClass(398);
+  static const inPlacePart018f = LwObjectClass(399);
+  static const matlabNode = LwObjectClass(403);
+  static const matlabTerminal = LwObjectClass(404);
 
   /// The name of the value, or null for a value not named here.
   String? get name => switch (value) {
@@ -941,7 +941,7 @@ enum LwIconDepth {
 
 /// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
 /// or counted when longer, or else stands for true.
-enum LwHolds {
+enum LwFieldHolds {
   /// a number, its bytes big-endian two's complement
   number,
 
@@ -977,11 +977,11 @@ enum LwHolds {
 
   int get value => index;
 
-  static LwHolds of(int value) => values[value];
+  static LwFieldHolds of(int value) => values[value];
 }
 
 /// How many bytes the numbers of a field are written in.
-enum LwWidth {
+enum LwFieldWidth {
   /// the fewest that hold the number as a two's-complement integer
   fewest,
   four,
@@ -990,11 +990,11 @@ enum LwWidth {
 
   int get value => index;
 
-  static LwWidth of(int value) => values[value];
+  static LwFieldWidth of(int value) => values[value];
 }
 
 /// What an object is, which says which member of `Object.as` it holds.
-enum LwKind {
+enum LwObjectKind {
   other,
   frame,
   wire,
@@ -1026,7 +1026,7 @@ enum LwKind {
 
   int get value => index;
 
-  static LwKind of(int value) => values[value];
+  static LwObjectKind of(int value) => values[value];
 }
 
 enum LwPlacementSide {
@@ -1165,7 +1165,7 @@ extension type const LwTypeCode(int value) {
 }
 
 /// What a type holds beyond its code and label.
-enum LwShape {
+enum LwTypeShape {
   none,
   numeric,
   unit,
@@ -1188,11 +1188,11 @@ enum LwShape {
 
   int get value => index;
 
-  static LwShape of(int value) => values[value];
+  static LwTypeShape of(int value) => values[value];
 }
 
 /// How a number of a numeric type is held.
-enum LwNumber {
+enum LwTypeNumber {
   none,
   i8,
   i16,
@@ -1212,11 +1212,11 @@ enum LwNumber {
 
   int get value => index;
 
-  static LwNumber of(int value) => values[value];
+  static LwTypeNumber of(int value) => values[value];
 }
 
 /// The family of values a type holds, as `TypeCode.family` gives it.
-enum LwFamily {
+enum LwTypeFamily {
   other,
   void$,
   integer,
@@ -1239,7 +1239,7 @@ enum LwFamily {
 
   int get value => index;
 
-  static LwFamily of(int value) => values[value];
+  static LwTypeFamily of(int value) => values[value];
 }
 
 /// The kind of a refnum type. Values not named here are kept as they are.
@@ -2369,8 +2369,8 @@ final class LwCatalog extends LwView {
       LwSlice<LwFieldId>._(address + 48, 2, (int e, LwDocument? o) => LwFieldId(_u16(e)), _owner);
 
   /// the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
-  List<LwClass> get borderNodes =>
-      LwSlice<LwClass>._(address + 64, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  List<LwObjectClass> get borderNodes =>
+      LwSlice<LwObjectClass>._(address + 64, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
 
   /// the fields LabVIEW writes on some classes in place of others
   List<LwCatalogReplacement> get replacements =>
@@ -2505,8 +2505,8 @@ final class LwCatalogField extends LwView {
   LwCatalogField._(super.address, super.owner) : super._();
 
   LwFieldId get id => LwFieldId(_u16(address));
-  LwHolds get holds => LwHolds.of(_u8(address + 2));
-  LwWidth get width => LwWidth.of(_u8(address + 3));
+  LwFieldHolds get holds => LwFieldHolds.of(_u8(address + 2));
+  LwFieldWidth get width => LwFieldWidth.of(_u8(address + 3));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('id', id), ('holds', holds), ('width', width)];
@@ -2521,8 +2521,9 @@ final class LwCatalogKindOfStruct extends Struct {
 final class LwCatalogKindOf extends LwView {
   LwCatalogKindOf._(super.address, super.owner) : super._();
 
-  LwKind get kind => LwKind.of(_u8(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  LwObjectKind get kind => LwObjectKind.of(_u8(address));
+  List<LwObjectClass> get classes =>
+      LwSlice<LwObjectClass>._(address + 8, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('kind', kind), ('classes', classes)];
@@ -2561,7 +2562,8 @@ final class LwCatalogAlways extends LwView {
   LwCatalogAlways._(super.address, super.owner) : super._();
 
   LwFieldId get field => LwFieldId(_u16(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  List<LwObjectClass> get classes =>
+      LwSlice<LwObjectClass>._(address + 8, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
   LwCatalogRelease get from => LwCatalogRelease._(address + 24, _owner);
   LwCatalogRelease get before => LwCatalogRelease._(address + 26, _owner);
 
@@ -2589,7 +2591,8 @@ final class LwCatalogReplacement extends LwView {
 
   LwFieldId get field => LwFieldId(_u16(address));
   LwFieldId get by => LwFieldId(_u16(address + 2));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  List<LwObjectClass> get classes =>
+      LwSlice<LwObjectClass>._(address + 8, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('field', field), ('by', by), ('classes', classes)];
@@ -2609,7 +2612,8 @@ final class LwCatalogDataSpaceHeld extends LwView {
   LwCatalogDataSpaceHeld._(super.address, super.owner) : super._();
 
   LwFieldId get field => LwFieldId(_u16(address));
-  List<LwClass> get classes => LwSlice<LwClass>._(address + 8, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  List<LwObjectClass> get classes =>
+      LwSlice<LwObjectClass>._(address + 8, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
   LwCatalogRelease get before => LwCatalogRelease._(address + 24, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -2634,7 +2638,8 @@ final class LwCatalogPlacementStruct extends Struct {
 final class LwCatalogPlacement extends LwView {
   LwCatalogPlacement._(super.address, super.owner) : super._();
 
-  List<LwClass> get classes => LwSlice<LwClass>._(address, 2, (int e, LwDocument? o) => LwClass(_u16(e)), _owner);
+  List<LwObjectClass> get classes =>
+      LwSlice<LwObjectClass>._(address, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
   LwFieldId get field => LwFieldId(_u16(address + 16));
   LwPlacementSide get side => LwPlacementSide.of(_u8(address + 18));
   LwFieldId get of => LwFieldId(_u16(address + 20));
@@ -2657,10 +2662,10 @@ final class LwCatalogRecordFieldStruct extends Struct {
 final class LwCatalogRecordField extends LwView {
   LwCatalogRecordField._(super.address, super.owner) : super._();
 
-  LwClass get class$ => LwClass(_u16(address));
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
   LwFieldId get id => LwFieldId(_u16(address + 2));
-  LwHolds get holds => LwHolds.of(_u8(address + 4));
-  LwWidth get width => LwWidth.of(_u8(address + 5));
+  LwFieldHolds get holds => LwFieldHolds.of(_u8(address + 4));
+  LwFieldWidth get width => LwFieldWidth.of(_u8(address + 5));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('class', class$), ('id', id), ('holds', holds), ('width', width)];
@@ -2684,13 +2689,13 @@ final class LwCatalogTypeCode extends LwView {
   LwTypeCode get code => LwTypeCode(_u8(address));
 
   /// the member of the type's `as` it holds
-  LwShape get shape => LwShape.of(_u8(address + 1));
+  LwTypeShape get shape => LwTypeShape.of(_u8(address + 1));
 
   /// how a number of the type is held
-  LwNumber get number => LwNumber.of(_u8(address + 2));
+  LwTypeNumber get number => LwTypeNumber.of(_u8(address + 2));
 
   /// the family of values the type holds
-  LwFamily get family => LwFamily.of(_u8(address + 3));
+  LwTypeFamily get family => LwTypeFamily.of(_u8(address + 3));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4755,10 +4760,10 @@ final class LwObjectStruct extends Struct {
 final class LwObject extends LwView {
   LwObject._(super.address, super.owner) : super._();
 
-  LwClass get class$ => LwClass(_u16(address));
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
 
   /// Computed by parse.
-  LwKind get kind => LwKind.of(_u8(address + 2));
+  LwObjectKind get kind => LwObjectKind.of(_u8(address + 2));
   int get oid => _u32(address + 4);
 
   /// Computed by parse: the object whose field holds it; null for a heap's root
@@ -5078,14 +5083,14 @@ final class LwBookmarksNumbered extends LwView {
   List<(String, Object?)> get memberValues => [('number', number), ('bookmark', _ref('Bookmark', bookmark))];
 }
 
-final class LwNamedStruct extends Struct {
+final class LwLinkTargetStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
 }
 
-/// A file by its qualified name and its path.
-final class LwNamed extends LwView {
-  LwNamed._(super.address, super.owner) : super._();
+/// A file a link names by its qualified name and its path.
+final class LwLinkTarget extends LwView {
+  LwLinkTarget._(super.address, super.owner) : super._();
 
   List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
   LwPath get path => LwPath._(address + 16, _owner);
@@ -5157,7 +5162,7 @@ final class LwLinkStruct extends Struct {
   @Uint16()
   external int unknownBoolean;
   external LwSliceStruct unknown;
-  external LwNamedStruct unknownTarget;
+  external LwLinkTargetStruct unknownTarget;
   external LwLinkApiStruct api;
 }
 
@@ -5202,7 +5207,7 @@ final class LwLink extends LwView {
   List<String> get texts => LwSlice<String>._(address + 216, 16, (int e, LwDocument? o) => _text(e), _owner);
   int get unknownBoolean => _u16(address + 232);
   Uint8List get unknown => _u8s(address + 240, _owner);
-  LwNamed get unknownTarget => LwNamed._(address + 256, _owner);
+  LwLinkTarget get unknownTarget => LwLinkTarget._(address + 256, _owner);
   LwLinkApi get api => LwLinkApi._(address + 296, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -5227,7 +5232,7 @@ final class LwLink extends LwView {
     ('texts', texts),
     ('unknown_boolean', unknownBoolean),
     ('unknown', unknown),
-    ('unknown_target', _ref('Named', unknownTarget)),
+    ('unknown_target', _ref('LinkTarget', unknownTarget)),
     ('api', _ref('LinkApi', api)),
   ];
 }
@@ -6677,13 +6682,13 @@ final class LwLinkApiAncestor extends LwView {
 
   List<String> get name => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
   LwPath get path => LwPath._(address + 16, _owner);
-  List<LwNamed> get members => LwSlice<LwNamed>._(address + 40, 40, LwNamed._, _owner);
+  List<LwLinkTarget> get members => LwSlice<LwLinkTarget>._(address + 40, 40, LwLinkTarget._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('name', name),
     ('path', _ref('Path', path)),
-    ('members', _refs('Named', members)),
+    ('members', _refs('LinkTarget', members)),
   ];
 }
 
@@ -6843,7 +6848,7 @@ final class LwRecordStruct extends Struct {
 final class LwRecord extends LwView {
   LwRecord._(super.address, super.owner) : super._();
 
-  LwClass get class$ => LwClass(_u16(address));
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
 
   /// its fields in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 8, 32, LwField._, _owner);
@@ -6963,7 +6968,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'MetafileRecord' => LwMetafileRecord._(address, owner).memberValues,
   'Bookmark' => LwBookmark._(address, owner).memberValues,
   'BookmarksNumbered' => LwBookmarksNumbered._(address, owner).memberValues,
-  'Named' => LwNamed._(address, owner).memberValues,
+  'LinkTarget' => LwLinkTarget._(address, owner).memberValues,
   'LinkApi' => LwLinkApi._(address, owner).memberValues,
   'Link' => LwLink._(address, owner).memberValues,
   'LlbListing' => LwLlbListing._(address, owner).memberValues,
@@ -7102,7 +7107,7 @@ Map<String, int> get lwStructSizes => {
   'MetafileRecord': sizeOf<LwMetafileRecordStruct>(),
   'Bookmark': sizeOf<LwBookmarkStruct>(),
   'BookmarksNumbered': sizeOf<LwBookmarksNumberedStruct>(),
-  'Named': sizeOf<LwNamedStruct>(),
+  'LinkTarget': sizeOf<LwLinkTargetStruct>(),
   'LinkApi': sizeOf<LwLinkApiStruct>(),
   'Link': sizeOf<LwLinkStruct>(),
   'LlbListing': sizeOf<LwLlbListingStruct>(),

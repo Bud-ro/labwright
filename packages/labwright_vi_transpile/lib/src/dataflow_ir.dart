@@ -556,16 +556,16 @@ class _Builder {
 
   LvDataflow build() {
     final root = vi.blockDiagram!.root;
-    final frame = root.children.where((child) => child.kind == LwKind.frame).firstOrNull;
+    final frame = root.children.where((child) => child.kind == LwObjectKind.frame).firstOrNull;
     if (frame == null) lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
     final wires = <LwObject>[];
     void gather(LwObject object) {
       switch (object.kind) {
-        case LwKind.wire:
+        case LwObjectKind.wire:
           wires.add(object);
-        case LwKind.callLibrary:
+        case LwObjectKind.callLibrary:
           _unlowerable ??= LvRefusal(LvRefusalKind.foreignCall, lvForeignCallDetail(object), oid: object.oid);
-        case LwKind.variable:
+        case LwObjectKind.variable:
           _unlowerable ??= LvRefusal(
             LvRefusalKind.variable,
             'the diagram reads or writes a local or global variable',
@@ -636,7 +636,7 @@ class _Builder {
   LvRegion _region(LwObject frame, {bool inPlace = false}) {
     final units = <LvUnit>[];
     for (final child in frame.children) {
-      for (final object in child.class$ == LwClass.sourceNode ? child.children : [child]) {
+      for (final object in child.class$ == LwObjectClass.sourceNode ? child.children : [child]) {
         if (inPlace && _borderNodes.contains(object.class$)) continue;
         if (_unitOf(object) case final unit?) units.add(unit);
       }
@@ -652,18 +652,22 @@ class _Builder {
   }
 
   LvUnit? _unitOf(LwObject object) => switch (object.kind) {
-    LwKind.terminalHolder => switch (object.terminalHolder!.role) {
+    LwObjectKind.terminalHolder => switch (object.terminalHolder!.role) {
       LwTerminalHolderRole.constant => _constUnit(object),
       LwTerminalHolderRole.panel => _interfaceUnit(object),
       _ => null,
     },
-    LwKind.subVi => _subViUnit(object),
-    LwKind.structure ||
-    LwKind.loop ||
-    LwKind.flatSequence ||
-    LwKind.caseStructure => object.class$ == LwClass.xnode ? _primUnit(object) : _structUnit(object),
-    LwKind.node => _primUnit(object),
-    LwKind.primitive || LwKind.callLibrary || LwKind.variable || LwKind.propertyNode || LwKind.invokeNode => _primUnit(
+    LwObjectKind.subVi => _subViUnit(object),
+    LwObjectKind.structure ||
+    LwObjectKind.loop ||
+    LwObjectKind.flatSequence ||
+    LwObjectKind.caseStructure => object.class$ == LwObjectClass.xnode ? _primUnit(object) : _structUnit(object),
+    LwObjectKind.node => _primUnit(object),
+    LwObjectKind.primitive ||
+    LwObjectKind.callLibrary ||
+    LwObjectKind.variable ||
+    LwObjectKind.propertyNode ||
+    LwObjectKind.invokeNode => _primUnit(
       object,
     ),
     _ => null,
@@ -743,16 +747,16 @@ class _Builder {
     );
   }
 
-  static const Map<LwClass, LvStructureKind> _kinds = {
-    LwClass.forLoop: LvStructureKind.forLoop,
-    LwClass.whileLoop: LvStructureKind.whileLoop,
-    LwClass.caseStructure: LvStructureKind.caseStructure,
-    LwClass.disableStructure: LvStructureKind.disableStructure,
-    LwClass.flatSequence: LvStructureKind.flatSequence,
-    LwClass.inPlaceElementStructure: LvStructureKind.inPlaceElement,
+  static const Map<LwObjectClass, LvStructureKind> _kinds = {
+    LwObjectClass.forLoop: LvStructureKind.forLoop,
+    LwObjectClass.whileLoop: LvStructureKind.whileLoop,
+    LwObjectClass.caseStructure: LvStructureKind.caseStructure,
+    LwObjectClass.disableStructure: LvStructureKind.disableStructure,
+    LwObjectClass.flatSequence: LvStructureKind.flatSequence,
+    LwObjectClass.inPlaceElementStructure: LvStructureKind.inPlaceElement,
   };
 
-  static final Set<LwClass> _borderNodes = lwCatalog.borderNodes.toSet();
+  static final Set<LwObjectClass> _borderNodes = lwCatalog.borderNodes.toSet();
 
   static LvTerminalRole? _roleOf(LwTerminalHolderRole role, LvStructureKind kind) => switch (role) {
     LwTerminalHolderRole.tunnel => switch (kind) {
@@ -870,7 +874,7 @@ class _Builder {
         for (final child in frames.single.children)
           if (_borderNodes.contains(child.class$)) child,
     ];
-    if (borders.isEmpty || borders.any((border) => border.class$ != LwClass.inPlaceNode0150)) {
+    if (borders.isEmpty || borders.any((border) => border.class$ != LwObjectClass.inPlaceNode0150)) {
       lvRefuse(
         LvRefusalKind.structure,
         'an In Place Element structure whose border nodes are '

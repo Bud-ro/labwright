@@ -425,10 +425,10 @@ fn class(c: anytype, v: *Link.Api.Class) @TypeOf(c.*).Error!void {
 fn ancestor(c: anytype, v: *Link.Api.Ancestor) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);
-    try c.list(u32, model.Named, &v.members, named);
+    try c.list(u32, model.Link.Target, &v.members, named);
 }
 
-fn named(c: anytype, v: *model.Named) @TypeOf(c.*).Error!void {
+fn named(c: anytype, v: *model.Link.Target) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);
 }

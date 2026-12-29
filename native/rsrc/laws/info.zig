@@ -34,7 +34,7 @@ fn foldedOnDiagram(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 /// DRAFT: The class of the nearest structure that holds `o` and is not itself the root's, or null.
-fn nearestStructure(o: *const lw.tree.Object) ?lw.catalog.Class {
+fn nearestStructure(o: *const lw.tree.Object) ?lw.tree.Object.Class {
     var at = o.owner;
     while (at) |x| : (at = x.owner) {
         switch (x.kind) {

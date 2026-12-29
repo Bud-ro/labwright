@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectClass;
 
 import 'diagram_scene.dart';
 import 'prim_icon_keys.dart';
@@ -6,15 +6,15 @@ import 'scene_details.dart';
 
 export 'prim_icon_keys.dart';
 
-const Set<LwClass> _singleOpClasses = {
-  LwClass.buildArray,
-  LwClass.bundle,
-  LwClass.concatenateStrings,
-  LwClass.indexArray,
-  LwClass.compoundArithmetic,
-  LwClass.formatIntoString,
-  LwClass.mergeErrors,
-  LwClass.replaceArraySubset,
+const Set<LwObjectClass> _singleOpClasses = {
+  LwObjectClass.buildArray,
+  LwObjectClass.bundle,
+  LwObjectClass.concatenateStrings,
+  LwObjectClass.indexArray,
+  LwObjectClass.compoundArithmetic,
+  LwObjectClass.formatIntoString,
+  LwObjectClass.mergeErrors,
+  LwObjectClass.replaceArraySubset,
 };
 
 const int _compoundOpShift = 16;
@@ -98,14 +98,14 @@ int? sceneIconBaseKey(SceneObject o) {
 int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
   final holders = [
     for (final c in scene.childrenOf(node))
-      if (c.cls == LwClass.terminalHolder) c,
+      if (c.cls == LwObjectClass.terminalHolder) c,
   ];
   var rows = 0;
-  if (node.cls == LwClass.compoundArithmetic) {
+  if (node.cls == LwObjectClass.compoundArithmetic) {
     rows =
         _compoundRowsBase |
         ((node.objFlags.bits >> _compoundOpShift) & _byteMask);
-  } else if (node.cls == LwClass.buildArray &&
+  } else if (node.cls == LwObjectClass.buildArray &&
       holders.length >= 2 &&
       holders.length <= _buildArrayRowsLimit) {
     rows = _buildArrayRowsLead;

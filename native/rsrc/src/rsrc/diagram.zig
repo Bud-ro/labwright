@@ -426,7 +426,7 @@ fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void
 }
 
 /// DRAFT: The kinds of link a call of `class` names, the first preferred.
-fn callees(class: catalog.Class) []const Link.Kind {
+fn callees(class: Object.Class) []const Link.Kind {
     return switch (class) {
         .polymorphic_vi_call => &.{ .pupv, .iuvi },
         .strict_static_vi_reference => &.{ .svvi, .iuvi },

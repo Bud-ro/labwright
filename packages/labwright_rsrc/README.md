@@ -5,11 +5,11 @@ Dart bindings for the [native RSRC parser](../../native/rsrc/README.md). The cod
 ```dart
 final file = LwDocument.parse(File('example.vi').readAsBytesSync());
 final doc = file.doc;
-print('${doc.kind.name} ${doc.name}, saved by ${doc.version?.major}.${doc.version?.minor}');
+print('${doc.kind.name} ${doc.vi?.name}, saved by ${doc.version?.major}.${doc.version?.minor}');
 for (final r in doc.undecoded) {
   print('not decoded: ${ascii.decode(r.tag)} ${r.id} "${r.name}"');
 }
-if (doc.blockDiagram case final diagram?) {
+if (doc.vi?.blockDiagram case final diagram?) {
   for (final p in diagram.paint) {
     print('${p.object.class$.name} ${p.object.oid} at ${p.object.area.left}, ${p.object.area.top}');
   }

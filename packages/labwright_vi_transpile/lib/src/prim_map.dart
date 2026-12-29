@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectClass;
 
 import 'format_string.dart';
 import 'naming.dart';
@@ -143,24 +143,24 @@ enum LvClassNameBasis { captions, terminalGrammar }
 
 /// Block-diagram node classes the transpiler names, by heap object class code.
 enum LvNodeClass {
-  indexArray(LwClass.indexArray, 'Index Array'),
-  replaceArraySubset(LwClass.replaceArraySubset, 'Replace Array Subset'),
-  bundle(LwClass.bundle, 'Bundle'),
-  unbundle(LwClass.unbundle, 'Unbundle'),
-  buildArray(LwClass.buildArray, 'Build Array'),
-  concatenateStrings(LwClass.concatenateStrings, 'Concatenate Strings'),
-  compoundArithmetic(LwClass.compoundArithmetic, 'Compound Arithmetic'),
-  scanFromString(LwClass.scanFromString, 'Scan From String'),
-  formatIntoString(LwClass.formatIntoString, 'Format Into String'),
-  matchRegularExpression(LwClass.xnode, 'Match Regular Expression'),
-  deleteFromArray(LwClass.deleteFromArray, 'Delete From Array'),
-  mergeErrors(LwClass.mergeErrors, 'Merge Errors'),
-  initializeArray(LwClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
-  byName(LwClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
+  indexArray(LwObjectClass.indexArray, 'Index Array'),
+  replaceArraySubset(LwObjectClass.replaceArraySubset, 'Replace Array Subset'),
+  bundle(LwObjectClass.bundle, 'Bundle'),
+  unbundle(LwObjectClass.unbundle, 'Unbundle'),
+  buildArray(LwObjectClass.buildArray, 'Build Array'),
+  concatenateStrings(LwObjectClass.concatenateStrings, 'Concatenate Strings'),
+  compoundArithmetic(LwObjectClass.compoundArithmetic, 'Compound Arithmetic'),
+  scanFromString(LwObjectClass.scanFromString, 'Scan From String'),
+  formatIntoString(LwObjectClass.formatIntoString, 'Format Into String'),
+  matchRegularExpression(LwObjectClass.xnode, 'Match Regular Expression'),
+  deleteFromArray(LwObjectClass.deleteFromArray, 'Delete From Array'),
+  mergeErrors(LwObjectClass.mergeErrors, 'Merge Errors'),
+  initializeArray(LwObjectClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
+  byName(LwObjectClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
 
   const LvNodeClass(this.diagramClass, this.title, {this.basis = LvClassNameBasis.captions});
 
-  final LwClass diagramClass;
+  final LwObjectClass diagramClass;
 
   final String title;
 
@@ -168,9 +168,9 @@ enum LvNodeClass {
 
   int get code => diagramClass.value;
 
-  static LvNodeClass? ofCode(int code) => _byClass[LwClass(code)];
+  static LvNodeClass? ofCode(int code) => _byClass[LwObjectClass(code)];
 
-  static final Map<LwClass, LvNodeClass> _byClass = {
+  static final Map<LwObjectClass, LvNodeClass> _byClass = {
     for (final nodeClass in values) nodeClass.diagramClass: nodeClass,
   };
 }

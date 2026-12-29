@@ -45,9 +45,10 @@ bool sceneBounded(LwObject o) {
 
 Rect? sceneAnchor(LwObject terminal) {
   final h = terminal.terminalHolder;
-  if (h != null && h.dcoRef?.kind == LwKind.constant) return sceneRect(h.area);
+  if (h != null && h.dcoRef?.kind == LwObjectKind.constant)
+    return sceneRect(h.area);
   for (LwObject? at = terminal; at != null; at = at.owner) {
-    if (sceneBounded(at) && at.class$ != LwClass.sourceNode) {
+    if (sceneBounded(at) && at.class$ != LwObjectClass.sourceNode) {
       return sceneRect(at.area);
     }
   }
@@ -105,52 +106,52 @@ int? sceneBorder(LwObject o) => o.control == null
     : _rgb(o.control!.borderColor);
 
 SceneRole sceneRole(LwObject o) => switch (o.kind) {
-  LwKind.arrow => SceneRole.decoration,
-  LwKind.constant => SceneRole.unknown,
-  LwKind.control =>
-    o.class$ == LwClass.array ||
-            o.class$ == LwClass.cluster ||
-            o.class$ == LwClass.typeDefinition
+  LwObjectKind.arrow => SceneRole.decoration,
+  LwObjectKind.constant => SceneRole.unknown,
+  LwObjectKind.control =>
+    o.class$ == LwObjectClass.array ||
+            o.class$ == LwObjectClass.cluster ||
+            o.class$ == LwObjectClass.typeDefinition
         ? SceneRole.structure
         : SceneRole.terminal,
-  LwKind.frame => SceneRole.frame,
-  LwKind.label => SceneRole.part,
-  LwKind.loop ||
-  LwKind.caseStructure ||
-  LwKind.flatSequence ||
-  LwKind.pane => SceneRole.structure,
-  LwKind.structure =>
-    o.class$ == LwClass.xnode || o.class$ == LwClass.timedLoopNode
+  LwObjectKind.frame => SceneRole.frame,
+  LwObjectKind.label => SceneRole.part,
+  LwObjectKind.loop ||
+  LwObjectKind.caseStructure ||
+  LwObjectKind.flatSequence ||
+  LwObjectKind.pane => SceneRole.structure,
+  LwObjectKind.structure =>
+    o.class$ == LwObjectClass.xnode || o.class$ == LwObjectClass.timedLoopNode
         ? SceneRole.node
         : SceneRole.structure,
-  LwKind.node =>
-    o.class$ == LwClass.sourceNode ? SceneRole.wire : SceneRole.node,
-  LwKind.primitive ||
-  LwKind.subVi ||
-  LwKind.variable ||
-  LwKind.callLibrary ||
-  LwKind.propertyNode ||
-  LwKind.invokeNode => SceneRole.node,
-  LwKind.part =>
-    o.class$ == LwClass.chrome
+  LwObjectKind.node =>
+    o.class$ == LwObjectClass.sourceNode ? SceneRole.wire : SceneRole.node,
+  LwObjectKind.primitive ||
+  LwObjectKind.subVi ||
+  LwObjectKind.variable ||
+  LwObjectKind.callLibrary ||
+  LwObjectKind.propertyNode ||
+  LwObjectKind.invokeNode => SceneRole.node,
+  LwObjectKind.part =>
+    o.class$ == LwObjectClass.chrome
         ? SceneRole.decoration
-        : o.class$ == LwClass.terminalCluster
+        : o.class$ == LwObjectClass.terminalCluster
         ? SceneRole.terminalCluster
         : SceneRole.terminal,
-  LwKind.terminalHolder ||
-  LwKind.terminal ||
-  LwKind.tunnel ||
-  LwKind.shiftRegister ||
-  LwKind.propertyItem ||
-  LwKind.tipStrip => SceneRole.terminal,
-  LwKind.wire => SceneRole.wire,
-  LwKind.dco => SceneRole.control,
-  LwKind.other =>
-    o.class$ == LwClass.root
+  LwObjectKind.terminalHolder ||
+  LwObjectKind.terminal ||
+  LwObjectKind.tunnel ||
+  LwObjectKind.shiftRegister ||
+  LwObjectKind.propertyItem ||
+  LwObjectKind.tipStrip => SceneRole.terminal,
+  LwObjectKind.wire => SceneRole.wire,
+  LwObjectKind.dco => SceneRole.control,
+  LwObjectKind.other =>
+    o.class$ == LwObjectClass.root
         ? SceneRole.structure
-        : o.class$ == LwClass.listItem
+        : o.class$ == LwObjectClass.listItem
         ? SceneRole.decoration
-        : o.class$ == LwClass.polymorphicSelector
+        : o.class$ == LwObjectClass.polymorphicSelector
         ? SceneRole.unknown
         : SceneRole.terminal,
 };
@@ -191,7 +192,7 @@ num? _number(LwData v) =>
     v.double$ ??
     (v.extended == null ? null : _quad(v.extended!));
 
-final Map<int, LwNumber> _numberOf = {
+final Map<int, LwTypeNumber> _numberOf = {
   for (final row in lwCatalog.typeCodes) row.code.value: row.number,
 };
 
@@ -239,29 +240,29 @@ final class SceneConstant {
     if (!a.elements.every((e) => _number(e) != null)) return null;
     final resolved = sceneResolved(element).code;
     final number = resolved == LwTypeCode.boolean
-        ? LwNumber.u8
-        : _numberOf[resolved.value] ?? LwNumber.none;
+        ? LwTypeNumber.u8
+        : _numberOf[resolved.value] ?? LwTypeNumber.none;
     final data = ByteData.sublistView(a.numbers);
     final width = switch (number) {
-      LwNumber.i8 || LwNumber.u8 => 1,
-      LwNumber.i16 || LwNumber.u16 => 2,
-      LwNumber.i32 || LwNumber.u32 || LwNumber.single => 4,
-      LwNumber.i64 || LwNumber.u64 || LwNumber.double$ => 8,
+      LwTypeNumber.i8 || LwTypeNumber.u8 => 1,
+      LwTypeNumber.i16 || LwTypeNumber.u16 => 2,
+      LwTypeNumber.i32 || LwTypeNumber.u32 || LwTypeNumber.single => 4,
+      LwTypeNumber.i64 || LwTypeNumber.u64 || LwTypeNumber.double$ => 8,
       _ => 0,
     };
     return [
       if (width > 0)
         for (var k = 0; k + width <= a.numbers.length; k += width)
           switch (number) {
-            LwNumber.i8 => data.getInt8(k),
-            LwNumber.i16 => data.getInt16(k, Endian.host),
-            LwNumber.i32 => data.getInt32(k, Endian.host),
-            LwNumber.i64 => data.getInt64(k, Endian.host),
-            LwNumber.u8 => data.getUint8(k),
-            LwNumber.u16 => data.getUint16(k, Endian.host),
-            LwNumber.u32 => data.getUint32(k, Endian.host),
-            LwNumber.u64 => data.getUint64(k, Endian.host),
-            LwNumber.single => data.getFloat32(k, Endian.host),
+            LwTypeNumber.i8 => data.getInt8(k),
+            LwTypeNumber.i16 => data.getInt16(k, Endian.host),
+            LwTypeNumber.i32 => data.getInt32(k, Endian.host),
+            LwTypeNumber.i64 => data.getInt64(k, Endian.host),
+            LwTypeNumber.u8 => data.getUint8(k),
+            LwTypeNumber.u16 => data.getUint16(k, Endian.host),
+            LwTypeNumber.u32 => data.getUint32(k, Endian.host),
+            LwTypeNumber.u64 => data.getUint64(k, Endian.host),
+            LwTypeNumber.single => data.getFloat32(k, Endian.host),
             _ => data.getFloat64(k, Endian.host),
           },
       for (final e in a.elements) _number(e)!,
@@ -311,7 +312,7 @@ final class SceneObject {
 
   int get oid => model.oid;
   int? get parentOid => model.owner?.oid;
-  LwClass get cls => model.class$;
+  LwObjectClass get cls => model.class$;
   int get classCode => model.class$.value;
   LwObjectFlags get objFlags => model.objFlags;
   late final SceneRole role = sceneRole(model);
@@ -333,17 +334,17 @@ final class SceneObject {
   late final String text = sceneText(_text());
 
   String _text() {
-    if (model.kind == LwKind.label || model.kind == LwKind.part) {
+    if (model.kind == LwObjectKind.label || model.kind == LwObjectKind.part) {
       final own = sceneObjectText(model);
       final owner = model.owner;
-      if (own.isEmpty && owner?.class$ == LwClass.panelTerminal) {
+      if (own.isEmpty && owner?.class$ == LwObjectClass.panelTerminal) {
         return owner!.terminalHolder!.name;
       }
       return own;
     }
     if (role == SceneRole.node) {
       for (final c in model.children) {
-        if (c.class$ != LwClass.textLabel) continue;
+        if (c.class$ != LwObjectClass.textLabel) continue;
         final t = sceneObjectText(c).trim();
         if (t.isNotEmpty) return t;
       }
@@ -351,8 +352,8 @@ final class SceneObject {
     return '';
   }
 
-  bool get _textLabel => cls == LwClass.textLabel;
-  bool get isLabel => _textLabel || cls == LwClass.caseSelectorLabel;
+  bool get _textLabel => cls == LwObjectClass.textLabel;
+  bool get isLabel => _textLabel || cls == LwObjectClass.caseSelectorLabel;
   LwTextMode? get _mode => _textOf(model)?.mode;
   bool get labelHidden => _textLabel && objFlags.labelHidden;
   bool get labelCentered => _textLabel && (_mode?.centered ?? false);
@@ -374,7 +375,7 @@ final class SceneObject {
 
   late final LwType? type =
       model.typeDescIndex ??
-      (cls == LwClass.panelTerminal
+      (cls == LwObjectClass.panelTerminal
           ? model.terminalHolder?.dcoRef?.typeDescIndex
           : null);
   int? get typeCode => type?.code.value;
@@ -382,7 +383,10 @@ final class SceneObject {
   List<int> get members => type == null ? const [] : sceneMemberCodes(type!);
   bool get errorCluster => type?.errorCluster ?? false;
   late final int carries =
-      (type ?? (model.kind == LwKind.part ? model.owner?.typeDescIndex : null))
+      (type ??
+              (model.kind == LwObjectKind.part
+                  ? model.owner?.typeDescIndex
+                  : null))
           ?.code
           .value ??
       0;
@@ -399,14 +403,15 @@ final class SceneObject {
     return null;
   }
 
-  bool? get indicator => cls == LwClass.panelTerminal
+  bool? get indicator => cls == LwObjectClass.panelTerminal
       ? model.terminalHolder?.dcoRef?.objFlags.indicator
       : null;
 
   int? get primResId => model.primitive?.primResID;
   bool get isSubVi => model.subVi != null;
   String? get subViName => model.subVi?.link?.name.lastOrNull;
-  LwImage? get image => cls == LwClass.xnode ? model.structure?.image : null;
+  LwImage? get image =>
+      cls == LwObjectClass.xnode ? model.structure?.image : null;
 
   Rect? get terminalRect {
     if (model.terminal case final t?) {
@@ -577,30 +582,30 @@ final class _SceneBuilder {
     }
   }
 
-  static bool _hasFrames(LwClass c) =>
-      c == LwClass.forLoop ||
-      c == LwClass.whileLoop ||
-      c == LwClass.caseStructure ||
-      c == LwClass.stackedSequence ||
-      c == LwClass.flatSequence ||
-      c == LwClass.disableStructure ||
-      c == LwClass.eventStructure ||
-      c == LwClass.timedLoop ||
-      c == LwClass.inPlaceElementStructure ||
-      c == LwClass.mathScriptNode;
+  static bool _hasFrames(LwObjectClass c) =>
+      c == LwObjectClass.forLoop ||
+      c == LwObjectClass.whileLoop ||
+      c == LwObjectClass.caseStructure ||
+      c == LwObjectClass.stackedSequence ||
+      c == LwObjectClass.flatSequence ||
+      c == LwObjectClass.disableStructure ||
+      c == LwObjectClass.eventStructure ||
+      c == LwObjectClass.timedLoop ||
+      c == LwObjectClass.inPlaceElementStructure ||
+      c == LwObjectClass.mathScriptNode;
 
-  static bool _framed(LwClass c) =>
-      c == LwClass.caseStructure ||
-      c == LwClass.disableStructure ||
-      c == LwClass.eventStructure ||
-      c == LwClass.stackedSequence;
+  static bool _framed(LwObjectClass c) =>
+      c == LwObjectClass.caseStructure ||
+      c == LwObjectClass.disableStructure ||
+      c == LwObjectClass.eventStructure ||
+      c == LwObjectClass.stackedSequence;
 
   void _members(int at, SceneConstant c) {
     final values = c.members;
     if (values.isEmpty) return;
     int? display;
     for (var k = at; k < _objects[at].end; k++) {
-      if (_objects[k].cls == LwClass.cluster) {
+      if (_objects[k].cls == LwObjectClass.cluster) {
         display = k;
         break;
       }
@@ -623,7 +628,7 @@ final class _SceneBuilder {
   static String? _format(LwObject c) {
     for (final t in c.children) {
       for (final p in t.children) {
-        if (p.class$ != LwClass.numericDisplay) continue;
+        if (p.class$ != LwObjectClass.numericDisplay) continue;
         final f = p.part?.formatStyle ?? '';
         if (f.isNotEmpty) return f;
       }
@@ -631,7 +636,7 @@ final class _SceneBuilder {
     String? last;
     void walk(LwObject o) {
       for (final ch in o.children) {
-        if (ch.class$ == LwClass.numericDisplay) {
+        if (ch.class$ == LwObjectClass.numericDisplay) {
           final f = ch.part?.formatStyle ?? '';
           if (f.isNotEmpty) last = f;
         }
@@ -645,7 +650,7 @@ final class _SceneBuilder {
 
   static int _firstShown(LwObject c) {
     for (final shell in c.children) {
-      if (shell.class$ != LwClass.array) continue;
+      if (shell.class$ != LwObjectClass.array) continue;
       for (final f in shell.rest) {
         if (f.id.value != _arrayIndexField) continue;
         final items = f.value.list?.items;

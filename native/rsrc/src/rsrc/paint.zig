@@ -302,7 +302,7 @@ fn anchor(e: *const Object) ?Rect {
 }
 
 /// DRAFT: `anchor`, passing over the objects of class `skip`.
-fn anchorPast(e: *const Object, skip: ?catalog.Class) ?Rect {
+fn anchorPast(e: *const Object, skip: ?Object.Class) ?Rect {
     if (e.kind == .terminal_holder) {
         if (e.as.terminal_holder.dcoRef) |d| {
             if (d.kind == .constant) return e.as.terminal_holder.area;
@@ -642,10 +642,10 @@ fn captioned(o: *const Object) bool {
     };
 }
 
-const node_kinds = [_]catalog.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
+const node_kinds = [_]Object.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
 
 fn isNode(o: *const Object) bool {
-    return std.mem.findScalar(catalog.Kind, &node_kinds, o.kind) != null;
+    return std.mem.findScalar(Object.Kind, &node_kinds, o.kind) != null;
 }
 
 /// DRAFT: The rectangles an array shell wraps its elements in: the decorations of the array that no other of its

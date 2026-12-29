@@ -116,7 +116,7 @@ void main() {
         }
         expect(
           t.numeric != null,
-          t.code.name != null && lwCatalog.typeCodes.any((r) => r.code == t.code && r.shape == LwShape.numeric),
+          t.code.name != null && lwCatalog.typeCodes.any((r) => r.code == t.code && r.shape == LwTypeShape.numeric),
         );
       }
       for (final list in [vi.links.vi, vi.links.diagram, vi.links.panel]) {

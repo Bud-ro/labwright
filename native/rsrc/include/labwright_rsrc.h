@@ -33,7 +33,7 @@ typedef struct lw_slice_catalog_field lw_slice_catalog_field;
 typedef struct lw_slice_catalog_kind_of lw_slice_catalog_kind_of;
 typedef struct lw_slice_catalog_always lw_slice_catalog_always;
 typedef struct lw_slice_field_id lw_slice_field_id;
-typedef struct lw_slice_class lw_slice_class;
+typedef struct lw_slice_object_class lw_slice_object_class;
 typedef struct lw_slice_catalog_replacement lw_slice_catalog_replacement;
 typedef struct lw_slice_catalog_data_space_held lw_slice_catalog_data_space_held;
 typedef struct lw_slice_catalog_placement lw_slice_catalog_placement;
@@ -158,7 +158,7 @@ typedef struct lw_font lw_font;
 typedef struct lw_metafile_record lw_metafile_record;
 typedef struct lw_bookmark lw_bookmark;
 typedef struct lw_bookmarks_numbered lw_bookmarks_numbered;
-typedef struct lw_named lw_named;
+typedef struct lw_link_target lw_link_target;
 typedef struct lw_slice_link_api_class lw_slice_link_api_class;
 typedef struct lw_slice_link_api_ancestor lw_slice_link_api_ancestor;
 typedef struct lw_link_api lw_link_api;
@@ -212,7 +212,7 @@ typedef struct lw_tip_strip lw_tip_strip;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_link_api_class lw_link_api_class;
-typedef struct lw_slice_named lw_slice_named;
+typedef struct lw_slice_link_target lw_slice_link_target;
 typedef struct lw_link_api_ancestor lw_link_api_ancestor;
 typedef struct lw_type_refnum_event_registration_event lw_type_refnum_event_registration_event;
 typedef struct lw_segment lw_segment;
@@ -454,223 +454,223 @@ typedef enum lw_field_id : uint16_t {
 } lw_field_id;
 
 // The class of an object or record of a front panel or block diagram heap.
-typedef enum lw_class : uint16_t {
-  LW_CLASS_CHROME = 9,
-  LW_CLASS_TEXT_LABEL = 10,
-  LW_CLASS_CONTROL_PART = 11,
-  LW_CLASS_TERMINAL_CLUSTER = 12,
-  LW_CLASS_ITEM_LIST = 13,
-  LW_CLASS_DCO = 18,
-  LW_CLASS_CONSTANT = 19,
-  LW_CLASS_EXPRESSION_NODE_TERMINAL = 20,
-  LW_CLASS_TERMINAL_HOLDER = 21,
-  LW_CLASS_PANEL_TERMINAL = 22,
-  LW_CLASS_SIGNAL = 23,
-  LW_CLASS_FRAME = 27,
-  LW_CLASS_SOURCE_NODE = 29,
-  LW_CLASS_FOR_LOOP = 32,
-  LW_CLASS_WHILE_LOOP = 33,
-  LW_CLASS_LOOP_TUNNEL = 34,
-  LW_CLASS_TUNNEL_INDEXER = 35,
-  LW_CLASS_ITERATION_TERMINAL = 36,
-  LW_CLASS_CONDITIONAL_TERMINAL = 37,
-  LW_CLASS_COUNT_TERMINAL = 38,
-  LW_CLASS_LEFT_SHIFT_REGISTER = 39,
-  LW_CLASS_RIGHT_SHIFT_REGISTER = 40,
-  LW_CLASS_STACKED_SEQUENCE = 41,
-  LW_CLASS_SEQUENCE_TUNNEL = 42,
-  LW_CLASS_SEQUENCE_LOCAL = 43,
-  LW_CLASS_CASE_STRUCTURE = 44,
-  LW_CLASS_CASE_TUNNEL = 45,
-  LW_CLASS_CASE_SELECTOR_TERMINAL = 46,
-  LW_CLASS_PRIMITIVE = 47,
-  LW_CLASS_PRIMITIVE_TERMINAL = 48,
-  LW_CLASS_SUB_VI_CALL = 49,
-  LW_CLASS_VARIABLE = 50,
-  LW_CLASS_SUB_VI_TERMINAL = 51,
-  LW_CLASS_BUNDLE = 52,
-  LW_CLASS_BUNDLE_TERMINAL = 53,
-  LW_CLASS_UNBUNDLE = 54,
-  LW_CLASS_UNBUNDLE_TERMINAL = 55,
-  LW_CLASS_BUILD_ARRAY = 58,
-  LW_CLASS_BUILD_ARRAY_TERMINAL = 59,
-  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY = 60,
-  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY_TERMINAL = 61,
-  LW_CLASS_CONCATENATE_STRINGS = 62,
-  LW_CLASS_CONCATENATE_STRINGS_TERMINAL = 63,
-  LW_CLASS_DECIMATE_ARRAY = 64,
-  LW_CLASS_DECIMATE_ARRAY_TERMINAL = 65,
-  LW_CLASS_NODE0042 = 66,
-  LW_CLASS_TERMINAL0043 = 67,
-  LW_CLASS_INDEX_ARRAY = 68,
-  LW_CLASS_INDEX_ARRAY_TERMINAL = 69,
-  LW_CLASS_ARRAY_SUBSET = 72,
-  LW_CLASS_ARRAY_SUBSET_TERMINAL = 73,
-  LW_CLASS_FORMULA_NODE = 74,
-  LW_CLASS_FORMULA_NODE_TERMINAL = 75,
-  LW_CLASS_PANEL_ROOT = 76,
-  LW_CLASS_ICON_CONSTANT = 78,
-  LW_CLASS_BOOLEAN = 79,
-  LW_CLASS_NUMERIC = 80,
-  LW_CLASS_STRING = 81,
-  LW_CLASS_ARRAY = 82,
-  LW_CLASS_CLUSTER = 83,
-  LW_CLASS_REFNUM = 85,
-  LW_CLASS_COLOR_BOX = 86,
-  LW_CLASS_ENUM_RING = 87,
-  LW_CLASS_SLIDE = 88,
-  LW_CLASS_GAUGE = 89,
-  LW_CLASS_PATH = 91,
-  LW_CLASS_GRAPH = 94,
-  LW_CLASS_PICTURE = 95,
-  LW_CLASS_BY_NAME_TERMINAL = 98,
-  LW_CLASS_BUNDLE_BY_NAME = 99,
-  LW_CLASS_TYPE_DEFINITION = 100,
-  LW_CLASS_CONVERT_UNIT = 102,
-  LW_CLASS_VARIABLE_TERMINAL = 103,
-  LW_CLASS_CONNECTOR_TERMINAL = 104,
-  LW_CLASS_CALL_LIBRARY = 106,
-  LW_CLASS_CALL_LIBRARY_TERMINAL = 107,
-  LW_CLASS_COMPOUND_ARITHMETIC = 108,
-  LW_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
-  LW_CLASS_ROOT = 126,
-  LW_CLASS_PANEL_PROPERTIES = 127,
-  LW_CLASS_PROPERTY_NODE = 140,
-  LW_CLASS_PROPERTY_TERMINAL = 141,
-  LW_CLASS_REF_ERROR_TERMINAL = 142,
-  LW_CLASS_SCALE = 143,
-  LW_CLASS_SCAN_FROM_STRING_TERMINAL = 144,
-  LW_CLASS_FORMAT_INTO_STRING_TERMINAL = 145,
-  LW_CLASS_SCAN_FROM_STRING = 146,
-  LW_CLASS_FORMAT_INTO_STRING = 147,
-  LW_CLASS_IO_NAME = 148,
-  LW_CLASS_CASE_SELECTOR_LABEL = 149,
-  LW_CLASS_INVOKE_NODE = 169,
-  LW_CLASS_INVOKE_TERMINAL = 170,
-  LW_CLASS_CONTROL_GROUP = 172,
-  LW_CLASS_CALL_BY_REFERENCE = 174,
-  LW_CLASS_AUTOMATION_REFNUM = 175,
-  LW_CLASS_MATLAB_SCRIPT_TERMINAL = 179,
-  LW_CLASS_MATLAB_SCRIPT_NODE = 180,
-  LW_CLASS_COMBO_BOX = 181,
-  LW_CLASS_LOCAL_VARIABLE = 182,
-  LW_CLASS_LOCAL_VARIABLE_TERMINAL = 183,
-  LW_CLASS_WAVEFORM = 184,
-  LW_CLASS_REPLACE_ARRAY_SUBSET = 185,
-  LW_CLASS_REPLACE_ARRAY_SUBSET_TERMINAL = 186,
-  LW_CLASS_INSERT_INTO_ARRAY = 187,
-  LW_CLASS_INSERT_INTO_ARRAY_TERMINAL = 188,
-  LW_CLASS_DELETE_FROM_ARRAY = 189,
-  LW_CLASS_DELETE_FROM_ARRAY_TERMINAL = 190,
-  LW_CLASS_EXPRESSION_NODE = 192,
-  LW_CLASS_TIP_STRIP = 193,
-  LW_CLASS_VARIANT = 194,
-  LW_CLASS_TAB_CONTROL = 195,
-  LW_CLASS_POLYMORPHIC_VI_CALL = 197,
-  LW_CLASS_POLYMORPHIC_VI_TERMINAL = 198,
-  LW_CLASS_TAB_PAGES = 199,
-  LW_CLASS_TAB_PAGE = 200,
-  LW_CLASS_FLAT_SEQUENCE = 202,
-  LW_CLASS_SEQUENCE_FRAME_TUNNEL = 203,
-  LW_CLASS_EXPRESS_VI_PART = 204,
-  LW_CLASS_DISABLE_STRUCTURE = 205,
-  LW_CLASS_DISABLE_TUNNEL = 206,
-  LW_CLASS_SUB_PANEL = 207,
-  LW_CLASS_WAVEFORM_NODE = 208,
-  LW_CLASS_WAVEFORM_NODE_TERMINAL = 209,
-  LW_CLASS_LIST_ITEM = 210,
-  LW_CLASS_EVENT_STRUCTURE = 213,
-  LW_CLASS_EVENT_DATA_NODE = 214,
-  LW_CLASS_EVENT_DATA_TERMINAL = 215,
-  LW_CLASS_EVENT_TIMEOUT_TERMINAL = 216,
-  LW_CLASS_TIME_STAMP = 223,
-  LW_CLASS_NUMERIC_DISPLAY = 224,
-  LW_CLASS_TABLE = 225,
-  LW_CLASS_WAVEFORM00E2 = 226,
-  LW_CLASS_POLYMORPHIC_SELECTOR = 229,
-  LW_CLASS_LISTBOX = 230,
-  LW_CLASS_GRAPH_LEGEND = 231,
-  LW_CLASS_REGISTER_FOR_EVENTS = 235,
-  LW_CLASS_REGISTER_FOR_EVENTS_TERMINAL = 236,
-  LW_CLASS_CONSTRUCTOR_NODE = 237,
-  LW_CLASS_IMAGE = 238,
-  LW_CLASS_RADIO_BUTTONS = 239,
-  LW_CLASS_MIXED_SIGNAL_PLOT_AREA = 242,
-  LW_CLASS_EVENT_REFNUM_NODE = 244,
-  LW_CLASS_EVENT_REFNUM_TERMINAL = 245,
-  LW_CLASS_TIMED_LOOP_TERMINAL = 249,
-  LW_CLASS_TIMED_LOOP = 251,
-  LW_CLASS_PANEL_RECORD0101 = 257,
-  LW_CLASS_XCONTROL = 258,
-  LW_CLASS_STRICT_STATIC_VI_REFERENCE = 259,
-  LW_CLASS_CLASS_METHOD_CALL = 260,
-  LW_CLASS_XNODE = 261,
-  LW_CLASS_XNODE_TERMINAL = 262,
-  LW_CLASS_CLASS_METHOD_CALL_PART = 267,
-  LW_CLASS_OBJECT_REFNUM = 268,
-  LW_CLASS_PROPERTY_ITEM = 272,
-  LW_CLASS_INVOKE_PARAMETER0111 = 273,
-  LW_CLASS_INVOKE_PARAMETER0112 = 274,
-  LW_CLASS_PROPERTY_ACCESSOR_ITEM = 275,
-  LW_CLASS_INITIALIZE_ARRAY = 276,
-  LW_CLASS_INITIALIZE_ARRAY_TERMINAL = 277,
-  LW_CLASS_RESHAPE_ARRAY = 278,
-  LW_CLASS_RESHAPE_ARRAY_TERMINAL = 279,
-  LW_CLASS_PANE = 284,
-  LW_CLASS_SPLITTER = 285,
-  LW_CLASS_TIMED_LOOP_NODE = 288,
-  LW_CLASS_SEQUENCE_FRAME = 289,
-  LW_CLASS_CLASS_METHOD_CALL0124 = 292,
-  LW_CLASS_MATH_SCRIPT_NODE = 298,
-  LW_CLASS_MATH_SCRIPT_TERMINAL = 299,
-  LW_CLASS_MATH_SCRIPT_FRAME = 311,
-  LW_CLASS_FEEDBACK_TERMINAL0144 = 324,
-  LW_CLASS_FEEDBACK_INITIALIZER_TERMINAL = 325,
-  LW_CLASS_FEEDBACK_TERMINAL0146 = 326,
-  LW_CLASS_SHARED_VARIABLE = 328,
-  LW_CLASS_SHARED_VARIABLE_TERMINAL = 329,
-  LW_CLASS_FEEDBACK_NODE = 330,
-  LW_CLASS_PRIMITIVE_CLUSTER_TERMINAL = 331,
-  LW_CLASS_ENUM014C = 332,
-  LW_CLASS_IN_PLACE_ELEMENT_STRUCTURE = 333,
-  LW_CLASS_IN_PLACE_BORDER_TERMINAL = 334,
-  LW_CLASS_IN_PLACE_NODE014F = 335,
-  LW_CLASS_IN_PLACE_NODE0150 = 336,
-  LW_CLASS_IN_PLACE_NODE0152 = 338,
-  LW_CLASS_IN_PLACE_NODE0153 = 339,
-  LW_CLASS_IN_PLACE_PART0154 = 340,
-  LW_CLASS_IN_PLACE_TERMINAL0155 = 341,
-  LW_CLASS_IN_PLACE_TERMINAL0156 = 342,
-  LW_CLASS_IN_PLACE_PART0158 = 344,
-  LW_CLASS_IN_PLACE_PART0159 = 345,
-  LW_CLASS_IN_PLACE_PART015B = 347,
-  LW_CLASS_MATH_SCRIPT_PART = 351,
-  LW_CLASS_IN_PLACE_TERMINAL0163 = 355,
-  LW_CLASS_MATH_SCRIPT_SUB_VI = 359,
-  LW_CLASS_PARALLEL_INSTANCES_TERMINAL = 361,
-  LW_CLASS_OPEN_VARIABLE_CONNECTION = 362,
-  LW_CLASS_WRITE_VARIABLE = 364,
-  LW_CLASS_VARIABLE_CONNECTION_TERMINAL = 365,
-  LW_CLASS_FEEDBACK_INITIALIZER_PART = 366,
-  LW_CLASS_FEEDBACK_INITIALIZER = 368,
-  LW_CLASS_MERGE_ERRORS = 370,
-  LW_CLASS_MERGE_ERRORS_TERMINAL = 371,
-  LW_CLASS_FOR_LOOP_CONDITIONAL_TERMINAL = 374,
-  LW_CLASS_ATTACHMENT_ARROW = 375,
-  LW_CLASS_PYTHON_NODE = 387,
-  LW_CLASS_PYTHON_TERMINAL = 388,
-  LW_CLASS_SET = 389,
-  LW_CLASS_MAP = 390,
-  LW_CLASS_NODE0189 = 393,
-  LW_CLASS_TERMINAL018A = 394,
-  LW_CLASS_NODE018B = 395,
-  LW_CLASS_TERMINAL018C = 396,
-  LW_CLASS_MAP_SET_NODE = 397,
-  LW_CLASS_MAP_SET_TERMINAL = 398,
-  LW_CLASS_IN_PLACE_PART018F = 399,
-  LW_CLASS_MATLAB_NODE = 403,
-  LW_CLASS_MATLAB_TERMINAL = 404,
-} lw_class;
+typedef enum lw_object_class : uint16_t {
+  LW_OBJECT_CLASS_CHROME = 9,
+  LW_OBJECT_CLASS_TEXT_LABEL = 10,
+  LW_OBJECT_CLASS_CONTROL_PART = 11,
+  LW_OBJECT_CLASS_TERMINAL_CLUSTER = 12,
+  LW_OBJECT_CLASS_ITEM_LIST = 13,
+  LW_OBJECT_CLASS_DCO = 18,
+  LW_OBJECT_CLASS_CONSTANT = 19,
+  LW_OBJECT_CLASS_EXPRESSION_NODE_TERMINAL = 20,
+  LW_OBJECT_CLASS_TERMINAL_HOLDER = 21,
+  LW_OBJECT_CLASS_PANEL_TERMINAL = 22,
+  LW_OBJECT_CLASS_SIGNAL = 23,
+  LW_OBJECT_CLASS_FRAME = 27,
+  LW_OBJECT_CLASS_SOURCE_NODE = 29,
+  LW_OBJECT_CLASS_FOR_LOOP = 32,
+  LW_OBJECT_CLASS_WHILE_LOOP = 33,
+  LW_OBJECT_CLASS_LOOP_TUNNEL = 34,
+  LW_OBJECT_CLASS_TUNNEL_INDEXER = 35,
+  LW_OBJECT_CLASS_ITERATION_TERMINAL = 36,
+  LW_OBJECT_CLASS_CONDITIONAL_TERMINAL = 37,
+  LW_OBJECT_CLASS_COUNT_TERMINAL = 38,
+  LW_OBJECT_CLASS_LEFT_SHIFT_REGISTER = 39,
+  LW_OBJECT_CLASS_RIGHT_SHIFT_REGISTER = 40,
+  LW_OBJECT_CLASS_STACKED_SEQUENCE = 41,
+  LW_OBJECT_CLASS_SEQUENCE_TUNNEL = 42,
+  LW_OBJECT_CLASS_SEQUENCE_LOCAL = 43,
+  LW_OBJECT_CLASS_CASE_STRUCTURE = 44,
+  LW_OBJECT_CLASS_CASE_TUNNEL = 45,
+  LW_OBJECT_CLASS_CASE_SELECTOR_TERMINAL = 46,
+  LW_OBJECT_CLASS_PRIMITIVE = 47,
+  LW_OBJECT_CLASS_PRIMITIVE_TERMINAL = 48,
+  LW_OBJECT_CLASS_SUB_VI_CALL = 49,
+  LW_OBJECT_CLASS_VARIABLE = 50,
+  LW_OBJECT_CLASS_SUB_VI_TERMINAL = 51,
+  LW_OBJECT_CLASS_BUNDLE = 52,
+  LW_OBJECT_CLASS_BUNDLE_TERMINAL = 53,
+  LW_OBJECT_CLASS_UNBUNDLE = 54,
+  LW_OBJECT_CLASS_UNBUNDLE_TERMINAL = 55,
+  LW_OBJECT_CLASS_BUILD_ARRAY = 58,
+  LW_OBJECT_CLASS_BUILD_ARRAY_TERMINAL = 59,
+  LW_OBJECT_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY = 60,
+  LW_OBJECT_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY_TERMINAL = 61,
+  LW_OBJECT_CLASS_CONCATENATE_STRINGS = 62,
+  LW_OBJECT_CLASS_CONCATENATE_STRINGS_TERMINAL = 63,
+  LW_OBJECT_CLASS_DECIMATE_ARRAY = 64,
+  LW_OBJECT_CLASS_DECIMATE_ARRAY_TERMINAL = 65,
+  LW_OBJECT_CLASS_NODE0042 = 66,
+  LW_OBJECT_CLASS_TERMINAL0043 = 67,
+  LW_OBJECT_CLASS_INDEX_ARRAY = 68,
+  LW_OBJECT_CLASS_INDEX_ARRAY_TERMINAL = 69,
+  LW_OBJECT_CLASS_ARRAY_SUBSET = 72,
+  LW_OBJECT_CLASS_ARRAY_SUBSET_TERMINAL = 73,
+  LW_OBJECT_CLASS_FORMULA_NODE = 74,
+  LW_OBJECT_CLASS_FORMULA_NODE_TERMINAL = 75,
+  LW_OBJECT_CLASS_PANEL_ROOT = 76,
+  LW_OBJECT_CLASS_ICON_CONSTANT = 78,
+  LW_OBJECT_CLASS_BOOLEAN = 79,
+  LW_OBJECT_CLASS_NUMERIC = 80,
+  LW_OBJECT_CLASS_STRING = 81,
+  LW_OBJECT_CLASS_ARRAY = 82,
+  LW_OBJECT_CLASS_CLUSTER = 83,
+  LW_OBJECT_CLASS_REFNUM = 85,
+  LW_OBJECT_CLASS_COLOR_BOX = 86,
+  LW_OBJECT_CLASS_ENUM_RING = 87,
+  LW_OBJECT_CLASS_SLIDE = 88,
+  LW_OBJECT_CLASS_GAUGE = 89,
+  LW_OBJECT_CLASS_PATH = 91,
+  LW_OBJECT_CLASS_GRAPH = 94,
+  LW_OBJECT_CLASS_PICTURE = 95,
+  LW_OBJECT_CLASS_BY_NAME_TERMINAL = 98,
+  LW_OBJECT_CLASS_BUNDLE_BY_NAME = 99,
+  LW_OBJECT_CLASS_TYPE_DEFINITION = 100,
+  LW_OBJECT_CLASS_CONVERT_UNIT = 102,
+  LW_OBJECT_CLASS_VARIABLE_TERMINAL = 103,
+  LW_OBJECT_CLASS_CONNECTOR_TERMINAL = 104,
+  LW_OBJECT_CLASS_CALL_LIBRARY = 106,
+  LW_OBJECT_CLASS_CALL_LIBRARY_TERMINAL = 107,
+  LW_OBJECT_CLASS_COMPOUND_ARITHMETIC = 108,
+  LW_OBJECT_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
+  LW_OBJECT_CLASS_ROOT = 126,
+  LW_OBJECT_CLASS_PANEL_PROPERTIES = 127,
+  LW_OBJECT_CLASS_PROPERTY_NODE = 140,
+  LW_OBJECT_CLASS_PROPERTY_TERMINAL = 141,
+  LW_OBJECT_CLASS_REF_ERROR_TERMINAL = 142,
+  LW_OBJECT_CLASS_SCALE = 143,
+  LW_OBJECT_CLASS_SCAN_FROM_STRING_TERMINAL = 144,
+  LW_OBJECT_CLASS_FORMAT_INTO_STRING_TERMINAL = 145,
+  LW_OBJECT_CLASS_SCAN_FROM_STRING = 146,
+  LW_OBJECT_CLASS_FORMAT_INTO_STRING = 147,
+  LW_OBJECT_CLASS_IO_NAME = 148,
+  LW_OBJECT_CLASS_CASE_SELECTOR_LABEL = 149,
+  LW_OBJECT_CLASS_INVOKE_NODE = 169,
+  LW_OBJECT_CLASS_INVOKE_TERMINAL = 170,
+  LW_OBJECT_CLASS_CONTROL_GROUP = 172,
+  LW_OBJECT_CLASS_CALL_BY_REFERENCE = 174,
+  LW_OBJECT_CLASS_AUTOMATION_REFNUM = 175,
+  LW_OBJECT_CLASS_MATLAB_SCRIPT_TERMINAL = 179,
+  LW_OBJECT_CLASS_MATLAB_SCRIPT_NODE = 180,
+  LW_OBJECT_CLASS_COMBO_BOX = 181,
+  LW_OBJECT_CLASS_LOCAL_VARIABLE = 182,
+  LW_OBJECT_CLASS_LOCAL_VARIABLE_TERMINAL = 183,
+  LW_OBJECT_CLASS_WAVEFORM = 184,
+  LW_OBJECT_CLASS_REPLACE_ARRAY_SUBSET = 185,
+  LW_OBJECT_CLASS_REPLACE_ARRAY_SUBSET_TERMINAL = 186,
+  LW_OBJECT_CLASS_INSERT_INTO_ARRAY = 187,
+  LW_OBJECT_CLASS_INSERT_INTO_ARRAY_TERMINAL = 188,
+  LW_OBJECT_CLASS_DELETE_FROM_ARRAY = 189,
+  LW_OBJECT_CLASS_DELETE_FROM_ARRAY_TERMINAL = 190,
+  LW_OBJECT_CLASS_EXPRESSION_NODE = 192,
+  LW_OBJECT_CLASS_TIP_STRIP = 193,
+  LW_OBJECT_CLASS_VARIANT = 194,
+  LW_OBJECT_CLASS_TAB_CONTROL = 195,
+  LW_OBJECT_CLASS_POLYMORPHIC_VI_CALL = 197,
+  LW_OBJECT_CLASS_POLYMORPHIC_VI_TERMINAL = 198,
+  LW_OBJECT_CLASS_TAB_PAGES = 199,
+  LW_OBJECT_CLASS_TAB_PAGE = 200,
+  LW_OBJECT_CLASS_FLAT_SEQUENCE = 202,
+  LW_OBJECT_CLASS_SEQUENCE_FRAME_TUNNEL = 203,
+  LW_OBJECT_CLASS_EXPRESS_VI_PART = 204,
+  LW_OBJECT_CLASS_DISABLE_STRUCTURE = 205,
+  LW_OBJECT_CLASS_DISABLE_TUNNEL = 206,
+  LW_OBJECT_CLASS_SUB_PANEL = 207,
+  LW_OBJECT_CLASS_WAVEFORM_NODE = 208,
+  LW_OBJECT_CLASS_WAVEFORM_NODE_TERMINAL = 209,
+  LW_OBJECT_CLASS_LIST_ITEM = 210,
+  LW_OBJECT_CLASS_EVENT_STRUCTURE = 213,
+  LW_OBJECT_CLASS_EVENT_DATA_NODE = 214,
+  LW_OBJECT_CLASS_EVENT_DATA_TERMINAL = 215,
+  LW_OBJECT_CLASS_EVENT_TIMEOUT_TERMINAL = 216,
+  LW_OBJECT_CLASS_TIME_STAMP = 223,
+  LW_OBJECT_CLASS_NUMERIC_DISPLAY = 224,
+  LW_OBJECT_CLASS_TABLE = 225,
+  LW_OBJECT_CLASS_WAVEFORM00E2 = 226,
+  LW_OBJECT_CLASS_POLYMORPHIC_SELECTOR = 229,
+  LW_OBJECT_CLASS_LISTBOX = 230,
+  LW_OBJECT_CLASS_GRAPH_LEGEND = 231,
+  LW_OBJECT_CLASS_REGISTER_FOR_EVENTS = 235,
+  LW_OBJECT_CLASS_REGISTER_FOR_EVENTS_TERMINAL = 236,
+  LW_OBJECT_CLASS_CONSTRUCTOR_NODE = 237,
+  LW_OBJECT_CLASS_IMAGE = 238,
+  LW_OBJECT_CLASS_RADIO_BUTTONS = 239,
+  LW_OBJECT_CLASS_MIXED_SIGNAL_PLOT_AREA = 242,
+  LW_OBJECT_CLASS_EVENT_REFNUM_NODE = 244,
+  LW_OBJECT_CLASS_EVENT_REFNUM_TERMINAL = 245,
+  LW_OBJECT_CLASS_TIMED_LOOP_TERMINAL = 249,
+  LW_OBJECT_CLASS_TIMED_LOOP = 251,
+  LW_OBJECT_CLASS_PANEL_RECORD0101 = 257,
+  LW_OBJECT_CLASS_XCONTROL = 258,
+  LW_OBJECT_CLASS_STRICT_STATIC_VI_REFERENCE = 259,
+  LW_OBJECT_CLASS_CLASS_METHOD_CALL = 260,
+  LW_OBJECT_CLASS_XNODE = 261,
+  LW_OBJECT_CLASS_XNODE_TERMINAL = 262,
+  LW_OBJECT_CLASS_CLASS_METHOD_CALL_PART = 267,
+  LW_OBJECT_CLASS_OBJECT_REFNUM = 268,
+  LW_OBJECT_CLASS_PROPERTY_ITEM = 272,
+  LW_OBJECT_CLASS_INVOKE_PARAMETER0111 = 273,
+  LW_OBJECT_CLASS_INVOKE_PARAMETER0112 = 274,
+  LW_OBJECT_CLASS_PROPERTY_ACCESSOR_ITEM = 275,
+  LW_OBJECT_CLASS_INITIALIZE_ARRAY = 276,
+  LW_OBJECT_CLASS_INITIALIZE_ARRAY_TERMINAL = 277,
+  LW_OBJECT_CLASS_RESHAPE_ARRAY = 278,
+  LW_OBJECT_CLASS_RESHAPE_ARRAY_TERMINAL = 279,
+  LW_OBJECT_CLASS_PANE = 284,
+  LW_OBJECT_CLASS_SPLITTER = 285,
+  LW_OBJECT_CLASS_TIMED_LOOP_NODE = 288,
+  LW_OBJECT_CLASS_SEQUENCE_FRAME = 289,
+  LW_OBJECT_CLASS_CLASS_METHOD_CALL0124 = 292,
+  LW_OBJECT_CLASS_MATH_SCRIPT_NODE = 298,
+  LW_OBJECT_CLASS_MATH_SCRIPT_TERMINAL = 299,
+  LW_OBJECT_CLASS_MATH_SCRIPT_FRAME = 311,
+  LW_OBJECT_CLASS_FEEDBACK_TERMINAL0144 = 324,
+  LW_OBJECT_CLASS_FEEDBACK_INITIALIZER_TERMINAL = 325,
+  LW_OBJECT_CLASS_FEEDBACK_TERMINAL0146 = 326,
+  LW_OBJECT_CLASS_SHARED_VARIABLE = 328,
+  LW_OBJECT_CLASS_SHARED_VARIABLE_TERMINAL = 329,
+  LW_OBJECT_CLASS_FEEDBACK_NODE = 330,
+  LW_OBJECT_CLASS_PRIMITIVE_CLUSTER_TERMINAL = 331,
+  LW_OBJECT_CLASS_ENUM014C = 332,
+  LW_OBJECT_CLASS_IN_PLACE_ELEMENT_STRUCTURE = 333,
+  LW_OBJECT_CLASS_IN_PLACE_BORDER_TERMINAL = 334,
+  LW_OBJECT_CLASS_IN_PLACE_NODE014F = 335,
+  LW_OBJECT_CLASS_IN_PLACE_NODE0150 = 336,
+  LW_OBJECT_CLASS_IN_PLACE_NODE0152 = 338,
+  LW_OBJECT_CLASS_IN_PLACE_NODE0153 = 339,
+  LW_OBJECT_CLASS_IN_PLACE_PART0154 = 340,
+  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0155 = 341,
+  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0156 = 342,
+  LW_OBJECT_CLASS_IN_PLACE_PART0158 = 344,
+  LW_OBJECT_CLASS_IN_PLACE_PART0159 = 345,
+  LW_OBJECT_CLASS_IN_PLACE_PART015B = 347,
+  LW_OBJECT_CLASS_MATH_SCRIPT_PART = 351,
+  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0163 = 355,
+  LW_OBJECT_CLASS_MATH_SCRIPT_SUB_VI = 359,
+  LW_OBJECT_CLASS_PARALLEL_INSTANCES_TERMINAL = 361,
+  LW_OBJECT_CLASS_OPEN_VARIABLE_CONNECTION = 362,
+  LW_OBJECT_CLASS_WRITE_VARIABLE = 364,
+  LW_OBJECT_CLASS_VARIABLE_CONNECTION_TERMINAL = 365,
+  LW_OBJECT_CLASS_FEEDBACK_INITIALIZER_PART = 366,
+  LW_OBJECT_CLASS_FEEDBACK_INITIALIZER = 368,
+  LW_OBJECT_CLASS_MERGE_ERRORS = 370,
+  LW_OBJECT_CLASS_MERGE_ERRORS_TERMINAL = 371,
+  LW_OBJECT_CLASS_FOR_LOOP_CONDITIONAL_TERMINAL = 374,
+  LW_OBJECT_CLASS_ATTACHMENT_ARROW = 375,
+  LW_OBJECT_CLASS_PYTHON_NODE = 387,
+  LW_OBJECT_CLASS_PYTHON_TERMINAL = 388,
+  LW_OBJECT_CLASS_SET = 389,
+  LW_OBJECT_CLASS_MAP = 390,
+  LW_OBJECT_CLASS_NODE0189 = 393,
+  LW_OBJECT_CLASS_TERMINAL018A = 394,
+  LW_OBJECT_CLASS_NODE018B = 395,
+  LW_OBJECT_CLASS_TERMINAL018C = 396,
+  LW_OBJECT_CLASS_MAP_SET_NODE = 397,
+  LW_OBJECT_CLASS_MAP_SET_TERMINAL = 398,
+  LW_OBJECT_CLASS_IN_PLACE_PART018F = 399,
+  LW_OBJECT_CLASS_MATLAB_NODE = 403,
+  LW_OBJECT_CLASS_MATLAB_TERMINAL = 404,
+} lw_object_class;
 
 // Bits per pixel.
 typedef enum lw_icon_depth : uint32_t {
@@ -681,69 +681,69 @@ typedef enum lw_icon_depth : uint32_t {
 
 // What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
 // counted when longer, or else stands for true.
-typedef enum lw_holds : uint8_t {
+typedef enum lw_field_holds : uint8_t {
   // a number, its bytes big-endian two's complement
-  LW_HOLDS_NUMBER = 0,
+  LW_FIELD_HOLDS_NUMBER = 0,
   // true, or false as an empty leaf
-  LW_HOLDS_BOOLEAN = 1,
-  LW_HOLDS_BYTES = 2,
+  LW_FIELD_HOLDS_BOOLEAN = 1,
+  LW_FIELD_HOLDS_BYTES = 2,
   // text in the file's code page
-  LW_HOLDS_TEXT = 3,
+  LW_FIELD_HOLDS_TEXT = 3,
   // texts in the file's code page, each a Pascal string, end to end
-  LW_HOLDS_TEXTS = 4,
+  LW_FIELD_HOLDS_TEXTS = 4,
   // top, left, bottom and right, two bytes each
-  LW_HOLDS_RECT = 5,
+  LW_FIELD_HOLDS_RECT = 5,
   // vertical and horizontal, two bytes each
-  LW_HOLDS_POINT = 6,
+  LW_FIELD_HOLDS_POINT = 6,
   // four bytes
-  LW_HOLDS_COLOR = 7,
+  LW_FIELD_HOLDS_COLOR = 7,
   // a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
   // the bytes of its own width
-  LW_HOLDS_TYPED_LEAST = 8,
+  LW_FIELD_HOLDS_TYPED_LEAST = 8,
   // a value of the object's type, flattened, and one zero byte more when its bytes are all zero
-  LW_HOLDS_TYPED_FLAT = 9,
+  LW_FIELD_HOLDS_TYPED_FLAT = 9,
   // a type, as its place in the document's heap types, counted from 1
-  LW_HOLDS_TYPE = 10,
-} lw_holds;
+  LW_FIELD_HOLDS_TYPE = 10,
+} lw_field_holds;
 
 // How many bytes the numbers of a field are written in.
-typedef enum lw_width : uint8_t {
+typedef enum lw_field_width : uint8_t {
   // the fewest that hold the number as a two's-complement integer
-  LW_WIDTH_FEWEST = 0,
-  LW_WIDTH_FOUR = 1,
-  LW_WIDTH_TWO = 2,
-} lw_width;
+  LW_FIELD_WIDTH_FEWEST = 0,
+  LW_FIELD_WIDTH_FOUR = 1,
+  LW_FIELD_WIDTH_TWO = 2,
+} lw_field_width;
 
 // What an object is, which says which member of `Object.as` it holds.
-typedef enum lw_kind : uint8_t {
-  LW_KIND_OTHER = 0,
-  LW_KIND_FRAME = 1,
-  LW_KIND_WIRE = 2,
-  LW_KIND_NODE = 3,
-  LW_KIND_PRIMITIVE = 4,
-  LW_KIND_SUB_VI = 5,
-  LW_KIND_VARIABLE = 6,
-  LW_KIND_CALL_LIBRARY = 7,
-  LW_KIND_PROPERTY_NODE = 8,
-  LW_KIND_INVOKE_NODE = 9,
-  LW_KIND_STRUCTURE = 10,
-  LW_KIND_LOOP = 11,
-  LW_KIND_FLAT_SEQUENCE = 12,
-  LW_KIND_CASE_STRUCTURE = 13,
-  LW_KIND_TERMINAL_HOLDER = 14,
-  LW_KIND_TERMINAL = 15,
-  LW_KIND_TUNNEL = 16,
-  LW_KIND_SHIFT_REGISTER = 17,
-  LW_KIND_PROPERTY_ITEM = 18,
-  LW_KIND_LABEL = 19,
-  LW_KIND_PART = 20,
-  LW_KIND_CONSTANT = 21,
-  LW_KIND_CONTROL = 22,
-  LW_KIND_DCO = 23,
-  LW_KIND_PANE = 24,
-  LW_KIND_ARROW = 25,
-  LW_KIND_TIP_STRIP = 26,
-} lw_kind;
+typedef enum lw_object_kind : uint8_t {
+  LW_OBJECT_KIND_OTHER = 0,
+  LW_OBJECT_KIND_FRAME = 1,
+  LW_OBJECT_KIND_WIRE = 2,
+  LW_OBJECT_KIND_NODE = 3,
+  LW_OBJECT_KIND_PRIMITIVE = 4,
+  LW_OBJECT_KIND_SUB_VI = 5,
+  LW_OBJECT_KIND_VARIABLE = 6,
+  LW_OBJECT_KIND_CALL_LIBRARY = 7,
+  LW_OBJECT_KIND_PROPERTY_NODE = 8,
+  LW_OBJECT_KIND_INVOKE_NODE = 9,
+  LW_OBJECT_KIND_STRUCTURE = 10,
+  LW_OBJECT_KIND_LOOP = 11,
+  LW_OBJECT_KIND_FLAT_SEQUENCE = 12,
+  LW_OBJECT_KIND_CASE_STRUCTURE = 13,
+  LW_OBJECT_KIND_TERMINAL_HOLDER = 14,
+  LW_OBJECT_KIND_TERMINAL = 15,
+  LW_OBJECT_KIND_TUNNEL = 16,
+  LW_OBJECT_KIND_SHIFT_REGISTER = 17,
+  LW_OBJECT_KIND_PROPERTY_ITEM = 18,
+  LW_OBJECT_KIND_LABEL = 19,
+  LW_OBJECT_KIND_PART = 20,
+  LW_OBJECT_KIND_CONSTANT = 21,
+  LW_OBJECT_KIND_CONTROL = 22,
+  LW_OBJECT_KIND_DCO = 23,
+  LW_OBJECT_KIND_PANE = 24,
+  LW_OBJECT_KIND_ARROW = 25,
+  LW_OBJECT_KIND_TIP_STRIP = 26,
+} lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
   LW_PLACEMENT_SIDE_BEFORE = 0,
@@ -813,67 +813,67 @@ typedef enum lw_type_code : uint8_t {
 } lw_type_code;
 
 // What a type holds beyond its code and label.
-typedef enum lw_shape : uint8_t {
-  LW_SHAPE_NONE = 0,
-  LW_SHAPE_NUMERIC = 1,
-  LW_SHAPE_UNIT = 2,
-  LW_SHAPE_ENUMERATION = 3,
-  LW_SHAPE_STRING = 4,
-  LW_SHAPE_POLY = 5,
-  LW_SHAPE_TAG = 6,
-  LW_SHAPE_ARRAY = 7,
-  LW_SHAPE_CLUSTER = 8,
-  LW_SHAPE_FUNCTION = 9,
-  LW_SHAPE_MEASURE = 10,
-  LW_SHAPE_REFNUM = 11,
-  LW_SHAPE_POINTER = 12,
-  LW_SHAPE_BLOCK = 13,
-  LW_SHAPE_BLOCK_OF = 14,
-  LW_SHAPE_TYPEDEF = 15,
-  LW_SHAPE_FIXED_POINT = 16,
-  LW_SHAPE_UNKNOWN = 17,
-} lw_shape;
+typedef enum lw_type_shape : uint8_t {
+  LW_TYPE_SHAPE_NONE = 0,
+  LW_TYPE_SHAPE_NUMERIC = 1,
+  LW_TYPE_SHAPE_UNIT = 2,
+  LW_TYPE_SHAPE_ENUMERATION = 3,
+  LW_TYPE_SHAPE_STRING = 4,
+  LW_TYPE_SHAPE_POLY = 5,
+  LW_TYPE_SHAPE_TAG = 6,
+  LW_TYPE_SHAPE_ARRAY = 7,
+  LW_TYPE_SHAPE_CLUSTER = 8,
+  LW_TYPE_SHAPE_FUNCTION = 9,
+  LW_TYPE_SHAPE_MEASURE = 10,
+  LW_TYPE_SHAPE_REFNUM = 11,
+  LW_TYPE_SHAPE_POINTER = 12,
+  LW_TYPE_SHAPE_BLOCK = 13,
+  LW_TYPE_SHAPE_BLOCK_OF = 14,
+  LW_TYPE_SHAPE_TYPEDEF = 15,
+  LW_TYPE_SHAPE_FIXED_POINT = 16,
+  LW_TYPE_SHAPE_UNKNOWN = 17,
+} lw_type_shape;
 
 // How a number of a numeric type is held.
-typedef enum lw_number : uint8_t {
-  LW_NUMBER_NONE = 0,
-  LW_NUMBER_I8 = 1,
-  LW_NUMBER_I16 = 2,
-  LW_NUMBER_I32 = 3,
-  LW_NUMBER_I64 = 4,
-  LW_NUMBER_U8 = 5,
-  LW_NUMBER_U16 = 6,
-  LW_NUMBER_U32 = 7,
-  LW_NUMBER_U64 = 8,
-  LW_NUMBER_SINGLE = 9,
-  LW_NUMBER_DOUBLE = 10,
-  LW_NUMBER_EXTENDED = 11,
-  LW_NUMBER_COMPLEX_SINGLE = 12,
-  LW_NUMBER_COMPLEX_DOUBLE = 13,
-  LW_NUMBER_COMPLEX_EXTENDED = 14,
-} lw_number;
+typedef enum lw_type_number : uint8_t {
+  LW_TYPE_NUMBER_NONE = 0,
+  LW_TYPE_NUMBER_I8 = 1,
+  LW_TYPE_NUMBER_I16 = 2,
+  LW_TYPE_NUMBER_I32 = 3,
+  LW_TYPE_NUMBER_I64 = 4,
+  LW_TYPE_NUMBER_U8 = 5,
+  LW_TYPE_NUMBER_U16 = 6,
+  LW_TYPE_NUMBER_U32 = 7,
+  LW_TYPE_NUMBER_U64 = 8,
+  LW_TYPE_NUMBER_SINGLE = 9,
+  LW_TYPE_NUMBER_DOUBLE = 10,
+  LW_TYPE_NUMBER_EXTENDED = 11,
+  LW_TYPE_NUMBER_COMPLEX_SINGLE = 12,
+  LW_TYPE_NUMBER_COMPLEX_DOUBLE = 13,
+  LW_TYPE_NUMBER_COMPLEX_EXTENDED = 14,
+} lw_type_number;
 
 // The family of values a type holds, as `TypeCode.family` gives it.
-typedef enum lw_family : uint8_t {
-  LW_FAMILY_OTHER = 0,
-  LW_FAMILY_VOID = 1,
-  LW_FAMILY_INTEGER = 2,
-  LW_FAMILY_FLOAT = 3,
-  LW_FAMILY_COMPLEX = 4,
-  LW_FAMILY_FIXED_POINT = 5,
-  LW_FAMILY_ENUMERATION = 6,
-  LW_FAMILY_BOOLEAN = 7,
-  LW_FAMILY_STRING = 8,
-  LW_FAMILY_PATH = 9,
-  LW_FAMILY_PICTURE = 10,
-  LW_FAMILY_ARRAY = 11,
-  LW_FAMILY_CLUSTER = 12,
-  LW_FAMILY_VARIANT = 13,
-  LW_FAMILY_REFNUM = 14,
-  LW_FAMILY_FUNCTION = 15,
-  LW_FAMILY_TYPEDEF = 16,
-  LW_FAMILY_TAG = 17,
-} lw_family;
+typedef enum lw_type_family : uint8_t {
+  LW_TYPE_FAMILY_OTHER = 0,
+  LW_TYPE_FAMILY_VOID = 1,
+  LW_TYPE_FAMILY_INTEGER = 2,
+  LW_TYPE_FAMILY_FLOAT = 3,
+  LW_TYPE_FAMILY_COMPLEX = 4,
+  LW_TYPE_FAMILY_FIXED_POINT = 5,
+  LW_TYPE_FAMILY_ENUMERATION = 6,
+  LW_TYPE_FAMILY_BOOLEAN = 7,
+  LW_TYPE_FAMILY_STRING = 8,
+  LW_TYPE_FAMILY_PATH = 9,
+  LW_TYPE_FAMILY_PICTURE = 10,
+  LW_TYPE_FAMILY_ARRAY = 11,
+  LW_TYPE_FAMILY_CLUSTER = 12,
+  LW_TYPE_FAMILY_VARIANT = 13,
+  LW_TYPE_FAMILY_REFNUM = 14,
+  LW_TYPE_FAMILY_FUNCTION = 15,
+  LW_TYPE_FAMILY_TYPEDEF = 16,
+  LW_TYPE_FAMILY_TAG = 17,
+} lw_type_family;
 
 // The kind of a refnum type.
 typedef enum lw_refnum_kind : uint16_t {
@@ -1620,8 +1620,8 @@ struct lw_slice_field_id {
   size_t len;
 };
 
-struct lw_slice_class {
-  const lw_class *ptr;
+struct lw_slice_object_class {
+  const lw_object_class *ptr;
   size_t len;
 };
 
@@ -1686,7 +1686,7 @@ struct lw_catalog {
   // the fields LabVIEW writes only where their value differs from the default value of the object's type
   lw_slice_field_id type_defaulted;
   // the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
-  lw_slice_class border_nodes;
+  lw_slice_object_class border_nodes;
   // the fields LabVIEW writes on some classes in place of others
   lw_slice_catalog_replacement replacements;
   // the fields LabVIEW holds in the data space in files of early releases
@@ -1742,13 +1742,13 @@ struct lw_doc_resource {
 
 struct lw_catalog_field {
   lw_field_id id;
-  lw_holds holds;
-  lw_width width;
+  lw_field_holds holds;
+  lw_field_width width;
 };
 
 struct lw_catalog_kind_of {
-  lw_kind kind;
-  lw_slice_class classes;
+  lw_object_kind kind;
+  lw_slice_object_class classes;
 };
 
 // A LabVIEW release, major then minor.
@@ -1762,7 +1762,7 @@ struct lw_catalog_release {
 // default, which the member that holds it declares.
 struct lw_catalog_always {
   lw_field_id field;
-  lw_slice_class classes;
+  lw_slice_object_class classes;
   lw_catalog_release from;
   lw_catalog_release before;
 };
@@ -1772,7 +1772,7 @@ struct lw_catalog_always {
 struct lw_catalog_replacement {
   lw_field_id field;
   lw_field_id by;
-  lw_slice_class classes;
+  lw_slice_object_class classes;
 };
 
 // A field whose value LabVIEW holds in the data space on the objects of `classes`, in files that a release
@@ -1780,34 +1780,34 @@ struct lw_catalog_replacement {
 // the field is written with no bytes or not at all.
 struct lw_catalog_data_space_held {
   lw_field_id field;
-  lw_slice_class classes;
+  lw_slice_object_class classes;
   lw_catalog_release before;
 };
 
 // A field that the objects of `classes` write just before or just after another, not where `order` puts it.
 struct lw_catalog_placement {
-  lw_slice_class classes;
+  lw_slice_object_class classes;
   lw_field_id field;
   lw_placement_side side;
   lw_field_id of;
 };
 
 struct lw_catalog_record_field {
-  lw_class class_;
+  lw_object_class class_;
   lw_field_id id;
-  lw_holds holds;
-  lw_width width;
+  lw_field_holds holds;
+  lw_field_width width;
 };
 
 // What a type of a code holds.
 struct lw_catalog_type_code {
   lw_type_code code;
   // the member of the type's `as` it holds
-  lw_shape shape;
+  lw_type_shape shape;
   // how a number of the type is held
-  lw_number number;
+  lw_type_number number;
   // the family of values the type holds
-  lw_family family;
+  lw_type_family family;
 };
 
 // What a refnum type of a kind holds.
@@ -2658,9 +2658,9 @@ struct lw_slice_field {
 // named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or
 // `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.
 struct lw_object {
-  lw_class class_;
+  lw_object_class class_;
   // Computed by parse.
-  lw_kind kind;
+  lw_object_kind kind;
   uint32_t oid;
   // Computed by parse: the object whose field holds it; null for a heap's root
   const lw_object *owner;
@@ -2736,8 +2736,8 @@ struct lw_bookmarks_numbered {
   lw_bookmark bookmark;
 };
 
-// A file by its qualified name and its path.
-struct lw_named {
+// A file a link names by its qualified name and its path.
+struct lw_link_target {
   lw_slice_slice_u8 name;
   lw_path path;
 };
@@ -2795,7 +2795,7 @@ struct lw_link {
   lw_slice_slice_u8 texts;
   uint16_t unknown_boolean;
   lw_slice_u8 unknown;
-  lw_named unknown_target;
+  lw_link_target unknown_target;
   lw_link_api api;
 };
 
@@ -3324,15 +3324,15 @@ struct lw_link_api_class {
   uint8_t unknown;
 };
 
-struct lw_slice_named {
-  const lw_named *ptr;
+struct lw_slice_link_target {
+  const lw_link_target *ptr;
   size_t len;
 };
 
 struct lw_link_api_ancestor {
   lw_slice_slice_u8 name;
   lw_path path;
-  lw_slice_named members;
+  lw_slice_link_target members;
 };
 
 struct lw_type_refnum_event_registration_event {
@@ -3383,7 +3383,7 @@ struct lw_font_run {
 
 // A value that has a class but, unlike an object, no oid.
 struct lw_record {
-  lw_class class_;
+  lw_object_class class_;
   // its fields in the order the file stores them
   lw_slice_field rest;
 };
@@ -3433,16 +3433,16 @@ static_assert(sizeof(lw_doc_form) == 4, "lw_doc_form");
 static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");
 static_assert(sizeof(lw_code_page) == 4, "lw_code_page");
 static_assert(sizeof(lw_field_id) == 2, "lw_field_id");
-static_assert(sizeof(lw_class) == 2, "lw_class");
+static_assert(sizeof(lw_object_class) == 2, "lw_object_class");
 static_assert(sizeof(lw_icon_depth) == 4, "lw_icon_depth");
-static_assert(sizeof(lw_holds) == 1, "lw_holds");
-static_assert(sizeof(lw_width) == 1, "lw_width");
-static_assert(sizeof(lw_kind) == 1, "lw_kind");
+static_assert(sizeof(lw_field_holds) == 1, "lw_field_holds");
+static_assert(sizeof(lw_field_width) == 1, "lw_field_width");
+static_assert(sizeof(lw_object_kind) == 1, "lw_object_kind");
 static_assert(sizeof(lw_placement_side) == 1, "lw_placement_side");
 static_assert(sizeof(lw_type_code) == 1, "lw_type_code");
-static_assert(sizeof(lw_shape) == 1, "lw_shape");
-static_assert(sizeof(lw_number) == 1, "lw_number");
-static_assert(sizeof(lw_family) == 1, "lw_family");
+static_assert(sizeof(lw_type_shape) == 1, "lw_type_shape");
+static_assert(sizeof(lw_type_number) == 1, "lw_type_number");
+static_assert(sizeof(lw_type_family) == 1, "lw_type_family");
 static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
@@ -3518,10 +3518,10 @@ static_assert(sizeof(lw_slice_field_id) == 16, "lw_slice_field_id");
 static_assert(alignof(lw_slice_field_id) == 8, "lw_slice_field_id");
 static_assert(offsetof(lw_slice_field_id, ptr) == 0, "lw_slice_field_id.ptr");
 static_assert(offsetof(lw_slice_field_id, len) == 8, "lw_slice_field_id.len");
-static_assert(sizeof(lw_slice_class) == 16, "lw_slice_class");
-static_assert(alignof(lw_slice_class) == 8, "lw_slice_class");
-static_assert(offsetof(lw_slice_class, ptr) == 0, "lw_slice_class.ptr");
-static_assert(offsetof(lw_slice_class, len) == 8, "lw_slice_class.len");
+static_assert(sizeof(lw_slice_object_class) == 16, "lw_slice_object_class");
+static_assert(alignof(lw_slice_object_class) == 8, "lw_slice_object_class");
+static_assert(offsetof(lw_slice_object_class, ptr) == 0, "lw_slice_object_class.ptr");
+static_assert(offsetof(lw_slice_object_class, len) == 8, "lw_slice_object_class.len");
 static_assert(sizeof(lw_slice_catalog_replacement) == 16, "lw_slice_catalog_replacement");
 static_assert(alignof(lw_slice_catalog_replacement) == 8, "lw_slice_catalog_replacement");
 static_assert(offsetof(lw_slice_catalog_replacement, ptr) == 0, "lw_slice_catalog_replacement.ptr");
@@ -4215,10 +4215,10 @@ static_assert(sizeof(lw_bookmarks_numbered) == 32, "lw_bookmarks_numbered");
 static_assert(alignof(lw_bookmarks_numbered) == 8, "lw_bookmarks_numbered");
 static_assert(offsetof(lw_bookmarks_numbered, number) == 0, "lw_bookmarks_numbered.number");
 static_assert(offsetof(lw_bookmarks_numbered, bookmark) == 8, "lw_bookmarks_numbered.bookmark");
-static_assert(sizeof(lw_named) == 40, "lw_named");
-static_assert(alignof(lw_named) == 8, "lw_named");
-static_assert(offsetof(lw_named, name) == 0, "lw_named.name");
-static_assert(offsetof(lw_named, path) == 16, "lw_named.path");
+static_assert(sizeof(lw_link_target) == 40, "lw_link_target");
+static_assert(alignof(lw_link_target) == 8, "lw_link_target");
+static_assert(offsetof(lw_link_target, name) == 0, "lw_link_target.name");
+static_assert(offsetof(lw_link_target, path) == 16, "lw_link_target.path");
 static_assert(sizeof(lw_slice_link_api_class) == 16, "lw_slice_link_api_class");
 static_assert(alignof(lw_slice_link_api_class) == 8, "lw_slice_link_api_class");
 static_assert(offsetof(lw_slice_link_api_class, ptr) == 0, "lw_slice_link_api_class.ptr");
@@ -4563,10 +4563,10 @@ static_assert(alignof(lw_link_api_class) == 8, "lw_link_api_class");
 static_assert(offsetof(lw_link_api_class, name) == 0, "lw_link_api_class.name");
 static_assert(offsetof(lw_link_api_class, path) == 16, "lw_link_api_class.path");
 static_assert(offsetof(lw_link_api_class, unknown) == 40, "lw_link_api_class.unknown");
-static_assert(sizeof(lw_slice_named) == 16, "lw_slice_named");
-static_assert(alignof(lw_slice_named) == 8, "lw_slice_named");
-static_assert(offsetof(lw_slice_named, ptr) == 0, "lw_slice_named.ptr");
-static_assert(offsetof(lw_slice_named, len) == 8, "lw_slice_named.len");
+static_assert(sizeof(lw_slice_link_target) == 16, "lw_slice_link_target");
+static_assert(alignof(lw_slice_link_target) == 8, "lw_slice_link_target");
+static_assert(offsetof(lw_slice_link_target, ptr) == 0, "lw_slice_link_target.ptr");
+static_assert(offsetof(lw_slice_link_target, len) == 8, "lw_slice_link_target.len");
 static_assert(sizeof(lw_link_api_ancestor) == 56, "lw_link_api_ancestor");
 static_assert(alignof(lw_link_api_ancestor) == 8, "lw_link_api_ancestor");
 static_assert(offsetof(lw_link_api_ancestor, name) == 0, "lw_link_api_ancestor.name");

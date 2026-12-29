@@ -163,7 +163,7 @@ const Names = struct {
         if (!named) s.unnamed.put(s.gpa, code, {}) catch law.oom();
     }
     pub fn object(s: *Names, held: Held) void {
-        if (s.classes) return s.note(@backingInt(held.object.class), std.enums.tagName(lw.catalog.Class, held.object.class) != null);
+        if (s.classes) return s.note(@backingInt(held.object.class), std.enums.tagName(lw.tree.Object.Class, held.object.class) != null);
         for (held.fields) |f| s.note(@backingInt(f.id), std.enums.tagName(lw.catalog.FieldId, f.id) != null);
     }
 };
@@ -214,7 +214,7 @@ fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 
 /// DRAFT: Whether `site` is a field of an object of `class` in the front panel when `panel`, else in the
 /// block diagram.
-fn ownedBy(site: Site, panel: bool, class: lw.catalog.Class) bool {
+fn ownedBy(site: Site, panel: bool, class: lw.tree.Object.Class) bool {
     const owner = site.owner orelse return false;
     return site.panel == panel and owner.class == class;
 }
@@ -284,7 +284,7 @@ fn framesAsVariant(b: []const u8) bool {
 const Blobs = struct {
     ctx: *Ctx,
 
-    fn check(s: *Blobs, site: Site, panel: bool, class: lw.catalog.Class, ok: bool, what: []const u8) void {
+    fn check(s: *Blobs, site: Site, panel: bool, class: lw.tree.Object.Class, ok: bool, what: []const u8) void {
         if (!ownedBy(site, panel, class)) s.ctx.fail("field 0x{x} outside a {s} object of class 0x{x}", .{ @backingInt(site.field.id), if (panel) "panel" else "diagram", @backingInt(class) });
         if (!ok) s.ctx.fail("field 0x{x}: {d} bytes that are no {s}", .{ @backingInt(site.field.id), site.field.value.as.bytes.len, what });
     }
@@ -421,7 +421,7 @@ fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void 
     if (vi.block_diagram) |heap| w.object(heap.root, null, false, 0, &v);
 }
 
-fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds {
+fn declared(holder: ?lw.tree.Object.Class, id: lw.catalog.FieldId) lw.catalog.Field.Holds {
     if (holder) |class| {
         for (lw.catalog.record_fields) |f| {
             if (f.class == class and f.id == id) return f.holds;
@@ -434,7 +434,7 @@ fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds 
     return .number;
 }
 
-fn kindOf(holds: lw.catalog.Holds) lw.tree.Value.Kind {
+fn kindOf(holds: lw.catalog.Field.Holds) lw.tree.Value.Kind {
     return switch (holds) {
         .typed_least, .typed_flat => .data,
         inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type => |h| @field(lw.tree.Value.Kind, @tagName(h)),
@@ -450,11 +450,11 @@ const Holding = struct {
     depths: *law.Depths,
     typeless: bool,
 
-    fn fields(s: *Holding, all: []const lw.tree.Field, holder: ?lw.catalog.Class, depth: usize) void {
+    fn fields(s: *Holding, all: []const lw.tree.Field, holder: ?lw.tree.Object.Class, depth: usize) void {
         for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder, depth);
     }
 
-    fn value(s: *Holding, v: lw.tree.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class, depth: usize) void {
+    fn value(s: *Holding, v: lw.tree.Value, holds: lw.catalog.Field.Holds, id: lw.catalog.FieldId, holder: ?lw.tree.Object.Class, depth: usize) void {
         switch (v.kind) {
             .object => return s.fields(s.depths.fields(depth + 1, v.as.object), null, depth + 1),
             .record => return s.fields(v.as.record.rest.items(), v.as.record.class, depth),
@@ -528,7 +528,7 @@ fn typesInRun(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 /// DRAFT: The first object of class `class` under `o`, depth first, those of `rest` first.
-fn firstUnder(o: *const lw.tree.Object, class: lw.catalog.Class) ?*const lw.tree.Object {
+fn firstUnder(o: *const lw.tree.Object, class: lw.tree.Object.Class) ?*const lw.tree.Object {
     for (o.rest.items()) |f| {
         if (firstIn(f.value, class)) |found| return found;
     }
@@ -538,7 +538,7 @@ fn firstUnder(o: *const lw.tree.Object, class: lw.catalog.Class) ?*const lw.tree
 }
 
 const Find = struct {
-    class: lw.catalog.Class,
+    class: lw.tree.Object.Class,
     found: ?*const lw.tree.Object = null,
 
     fn visit(f: *Find, child: *const lw.tree.Object) void {
@@ -546,7 +546,7 @@ const Find = struct {
     }
 };
 
-fn firstIn(v: lw.tree.Value, class: lw.catalog.Class) ?*const lw.tree.Object {
+fn firstIn(v: lw.tree.Value, class: lw.tree.Object.Class) ?*const lw.tree.Object {
     switch (v.kind) {
         .object => return if (v.as.object.class == class) v.as.object else firstUnder(v.as.object, class),
         .record => for (v.as.record.rest.items()) |f| {
@@ -624,7 +624,7 @@ const objectType = internal.rsrc.heap.typeOf;
 const Valued = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
-    kind: lw.catalog.Kind,
+    kind: lw.tree.Object.Kind,
 
     pub fn object(s: *Valued, h: Held) void {
         const o = h.object;
@@ -638,7 +638,7 @@ const Valued = struct {
     }
 };
 
-fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
+fn valued(comptime kind: lw.tree.Object.Kind) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
         fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
             if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();

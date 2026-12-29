@@ -1,17 +1,17 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwFamily, LwTypeCode, lwCatalog;
+    show LwTypeFamily, LwTypeCode, lwCatalog;
 
 import 'diagram_scene.dart';
 
 const Color _gray = Color(0xFF8A8A8A);
 
-final Map<int, LwFamily> _families = {
+final Map<int, LwTypeFamily> _families = {
   for (final row in lwCatalog.typeCodes) row.code.value: row.family,
 };
 
-LwFamily typeFamily(int code) => _families[code] ?? LwFamily.other;
+LwTypeFamily typeFamily(int code) => _families[code] ?? LwTypeFamily.other;
 
 enum TypeKind {
   numericFloat(Color(0xFFFF6600), Color(0xFFE8732A)),
@@ -37,15 +37,15 @@ enum TypeKind {
   bool get known => this != unknown;
 
   static TypeKind ofCode(int code) => switch (typeFamily(code)) {
-    LwFamily.integer => numericInt,
-    LwFamily.float || LwFamily.complex => numericFloat,
-    LwFamily.enumeration => enumRing,
-    LwFamily.boolean => boolean,
-    LwFamily.string => string,
-    LwFamily.path => path,
-    LwFamily.cluster => cluster,
-    LwFamily.array => array,
-    LwFamily.refnum => refnum,
+    LwTypeFamily.integer => numericInt,
+    LwTypeFamily.float || LwTypeFamily.complex => numericFloat,
+    LwTypeFamily.enumeration => enumRing,
+    LwTypeFamily.boolean => boolean,
+    LwTypeFamily.string => string,
+    LwTypeFamily.path => path,
+    LwTypeFamily.cluster => cluster,
+    LwTypeFamily.array => array,
+    LwTypeFamily.refnum => refnum,
     _ => unknown,
   };
 
