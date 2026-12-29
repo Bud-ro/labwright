@@ -1336,6 +1336,11 @@ pub const tag_names = [_]TagName{
     .{ .tag = "BDEx".*, .name = "words per link of the block diagram" },
     .{ .tag = "BDHP".*, .name = "block diagram, in a form of LabVIEW 7.0" },
     .{ .tag = "BDHb".*, .name = "block diagram" },
+    // TODO: a word that counts the bytes after it; the nodes of a heap as FPHb holds them, but that no attribute 0xfd
+    // holds a value and 0xf8 stands for a uid of none; then a half-word per object or reference that keeps its uid
+    // apart (attribute 0xfd alone) and four per number of no bytes of ids 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f,
+    // 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 and 0x164, which half-word is whose not known; then a word that
+    // counts the bytes of the half-words. No object is decoded from it.
     .{ .tag = "BDHc".*, .name = "block diagram, in the compact form" },
     .{ .tag = "BDPW".*, .name = "block diagram password digests" },
     // TODO: two words from LabVIEW 8.0, one, never 0, from 9.0, in every VI and control of 8.0 or later; not decoded.
@@ -1384,6 +1389,7 @@ pub const tag_names = [_]TagName{
     .{ .tag = "FPEx".*, .name = "words per link of the front panel" },
     .{ .tag = "FPHP".*, .name = "front panel, in a form of LabVIEW 7.0" },
     .{ .tag = "FPHb".*, .name = "front panel" },
+    // TODO: framed as BDHc is; no object is decoded from it.
     .{ .tag = "FPHc".*, .name = "front panel, in the compact form" },
     // TODO: held only by a facade VI: a half-word 0x0800, a zero half-word, then a rect; not decoded.
     .{ .tag = "FPRT".*, .name = "facade rect" },
@@ -1406,6 +1412,8 @@ pub const tag_names = [_]TagName{
     .{ .tag = "HBUF".*, .name = "texts" },
     .{ .tag = "HIST".*, .name = "history" },
     .{ .tag = "HLPP".*, .name = "help path" },
+    // TODO: of a palette, of its negative id and its name, a counted text, the palette's topic in its help file;
+    // nothing else of a palette is decoded.
     .{ .tag = "HLPT".*, .name = "help tag" },
     // TODO: the little-endian word 1 in every file; not decoded.
     .{ .tag = "HLPU".*, .name = "a help word" },

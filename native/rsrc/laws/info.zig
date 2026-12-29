@@ -118,9 +118,9 @@ fn listings(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn palettesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (doc.kind != .llb and doc.kind != .menu) return ctx.skip();
-    _ = law.undecoded(ctx, doc, &.{"HLPT"});
+fn helpTagDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.kind == .llb or doc.kind == .menu) return ctx.skip();
+    decoded("HLPT")(ctx, doc);
 }
 
 fn undecodedNamed(ctx: *Ctx, doc: *const lw.Doc) void {
@@ -164,7 +164,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "polymorphic_menus", .statement = "a VI holds a polymorphic menu exactly when it is polymorphic, one text per VIVI link", .check = .{ .document = polymorphicMenu } },
     .{ .name = "object_tags_own", .statement = "the objects whose tags FPTS and BDTS hold are of the front panel and the block diagram", .check = .{ .document = objectTagsOwn }, .expect = .{ .documents = 1, .violations = 1, .reason = "one FPTS of a CSM example names an object of the block diagram" } },
     .{ .name = "member_texts_decoded", .statement = "no STRG or TITL resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts } },
-    .{ .name = "palettes_decoded", .statement = "no HLPT resource of a menu or an LLB stays undecoded: one of a negative id and a name is the help tag of a palette, a text after a word that counts its bytes", .check = .{ .document = palettesDecoded } },
     .{ .name = "undecoded_tags_named", .statement = "the catalog names the tag of every resource a document leaves undecoded", .check = .{ .document = undecodedNamed }, .expect = .{ .documents = 10, .violations = 16, .reason = "6 OMId, 1 RSID and 9 VIMV resources, tags whose role is not known" } },
     .{ .name = "directory_members", .statement = "no ADir resource of an LLB stays undecoded: it lists every member, the documents and the other files, in order of id by its id and name, a document by the kind its header names, after a word 0, adir, a word 2 and two zero words, each entry with two zero words; the version it lists of a document is of the stage release and of the major version of the document's", .check = .{ .document = listings } },
     .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },
@@ -177,7 +176,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "history_decoded", .statement = "no HIST resource of a document stays undecoded", .check = .{ .document = decoded("HIST") } },
     .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 67, .violations = 384, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known, and 66 STRG resources hold a text zero bytes follow up to a multiple of 32 bytes, which the model does not hold" } },
     .{ .name = "window_title_decoded", .statement = "no TITL resource of a document stays undecoded", .check = .{ .document = decoded("TITL") } },
-    .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a document stays undecoded", .check = .{ .document = decoded("HLPT") } },
+    .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a VI or a control stays undecoded", .check = .{ .document = helpTagDecoded } },
     .{ .name = "max_oid_computed", .statement = "no MUID resource of a document stays undecoded: it is the largest oid of the front panel and the block diagram", .check = .{ .document = decoded("MUID") }, .expect = .{ .documents = 79, .violations = 79, .reason = "the 79 documents whose heaps are in the compact form, which keeps uids apart in an order not decoded" } },
     .{ .name = "digests_decoded", .statement = "no BDPW resource of a document stays undecoded", .check = .{ .document = decoded("BDPW") } },
     .{ .name = "symbols_decoded", .statement = "no CCST or CPSP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "CCST", "CPSP" }) } },

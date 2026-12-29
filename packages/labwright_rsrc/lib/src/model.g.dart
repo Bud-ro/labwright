@@ -1732,21 +1732,6 @@ extension type const LwDataSpaceFlags(int bits) {
   int get high => bits >> 16 & 32767;
 }
 
-enum LwCompactNodeForm {
-  object,
-  record,
-  list,
-  reference,
-  number,
-  bytes,
-  set,
-  ;
-
-  int get value => index;
-
-  static LwCompactNodeForm of(int value) => values[value];
-}
-
 /// The flavor of a measure type: which waveform or other measure it is. Values not named here are kept as
 /// they are.
 extension type const LwMeasureFlavor(int value) {
@@ -2394,8 +2379,6 @@ final class LwDocStruct extends Struct {
   external LwSliceStruct dataSpaces;
   external Pointer<LwHeapStruct> frontPanel;
   external Pointer<LwHeapStruct> blockDiagram;
-  external Pointer<LwCompactHeapStruct> compactFrontPanel;
-  external Pointer<LwCompactHeapStruct> compactBlockDiagram;
   external LwSliceStruct icons;
   external Pointer<LwFontsStruct> fonts;
   external Pointer<LwHistoryStruct> history;
@@ -2423,7 +2406,6 @@ final class LwDocStruct extends Struct {
   external LwDocLinksStruct links;
   external LwSliceStruct members;
   external LwSliceStruct otherMembers;
-  external LwSliceStruct palettes;
   external LwSliceStruct instances;
   external LwSliceStruct undecoded;
 }
@@ -2454,105 +2436,96 @@ final class LwDoc extends LwView {
   LwHeap? get frontPanel => _maybe(_ptr(address + 168), (p) => LwHeap._(p, _owner));
   LwHeap? get blockDiagram => _maybe(_ptr(address + 176), (p) => LwHeap._(p, _owner));
 
-  /// the front panel of a file that holds it in the compact form
-  LwCompactHeap? get compactFrontPanel => _maybe(_ptr(address + 184), (p) => LwCompactHeap._(p, _owner));
-
-  /// the block diagram of a file that holds it in the compact form
-  LwCompactHeap? get compactBlockDiagram => _maybe(_ptr(address + 192), (p) => LwCompactHeap._(p, _owner));
-
   /// ascending by depth, then by id
-  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 200, 1056, LwIcon._, _owner);
-  LwFonts? get fonts => _maybe(_ptr(address + 216), (p) => LwFonts._(p, _owner));
-  LwHistory? get history => _maybe(_ptr(address + 224), (p) => LwHistory._(p, _owner));
+  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 184, 1056, LwIcon._, _owner);
+  LwFonts? get fonts => _maybe(_ptr(address + 200), (p) => LwFonts._(p, _owner));
+  LwHistory? get history => _maybe(_ptr(address + 208), (p) => LwHistory._(p, _owner));
 
   /// the VI's description, which the Context Help window shows
-  String? get description => _maybe(_ptr(address + 232), _text);
+  String? get description => _maybe(_ptr(address + 216), _text);
 
   /// the front panel's window title; null when the VI shows its name
-  String? get windowTitle => _maybe(_ptr(address + 240), _text);
-  LwDocHelp get help => LwDocHelp._(address + 248, _owner);
+  String? get windowTitle => _maybe(_ptr(address + 224), _text);
+  LwDocHelp get help => LwDocHelp._(address + 232, _owner);
 
   /// the file of the run-time menu of the VI
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 280), (p) => LwPath._(p, _owner));
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 264), (p) => LwPath._(p, _owner));
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 288, 24, LwCode._, _owner);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 272, 24, LwCode._, _owner);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 304, 24, LwPicture._, _owner);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 288, 24, LwPicture._, _owner);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 320, 64, LwImage._, _owner);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 304, 64, LwImage._, _owner);
 
   /// ascending by id
-  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 336, 128, LwMetafile._, _owner);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 320, 128, LwMetafile._, _owner);
 
   /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 352, 96, LwTextRecord._, _owner);
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 336, 96, LwTextRecord._, _owner);
 
   /// the digests of the password of the block diagram
   List<Uint8List> get passwordDigests =>
-      LwSlice<Uint8List>._(address + 368, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
+      LwSlice<Uint8List>._(address + 352, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
 
   /// the conditional compilation symbols and their values when the VI was saved
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 384), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 368), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
 
   /// the page setup for printing the VI
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 392), (p) => LwPageSetup._(p, _owner));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 376), (p) => LwPageSetup._(p, _owner));
 
   /// the bookmarks of the block diagram
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 400), (p) => LwBookmarks._(p, _owner));
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 384), (p) => LwBookmarks._(p, _owner));
 
   /// the tags of objects of the front panel
   List<LwObjectTags>? get panelTags =>
-      _maybe(_ptr(address + 408), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
+      _maybe(_ptr(address + 392), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
 
   /// the tags of objects of the block diagram
   List<LwObjectTags>? get diagramTags =>
-      _maybe(_ptr(address + 416), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
+      _maybe(_ptr(address + 400), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 424), (p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._, _owner));
+      _maybe(_ptr(address + 408), (p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._, _owner));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 432, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get selectorNames => LwSlice<String>._(address + 416, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
   List<String>? get polymorphicMenu =>
-      _maybe(_ptr(address + 448), (p) => LwSlice<String>._(p, 16, (int e, LwDocument? o) => _text(e), _owner));
+      _maybe(_ptr(address + 432), (p) => LwSlice<String>._(p, 16, (int e, LwDocument? o) => _text(e), _owner));
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded => _maybe(
-    _ptr(address + 456),
+    _ptr(address + 440),
     (p) => LwSlice<LwObject>._(p, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner),
   );
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant => _maybe(
-    _ptr(address + 464),
+    _ptr(address + 448),
     (p) => LwSlice<LwObject>._(p, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner),
   );
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 472, 16, (int e, LwDocument? o) => _text(e), _owner);
-  LwDocLinks get links => LwDocLinks._(address + 488, _owner);
+  List<String> get libraries => LwSlice<String>._(address + 456, 16, (int e, LwDocument? o) => _text(e), _owner);
+  LwDocLinks get links => LwDocLinks._(address + 472, _owner);
 
   /// the files of an LLB, ascending by id
-  List<LwDocFile> get members => LwSlice<LwDocFile>._(address + 520, 648, LwDocFile._, _owner);
+  List<LwDocFile> get members => LwSlice<LwDocFile>._(address + 504, 616, LwDocFile._, _owner);
 
   /// the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
   /// id
-  List<LwDocOtherFile> get otherMembers => LwSlice<LwDocOtherFile>._(address + 536, 48, LwDocOtherFile._, _owner);
-
-  /// the palettes of a menu file or an LLB, ascending by id
-  List<LwDocPalette> get palettes => LwSlice<LwDocPalette>._(address + 552, 32, LwDocPalette._, _owner);
+  List<LwDocOtherFile> get otherMembers => LwSlice<LwDocOtherFile>._(address + 520, 48, LwDocOtherFile._, _owner);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwDocFile> get instances => LwSlice<LwDocFile>._(address + 568, 648, LwDocFile._, _owner);
+  List<LwDocFile> get instances => LwSlice<LwDocFile>._(address + 536, 616, LwDocFile._, _owner);
 
   /// ascending by tag, then by id
-  List<LwDocResource> get undecoded => LwSlice<LwDocResource>._(address + 584, 40, LwDocResource._, _owner);
+  List<LwDocResource> get undecoded => LwSlice<LwDocResource>._(address + 552, 40, LwDocResource._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2566,8 +2539,6 @@ final class LwDoc extends LwView {
     ('data_spaces', _refs('DataSpace', dataSpaces)),
     ('front_panel', _ref('Heap', frontPanel)),
     ('block_diagram', _ref('Heap', blockDiagram)),
-    ('compact_front_panel', _ref('CompactHeap', compactFrontPanel)),
-    ('compact_block_diagram', _ref('CompactHeap', compactBlockDiagram)),
     ('icons', _refs('Icon', icons)),
     ('fonts', _ref('Fonts', fonts)),
     ('history', _ref('History', history)),
@@ -2595,7 +2566,6 @@ final class LwDoc extends LwView {
     ('links', _ref('DocLinks', links)),
     ('members', _refs('DocFile', members)),
     ('other_members', _refs('DocOtherFile', otherMembers)),
-    ('palettes', _refs('DocPalette', palettes)),
     ('instances', _refs('DocFile', instances)),
     ('undecoded', _refs('DocResource', undecoded)),
   ];
@@ -2951,75 +2921,6 @@ final class LwHeap extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('root', _ref('Object', root)), ('paint', _refs('Paint', paint))];
-}
-
-final class LwCompactNodeStruct extends Struct {
-  @Uint8()
-  external int form;
-  @Uint16()
-  external int id;
-  @Uint16()
-  external int class$;
-  @Bool()
-  external bool keepsUid;
-  @Uint32()
-  external int len;
-  external LwSliceStruct bytes;
-  external LwSliceStruct nodes;
-}
-
-/// A node of a compact heap: what it is, its field id in what holds it, and what it holds by `form`.
-final class LwCompactNode extends LwView {
-  LwCompactNode._(super.address, super.owner) : super._();
-
-  LwCompactNodeForm get form => LwCompactNodeForm.of(_u8(address));
-
-  /// of a list item, the root and a field of a record, the id as the file stores it
-  LwFieldId get id => LwFieldId(_u16(address + 2));
-
-  /// of an object or a record
-  LwClass get class$ => LwClass(_u16(address + 4));
-
-  /// of an object or a reference, whether it keeps a uid apart; one that does not names none
-  bool get keepsUid => _u8(address + 6) != 0;
-
-  /// of a list, its length
-  int get len => _u32(address + 8);
-
-  /// of a number, its zero to four bytes; of bytes, the bytes
-  Uint8List get bytes => _u8s(address + 16, _owner);
-
-  /// of an object, a record or a list, the nodes it holds in the order the file stores them
-  List<LwCompactNode> get nodes => LwSlice<LwCompactNode>._(address + 32, 48, LwCompactNode._, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('form', form),
-    ('id', id),
-    ('class', class$),
-    ('keeps_uid', keepsUid),
-    ('len', len),
-    ('bytes', bytes),
-    ('nodes', _refs('CompactNode', nodes)),
-  ];
-}
-
-final class LwCompactHeapStruct extends Struct {
-  external LwCompactNodeStruct root;
-  external LwSliceStruct unknownValues;
-}
-
-/// A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
-/// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in
-/// `unknown_values`, or names none.
-final class LwCompactHeap extends LwView {
-  LwCompactHeap._(super.address, super.owner) : super._();
-
-  LwCompactNode get root => LwCompactNode._(address, _owner);
-  Uint16List get unknownValues => _u16s(address + 48, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('root', _ref('CompactNode', root)), ('unknown_values', unknownValues)];
 }
 
 final class LwIconStruct extends Struct {
@@ -3536,13 +3437,13 @@ final class LwDocFile extends LwView {
   LwDoc get doc => LwDoc._(address + 24, _owner);
 
   /// of a member of an LLB, its description
-  String? get description => _maybe(_ptr(address + 624), _text);
+  String? get description => _maybe(_ptr(address + 592), _text);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 632), _text);
+  String? get windowTitle => _maybe(_ptr(address + 600), _text);
 
   /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
-  LwDocListing? get listing => _maybe(_ptr(address + 640), (p) => LwDocListing._(p, _owner));
+  LwDocListing? get listing => _maybe(_ptr(address + 608), (p) => LwDocListing._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3581,27 +3482,6 @@ final class LwDocOtherFile extends LwView {
     ('bytes', bytes),
     ('listing', _ref('DocListing', listing)),
   ];
-}
-
-final class LwDocPaletteStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  external Pointer<LwSliceStruct> helpTag;
-}
-
-/// A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
-final class LwDocPalette extends LwView {
-  LwDocPalette._(super.address, super.owner) : super._();
-
-  int get id => _i32(address);
-  String get name => _text(address + 8);
-
-  /// the topic of the palette in its help file
-  String? get helpTag => _maybe(_ptr(address + 24), _text);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('help_tag', helpTag)];
 }
 
 final class LwDocResourceStruct extends Struct {
@@ -6982,8 +6862,6 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Settings' => LwSettings._(address, owner).memberValues,
   'DataSpace' => LwDataSpace._(address, owner).memberValues,
   'Heap' => LwHeap._(address, owner).memberValues,
-  'CompactNode' => LwCompactNode._(address, owner).memberValues,
-  'CompactHeap' => LwCompactHeap._(address, owner).memberValues,
   'Icon' => LwIcon._(address, owner).memberValues,
   'Fonts' => LwFonts._(address, owner).memberValues,
   'Rect' => LwRect._(address, owner).memberValues,
@@ -6999,7 +6877,6 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Bookmarks' => LwBookmarks._(address, owner).memberValues,
   'DocFile' => LwDocFile._(address, owner).memberValues,
   'DocOtherFile' => LwDocOtherFile._(address, owner).memberValues,
-  'DocPalette' => LwDocPalette._(address, owner).memberValues,
   'DocResource' => LwDocResource._(address, owner).memberValues,
   'CatalogField' => LwCatalogField._(address, owner).memberValues,
   'CatalogKindOf' => LwCatalogKindOf._(address, owner).memberValues,
@@ -7117,8 +6994,6 @@ Map<String, int> get lwStructSizes => {
   'Settings': sizeOf<LwSettingsStruct>(),
   'DataSpace': sizeOf<LwDataSpaceStruct>(),
   'Heap': sizeOf<LwHeapStruct>(),
-  'CompactNode': sizeOf<LwCompactNodeStruct>(),
-  'CompactHeap': sizeOf<LwCompactHeapStruct>(),
   'Icon': sizeOf<LwIconStruct>(),
   'Fonts': sizeOf<LwFontsStruct>(),
   'Rect': sizeOf<LwRectStruct>(),
@@ -7134,7 +7009,6 @@ Map<String, int> get lwStructSizes => {
   'Bookmarks': sizeOf<LwBookmarksStruct>(),
   'DocFile': sizeOf<LwDocFileStruct>(),
   'DocOtherFile': sizeOf<LwDocOtherFileStruct>(),
-  'DocPalette': sizeOf<LwDocPaletteStruct>(),
   'DocResource': sizeOf<LwDocResourceStruct>(),
   'CatalogField': sizeOf<LwCatalogFieldStruct>(),
   'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),

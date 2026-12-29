@@ -4,7 +4,6 @@
 const std = @import("std");
 
 const Bytes = @import("slice.zig").Bytes;
-const CompactHeap = @import("tree.zig").CompactHeap;
 const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
@@ -39,10 +38,6 @@ pub const Doc = extern struct {
     data_spaces: Slice(DataSpace),
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
-    /// DRAFT: the front panel of a file that holds it in the compact form
-    compact_front_panel: ?*const CompactHeap,
-    /// DRAFT: the block diagram of a file that holds it in the compact form
-    compact_block_diagram: ?*const CompactHeap,
     /// DRAFT: ascending by depth, then by id
     icons: Slice(Icon),
     fonts: ?*const info.Fonts,
@@ -95,8 +90,6 @@ pub const Doc = extern struct {
     /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
     /// by id
     other_members: Slice(OtherFile),
-    /// DRAFT: the palettes of a menu file or an LLB, ascending by id
-    palettes: Slice(Palette),
     /// DRAFT: the instance VIs of an Express VI, ascending by id
     instances: Slice(File),
     /// DRAFT: ascending by tag, then by id
@@ -156,14 +149,6 @@ pub const Doc = extern struct {
         window_title: ?*const Slice(u8) = null,
         /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
         listing: ?*const Listing = null,
-    };
-
-    /// DRAFT: A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
-    pub const Palette = extern struct {
-        id: i32,
-        name: Slice(u8),
-        /// DRAFT: the topic of the palette in its help file
-        help_tag: ?*const Slice(u8) = null,
     };
 
     /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.

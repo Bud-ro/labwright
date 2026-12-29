@@ -5,7 +5,6 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const codec = @import("codec.zig");
-const compact = @import("compact.zig");
 const computed = @import("diagram.zig");
 const container = @import("container.zig");
 const declared = @import("declared.zig");
@@ -139,20 +138,6 @@ const about_members = .{
     MemberRes("STRG", "description", true, layouts.countedText),
     MemberRes("TITL", "window_title", true, layouts.pascalText),
 };
-/// DRAFT: A resource of a palette, of the palette's id and name, that the member `field` of `Doc.Palette` holds
-/// through `grammar`.
-fn PaletteRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar: anytype) type {
-    return struct {
-        const t: Tag = tag.*;
-        const name = field;
-        const g = grammar;
-        const T = @typeInfo(@typeInfo(@FieldType(Doc.Palette, field)).optional.child).pointer.child;
-    };
-}
-
-const of_palettes = .{
-    PaletteRes("HLPT", "help_tag", layouts.countedText),
-};
 const directory_id = 0;
 const llb_directory: Tag = "ADir".*;
 const slot_len = 256;
@@ -185,8 +170,6 @@ const singles = .{
     Single("LPIN", 0, "loop_invariant", layouts.objects),
     Single("HLPP", 0, "help.path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
-    Single("FPHc", 0, "compact_front_panel", compact.heap),
-    Single("BDHc", 0, "compact_block_diagram", compact.heap),
 };
 // TODO: no decoder yet for PLM2 of an LLB or menu, LST# of a menu, VIMV of an instance VI, nor CPTM, DSTM, OMId, RSID,
 // FPHP and BDHP, which one file of LabVIEW 7.0 holds.
@@ -423,8 +406,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .data_spaces = .empty,
         .front_panel = decoded[0],
         .block_diagram = decoded[1],
-        .compact_front_panel = null,
-        .compact_block_diagram = null,
         .icons = .of(read_icons.items),
         .fonts = null,
         .history = null,
@@ -452,7 +433,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .links = .{},
         .members = .of(members.items),
         .other_members = .of(other_members.items),
-        .palettes = .empty,
         .instances = .of(instances.items),
         .undecoded = .empty,
     };
@@ -520,19 +500,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             }
         }
     }
-    var palettes: std.ArrayList(Doc.Palette) = .empty;
-    for (undecoded.items) |r| {
-        inline for (of_palettes) |P| {
-            if (is(r.tag, &P.t) and r.id < 0 and r.name.len != 0) {
-                if (try decodeWhole(P.T, P.g, scratch, arena, page, doc.version(), r.body.items())) |v| {
-                    const p = try paletteOf(scratch, &palettes, r.id, r.name);
-                    if (p) |into| @field(into, P.name) = v;
-                }
-            }
-        }
-    }
-    std.mem.sort(Doc.Palette, palettes.items, {}, lessId);
-    doc.palettes = .of(palettes.items);
     const listings_kept = for (undecoded.items) |r| {
         if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(scratch, arena, page, doc.version(), members.items, other_members.items, r.body.items());
     } else false;
@@ -557,7 +524,6 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.members = .of(try arena.dupe(Doc.File, members.items));
     doc.other_members = .of(try arena.dupe(Doc.OtherFile, other_members.items));
     doc.instances = .of(try arena.dupe(Doc.File, instances.items));
-    doc.palettes = .of(try arena.dupe(Doc.Palette, palettes.items));
     for (undecoded.items[0..kept]) |*r| r.body = .of(try arena.dupe(u8, r.body.items()));
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     return doc;
@@ -747,20 +713,6 @@ fn readListings(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: Code
 /// name after its last dot, as LabVIEW lists it.
 // TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
 
-/// DRAFT: The palette of `id` in `all`, added where it has none; null where it has another name than `name`.
-fn paletteOf(scratch: std.mem.Allocator, all: *std.ArrayList(Doc.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*Doc.Palette {
-    for (all.items) |*p| {
-        if (p.id == id) return if (std.mem.eql(u8, p.name.items(), name.items())) p else null;
-    }
-    const p = try all.addOne(scratch);
-    p.* = .{ .id = id, .name = name };
-    return p;
-}
-
-fn lessId(_: void, a: Doc.Palette, b: Doc.Palette) bool {
-    return a.id < b.id;
-}
-
 /// DRAFT: Whether `emit` writes the directory of the members of `doc`: when every member has a listing and it keeps no
 /// ADir resource undecoded.
 fn writesListings(doc: *const Doc) bool {
@@ -853,13 +805,6 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
             }
         }
     }
-    inline for (of_palettes) |P| {
-        if (is(tag, &P.t)) {
-            for (doc.palettes.items()) |p| {
-                if (p.id == id and @field(p, P.name) != null and std.mem.eql(u8, name, p.name.items())) return true;
-            }
-        }
-    }
     inline for (singles) |S| {
         if (is(tag, &S.t)) return S.set(doc) != null and id == S.at and std.mem.eql(u8, name, S.stored_name);
     }
@@ -922,7 +867,7 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + of_palettes.len * doc.palettes.len + 7);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + 7);
     if (doc.types.list.len != 0 and ownTypes(doc.version())) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.list.items(), doc.types.top.items(), .own) });
     } else if (doc.types.list.len != 0) {
@@ -959,11 +904,6 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     for (doc.members.items()) |*f| {
         inline for (about_members) |M| {
             if (@field(f, M.name)) |v| list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) try stored(scratch, page, f.name.items()) else "", .body = try codec.encode(M.g, scratch, page, doc.version(), v) });
-        }
-    }
-    for (doc.palettes.items()) |*p| {
-        inline for (of_palettes) |P| {
-            if (@field(p, P.name)) |v| list.appendAssumeCapacity(.{ .tag = P.t, .id = p.id, .name = try stored(scratch, page, p.name.items()), .body = try codec.encode(P.g, scratch, page, doc.version(), v) });
         }
     }
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });
