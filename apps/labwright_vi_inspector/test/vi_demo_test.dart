@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_vi_inspector/src/demo_vi.dart';
 import 'package:labwright_vi_inspector/src/vi_demo.dart';
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/vi_overview.dart';
 

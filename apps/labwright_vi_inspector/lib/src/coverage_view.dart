@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'span_annotations.dart';

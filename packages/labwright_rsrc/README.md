@@ -3,17 +3,18 @@
 Dart bindings for the [native RSRC parser](../../native/rsrc/README.md). The code is mostly generated, going directly into `lib/src/tables.g.dart`. This requires Zig 0.17.1 in order to build.
 
 ```dart
-final doc = LwDocument.parse(File('example.vi').readAsBytesSync());
-final sections = doc.sections;
-for (var i = 0; i < sections.length; i++) {
-  final tag = String.fromCharCodes([for (var shift = 24; shift >= 0; shift -= 8) sections.tag(i) >> shift & 0xff]);
-  print('$tag ${sections.id(i)} "${doc.text(sections.name(i))}"');
+final file = LwDocument.parse(File('example.vi').readAsBytesSync());
+final doc = file.doc;
+print('${doc.kind.name} ${doc.name}, saved by ${doc.version?.major}.${doc.version?.minor}');
+for (final r in doc.undecoded) {
+  print('not decoded: ${ascii.decode(r.tag)} ${r.id} "${r.name}"');
 }
-final objects = doc.objects;
-for (var i = 0; i < objects.length; i++) {
-  print('${objects.heap(i).name} object ${objects.oid(i)}: ${objects.role(i).name}');
+if (doc.blockDiagram case final diagram?) {
+  for (final p in diagram.paint) {
+    print('${p.object.class$.name} ${p.object.oid} at ${p.object.area.left}, ${p.object.area.top}');
+  }
 }
-doc.dispose();
+file.release();
 ```
 
 ## Test and measure
@@ -21,5 +22,5 @@ doc.dispose();
 ```sh
 dart test -x corpus
 LABWRIGHT_CORPUS=/path/to/corpus dart test -t corpus   # default: corpus/ at the repository root
-dart run tool/bench.dart [touch|handles]
+dart run tool/bench.dart [parse]
 ```

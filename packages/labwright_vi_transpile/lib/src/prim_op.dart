@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 extension type const PrimOp._(int _index) {
   static final List<LwCatalogPrimitive> _catalog = lwCatalog.primitives;

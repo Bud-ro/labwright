@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'numeric.dart';
 

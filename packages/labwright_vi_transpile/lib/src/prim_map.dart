@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart' show LwClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass;
 
 import 'format_string.dart';
 import 'naming.dart';

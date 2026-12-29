@@ -1,42 +1,53 @@
-//! DRAFT: The root that the library's own tests, corpus laws and generators import: the public root as `lw`,
-//! the C interface as `c`, and the implementation files by folder, which they reach into.
+//! DRAFT: The root the corpus laws, the unit tests and the tools build from: the library as `lw`, its C
+//! interface, the deep equality of its model, and the files that know the format, which the laws reach into.
 
 pub const c = @import("c.zig");
-pub const declarations = @import("declarations.zig");
+pub const eql = @import("model/eql.zig").eql;
 pub const lw = @import("labwright_rsrc.zig");
-pub const rules = @import("rules.zig");
-/// DRAFT: The file envelope: the RSRC image, the PNG that may carry it, its compressed sections, and writing it back.
-pub const container = struct {
-    pub const parse = @import("container/parse.zig");
-    pub const png = @import("container/png.zig");
-    pub const zlib = @import("container/zlib.zig");
+pub const rsrc = struct {
+    pub const compresses = @import("rsrc/resources.zig").compresses;
+    pub const container = @import("rsrc/container.zig");
+    pub const declared = @import("rsrc/declared.zig");
+    pub const diagram = @import("rsrc/diagram.zig");
+    pub const geometry = @import("rsrc/geometry.zig");
+    pub const heap = @import("rsrc/heap.zig");
+    pub const paint = @import("rsrc/paint.zig");
+    pub const png = @import("rsrc/png.zig");
+    pub const route = @import("rsrc/route.zig");
+    pub const text = @import("rsrc/text.zig");
+    pub const zlib = @import("rsrc/zlib.zig");
 };
-/// DRAFT: The bodies of sections: how each is read into stored rows and written back.
-pub const section = struct {
-    pub const bytes = @import("section/bytes.zig");
-    pub const heap = @import("section/heap.zig");
-    pub const links = @import("section/links.zig");
-    pub const types = @import("section/types.zig");
-};
-/// DRAFT: The sources of the catalog, which hold what is known of the format with no document.
-pub const catalog = struct {
-    pub const classes = @import("catalog/classes.zig");
-};
-/// DRAFT: The encodings of a file's texts and their decoding into UTF-8.
-pub const text = struct {
-    pub const encoding = @import("text/encoding.zig");
-    pub const utf8 = @import("text/utf8.zig");
-};
-/// DRAFT: The derived tables, built from the stored tables before a parse or an edit gives a document.
-pub const derive = struct {
-    pub const build_order = @import("derive/build_order.zig");
-    pub const draw = @import("derive/draw.zig");
-    pub const HeapWalk = @import("derive/HeapWalk.zig");
-    pub const ObjectGraph = @import("derive/ObjectGraph.zig");
-    pub const structures = @import("derive/structures.zig");
-    pub const wires = @import("derive/wires.zig");
-    /// DRAFT: The wires of a diagram: their ends, routes, data and nets.
-    pub const wire = struct {
-        pub const route = @import("derive/wire/route.zig");
-    };
-};
+pub const tree = @import("model/tree.zig");
+
+test {
+    _ = @import("assert.zig");
+    _ = @import("c.zig");
+    _ = @import("catalog.zig");
+    _ = @import("model/document.zig");
+    _ = @import("model/eql.zig");
+    _ = @import("model/slice.zig");
+    _ = @import("model/types.zig");
+    _ = @import("rsrc/codec.zig");
+    _ = @import("rsrc/container.zig");
+    _ = @import("rsrc/icons.zig");
+    _ = @import("rsrc/layouts.zig");
+    _ = @import("rsrc/links.zig");
+    _ = @import("model/pictures.zig");
+    _ = @import("model/deps.zig");
+    _ = @import("rsrc/heap.zig");
+    _ = @import("rsrc/maps.zig");
+    _ = @import("rsrc/png.zig");
+    _ = @import("rsrc/resources.zig");
+    _ = @import("rsrc/route.zig");
+    _ = @import("rsrc/text.zig");
+    _ = @import("rsrc/types.zig");
+    _ = @import("rsrc/declared.zig");
+    _ = @import("rsrc/diagram.zig");
+    _ = @import("rsrc/fixed.zig");
+    _ = @import("rsrc/flat.zig");
+    _ = @import("rsrc/geometry.zig");
+    _ = @import("rsrc/paint.zig");
+    _ = @import("model/versions.zig");
+    _ = @import("rsrc/zlib.zig");
+    _ = lw;
+}

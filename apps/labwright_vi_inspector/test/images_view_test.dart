@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/next.dart' show LwDocument;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';

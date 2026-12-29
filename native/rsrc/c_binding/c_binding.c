@@ -1,8 +1,9 @@
+#define LW_ASSERT_LAYOUT
+#include "labwright_rsrc.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "labwright_rsrc.h"
 
 static int checks, failures;
 
@@ -15,7 +16,6 @@ static void expect(int ok, const char *what, int line) {
 }
 
 #define EXPECT(x) expect((x), #x, __LINE__)
-#define ROWS(doc, table, type, n) ((const type *)rows_of((doc), (table), sizeof(type), (n), __LINE__))
 
 typedef struct bytes {
   uint8_t *p;
@@ -34,154 +34,109 @@ static bytes load(const char *path) {
   return b;
 }
 
-static const void *rows_of(lw_doc *doc, lw_table table, size_t size, uint32_t *n, int line) {
-  expect(lw_row_size(table) == size, "lw_row_size is the size of the row struct", line);
-  *n = LW_NONE;
-  const void *rows = lw_rows(doc, table, n);
-  expect((rows == NULL) == (*n == 0), "lw_rows gives null exactly when the table is empty", line);
-  return rows;
+typedef struct counts {
+  size_t objects, nodes, terminals, wires, segments;
+} counts;
+
+static void walk(const lw_object *o, const lw_object *owner, counts *n);
+
+static void walk_value(lw_value v, const lw_object *owner, counts *n) {
+  switch (v.kind) {
+    case LW_VALUE_KIND_OBJECT:
+      walk(v.as.object, owner, n);
+      break;
+    case LW_VALUE_KIND_LIST:
+      for (size_t i = 0; i < v.as.list->items.len; i++) walk_value(v.as.list->items.ptr[i].value, owner, n);
+      break;
+    case LW_VALUE_KIND_RECORD:
+      for (size_t i = 0; i < v.as.record->rest.len; i++) walk_value(v.as.record->rest.ptr[i].value, owner, n);
+      break;
+    default:
+      break;
+  }
 }
 
-static lw_doc *parsed(bytes b) {
-  lw_doc *d = NULL;
-  EXPECT(lw_parse(b.p, b.len, &d) == LW_STATUS_OK && d != NULL);
-  return d;
+static void walk(const lw_object *o, const lw_object *owner, counts *n) {
+  n->objects++;
+  EXPECT((owner == NULL) == (o->owner == NULL));
+  for (size_t i = 0; i < o->rest.len; i++) walk_value(o->rest.ptr[i].value, o, n);
+  switch (o->kind) {
+    case LW_KIND_FRAME:
+      for (size_t i = 0; i < o->as.frame->objects.len; i++) walk(o->as.frame->objects.ptr[i], o, n);
+      for (size_t i = 0; i < o->as.frame->signals.len; i++) walk(o->as.frame->signals.ptr[i], o, n);
+      break;
+    case LW_KIND_WIRE:
+      n->wires++;
+      n->segments += o->as.wire->segments.len;
+      for (size_t i = 0; i < o->as.wire->ends.len; i++) EXPECT(o->as.wire->ends.ptr[i].segment < o->as.wire->segments.len);
+      break;
+    case LW_KIND_PRIMITIVE:
+    case LW_KIND_NODE:
+    case LW_KIND_SUB_VI:
+      n->nodes++;
+      for (size_t i = 0; i < o->as.node->terminals.len; i++) {
+        const lw_object *t = o->as.node->terminals.ptr[i];
+        n->terminals++;
+        EXPECT(t->kind == LW_KIND_TERMINAL_HOLDER);
+        EXPECT(t->as.terminal_holder->index == i);
+      }
+      break;
+    case LW_KIND_STRUCTURE:
+    case LW_KIND_LOOP:
+    case LW_KIND_FLAT_SEQUENCE:
+    case LW_KIND_CASE_STRUCTURE:
+      n->nodes++;
+      for (size_t i = 0; i < o->as.structure->frames.len; i++) walk(o->as.structure->frames.ptr[i], o, n);
+      break;
+    default:
+      break;
+  }
 }
 
-static int is_text(const lw_doc *d, lw_span s, const char *want) {
-  size_t len = 0;
-  const uint8_t *pool = lw_pool(d, &len);
-  return (uint64_t)s.at + s.len <= len && s.len == strlen(want) && memcmp(pool + s.at, want, s.len) == 0;
-}
-
-static bytes emitted(const lw_doc *d, lw_emit_form form) {
-  bytes b = {0};
-  EXPECT(lw_emit(d, form, NULL, 0, &b.len) == LW_STATUS_BUFFER_TOO_SMALL);
-  b.p = malloc(b.len);
-  size_t len = 0;
-  EXPECT(b.p && lw_emit(d, form, b.p, b.len, &len) == LW_STATUS_OK && len == b.len);
-  return b;
-}
-
-static void emits(const lw_doc *d, lw_emit_form form, bytes want) {
-  bytes b = emitted(d, form);
-  EXPECT(b.len == want.len && memcmp(b.p, want.p, b.len) == 0);
+static void check_file(const char *path) {
+  bytes b = load(path);
+  const lw_doc *doc = NULL;
+  EXPECT(lw_parse(b.p, b.len, &doc) == LW_STATUS_OK && doc != NULL);
+  if (!doc) return;
+  counts n = {0};
+  if (doc->block_diagram) walk(doc->block_diagram->root, NULL, &n);
+  uint8_t *inflated = NULL, *stored = NULL, *again = NULL;
+  size_t inflated_len = 0, stored_len = 0, again_len = 0;
+  EXPECT(lw_emit(doc, LW_DOC_FORM_INFLATED, &inflated, &inflated_len) == LW_STATUS_OK && inflated_len > 0);
+  EXPECT(lw_emit(doc, LW_DOC_FORM_STORED, &stored, &stored_len) == LW_STATUS_OK && stored_len > 0);
+  const lw_doc *reparsed = NULL;
+  EXPECT(lw_parse(stored, stored_len, &reparsed) == LW_STATUS_OK);
+  if (reparsed) {
+    EXPECT(lw_emit(reparsed, LW_DOC_FORM_INFLATED, &again, &again_len) == LW_STATUS_OK);
+    EXPECT(again_len == inflated_len && memcmp(again, inflated, inflated_len) == 0);
+    EXPECT(reparsed->name.len == doc->name.len && memcmp(reparsed->name.ptr, doc->name.ptr, doc->name.len) == 0);
+  }
+  if (n.objects != 0)
+    printf("%s: %.*s, %zu objects, %zu nodes, %zu terminals, %zu wires, %zu segments, %zu bytes\n", path, (int)doc->name.len,
+         (const char *)doc->name.ptr, n.objects, n.nodes, n.terminals, n.wires, n.segments, inflated_len);
+  lw_bytes_free(inflated);
+  lw_bytes_free(stored);
+  lw_bytes_free(again);
+  lw_free(reparsed);
+  lw_free(doc);
   free(b.p);
 }
 
-static void minimal(bytes file) {
-  lw_doc *d = parsed(file);
-  uint32_t n = 0;
-  const lw_section *s = ROWS(d, LW_T_SECTION, lw_section, &n);
-  EXPECT(n == 2 && s[0].body_table == LW_T_VERSION && s[1].body_table == LW_T_TEXT_BLOCK && is_text(d, s[1].name, "a name"));
-  const lw_version *v = ROWS(d, LW_T_VERSION, lw_version, &n);
-  EXPECT(n == 1 && is_text(d, v[0].version_text, "8.6"));
-  const lw_text_block *t = ROWS(d, LW_T_TEXT_BLOCK, lw_text_block, &n);
-  EXPECT(n == 1 && t[0].form == LW_TEXT_FORM_COUNTED && is_text(d, t[0].text, "hi"));
-  ROWS(d, LW_T_FAULT, lw_fault, &n);
-  EXPECT(n == 0);
-  ROWS(d, LW_T_OBJECT, lw_object, &n);
-  EXPECT(n == 0);
-  const lw_coverage *c = ROWS(d, LW_T_COVERAGE, lw_coverage, &n);
-  EXPECT(n == 2 && c[1].section == 1 && c[1].inflated_len == 6);
-  emits(d, LW_EMIT_FORM_INFLATED, file);
-  emits(d, LW_EMIT_FORM_STORED, file);
-  lw_free(d);
-}
-
-static void compressed(bytes file) {
-  lw_doc *d = parsed(file);
-  uint32_t n = 0;
-  const lw_section *s = ROWS(d, LW_T_SECTION, lw_section, &n);
-  EXPECT(n == 1 && s[0].compressed == 1);
-  emits(d, LW_EMIT_FORM_STORED, file);
-  bytes inflated = emitted(d, LW_EMIT_FORM_INFLATED);
-  EXPECT(inflated.len > file.len);
-  lw_doc *again = parsed(inflated);
-  s = ROWS(again, LW_T_SECTION, lw_section, &n);
-  EXPECT(n == 1 && s[0].compressed == 0);
-  const lw_text_block *t = ROWS(again, LW_T_TEXT_BLOCK, lw_text_block, &n);
-  EXPECT(n == 1 && is_text(again, t[0].text, "inflated text inflated text inflated text"));
-  emits(again, LW_EMIT_FORM_INFLATED, inflated);
-  free(inflated.p);
-  lw_free(again);
-  lw_free(d);
-}
-
-static void heap(bytes file) {
-  lw_doc *d = parsed(file);
-  uint32_t n = 0;
-  const lw_record *r = ROWS(d, LW_T_RECORD, lw_record, &n);
-  EXPECT(n == 3 && r[0].shape == LW_RECORD_SHAPE_OBJECT && r[0].end == 3 && r[1].shape == LW_RECORD_SHAPE_NUMBER &&
-         r[1].value == 0x7f && r[2].shape == LW_RECORD_SHAPE_BYTES && r[2].extent == 2);
-  const lw_heap *h = ROWS(d, LW_T_HEAP, lw_heap, &n);
-  EXPECT(n == 1 && h[0].records_first == 0 && h[0].records_count == 3);
-  const lw_object *o = ROWS(d, LW_T_OBJECT, lw_object, &n);
-  EXPECT(n == 1 && o[0].oid == 5 && o[0].class_code == 0x123 && o[0].parent == LW_NONE);
-  emits(d, LW_EMIT_FORM_INFLATED, file);
-  lw_free(d);
-}
-
-static void nested(bytes file, bytes inner_file) {
-  lw_doc *d = parsed(file);
-  uint32_t n = 0;
-  const lw_section *s = ROWS(d, LW_T_SECTION, lw_section, &n);
-  EXPECT(n == 1 && s[0].body_table == LW_T_FILE);
-  lw_doc *inner = (lw_doc *)&checks;
-  EXPECT(lw_inner(d, 1, &inner) == LW_STATUS_BAD_ARGUMENT && inner == NULL);
-  EXPECT(lw_inner(NULL, 0, &inner) == LW_STATUS_BAD_ARGUMENT);
-  EXPECT(lw_inner(d, 0, &inner) == LW_STATUS_OK && inner != NULL);
-  const lw_version *v = ROWS(inner, LW_T_VERSION, lw_version, &n);
-  EXPECT(n == 1 && is_text(inner, v[0].version_text, "8.6"));
-  emits(inner, LW_EMIT_FORM_STORED, inner_file);
-  lw_free(d);
-}
-
-static void refused(bytes file) {
-  lw_doc *d = (lw_doc *)&checks;
-  EXPECT(lw_parse((const uint8_t *)"not a file", 10, &d) == LW_STATUS_NOT_RSRC && d == NULL);
-  EXPECT(lw_parse(file.p, file.len - 1, &d) == LW_STATUS_TRUNCATED && d == NULL);
-  EXPECT(lw_parse(file.p, file.len, NULL) == LW_STATUS_BAD_ARGUMENT);
-  EXPECT(lw_parse(NULL, 1, &d) == LW_STATUS_BAD_ARGUMENT);
-  EXPECT(lw_parse_png(file.p, file.len, &d) == LW_STATUS_NOT_RSRC && d == NULL);
-  EXPECT(lw_parse_png(NULL, 1, &d) == LW_STATUS_BAD_ARGUMENT);
-  size_t len = 0;
-  EXPECT(lw_emit(NULL, LW_EMIT_FORM_INFLATED, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
-  d = parsed(file);
-  EXPECT(lw_emit(d, (lw_emit_form)7, NULL, 0, &len) == LW_STATUS_BAD_ARGUMENT);
-  EXPECT(lw_emit(d, LW_EMIT_FORM_INFLATED, NULL, file.len, &len) == LW_STATUS_BAD_ARGUMENT);
-  lw_free(d);
-  lw_free(NULL);
-}
-
-static void no_document(void) {
-  EXPECT(lw_table_count() == LW_T_COUNT_ && lw_row_size(LW_T_COUNT_) == 0);
-  uint32_t n = 1;
-  EXPECT(lw_rows(NULL, LW_T_SECTION, &n) == NULL && n == 0);
-  size_t len = 1;
-  EXPECT(lw_pool(NULL, &len) == NULL && len == 0);
-}
-
-static bytes fixture(int argc, char **argv, const char *name) {
-  for (int i = 1; i + 1 < argc; i += 2)
-    if (strcmp(argv[i], name) == 0) return load(argv[i + 1]);
-  fprintf(stderr, "usage: %s NAME PATH..., with the fixture %s among them\n", argv[0], name);
-  exit(2);
-}
-
 int main(int argc, char **argv) {
-  bytes minimal_file = fixture(argc, argv, "minimal"), compressed_file = fixture(argc, argv, "compressed"),
-        heap_file = fixture(argc, argv, "heap"), nested_file = fixture(argc, argv, "nested");
-  minimal(minimal_file);
-  compressed(compressed_file);
-  heap(heap_file);
-  nested(nested_file, minimal_file);
-  refused(minimal_file);
-  no_document();
-  free(minimal_file.p);
-  free(compressed_file.p);
-  free(heap_file.p);
-  free(nested_file.p);
-  printf("c binding checks %d  failures %d\n", checks, failures);
+  EXPECT(lw_abi_version() == LW_ABI_VERSION);
+  const lw_doc *none = (const lw_doc *)1;
+  EXPECT(lw_parse((const uint8_t *)"not a file", 10, &none) == LW_STATUS_NOT_RSRC && none == NULL);
+  lw_free(NULL);
+  lw_bytes_free(NULL);
+  const lw_catalog *catalog = lw_get_catalog();
+  EXPECT(catalog->primitive_side == 32);
+  EXPECT(catalog->primitives.len > 0 && catalog->primitives.ptr[0].id < catalog->primitives.ptr[1].id);
+  size_t frames = 0;
+  for (size_t i = 0; i < catalog->kinds.len; i++) {
+    if (catalog->kinds.ptr[i].kind == LW_KIND_FRAME) frames += catalog->kinds.ptr[i].classes.len;
+  }
+  EXPECT(frames > 0);
+  for (int i = 1; i < argc; i++) check_file(argv[i]);
+  if (failures != 0) fprintf(stderr, "c_binding: %d of %d checks failed\n", failures, checks);
   return failures != 0;
 }

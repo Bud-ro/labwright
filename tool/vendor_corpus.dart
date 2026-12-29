@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 /// Run: `dart run tool/vendor_corpus.dart <corpus-dir> owner/repo@sha[:SPDX] ...`
 Future<void> main(List<String> args) async {

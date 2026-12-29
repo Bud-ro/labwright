@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart' show LwClass;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClass;
 
 import 'diagram_scene.dart';
 import 'prim_icon_keys.dart';

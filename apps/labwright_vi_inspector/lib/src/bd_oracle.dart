@@ -8,7 +8,8 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc/next.dart' show LwClass, LwDocument, LwException;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwClass, LwDocument, LwException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';

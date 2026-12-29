@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart' show LwFlags;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwFlags;
 
 const int _optionKeyBase = -0x1800000000000000;
 const int _optionShift = 8;

@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/next.dart' show LwFamily, LwTypeCode;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwFamily, LwTypeCode;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';

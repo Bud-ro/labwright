@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc/next_testing.dart';
+import 'package:labwright_rsrc/testing.dart';
 
-export 'package:labwright_rsrc/next_testing.dart';
+export 'package:labwright_rsrc/testing.dart';
 
 const _word = 4;
 const int _rootClass = 0x7e;

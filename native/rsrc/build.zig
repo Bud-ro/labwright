@@ -18,46 +18,63 @@ comptime {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    _ = configure(b, b.addModule("labwright_rsrc", .{ .root_source_file = b.path(public_root), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
-    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, library_root, target, optimize) });
-    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, library_root, target, optimize) });
+    const options = b.addOptions();
+    options.addOption(bool, "assertions", b.option(bool, "assertions", "Check every lw.assert of the library (default true)") orelse true);
+    const public = b.addModule(library_name, .{ .root_source_file = b.path(public_root), .target = target, .optimize = optimize, .link_libc = true, .pic = true });
+    public.addOptions(options_module, options);
+    public.addCSourceFiles(libdeflate(b));
+    const static = b.addLibrary(.{ .name = library_name, .linkage = .static, .root_module = library(b, library_root, target, optimize, options) });
+    const shared = b.addLibrary(.{ .name = library_name, .linkage = .dynamic, .root_module = library(b, library_root, target, optimize, options) });
     static.bundle_compiler_rt = true;
     static.bundle_ubsan_rt = true;
     if (target.result.ofmt == .elf) shared.setVersionScript(b.path("exports.map"));
     b.installArtifact(static);
     b.installArtifact(shared);
-    b.installFile(header_path, "include/labwright_rsrc.h");
+    b.installFile(header_path, "include/" ++ library_name ++ ".h");
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.dependency("libdeflate", .{}).path("libdeflate.h"), .header, "libdeflate.h").step);
-    const laws_optimize = b.option(std.lang.Optimize, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
-    const laws_module = b.createModule(.{ .root_source_file = b.path("corpus_test/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
-    laws_module.addImport(internal_module, library(b, internal_root, target, laws_optimize));
-    const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
-    const run_laws = b.addRunArtifact(laws);
-    run_laws.addPassthruArgs();
-    b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR; re-pin corpus_test/digests.zig: zig build laws -- --pin-digests $PWD/corpus_test/digests.zig CORPUS_DIR").dependOn(&run_laws.step);
-    b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-    next(b, target, optimize, laws_optimize);
-    const unit_module = b.createModule(.{ .root_source_file = b.path("test/labwright_rsrc.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    unit_module.addImport(internal_module, library(b, internal_root, target, optimize));
-    const fixture_names = b.addOptions();
-    fixture_names.addOption([]const []const u8, "names", &fixtures);
-    unit_module.addOptions("fixtures", fixture_names);
+
+    const test_step = b.step("test", "Run the unit tests, the C binding test and the checks that the generated header and description are current");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library(b, internal_root, target, optimize, options) })).step);
     const c_binding = b.addExecutable(.{ .name = "c_binding", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
     c_binding.root_module.addCSourceFile(.{ .file = b.path("c_binding/c_binding.c"), .flags = &c_flags });
     c_binding.root_module.addIncludePath(b.path("include"));
     c_binding.root_module.linkLibrary(static);
+    const fixture = tool(b, "tool/fixture.zig", options);
     const run_c_binding = b.addRunArtifact(c_binding);
-    const test_step = b.step("test", "Run the unit tests, the C binding tests and the checks that the generated header, description and fixtures are current");
-    const doctests = library(b, public_root, target, optimize);
-    doctests.addAnonymousImport("minimal.syntheticvi", .{ .root_source_file = b.path("test/fixtures/minimal.syntheticvi") });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = doctests })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
-    const public_module = b.createModule(.{ .root_source_file = b.path("test/public.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    public_module.addImport("labwright_rsrc", library(b, public_root, target, optimize));
-    public_module.addAnonymousImport("minimal.syntheticvi", .{ .root_source_file = b.path("test/fixtures/minimal.syntheticvi") });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = public_module })).step);
+    for (fixtures) |f| {
+        const write = b.addRunArtifact(fixture);
+        write.addArg(f);
+        run_c_binding.addFileArg(write.captureStdOut(.{ .basename = b.fmt("{s}.rsrc", .{f}) }));
+    }
     test_step.dependOn(&run_c_binding.step);
-    const install_docs = b.addInstallDirectory(.{ .source_dir = b.addObject(.{ .name = "labwright_rsrc", .root_module = library(b, public_root, target, optimize) }).getEmittedDocs(), .install_dir = .prefix, .install_subdir = "docs" });
+    const run_c_binding_on = b.addRunArtifact(c_binding);
+    run_c_binding_on.addPassthruArgs();
+    b.step("c-binding", "Run the C binding test on files: zig build c-binding -- FILE...").dependOn(&run_c_binding_on.step);
+
+    const gen = tool(b, "tool/gen_abi.zig", options);
+    const update = b.addUpdateSourceFiles();
+    for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description } }) |out| {
+        const check = b.addRunArtifact(gen);
+        check.addDirectoryArg(b.path("src"));
+        check.addArg(out[0]);
+        check.addFileArg(b.path(out[1]));
+        test_step.dependOn(&check.step);
+        const run = b.addRunArtifact(gen);
+        run.addDirectoryArg(b.path("src"));
+        run.addArg(out[0]);
+        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
+    }
+    b.step("gen", "Regenerate " ++ header_path ++ " and " ++ description ++ " from " ++ library_root).dependOn(&update.step);
+
+    const laws_optimize = b.option(std.lang.Optimize, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
+    const laws_module = b.createModule(.{ .root_source_file = b.path("laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
+    laws_module.addImport(internal_module, library(b, internal_root, target, laws_optimize, options));
+    const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
+    const run_laws = b.addRunArtifact(laws);
+    run_laws.addPassthruArgs();
+    b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
+
+    const install_docs = b.addInstallDirectory(.{ .source_dir = b.addObject(.{ .name = library_name, .root_module = library(b, public_root, target, optimize, options) }).getEmittedDocs(), .install_dir = .prefix, .install_subdir = "docs" });
     b.step("docs", "Write the browsable documentation of the library's Zig declarations to zig-out/docs").dependOn(&install_docs.step);
     const serve_docs = b.addRunArtifact(b.addExecutable(.{ .name = "serve_docs", .root_module = b.createModule(.{ .root_source_file = b.path("tool/serve_docs.zig"), .target = b.graph.host, .optimize = .Debug }) }));
     serve_docs.addDirectoryArg(install_docs.options.source_dir);
@@ -67,53 +84,26 @@ pub fn build(b: *std.Build) void {
     code_pages.addPassthruArgs();
     test_step.dependOn(&code_pages.producer.?.step);
     const write_code_pages = b.addUpdateSourceFiles();
-    write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), "src/text/code_pages.zig");
-    write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), "next/rsrc/code_pages.zig");
-    b.step("code-pages", "Rewrite src/text/code_pages.zig and next/rsrc/code_pages.zig from the WHATWG encoding indexes: zig build code-pages -- INDEX_DIR, which holds index-<name>.txt from https://encoding.spec.whatwg.org/").dependOn(&write_code_pages.step);
-    const update = b.addUpdateSourceFiles();
-    const fixture_tool = b.addExecutable(.{ .name = "gen_fixture", .root_module = configure(b, b.createModule(.{ .root_source_file = b.path("test/fixtures/gen.zig"), .target = b.graph.host, .optimize = .Debug, .link_libc = true })) });
-    fixture_tool.root_module.addOptions("fixtures", fixture_names);
-    for (fixtures) |name| {
-        const path = b.fmt("test/fixtures/{s}.syntheticvi", .{name});
-        run_c_binding.addArg(name);
-        run_c_binding.addFileArg(b.path(path));
-        const check = b.addRunArtifact(fixture_tool);
-        check.addArg(name);
-        check.addFileArg(b.path(path));
-        test_step.dependOn(&check.step);
-        const run = b.addRunArtifact(fixture_tool);
-        run.addArg(name);
-        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(path) }), path);
-    }
-    const api_tool = apiGenerator(b);
-    for ([_][2][]const u8{ .{ "header", header_path }, .{ "json", description }, .{ "catalog", catalog } }) |out| {
-        const check = b.addRunArtifact(api_tool);
-        check.addFileArg(b.path(library_root));
-        check.addArg(out[0]);
-        check.addFileArg(b.path(out[1]));
-        test_step.dependOn(&check.step);
-        const run = b.addRunArtifact(api_tool);
-        run.addFileArg(b.path(library_root));
-        run.addArg(out[0]);
-        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
-    }
+    write_code_pages.addCopyFileToSource(code_pages.captureStdOut(.{ .basename = "code_pages.zig" }), code_pages_path);
+    b.step("code-pages", "Rewrite " ++ code_pages_path ++ " from the WHATWG encoding indexes: zig build code-pages -- INDEX_DIR, which holds index-<name>.txt from https://encoding.spec.whatwg.org/").dependOn(&write_code_pages.step);
     lint(b);
-    b.step("gen", "Regenerate " ++ header_path ++ ", " ++ description ++ " and " ++ catalog ++ " from " ++ library_root ++ " and the catalog sources, and the fixtures from test/fixtures").dependOn(&update.step);
 }
 
+const library_name = "labwright_rsrc";
 const public_root = "src/labwright_rsrc.zig";
 const internal_root = "src/internal.zig";
 const library_root = "src/c.zig";
 const internal_module = "labwright_rsrc_internal";
-const fixtures = [_][]const u8{ "minimal", "compressed", "heap", "nested" };
-const header_path = "include/labwright_rsrc.h";
-const description = "description/labwright_rsrc.json";
-const catalog = "description/labwright_rsrc_catalog.json";
+const options_module = "lw_options";
+const fixtures = [_][]const u8{ "vi", "llb" };
+const header_path = "include/" ++ library_name ++ ".h";
+const description = "description/" ++ library_name ++ ".json";
+const code_pages_path = "src/rsrc/code_pages.zig";
 
-fn apiGenerator(b: *std.Build) *std.Build.Step.Compile {
-    const tool = b.createModule(.{ .root_source_file = b.path("tool/gen_api.zig"), .target = b.graph.host, .optimize = .Debug });
-    tool.addImport(internal_module, library(b, internal_root, b.graph.host, .Debug));
-    return b.addExecutable(.{ .name = "gen_api", .root_module = tool });
+fn tool(b: *std.Build, root: []const u8, options: *std.Build.Step.Options) *std.Build.Step.Compile {
+    const module = b.createModule(.{ .root_source_file = b.path(root), .target = b.graph.host, .optimize = .Debug });
+    module.addImport(internal_module, library(b, internal_root, b.graph.host, .Debug, options));
+    return b.addExecutable(.{ .name = std.Io.Dir.path.stem(root), .root_module = module });
 }
 
 fn lint(b: *std.Build) void {
@@ -166,9 +156,9 @@ fn lint(b: *std.Build) void {
     }
     builder.setCompileUnits(&.{.all});
     builder.addPaths(.{
-        .include_dirs = &.{ b.path("src"), b.path("next"), b.path("tool"), b.path("test"), b.path("corpus_test"), b.path("lint") },
+        .include_dirs = &.{ b.path("src"), b.path("laws"), b.path("tool"), b.path("lint") },
         .include_files = &.{b.path("build.zig")},
-        .exclude_files = &.{ b.path("src/text/code_pages.zig"), b.path("next/rsrc/code_pages.zig") },
+        .exclude_files = &.{b.path(code_pages_path)},
     });
     step.dependOn(builder.build());
 }
@@ -182,81 +172,19 @@ fn fetched(comptime name: []const u8) bool {
     @compileError("build.zig.zon declares no dependency named " ++ name);
 }
 
-const next_internal_root = "next/internal.zig";
-const next_internal_module = "labwright_rsrc_next";
+const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
 
-fn next(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, laws_optimize: std.lang.Optimize) void {
-    const options = b.addOptions();
-    options.addOption(bool, "assertions", b.option(bool, "assertions", "Check every lw.assert of the library under next/ (default true)") orelse true);
-    const tests = b.addTest(.{ .root_module = nextLibrary(b, target, optimize, options) });
-    const test_step = b.step("next-test", "Run the unit tests of the library under next/, its C binding tests and the checks that its generated header and description are current");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
-    const static = b.addLibrary(.{ .name = next_name, .linkage = .static, .root_module = nextModule(b, next_c_root, target, optimize, options) });
-    const shared = b.addLibrary(.{ .name = next_name, .linkage = .dynamic, .root_module = nextModule(b, next_c_root, target, optimize, options) });
-    static.bundle_compiler_rt = true;
-    static.bundle_ubsan_rt = true;
-    if (target.result.ofmt == .elf) shared.setVersionScript(b.path("next/exports.map"));
-    b.installArtifact(static);
-    b.installArtifact(shared);
-    b.installFile(next_header, "include/" ++ next_name ++ ".h");
-    const gen = b.addExecutable(.{ .name = "gen_abi", .root_module = nextModule(b, "next/gen_abi.zig", b.graph.host, .Debug, options) });
-    const update = b.addUpdateSourceFiles();
-    for ([_][2][]const u8{ .{ "header", next_header }, .{ "json", next_description } }) |out| {
-        const check = b.addRunArtifact(gen);
-        check.addDirectoryArg(b.path("next"));
-        check.addArg(out[0]);
-        check.addFileArg(b.path(out[1]));
-        test_step.dependOn(&check.step);
-        const run = b.addRunArtifact(gen);
-        run.addDirectoryArg(b.path("next"));
-        run.addArg(out[0]);
-        update.addCopyFileToSource(run.captureStdOut(.{ .basename = std.Io.Dir.path.basename(out[1]) }), out[1]);
-    }
-    b.step("next-gen", "Regenerate " ++ next_header ++ " and " ++ next_description ++ " from next/c.zig").dependOn(&update.step);
-    const c_binding = b.addExecutable(.{ .name = "c_binding_next", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
-    c_binding.root_module.addCSourceFile(.{ .file = b.path("c_binding/c_binding_next.c"), .flags = &c_flags });
-    c_binding.root_module.addIncludePath(b.path("include"));
-    c_binding.root_module.linkLibrary(static);
-    const run_c_binding = b.addRunArtifact(c_binding);
-    for (fixtures) |name| run_c_binding.addFileArg(b.path(b.fmt("test/fixtures/{s}.syntheticvi", .{name})));
-    test_step.dependOn(&run_c_binding.step);
-    const run_c_binding_on = b.addRunArtifact(c_binding);
-    run_c_binding_on.addPassthruArgs();
-    b.step("next-c-binding", "Run the C binding test of the library under next/ on files: zig build next-c-binding -- FILE...").dependOn(&run_c_binding_on.step);
-    const laws_module = b.createModule(.{ .root_source_file = b.path("next/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
-    laws_module.addImport(next_internal_module, nextLibrary(b, target, laws_optimize, options));
-    const laws = b.addExecutable(.{ .name = "next-laws", .root_module = laws_module });
-    const run_laws = b.addRunArtifact(laws);
-    run_laws.addPassthruArgs();
-    b.step("next-laws", "Hold a directory of files to the corpus laws of the library under next/: zig build next-laws -- CORPUS_DIR").dependOn(&run_laws.step);
-}
-
-const next_name = "labwright_rsrc_next";
-const next_c_root = "next/c.zig";
-const next_header = "include/" ++ next_name ++ ".h";
-const next_description = "description/" ++ next_name ++ ".json";
-
-fn nextLibrary(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
-    return nextModule(b, next_internal_root, target, optimize, options);
-}
-
-fn nextModule(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
-    const module = library(b, root, target, optimize);
-    module.addOptions("lw_options", options);
+fn library(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, options: *std.Build.Step.Options) *std.Build.Module {
+    const module = b.createModule(.{ .root_source_file = b.path(root), .target = target, .optimize = optimize, .link_libc = true, .pic = true });
+    module.addOptions(options_module, options);
+    module.addCSourceFiles(libdeflate(b));
     return module;
 }
 
-const c_flags = [_][]const u8{ "-std=c23", "-Wall", "-Wextra", "-Werror" };
-
-fn library(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {
-    return configure(b, b.createModule(.{ .root_source_file = b.path(root), .target = target, .optimize = optimize, .link_libc = true, .pic = true }));
-}
-
-fn configure(b: *std.Build, module: *std.Build.Module) *std.Build.Module {
-    module.addCSourceFiles(.{
+fn libdeflate(b: *std.Build) std.Build.Module.AddCSourceFilesOptions {
+    return .{
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },
         .flags = &.{"-fvisibility=hidden"},
-    });
-    return module;
+    };
 }

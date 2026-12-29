@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:labwright_rsrc/next.dart' show LwTypeCode;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTypeCode;
 
 class BdTerminalArt {
   const BdTerminalArt(this.base, this.mid, this.light, this.rows);

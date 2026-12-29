@@ -7,85 +7,60 @@ import '../test/corpus.dart';
 const _passes = 2;
 const _megabyte = 1 << 20;
 
-int touch(LwDocument doc) {
+int touch(LwDoc doc) {
   var sum = 0;
-  final objects = doc.objects;
-  for (var i = 0; i < objects.length; i++) {
-    sum += objects.oid(i) + objects.boundsLeft(i) + objects.label(i).len;
+  void object(LwObject o) {
+    sum += o.oid + o.bounds.left;
+    for (final f in o.rest) {
+      if (f.value.object case final child?) object(child);
+    }
+    if (o.frame case final frame?) {
+      frame.objects.forEach(object);
+      frame.signals.forEach(object);
+    }
+    if (o.structure case final s?) s.frames.forEach(object);
+    if (o.node case final node?) {
+      sum += o.kind.index + node.terminals.length;
+      node.terminals.forEach(object);
+    }
+    if (o.terminalHolder case final t?) sum += t.attach.h + (t.node?.oid ?? 0);
+    if (o.wire case final wire?) {
+      sum += wire.segments.length;
+      for (final s in wire.segments) {
+        sum += s.from.h + s.to.v;
+      }
+    }
   }
-  final wires = doc.wires;
-  for (var i = 0; i < wires.length; i++) {
-    sum += wires.object(i) + wires.segmentsCount(i);
-  }
-  final segments = doc.wireSegments;
-  for (var i = 0; i < segments.length; i++) {
-    sum += segments.fromX(i) + segments.toY(i);
-  }
-  final terminals = doc.terminals;
-  for (var i = 0; i < terminals.length; i++) {
-    sum += terminals.attachX(i) + terminals.node(i);
-  }
-  final nodes = doc.nodes;
-  for (var i = 0; i < nodes.length; i++) {
-    sum += nodes.kind(i).value + nodes.terminalsCount(i);
-  }
-  final constants = doc.constants;
-  for (var i = 0; i < constants.length; i++) {
-    sum += constants.kind(i).value + constants.integer(i);
-  }
-  final controls = doc.controls;
-  for (var i = 0; i < controls.length; i++) {
-    sum += controls.object(i) + controls.type(i);
-  }
-  final draws = doc.draws;
-  for (var i = 0; i < draws.length; i++) {
-    sum += draws.object(i) + draws.flags(i).bits;
-  }
-  return sum;
-}
 
-int touchObjects(LwDocument doc) {
-  var sum = 0;
-  final objects = doc.objects;
-  for (var i = 0; i < objects.length; i++) {
-    sum += objects.oid(i) + objects.boundsLeft(i) + objects.label(i).len;
+  for (final heap in [doc.frontPanel, doc.blockDiagram]) {
+    if (heap == null) continue;
+    object(heap.root);
+    for (final p in heap.paint) {
+      sum += p.object.oid + p.flags.bits;
+    }
   }
   return sum;
 }
 
 void main(List<String> args) {
-  final objectsOnly = args.contains('objects');
-  final touching = objectsOnly || args.contains('touch');
-  final files = corpusViFiles();
+  final walk = !args.contains('parse');
+  final files = [for (final path in corpusViFiles()) File(path).readAsBytesSync()];
   for (var pass = 1; pass <= _passes; pass++) {
-    final wall = Stopwatch()..start();
-    final work = Stopwatch();
-    var parsed = 0;
-    var sum = 0;
-    for (final path in files) {
-      final bytes = File(path).readAsBytesSync();
-      work.start();
+    final clock = Stopwatch()..start();
+    var parsed = 0, sum = 0;
+    for (final bytes in files) {
       try {
-        final doc = path.toLowerCase().endsWith('.png') ? LwDocument.parsePng(bytes) : LwDocument.parse(bytes);
+        final document = LwDocument.parse(bytes);
+        if (walk) sum += touch(document.doc);
+        document.release();
         parsed++;
-        if (touching) {
-          sum += objectsOnly ? touchObjects(doc) : touch(doc);
-        }
-        doc.dispose();
       } on LwException {
-        work.stop();
         continue;
       }
-      work.stop();
     }
     stdout.writeln(
-      '${objectsOnly
-          ? 'parse+objects'
-          : touching
-          ? 'parse+touch'
-          : 'parse'} pass $pass: files ${files.length} parsed $parsed '
-      'work ${(work.elapsedMicroseconds / 1e6).toStringAsFixed(2)} s wall ${(wall.elapsedMicroseconds / 1e6).toStringAsFixed(2)} s '
-      'peak RSS ${ProcessInfo.maxRss ~/ _megabyte} MB checksum $sum',
+      '${walk ? 'parse+walk' : 'parse'} pass $pass: files ${files.length} parsed $parsed '
+      'in ${(clock.elapsedMicroseconds / 1e6).toStringAsFixed(2)} s, peak RSS ${ProcessInfo.maxRss ~/ _megabyte} MB, checksum $sum',
     );
   }
 }

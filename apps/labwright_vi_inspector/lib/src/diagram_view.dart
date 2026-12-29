@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:image/image.dart' as img;
 
-import 'package:labwright_rsrc/next.dart'
+import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwClass,
         LwFork,

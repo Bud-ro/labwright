@@ -1,1 +1,1 @@
-export 'src/next/fixture.dart';
+export 'src/fixture.dart';

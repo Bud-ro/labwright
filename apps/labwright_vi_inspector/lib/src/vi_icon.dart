@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'mac_palette.dart';
 

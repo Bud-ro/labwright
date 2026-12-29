@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/next.dart' as next;
+import 'package:labwright_rsrc/labwright_rsrc.dart' as lw;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -488,7 +488,7 @@ void main() {
       tester,
     ) async {
       final table = DiagramScene.of(
-        next.LwDocument.parse(File('${corpusVi.path}/$rel').readAsBytesSync()),
+        lw.LwDocument.parse(File('${corpusVi.path}/$rel').readAsBytesSync()),
       );
 
       await tester.binding.setSurfaceSize(const Size(1200, 800));
@@ -512,7 +512,7 @@ void main() {
 
   group('subVI icon rendering', () {
     test('subViWantedNamesOf picks subVI-call node filenames only', () {
-      final doc = nextDocumentFromRecords(
+      final doc = documentFromRecords(
         diagramRecords(
           [
             element(0x31, 5, [

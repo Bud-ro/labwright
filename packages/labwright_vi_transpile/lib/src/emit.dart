@@ -1,7 +1,7 @@
 import 'dart:math' show max, min;
 
 import 'package:dart_style/dart_style.dart';
-import 'package:labwright_rsrc/next.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'dataflow_ir.dart';
 import 'declare.dart';

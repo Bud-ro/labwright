@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/next.dart' as next;
+import 'package:labwright_rsrc/labwright_rsrc.dart' as lw;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
@@ -118,12 +118,10 @@ Uint8List spliceNiVi(Uint8List png, Uint8List vi) {
 }
 
 DiagramScene sceneFromRecords(List<int> records) =>
-    DiagramScene.of(nextDocumentFromRecords(records));
+    DiagramScene.of(documentFromRecords(records));
 
-next.LwDocument nextDocumentFromRecords(List<int> records) =>
-    next.LwDocument.parse(
-      rsrcImage([FixtureSection('BDHb', heapBody(records))]),
-    );
+lw.LwDocument documentFromRecords(List<int> records) =>
+    lw.LwDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
 
 const int _byteMask = 0xff;
 const int _oidTag = 0xfd;
@@ -344,7 +342,7 @@ List<int> colorField(int id, int rgb) =>
 
 typedef TestWireEnd = ({int oid, Rect? anchor, Rect? meets, Offset heading});
 
-List<TestWireEnd> wireEnds(next.LwObject wire) {
+List<TestWireEnd> wireEnds(lw.LwObject wire) {
   final ends = wire.wire!.ends;
   return [
     for (final t in wire.wire!.terminals)
@@ -379,12 +377,12 @@ List<TestWireEnd> wireEnds(next.LwObject wire) {
 
 typedef TestSegment = ({Offset from, Offset to, bool fromFork, bool toFork});
 
-List<TestSegment> wireSegments(next.LwObject wire) => [
+List<TestSegment> wireSegments(lw.LwObject wire) => [
   for (final g in wire.wire!.segments)
     (
       from: scenePoint(g.from),
       to: scenePoint(g.to),
-      fromFork: g.fromFork != next.LwFork.none,
-      toFork: g.toFork != next.LwFork.none,
+      fromFork: g.fromFork != lw.LwFork.none,
+      toFork: g.toFork != lw.LwFork.none,
     ),
 ];

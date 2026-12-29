@@ -5,12 +5,12 @@ import 'package:hooks/hooks.dart';
 
 import 'zig_version.dart';
 
-const _libraries = ['labwright_rsrc', 'labwright_rsrc_next'];
+const _library = 'labwright_rsrc';
 const _zigEnvironment = 'ZIG';
 const _zigDefine = 'zig';
 const _defaultZig = 'zig';
 const _source = '../../native/rsrc/';
-const _sourceDirectories = ['src/', 'next/', 'include/'];
+const _sourceDirectories = ['src/', 'include/'];
 const _buildZon = 'build.zig.zon';
 const _buildFiles = ['build.zig', _buildZon, 'exports.map'];
 
@@ -77,16 +77,14 @@ void main(List<String> args) async {
       throw StateError('`$zig ${arguments.join(' ')}` failed in $working:\n${result.stdout}\n${result.stderr}');
     }
     final folder = code.targetOS == OS.windows ? 'bin/' : 'lib/';
-    for (final library in _libraries) {
-      output.assets.code.add(
-        CodeAsset(
-          package: input.packageName,
-          name: library,
-          linkMode: DynamicLoadingBundled(),
-          file: prefix.resolve(folder).resolve(code.targetOS.dylibFileName(library)),
-        ),
-      );
-    }
+    output.assets.code.add(
+      CodeAsset(
+        package: input.packageName,
+        name: _library,
+        linkMode: DynamicLoadingBundled(),
+        file: prefix.resolve(folder).resolve(code.targetOS.dylibFileName(_library)),
+      ),
+    );
     output.dependencies.addAll([
       for (final file in _buildFiles) source.resolve(file),
       for (final directory in _sourceDirectories)

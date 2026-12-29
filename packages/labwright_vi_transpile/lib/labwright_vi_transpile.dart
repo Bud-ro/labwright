@@ -1,4 +1,4 @@
-export 'package:labwright_rsrc/next.dart';
+export 'package:labwright_rsrc/labwright_rsrc.dart';
 
 export 'src/dataflow_ir.dart';
 export 'src/declare.dart';

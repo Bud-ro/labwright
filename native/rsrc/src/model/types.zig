@@ -1,0 +1,322 @@
+//! DRAFT: The types of a document: what LabVIEW calls type descriptors. Every type is laid out for C.
+
+const std = @import("std");
+
+const catalog = @import("../catalog.zig");
+const Slice = @import("slice.zig").Slice;
+const Value = @import("tree.zig").Value;
+const Version = @import("versions.zig").Version;
+
+/// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
+/// names the member, none for a code whose type holds nothing more or whose layout is not decoded.
+pub const Type = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Type){.error_cluster};
+
+    code: catalog.TypeCode,
+    flags: Flags,
+    /// DRAFT: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
+    error_cluster: bool = false,
+    /// DRAFT: empty when the type has none
+    label: Slice(u8),
+    as: extern union {
+        numeric: Numeric,
+        unit: Unit,
+        enumeration: Enumeration,
+        string: String,
+        poly: Poly,
+        tag: Tag,
+        array: Array,
+        cluster: Cluster,
+        function: Function,
+        measure: catalog.MeasureFlavor,
+        refnum: Refnum,
+        pointer: *const Type,
+        block: Block,
+        block_of: BlockOf,
+        typedef: Typedef,
+        fixed_point: FixedPoint,
+    },
+    // TODO: the bytes between what is decoded of the type and its label; empty for a code whose layout is
+    // decoded whole.
+    unknown: Slice(u8),
+
+    // TODO: what the bits named bit_N mean is not known.
+    pub const Flags = packed struct(u8) {
+        bit_0: bool = false,
+        bit_1: bool = false,
+        bit_2: bool = false,
+        bit_3: bool = false,
+        bit_4: bool = false,
+        bit_5: bool = false,
+        /// DRAFT: the bit that says the type has a label, which `emit` computes
+        _6: u1 = 0,
+        bit_7: bool = false,
+    };
+};
+
+pub const Numeric = extern struct {
+    // TODO: what the byte means is not known; 0 or 1.
+    property: u8,
+};
+
+pub const Unit = extern struct {
+    units: Slice(UnitTerm),
+    // TODO: what the byte means is not known.
+    property: u8,
+};
+
+// TODO: what the two halves mean is not known.
+pub const UnitTerm = extern struct { unknown_0: u16, unknown_2: u16 };
+
+pub const Enumeration = extern struct {
+    items: Slice(Slice(u8)),
+    // TODO: what the byte means is not known.
+    property: u8,
+};
+
+pub const String = extern struct {
+    /// DRAFT: -1 when the length is not fixed
+    size: i32,
+};
+
+pub const Poly = extern struct {
+    // TODO: what the word means is not known.
+    id: u32,
+};
+
+pub const Tag = extern struct {
+    // TODO: what the word means is not known.
+    unknown_0: u32,
+    kind: u16,
+};
+
+pub const Array = extern struct {
+    /// DRAFT: the size of each dimension, -1 where it is not fixed
+    dimensions: Slice(i32),
+    element: *const Type,
+};
+
+pub const Cluster = extern struct {
+    members: Slice(*const Type),
+};
+
+/// DRAFT: A connector pane: its parameters, and the pattern of its terminals.
+pub const Function = extern struct {
+    parameters: Slice(Parameter),
+    // TODO: what the half-word means is not known.
+    flags: u16,
+    connector: Connector,
+    // TODO: what the bytes mean is not known.
+    unknown_list: Slice(u8),
+
+    pub const Parameter = extern struct {
+        type: *const Type,
+        /// DRAFT: LabVIEW before 10.0 stores the low 16 bits only
+        flags: Flags,
+
+        // TODO: what `low`, the bits named bit_N and `high` mean is not known; where bit_10 is set, `low` is
+        // observed to name an input's slot.
+        pub const Flags = packed struct(u32) {
+            low: u8 = 0,
+            /// DRAFT: the control on its slot is an indicator
+            output: bool = false,
+            bit_9: bool = false,
+            bit_10: bool = false,
+            recommended: bool = false,
+            required: bool = false,
+            bit_13: bool = false,
+            bit_14: bool = false,
+            bit_15: bool = false,
+            high: u16 = 0,
+        };
+    };
+
+    /// DRAFT: The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.
+    pub const Connector = packed struct(u16) { turn: u3, pattern: u13 };
+};
+
+pub const Refnum = extern struct {
+    kind: catalog.RefnumKind,
+    /// DRAFT: the types of its clients, for a kind that lists them
+    clients: Slice(*const Type),
+    /// DRAFT: by kind: a control, a class instance, an event registration, a .NET refnum, an automation
+    /// refnum or a tag refnum holds the member of its name; every other kind none
+    as: extern union {
+        control: Control,
+        class: Class,
+        event_registration: EventRegistration,
+        dot_net: DotNet,
+        auto_ref: AutoRef,
+        tag: Tagged,
+    },
+
+    pub const Control = extern struct {
+        // TODO: what the half-word means is not known.
+        flags: u16,
+        // TODO: what the half-word means is not known.
+        item: u16,
+        // TODO: four characters that name the item, held when `item` is not 0.
+        item_code: u32,
+        /// DRAFT: the parts of the item's name, held when `item` is not 0
+        parts: Slice(Slice(u8)),
+    };
+
+    pub const Class = extern struct {
+        /// DRAFT: the parts of the qualified name of the LabVIEW class
+        name: Slice(Slice(u8)),
+    };
+
+    pub const EventRegistration = extern struct {
+        // TODO: what the half-word means is not known.
+        unknown_lead: u16,
+        events: Slice(Event),
+
+        // TODO: what the three parts mean is not known.
+        pub const Event = extern struct { unknown_0: u16, unknown_2: u32, unknown_6: u16 };
+    };
+
+    pub const DotNet = extern struct {
+        // TODO: what the word means is not known.
+        unknown_lead: u32,
+        type_name: Slice(u8),
+    };
+
+    pub const AutoRef = extern struct {
+        // TODO: what the byte means is not known.
+        unknown_lead: u8,
+        // TODO: what the words mean is not known.
+        entries: Slice([5]u32),
+        // TODO: what the words mean is not known.
+        unknown_tail: [2]u32,
+    };
+
+    /// DRAFT: A VISA, IVI or user-defined tag refnum.
+    pub const Tagged = extern struct {
+        name: Slice(u8),
+        // TODO: what the half-words mean is not known.
+        values: Slice(u16),
+        // TODO: a second name whose role is not known; a VISA refnum holds none.
+        library: Slice(u8),
+        /// DRAFT: the version the document's settings follow
+        version: Version,
+    };
+};
+
+pub const Block = extern struct {
+    /// DRAFT: the size of its value in bytes
+    size: u32,
+};
+
+pub const BlockOf = extern struct {
+    /// DRAFT: the size in bytes of an aligned block's value, the number of elements of a repeated block
+    count: u32,
+    of: *const Type,
+};
+
+/// DRAFT: A type definition: the name of the control it comes from and the type it defines.
+pub const Typedef = extern struct {
+    // TODO: what the word means is not known.
+    flags: u32,
+    name: Slice(Slice(u8)),
+    base: *const Type,
+    // TODO: how many bytes more than it holds the length of the base counts: 4 in most typedefs; what the other
+    // values some files of LabVIEW 8.6 to 2011 hold mean is not known.
+    base_length_excess: u16,
+};
+
+/// DRAFT: A fixed-point type: its word length and integer word length, its sign, and its range and step.
+pub const FixedPoint = extern struct {
+    // TODO: what the byte means is not known.
+    unknown_0: u8,
+    // TODO: bit 0x40 is set for a signed type; what the other bits mean is not known.
+    encoding: u8,
+    word_length: u16,
+    integer_word_length: i32,
+    minimum: FixedPointValue,
+    maximum: FixedPointValue,
+    delta: FixedPointValue,
+};
+
+/// DRAFT: The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.
+pub const FixedPointValue = extern struct {
+    // TODO: 0 or 1, 1 for a negative value; what else it means is not known.
+    lead: u16,
+    word_length: u16,
+    integer_word_length: i32,
+    mantissa: i64,
+};
+
+/// DRAFT: A data space: the run of the top types it holds values of, and how it holds each.
+pub const DataSpace = extern struct {
+    /// DRAFT: the id that ties it to the resources about it: the DFDS of id 0 holds the values of the map of
+    /// id 0
+    id: i32,
+    /// DRAFT: a run of the document's top types; in a file before LabVIEW 8.6, entries of `own_types`
+    types: Slice(*const Type),
+    /// DRAFT: one for each of `types`
+    flags: Slice(Flags),
+    /// DRAFT: the values its data space resource (DFDS) holds, one for each of `types`: of an entry whose flags
+    /// hold a whole value, a value of its type; of a cluster whose flags hold some of its members, a cluster whose
+    /// other members hold no bytes; else a value of no bytes. A value an object holds, the constValue of a constant
+    /// or before LabVIEW 10.0 the default of a DCO, is that object. Empty where that resource is not decoded.
+    values: Slice(Value) = .empty,
+    /// DRAFT: of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
+    own_types: Slice(Type) = .empty,
+
+    // TODO: what the bits named bit_N mean is not known; an entry of bit_3, bit_10 or bit_11 holds no value, and
+    // what bit_5, bit_6 and bit_9 are read as is not established.
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the entry's whole value is held
+        whole_value: bool = false,
+        bit_1: bool = false,
+        /// DRAFT: of a cluster, one member is held: member 2 before LabVIEW 10.0, member 1 from 10.0
+        panel_operation: bool = false,
+        bit_3: bool = false,
+        /// DRAFT: of a cluster, members 1 to 3 are held
+        chart_history: bool = false,
+        bit_5: bool = false,
+        bit_6: bool = false,
+        bit_7: bool = false,
+        bit_8: bool = false,
+        bit_9: bool = false,
+        bit_10: bool = false,
+        bit_11: bool = false,
+        bit_12: bool = false,
+        /// DRAFT: the entry's whole value is held, unless it has bit_3, bit_10 or bit_11
+        has_save_data: bool = false,
+        bit_14: bool = false,
+        bit_15: bool = false,
+        high: u15 = 0,
+        /// DRAFT: the bit a packed word cannot hold
+        _31: u1 = 0,
+    };
+};
+
+/// DRAFT: The type `t` comes to once the bases of typedefs are followed.
+pub fn resolved(t: *const Type) *const Type {
+    var at = t;
+    while (at.code.shape() == .typedef) at = at.as.typedef.base;
+    return at;
+}
+
+/// DRAFT: Whether `t` is LabVIEW's error cluster: a cluster of a boolean, a 32-bit integer and a string, in that
+/// order, each after its typedefs.
+pub fn isErrorCluster(t: *const Type) bool {
+    const c = resolved(t);
+    if (c.code != .cluster) return false;
+    const m = c.as.cluster.members.items();
+    return m.len == 3 and resolved(m[0]).code == .boolean and resolved(m[1]).code == .i32 and resolved(m[2]).code == .string;
+}
+
+test isErrorCluster {
+    const status: Type = .{ .code = .boolean, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const code: Type = .{ .code = .i32, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const source: Type = .{ .code = .string, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .string = .{ .size = -1 } } };
+    const members = [_]*const Type{ &status, &code, &source };
+    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
+    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster, .base_length_excess = 4 } } };
+
+    try std.testing.expect(isErrorCluster(&named));
+    try std.testing.expect(!isErrorCluster(&code));
+    try std.testing.expectEqual(&cluster, resolved(&named));
+}

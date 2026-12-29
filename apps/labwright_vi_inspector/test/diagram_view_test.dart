@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/next.dart' as next;
+import 'package:labwright_rsrc/labwright_rsrc.dart' as lw;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
@@ -119,7 +119,7 @@ void main() {
   testWidgets('the front panel view lists its controls and selects on tap', (
     tester,
   ) async {
-    final doc = next.LwDocument.parse(
+    final doc = lw.LwDocument.parse(
       rsrcImage([
         FixtureSection(
           'FPHb',

@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 
-import 'package:labwright_rsrc/next.dart' show LwFamily, LwTypeCode, lwCatalog;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwFamily, LwTypeCode, lwCatalog;
 
 import 'diagram_scene.dart';
 
