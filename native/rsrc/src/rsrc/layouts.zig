@@ -7,9 +7,9 @@ const flat = @import("flat.zig");
 const Image = @import("../model/pictures.zig").Image;
 const info = @import("../model/info.zig");
 const links = @import("links.zig");
-const Listing = @import("../model/document.zig").Listing;
+const Listing = @import("../model/document.zig").Doc.Listing;
 const Object = @import("../model/tree.zig").Object;
-const Path = @import("../model/deps.zig").Path;
+const Path = @import("../model/links.zig").Path;
 const Picc = @import("../model/pictures.zig").Picc;
 const pictures = @import("../model/pictures.zig");
 const Slice = @import("../model/slice.zig").Slice;
@@ -749,7 +749,7 @@ pub fn metafile(c: anytype, v: *pictures.Metafile) @TypeOf(c.*).Error!void {
     var head: [2]u32 = .{ emf_header_type, if (C.reads) 0 else std.math.cast(u32, emf_header_len + v.header_rest.len) orelse return C.refused };
     for (&head) |*w| try c.little(u32, w);
     if (head[0] != emf_header_type or head[1] < emf_header_len or head[1] % emf_word != 0) return C.refused;
-    for ([_]*pictures.MetafileRect{ &v.bounds, &v.frame }) |r| {
+    for ([_]*pictures.Metafile.Rect{ &v.bounds, &v.frame }) |r| {
         for ([_]*i32{ &r.left, &r.top, &r.right, &r.bottom }) |x| try c.little(i32, x);
     }
     try c.constant(" EMF");
@@ -759,7 +759,7 @@ pub fn metafile(c: anytype, v: *pictures.Metafile) @TypeOf(c.*).Error!void {
     for ([_]*u32{ &v.description_length, &v.description_offset, &v.palette_entries, &v.device_width, &v.device_height, &v.device_width_mm, &v.device_height_mm }) |w| try c.little(u32, w);
     try c.run(head[1] - emf_header_len, &v.header_rest);
     if (C.reads) {
-        var records: std.ArrayList(pictures.MetafileRecord) = .empty;
+        var records: std.ArrayList(pictures.Metafile.Record) = .empty;
         while (records.items.len == 0 or records.items[records.items.len - 1].type != emf_end_type) try metafileRecord(c, try records.addOne(c.arena));
         v.records = .of(records.items);
     } else for (@constCast(v.records.items())) |*x| try metafileRecord(c, x);
@@ -824,7 +824,7 @@ fn recordParts(kind: u32, d: []const u8) RecordParts {
     return if (framed) .{ .words = b.words, .info = info_len, .bits = bits_len } else .{};
 }
 
-fn metafileRecord(c: anytype, x: *pictures.MetafileRecord) @TypeOf(c.*).Error!void {
+fn metafileRecord(c: anytype, x: *pictures.Metafile.Record) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     var head: [2]u32 = @splat(0);
     var parts: RecordParts = .{};

@@ -10,14 +10,14 @@ const Ctx = law.Ctx;
 /// DRAFT: Calls `visit.text` on every text of `doc` but those of the documents it holds.
 fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     visit.text(doc.name.items());
-    for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
+    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
         for (files) |f| visit.text(f.name.items());
     }
     for (doc.undecoded.items()) |r| visit.text(r.name.items());
     for (doc.versions.items()) |s| visit.text(s.note.items());
     const Heaps = struct {
         inner: @TypeOf(visit),
-        pub fn value(h: *@This(), v: lw.Value) void {
+        pub fn value(h: *@This(), v: lw.tree.Value) void {
             if (v.kind == .text) h.inner.text(v.as.text.items());
             if (v.kind == .texts) {
                 for (v.as.texts.items()) |t| h.inner.text(t.items());
@@ -36,7 +36,7 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     if (doc.window_title) |t| visit.text(t.items());
     visit.text(doc.help_tag.items());
     each(doc.selector_names, visit);
-    for ([_]?*const lw.Path{ doc.help_path, doc.run_time_menu }) |p| {
+    for ([_]?*const lw.links.Path{ doc.help_path, doc.run_time_menu }) |p| {
         if (p) |x| each(x.components, visit);
     }
     if (doc.symbols) |all| {
@@ -45,18 +45,18 @@ fn texts(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
             visit.text(x.value.items());
         }
     }
-    for ([_]?*const lw.LinkList{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links }) |l| {
+    for ([_]?*const lw.links.Link.List{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links }) |l| {
         for ((l orelse continue).items.items()) |*link| linkTexts(link, visit);
     }
 }
 
-fn named(name: lw.Slice(lw.Slice(u8)), path: lw.Path, visit: anytype) void {
+fn named(name: lw.Slice(lw.Slice(u8)), path: lw.links.Path, visit: anytype) void {
     each(name, visit);
     each(path.components, visit);
 }
 
 /// DRAFT: Calls `visit.text` on every text of `link`.
-pub fn linkTexts(link: *const lw.Link, visit: anytype) void {
+pub fn linkTexts(link: *const lw.links.Link, visit: anytype) void {
     named(link.name, link.path, visit);
     named(link.unknown_target.name, link.unknown_target.path, visit);
     each(link.library_path.components, visit);
@@ -74,7 +74,7 @@ fn each(all: lw.Slice(lw.Slice(u8)), visit: anytype) void {
 }
 
 /// DRAFT: Calls `visit.text` on every text of `t` and of the base of a typedef.
-pub fn typeTexts(t: *const lw.Type, visit: anytype) void {
+pub fn typeTexts(t: *const lw.types.Type, visit: anytype) void {
     visit.text(t.label.items());
     switch (t.code.shape()) {
         .enumeration => each(t.as.enumeration.items, visit),
@@ -98,7 +98,7 @@ pub fn typeTexts(t: *const lw.Type, visit: anytype) void {
 
 const RoundTrip = struct {
     ctx: *Ctx,
-    page: lw.CodePage,
+    page: lw.versions.CodePage,
 
     fn text(s: *RoundTrip, utf8: []const u8) void {
         var arena: std.heap.ArenaAllocator = .init(s.ctx.gpa);
@@ -115,7 +115,7 @@ fn roundTrips(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn ofRegion(ctx: *Ctx, doc: *const lw.Doc) void {
-    const page: lw.CodePage = switch (doc.region) {
+    const page: lw.versions.CodePage = switch (doc.region) {
         .japanese => .shift_jis,
         .korean => .euc_kr,
         .chinese => .gbk,

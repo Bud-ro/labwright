@@ -2,7 +2,7 @@
 //! its signatures. Every type is laid out for C.
 
 const Object = @import("tree.zig").Object;
-const Path = @import("deps.zig").Path;
+const Path = @import("links.zig").Path;
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 const Variant = @import("tree.zig").Variant;

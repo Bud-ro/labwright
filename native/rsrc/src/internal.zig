@@ -17,7 +17,6 @@ pub const rsrc = struct {
     pub const text = @import("rsrc/text.zig");
     pub const zlib = @import("rsrc/zlib.zig");
 };
-pub const tree = @import("model/tree.zig");
 
 test {
     _ = @import("assert.zig");
@@ -33,7 +32,7 @@ test {
     _ = @import("rsrc/layouts.zig");
     _ = @import("rsrc/links.zig");
     _ = @import("model/pictures.zig");
-    _ = @import("model/deps.zig");
+    _ = @import("model/links.zig");
     _ = @import("rsrc/heap.zig");
     _ = @import("rsrc/maps.zig");
     _ = @import("rsrc/png.zig");

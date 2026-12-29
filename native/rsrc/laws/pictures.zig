@@ -77,7 +77,7 @@ fn imagesHold(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn walkImages(ctx: *Ctx, o: *const lw.Object) void {
+fn walkImages(ctx: *Ctx, o: *const lw.tree.Object) void {
     if (o.kind == .structure and o.as.structure.imageResID != 0 and o.as.structure.image == null) ctx.fail("{t} {d} names image {d}, which the document does not hold", .{ o.class, o.oid, o.as.structure.imageResID });
     if (o.class == .xnode and o.as.structure.imageResID == 0) ctx.fail("XNode {d} names no image", .{o.oid});
     internal.rsrc.heap.eachChild(o, ctx, walkImages);

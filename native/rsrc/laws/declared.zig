@@ -33,7 +33,7 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn ofDoc(ctx: *Ctx, doc: *const lw.Doc) ?*const lw.Settings {
+fn ofDoc(ctx: *Ctx, doc: *const lw.Doc) ?*const lw.versions.Settings {
     return doc.settings orelse {
         ctx.skip();
         return null;
@@ -48,10 +48,10 @@ fn patchZero(ctx: *Ctx, doc: *const lw.Doc) void {
 fn stagesNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.versions.len == 0 and doc.settings == null) return ctx.skip();
     for (doc.versions.items()) |s| {
-        if (std.enums.tagName(lw.Version.Stage, s.version.stage) == null) ctx.fail("vers {d} has stage {d}", .{ s.id, @backingInt(s.version.stage) });
+        if (std.enums.tagName(lw.versions.Version.Stage, s.version.stage) == null) ctx.fail("vers {d} has stage {d}", .{ s.id, @backingInt(s.version.stage) });
     }
     if (doc.settings) |s| {
-        if (std.enums.tagName(lw.Version.Stage, s.version.stage) == null) ctx.fail("the settings have stage {d}", .{@backingInt(s.version.stage)});
+        if (std.enums.tagName(lw.versions.Version.Stage, s.version.stage) == null) ctx.fail("the settings have stage {d}", .{@backingInt(s.version.stage)});
     }
 }
 

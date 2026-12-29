@@ -12,7 +12,7 @@ const heap = internal.rsrc.heap;
 /// DRAFT: Calls `visit.object(o)` on every object of the heaps of `doc` that `heap`, the block diagram when
 /// `diagram_only`, holds: those its members own and those of `rest`.
 fn walk(doc: *const lw.Doc, diagram_only: bool, visit: anytype) void {
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
         if (diagram_only and panel) continue;
         if (h) |present| Walk(@TypeOf(visit)).object(visit, present.root);
     }
@@ -20,13 +20,13 @@ fn walk(doc: *const lw.Doc, diagram_only: bool, visit: anytype) void {
 
 fn Walk(V: type) type {
     return struct {
-        fn object(visit: V, o: *const lw.Object) void {
+        fn object(visit: V, o: *const lw.tree.Object) void {
             visit.object(o);
             for (o.rest.items()) |f| value(visit, f.value);
             heap.eachChild(o, visit, object);
         }
 
-        fn value(visit: V, v: lw.Value) void {
+        fn value(visit: V, v: lw.tree.Value) void {
             switch (v.kind) {
                 .object => object(visit, v.as.object),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value),
@@ -51,11 +51,11 @@ fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc) void {
 const node_kinds = [_]lw.catalog.Kind{ .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure };
 const structure_kinds = [_]lw.catalog.Kind{ .structure, .loop, .flat_sequence, .case_structure };
 
-fn isNode(o: *const lw.Object) bool {
+fn isNode(o: *const lw.tree.Object) bool {
     return std.mem.findScalar(lw.catalog.Kind, &node_kinds, o.kind) != null;
 }
 
-fn isStructure(o: *const lw.Object) bool {
+fn isStructure(o: *const lw.tree.Object) bool {
     return std.mem.findScalar(lw.catalog.Kind, &structure_kinds, o.kind) != null;
 }
 
@@ -63,7 +63,7 @@ const NodeTerminals = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *NodeTerminals, o: *const lw.Object) void {
+    pub fn object(s: *NodeTerminals, o: *const lw.tree.Object) void {
         if (!isNode(o)) return;
         for (o.as.node.terminals.items(), 0..) |t, k| {
             const h = t.as.terminal_holder;
@@ -76,7 +76,7 @@ const NodeFrames = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *NodeFrames, o: *const lw.Object) void {
+    pub fn object(s: *NodeFrames, o: *const lw.tree.Object) void {
         if (!isNode(o)) return;
         const f = o.as.node.frame orelse return s.ctx.fail("node {d} of class 0x{x} lies in no frame", .{ o.oid, @backingInt(o.class) });
         var at = o.owner;
@@ -91,7 +91,7 @@ const BorderNodes = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *BorderNodes, o: *const lw.Object) void {
+    pub fn object(s: *BorderNodes, o: *const lw.tree.Object) void {
         if (std.mem.findScalar(lw.catalog.Class, &lw.catalog.border_nodes, o.class) == null) return;
         const frame = o.owner orelse return s.ctx.fail("border node {d} has no owner", .{o.oid});
         const structure = frame.owner orelse return s.ctx.fail("border node {d} lies in a frame of no structure", .{o.oid});
@@ -103,7 +103,7 @@ const TerminalNodes = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *TerminalNodes, o: *const lw.Object) void {
+    pub fn object(s: *TerminalNodes, o: *const lw.tree.Object) void {
         if (o.kind != .terminal_holder) return;
         const h = o.as.terminal_holder;
         const n = h.node orelse return s.ctx.fail("terminal {d} of class 0x{x} and role {t} has no node", .{ o.oid, @backingInt(o.class), h.role });
@@ -116,7 +116,7 @@ const WireEnds = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *WireEnds, o: *const lw.Object) void {
+    pub fn object(s: *WireEnds, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         var source_is_end = w.source == null;
@@ -133,29 +133,29 @@ const Indexers = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Indexers, o: *const lw.Object) void {
+    pub fn object(s: *Indexers, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
         const i = o.as.tunnel.indexer orelse return;
         if (@as(u32, @bitCast(i.objFlags)) == 0) return;
-        const outer = lw.resolved((o.typeDescIndex orelse return).*);
+        const outer = lw.types.resolved((o.typeDescIndex orelse return).*);
         // TODO: a tunnel that indexes a sub-array, a set or a map, whose element the law does not judge.
         if (outer.code != .array) return;
-        const inner = lw.resolved((i.typeDescIndex orelse return s.ctx.fail("the indexer {d} of tunnel {d} has no type", .{ i.oid, o.oid })).*);
+        const inner = lw.types.resolved((i.typeDescIndex orelse return s.ctx.fail("the indexer {d} of tunnel {d} has no type", .{ i.oid, o.oid })).*);
         const a = outer.as.array;
-        const element = lw.resolved(a.element);
+        const element = lw.types.resolved(a.element);
         const fits = if (a.dimensions.len == 1) inner == element or inner.code == element.code or (inner.code == .sub_string and element.code == .string) else inner.code == .sub_array or (inner.code == .array and inner.as.array.dimensions.len + 1 == a.dimensions.len);
         if (!fits) s.ctx.fail("the indexer {d} of tunnel {d} of {d} dimensions has a type of code {t}", .{ i.oid, o.oid, a.dimensions.len, inner.code });
     }
 };
 
-fn reference(o: *const lw.Object, id: lw.catalog.FieldId) ?*const lw.Object {
+fn reference(o: *const lw.tree.Object, id: lw.catalog.FieldId) ?*const lw.tree.Object {
     for (o.rest.items()) |f| {
         if (f.id == id and f.value.kind == .reference) return f.value.as.reference;
     }
     return null;
 }
 
-fn borderNodePairs(o: *const lw.Object) []const lw.Item {
+fn borderNodePairs(o: *const lw.tree.Object) []const lw.tree.Item {
     for (o.rest.items()) |f| {
         if (f.id == .border_node_pairs and f.value.kind == .list) return f.value.as.list.items.items();
     }
@@ -166,7 +166,7 @@ const InPlacePairs = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *InPlacePairs, o: *const lw.Object) void {
+    pub fn object(s: *InPlacePairs, o: *const lw.tree.Object) void {
         if (o.class != .in_place_element_structure) return;
         const frames = o.as.structure.frames.items();
         if (frames.len != 1) return s.ctx.fail("In Place Element structure {d} has {d} frames", .{ o.oid, frames.len });
@@ -195,7 +195,7 @@ const InPlaceRoles = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    fn outside(t: *const lw.Object, s: *const lw.Object) ?*const lw.Object {
+    fn outside(t: *const lw.tree.Object, s: *const lw.tree.Object) ?*const lw.tree.Object {
         const d = t.as.terminal_holder.dcoRef orelse return null;
         if (d.kind != .terminal) return null;
         for (d.as.terminal.terminals.items()) |x| {
@@ -204,7 +204,7 @@ const InPlaceRoles = struct {
         return null;
     }
 
-    fn check(s: *InPlaceRoles, o: *const lw.Object, n: *const lw.Object, left: bool) usize {
+    fn check(s: *InPlaceRoles, o: *const lw.tree.Object, n: *const lw.tree.Object, left: bool) usize {
         var values: usize = 0;
         var elements: usize = 0;
         for (n.as.node.terminals.items()) |t| {
@@ -216,11 +216,11 @@ const InPlaceRoles = struct {
                         s.ctx.fail("the value terminal {d} of border node {d} has no terminal outside", .{ t.oid, n.oid });
                         continue;
                     };
-                    if (x.as.terminal_holder.direction != if (left) lw.TerminalHolder.Direction.sink else .source) s.ctx.fail("the value terminal {d} outside border node {d} is a {t}", .{ x.oid, n.oid, x.as.terminal_holder.direction });
+                    if (x.as.terminal_holder.direction != if (left) lw.tree.TerminalHolder.Direction.sink else .source) s.ctx.fail("the value terminal {d} outside border node {d} is a {t}", .{ x.oid, n.oid, x.as.terminal_holder.direction });
                 },
                 .in_place_element => {
                     elements += 1;
-                    if (h.direction != if (left) lw.TerminalHolder.Direction.source else .sink) s.ctx.fail("the element terminal {d} of border node {d} is a {t}", .{ t.oid, n.oid, h.direction });
+                    if (h.direction != if (left) lw.tree.TerminalHolder.Direction.source else .sink) s.ctx.fail("the element terminal {d} of border node {d} is a {t}", .{ t.oid, n.oid, h.direction });
                 },
                 else => s.ctx.fail("terminal {d} of border node {d} has role {t}", .{ t.oid, n.oid, h.role }),
             }
@@ -229,7 +229,7 @@ const InPlaceRoles = struct {
         return elements;
     }
 
-    pub fn object(s: *InPlaceRoles, o: *const lw.Object) void {
+    pub fn object(s: *InPlaceRoles, o: *const lw.tree.Object) void {
         if (o.class != .in_place_element_structure) return;
         for (borderNodePairs(o)) |item| {
             if (item.value.kind != .object) continue;
@@ -247,7 +247,7 @@ const LibraryPaths = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *LibraryPaths, o: *const lw.Object) void {
+    pub fn object(s: *LibraryPaths, o: *const lw.tree.Object) void {
         if (o.kind != .call_library) return;
         const c = o.as.call_library;
         if (c.path.len != 0 and c.library.kind == .none) s.ctx.fail("the path of call {d} holds {d} bytes that are no flattened path", .{ o.oid, c.path.len });
@@ -259,7 +259,7 @@ const OneSource = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *OneSource, o: *const lw.Object) void {
+    pub fn object(s: *OneSource, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         if (w.source != null) return;
@@ -276,7 +276,7 @@ const Nets = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Nets, o: *const lw.Object) void {
+    pub fn object(s: *Nets, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const n = w.net orelse {
@@ -292,12 +292,12 @@ const Frames = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    fn own(s: *Frames, o: *const lw.Object, what: []const u8, f: ?*const lw.Object) void {
+    fn own(s: *Frames, o: *const lw.tree.Object, what: []const u8, f: ?*const lw.tree.Object) void {
         const x = f orelse return;
         if (x.owner != o) s.ctx.fail("the {s} frame of structure {d} is not its own", .{ what, o.oid });
     }
 
-    pub fn object(s: *Frames, o: *const lw.Object) void {
+    pub fn object(s: *Frames, o: *const lw.tree.Object) void {
         if (!isStructure(o)) return;
         const st = o.as.structure;
         for (st.frames.items(), 0..) |f, k| {
@@ -312,7 +312,7 @@ const Shown = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Shown, o: *const lw.Object) void {
+    pub fn object(s: *Shown, o: *const lw.tree.Object) void {
         if (!isStructure(o) or o.kind == .flat_sequence) return;
         const st = o.as.structure;
         if (st.frames.len == 0) return;
@@ -324,7 +324,7 @@ const PanelNames = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *PanelNames, o: *const lw.Object) void {
+    pub fn object(s: *PanelNames, o: *const lw.tree.Object) void {
         if (o.class != .panel_terminal) return;
         const label = o.as.terminal_holder.label orelse return;
         if (label.kind != .label) return s.ctx.fail("the label of panel terminal {d} is of class 0x{x}", .{ o.oid, @backingInt(label.class) });
@@ -344,7 +344,7 @@ fn topFrames(ctx: *Ctx, doc: *const lw.Doc) void {
 
 /// DRAFT: The ranges of a case structure: those of selectRangeList, or of selectRangeList2 that LabVIEW writes in its
 /// place.
-fn rangesOf(c: *const lw.CaseStructure) []const lw.CaseRange {
+fn rangesOf(c: *const lw.tree.CaseStructure) []const lw.tree.CaseRange {
     return if (c.selectRangeList.len != 0) c.selectRangeList.items() else c.selectRangeList2.items();
 }
 
@@ -352,7 +352,7 @@ const CaseRanges = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *CaseRanges, o: *const lw.Object) void {
+    pub fn object(s: *CaseRanges, o: *const lw.tree.Object) void {
         if (o.kind != .case_structure) return;
         const c = o.as.case_structure;
         if (c.selectRangeList.len != 0 and c.selectRangeList2.len != 0) s.ctx.fail("case structure {d} holds both lists of ranges", .{o.oid});
@@ -375,7 +375,7 @@ const RangeCounts = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *RangeCounts, o: *const lw.Object) void {
+    pub fn object(s: *RangeCounts, o: *const lw.tree.Object) void {
         if (o.kind != .case_structure) return;
         const n = rangesOf(o.as.case_structure).len;
         for (o.rest.items()) |f| {
@@ -391,13 +391,13 @@ const ShiftPairs = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *ShiftPairs, o: *const lw.Object) void {
+    pub fn object(s: *ShiftPairs, o: *const lw.tree.Object) void {
         if (o.kind != .terminal_holder) return;
         const h = o.as.terminal_holder;
         if (h.role != .shift_left and h.role != .shift_right) return;
         const p = h.pair orelse return s.ctx.fail("shift register terminal {d} has no pair", .{o.oid});
         const ph = p.as.terminal_holder;
-        const want: lw.TerminalHolder.Role = if (h.role == .shift_left) .shift_right else .shift_left;
+        const want: lw.tree.TerminalHolder.Role = if (h.role == .shift_left) .shift_right else .shift_left;
         if (ph.role != want or ph.frame != h.frame) s.ctx.fail("shift register terminal {d} pairs with {d} of role {t}", .{ o.oid, p.oid, ph.role });
         if (h.role == .shift_right and ph.pair != o) s.ctx.fail("the left side shift register terminal {d} pairs with does not pair back", .{o.oid});
     }
@@ -407,7 +407,7 @@ const Calls = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Calls, o: *const lw.Object) void {
+    pub fn object(s: *Calls, o: *const lw.tree.Object) void {
         if (o.kind != .sub_vi) return;
         if (o.as.sub_vi.link == null) s.ctx.fail("call {d} of class {t} names no link", .{ o.oid, o.class });
     }
@@ -422,7 +422,7 @@ const PanelTerminals = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *PanelTerminals, o: *const lw.Object) void {
+    pub fn object(s: *PanelTerminals, o: *const lw.tree.Object) void {
         if (o.class != .panel_terminal) return;
         const d = o.as.terminal_holder.dcoRef orelse return s.ctx.fail("panel terminal {d} names no object", .{o.oid});
         if (d.kind != .dco) return s.ctx.fail("panel terminal {d} names an object of class 0x{x}", .{ o.oid, @backingInt(d.class) });
@@ -434,7 +434,7 @@ const ControlLabels = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *ControlLabels, o: *const lw.Object) void {
+    pub fn object(s: *ControlLabels, o: *const lw.tree.Object) void {
         if (o.kind != .control) return;
         var label: ?usize = null;
         var caption: ?usize = null;
@@ -454,7 +454,7 @@ const ByName = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *ByName, o: *const lw.Object) void {
+    pub fn object(s: *ByName, o: *const lw.tree.Object) void {
         if (o.class != .bundle_by_name) return;
         var sinks: usize = 0;
         for (o.as.node.terminals.items()) |t| {
@@ -470,7 +470,7 @@ const InputIndicators = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *InputIndicators, o: *const lw.Object) void {
+    pub fn object(s: *InputIndicators, o: *const lw.tree.Object) void {
         if (o.kind != .terminal_holder or !o.objFlags.input) return;
         const d = o.as.terminal_holder.dcoRef orelse return;
         if (d.owner != o or !d.objFlags.indicator) return;
@@ -480,7 +480,7 @@ const InputIndicators = struct {
 };
 
 /// DRAFT: Whether `v` is a value whose flattened bytes are all zero.
-fn zero(v: lw.Value) bool {
+fn zero(v: lw.tree.Value) bool {
     return switch (v.kind) {
         .number => v.as.number == 0,
         .boolean => !v.as.boolean,
@@ -507,9 +507,9 @@ const UnstoredDefaults = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *UnstoredDefaults, o: *const lw.Object) void {
+    pub fn object(s: *UnstoredDefaults, o: *const lw.tree.Object) void {
         if (o.class != .constant) return;
-        var held: ?lw.Value = null;
+        var held: ?lw.tree.Value = null;
         var at: ?i32 = null;
         for (o.rest.items()) |f| {
             if (f.id == .defaultData and held == null) held = f.value;
@@ -523,8 +523,8 @@ const UnstoredDefaults = struct {
         if (k < 0 or k >= space.flags.len) return;
         const i: usize = @intCast(k);
         if (!space.flags.items()[i].bit_11) return;
-        if (space.values.len != 0 and !internal.eql(space.values.items()[i], lw.Value.empty)) return;
-        if (!zero(v)) s.ctx.fail("constant {d} of type {?t} holds a defaultData of kind {t} that is not zero", .{ o.oid, if (o.typeDescIndex) |t| lw.resolved(t.*).code else null, v.kind });
+        if (space.values.len != 0 and !internal.eql(space.values.items()[i], lw.tree.Value.empty)) return;
+        if (!zero(v)) s.ctx.fail("constant {d} of type {?t} holds a defaultData of kind {t} that is not zero", .{ o.oid, if (o.typeDescIndex) |t| lw.types.resolved(t.*).code else null, v.kind });
     }
 };
 
@@ -538,7 +538,7 @@ const Names = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Names, o: *const lw.Object) void {
+    pub fn object(s: *Names, o: *const lw.tree.Object) void {
         if (o.kind != .terminal_holder or s.doc.heap_types.len == 0) return;
         const d = o.as.terminal_holder.dcoRef orelse return;
         if (d.class != .by_name_terminal and d.class != .property_terminal and d.class != .xnode_terminal) return;
@@ -550,7 +550,7 @@ const TextRecords = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *TextRecords, o: *const lw.Object) void {
+    pub fn object(s: *TextRecords, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const named = if (o.kind == .label) o.as.label.textRecord else o.as.part.textRecord;
         for (o.rest.items()) |f| {
@@ -568,7 +568,7 @@ const RunsAscend = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *RunsAscend, o: *const lw.Object) void {
+    pub fn object(s: *RunsAscend, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const t = if (o.kind == .label) o.as.label.textRecField else o.as.part.textRecField;
         const runs = t.runs.items();
@@ -583,12 +583,12 @@ const RunFonts = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *RunFonts, o: *const lw.Object) void {
+    pub fn object(s: *RunFonts, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
         const t = if (o.kind == .label) o.as.label.textRecField else o.as.part.textRecField;
         const count = if (s.doc.fonts) |f| f.items.len else 0;
         for (t.runs.items()) |r| {
-            if (r.font + lw.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
+            if (r.font + lw.tree.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });
         }
     }
 };

@@ -4,14 +4,6 @@
 const Object = @import("tree.zig").Object;
 const Slice = @import("slice.zig").Slice;
 
-/// DRAFT: The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
-pub const LinkList = extern struct {
-    items: Slice(Link),
-    // TODO: whether the file stores a word per link of the front panel (FPEx) or block diagram (BDEx); what decides
-    // it is not known.
-    holds_extra: bool = false,
-};
-
 /// DRAFT: A file a document depends on. Every kind holds the members its layout stores; a member it does
 /// not store, or that the version that saved the file does not store, holds its default.
 pub const Link = extern struct {
@@ -60,6 +52,14 @@ pub const Link = extern struct {
     // TODO: a name and a path whose roles are not known.
     unknown_target: Named = .{},
     api: Api = .{},
+
+    /// DRAFT: The links of a VI as a whole, of its front panel, of its block diagram or of its data space.
+    pub const List = extern struct {
+        items: Slice(Link),
+        // TODO: whether the file stores a word per link of the front panel (FPEx) or block diagram (BDEx); what decides
+        // it is not known.
+        holds_extra: bool = false,
+    };
 
     /// DRAFT: The kind of a link, named by the four characters the file stores.
     pub const Kind = enum(u32) {

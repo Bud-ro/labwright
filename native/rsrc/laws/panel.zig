@@ -12,8 +12,8 @@ const max_dcos = 1 << 12;
 
 /// DRAFT: The DCOs of a front panel and the parameters of the connector pane, which the laws of this file share.
 const Front = struct {
-    dcos: std.ArrayList(*const lw.Object) = .empty,
-    parameters: []const @FieldType(@FieldType(lw.Type, "as"), "function").Parameter = &.{},
+    dcos: std.ArrayList(*const lw.tree.Object) = .empty,
+    parameters: []const @FieldType(@FieldType(lw.types.Type, "as"), "function").Parameter = &.{},
 
     fn of(ctx: *Ctx, doc: *const lw.Doc) ?Front {
         const fp = doc.front_panel orelse {
@@ -34,8 +34,8 @@ const Front = struct {
     }
 
     /// DRAFT: The DCO whose conNum is `slot`, or null where none or several are.
-    fn dcoAt(p: *const Front, slot: usize) ?*const lw.Object {
-        var found: ?*const lw.Object = null;
+    fn dcoAt(p: *const Front, slot: usize) ?*const lw.tree.Object {
+        var found: ?*const lw.tree.Object = null;
         for (p.dcos.items) |d| {
             if (d.as.dco.conNum != slot) continue;
             if (found != null) return null;
@@ -47,15 +47,15 @@ const Front = struct {
 
 const Collect = struct {
     gpa: std.mem.Allocator,
-    into: *std.ArrayList(*const lw.Object),
+    into: *std.ArrayList(*const lw.tree.Object),
 
-    fn object(c: *Collect, o: *const lw.Object) void {
+    fn object(c: *Collect, o: *const lw.tree.Object) void {
         if (o.kind == .dco) c.into.append(c.gpa, o) catch law.oom();
         for (o.rest.items()) |f| c.value(f.value);
         heap.eachChild(o, c, object);
     }
 
-    fn value(c: *Collect, v: lw.Value) void {
+    fn value(c: *Collect, v: lw.tree.Value) void {
         switch (v.kind) {
             .object => c.object(v.as.object),
             .record => for (v.as.record.rest.items()) |f| c.value(f.value),
@@ -65,7 +65,7 @@ const Collect = struct {
     }
 };
 
-fn isVoid(t: *const lw.Type) bool {
+fn isVoid(t: *const lw.types.Type) bool {
     return t.code == .void;
 }
 
@@ -148,7 +148,7 @@ fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn tdOffset(o: *const lw.Object) ?usize {
+fn tdOffset(o: *const lw.tree.Object) ?usize {
     for (o.rest.items()) |f| {
         if (f.id == .tdOffset and f.value.kind == .number and f.value.as.number >= 0) return @intCast(f.value.as.number);
     }
@@ -157,12 +157,12 @@ fn tdOffset(o: *const lw.Object) ?usize {
 
 /// DRAFT: The value a data space entry of a DCO holds of its control: the entry's value, or of a panel operation
 /// cluster the one member that holds bytes.
-fn heldValue(v: lw.Value, flags: lw.DataSpace.Flags) ?lw.Value {
+fn heldValue(v: lw.tree.Value, flags: lw.types.DataSpace.Flags) ?lw.tree.Value {
     if (!flags.panel_operation) return v;
     if (v.kind != .cluster) return null;
-    var found: ?lw.Value = null;
+    var found: ?lw.tree.Value = null;
     for (v.as.cluster.items()) |m| {
-        if (internal.eql(m, lw.Value.empty)) continue;
+        if (internal.eql(m, lw.tree.Value.empty)) continue;
         if (found != null) return null;
         found = m;
     }
@@ -183,7 +183,7 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
         const held = for (law.fieldsOf(arena.allocator(), doc, d)) |f| {
             if (f.id == .defaultData) break f.value;
         } else continue;
-        if (internal.eql(held, lw.Value.empty)) continue;
+        if (internal.eql(held, lw.tree.Value.empty)) continue;
         if (k >= space.values.len) continue;
         const entry = heldValue(space.values.items()[k], space.flags.items()[k]) orelse continue;
         const v = if (entry.kind == .object and entry.as.object == d) d.as.dco.defaultData else entry;

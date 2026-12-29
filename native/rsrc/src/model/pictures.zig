@@ -113,9 +113,9 @@ pub const Picc = extern struct {
 pub const Metafile = extern struct {
     id: i32,
     /// DRAFT: in device units
-    bounds: MetafileRect,
+    bounds: Rect,
     /// DRAFT: in hundredths of a millimeter
-    frame: MetafileRect,
+    frame: Rect,
     version: u32,
     /// DRAFT: the size of the metafile the header states
     size: u32,
@@ -133,25 +133,25 @@ pub const Metafile = extern struct {
     device_height_mm: u32,
     /// DRAFT: the bytes of the header past its fields
     header_rest: Slice(u8),
-    records: Slice(MetafileRecord),
+    records: Slice(Record),
     /// DRAFT: the bytes after the end record
     rest: Slice(u8),
-};
 
-pub const MetafileRect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
+    pub const Rect = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
 
-/// DRAFT: A record of a metafile: its type and its parameters, read as little-endian words where the type gives their
-/// layout: all of them for a record of a fixed layout, the fixed fields of a bitmap record or of a comment that holds a
-/// Windows metafile, followed by what those fields place.
-pub const MetafileRecord = extern struct {
-    type: u32,
-    words: Slice(u32) = .empty,
-    /// DRAFT: of a bitmap record, the header and colors of its bitmap
-    bitmap_info: Slice(u8) = .empty,
-    /// DRAFT: of a bitmap record, the pixels of its bitmap
-    bits: Slice(u8) = .empty,
-    /// DRAFT: of a comment, the Windows metafile it holds
-    windows_metafile: Slice(u8) = .empty,
-    /// DRAFT: the parameters not read
-    rest: Slice(u8) = .empty,
+    /// DRAFT: A record of a metafile: its type and its parameters, read as little-endian words where the type gives
+    /// their layout: all of them for a record of a fixed layout, the fixed fields of a bitmap record or of a comment
+    /// that holds a Windows metafile, followed by what those fields place.
+    pub const Record = extern struct {
+        type: u32,
+        words: Slice(u32) = .empty,
+        /// DRAFT: of a bitmap record, the header and colors of its bitmap
+        bitmap_info: Slice(u8) = .empty,
+        /// DRAFT: of a bitmap record, the pixels of its bitmap
+        bits: Slice(u8) = .empty,
+        /// DRAFT: of a comment, the Windows metafile it holds
+        windows_metafile: Slice(u8) = .empty,
+        /// DRAFT: the parameters not read
+        rest: Slice(u8) = .empty,
+    };
 };

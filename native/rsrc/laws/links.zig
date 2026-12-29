@@ -7,7 +7,7 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 
-fn lists(doc: *const lw.Doc) [4]?*const lw.LinkList {
+fn lists(doc: *const lw.Doc) [4]?*const lw.links.Link.List {
     return .{ doc.vi_links, doc.panel_links, doc.diagram_links, doc.data_space_links };
 }
 
@@ -19,7 +19,7 @@ fn listsDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn extraDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
-    const held = for ([_]?*const lw.LinkList{ doc.panel_links, doc.diagram_links }) |l| {
+    const held = for ([_]?*const lw.links.Link.List{ doc.panel_links, doc.diagram_links }) |l| {
         if (l != null and l.?.holds_extra) break true;
     } else false;
     if (law.undecoded(ctx, doc, &.{ "FPEx", "BDEx" }) == 0 and !held) ctx.skip();
@@ -38,7 +38,7 @@ fn byKind(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 fn usersInOwnHeap(ctx: *Ctx, doc: *const lw.Doc) void {
-    const heaps = [_]?*const lw.Heap{ null, doc.front_panel, doc.block_diagram, null };
+    const heaps = [_]?*const lw.tree.Heap{ null, doc.front_panel, doc.block_diagram, null };
     var any = false;
     for (lists(doc), heaps) |l, h| {
         const list = l orelse continue;
@@ -59,8 +59,8 @@ fn pathKindsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
         const list = l orelse continue;
         any = true;
         for (list.items.items()) |link| {
-            for ([_]lw.Path{ link.path, link.library_path, link.unknown_target.path }) |p| {
-                if (std.enums.tagName(lw.Path.Kind, p.kind) == null) ctx.fail("a path of kind {d}", .{@backingInt(p.kind)});
+            for ([_]lw.links.Path{ link.path, link.library_path, link.unknown_target.path }) |p| {
+                if (std.enums.tagName(lw.links.Path.Kind, p.kind) == null) ctx.fail("a path of kind {d}", .{@backingInt(p.kind)});
             }
         }
     }
@@ -102,7 +102,7 @@ fn namesClean(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
-fn pathClean(ctx: *Ctx, p: lw.Path) void {
+fn pathClean(ctx: *Ctx, p: lw.links.Path) void {
     var leading = p.kind == .relative;
     for (p.components.items(), 0..) |c, k| {
         leading = leading and c.len == 0;
@@ -129,7 +129,7 @@ fn librariesClean(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn bracketed(ctx: *Ctx, p: lw.Path) void {
+fn bracketed(ctx: *Ctx, p: lw.links.Path) void {
     for (p.components.items()) |c| {
         const t = c.items();
         if (t.len > 1 and t[0] == '<' and t[t.len - 1] == '>') ctx.fail("a path of kind {t} and base {t} holds the component {s}", .{ p.kind, p.base, t });

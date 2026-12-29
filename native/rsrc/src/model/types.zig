@@ -232,18 +232,18 @@ pub const FixedPoint = extern struct {
     encoding: u8,
     word_length: u16,
     integer_word_length: i32,
-    minimum: FixedPointValue,
-    maximum: FixedPointValue,
-    delta: FixedPointValue,
-};
+    minimum: FixedPoint.Value,
+    maximum: FixedPoint.Value,
+    delta: FixedPoint.Value,
 
-/// DRAFT: The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.
-pub const FixedPointValue = extern struct {
-    // TODO: 0 or 1, 1 for a negative value; what else it means is not known.
-    lead: u16,
-    word_length: u16,
-    integer_word_length: i32,
-    mantissa: i64,
+    /// DRAFT: The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.
+    pub const Value = extern struct {
+        // TODO: 0 or 1, 1 for a negative value; what else it means is not known.
+        lead: u16,
+        word_length: u16,
+        integer_word_length: i32,
+        mantissa: i64,
+    };
 };
 
 /// DRAFT: A data space: the run of the top types it holds values of, and how it holds each.

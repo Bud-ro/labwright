@@ -113,7 +113,7 @@ fn numericLabel(s: []const u8) bool {
     return true;
 }
 
-fn renderNumber(r: *const lw.CaseRange, out: *Buffer) bool {
+fn renderNumber(r: *const lw.tree.CaseRange, out: *Buffer) bool {
     if (r.lowBound == .single) {
         out.print("{d}", .{r.low});
     } else if (r.lowBound == .inclusive and r.highBound == .inclusive) {
@@ -126,7 +126,7 @@ fn renderNumber(r: *const lw.CaseRange, out: *Buffer) bool {
     return true;
 }
 
-fn textOf(o: *const lw.Object) []const u8 {
+fn textOf(o: *const lw.tree.Object) []const u8 {
     return switch (o.kind) {
         .label => internal.rsrc.diagram.labelText(o.as.label).items(),
         .part => o.as.part.textRecField.text.items(),
@@ -137,7 +137,7 @@ fn textOf(o: *const lw.Object) []const u8 {
 const Labels = struct {
     ctx: *Ctx,
 
-    fn object(s: *Labels, o: *const lw.Object) void {
+    fn object(s: *Labels, o: *const lw.tree.Object) void {
         if (o.kind == .case_structure) s.check(o);
         for (o.rest.items()) |f| {
             if (f.value.kind == .object) s.object(f.value.as.object);
@@ -145,7 +145,7 @@ const Labels = struct {
         heap.eachChild(o, s, object);
     }
 
-    fn check(s: *Labels, o: *const lw.Object) void {
+    fn check(s: *Labels, o: *const lw.tree.Object) void {
         const c = o.as.case_structure;
         const shown = c.structure.shown orelse return;
         const label = c.structure.selectorLabel orelse return;

@@ -9,7 +9,7 @@ const std = @import("std");
 const internal = @import("labwright_rsrc_internal");
 const abi = internal.c;
 const lw = internal.lw;
-const tree = internal.tree;
+const tree = lw.tree;
 
 // zlinter-disable declaration_naming function_naming - a list of types is a value the walk passes around, not a type
 

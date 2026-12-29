@@ -113,7 +113,7 @@ pub fn undecoded(ctx: *Ctx, doc: *const lw.Doc, tags: []const []const u8) usize 
 }
 
 /// DRAFT: The fields of `o` of `doc` as the file stores them, allocated with `arena`.
-pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.Object) []const lw.Field {
+pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.tree.Object) []const lw.tree.Field {
     return internal.rsrc.heap.fieldsOf(arena, o, doc.version()) catch oom();
 }
 
@@ -124,7 +124,7 @@ pub const Depths = struct {
     doc: *const lw.Doc,
     arenas: std.ArrayList(std.heap.ArenaAllocator) = .empty,
 
-    pub fn fields(d: *Depths, depth: usize, o: *const lw.Object) []const lw.Field {
+    pub fn fields(d: *Depths, depth: usize, o: *const lw.tree.Object) []const lw.tree.Field {
         while (d.arenas.items.len <= depth) d.arenas.append(d.gpa, .init(d.gpa)) catch oom();
         const arena = &d.arenas.items[depth];
         _ = arena.reset(.retain_capacity);
@@ -138,8 +138,8 @@ pub const Depths = struct {
 };
 
 /// DRAFT: Whether `o` is an object of `heap`.
-pub fn inHeap(heap: *const lw.Heap, o: *const lw.Object) bool {
-    var at: ?*const lw.Object = o;
+pub fn inHeap(heap: *const lw.tree.Heap, o: *const lw.tree.Object) bool {
+    var at: ?*const lw.tree.Object = o;
     while (at) |x| : (at = x.owner) {
         if (x == heap.root) return true;
     }

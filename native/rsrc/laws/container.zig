@@ -42,7 +42,7 @@ fn compressionFollowsVersion(ctx: *Ctx, file: []const u8) void {
     defer ctx.gpa.free(contents.resources);
     var inflater: internal.rsrc.zlib.Inflater = .{};
     defer inflater.deinit();
-    var saved: ?lw.Version = null;
+    var saved: ?lw.versions.Version = null;
     for (contents.resources) |r| {
         if (!std.mem.eql(u8, &r.tag, "vers") or r.id != lw.Doc.saved_by) continue;
         if (internal.rsrc.declared.readStamp(r.id, r.body)) |s| saved = s.stamp.version;
@@ -63,7 +63,7 @@ fn idsAscend(ctx: *Ctx, file: []const u8) void {
     }
 }
 
-fn before(a: lw.Resource, b: lw.Resource) bool {
+fn before(a: lw.Doc.Resource, b: lw.Doc.Resource) bool {
     return switch (std.mem.order(u8, &a.tag, &b.tag)) {
         .lt => true,
         .gt => false,
@@ -78,7 +78,7 @@ fn resourcesOrdered(ctx: *Ctx, doc: *const lw.Doc) void {
         const previous = undecoded[k - 1];
         if (!before(previous, r)) ctx.fail("{s} {d} follows {s} {d}", .{ &r.tag, r.id, &previous.tag, previous.id });
     }
-    for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
+    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
         for (files, 0..) |f, k| {
             if (k != 0 and f.id <= files[k - 1].id) ctx.fail("the file of id {d} follows that of id {d}", .{ f.id, files[k - 1].id });
         }
@@ -100,7 +100,7 @@ fn named(ctx: *Ctx, doc: *const lw.Doc) void {
 
 fn textsUtf8(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!std.unicode.utf8ValidateSlice(doc.name.items())) ctx.fail("the name is not UTF-8", .{});
-    for ([_][]const lw.File{ doc.members.items(), doc.instances.items() }) |files| {
+    for ([_][]const lw.Doc.File{ doc.members.items(), doc.instances.items() }) |files| {
         for (files) |f| {
             if (!std.unicode.utf8ValidateSlice(f.name.items())) ctx.fail("the name of the file of id {d} is not UTF-8", .{f.id});
         }

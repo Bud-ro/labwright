@@ -35,7 +35,7 @@ fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
     const v = doc.version() orelse return ctx.skip();
     const before = !v.atLeast(8, 6);
     var any = false;
-    for ([_]?*const *const lw.Type{ doc.connector_pane, doc.unknown_cpc2, doc.datalog_type }, [_]lw.Slice(lw.Type){ doc.connector_pane_types, doc.unknown_cpc2_types, doc.datalog_type_types }, [_][]const u8{ "CONP", "CPC2", "FPTD" }) |entry, own, tag| {
+    for ([_]?*const *const lw.types.Type{ doc.connector_pane, doc.unknown_cpc2, doc.datalog_type }, [_]lw.Slice(lw.types.Type){ doc.connector_pane_types, doc.unknown_cpc2_types, doc.datalog_type_types }, [_][]const u8{ "CONP", "CPC2", "FPTD" }) |entry, own, tag| {
         const e = entry orelse continue;
         any = true;
         if (before != (own.len != 0)) ctx.fail("{s} holds {d} types of its own in a file of LabVIEW {d}.{d}", .{ tag, own.len, v.major, v.minor });
@@ -44,7 +44,7 @@ fn ownRefs(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!any) ctx.skip();
 }
 
-fn namedBy(ctx: *Ctx, k: usize, v: lw.Value) void {
+fn namedBy(ctx: *Ctx, k: usize, v: lw.tree.Value) void {
     if (v.kind == .cluster) {
         for (v.as.cluster.items()) |m| namedBy(ctx, k, m);
         return;
@@ -76,10 +76,10 @@ fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
 }
 
 /// DRAFT: Calls `check(ctx, t)` on every type of `doc` and every base of a typedef.
-fn everyOne(ctx: *Ctx, doc: *const lw.Doc, comptime check: fn (*Ctx, *const lw.Type) void) void {
+fn everyOne(ctx: *Ctx, doc: *const lw.Doc, comptime check: fn (*Ctx, *const lw.types.Type) void) void {
     if (!anyDecoded(ctx, doc)) return;
     for (doc.types.items()) |*t| {
-        var at: *const lw.Type = t;
+        var at: *const lw.types.Type = t;
         check(ctx, at);
         while (at.code.shape() == .typedef) {
             at = at.as.typedef.base;
@@ -88,17 +88,17 @@ fn everyOne(ctx: *Ctx, doc: *const lw.Doc, comptime check: fn (*Ctx, *const lw.T
     }
 }
 
-fn enumItems(ctx: *Ctx, t: *const lw.Type) void {
+fn enumItems(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.code.shape() == .enumeration and t.as.enumeration.items.len == 0) ctx.fail("an enumeration with no items", .{});
 }
 
-fn codesNamed(ctx: *Ctx, t: *const lw.Type) void {
+fn codesNamed(ctx: *Ctx, t: *const lw.types.Type) void {
     if (std.enums.tagName(lw.catalog.TypeCode, t.code) == null) ctx.fail("type code 0x{x:0>2} is not named", .{@backingInt(t.code)});
     if (t.code.shape() == .refnum and std.enums.tagName(lw.catalog.RefnumKind, t.as.refnum.kind) == null) ctx.fail("refnum kind 0x{x:0>2} is not named", .{@backingInt(t.as.refnum.kind)});
     if (t.code.shape() == .measure and std.enums.tagName(lw.catalog.MeasureFlavor, t.as.measure) == null) ctx.fail("measure flavor 0x{x:0>2} is not named", .{@backingInt(t.as.measure)});
 }
 
-fn unknownBytes(ctx: *Ctx, t: *const lw.Type) void {
+fn unknownBytes(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.unknown.len == 0) return;
     if (t.code.shape() == .refnum) return ctx.fail("a refnum of kind 0x{x:0>2} holds {d} bytes not decoded", .{ @backingInt(t.as.refnum.kind), t.unknown.len });
     ctx.fail("a type of code 0x{x:0>2} holds {d} bytes not decoded", .{ @backingInt(t.code), t.unknown.len });
@@ -107,7 +107,7 @@ fn unknownBytes(ctx: *Ctx, t: *const lw.Type) void {
 const assembly_version = ", Version=";
 const auto_ref_ids = [_][]const u32{ &.{ 1, 4 }, &.{ 1, 2, 4 } };
 
-fn dotNetAutoRef(ctx: *Ctx, t: *const lw.Type) void {
+fn dotNetAutoRef(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.code.shape() != .refnum) return;
     const r = t.as.refnum;
     switch (r.kind) {
@@ -155,13 +155,13 @@ fn connectorPatterns(ctx: *Ctx, doc: *const lw.Doc) void {
     if (pane.*.code.shape() == .function and pane.*.as.function.connector.turn > 2) ctx.fail("the connector pane's turn is {d}", .{pane.*.as.function.connector.turn});
 }
 
-fn resolved(t: *const lw.Type) *const lw.Type {
+fn resolved(t: *const lw.types.Type) *const lw.types.Type {
     var at = t;
     while (at.code.shape() == .typedef) at = at.as.typedef.base;
     return at;
 }
 
-fn parameterFlags(ctx: *Ctx, t: *const lw.Type) void {
+fn parameterFlags(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.code.shape() != .function) return;
     for (t.as.function.parameters.items()) |p| {
         if (p.flags.bit_10 and !p.flags.output) ctx.fail("bit_10 on an input", .{});
@@ -203,7 +203,7 @@ const Scaled = struct {
         return .{ .m = x.m >> shift, .e = x.e + shift };
     }
 
-    fn of(v: lw.FixedPointValue) Scaled {
+    fn of(v: lw.types.FixedPoint.Value) Scaled {
         return .{ .m = v.mantissa, .e = v.integer_word_length - @as(i32, v.word_length) };
     }
 };
@@ -211,7 +211,7 @@ const Scaled = struct {
 const signed_bit = 0x40;
 const max_word_length = 64;
 
-fn fixedPointRanges(ctx: *Ctx, t: *const lw.Type) void {
+fn fixedPointRanges(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.code.shape() != .fixed_point) return;
     const x = t.as.fixed_point;
     const signed = x.encoding & signed_bit != 0;
@@ -219,7 +219,7 @@ fn fixedPointRanges(ctx: *Ctx, t: *const lw.Type) void {
     const e = x.integer_word_length - @as(i32, x.word_length);
     const top: u7 = @intCast(x.word_length - @intFromBool(signed));
     const want = [_]Scaled{ .{ .m = if (signed) -(@as(i128, 1) << top) else 0, .e = e }, .{ .m = (@as(i128, 1) << top) - 1, .e = e }, .{ .m = 1, .e = e } };
-    for (want, [_]lw.FixedPointValue{ x.minimum, x.maximum, x.delta }, [_][]const u8{ "minimum", "maximum", "delta" }) |w, v, name| {
+    for (want, [_]lw.types.FixedPoint.Value{ x.minimum, x.maximum, x.delta }, [_][]const u8{ "minimum", "maximum", "delta" }) |w, v, name| {
         const got = Scaled.of(v).reduced();
         const r = w.reduced();
         if (got.m != r.m or got.e != r.e) ctx.fail("the {s} is {d} * 2^{d}, not {d} * 2^{d}", .{ name, got.m, got.e, r.m, r.e });
@@ -227,7 +227,7 @@ fn fixedPointRanges(ctx: *Ctx, t: *const lw.Type) void {
     }
 }
 
-fn visit(comptime check: fn (*Ctx, *const lw.Type) void) fn (*Ctx, *const lw.Doc) void {
+fn visit(comptime check: fn (*Ctx, *const lw.types.Type) void) fn (*Ctx, *const lw.Doc) void {
     return struct {
         fn run(ctx: *Ctx, doc: *const lw.Doc) void {
             everyOne(ctx, doc, check);

@@ -25,7 +25,7 @@ const Doc = model.Doc;
 const DataSpace = @import("../model/types.zig").DataSpace;
 const Heap = @import("../model/tree.zig").Heap;
 const Icon = @import("../model/pictures.zig").Icon;
-const LinkList = @import("../model/deps.zig").LinkList;
+const LinkList = @import("../model/links.zig").Link.List;
 const Slice = @import("../model/slice.zig").Slice;
 const Region = versions.Region;
 const Settings = versions.Settings;
@@ -114,14 +114,14 @@ fn Many(comptime tag: *const [4]u8, comptime field: []const u8, comptime grammar
 }
 
 /// DRAFT: A resource an LLB keeps about one of its members, of the member's id and, where `named`, its name, that
-/// the member `field` of `model.File` holds through `grammar`.
+/// the member `field` of `Doc.File` holds through `grammar`.
 fn MemberRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime named: bool, comptime grammar: anytype) type {
     return struct {
         const t: Tag = tag.*;
         const name = field;
         const by_name = named;
         const g = grammar;
-        const T = @typeInfo(@typeInfo(@FieldType(model.File, field)).optional.child).pointer.child;
+        const T = @typeInfo(@typeInfo(@FieldType(Doc.File, field)).optional.child).pointer.child;
     };
 }
 
@@ -131,14 +131,14 @@ const about_members = .{
     MemberRes("STR#", "unknown_texts", true, layouts.shortPascalTexts),
 };
 /// DRAFT: A resource of a palette, its id that of the palette but where `counts_up`, that the member `field` of
-/// `model.Palette` holds through `grammar`.
+/// `Doc.Palette` holds through `grammar`.
 fn PaletteRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime up: bool, comptime grammar: anytype) type {
     return struct {
         const t: Tag = tag.*;
         const name = field;
         const counts_up = up;
         const g = grammar;
-        const T = @typeInfo(@typeInfo(@FieldType(model.Palette, field)).optional.child).pointer.child;
+        const T = @typeInfo(@typeInfo(@FieldType(Doc.Palette, field)).optional.child).pointer.child;
 
         /// DRAFT: The id of the palette of the resource of id `id`, which is negative.
         fn palette(id: i32) i32 {
@@ -283,10 +283,10 @@ fn is(tag: Tag, name: []const u8) bool {
 fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u8, depth: u32) container.Error!Doc {
     const contents = try container.read(arena, file);
     if (!order(contents.resources)) return error.Damaged;
-    var undecoded: std.ArrayList(model.Resource) = try .initCapacity(arena, contents.resources.len);
-    var members: std.ArrayList(model.File) = .empty;
-    var other_members: std.ArrayList(model.OtherFile) = .empty;
-    var instances: std.ArrayList(model.File) = .empty;
+    var undecoded: std.ArrayList(Doc.Resource) = try .initCapacity(arena, contents.resources.len);
+    var members: std.ArrayList(Doc.File) = .empty;
+    var other_members: std.ArrayList(Doc.OtherFile) = .empty;
+    var instances: std.ArrayList(Doc.File) = .empty;
     var stamps: std.ArrayList(Candidate(declared.Stamped)) = .empty;
     var read_settings: ?Candidate(declared.Read) = null;
     var name: Slice(u8) = .empty;
@@ -393,7 +393,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
     texts.appendAssumeCapacity(&name);
     for (undecoded.items) |*r| texts.appendAssumeCapacity(&r.name);
     for (read_icons.items) |*i| texts.appendAssumeCapacity(&i.name);
-    for ([_][]model.File{ members.items, instances.items }) |files| {
+    for ([_][]Doc.File{ members.items, instances.items }) |files| {
         for (files) |*f| texts.appendAssumeCapacity(&f.name);
     }
     for (other_members.items) |*f| texts.appendAssumeCapacity(&f.name);
@@ -592,7 +592,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
-    var palettes: std.ArrayList(model.Palette) = .empty;
+    var palettes: std.ArrayList(Doc.Palette) = .empty;
     for (undecoded.items) |r| {
         inline for (of_palettes) |P| {
             if (is(r.tag, &P.t) and P.palette(r.id) < 0 and r.name.len != 0) {
@@ -603,7 +603,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
-    std.mem.sort(model.Palette, palettes.items, {}, lessId);
+    std.mem.sort(Doc.Palette, palettes.items, {}, lessId);
     doc.palettes = .of(palettes.items);
     const listings_kept = for (undecoded.items) |r| {
         if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(arena, page, doc.version(), members.items, other_members.items, r.body.items());
@@ -683,7 +683,7 @@ fn readExtra(arena: std.mem.Allocator, list: *LinkList, body: []const u8, versio
     return r.done();
 }
 
-fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/deps.zig").Link)) Doc.EmitError![]u8 {
+fn writeList(scratch: std.mem.Allocator, doc: *const Doc, t: ListTag, items: Slice(@import("../model/links.zig").Link)) Doc.EmitError![]u8 {
     var l: links.List = .{ .root = rootOf(t, doc.kind), .qualified = .of(try qualifiedName(scratch, doc)), .links = items };
     return codec.encodeIn(links.list, .{ .gpa = scratch, .page = doc.code_page, .version = doc.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
 }
@@ -789,7 +789,7 @@ fn writeDirectory(scratch: std.mem.Allocator, doc: *const Doc) Doc.EmitError![]u
 
 /// DRAFT: Whether `body`, the directory of an LLB, lists the files of `members` and `others` in order of id, each by
 /// its id, name and kind, and sets what it lists of each.
-fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, members: []model.File, others: []model.OtherFile, body: []const u8) error{OutOfMemory}!bool {
+fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, members: []Doc.File, others: []Doc.OtherFile, body: []const u8) error{OutOfMemory}!bool {
     const all = try decodeWhole(Slice(layouts.Listed), layouts.directory, arena, page, version, body) orelse return false;
     if (all.len != members.len + others.len) return false;
     var m: usize = 0;
@@ -822,7 +822,7 @@ fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, mem
 // TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
 
 /// DRAFT: The palette of `id` in `all`, added where it has none; null where it has another name than `name`.
-fn paletteOf(arena: std.mem.Allocator, all: *std.ArrayList(model.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*model.Palette {
+fn paletteOf(arena: std.mem.Allocator, all: *std.ArrayList(Doc.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*Doc.Palette {
     for (all.items) |*p| {
         if (p.id == id) return if (std.mem.eql(u8, p.name.items(), name.items())) p else null;
     }
@@ -831,7 +831,7 @@ fn paletteOf(arena: std.mem.Allocator, all: *std.ArrayList(model.Palette), id: i
     return p;
 }
 
-fn lessId(_: void, a: model.Palette, b: model.Palette) bool {
+fn lessId(_: void, a: Doc.Palette, b: Doc.Palette) bool {
     return a.id < b.id;
 }
 
@@ -1057,7 +1057,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     }
     assert(named);
     for (doc.other_members.items()) |f| list.appendAssumeCapacity(.{ .tag = member, .id = f.id, .name = try stored(scratch, page, f.name.items()), .body = f.bytes.items() });
-    for ([_]struct { Tag, []const model.File }{ .{ member, doc.members.items() }, .{ instance, doc.instances.items() } }) |held| {
+    for ([_]struct { Tag, []const Doc.File }{ .{ member, doc.members.items() }, .{ instance, doc.instances.items() } }) |held| {
         for (held[1]) |*f| list.appendAssumeCapacity(.{ .tag = held[0], .id = f.id, .name = try stored(scratch, page, f.name.items()), .body = try emitFile(scratch, scratch, deflater, &f.doc, form) });
     }
     if (form == .stored) {

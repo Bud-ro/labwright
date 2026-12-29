@@ -10,10 +10,10 @@ const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
 const Image = @import("pictures.zig").Image;
 const info = @import("info.zig");
-const LinkList = @import("deps.zig").LinkList;
+const LinkList = @import("links.zig").Link.List;
 const Metafile = @import("pictures.zig").Metafile;
 const Object = @import("tree.zig").Object;
-const Path = @import("deps.zig").Path;
+const Path = @import("links.zig").Path;
 const Picc = @import("pictures.zig").Picc;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
@@ -177,16 +177,22 @@ pub const Doc = extern struct {
     /// DRAFT: what the data space links to; null when the document has no data space
     data_space_links: ?*const LinkList,
     /// DRAFT: the files of an LLB, ascending by id
-    members: Slice(File),
+    members: Slice(Doc.File),
     /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
     /// by id
-    other_members: Slice(OtherFile),
+    other_members: Slice(Doc.OtherFile),
     /// DRAFT: the palettes of a menu file or an LLB, ascending by id
-    palettes: Slice(Palette),
+    palettes: Slice(Doc.Palette),
     /// DRAFT: the instance VIs of an Express VI, ascending by id
-    instances: Slice(File),
+    instances: Slice(Doc.File),
     /// DRAFT: ascending by tag, then by id
-    undecoded: Slice(Resource),
+    undecoded: Slice(Doc.Resource),
+
+    pub const File = @import("document.zig").File;
+    pub const Listing = @import("document.zig").Listing;
+    pub const OtherFile = @import("document.zig").OtherFile;
+    pub const Palette = @import("document.zig").Palette;
+    pub const Resource = @import("document.zig").Resource;
 
     pub const Kind = enum(u32) {
         /// DRAFT: .vi, .vit, .vim
@@ -275,7 +281,7 @@ pub const Doc = extern struct {
 };
 
 /// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
-pub const File = extern struct {
+const File = extern struct {
     /// DRAFT: the id that ties the file to the other resources about it
     id: i32,
     /// DRAFT: empty when it has none
@@ -292,7 +298,7 @@ pub const File = extern struct {
 };
 
 /// DRAFT: A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
-pub const Palette = extern struct {
+const Palette = extern struct {
     id: i32,
     name: Slice(u8),
     // TODO: texts after a word that counts them, the file names of VIs among them (CPST); not decoded.
@@ -313,7 +319,7 @@ pub const Palette = extern struct {
 };
 
 /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
-pub const OtherFile = extern struct {
+const OtherFile = extern struct {
     id: i32,
     name: Slice(u8),
     bytes: Slice(u8),
@@ -322,7 +328,7 @@ pub const OtherFile = extern struct {
 };
 
 /// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
-pub const Listing = extern struct {
+const Listing = extern struct {
     /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
     kind: [4]u8,
     /// DRAFT: a version of the major version of LabVIEW that saved the member
@@ -336,7 +342,7 @@ pub const Listing = extern struct {
 
 /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it
 /// compressed.
-pub const Resource = extern struct {
+const Resource = extern struct {
     tag: [4]u8,
     id: i32,
     /// DRAFT: empty when it has none

@@ -6,7 +6,7 @@
 const std = @import("std");
 
 const codec = @import("codec.zig");
-const model = @import("../model/deps.zig");
+const model = @import("../model/links.zig");
 const Link = model.Link;
 const Path = model.Path;
 const Slice = @import("../model/slice.zig").Slice;

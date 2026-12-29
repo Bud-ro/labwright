@@ -9,10 +9,10 @@ const Ctx = law.Ctx;
 
 /// DRAFT: A field and where it sits: in which heap, and the object it is a field of, null for a field of
 /// a record.
-const Site = struct { panel: bool, owner: ?*const lw.Object, field: lw.Field };
+const Site = struct { panel: bool, owner: ?*const lw.tree.Object, field: lw.tree.Field };
 
 /// DRAFT: An object, its fields as the file stores them, and the object whose field holds it.
-pub const Held = struct { object: *const lw.Object, fields: []const lw.Field, holder: ?*const lw.Object };
+pub const Held = struct { object: *const lw.tree.Object, fields: []const lw.tree.Field, holder: ?*const lw.tree.Object };
 
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
 /// that it declares on every part of the heaps of `doc`.
@@ -20,7 +20,7 @@ pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
     var depths: law.Depths = .{ .gpa = gpa, .doc = doc };
     defer depths.deinit();
     const w: Walker = .{ .depths = &depths };
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }, [_]bool{ true, false }) |h, panel| {
         if (h) |heap| w.object(heap.root, null, panel, 0, visit);
     }
 }
@@ -32,20 +32,20 @@ fn call(visit: anytype, comptime name: []const u8, part: anytype) void {
 const Walker = struct {
     depths: *law.Depths,
 
-    fn object(w: Walker, o: *const lw.Object, holder: ?*const lw.Object, panel: bool, depth: usize, visit: anytype) void {
+    fn object(w: Walker, o: *const lw.tree.Object, holder: ?*const lw.tree.Object, panel: bool, depth: usize, visit: anytype) void {
         const all = w.depths.fields(depth, o);
         call(visit, "object", Held{ .object = o, .fields = all, .holder = holder });
         w.fields(all, panel, o, o, depth, visit);
     }
 
-    fn fields(w: Walker, all: []const lw.Field, panel: bool, owner: ?*const lw.Object, holder: *const lw.Object, depth: usize, visit: anytype) void {
+    fn fields(w: Walker, all: []const lw.tree.Field, panel: bool, owner: ?*const lw.tree.Object, holder: *const lw.tree.Object, depth: usize, visit: anytype) void {
         for (all) |f| {
             call(visit, "field", Site{ .panel = panel, .owner = owner, .field = f });
             w.value(f.value, panel, holder, depth, visit);
         }
     }
 
-    fn value(w: Walker, v: lw.Value, panel: bool, holder: *const lw.Object, depth: usize, visit: anytype) void {
+    fn value(w: Walker, v: lw.tree.Value, panel: bool, holder: *const lw.tree.Object, depth: usize, visit: anytype) void {
         call(visit, "value", v);
         switch (v.kind) {
             .object => w.object(v.as.object, holder, panel, depth + 1, visit),
@@ -74,7 +74,7 @@ fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc) void {
 
 const Oids = struct {
     gpa: std.mem.Allocator,
-    seen: std.AutoHashMapUnmanaged(u32, *const lw.Object) = .empty,
+    seen: std.AutoHashMapUnmanaged(u32, *const lw.tree.Object) = .empty,
     duplicates: u32 = 0,
 
     pub fn object(s: *Oids, held: Held) void {
@@ -110,9 +110,9 @@ fn childrenOwned(ctx: *Ctx, doc: *const lw.Doc) void {
     var count: Count = .{};
     walk(ctx.gpa, doc, &count);
     var reached: usize = 0;
-    var stack: std.ArrayList(*const lw.Object) = .empty;
+    var stack: std.ArrayList(*const lw.tree.Object) = .empty;
     defer stack.deinit(ctx.gpa);
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
         stack.append(ctx.gpa, (h orelse continue).root) catch law.oom();
     }
     while (stack.pop()) |o| {
@@ -130,7 +130,7 @@ const References = struct {
     ctx: *Ctx,
     null_ones: u32 = 0,
 
-    pub fn value(s: *References, v: lw.Value) void {
+    pub fn value(s: *References, v: lw.tree.Value) void {
         if (v.kind != .reference) return;
         const target = v.as.reference orelse {
             s.null_ones += 1;
@@ -183,7 +183,7 @@ fn fieldIdsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 const Lists = struct {
     ctx: *Ctx,
 
-    pub fn list(s: *Lists, l: *const lw.List) void {
+    pub fn list(s: *Lists, l: *const lw.tree.List) void {
         var next: u32 = 0;
         for (l.items.items()) |item| {
             if (item.index < next) s.ctx.fail("a list item of index {d} follows one of index {d}", .{ item.index, next - 1 });
@@ -201,7 +201,7 @@ fn listItemsInRange(ctx: *Ctx, doc: *const lw.Doc) void {
 
 fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc) void {
     if (!anyHeap(ctx, doc)) return;
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
         const heap = h orelse continue;
         if (heap.root.class != .root) ctx.fail("a heap's root is of class 0x{x:0>4}", .{@backingInt(heap.root.class)});
     }
@@ -322,7 +322,7 @@ const plot_name = 0x027;
 const PlotNames = struct {
     ctx: *Ctx,
 
-    pub fn record(s: *PlotNames, r: *const lw.Record) void {
+    pub fn record(s: *PlotNames, r: *const lw.tree.Record) void {
         if (@backingInt(r.class) != plot_class) return;
         for (r.rest.items()) |f| {
             if (@backingInt(f.id) != plot_name) continue;
@@ -348,7 +348,7 @@ const PlotImages = struct {
         }
     }
 
-    fn holds(v: lw.Value) bool {
+    fn holds(v: lw.tree.Value) bool {
         if (v.kind != .record) return false;
         const rest = v.as.record.rest.items();
         if (rest.len != plot_image_fields.len) return false;
@@ -429,10 +429,10 @@ fn declared(holder: ?lw.catalog.Class, id: lw.catalog.FieldId) lw.catalog.Holds 
     return .number;
 }
 
-fn kindOf(holds: lw.catalog.Holds) lw.Value.Kind {
+fn kindOf(holds: lw.catalog.Holds) lw.tree.Value.Kind {
     return switch (holds) {
         .typed_least, .typed_flat => .typed,
-        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type => |h| @field(lw.Value.Kind, @tagName(h)),
+        inline .number, .boolean, .bytes, .text, .texts, .rect, .point, .color, .type => |h| @field(lw.tree.Value.Kind, @tagName(h)),
     };
 }
 
@@ -441,11 +441,11 @@ const Holding = struct {
     depths: *law.Depths,
     typeless: bool,
 
-    fn fields(s: *Holding, all: []const lw.Field, holder: ?lw.catalog.Class, depth: usize) void {
+    fn fields(s: *Holding, all: []const lw.tree.Field, holder: ?lw.catalog.Class, depth: usize) void {
         for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder, depth);
     }
 
-    fn value(s: *Holding, v: lw.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class, depth: usize) void {
+    fn value(s: *Holding, v: lw.tree.Value, holds: lw.catalog.Holds, id: lw.catalog.FieldId, holder: ?lw.catalog.Class, depth: usize) void {
         switch (v.kind) {
             .object => return s.fields(s.depths.fields(depth + 1, v.as.object), null, depth + 1),
             .record => return s.fields(v.as.record.rest.items(), v.as.record.class, depth),
@@ -471,7 +471,7 @@ fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = doc.types.len == 0 };
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |heap| {
         if (heap) |present| h.fields(depths.fields(0, present.root), null, 0);
     }
 }
@@ -479,7 +479,7 @@ fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc) void {
 const TextsUtf8 = struct {
     ctx: *Ctx,
 
-    pub fn value(s: *TextsUtf8, v: lw.Value) void {
+    pub fn value(s: *TextsUtf8, v: lw.tree.Value) void {
         if (v.kind == .text and !std.unicode.utf8ValidateSlice(v.as.text.items())) s.ctx.fail("a text that is not UTF-8", .{});
     }
 };
@@ -501,10 +501,10 @@ const NamedTypes = struct {
     doc: *const lw.Doc,
     lowest: ?usize = null,
 
-    pub fn value(s: *NamedTypes, v: lw.Value) void {
+    pub fn value(s: *NamedTypes, v: lw.tree.Value) void {
         if (v.kind != .type) return;
         const run = s.doc.heap_types;
-        const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.Type);
+        const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.types.Type);
         if (at >= run.len) return s.ctx.fail("a field names an entry outside the heap types", .{});
         s.lowest = @min(s.lowest orelse at, at);
     }
@@ -520,7 +520,7 @@ fn typesInRun(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 /// DRAFT: The first object of class `class` under `o`, depth first, those of `rest` first.
-fn firstUnder(o: *const lw.Object, class: lw.catalog.Class) ?*const lw.Object {
+fn firstUnder(o: *const lw.tree.Object, class: lw.catalog.Class) ?*const lw.tree.Object {
     for (o.rest.items()) |f| {
         if (firstIn(f.value, class)) |found| return found;
     }
@@ -531,14 +531,14 @@ fn firstUnder(o: *const lw.Object, class: lw.catalog.Class) ?*const lw.Object {
 
 const Find = struct {
     class: lw.catalog.Class,
-    found: ?*const lw.Object = null,
+    found: ?*const lw.tree.Object = null,
 
-    fn visit(f: *Find, child: *const lw.Object) void {
+    fn visit(f: *Find, child: *const lw.tree.Object) void {
         if (f.found == null) f.found = if (child.class == f.class) child else firstUnder(child, f.class);
     }
 };
 
-fn firstIn(v: lw.Value, class: lw.catalog.Class) ?*const lw.Object {
+fn firstIn(v: lw.tree.Value, class: lw.catalog.Class) ?*const lw.tree.Object {
     switch (v.kind) {
         .object => return if (v.as.object.class == class) v.as.object else firstUnder(v.as.object, class),
         .record => for (v.as.record.rest.items()) |f| {
@@ -552,16 +552,16 @@ fn firstIn(v: lw.Value, class: lw.catalog.Class) ?*const lw.Object {
     return null;
 }
 
-fn fieldOf(o: *const lw.Object, id: lw.catalog.FieldId) ?lw.Value {
+fn fieldOf(o: *const lw.tree.Object, id: lw.catalog.FieldId) ?lw.tree.Value {
     for (o.rest.items()) |f| {
         if (f.id == id) return f.value;
     }
     return null;
 }
 
-const Ring = struct { values: ?*const lw.List, items: usize, shown: ?i32 };
+const Ring = struct { values: ?*const lw.tree.List, items: usize, shown: ?i32 };
 
-fn ringOf(checked: ?*Ctx, ring: *const lw.Object) Ring {
+fn ringOf(checked: ?*Ctx, ring: *const lw.tree.Object) Ring {
     var out: Ring = .{ .values = null, .items = 0, .shown = null };
     if (fieldOf(ring, .ring_values)) |v| {
         if (v.kind == .list) out.values = v.as.list;
@@ -573,7 +573,7 @@ fn ringOf(checked: ?*Ctx, ring: *const lw.Object) Ring {
     const values = out.values orelse return out;
     const double = if (objectType(ring)) |t| t.code == .dbl else false;
     for (values.items.items()) |item| {
-        const want: lw.Value.Kind = if (double) .double else .integer;
+        const want: lw.tree.Value.Kind = if (double) .double else .integer;
         if (item.value.kind != want) if (checked) |ctx| ctx.fail("a ring value of kind {t} in a ring of type DBL {}", .{ item.value.kind, double });
     }
     if (values.items.len != out.items or values.len != out.items) if (checked) |ctx| ctx.fail("{d} values for {d} items", .{ values.items.len, out.items });
@@ -643,11 +643,11 @@ fn valued(comptime kind: lw.catalog.Kind) fn (*Ctx, *const lw.Doc) void {
 
 /// DRAFT: Calls `check(ctx, owner, id, value)` on every value of a field or list item under `o`, `owner` the
 /// innermost object, with the fields of each object as the file stores them.
-fn eachUnder(ctx: *Ctx, depths: *law.Depths, depth: usize, o: *const lw.Object, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+fn eachUnder(ctx: *Ctx, depths: *law.Depths, depth: usize, o: *const lw.tree.Object, comptime check: fn (*Ctx, *const lw.tree.Object, lw.catalog.FieldId, lw.tree.Value) void) void {
     for (depths.fields(depth, o)) |f| underValue(ctx, depths, depth, o, f.id, f.value, check);
 }
 
-fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value, comptime check: fn (*Ctx, *const lw.Object, lw.catalog.FieldId, lw.Value) void) void {
+fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value, comptime check: fn (*Ctx, *const lw.tree.Object, lw.catalog.FieldId, lw.tree.Value) void) void {
     check(ctx, owner, id, v);
     switch (v.kind) {
         .object => eachUnder(ctx, depths, depth + 1, v.as.object, check),
@@ -657,10 +657,10 @@ fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.Obj
     }
 }
 
-fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value) void {
+fn typedRead(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
     if (v.kind != .typed) return;
     const t = objectType(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
-    const r = lw.resolved(t);
+    const r = lw.types.resolved(t);
     if (r.code == .refnum) return ctx.fail("field 0x{x}: {d} bytes of a refnum of kind 0x{x}", .{ @backingInt(id), v.as.typed.len, @backingInt(r.as.refnum.kind) });
     ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), v.as.typed.len, @backingInt(t.code) });
 }
@@ -668,7 +668,7 @@ fn typedRead(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.V
 const seconds_1970 = 2_082_844_800;
 const seconds_2100 = 6_185_289_600;
 
-fn dated(ctx: *Ctx, owner: *const lw.Object, id: lw.catalog.FieldId, v: lw.Value) void {
+fn dated(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
     switch (v.kind) {
         .timestamp => {
             const t = v.as.timestamp;
@@ -685,7 +685,7 @@ fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
         if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, dated);
     }
 }
@@ -694,7 +694,7 @@ fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.types.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+    for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
         if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, typedRead);
     }
 }

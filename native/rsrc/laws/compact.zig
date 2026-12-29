@@ -15,7 +15,7 @@ fn olderHeaps(ctx: *Ctx, doc: *const lw.Doc) void {
 
 const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
 
-fn valuesCalledFor(n: *const lw.CompactNode) u64 {
+fn valuesCalledFor(n: *const lw.tree.CompactNode) u64 {
     var wanted: u64 = 0;
     switch (n.form) {
         .object, .reference => wanted += @intFromBool(n.keeps_uid),
@@ -30,7 +30,7 @@ fn valuesCalledFor(n: *const lw.CompactNode) u64 {
 
 fn valuesCounted(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.compact_front_panel == null and doc.compact_block_diagram == null) return ctx.skip();
-    for ([_]?*const lw.CompactHeap{ doc.compact_front_panel, doc.compact_block_diagram }) |heap| {
+    for ([_]?*const lw.tree.CompactHeap{ doc.compact_front_panel, doc.compact_block_diagram }) |heap| {
         const h = heap orelse continue;
         const wanted = valuesCalledFor(&h.root);
         if (wanted != h.unknown_values.len) ctx.fail("{d} values where its nodes call for {d}", .{ h.unknown_values.len, wanted });

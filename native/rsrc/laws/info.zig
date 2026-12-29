@@ -26,7 +26,7 @@ fn decodedAll(comptime tags: []const []const u8) fn (*Ctx, *const lw.Doc) void {
 fn foldedOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
     const bd = doc.block_diagram orelse return ctx.skip();
     if (doc.constant_folded == null and doc.loop_invariant == null) return ctx.skip();
-    for ([_]?*const lw.Slice(*const lw.Object){ doc.constant_folded, doc.loop_invariant }) |all| {
+    for ([_]?*const lw.Slice(*const lw.tree.Object){ doc.constant_folded, doc.loop_invariant }) |all| {
         for ((all orelse continue).items()) |o| {
             if (!law.inHeap(bd, o)) ctx.fail("object {d} is not of the block diagram", .{o.oid});
         }
@@ -34,7 +34,7 @@ fn foldedOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 /// DRAFT: The class of the nearest structure that holds `o` and is not itself the root's, or null.
-fn nearestStructure(o: *const lw.Object) ?lw.catalog.Class {
+fn nearestStructure(o: *const lw.tree.Object) ?lw.catalog.Class {
     var at = o.owner;
     while (at) |x| : (at = x.owner) {
         switch (x.kind) {
@@ -144,7 +144,7 @@ fn uidLists(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.unknown_nuid) |l| for (l.items()) |o| {
         if (!law.inHeap(bd, o)) ctx.fail("NUID names object {d}, not of the block diagram", .{o.oid});
     };
-    for ([_]?*const lw.Slice(lw.NumberedObject){ doc.unknown_suid, doc.unknown_bnid }) |list| {
+    for ([_]?*const lw.Slice(lw.info.NumberedObject){ doc.unknown_suid, doc.unknown_bnid }) |list| {
         for ((list orelse continue).items()) |p| {
             if (!law.inHeap(bd, p.object)) ctx.fail("object {d} is not of the block diagram", .{p.object.oid});
         }
@@ -193,7 +193,7 @@ fn bookmarksOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
     for (b.items.items()) |x| check(ctx, bd, x);
 }
 
-fn check(ctx: *Ctx, bd: *const lw.Heap, b: lw.Bookmark) void {
+fn check(ctx: *Ctx, bd: *const lw.tree.Heap, b: lw.info.Bookmark) void {
     if (b.label.kind != .label or !law.inHeap(bd, b.label)) ctx.fail("bookmark {s} names object {d}, no label of the block diagram", .{ b.name.items(), b.label.oid });
     if (std.mem.findScalar(u8, b.name.items(), '#') == null) ctx.fail("bookmark {s} holds no #", .{b.name.items()});
 }
@@ -308,7 +308,7 @@ fn polymorphicMenu(ctx: *Ctx, doc: *const lw.Doc) void {
 
 fn objectTagsOwn(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.panel_tags == null and doc.diagram_tags == null) return ctx.skip();
-    for ([_]?*const lw.Slice(lw.ObjectTags){ doc.panel_tags, doc.diagram_tags }, [_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |all, heap| {
+    for ([_]?*const lw.Slice(lw.info.ObjectTags){ doc.panel_tags, doc.diagram_tags }, [_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |all, heap| {
         for ((all orelse continue).items()) |t| {
             if (heap == null or !law.inHeap(heap.?, t.object)) ctx.fail("tags of object {d}, not of its heap", .{t.object.oid});
         }
@@ -377,11 +377,11 @@ pub const laws = [_]law.Spec{
     .{ .name = "fonts_predefined", .statement = "every font table holds at least the three predefined fonts", .check = .{ .document = fontsNamed } },
 };
 
-fn eachTag(doc: *const lw.Doc, context: anytype, comptime visit: fn (@TypeOf(context), *const lw.NamedValue) void) void {
+fn eachTag(doc: *const lw.Doc, context: anytype, comptime visit: fn (@TypeOf(context), *const lw.info.NamedValue) void) void {
     if (doc.tags) |all| {
         for (all.items()) |*t| visit(context, t);
     }
-    for ([_]?*const lw.Slice(lw.ObjectTags){ doc.panel_tags, doc.diagram_tags }) |objects| {
+    for ([_]?*const lw.Slice(lw.info.ObjectTags){ doc.panel_tags, doc.diagram_tags }) |objects| {
         for ((objects orelse continue).items()) |o| {
             for (o.tags.items()) |*t| visit(context, t);
         }
@@ -391,7 +391,7 @@ fn eachTag(doc: *const lw.Doc, context: anytype, comptime visit: fn (@TypeOf(con
 fn iconEdits(ctx: *Ctx, doc: *const lw.Doc) void {
     var seen = false;
     eachTag(doc, .{ ctx, &seen }, struct {
-        fn visit(c: struct { *Ctx, *bool }, t: *const lw.NamedValue) void {
+        fn visit(c: struct { *Ctx, *bool }, t: *const lw.info.NamedValue) void {
             const named = std.mem.eql(u8, t.name.items(), "NI_IconEditor");
             if (named) c[1].* = true;
             if (named and t.icon_edit == null) c[0].fail("a tag NI_IconEditor holds no icon edit: {s}", .{leadOf(t.value.value)});
@@ -402,7 +402,7 @@ fn iconEdits(ctx: *Ctx, doc: *const lw.Doc) void {
 }
 
 /// DRAFT: The line break and the byte after the text that leads the bytes of `v`.
-fn leadOf(v: lw.Value) []const u8 {
+fn leadOf(v: lw.tree.Value) []const u8 {
     if (v.kind != .bytes) return "no bytes";
     const b = v.as.bytes.items();
     const k = std.mem.findAny(u8, b, "\r\n") orelse return "no line break";
@@ -415,7 +415,7 @@ fn leadOf(v: lw.Value) []const u8 {
 fn layerForms(ctx: *Ctx, doc: *const lw.Doc) void {
     var seen = false;
     eachTag(doc, .{ ctx, &seen }, struct {
-        fn visit(c: struct { *Ctx, *bool }, t: *const lw.NamedValue) void {
+        fn visit(c: struct { *Ctx, *bool }, t: *const lw.info.NamedValue) void {
             const edit = t.icon_edit orelse return;
             c[1].* = true;
             for (edit.layers.items()) |l| {

@@ -17,13 +17,13 @@ fn walk(doc: *const lw.Doc, visit: anytype) void {
 
 fn Walk(V: type) type {
     return struct {
-        fn object(visit: V, o: *const lw.Object) void {
+        fn object(visit: V, o: *const lw.tree.Object) void {
             visit.object(o);
             for (o.rest.items()) |f| value(visit, f.value);
             heap.eachChild(o, visit, object);
         }
 
-        fn value(visit: V, v: lw.Value) void {
+        fn value(visit: V, v: lw.tree.Value) void {
             switch (v.kind) {
                 .object => object(visit, v.as.object),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value),
@@ -48,7 +48,7 @@ const RoutesRead = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *RoutesRead, o: *const lw.Object) void {
+    pub fn object(s: *RoutesRead, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         for (o.rest.items()) |f| {
             if (f.id == .compressedWireTable) s.ctx.fail("wire {d} keeps a compressedWireTable of {d} bytes in rest", .{ o.oid, f.value.as.bytes.len });
@@ -61,7 +61,7 @@ const RouteShapes = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *RouteShapes, o: *const lw.Object) void {
+    pub fn object(s: *RouteShapes, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const ends = w.terminals.len;
@@ -74,12 +74,12 @@ const RouteShapes = struct {
     }
 };
 
-fn placed(t: *const lw.Object) bool {
+fn placed(t: *const lw.tree.Object) bool {
     const a = t.as.terminal_holder.area;
     return a.right != a.left or a.bottom != a.top;
 }
 
-fn partClass(t: *const lw.Object) []const u8 {
+fn partClass(t: *const lw.tree.Object) []const u8 {
     if (t.class == .panel_terminal) return "panel_terminal";
     const d = t.as.terminal_holder.dcoRef orelse return "none";
     return @tagName(d.class);
@@ -89,7 +89,7 @@ const PathsClose = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *PathsClose, o: *const lw.Object) void {
+    pub fn object(s: *PathsClose, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         if (w.compressedWireTable.shape != .path or w.terminals.len != 2) return;
@@ -108,7 +108,7 @@ const TreesReach = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *TreesReach, o: *const lw.Object) void {
+    pub fn object(s: *TreesReach, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         if (w.compressedWireTable.shape != .tree or w.segments.len == 0) return;
@@ -126,7 +126,7 @@ const Walked = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Walked, o: *const lw.Object) void {
+    pub fn object(s: *Walked, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const r = w.compressedWireTable;
@@ -147,7 +147,7 @@ const AxisAligned = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *AxisAligned, o: *const lw.Object) void {
+    pub fn object(s: *AxisAligned, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         for (o.as.wire.segments.items()) |g| {
             if (g.from.v != g.to.v and g.from.h != g.to.h) s.ctx.fail("a segment of wire {d} is neither horizontal nor vertical", .{o.oid});
@@ -159,7 +159,7 @@ const EndsOnSegments = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *EndsOnSegments, o: *const lw.Object) void {
+    pub fn object(s: *EndsOnSegments, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const segs = w.segments.items();
@@ -168,7 +168,7 @@ const EndsOnSegments = struct {
             const g = segs[e.segment];
             const at = if (k == 0) g.from else g.to;
             if (!std.meta.eql(at, e.point)) s.ctx.fail("end {d} of wire {d} lies off its segment", .{ k, o.oid });
-            if (std.mem.findScalar(?*const lw.Object, w.terminals.items(), e.terminal) == null) s.ctx.fail("end {d} of wire {d} names no end of it", .{ k, o.oid });
+            if (std.mem.findScalar(?*const lw.tree.Object, w.terminals.items(), e.terminal) == null) s.ctx.fail("end {d} of wire {d} names no end of it", .{ k, o.oid });
         }
     }
 };
@@ -179,7 +179,7 @@ const Depths = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Depths, o: *const lw.Object) void {
+    pub fn object(s: *Depths, o: *const lw.tree.Object) void {
         if (o.class != .signal) return;
         const k = o.as.wire.lastSignalKind;
         if (@as(u16, @bitCast(k)) == 0) return;
@@ -192,11 +192,11 @@ const DepthsCount = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *DepthsCount, o: *const lw.Object) void {
+    pub fn object(s: *DepthsCount, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         const w = o.as.wire;
         const dims = w.lastSignalKind.dimensions() orelse return;
-        const t = lw.resolved((w.type orelse return).*);
+        const t = lw.types.resolved((w.type orelse return).*);
         const held: usize = if (t.code == .array) t.as.array.dimensions.len else 0;
         if (dims != held) s.ctx.fail("wire {d} records {d} dimensions and carries {d}", .{ o.oid, dims, held });
     }
@@ -206,7 +206,7 @@ const Square = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Square, o: *const lw.Object) void {
+    pub fn object(s: *Square, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
         const side = lw.catalog.primitive_side;
         if (o.bounds.right -% o.bounds.left != side or o.bounds.bottom -% o.bounds.top != side) s.ctx.fail("the node {d} of built-in function {d} is not {d} by {d}", .{ o.oid, o.as.primitive.primResID, side, side });
@@ -217,7 +217,7 @@ const Named = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Named, o: *const lw.Object) void {
+    pub fn object(s: *Named, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
         const id = o.as.primitive.primResID;
         for (lw.catalog.primitives) |p| {
@@ -231,7 +231,7 @@ const Indexing = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *Indexing, o: *const lw.Object) void {
+    pub fn object(s: *Indexing, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
         const i = o.as.tunnel.indexer orelse return;
         if (@as(u32, @bitCast(i.objFlags)) == 0) return;
@@ -248,7 +248,7 @@ const Indexing = struct {
 
 const basic_snippet = "/rcpacini__LabVIEW-VI-Snippet/Examples/Snippets/basic.png";
 
-const basic_segments = [_][2]lw.Point{
+const basic_segments = [_][2]lw.tree.Point{
     .{ .{ .h = 74, .v = 9 }, .{ .h = 102, .v = 9 } },
     .{ .{ .h = 102, .v = 9 }, .{ .h = 102, .v = 21 } },
     .{ .{ .h = 102, .v = 21 }, .{ .h = 117, .v = 21 } },
@@ -263,7 +263,7 @@ const BasicRoutes = struct {
     doc: *const lw.Doc,
     at: usize = 0,
 
-    pub fn object(s: *BasicRoutes, o: *const lw.Object) void {
+    pub fn object(s: *BasicRoutes, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
         for (o.as.wire.segments.items()) |g| {
             defer s.at += 1;
@@ -285,12 +285,12 @@ const PaneMembers = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    pub fn object(s: *PaneMembers, o: *const lw.Object) void {
+    pub fn object(s: *PaneMembers, o: *const lw.tree.Object) void {
         if (o.class != .pane or o.owner == null or !law.inHeap(s.doc.block_diagram.?, o)) return;
         const a = o.area;
         if (@as(i32, a.right) - a.left <= collapsed or @as(i32, a.bottom) - a.top <= collapsed) return;
         for (o.as.pane.objects.items()) |m| {
-            if (m.class == .chrome or std.meta.eql(m.bounds, lw.Rect{})) continue;
+            if (m.class == .chrome or std.meta.eql(m.bounds, lw.tree.Rect{})) continue;
             const b = m.area;
             if (b.left < a.left or b.top < a.top or b.right > a.right or b.bottom > a.bottom) s.ctx.fail("member {d} of pane {d} lies at {any}, outside {any}", .{ m.oid, o.oid, b, a });
         }

@@ -8,7 +8,7 @@ const lw = internal.lw;
 const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
 
-fn heaps(doc: *const lw.Doc) [2]?*const lw.Heap {
+fn heaps(doc: *const lw.Doc) [2]?*const lw.tree.Heap {
     return .{ doc.front_panel, doc.block_diagram };
 }
 
@@ -30,7 +30,7 @@ fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc) void {
     for (heaps(doc)) |h| {
         for ((h orelse continue).paint.items(), 0..) |p, k| {
             const o = p.object;
-            if (o.class == .signal and !std.meta.eql(p.rect, lw.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
+            if (o.class == .signal and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
             if (o.class == .signal and p.wire != o) ctx.fail("row {d} of wire {d} names another wire", .{ k, o.oid });
             if (p.wire != null and o.class != .signal and !p.flags.wire_terminal) ctx.fail("row {d} of object {d}, no wire and no wire terminal, names a wire", .{ k, o.oid });
             if (p.flags.glyph and o.kind != .terminal and o.kind != .tunnel and o.kind != .shift_register) ctx.fail("row {d} paints object {d} of class {t}, which is no terminal, as a glyph", .{ k, o.oid, o.class });
@@ -61,11 +61,11 @@ fn hiddenLabels(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn holds(outer: lw.Rect, inner: lw.Rect) bool {
+fn holds(outer: lw.tree.Rect, inner: lw.tree.Rect) bool {
     return outer.left <= inner.left and outer.top <= inner.top and outer.right >= inner.right and outer.bottom >= inner.bottom;
 }
 
-fn underConstant(o: *const lw.Object) bool {
+fn underConstant(o: *const lw.tree.Object) bool {
     var at = o.owner;
     while (at) |x| : (at = x.owner) {
         if (x.class == .constant) return true;
@@ -73,7 +73,7 @@ fn underConstant(o: *const lw.Object) bool {
     return false;
 }
 
-fn firstLabel(found: *?*const lw.Object, o: *const lw.Object) void {
+fn firstLabel(found: *?*const lw.tree.Object, o: *const lw.tree.Object) void {
     if (found.* != null or o.class != .text_label) return;
     if (std.mem.trim(u8, o.as.label.textRecField.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
 }
@@ -82,40 +82,40 @@ fn constantBodies(ctx: *Ctx, doc: *const lw.Doc) void {
     const d = doc.block_diagram orelse return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         const o = p.object;
-        if (p.part != .whole or p.flags.shell_wrap or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.Rect{}) or !underConstant(o)) continue;
-        var found: ?*const lw.Object = null;
+        if (p.part != .whole or p.flags.shell_wrap or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.tree.Rect{}) or !underConstant(o)) continue;
+        var found: ?*const lw.tree.Object = null;
         heap.eachChild(o, &found, firstLabel);
         const label = found orelse continue;
         if (label.objFlags.label_hidden or !holds(o.area, label.area)) continue;
         const l = label.area;
         const r = p.rect;
-        const hull: lw.Rect = .{ .top = @min(r.top, l.top), .left = @min(r.left, l.left), .bottom = @max(r.bottom, l.bottom), .right = @max(r.right, l.right) };
+        const hull: lw.tree.Rect = .{ .top = @min(r.top, l.top), .left = @min(r.left, l.left), .bottom = @max(r.bottom, l.bottom), .right = @max(r.right, l.right) };
         if (!std.meta.eql(hull, o.area)) ctx.fail("row {d} paints object {d} at {any}, which with its label spans {any}, not its area {any}", .{ k, o.oid, r, hull, o.area });
     }
 }
 
 const PaneWalk = struct {
     ctx: *Ctx,
-    painted: []const *const lw.Object,
+    painted: []const *const lw.tree.Object,
 
-    fn object(w: *const PaneWalk, o: *const lw.Object) void {
-        if (std.mem.findScalar(*const lw.Object, w.painted, o) != null) w.ctx.fail("object {d}, under a member outside its pane, is painted", .{o.oid});
+    fn object(w: *const PaneWalk, o: *const lw.tree.Object) void {
+        if (std.mem.findScalar(*const lw.tree.Object, w.painted, o) != null) w.ctx.fail("object {d}, under a member outside its pane, is painted", .{o.oid});
         heap.eachChild(o, w, object);
     }
 };
 
 fn paneMembers(ctx: *Ctx, doc: *const lw.Doc) void {
     const d = doc.block_diagram orelse return ctx.skip();
-    var painted: std.ArrayList(*const lw.Object) = .empty;
+    var painted: std.ArrayList(*const lw.tree.Object) = .empty;
     defer painted.deinit(ctx.gpa);
-    var walk: std.ArrayList(*const lw.Object) = .empty;
+    var walk: std.ArrayList(*const lw.tree.Object) = .empty;
     defer walk.deinit(ctx.gpa);
     walk.append(ctx.gpa, d.root) catch law.oom();
     while (walk.pop()) |o| {
         heap.eachChild(o, &walk, push);
         if (o.class != .pane) continue;
         for (o.as.pane.objects.items()) |m| {
-            if (m.class == .chrome or std.meta.eql(m.bounds, lw.Rect{}) or holds(o.area, m.area)) continue;
+            if (m.class == .chrome or std.meta.eql(m.bounds, lw.tree.Rect{}) or holds(o.area, m.area)) continue;
             if (painted.items.len == 0) {
                 for (d.paint.items()) |p| painted.append(ctx.gpa, p.object) catch law.oom();
             }
@@ -125,11 +125,11 @@ fn paneMembers(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn push(list: *std.ArrayList(*const lw.Object), o: *const lw.Object) void {
+fn push(list: *std.ArrayList(*const lw.tree.Object), o: *const lw.tree.Object) void {
     list.append(std.heap.c_allocator, o) catch law.oom();
 }
 
-fn touches(a: lw.Rect, b: lw.Rect) bool {
+fn touches(a: lw.tree.Rect, b: lw.tree.Rect) bool {
     return !(a.right < b.left or a.left > b.right or a.bottom < b.top or a.top > b.bottom);
 }
 
@@ -140,8 +140,8 @@ fn arrows(ctx: *Ctx, doc: *const lw.Doc) void {
         const label = p.object;
         const arrow = label.as.label.attachmentRef.?;
         const target = p.target.?;
-        if (arrow.class != .attachment_arrow or std.meta.eql(target.bounds, lw.Rect{})) continue;
-        const at: lw.Rect = .{ .top = arrow.bounds.top +% label.area.top, .left = arrow.bounds.left +% label.area.left, .bottom = arrow.bounds.bottom +% label.area.top, .right = arrow.bounds.right +% label.area.left };
+        if (arrow.class != .attachment_arrow or std.meta.eql(target.bounds, lw.tree.Rect{})) continue;
+        const at: lw.tree.Rect = .{ .top = arrow.bounds.top +% label.area.top, .left = arrow.bounds.left +% label.area.left, .bottom = arrow.bounds.bottom +% label.area.top, .right = arrow.bounds.right +% label.area.left };
         if (!touches(at, label.area) or !touches(at, target.area)) ctx.fail("the arrow of label {d} at {any} touches not both the label and object {d}", .{ label.oid, at, target.oid });
     }
 }

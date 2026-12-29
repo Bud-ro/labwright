@@ -5,14 +5,14 @@ const std = @import("std");
 const catalog = @import("../catalog.zig");
 const geometry = @import("geometry.zig");
 const Image = @import("pictures.zig").Image;
-const Link = @import("deps.zig").Link;
-const Path = @import("deps.zig").Path;
+const Link = @import("links.zig").Link;
+const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
 const TextRecord = @import("info.zig").TextRecord;
 const Type = @import("types.zig").Type;
 const Version = @import("versions.zig").Version;
 const End = geometry.End;
-pub const Paint = geometry.Paint;
+const Paint = geometry.Paint;
 const Route = geometry.Route;
 const Segment = geometry.Segment;
 

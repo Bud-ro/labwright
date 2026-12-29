@@ -11,12 +11,13 @@ const codec = @import("codec.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const Image = @import("../model/pictures.zig").Image;
-const Link = @import("../model/deps.zig").Link;
-const LinkList = @import("../model/deps.zig").LinkList;
+const Link = @import("../model/links.zig").Link;
+const LinkList = @import("../model/links.zig").Link.List;
 const links_grammar = @import("links.zig");
 const model = @import("../model/tree.zig");
 const paint = @import("paint.zig");
-const Path = @import("../model/deps.zig").Path;
+const Paint = @import("../model/geometry.zig").Paint;
+const Path = @import("../model/links.zig").Path;
 const Object = model.Object;
 const Role = model.TerminalHolder.Role;
 const Slice = @import("../model/slice.zig").Slice;
@@ -57,7 +58,7 @@ const Gathered = struct {
 /// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
 /// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links`, the
 /// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`, and texts are in `page`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(model.Paint) {
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*const model.Heap, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: ?*const LinkList, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -95,7 +96,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, heaps: [2]?*con
         for (g.texts.items) |o| textRecord(o, text_records);
     }
     for (g.holders.items) |o| panelName(o);
-    var paints: [2]Slice(model.Paint) = @splat(.empty);
+    var paints: [2]Slice(Paint) = @splat(.empty);
     for (&paints, &layouts) |*p, *l| {
         if (l.*) |*x| p.* = try x.paint(gpa, arena);
     }

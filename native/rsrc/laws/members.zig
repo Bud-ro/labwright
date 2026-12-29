@@ -21,7 +21,7 @@ fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
         fn check(ctx: *Ctx, doc: *const lw.Doc) void {
             if (!anyHeap(ctx, doc)) return;
             var v: T = .{ .ctx = ctx, .doc = doc };
-            for ([_]?*const lw.Heap{ doc.front_panel, doc.block_diagram }) |h| {
+            for ([_]?*const lw.tree.Heap{ doc.front_panel, doc.block_diagram }) |h| {
                 if (h) |present| Walk(T).object(&v, present.root, null);
             }
             if (@hasDecl(T, "deinit")) v.deinit();
@@ -33,19 +33,19 @@ fn visitWith(T: type) fn (*Ctx, *const lw.Doc) void {
 /// members hold as their own.
 fn Walk(T: type) type {
     return struct {
-        const Child = struct { visit: *T, holder: *const lw.Object };
+        const Child = struct { visit: *T, holder: *const lw.tree.Object };
 
-        fn object(visit: *T, o: *const lw.Object, holder: ?*const lw.Object) void {
+        fn object(visit: *T, o: *const lw.tree.Object, holder: ?*const lw.tree.Object) void {
             visit.object(.{ .object = o, .fields = &.{}, .holder = holder });
             for (o.rest.items()) |f| value(visit, f.value, o);
             heap.eachChild(o, Child{ .visit = visit, .holder = o }, child);
         }
 
-        fn child(c: Child, o: *const lw.Object) void {
+        fn child(c: Child, o: *const lw.tree.Object) void {
             object(c.visit, o, c.holder);
         }
 
-        fn value(visit: *T, v: lw.Value, holder: *const lw.Object) void {
+        fn value(visit: *T, v: lw.tree.Value, holder: *const lw.tree.Object) void {
             switch (v.kind) {
                 .object => object(visit, v.as.object, holder),
                 .record => for (v.as.record.rest.items()) |f| value(visit, f.value, holder),
@@ -91,7 +91,7 @@ const Ordered = struct {
     }
 };
 
-const named_flags: u32 = @bitCast(lw.Flags{ .indicator = true, .label_hidden = true, .label_no_backing = true, .input = true, .sink = true, .concatenate = true, .convert_legacy = true, .glyph_hidden = true, .tunnel_hollow = true, .read_lines = true });
+const named_flags: u32 = @bitCast(lw.tree.Flags{ .indicator = true, .label_hidden = true, .label_no_backing = true, .input = true, .sink = true, .concatenate = true, .convert_legacy = true, .glyph_hidden = true, .tunnel_hollow = true, .read_lines = true });
 
 const FlagBits = struct {
     ctx: *Ctx,
@@ -102,7 +102,7 @@ const FlagBits = struct {
         const fresh = @as(u32, @bitCast(held.object.objFlags)) & ~named_flags & ~s.seen;
         s.seen |= fresh;
         for (0..32) |bit| {
-            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
+            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.tree.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
         }
     }
 };
@@ -116,7 +116,7 @@ const Owners = struct {
     }
 };
 
-fn classOf(p: ?*const lw.Object) u16 {
+fn classOf(p: ?*const lw.tree.Object) u16 {
     return if (p) |o| @backingInt(o.class) else 0;
 }
 
@@ -124,24 +124,24 @@ const Kinds = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
 
-    fn each(s: *Kinds, o: *const lw.Object, comptime what: []const u8, all: anytype, want: lw.catalog.Class) void {
+    fn each(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, all: anytype, want: lw.catalog.Class) void {
         for (all) |item| {
-            const p: ?*const lw.Object = item;
+            const p: ?*const lw.tree.Object = item;
             if (p == null or p.?.class != want) s.ctx.fail("{s} of an object of class 0x{x} names class 0x{x}", .{ what, @backingInt(o.class), classOf(p) });
         }
     }
 
-    fn one(s: *Kinds, o: *const lw.Object, comptime what: []const u8, p: ?*const lw.Object, want: lw.catalog.Kind) void {
+    fn one(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, p: ?*const lw.tree.Object, want: lw.catalog.Kind) void {
         const x = p orelse return;
         if (x.kind != want) s.ctx.fail("{s} of an object of class 0x{x} names one of class 0x{x}", .{ what, @backingInt(o.class), @backingInt(x.class) });
     }
 
-    fn label(s: *Kinds, o: *const lw.Object, p: ?*const lw.Object) void {
+    fn label(s: *Kinds, o: *const lw.tree.Object, p: ?*const lw.tree.Object) void {
         const x = p orelse return;
         if (x.class != .text_label or x.owner != o) s.ctx.fail("the label of an object of class 0x{x} is an object of class 0x{x}", .{ @backingInt(o.class), @backingInt(x.class) });
     }
 
-    fn node(s: *Kinds, o: *const lw.Object, n: lw.Node) void {
+    fn node(s: *Kinds, o: *const lw.tree.Object, n: lw.tree.Node) void {
         for (n.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder);
         s.one(o, "the frame", n.frame, .frame);
         s.label(o, n.label);
@@ -186,11 +186,11 @@ const Constants = struct {
     pub fn object(s: *Constants, held: objects.Held) void {
         const o = held.object;
         if (o.class != .constant) return;
-        if (!std.meta.eql(o.bounds, lw.Rect{})) s.ctx.fail("constant {d} has bounds", .{o.oid});
+        if (!std.meta.eql(o.bounds, lw.tree.Rect{})) s.ctx.fail("constant {d} has bounds", .{o.oid});
         const shown = o.as.constant.ddoRef orelse return s.ctx.fail("constant {d} shows no control", .{o.oid});
-        if (std.meta.eql(shown.bounds, lw.Rect{})) s.ctx.fail("the control of constant {d} has no bounds", .{o.oid});
+        if (std.meta.eql(shown.bounds, lw.tree.Rect{})) s.ctx.fail("the control of constant {d} has no bounds", .{o.oid});
         for (o.children.items()) |c| {
-            if (c != shown and !std.meta.eql(c.bounds, lw.Rect{})) s.ctx.fail("constant {d} holds object {d} of class 0x{x}, bounded beside its control", .{ o.oid, c.oid, @backingInt(c.class) });
+            if (c != shown and !std.meta.eql(c.bounds, lw.tree.Rect{})) s.ctx.fail("constant {d} holds object {d} of class 0x{x}, bounded beside its control", .{ o.oid, c.oid, @backingInt(c.class) });
         }
     }
 };
@@ -198,7 +198,7 @@ const Constants = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 240, .violations = 5386, .reason = "63 documents of LabVIEW 8.0 and 8.5 keep in rest 4839 textRecField fields, as the numbers they store; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnelConditions lists of loops in rest, which those versions write in some files and not in others; 3 documents keep 9 propertyItems lists that are no run of objects; 1 snippet keeps the 2 compressedWireTable fields of its broken wires, which store no route `rsrc/route.zig` reads; 13 documents keep the stdNumMin, stdNumMax and stdNumInc of 23 numerics, which store a record, not decoded; 3 documents keep the selectRangeList2 of 3 case structures whose first two fields are bytes, not decoded; 7 documents before LabVIEW 10.0 keep the defaultData of 14 DCOs, a value the data space holds, with which control_defaults_agree confirms it agrees" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .document = visitWith(Ordered) } },
-    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
+    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.tree.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .document = visitWith(Owners) } },
     .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .document = visitWith(Kinds) } },
     .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has, alone of the objects it holds", .check = .{ .document = visitWith(Constants) } },

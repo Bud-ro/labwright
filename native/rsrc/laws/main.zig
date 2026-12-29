@@ -87,7 +87,7 @@ const Worker = struct {
             spec.check.document(&ctx, doc);
             w.tally(&ctx, t0);
         }
-        for ([_]struct { []const u8, []const lw.File }{ .{ "member", doc.members.items() }, .{ "instance", doc.instances.items() } }) |held| {
+        for ([_]struct { []const u8, []const lw.Doc.File }{ .{ "member", doc.members.items() }, .{ "instance", doc.instances.items() } }) |held| {
             for (held[1]) |*f| {
                 const inner = w.gpa.print("{s} {s} {d}", .{ path, held[0], f.id }) catch law.oom();
                 defer w.gpa.free(inner);
