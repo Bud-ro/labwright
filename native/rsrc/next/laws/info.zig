@@ -251,6 +251,24 @@ fn listings(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
+fn palettesDecoded(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.kind != .llb and doc.kind != .menu) return ctx.skip();
+    _ = law.undecoded(ctx, doc, &.{ "CPST", "FLAG", "LPTH", "PATH", "STR#", "HLPT", "PALM" });
+}
+
+fn paletteWords(ctx: *Ctx, doc: *const lw.Doc) void {
+    if (doc.palettes.len == 0) return ctx.skip();
+    for (doc.palettes.items()) |p| {
+        if (p.unknown_palm) |w| {
+            if (w.* != 0) ctx.fail("palette {d} of PALM {d}", .{ p.id, w.* });
+        }
+        if (p.unknown_flag) |f| {
+            if (f.* != 0 and f.* != 2) ctx.fail("palette {d} of FLAG {d}", .{ p.id, f.* });
+        }
+        if (p.unknown_palm != null and doc.kind != .llb) ctx.fail("palette {d} of PALM in a document of kind {t}", .{ p.id, doc.kind });
+    }
+}
+
 fn instanceDirectory(ctx: *Ctx, doc: *const lw.Doc) void {
     if (doc.instances.len == 0) return ctx.skip();
     for (doc.undecoded.items()) |r| {
@@ -300,6 +318,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "hbin_beside_hbuf", .statement = "a document holds HBIN exactly when it holds HBUF", .check = .{ .document = hbinBesideHbuf } },
     .{ .name = "member_texts_decoded", .statement = "no STRG, TITL or STR# resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts } },
     .{ .name = "member_texts_name_members", .statement = "the texts an LLB keeps in STR# of a member are its name alone", .check = .{ .document = memberNames } },
+    .{ .name = "palettes_decoded", .statement = "no CPST, FLAG, LPTH, PATH, STR#, HLPT or PALM resource of a menu or an LLB stays undecoded: those of a negative id, or for PALM of an id k the id -1 - k, and of one name are a palette's; CPST holds Pascal strings after a word that counts them, FLAG one byte, LPTH paths after a word that counts them, PATH one path, STR# Pascal strings after a half-word that counts them and HLPT a text after a word that counts its bytes", .check = .{ .document = palettesDecoded } },
+    .{ .name = "palette_words", .statement = "PALM, only in an LLB, is the little-endian word 0, and FLAG the byte 0 or 2", .check = .{ .document = paletteWords } },
     .{ .name = "directory_members", .statement = "no ADir resource of an LLB stays undecoded: it lists every member, the documents and the other files, in order of id by its id and name, a document by the kind its header names, after a word 0, adir, a word 2 and two zero words, each entry with two zero words; the version it lists of a document is of the stage release and of the major version of the document's", .check = .{ .document = listings } },
     .{ .name = "instance_directory", .statement = "no VINS resource of a document with instance VIs stays undecoded: the one of id 0 lists the names of the others in order", .check = .{ .document = instanceDirectory } },
     .{ .name = "small_resources_decoded", .statement = "no HLPW, HLPX, HLPU, IPSR, COUT, GTMI, VIMS, FPRT or DLLP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPW", "HLPX", "HLPU", "IPSR", "COUT", "GTMI", "VIMS", "FPRT", "DLLP" }) } },
@@ -324,7 +344,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "history_decoded", .statement = "no HIST resource of a document stays undecoded", .check = .{ .document = decoded("HIST") } },
     .{ .name = "description_decoded", .statement = "no STRG resource of a document stays undecoded", .check = .{ .document = decoded("STRG") }, .expect = .{ .documents = 1, .violations = 318, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds 318 STRG resources of many ids, whose role is not known" } },
     .{ .name = "window_title_decoded", .statement = "no TITL resource of a document stays undecoded", .check = .{ .document = decoded("TITL") } },
-    .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a document stays undecoded", .check = .{ .document = decoded("HLPT") }, .expect = .{ .documents = 1, .violations = 1, .reason = "a menu holds a named help tag of id -1, which the model does not hold yet" } },
+    .{ .name = "help_tag_decoded", .statement = "no HLPT resource of a document stays undecoded", .check = .{ .document = decoded("HLPT") } },
     .{ .name = "signatures_decoded", .statement = "no RTSG resource of a document stays undecoded", .check = .{ .document = decoded("RTSG") } },
     .{ .name = "section_words_decoded", .statement = "no FPSE or BDSE resource of a document stays undecoded", .check = .{ .document = decoded("FPSE") } },
     .{ .name = "max_oid_computed", .statement = "no MUID resource of a document stays undecoded: it is the largest oid of the front panel and the block diagram", .check = .{ .document = decoded("MUID") }, .expect = .{ .documents = 79, .violations = 79, .reason = "the 79 documents whose heaps are in the compact form, which keeps uids apart in an order not decoded" } },

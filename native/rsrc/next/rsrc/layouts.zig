@@ -9,6 +9,7 @@ const info = @import("../model/info.zig");
 const links = @import("links.zig");
 const Listing = @import("../model/document.zig").Listing;
 const Object = @import("../model/tree.zig").Object;
+const Path = @import("../model/deps.zig").Path;
 const Picc = @import("../model/pictures.zig").Picc;
 const Slice = @import("../model/slice.zig").Slice;
 const Variant = @import("../model/tree.zig").Variant;
@@ -417,6 +418,16 @@ fn listed(c: anytype, v: *Listed) @TypeOf(c.*).Error!void {
     try c.int(u32, &v.listing.unknown_28);
     try codec.pascal(c, &v.name);
     try c.pad(4);
+}
+
+/// DRAFT: One byte.
+pub fn byte(c: anytype, v: *u8) @TypeOf(c.*).Error!void {
+    try c.int(u8, v);
+}
+
+/// DRAFT: LPTH: paths after a word that counts them.
+pub fn paths(c: anytype, v: *Slice(Path)) @TypeOf(c.*).Error!void {
+    try c.list(u32, Path, v, links.path);
 }
 
 /// DRAFT: Pascal strings after a word that counts them.

@@ -130,6 +130,32 @@ const about_members = .{
     MemberRes("TITL", "window_title", true, layouts.pascalText),
     MemberRes("STR#", "unknown_texts", true, layouts.shortPascalTexts),
 };
+/// DRAFT: A resource of a palette, its id that of the palette but where `counts_up`, that the member `field` of
+/// `model.Palette` holds through `grammar`.
+fn PaletteRes(comptime tag: *const [4]u8, comptime field: []const u8, comptime up: bool, comptime grammar: anytype) type {
+    return struct {
+        const t: Tag = tag.*;
+        const name = field;
+        const counts_up = up;
+        const g = grammar;
+        const T = @typeInfo(@typeInfo(@FieldType(model.Palette, field)).optional.child).pointer.child;
+
+        /// DRAFT: The id of the palette of the resource of id `id`, which is negative.
+        fn palette(id: i32) i32 {
+            return if (counts_up) -1 - id else id;
+        }
+    };
+}
+
+const of_palettes = .{
+    PaletteRes("CPST", "unknown_texts", false, layouts.pascalTexts),
+    PaletteRes("FLAG", "unknown_flag", false, layouts.byte),
+    PaletteRes("LPTH", "unknown_paths", false, layouts.paths),
+    PaletteRes("PATH", "unknown_path", false, links.path),
+    PaletteRes("STR#", "unknown_strings", false, layouts.shortPascalTexts),
+    PaletteRes("HLPT", "help_tag", false, layouts.countedText),
+    PaletteRes("PALM", "unknown_palm", true, layouts.littleWord),
+};
 const directory_id = 0;
 const llb_directory: Tag = "ADir".*;
 const slot_len = 256;
@@ -192,10 +218,7 @@ const singles = .{
     Single("BDHc", 0, "compact_block_diagram", compact.heap),
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
-// CPST of a palette menu: texts after a word that counts them.
-// STR# of a menu: a half-word count, then that many Pascal strings. LPTH: a count, then PTH0 paths. PATH: one PTH0
-// path.
-// PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
+// PLM2 of a palette, and LST# of a menu, named apart from its palettes; the old reader read neither.
 // WEMF: a Windows enhanced metafile; FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
@@ -495,6 +518,7 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .diagram_links = null,
         .data_space_links = null,
         .members = .of(members.items),
+        .palettes = .empty,
         .other_members = .of(other_members.items),
         .instances = .of(instances.items),
         .undecoded = .empty,
@@ -567,6 +591,19 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
             }
         }
     }
+    var palettes: std.ArrayList(model.Palette) = .empty;
+    for (undecoded.items) |r| {
+        inline for (of_palettes) |P| {
+            if (is(r.tag, &P.t) and P.palette(r.id) < 0 and r.name.len != 0) {
+                if (try decodeWhole(P.T, P.g, arena, page, doc.version(), r.body.items())) |v| {
+                    const p = try paletteOf(arena, &palettes, P.palette(r.id), r.name);
+                    if (p) |into| @field(into, P.name) = v;
+                }
+            }
+        }
+    }
+    std.mem.sort(model.Palette, palettes.items, {}, lessId);
+    doc.palettes = .of(palettes.items);
     const listings_kept = for (undecoded.items) |r| {
         if (is(r.tag, &llb_directory) and r.id == directory_id and r.name.len == 0) break try readListings(arena, page, doc.version(), members.items, other_members.items, r.body.items());
     } else false;
@@ -783,6 +820,20 @@ fn readListings(arena: std.mem.Allocator, page: CodePage, version: ?Version, mem
 /// name after its last dot, as LabVIEW lists it.
 // TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
 
+/// DRAFT: The palette of `id` in `all`, added where it has none; null where it has another name than `name`.
+fn paletteOf(arena: std.mem.Allocator, all: *std.ArrayList(model.Palette), id: i32, name: Slice(u8)) error{OutOfMemory}!?*model.Palette {
+    for (all.items) |*p| {
+        if (p.id == id) return if (std.mem.eql(u8, p.name.items(), name.items())) p else null;
+    }
+    const p = try all.addOne(arena);
+    p.* = .{ .id = id, .name = name };
+    return p;
+}
+
+fn lessId(_: void, a: model.Palette, b: model.Palette) bool {
+    return a.id < b.id;
+}
+
 /// DRAFT: Whether `emit` writes the directory of the members of `doc`: when every member has a listing and it keeps no
 /// ADir resource undecoded.
 fn writesListings(doc: *const Doc) bool {
@@ -875,6 +926,13 @@ fn holds(doc: *const Doc, tag: Tag, id: i32, name: []const u8) bool {
             }
         }
     }
+    inline for (of_palettes) |P| {
+        if (is(tag, &P.t)) {
+            for (doc.palettes.items()) |p| {
+                if (p.id == P.palette(id) and @field(p, P.name) != null and std.mem.eql(u8, name, p.name.items())) return true;
+            }
+        }
+    }
     inline for (singles) |S| {
         if (is(tag, &S.t)) return S.set(doc) != null and id == S.at and std.mem.eql(u8, name, S.stored_name);
     }
@@ -938,7 +996,7 @@ fn manyCount(doc: *const Doc) usize {
 
 fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, form: Doc.Form) Doc.EmitError![]u8 {
     const page = doc.code_page;
-    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + 7);
+    var list: std.ArrayList(container.Resource) = try .initCapacity(scratch, doc.undecoded.len + doc.members.len + doc.other_members.len + doc.instances.len + doc.versions.len + 2 * doc.data_spaces.len + heaps.len + type_refs.len + 2 * link_lists.len + doc.icons.len + manyCount(doc) + singles.len + about_members.len * doc.members.len + of_palettes.len * doc.palettes.len + 7);
     if (doc.types.len != 0 and ownTypes(doc.version())) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, doc.version(), doc.types.items(), doc.top_types.items(), .own) });
     } else if (doc.types.len != 0) {
@@ -976,6 +1034,11 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
     for (doc.members.items()) |*f| {
         inline for (about_members) |M| {
             if (@field(f, M.name)) |v| list.appendAssumeCapacity(.{ .tag = M.t, .id = f.id, .name = if (M.by_name) try stored(scratch, page, f.name.items()) else "", .body = try codec.encode(M.g, scratch, page, doc.version(), v) });
+        }
+    }
+    for (doc.palettes.items()) |*p| {
+        inline for (of_palettes) |P| {
+            if (@field(p, P.name)) |v| list.appendAssumeCapacity(.{ .tag = P.t, .id = P.palette(p.id), .name = try stored(scratch, page, p.name.items()), .body = try codec.encode(P.g, scratch, page, doc.version(), v) });
         }
     }
     if (doc.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, doc.version(), &doc.libraries) });

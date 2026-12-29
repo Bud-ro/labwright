@@ -1096,7 +1096,7 @@
    {"name":"single","value":0,"doc":"one value, not a range"},
    {"name":"inclusive","value":1},
    {"name":"open","value":3,"doc":"the range has no bound at this end"}]},
-  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":856,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
+  {"kind":"struct","name":"Doc","c_name":"lwn_doc","size":872,"align":8,"doc":"A LabVIEW file: its kind, its name, the files it holds and the resources the library does not decode yet.","members":[
    {"name":"kind","type":{"ref":"DocKind"},"offset":0},
    {"name":"name","type":"text","offset":8,"doc":"in UTF-8, like every text of the model; empty when the file gives itself none"},
    {"name":"region","type":{"ref":"Region"},"offset":24,"doc":"the language of the LabVIEW that saved the file"},
@@ -1176,8 +1176,9 @@
    {"name":"data_space_links","type":{"pointer":{"ref":"LinkList"},"nullable":true},"offset":784,"doc":"what the data space links to; null when the document has no data space"},
    {"name":"members","type":{"slice":{"ref":"File"}},"offset":792,"doc":"the files of an LLB, ascending by id"},
    {"name":"other_members","type":{"slice":{"ref":"OtherFile"}},"offset":808,"doc":"the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by id"},
-   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":824,"doc":"the instance VIs of an Express VI, ascending by id"},
-   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":840,"doc":"ascending by tag, then by id"}]},
+   {"name":"palettes","type":{"slice":{"ref":"Palette"}},"offset":824,"doc":"the palettes of a menu file or an LLB, ascending by id"},
+   {"name":"instances","type":{"slice":{"ref":"File"}},"offset":840,"doc":"the instance VIs of an Express VI, ascending by id"},
+   {"name":"undecoded","type":{"slice":{"ref":"Resource"}},"offset":856,"doc":"ascending by tag, then by id"}]},
   {"kind":"struct","name":"Catalog","c_name":"lwn_catalog","size":216,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
@@ -1449,19 +1450,29 @@
   {"kind":"struct","name":"LinkList","c_name":"lwn_link_list","size":24,"align":8,"doc":"The links of a VI as a whole, of its front panel, of its block diagram or of its data space.","members":[
    {"name":"items","type":{"slice":{"ref":"Link"}},"offset":0},
    {"name":"holds_extra","type":"bool","offset":16}]},
-  {"kind":"struct","name":"File","c_name":"lwn_file","size":912,"align":8,"doc":"A whole file that a document holds, and what an LLB keeps about it beside it.","members":[
+  {"kind":"struct","name":"File","c_name":"lwn_file","size":928,"align":8,"doc":"A whole file that a document holds, and what an LLB keeps about it beside it.","members":[
    {"name":"id","type":"i32","offset":0,"doc":"the id that ties the file to the other resources about it"},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"doc","type":{"ref":"Doc"},"offset":24},
-   {"name":"description","type":{"pointer":{"ref":"StoredText"},"nullable":true},"offset":880,"doc":"of a member of an LLB, its description"},
-   {"name":"window_title","type":{"pointer":"text","nullable":true},"offset":888,"doc":"of a member of an LLB, its window title"},
-   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":896},
-   {"name":"listing","type":{"pointer":{"ref":"Listing"},"nullable":true},"offset":904,"doc":"of a member of an LLB, what the LLB's directory lists of it beside its id and name"}]},
+   {"name":"description","type":{"pointer":{"ref":"StoredText"},"nullable":true},"offset":896,"doc":"of a member of an LLB, its description"},
+   {"name":"window_title","type":{"pointer":"text","nullable":true},"offset":904,"doc":"of a member of an LLB, its window title"},
+   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":912},
+   {"name":"listing","type":{"pointer":{"ref":"Listing"},"nullable":true},"offset":920,"doc":"of a member of an LLB, what the LLB's directory lists of it beside its id and name"}]},
   {"kind":"struct","name":"OtherFile","c_name":"lwn_other_file","size":48,"align":8,"doc":"A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"name","type":"text","offset":8},
    {"name":"bytes","type":{"slice":"u8"},"offset":24},
    {"name":"listing","type":{"pointer":{"ref":"Listing"},"nullable":true},"offset":40,"doc":"what the LLB's directory lists of it beside its id and name"}]},
+  {"kind":"struct","name":"Palette","c_name":"lwn_palette","size":80,"align":8,"doc":"A palette of a menu file or an LLB: what the resources of one negative id and one name hold.","members":[
+   {"name":"id","type":"i32","offset":0},
+   {"name":"name","type":"text","offset":8},
+   {"name":"unknown_texts","type":{"pointer":{"slice":"text"},"nullable":true},"offset":24},
+   {"name":"unknown_flag","type":{"pointer":"u8","nullable":true},"offset":32},
+   {"name":"unknown_paths","type":{"pointer":{"slice":{"ref":"Path"}},"nullable":true},"offset":40},
+   {"name":"unknown_path","type":{"pointer":{"ref":"Path"},"nullable":true},"offset":48},
+   {"name":"unknown_strings","type":{"pointer":{"slice":"text"},"nullable":true},"offset":56},
+   {"name":"help_tag","type":{"pointer":"text","nullable":true},"offset":64,"doc":"the topic of the palette in its help file"},
+   {"name":"unknown_palm","type":{"pointer":"u32","nullable":true},"offset":72}]},
   {"kind":"struct","name":"Resource","c_name":"lwn_resource","size":40,"align":8,"doc":"A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.","members":[
    {"name":"tag","type":{"array":"u8","len":4},"offset":0},
    {"name":"id","type":"i32","offset":4},

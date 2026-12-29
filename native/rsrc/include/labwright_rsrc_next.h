@@ -42,6 +42,7 @@ typedef struct lwn_slice_str lwn_slice_str;
 typedef struct lwn_slice_slice_u8 lwn_slice_slice_u8;
 typedef struct lwn_slice_file lwn_slice_file;
 typedef struct lwn_slice_other_file lwn_slice_other_file;
+typedef struct lwn_slice_palette lwn_slice_palette;
 typedef struct lwn_slice_resource lwn_slice_resource;
 typedef struct lwn_doc lwn_doc;
 typedef struct lwn_slice_catalog_field lwn_slice_catalog_field;
@@ -131,6 +132,7 @@ typedef struct lwn_slice_link lwn_slice_link;
 typedef struct lwn_link_list lwn_link_list;
 typedef struct lwn_file lwn_file;
 typedef struct lwn_other_file lwn_other_file;
+typedef struct lwn_palette lwn_palette;
 typedef struct lwn_resource lwn_resource;
 typedef struct lwn_catalog_field lwn_catalog_field;
 typedef struct lwn_slice_class lwn_slice_class;
@@ -173,6 +175,7 @@ typedef struct lwn_slice_link_api_ancestor lwn_slice_link_api_ancestor;
 typedef struct lwn_link_api lwn_link_api;
 typedef struct lwn_link lwn_link;
 typedef struct lwn_listing lwn_listing;
+typedef struct lwn_slice_path lwn_slice_path;
 typedef struct lwn_flat_class lwn_flat_class;
 typedef struct lwn_slice_icon_layer lwn_slice_icon_layer;
 typedef struct lwn_icon_edit lwn_icon_edit;
@@ -1659,6 +1662,11 @@ struct lwn_slice_other_file {
   size_t len;
 };
 
+struct lwn_slice_palette {
+  const lwn_palette *ptr;
+  size_t len;
+};
+
 struct lwn_slice_resource {
   const lwn_resource *ptr;
   size_t len;
@@ -1796,6 +1804,8 @@ struct lwn_doc {
   // the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
   // id
   lwn_slice_other_file other_members;
+  // the palettes of a menu file or an LLB, ascending by id
+  lwn_slice_palette palettes;
   // the instance VIs of an Express VI, ascending by id
   lwn_slice_file instances;
   // ascending by tag, then by id
@@ -2469,6 +2479,20 @@ struct lwn_other_file {
   const lwn_listing *listing;
 };
 
+// A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
+struct lwn_palette {
+  int32_t id;
+  lwn_slice_u8 name;
+  const lwn_slice_slice_u8 *unknown_texts;
+  const uint8_t *unknown_flag;
+  const lwn_slice_path *unknown_paths;
+  const lwn_path *unknown_path;
+  const lwn_slice_slice_u8 *unknown_strings;
+  // the topic of the palette in its help file
+  const lwn_slice_u8 *help_tag;
+  const uint32_t *unknown_palm;
+};
+
 // A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
 struct lwn_resource {
   uint8_t tag[4];
@@ -2887,6 +2911,11 @@ struct lwn_listing {
   uint32_t unknown_12;
   uint32_t unknown_24;
   uint32_t unknown_28;
+};
+
+struct lwn_slice_path {
+  const lwn_path *ptr;
+  size_t len;
 };
 
 // The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
@@ -3603,11 +3632,15 @@ static_assert(sizeof(lwn_slice_other_file) == 16, "lwn_slice_other_file");
 static_assert(alignof(lwn_slice_other_file) == 8, "lwn_slice_other_file");
 static_assert(offsetof(lwn_slice_other_file, ptr) == 0, "lwn_slice_other_file.ptr");
 static_assert(offsetof(lwn_slice_other_file, len) == 8, "lwn_slice_other_file.len");
+static_assert(sizeof(lwn_slice_palette) == 16, "lwn_slice_palette");
+static_assert(alignof(lwn_slice_palette) == 8, "lwn_slice_palette");
+static_assert(offsetof(lwn_slice_palette, ptr) == 0, "lwn_slice_palette.ptr");
+static_assert(offsetof(lwn_slice_palette, len) == 8, "lwn_slice_palette.len");
 static_assert(sizeof(lwn_slice_resource) == 16, "lwn_slice_resource");
 static_assert(alignof(lwn_slice_resource) == 8, "lwn_slice_resource");
 static_assert(offsetof(lwn_slice_resource, ptr) == 0, "lwn_slice_resource.ptr");
 static_assert(offsetof(lwn_slice_resource, len) == 8, "lwn_slice_resource.len");
-static_assert(sizeof(lwn_doc) == 856, "lwn_doc");
+static_assert(sizeof(lwn_doc) == 872, "lwn_doc");
 static_assert(alignof(lwn_doc) == 8, "lwn_doc");
 static_assert(offsetof(lwn_doc, kind) == 0, "lwn_doc.kind");
 static_assert(offsetof(lwn_doc, name) == 8, "lwn_doc.name");
@@ -3688,8 +3721,9 @@ static_assert(offsetof(lwn_doc, diagram_links) == 776, "lwn_doc.diagram_links");
 static_assert(offsetof(lwn_doc, data_space_links) == 784, "lwn_doc.data_space_links");
 static_assert(offsetof(lwn_doc, members) == 792, "lwn_doc.members");
 static_assert(offsetof(lwn_doc, other_members) == 808, "lwn_doc.other_members");
-static_assert(offsetof(lwn_doc, instances) == 824, "lwn_doc.instances");
-static_assert(offsetof(lwn_doc, undecoded) == 840, "lwn_doc.undecoded");
+static_assert(offsetof(lwn_doc, palettes) == 824, "lwn_doc.palettes");
+static_assert(offsetof(lwn_doc, instances) == 840, "lwn_doc.instances");
+static_assert(offsetof(lwn_doc, undecoded) == 856, "lwn_doc.undecoded");
 static_assert(sizeof(lwn_slice_catalog_field) == 16, "lwn_slice_catalog_field");
 static_assert(alignof(lwn_slice_catalog_field) == 8, "lwn_slice_catalog_field");
 static_assert(offsetof(lwn_slice_catalog_field, ptr) == 0, "lwn_slice_catalog_field.ptr");
@@ -4130,21 +4164,32 @@ static_assert(sizeof(lwn_link_list) == 24, "lwn_link_list");
 static_assert(alignof(lwn_link_list) == 8, "lwn_link_list");
 static_assert(offsetof(lwn_link_list, items) == 0, "lwn_link_list.items");
 static_assert(offsetof(lwn_link_list, holds_extra) == 16, "lwn_link_list.holds_extra");
-static_assert(sizeof(lwn_file) == 912, "lwn_file");
+static_assert(sizeof(lwn_file) == 928, "lwn_file");
 static_assert(alignof(lwn_file) == 8, "lwn_file");
 static_assert(offsetof(lwn_file, id) == 0, "lwn_file.id");
 static_assert(offsetof(lwn_file, name) == 8, "lwn_file.name");
 static_assert(offsetof(lwn_file, doc) == 24, "lwn_file.doc");
-static_assert(offsetof(lwn_file, description) == 880, "lwn_file.description");
-static_assert(offsetof(lwn_file, window_title) == 888, "lwn_file.window_title");
-static_assert(offsetof(lwn_file, unknown_texts) == 896, "lwn_file.unknown_texts");
-static_assert(offsetof(lwn_file, listing) == 904, "lwn_file.listing");
+static_assert(offsetof(lwn_file, description) == 896, "lwn_file.description");
+static_assert(offsetof(lwn_file, window_title) == 904, "lwn_file.window_title");
+static_assert(offsetof(lwn_file, unknown_texts) == 912, "lwn_file.unknown_texts");
+static_assert(offsetof(lwn_file, listing) == 920, "lwn_file.listing");
 static_assert(sizeof(lwn_other_file) == 48, "lwn_other_file");
 static_assert(alignof(lwn_other_file) == 8, "lwn_other_file");
 static_assert(offsetof(lwn_other_file, id) == 0, "lwn_other_file.id");
 static_assert(offsetof(lwn_other_file, name) == 8, "lwn_other_file.name");
 static_assert(offsetof(lwn_other_file, bytes) == 24, "lwn_other_file.bytes");
 static_assert(offsetof(lwn_other_file, listing) == 40, "lwn_other_file.listing");
+static_assert(sizeof(lwn_palette) == 80, "lwn_palette");
+static_assert(alignof(lwn_palette) == 8, "lwn_palette");
+static_assert(offsetof(lwn_palette, id) == 0, "lwn_palette.id");
+static_assert(offsetof(lwn_palette, name) == 8, "lwn_palette.name");
+static_assert(offsetof(lwn_palette, unknown_texts) == 24, "lwn_palette.unknown_texts");
+static_assert(offsetof(lwn_palette, unknown_flag) == 32, "lwn_palette.unknown_flag");
+static_assert(offsetof(lwn_palette, unknown_paths) == 40, "lwn_palette.unknown_paths");
+static_assert(offsetof(lwn_palette, unknown_path) == 48, "lwn_palette.unknown_path");
+static_assert(offsetof(lwn_palette, unknown_strings) == 56, "lwn_palette.unknown_strings");
+static_assert(offsetof(lwn_palette, help_tag) == 64, "lwn_palette.help_tag");
+static_assert(offsetof(lwn_palette, unknown_palm) == 72, "lwn_palette.unknown_palm");
 static_assert(sizeof(lwn_resource) == 40, "lwn_resource");
 static_assert(alignof(lwn_resource) == 8, "lwn_resource");
 static_assert(offsetof(lwn_resource, tag) == 0, "lwn_resource.tag");
@@ -4376,6 +4421,10 @@ static_assert(offsetof(lwn_listing, version) == 4, "lwn_listing.version");
 static_assert(offsetof(lwn_listing, unknown_12) == 12, "lwn_listing.unknown_12");
 static_assert(offsetof(lwn_listing, unknown_24) == 16, "lwn_listing.unknown_24");
 static_assert(offsetof(lwn_listing, unknown_28) == 20, "lwn_listing.unknown_28");
+static_assert(sizeof(lwn_slice_path) == 16, "lwn_slice_path");
+static_assert(alignof(lwn_slice_path) == 8, "lwn_slice_path");
+static_assert(offsetof(lwn_slice_path, ptr) == 0, "lwn_slice_path.ptr");
+static_assert(offsetof(lwn_slice_path, len) == 8, "lwn_slice_path.len");
 static_assert(sizeof(lwn_flat_class) == 24, "lwn_flat_class");
 static_assert(alignof(lwn_flat_class) == 8, "lwn_flat_class");
 static_assert(offsetof(lwn_flat_class, names) == 0, "lwn_flat_class.names");

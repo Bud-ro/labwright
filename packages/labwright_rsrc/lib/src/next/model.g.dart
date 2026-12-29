@@ -2367,6 +2367,7 @@ final class LwDocStruct extends Struct {
   external Pointer<LwLinkListStruct> dataSpaceLinks;
   external LwSliceStruct members;
   external LwSliceStruct otherMembers;
+  external LwSliceStruct palettes;
   external LwSliceStruct instances;
   external LwSliceStruct undecoded;
 }
@@ -2560,17 +2561,20 @@ extension type const LwDoc._(int address) {
   LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 784), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 912, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 928, LwFile._);
 
   /// the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending by
   /// id
   List<LwOtherFile> get otherMembers => LwSlice<LwOtherFile>._(address + 808, 48, LwOtherFile._);
 
+  /// the palettes of a menu file or an LLB, ascending by id
+  List<LwPalette> get palettes => LwSlice<LwPalette>._(address + 824, 80, LwPalette._);
+
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 824, 912, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 840, 928, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 840, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 856, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2653,6 +2657,7 @@ extension type const LwDoc._(int address) {
     ('data_space_links', _ref('LinkList', dataSpaceLinks?.address)),
     ('members', _refs('File', members)),
     ('other_members', _refs('OtherFile', otherMembers)),
+    ('palettes', _refs('Palette', palettes)),
     ('instances', _refs('File', instances)),
     ('undecoded', _refs('Resource', undecoded)),
   ];
@@ -4222,14 +4227,14 @@ extension type const LwFile._(int address) {
   LwDoc get doc => LwDoc._(address + 24);
 
   /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 880), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 896), LwStoredText._);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 888), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 896), (int p) => LwSlice<String>._(p, 16, _text));
+  String? get windowTitle => _maybe(_ptr(address + 904), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 912), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// of a member of an LLB, what the LLB's directory lists of it beside its id and name
-  LwListing? get listing => _maybe(_ptr(address + 904), LwListing._);
+  LwListing? get listing => _maybe(_ptr(address + 920), LwListing._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4269,6 +4274,50 @@ extension type const LwOtherFile._(int address) {
     ('name', name),
     ('bytes', bytes),
     ('listing', _ref('Listing', listing?.address)),
+  ];
+}
+
+final class LwPaletteStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  external Pointer<LwSliceStruct> unknownTexts;
+  external Pointer<Uint8> unknownFlag;
+  external Pointer<LwSliceStruct> unknownPaths;
+  external Pointer<LwPathStruct> unknownPath;
+  external Pointer<LwSliceStruct> unknownStrings;
+  external Pointer<LwSliceStruct> helpTag;
+  external Pointer<Uint32> unknownPalm;
+}
+
+/// A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
+extension type const LwPalette._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwPaletteStruct get ref => Pointer<LwPaletteStruct>.fromAddress(address).ref;
+
+  int get id => _i32(address);
+  String get name => _text(address + 8);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 24), (int p) => LwSlice<String>._(p, 16, _text));
+  int? get unknownFlag => _maybe(_ptr(address + 32), _u8);
+  List<LwPath>? get unknownPaths => _maybe(_ptr(address + 40), (int p) => LwSlice<LwPath>._(p, 24, LwPath._));
+  LwPath? get unknownPath => _maybe(_ptr(address + 48), LwPath._);
+  List<String>? get unknownStrings => _maybe(_ptr(address + 56), (int p) => LwSlice<String>._(p, 16, _text));
+
+  /// the topic of the palette in its help file
+  String? get helpTag => _maybe(_ptr(address + 64), _text);
+  int? get unknownPalm => _maybe(_ptr(address + 72), _u32);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('name', name),
+    ('unknown_texts', unknownTexts),
+    ('unknown_flag', unknownFlag),
+    ('unknown_paths', _refs('Path', unknownPaths)),
+    ('unknown_path', _ref('Path', unknownPath?.address)),
+    ('unknown_strings', unknownStrings),
+    ('help_tag', helpTag),
+    ('unknown_palm', unknownPalm),
   ];
 }
 
@@ -7157,6 +7206,7 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'LinkList' => LwLinkList._(address).memberValues,
   'File' => LwFile._(address).memberValues,
   'OtherFile' => LwOtherFile._(address).memberValues,
+  'Palette' => LwPalette._(address).memberValues,
   'Resource' => LwResource._(address).memberValues,
   'CatalogField' => LwCatalogField._(address).memberValues,
   'CatalogKindOf' => LwCatalogKindOf._(address).memberValues,
@@ -7296,6 +7346,7 @@ Map<String, int> get lwStructSizes => {
   'LinkList': sizeOf<LwLinkListStruct>(),
   'File': sizeOf<LwFileStruct>(),
   'OtherFile': sizeOf<LwOtherFileStruct>(),
+  'Palette': sizeOf<LwPaletteStruct>(),
   'Resource': sizeOf<LwResourceStruct>(),
   'CatalogField': sizeOf<LwCatalogFieldStruct>(),
   'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),

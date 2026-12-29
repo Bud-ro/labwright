@@ -178,6 +178,8 @@ pub const Doc = extern struct {
     /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
     /// by id
     other_members: Slice(OtherFile),
+    /// DRAFT: the palettes of a menu file or an LLB, ascending by id
+    palettes: Slice(Palette),
     /// DRAFT: the instance VIs of an Express VI, ascending by id
     instances: Slice(File),
     /// DRAFT: ascending by tag, then by id
@@ -284,6 +286,27 @@ pub const File = extern struct {
     unknown_texts: ?*const Slice(Slice(u8)) = null,
     /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
     listing: ?*const Listing = null,
+};
+
+/// DRAFT: A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
+pub const Palette = extern struct {
+    id: i32,
+    name: Slice(u8),
+    // TODO: texts after a word that counts them, the file names of VIs among them (CPST); not decoded.
+    unknown_texts: ?*const Slice(Slice(u8)) = null,
+    // TODO: one byte, 0 or 2 (FLAG); not decoded.
+    unknown_flag: ?*const u8 = null,
+    // TODO: paths, of VIs among them (LPTH); not decoded.
+    unknown_paths: ?*const Slice(Path) = null,
+    // TODO: a path (PATH); not decoded.
+    unknown_path: ?*const Path = null,
+    // TODO: Pascal strings after a half-word that counts them, empty in most (STR#); not decoded.
+    unknown_strings: ?*const Slice(Slice(u8)) = null,
+    /// DRAFT: the topic of the palette in its help file
+    help_tag: ?*const Slice(u8) = null,
+    // TODO: of a palette of an LLB, the little-endian word 0 (PALM), whose id counts up from 0 as the palette's counts
+    // down from -1; not decoded.
+    unknown_palm: ?*const u32 = null,
 };
 
 /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.

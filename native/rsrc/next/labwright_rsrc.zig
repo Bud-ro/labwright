@@ -22,6 +22,7 @@ pub const Field = tree.Field;
 pub const File = document.File;
 pub const Listing = document.Listing;
 pub const OtherFile = document.OtherFile;
+pub const Palette = document.Palette;
 pub const FixedPointValue = types.FixedPointValue;
 pub const Heap = tree.Heap;
 pub const End = geometry.End;
