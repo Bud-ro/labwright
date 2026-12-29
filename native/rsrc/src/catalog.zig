@@ -620,6 +620,9 @@ pub const always = [_]Always{
     .{ .field = .tunnelConditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
 };
 
+/// DRAFT: The classes of the nodes that sit on the border of an In Place Element structure, held by its frame.
+pub const border_nodes = [_]Class{ .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153 };
+
 /// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.
 pub const type_defaulted = [_]FieldId{.defaultData};
 

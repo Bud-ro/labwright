@@ -43,6 +43,8 @@ pub const Catalog = extern struct {
     always: Slice(Row(catalog.Always)),
     /// DRAFT: the fields LabVIEW writes only where their value differs from the default value of the object's type
     type_defaulted: Slice(catalog.FieldId),
+    /// DRAFT: the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
+    border_nodes: Slice(catalog.Class),
     /// DRAFT: the fields LabVIEW writes on some classes in place of others
     replacements: Slice(Row(catalog.Replacement)),
     /// DRAFT: the fields LabVIEW holds in the data space in files of early releases
@@ -150,6 +152,7 @@ const the_catalog: Catalog = blk: {
         .kinds = rows(catalog.KindOf, &catalog.kinds),
         .always = rows(catalog.Always, &catalog.always),
         .type_defaulted = .of(&catalog.type_defaulted),
+        .border_nodes = .of(&catalog.border_nodes),
         .replacements = rows(catalog.Replacement, &catalog.replacements),
         .data_space_held = rows(catalog.DataSpaceHeld, &catalog.data_space_held),
         .order = .of(&catalog.order),

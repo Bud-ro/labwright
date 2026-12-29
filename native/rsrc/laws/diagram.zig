@@ -87,6 +87,18 @@ const NodeFrames = struct {
     }
 };
 
+const BorderNodes = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+
+    pub fn object(s: *BorderNodes, o: *const lw.Object) void {
+        if (std.mem.findScalar(lw.catalog.Class, &lw.catalog.border_nodes, o.class) == null) return;
+        const frame = o.owner orelse return s.ctx.fail("border node {d} has no owner", .{o.oid});
+        const structure = frame.owner orelse return s.ctx.fail("border node {d} lies in a frame of no structure", .{o.oid});
+        if (frame.kind != .frame or structure.class != .in_place_element_structure) s.ctx.fail("border node {d} of class 0x{x} is not held by the frame of an In Place Element structure", .{ o.oid, @backingInt(o.class) });
+    }
+};
+
 const TerminalNodes = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -584,6 +596,7 @@ const RunFonts = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "runs_name_fonts", .statement = "the font of every font run, `FontRun.predefined` added, is a place in the document's fonts", .check = .{ .document = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .document = check(NodeTerminals, true) } },
+    .{ .name = "border_nodes_in_place", .statement = "every object of a border node class is held by the frame of an In Place Element structure", .check = .{ .document = check(BorderNodes, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .document = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .document = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .document = check(WireEnds, true) } },

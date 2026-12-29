@@ -50,6 +50,7 @@ typedef struct lw_slice_catalog_field lw_slice_catalog_field;
 typedef struct lw_slice_catalog_kind_of lw_slice_catalog_kind_of;
 typedef struct lw_slice_catalog_always lw_slice_catalog_always;
 typedef struct lw_slice_field_id lw_slice_field_id;
+typedef struct lw_slice_class lw_slice_class;
 typedef struct lw_slice_catalog_replacement lw_slice_catalog_replacement;
 typedef struct lw_slice_catalog_data_space_held lw_slice_catalog_data_space_held;
 typedef struct lw_slice_catalog_placement lw_slice_catalog_placement;
@@ -141,7 +142,6 @@ typedef struct lw_other_file lw_other_file;
 typedef struct lw_palette lw_palette;
 typedef struct lw_resource lw_resource;
 typedef struct lw_catalog_field lw_catalog_field;
-typedef struct lw_slice_class lw_slice_class;
 typedef struct lw_catalog_kind_of lw_catalog_kind_of;
 typedef struct lw_catalog_release lw_catalog_release;
 typedef struct lw_catalog_always lw_catalog_always;
@@ -473,6 +473,225 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_TUNNELCONDITIONS = 642,
   LW_FIELD_ID_CONDITIONREF = 643,
 } lw_field_id;
+
+// The class of an object or record of a front panel or block diagram heap.
+typedef enum lw_class : uint16_t {
+  LW_CLASS_CHROME = 9,
+  LW_CLASS_TEXT_LABEL = 10,
+  LW_CLASS_CONTROL_PART = 11,
+  LW_CLASS_TERMINAL_CLUSTER = 12,
+  LW_CLASS_ITEM_LIST = 13,
+  LW_CLASS_DCO = 18,
+  LW_CLASS_CONSTANT = 19,
+  LW_CLASS_EXPRESSION_NODE_TERMINAL = 20,
+  LW_CLASS_TERMINAL_HOLDER = 21,
+  LW_CLASS_PANEL_TERMINAL = 22,
+  LW_CLASS_SIGNAL = 23,
+  LW_CLASS_FRAME = 27,
+  LW_CLASS_SOURCE_NODE = 29,
+  LW_CLASS_FOR_LOOP = 32,
+  LW_CLASS_WHILE_LOOP = 33,
+  LW_CLASS_LOOP_TUNNEL = 34,
+  LW_CLASS_TUNNEL_INDEXER = 35,
+  LW_CLASS_ITERATION_TERMINAL = 36,
+  LW_CLASS_CONDITIONAL_TERMINAL = 37,
+  LW_CLASS_COUNT_TERMINAL = 38,
+  LW_CLASS_LEFT_SHIFT_REGISTER = 39,
+  LW_CLASS_RIGHT_SHIFT_REGISTER = 40,
+  LW_CLASS_STACKED_SEQUENCE = 41,
+  LW_CLASS_SEQUENCE_TUNNEL = 42,
+  LW_CLASS_SEQUENCE_LOCAL = 43,
+  LW_CLASS_CASE_STRUCTURE = 44,
+  LW_CLASS_CASE_TUNNEL = 45,
+  LW_CLASS_CASE_SELECTOR_TERMINAL = 46,
+  LW_CLASS_PRIMITIVE = 47,
+  LW_CLASS_PRIMITIVE_TERMINAL = 48,
+  LW_CLASS_SUB_VI_CALL = 49,
+  LW_CLASS_VARIABLE = 50,
+  LW_CLASS_SUB_VI_TERMINAL = 51,
+  LW_CLASS_BUNDLE = 52,
+  LW_CLASS_BUNDLE_TERMINAL = 53,
+  LW_CLASS_UNBUNDLE = 54,
+  LW_CLASS_UNBUNDLE_TERMINAL = 55,
+  LW_CLASS_BUILD_ARRAY = 58,
+  LW_CLASS_BUILD_ARRAY_TERMINAL = 59,
+  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY = 60,
+  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY_TERMINAL = 61,
+  LW_CLASS_CONCATENATE_STRINGS = 62,
+  LW_CLASS_CONCATENATE_STRINGS_TERMINAL = 63,
+  LW_CLASS_DECIMATE_ARRAY = 64,
+  LW_CLASS_DECIMATE_ARRAY_TERMINAL = 65,
+  LW_CLASS_NODE0042 = 66,
+  LW_CLASS_TERMINAL0043 = 67,
+  LW_CLASS_INDEX_ARRAY = 68,
+  LW_CLASS_INDEX_ARRAY_TERMINAL = 69,
+  LW_CLASS_ARRAY_SUBSET = 72,
+  LW_CLASS_ARRAY_SUBSET_TERMINAL = 73,
+  LW_CLASS_FORMULA_NODE = 74,
+  LW_CLASS_FORMULA_NODE_TERMINAL = 75,
+  LW_CLASS_PANEL_ROOT = 76,
+  LW_CLASS_ICON_CONSTANT = 78,
+  LW_CLASS_BOOLEAN = 79,
+  LW_CLASS_NUMERIC = 80,
+  LW_CLASS_STRING = 81,
+  LW_CLASS_ARRAY = 82,
+  LW_CLASS_CLUSTER = 83,
+  LW_CLASS_REFNUM = 85,
+  LW_CLASS_COLOR_BOX = 86,
+  LW_CLASS_ENUM_RING = 87,
+  LW_CLASS_SLIDE = 88,
+  LW_CLASS_GAUGE = 89,
+  LW_CLASS_PATH = 91,
+  LW_CLASS_GRAPH = 94,
+  LW_CLASS_PICTURE = 95,
+  LW_CLASS_BY_NAME_TERMINAL = 98,
+  LW_CLASS_BUNDLE_BY_NAME = 99,
+  LW_CLASS_TYPE_DEFINITION = 100,
+  LW_CLASS_CONVERT_UNIT = 102,
+  LW_CLASS_VARIABLE_TERMINAL = 103,
+  LW_CLASS_CONNECTOR_TERMINAL = 104,
+  LW_CLASS_CALL_LIBRARY = 106,
+  LW_CLASS_CALL_LIBRARY_TERMINAL = 107,
+  LW_CLASS_COMPOUND_ARITHMETIC = 108,
+  LW_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
+  LW_CLASS_ROOT = 126,
+  LW_CLASS_PANEL_PROPERTIES = 127,
+  LW_CLASS_PROPERTY_NODE = 140,
+  LW_CLASS_PROPERTY_TERMINAL = 141,
+  LW_CLASS_REF_ERROR_TERMINAL = 142,
+  LW_CLASS_SCALE = 143,
+  LW_CLASS_SCAN_FROM_STRING_TERMINAL = 144,
+  LW_CLASS_FORMAT_INTO_STRING_TERMINAL = 145,
+  LW_CLASS_SCAN_FROM_STRING = 146,
+  LW_CLASS_FORMAT_INTO_STRING = 147,
+  LW_CLASS_IO_NAME = 148,
+  LW_CLASS_CASE_SELECTOR_LABEL = 149,
+  LW_CLASS_INVOKE_NODE = 169,
+  LW_CLASS_INVOKE_TERMINAL = 170,
+  LW_CLASS_CONTROL_GROUP = 172,
+  LW_CLASS_CALL_BY_REFERENCE = 174,
+  LW_CLASS_AUTOMATION_REFNUM = 175,
+  LW_CLASS_MATLAB_SCRIPT_TERMINAL = 179,
+  LW_CLASS_MATLAB_SCRIPT_NODE = 180,
+  LW_CLASS_COMBO_BOX = 181,
+  LW_CLASS_LOCAL_VARIABLE = 182,
+  LW_CLASS_LOCAL_VARIABLE_TERMINAL = 183,
+  LW_CLASS_WAVEFORM = 184,
+  LW_CLASS_REPLACE_ARRAY_SUBSET = 185,
+  LW_CLASS_REPLACE_ARRAY_SUBSET_TERMINAL = 186,
+  LW_CLASS_INSERT_INTO_ARRAY = 187,
+  LW_CLASS_INSERT_INTO_ARRAY_TERMINAL = 188,
+  LW_CLASS_DELETE_FROM_ARRAY = 189,
+  LW_CLASS_DELETE_FROM_ARRAY_TERMINAL = 190,
+  LW_CLASS_EXPRESSION_NODE = 192,
+  LW_CLASS_TIP_STRIP = 193,
+  LW_CLASS_VARIANT = 194,
+  LW_CLASS_TAB_CONTROL = 195,
+  LW_CLASS_POLYMORPHIC_VI_CALL = 197,
+  LW_CLASS_POLYMORPHIC_VI_TERMINAL = 198,
+  LW_CLASS_TAB_PAGES = 199,
+  LW_CLASS_TAB_PAGE = 200,
+  LW_CLASS_FLAT_SEQUENCE = 202,
+  LW_CLASS_SEQUENCE_FRAME_TUNNEL = 203,
+  LW_CLASS_EXPRESS_VI_PART = 204,
+  LW_CLASS_DISABLE_STRUCTURE = 205,
+  LW_CLASS_DISABLE_TUNNEL = 206,
+  LW_CLASS_SUB_PANEL = 207,
+  LW_CLASS_WAVEFORM_NODE = 208,
+  LW_CLASS_WAVEFORM_NODE_TERMINAL = 209,
+  LW_CLASS_LIST_ITEM = 210,
+  LW_CLASS_EVENT_STRUCTURE = 213,
+  LW_CLASS_EVENT_DATA_NODE = 214,
+  LW_CLASS_EVENT_DATA_TERMINAL = 215,
+  LW_CLASS_EVENT_TIMEOUT_TERMINAL = 216,
+  LW_CLASS_TIME_STAMP = 223,
+  LW_CLASS_NUMERIC_DISPLAY = 224,
+  LW_CLASS_TABLE = 225,
+  LW_CLASS_WAVEFORM00E2 = 226,
+  LW_CLASS_POLYMORPHIC_SELECTOR = 229,
+  LW_CLASS_LISTBOX = 230,
+  LW_CLASS_GRAPH_LEGEND = 231,
+  LW_CLASS_REGISTER_FOR_EVENTS = 235,
+  LW_CLASS_REGISTER_FOR_EVENTS_TERMINAL = 236,
+  LW_CLASS_CONSTRUCTOR_NODE = 237,
+  LW_CLASS_IMAGE = 238,
+  LW_CLASS_RADIO_BUTTONS = 239,
+  LW_CLASS_MIXED_SIGNAL_PLOT_AREA = 242,
+  LW_CLASS_EVENT_REFNUM_NODE = 244,
+  LW_CLASS_EVENT_REFNUM_TERMINAL = 245,
+  LW_CLASS_TIMED_LOOP_TERMINAL = 249,
+  LW_CLASS_TIMED_LOOP = 251,
+  LW_CLASS_PANEL_RECORD0101 = 257,
+  LW_CLASS_XCONTROL = 258,
+  LW_CLASS_STRICT_STATIC_VI_REFERENCE = 259,
+  LW_CLASS_CLASS_METHOD_CALL = 260,
+  LW_CLASS_XNODE = 261,
+  LW_CLASS_XNODE_TERMINAL = 262,
+  LW_CLASS_CLASS_METHOD_CALL_PART = 267,
+  LW_CLASS_OBJECT_REFNUM = 268,
+  LW_CLASS_PROPERTY_ITEM = 272,
+  LW_CLASS_INVOKE_PARAMETER0111 = 273,
+  LW_CLASS_INVOKE_PARAMETER0112 = 274,
+  LW_CLASS_PROPERTY_ACCESSOR_ITEM = 275,
+  LW_CLASS_INITIALIZE_ARRAY = 276,
+  LW_CLASS_INITIALIZE_ARRAY_TERMINAL = 277,
+  LW_CLASS_RESHAPE_ARRAY = 278,
+  LW_CLASS_RESHAPE_ARRAY_TERMINAL = 279,
+  LW_CLASS_PANE = 284,
+  LW_CLASS_SPLITTER = 285,
+  LW_CLASS_TIMED_LOOP_NODE = 288,
+  LW_CLASS_SEQUENCE_FRAME = 289,
+  LW_CLASS_CLASS_METHOD_CALL0124 = 292,
+  LW_CLASS_MATH_SCRIPT_NODE = 298,
+  LW_CLASS_MATH_SCRIPT_TERMINAL = 299,
+  LW_CLASS_MATH_SCRIPT_FRAME = 311,
+  LW_CLASS_FEEDBACK_TERMINAL0144 = 324,
+  LW_CLASS_FEEDBACK_INITIALIZER_TERMINAL = 325,
+  LW_CLASS_FEEDBACK_TERMINAL0146 = 326,
+  LW_CLASS_SHARED_VARIABLE = 328,
+  LW_CLASS_SHARED_VARIABLE_TERMINAL = 329,
+  LW_CLASS_FEEDBACK_NODE = 330,
+  LW_CLASS_PRIMITIVE_CLUSTER_TERMINAL = 331,
+  LW_CLASS_ENUM014C = 332,
+  LW_CLASS_IN_PLACE_ELEMENT_STRUCTURE = 333,
+  LW_CLASS_IN_PLACE_BORDER_TERMINAL = 334,
+  LW_CLASS_IN_PLACE_NODE014F = 335,
+  LW_CLASS_IN_PLACE_NODE0150 = 336,
+  LW_CLASS_IN_PLACE_NODE0152 = 338,
+  LW_CLASS_IN_PLACE_NODE0153 = 339,
+  LW_CLASS_IN_PLACE_PART0154 = 340,
+  LW_CLASS_IN_PLACE_TERMINAL0155 = 341,
+  LW_CLASS_IN_PLACE_TERMINAL0156 = 342,
+  LW_CLASS_IN_PLACE_PART0158 = 344,
+  LW_CLASS_IN_PLACE_PART0159 = 345,
+  LW_CLASS_IN_PLACE_PART015B = 347,
+  LW_CLASS_MATH_SCRIPT_PART = 351,
+  LW_CLASS_IN_PLACE_TERMINAL0163 = 355,
+  LW_CLASS_MATH_SCRIPT_SUB_VI = 359,
+  LW_CLASS_PARALLEL_INSTANCES_TERMINAL = 361,
+  LW_CLASS_OPEN_VARIABLE_CONNECTION = 362,
+  LW_CLASS_WRITE_VARIABLE = 364,
+  LW_CLASS_VARIABLE_CONNECTION_TERMINAL = 365,
+  LW_CLASS_FEEDBACK_INITIALIZER_PART = 366,
+  LW_CLASS_FEEDBACK_INITIALIZER = 368,
+  LW_CLASS_MERGE_ERRORS = 370,
+  LW_CLASS_MERGE_ERRORS_TERMINAL = 371,
+  LW_CLASS_FOR_LOOP_CONDITIONAL_TERMINAL = 374,
+  LW_CLASS_ATTACHMENT_ARROW = 375,
+  LW_CLASS_PYTHON_NODE = 387,
+  LW_CLASS_PYTHON_TERMINAL = 388,
+  LW_CLASS_SET = 389,
+  LW_CLASS_MAP = 390,
+  LW_CLASS_NODE0189 = 393,
+  LW_CLASS_TERMINAL018A = 394,
+  LW_CLASS_NODE018B = 395,
+  LW_CLASS_TERMINAL018C = 396,
+  LW_CLASS_MAP_SET_NODE = 397,
+  LW_CLASS_MAP_SET_TERMINAL = 398,
+  LW_CLASS_IN_PLACE_PART018F = 399,
+  LW_CLASS_MATLAB_NODE = 403,
+  LW_CLASS_MATLAB_TERMINAL = 404,
+} lw_class;
 
 // Settings of the VI, the broken state recorded when it was saved, and the edition that saved it.
 typedef uint32_t lw_settings_status;
@@ -860,225 +1079,6 @@ typedef enum lw_side : uint8_t {
   LW_SIDE_BEFORE = 0,
   LW_SIDE_AFTER = 1,
 } lw_side;
-
-// The class of an object or record of a front panel or block diagram heap.
-typedef enum lw_class : uint16_t {
-  LW_CLASS_CHROME = 9,
-  LW_CLASS_TEXT_LABEL = 10,
-  LW_CLASS_CONTROL_PART = 11,
-  LW_CLASS_TERMINAL_CLUSTER = 12,
-  LW_CLASS_ITEM_LIST = 13,
-  LW_CLASS_DCO = 18,
-  LW_CLASS_CONSTANT = 19,
-  LW_CLASS_EXPRESSION_NODE_TERMINAL = 20,
-  LW_CLASS_TERMINAL_HOLDER = 21,
-  LW_CLASS_PANEL_TERMINAL = 22,
-  LW_CLASS_SIGNAL = 23,
-  LW_CLASS_FRAME = 27,
-  LW_CLASS_SOURCE_NODE = 29,
-  LW_CLASS_FOR_LOOP = 32,
-  LW_CLASS_WHILE_LOOP = 33,
-  LW_CLASS_LOOP_TUNNEL = 34,
-  LW_CLASS_TUNNEL_INDEXER = 35,
-  LW_CLASS_ITERATION_TERMINAL = 36,
-  LW_CLASS_CONDITIONAL_TERMINAL = 37,
-  LW_CLASS_COUNT_TERMINAL = 38,
-  LW_CLASS_LEFT_SHIFT_REGISTER = 39,
-  LW_CLASS_RIGHT_SHIFT_REGISTER = 40,
-  LW_CLASS_STACKED_SEQUENCE = 41,
-  LW_CLASS_SEQUENCE_TUNNEL = 42,
-  LW_CLASS_SEQUENCE_LOCAL = 43,
-  LW_CLASS_CASE_STRUCTURE = 44,
-  LW_CLASS_CASE_TUNNEL = 45,
-  LW_CLASS_CASE_SELECTOR_TERMINAL = 46,
-  LW_CLASS_PRIMITIVE = 47,
-  LW_CLASS_PRIMITIVE_TERMINAL = 48,
-  LW_CLASS_SUB_VI_CALL = 49,
-  LW_CLASS_VARIABLE = 50,
-  LW_CLASS_SUB_VI_TERMINAL = 51,
-  LW_CLASS_BUNDLE = 52,
-  LW_CLASS_BUNDLE_TERMINAL = 53,
-  LW_CLASS_UNBUNDLE = 54,
-  LW_CLASS_UNBUNDLE_TERMINAL = 55,
-  LW_CLASS_BUILD_ARRAY = 58,
-  LW_CLASS_BUILD_ARRAY_TERMINAL = 59,
-  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY = 60,
-  LW_CLASS_INDEX_BUNDLE_CLUSTER_ARRAY_TERMINAL = 61,
-  LW_CLASS_CONCATENATE_STRINGS = 62,
-  LW_CLASS_CONCATENATE_STRINGS_TERMINAL = 63,
-  LW_CLASS_DECIMATE_ARRAY = 64,
-  LW_CLASS_DECIMATE_ARRAY_TERMINAL = 65,
-  LW_CLASS_NODE0042 = 66,
-  LW_CLASS_TERMINAL0043 = 67,
-  LW_CLASS_INDEX_ARRAY = 68,
-  LW_CLASS_INDEX_ARRAY_TERMINAL = 69,
-  LW_CLASS_ARRAY_SUBSET = 72,
-  LW_CLASS_ARRAY_SUBSET_TERMINAL = 73,
-  LW_CLASS_FORMULA_NODE = 74,
-  LW_CLASS_FORMULA_NODE_TERMINAL = 75,
-  LW_CLASS_PANEL_ROOT = 76,
-  LW_CLASS_ICON_CONSTANT = 78,
-  LW_CLASS_BOOLEAN = 79,
-  LW_CLASS_NUMERIC = 80,
-  LW_CLASS_STRING = 81,
-  LW_CLASS_ARRAY = 82,
-  LW_CLASS_CLUSTER = 83,
-  LW_CLASS_REFNUM = 85,
-  LW_CLASS_COLOR_BOX = 86,
-  LW_CLASS_ENUM_RING = 87,
-  LW_CLASS_SLIDE = 88,
-  LW_CLASS_GAUGE = 89,
-  LW_CLASS_PATH = 91,
-  LW_CLASS_GRAPH = 94,
-  LW_CLASS_PICTURE = 95,
-  LW_CLASS_BY_NAME_TERMINAL = 98,
-  LW_CLASS_BUNDLE_BY_NAME = 99,
-  LW_CLASS_TYPE_DEFINITION = 100,
-  LW_CLASS_CONVERT_UNIT = 102,
-  LW_CLASS_VARIABLE_TERMINAL = 103,
-  LW_CLASS_CONNECTOR_TERMINAL = 104,
-  LW_CLASS_CALL_LIBRARY = 106,
-  LW_CLASS_CALL_LIBRARY_TERMINAL = 107,
-  LW_CLASS_COMPOUND_ARITHMETIC = 108,
-  LW_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
-  LW_CLASS_ROOT = 126,
-  LW_CLASS_PANEL_PROPERTIES = 127,
-  LW_CLASS_PROPERTY_NODE = 140,
-  LW_CLASS_PROPERTY_TERMINAL = 141,
-  LW_CLASS_REF_ERROR_TERMINAL = 142,
-  LW_CLASS_SCALE = 143,
-  LW_CLASS_SCAN_FROM_STRING_TERMINAL = 144,
-  LW_CLASS_FORMAT_INTO_STRING_TERMINAL = 145,
-  LW_CLASS_SCAN_FROM_STRING = 146,
-  LW_CLASS_FORMAT_INTO_STRING = 147,
-  LW_CLASS_IO_NAME = 148,
-  LW_CLASS_CASE_SELECTOR_LABEL = 149,
-  LW_CLASS_INVOKE_NODE = 169,
-  LW_CLASS_INVOKE_TERMINAL = 170,
-  LW_CLASS_CONTROL_GROUP = 172,
-  LW_CLASS_CALL_BY_REFERENCE = 174,
-  LW_CLASS_AUTOMATION_REFNUM = 175,
-  LW_CLASS_MATLAB_SCRIPT_TERMINAL = 179,
-  LW_CLASS_MATLAB_SCRIPT_NODE = 180,
-  LW_CLASS_COMBO_BOX = 181,
-  LW_CLASS_LOCAL_VARIABLE = 182,
-  LW_CLASS_LOCAL_VARIABLE_TERMINAL = 183,
-  LW_CLASS_WAVEFORM = 184,
-  LW_CLASS_REPLACE_ARRAY_SUBSET = 185,
-  LW_CLASS_REPLACE_ARRAY_SUBSET_TERMINAL = 186,
-  LW_CLASS_INSERT_INTO_ARRAY = 187,
-  LW_CLASS_INSERT_INTO_ARRAY_TERMINAL = 188,
-  LW_CLASS_DELETE_FROM_ARRAY = 189,
-  LW_CLASS_DELETE_FROM_ARRAY_TERMINAL = 190,
-  LW_CLASS_EXPRESSION_NODE = 192,
-  LW_CLASS_TIP_STRIP = 193,
-  LW_CLASS_VARIANT = 194,
-  LW_CLASS_TAB_CONTROL = 195,
-  LW_CLASS_POLYMORPHIC_VI_CALL = 197,
-  LW_CLASS_POLYMORPHIC_VI_TERMINAL = 198,
-  LW_CLASS_TAB_PAGES = 199,
-  LW_CLASS_TAB_PAGE = 200,
-  LW_CLASS_FLAT_SEQUENCE = 202,
-  LW_CLASS_SEQUENCE_FRAME_TUNNEL = 203,
-  LW_CLASS_EXPRESS_VI_PART = 204,
-  LW_CLASS_DISABLE_STRUCTURE = 205,
-  LW_CLASS_DISABLE_TUNNEL = 206,
-  LW_CLASS_SUB_PANEL = 207,
-  LW_CLASS_WAVEFORM_NODE = 208,
-  LW_CLASS_WAVEFORM_NODE_TERMINAL = 209,
-  LW_CLASS_LIST_ITEM = 210,
-  LW_CLASS_EVENT_STRUCTURE = 213,
-  LW_CLASS_EVENT_DATA_NODE = 214,
-  LW_CLASS_EVENT_DATA_TERMINAL = 215,
-  LW_CLASS_EVENT_TIMEOUT_TERMINAL = 216,
-  LW_CLASS_TIME_STAMP = 223,
-  LW_CLASS_NUMERIC_DISPLAY = 224,
-  LW_CLASS_TABLE = 225,
-  LW_CLASS_WAVEFORM00E2 = 226,
-  LW_CLASS_POLYMORPHIC_SELECTOR = 229,
-  LW_CLASS_LISTBOX = 230,
-  LW_CLASS_GRAPH_LEGEND = 231,
-  LW_CLASS_REGISTER_FOR_EVENTS = 235,
-  LW_CLASS_REGISTER_FOR_EVENTS_TERMINAL = 236,
-  LW_CLASS_CONSTRUCTOR_NODE = 237,
-  LW_CLASS_IMAGE = 238,
-  LW_CLASS_RADIO_BUTTONS = 239,
-  LW_CLASS_MIXED_SIGNAL_PLOT_AREA = 242,
-  LW_CLASS_EVENT_REFNUM_NODE = 244,
-  LW_CLASS_EVENT_REFNUM_TERMINAL = 245,
-  LW_CLASS_TIMED_LOOP_TERMINAL = 249,
-  LW_CLASS_TIMED_LOOP = 251,
-  LW_CLASS_PANEL_RECORD0101 = 257,
-  LW_CLASS_XCONTROL = 258,
-  LW_CLASS_STRICT_STATIC_VI_REFERENCE = 259,
-  LW_CLASS_CLASS_METHOD_CALL = 260,
-  LW_CLASS_XNODE = 261,
-  LW_CLASS_XNODE_TERMINAL = 262,
-  LW_CLASS_CLASS_METHOD_CALL_PART = 267,
-  LW_CLASS_OBJECT_REFNUM = 268,
-  LW_CLASS_PROPERTY_ITEM = 272,
-  LW_CLASS_INVOKE_PARAMETER0111 = 273,
-  LW_CLASS_INVOKE_PARAMETER0112 = 274,
-  LW_CLASS_PROPERTY_ACCESSOR_ITEM = 275,
-  LW_CLASS_INITIALIZE_ARRAY = 276,
-  LW_CLASS_INITIALIZE_ARRAY_TERMINAL = 277,
-  LW_CLASS_RESHAPE_ARRAY = 278,
-  LW_CLASS_RESHAPE_ARRAY_TERMINAL = 279,
-  LW_CLASS_PANE = 284,
-  LW_CLASS_SPLITTER = 285,
-  LW_CLASS_TIMED_LOOP_NODE = 288,
-  LW_CLASS_SEQUENCE_FRAME = 289,
-  LW_CLASS_CLASS_METHOD_CALL0124 = 292,
-  LW_CLASS_MATH_SCRIPT_NODE = 298,
-  LW_CLASS_MATH_SCRIPT_TERMINAL = 299,
-  LW_CLASS_MATH_SCRIPT_FRAME = 311,
-  LW_CLASS_FEEDBACK_TERMINAL0144 = 324,
-  LW_CLASS_FEEDBACK_INITIALIZER_TERMINAL = 325,
-  LW_CLASS_FEEDBACK_TERMINAL0146 = 326,
-  LW_CLASS_SHARED_VARIABLE = 328,
-  LW_CLASS_SHARED_VARIABLE_TERMINAL = 329,
-  LW_CLASS_FEEDBACK_NODE = 330,
-  LW_CLASS_PRIMITIVE_CLUSTER_TERMINAL = 331,
-  LW_CLASS_ENUM014C = 332,
-  LW_CLASS_IN_PLACE_ELEMENT_STRUCTURE = 333,
-  LW_CLASS_IN_PLACE_BORDER_TERMINAL = 334,
-  LW_CLASS_IN_PLACE_NODE014F = 335,
-  LW_CLASS_IN_PLACE_NODE0150 = 336,
-  LW_CLASS_IN_PLACE_NODE0152 = 338,
-  LW_CLASS_IN_PLACE_NODE0153 = 339,
-  LW_CLASS_IN_PLACE_PART0154 = 340,
-  LW_CLASS_IN_PLACE_TERMINAL0155 = 341,
-  LW_CLASS_IN_PLACE_TERMINAL0156 = 342,
-  LW_CLASS_IN_PLACE_PART0158 = 344,
-  LW_CLASS_IN_PLACE_PART0159 = 345,
-  LW_CLASS_IN_PLACE_PART015B = 347,
-  LW_CLASS_MATH_SCRIPT_PART = 351,
-  LW_CLASS_IN_PLACE_TERMINAL0163 = 355,
-  LW_CLASS_MATH_SCRIPT_SUB_VI = 359,
-  LW_CLASS_PARALLEL_INSTANCES_TERMINAL = 361,
-  LW_CLASS_OPEN_VARIABLE_CONNECTION = 362,
-  LW_CLASS_WRITE_VARIABLE = 364,
-  LW_CLASS_VARIABLE_CONNECTION_TERMINAL = 365,
-  LW_CLASS_FEEDBACK_INITIALIZER_PART = 366,
-  LW_CLASS_FEEDBACK_INITIALIZER = 368,
-  LW_CLASS_MERGE_ERRORS = 370,
-  LW_CLASS_MERGE_ERRORS_TERMINAL = 371,
-  LW_CLASS_FOR_LOOP_CONDITIONAL_TERMINAL = 374,
-  LW_CLASS_ATTACHMENT_ARROW = 375,
-  LW_CLASS_PYTHON_NODE = 387,
-  LW_CLASS_PYTHON_TERMINAL = 388,
-  LW_CLASS_SET = 389,
-  LW_CLASS_MAP = 390,
-  LW_CLASS_NODE0189 = 393,
-  LW_CLASS_TERMINAL018A = 394,
-  LW_CLASS_NODE018B = 395,
-  LW_CLASS_TERMINAL018C = 396,
-  LW_CLASS_MAP_SET_NODE = 397,
-  LW_CLASS_MAP_SET_TERMINAL = 398,
-  LW_CLASS_IN_PLACE_PART018F = 399,
-  LW_CLASS_MATLAB_NODE = 403,
-  LW_CLASS_MATLAB_TERMINAL = 404,
-} lw_class;
 
 typedef enum lw_shape : uint8_t {
   LW_SHAPE_NONE = 0,
@@ -1848,6 +1848,11 @@ struct lw_slice_field_id {
   size_t len;
 };
 
+struct lw_slice_class {
+  const lw_class *ptr;
+  size_t len;
+};
+
 struct lw_slice_catalog_replacement {
   const lw_catalog_replacement *ptr;
   size_t len;
@@ -1908,6 +1913,8 @@ struct lw_catalog {
   lw_slice_catalog_always always;
   // the fields LabVIEW writes only where their value differs from the default value of the object's type
   lw_slice_field_id type_defaulted;
+  // the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
+  lw_slice_class border_nodes;
   // the fields LabVIEW writes on some classes in place of others
   lw_slice_catalog_replacement replacements;
   // the fields LabVIEW holds in the data space in files of early releases
@@ -2577,11 +2584,6 @@ struct lw_catalog_field {
   lw_field_id id;
   lw_holds holds;
   lw_width width;
-};
-
-struct lw_slice_class {
-  const lw_class *ptr;
-  size_t len;
 };
 
 struct lw_catalog_kind_of {
@@ -3611,6 +3613,7 @@ static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_code_page) == 4, "lw_code_page");
 static_assert(sizeof(lw_field_id) == 2, "lw_field_id");
+static_assert(sizeof(lw_class) == 2, "lw_class");
 static_assert(sizeof(lw_settings_status) == 4, "lw_settings_status");
 static_assert(sizeof(lw_settings_options) == 4, "lw_settings_options");
 static_assert(sizeof(lw_settings_window) == 2, "lw_settings_window");
@@ -3632,7 +3635,6 @@ static_assert(sizeof(lw_holds) == 1, "lw_holds");
 static_assert(sizeof(lw_width) == 1, "lw_width");
 static_assert(sizeof(lw_kind) == 1, "lw_kind");
 static_assert(sizeof(lw_side) == 1, "lw_side");
-static_assert(sizeof(lw_class) == 2, "lw_class");
 static_assert(sizeof(lw_shape) == 1, "lw_shape");
 static_assert(sizeof(lw_number) == 1, "lw_number");
 static_assert(sizeof(lw_family) == 1, "lw_family");
@@ -3844,6 +3846,10 @@ static_assert(sizeof(lw_slice_field_id) == 16, "lw_slice_field_id");
 static_assert(alignof(lw_slice_field_id) == 8, "lw_slice_field_id");
 static_assert(offsetof(lw_slice_field_id, ptr) == 0, "lw_slice_field_id.ptr");
 static_assert(offsetof(lw_slice_field_id, len) == 8, "lw_slice_field_id.len");
+static_assert(sizeof(lw_slice_class) == 16, "lw_slice_class");
+static_assert(alignof(lw_slice_class) == 8, "lw_slice_class");
+static_assert(offsetof(lw_slice_class, ptr) == 0, "lw_slice_class.ptr");
+static_assert(offsetof(lw_slice_class, len) == 8, "lw_slice_class.len");
 static_assert(sizeof(lw_slice_catalog_replacement) == 16, "lw_slice_catalog_replacement");
 static_assert(alignof(lw_slice_catalog_replacement) == 8, "lw_slice_catalog_replacement");
 static_assert(offsetof(lw_slice_catalog_replacement, ptr) == 0, "lw_slice_catalog_replacement.ptr");
@@ -3884,24 +3890,25 @@ static_assert(sizeof(lw_slice_catalog_produced) == 16, "lw_slice_catalog_produce
 static_assert(alignof(lw_slice_catalog_produced) == 8, "lw_slice_catalog_produced");
 static_assert(offsetof(lw_slice_catalog_produced, ptr) == 0, "lw_slice_catalog_produced.ptr");
 static_assert(offsetof(lw_slice_catalog_produced, len) == 8, "lw_slice_catalog_produced.len");
-static_assert(sizeof(lw_catalog) == 248, "lw_catalog");
+static_assert(sizeof(lw_catalog) == 264, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
 static_assert(offsetof(lw_catalog, always) == 32, "lw_catalog.always");
 static_assert(offsetof(lw_catalog, type_defaulted) == 48, "lw_catalog.type_defaulted");
-static_assert(offsetof(lw_catalog, replacements) == 64, "lw_catalog.replacements");
-static_assert(offsetof(lw_catalog, data_space_held) == 80, "lw_catalog.data_space_held");
-static_assert(offsetof(lw_catalog, order) == 96, "lw_catalog.order");
-static_assert(offsetof(lw_catalog, placements) == 112, "lw_catalog.placements");
-static_assert(offsetof(lw_catalog, record_fields) == 128, "lw_catalog.record_fields");
-static_assert(offsetof(lw_catalog, type_codes) == 144, "lw_catalog.type_codes");
-static_assert(offsetof(lw_catalog, refnum_kinds) == 160, "lw_catalog.refnum_kinds");
-static_assert(offsetof(lw_catalog, primitives) == 176, "lw_catalog.primitives");
-static_assert(offsetof(lw_catalog, primitive_side) == 192, "lw_catalog.primitive_side");
-static_assert(offsetof(lw_catalog, icon_offsets) == 200, "lw_catalog.icon_offsets");
-static_assert(offsetof(lw_catalog, tag_names) == 216, "lw_catalog.tag_names");
-static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
+static_assert(offsetof(lw_catalog, border_nodes) == 64, "lw_catalog.border_nodes");
+static_assert(offsetof(lw_catalog, replacements) == 80, "lw_catalog.replacements");
+static_assert(offsetof(lw_catalog, data_space_held) == 96, "lw_catalog.data_space_held");
+static_assert(offsetof(lw_catalog, order) == 112, "lw_catalog.order");
+static_assert(offsetof(lw_catalog, placements) == 128, "lw_catalog.placements");
+static_assert(offsetof(lw_catalog, record_fields) == 144, "lw_catalog.record_fields");
+static_assert(offsetof(lw_catalog, type_codes) == 160, "lw_catalog.type_codes");
+static_assert(offsetof(lw_catalog, refnum_kinds) == 176, "lw_catalog.refnum_kinds");
+static_assert(offsetof(lw_catalog, primitives) == 192, "lw_catalog.primitives");
+static_assert(offsetof(lw_catalog, primitive_side) == 208, "lw_catalog.primitive_side");
+static_assert(offsetof(lw_catalog, icon_offsets) == 216, "lw_catalog.icon_offsets");
+static_assert(offsetof(lw_catalog, tag_names) == 232, "lw_catalog.tag_names");
+static_assert(offsetof(lw_catalog, produced) == 248, "lw_catalog.produced");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -4344,10 +4351,6 @@ static_assert(alignof(lw_catalog_field) == 2, "lw_catalog_field");
 static_assert(offsetof(lw_catalog_field, id) == 0, "lw_catalog_field.id");
 static_assert(offsetof(lw_catalog_field, holds) == 2, "lw_catalog_field.holds");
 static_assert(offsetof(lw_catalog_field, width) == 3, "lw_catalog_field.width");
-static_assert(sizeof(lw_slice_class) == 16, "lw_slice_class");
-static_assert(alignof(lw_slice_class) == 8, "lw_slice_class");
-static_assert(offsetof(lw_slice_class, ptr) == 0, "lw_slice_class.ptr");
-static_assert(offsetof(lw_slice_class, len) == 8, "lw_slice_class.len");
 static_assert(sizeof(lw_catalog_kind_of) == 24, "lw_catalog_kind_of");
 static_assert(alignof(lw_catalog_kind_of) == 8, "lw_catalog_kind_of");
 static_assert(offsetof(lw_catalog_kind_of, kind) == 0, "lw_catalog_kind_of.kind");

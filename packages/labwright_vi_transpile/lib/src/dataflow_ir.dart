@@ -637,7 +637,7 @@ class _Builder {
     final units = <LvUnit>[];
     for (final child in frame.children) {
       for (final object in child.class$ == LwClass.sourceNode ? child.children : [child]) {
-        if (inPlace && _inPlaceNodes.contains(object.class$)) continue;
+        if (inPlace && _borderNodes.contains(object.class$)) continue;
         if (_unitOf(object) case final unit?) units.add(unit);
       }
     }
@@ -752,12 +752,7 @@ class _Builder {
     LwClass.inPlaceElementStructure: LvStructureKind.inPlaceElement,
   };
 
-  static const Set<LwClass> _inPlaceNodes = {
-    LwClass.inPlaceNode014f,
-    LwClass.inPlaceNode0150,
-    LwClass.inPlaceNode0152,
-    LwClass.inPlaceNode0153,
-  };
+  static final Set<LwClass> _borderNodes = lwCatalog.borderNodes.toSet();
 
   static LvTerminalRole? _roleOf(LwTerminalHolderRole role, LvStructureKind kind) => switch (role) {
     LwTerminalHolderRole.tunnel => switch (kind) {
@@ -873,7 +868,7 @@ class _Builder {
     final borders = [
       if (frames.length == 1)
         for (final child in frames.single.children)
-          if (_inPlaceNodes.contains(child.class$)) child,
+          if (_borderNodes.contains(child.class$)) child,
     ];
     if (borders.isEmpty || borders.any((border) => border.class$ != LwClass.inPlaceNode0150)) {
       lvRefuse(
