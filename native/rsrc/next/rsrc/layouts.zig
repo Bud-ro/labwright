@@ -207,6 +207,8 @@ fn symbol(c: anytype, v: *info.Symbol) @TypeOf(c.*).Error!void {
 
 // TODO: the tags of a file before LabVIEW 8.0, each value a word that counts its bytes with itself, a type and a
 // value, are not decoded.
+// TODO: the value of the tag NI_IconEditor, a string held as bytes, is an icon edit the old reader framed into its
+// layers (`src/section/icon_edit.zig`); not decoded yet.
 /// DRAFT: VITS: the tags after a word that counts them, each a name after a word that counts its bytes, then a
 /// flattened variant, from LabVIEW 15.0 after a word that counts its bytes.
 pub fn tags(c: anytype, v: *Slice(info.NamedValue)) @TypeOf(c.*).Error!void {
