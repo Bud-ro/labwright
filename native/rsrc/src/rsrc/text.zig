@@ -202,11 +202,11 @@ pub fn reads(page: CodePage, text: []const u8) error{OutOfMemory}!bool {
     return true;
 }
 
-/// DRAFT: `text`, stored in `page`, in UTF-8: `text` itself when it is ASCII, else allocated with `gpa`; or
-/// null when it does not convert to UTF-8 and back to the same bytes.
+/// DRAFT: `text`, stored in `page`, in UTF-8, allocated with `gpa`; or null when it does not convert to UTF-8
+/// and back to the same bytes.
 pub fn toUtf8(gpa: std.mem.Allocator, page: CodePage, text: []const u8) error{OutOfMemory}!?[]const u8 {
-    if (ascii(text)) return text;
-    if (page == .utf_8) return if (std.unicode.utf8ValidateSlice(text)) text else null;
+    if (ascii(text)) return try gpa.dupe(u8, text);
+    if (page == .utf_8) return if (std.unicode.utf8ValidateSlice(text)) try gpa.dupe(u8, text) else null;
     try load();
     var out: std.ArrayList(u8) = try .initCapacity(gpa, text.len * 2);
     errdefer out.deinit(gpa);

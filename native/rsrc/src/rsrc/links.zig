@@ -241,7 +241,7 @@ const Cursor = struct {
 
     fn append(c: anytype, l: *Link, b: []const u8) @TypeOf(c.*).Error!void {
         if (l.unknown.len == 0) {
-            l.unknown = .of(b);
+            l.unknown = .of(try c.arena.dupe(u8, b));
             return;
         }
         l.unknown = .of(try std.mem.concat(c.arena, u8, &.{ l.unknown.items(), b }));

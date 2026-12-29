@@ -290,7 +290,9 @@ const Decoder = struct {
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
             .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = @bitCast(be(u32, bytes[0..4])) } },
         }
-        return .{ .kind = .bytes, .as = .{ .bytes = .of(bytes) } };
+        const own = try d.bump.alloc(u8, bytes.len);
+        @memcpy(own, bytes);
+        return .{ .kind = .bytes, .as = .{ .bytes = .of(own) } };
     }
 
     fn record(d: *Decoder, n: Node) Undecodable!*const model.Record {

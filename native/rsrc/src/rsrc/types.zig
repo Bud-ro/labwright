@@ -93,7 +93,7 @@ pub const Reader = struct {
     }
 
     fn raw(r: *Reader, N: type, v: *Bytes) Undecodable!void {
-        v.* = .of(try r.take(try r.count(N)));
+        v.* = .of(try r.arena.dupe(u8, try r.take(try r.count(N))));
     }
 
     fn pad(r: *Reader, start: usize) Undecodable!void {
@@ -451,7 +451,7 @@ fn descriptor(r: *Reader, t: *Type, excess: u16) Undecodable!void {
         }
     }
     if (whole(sh) and label_at != r.at) return error.Undecodable;
-    t.unknown = .of(r.body[r.at..label_at]);
+    t.unknown = .of(try r.arena.dupe(u8, r.body[r.at..label_at]));
     r.at = label_at;
     if (flags & labeled_bit != 0) {
         try r.text(&t.label);

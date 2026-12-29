@@ -84,17 +84,21 @@ pub const Reader = struct {
 
     /// DRAFT: Bytes after a count of type `N`.
     pub fn bytes(r: *Reader, N: type, v: *Bytes) Error!void {
-        v.* = .of(try r.take(try r.count(N)));
+        v.* = .of(try r.copy(try r.count(N)));
     }
 
     /// DRAFT: Exactly `n` bytes, into `v`, a `Bytes` or a `Slice(u8)`.
     pub fn run(r: *Reader, n: usize, v: anytype) Error!void {
-        v.* = .of(try r.take(n));
+        v.* = .of(try r.copy(n));
     }
 
     /// DRAFT: The bytes to the end of the body.
     pub fn rest(r: *Reader, v: *Bytes) Error!void {
-        v.* = .of(try r.take(r.body.len - r.at));
+        v.* = .of(try r.copy(r.body.len - r.at));
+    }
+
+    fn copy(r: *Reader, n: usize) Error![]const u8 {
+        return r.arena.dupe(u8, try r.take(n));
     }
 
     /// DRAFT: Zero bytes up to a multiple of `alignment` from the start of the body.

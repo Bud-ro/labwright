@@ -320,59 +320,57 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var many_bodies: [manys.len]std.ArrayList(struct { i32, []const u8 }) = @splat(.empty);
     const region = regionOf(contents.resources);
     for (contents.resources) |r| {
-        const inflated = try inflater.inflate(arena, r.body);
+        const inflated = try inflater.inflate(scratch, r.body);
         const body = inflated orelse r.body;
-        const own_name = try arena.dupe(u8, r.name);
         const held: ?Doc = if (holdsFile(r.tag) and depth < max_depth) parseFile(gpa, arena, inflater, body, depth + 1) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRsrc, error.Damaged, error.Unsupported => null,
         } else null;
         if (held) |doc| {
             const files = if (is(r.tag, &member)) &members else &instances;
-            try files.append(scratch, .{ .id = r.id, .name = .of(own_name), .doc = doc });
+            try files.append(scratch, .{ .id = r.id, .name = .of(r.name), .doc = doc });
             continue;
         }
         if (is(r.tag, &member)) {
-            try other_members.append(scratch, .{ .id = r.id, .name = .of(own_name), .bytes = .of(inflated orelse try arena.dupe(u8, r.body)) });
+            try other_members.append(scratch, .{ .id = r.id, .name = .of(r.name), .bytes = .of(try arena.dupe(u8, body)) });
             continue;
         }
         const names_doc = is(r.tag, &named_by);
-        if (names_doc) name = .of(own_name);
-        const owned = inflated orelse try arena.dupe(u8, r.body);
+        if (names_doc) name = .of(r.name);
         if (r.name.len == 0 and is(r.tag, &version_tag)) {
-            if (declared.readStamp(r.id, owned)) |s| try stamps.append(scratch, .{ .read = s, .body = owned });
+            if (declared.readStamp(r.id, body)) |s| try stamps.append(scratch, .{ .read = s, .body = body });
         }
         if (names_doc and r.id == 0) {
-            if (declared.readSettings(owned)) |s| read_settings = .{ .read = s, .body = owned };
+            if (declared.readSettings(body)) |s| read_settings = .{ .read = s, .body = body };
         }
         for (heaps, &heap_bodies) |t, *b| {
-            if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = owned;
+            if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = body;
         }
         if (icons.depthOf(r.tag)) |d| {
-            if (icons.decode(d, owned)) |pixels| try read_icons.append(scratch, .{ .id = r.id, .name = .of(own_name), .depth = d, .pixels = pixels });
+            if (icons.decode(d, body)) |pixels| try read_icons.append(scratch, .{ .id = r.id, .name = .of(r.name), .depth = d, .pixels = pixels });
         }
-        if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(scratch, .{ r.id, owned });
-        if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(scratch, .{ r.id, owned });
+        if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(scratch, .{ r.id, body });
+        if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(scratch, .{ r.id, body });
         if (r.id == 0 and r.name.len == 0) {
-            if (is(r.tag, &type_list)) types_body = owned;
-            if (is(r.tag, &heap_type_run)) heap_types_body = owned;
+            if (is(r.tag, &type_list)) types_body = body;
+            if (is(r.tag, &heap_type_run)) heap_types_body = body;
             for (type_refs, &ref_bodies) |t, *b| {
-                if (is(r.tag, &t.tag)) b.* = owned;
+                if (is(r.tag, &t.tag)) b.* = body;
             }
             for (link_lists, &list_bodies, &extra_bodies) |t, *b, *e| {
-                if (is(r.tag, &t.tag)) b.* = owned;
-                if (t.extra != null and is(r.tag, &t.extra.?)) e.* = owned;
+                if (is(r.tag, &t.tag)) b.* = body;
+                if (t.extra != null and is(r.tag, &t.extra.?)) e.* = body;
             }
-            if (is(r.tag, &libraries)) library_body = owned;
-            if (is(r.tag, &max_oid)) max_oid_body = owned;
+            if (is(r.tag, &libraries)) library_body = body;
+            if (is(r.tag, &max_oid)) max_oid_body = body;
         }
         inline for (manys, &many_bodies) |M, *b| {
-            if (is(r.tag, &M.t) and r.name.len == 0) try b.append(scratch, .{ r.id, owned });
+            if (is(r.tag, &M.t) and r.name.len == 0) try b.append(scratch, .{ r.id, body });
         }
         inline for (singles, &single_bodies) |S, *b| {
-            if (is(r.tag, &S.t) and r.id == S.at and std.mem.eql(u8, r.name, S.stored_name)) b.* = owned;
+            if (is(r.tag, &S.t) and r.id == S.at and std.mem.eql(u8, r.name, S.stored_name)) b.* = body;
         }
-        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else own_name), .body = .of(owned) });
+        undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else r.name), .body = .of(body) });
     }
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var saved_by: ?Version = null;
@@ -449,8 +447,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
-        const of = heap.typeOf(t.owner) orelse continue;
-        if (try heap.typedValue(scratch, arena, page, t.form, of, t.data.as.typed.items())) |v| t.data.* = v;
+        const bytes = t.data.as.typed.items();
+        const value = if (heap.typeOf(t.owner)) |of| try heap.typedValue(scratch, arena, page, t.form, of, bytes) else null;
+        t.data.* = value orelse .{ .kind = .typed, .as = .{ .typed = .of(try arena.dupe(u8, bytes)) } };
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
     const decoded = try read_heaps.check(scratch, page, heap_bodies);
@@ -605,6 +604,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.other_members = .of(try arena.dupe(Doc.OtherFile, other_members.items));
     doc.instances = .of(try arena.dupe(Doc.File, instances.items));
     doc.palettes = .of(try arena.dupe(Doc.Palette, palettes.items));
+    for (undecoded.items[0..kept]) |*r| r.body = .of(try arena.dupe(u8, r.body.items()));
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     return doc;
 }
