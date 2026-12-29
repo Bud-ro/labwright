@@ -10,7 +10,7 @@ const _keywords = {
   'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with', 'hashCode', 'runtimeType', 'toString', //
   'noSuchMethod', 'int', 'double', 'bool', 'num', 'String', 'List', 'Object', 'dynamic', 'Type',
 };
-const _viewMembers = {'address', 'ref', 'memberValues'};
+const _viewMembers = {'address', 'memberValues'};
 const _enumMembers = {'values', 'index', 'name', 'value', 'of'};
 const _openEnumMembers = {'value', 'name'};
 const _flagsMembers = {'bits'};
@@ -131,8 +131,8 @@ final class _Generator {
     final scalar => _native[scalar]!,
   };
 
-  /// The Dart type of a value of `type` and the expression that reads it at address `a`.
-  (String, String) _read(Object? type, String a) {
+  /// The Dart type of a value of `type` and the expression that reads it at address `a` of the document `o`.
+  (String, String) _read(Object? type, String a, String o) {
     switch (_kind(type)) {
       case 'bool':
         return ('bool', '_u8($a) != 0');
@@ -142,24 +142,23 @@ final class _Generator {
         return ('String', '_text($a)');
       case 'slice':
         final element = (type! as _Json)['slice'];
-        if (_typedLists[element] case final list? when _ints.contains(element)) return (list, '_${element}s($a)');
-        final (t, e) = _read(element, 'e');
-        final at = RegExp(r'^[\w.]+\(e\)$').hasMatch(e) ? e.substring(0, e.length - 3) : '(int e) => $e';
-        return ('List<$t>', 'LwSlice<$t>._($a, ${_size(element)}, $at)');
+        if (_typedLists[element] case final list? when _ints.contains(element)) return (list, '_${element}s($a, $o)');
+        final (t, e) = _read(element, 'e', 'o');
+        final at = e == '$t._(e, o)' ? '$t._' : '(int e, LwDocument? o) => $e';
+        return ('List<$t>', 'LwSlice<$t>._($a, ${_size(element)}, $at, $o)');
       case 'array':
         final element = (type! as _Json)['array'];
-        return (_typedLists[element]!, '_${element}n($a, ${(type as _Json)['len']})');
+        return (_typedLists[element]!, '_${element}n($a, ${(type as _Json)['len']}, $o)');
       case 'pointer':
         final pointer = type! as _Json;
-        final (t, e) = _read(pointer['pointer'], 'p');
+        final (t, e) = _read(pointer['pointer'], 'p', o);
         if (pointer['nullable'] != true) return (t, e.replaceAll(RegExp(r'\bp\b'), '_ptr($a)'));
-        final make = RegExp(r'^[\w.]+\(p\)$').hasMatch(e) ? e.substring(0, e.length - 3) : '(int p) => $e';
-        return ('$t?', '_maybe(_ptr($a), $make)');
+        return ('$t?', '_maybe(_ptr($a), ${e == '_text(p)' ? '_text' : '(p) => $e'})');
       case 'ref':
         final named = _named(type);
         final dart = 'Lw${named['name']}';
         return switch (named['kind']) {
-          'struct' => (dart, '$dart._($a)'),
+          'struct' => (dart, '$dart._($a, $o)'),
           'flags' => (dart, '$dart(_${_scalar(named['backing'])}($a))'),
           'enum' when named['open'] == true => (dart, '$dart(_${_scalar(named['backing'])}($a))'),
           'enum' => (dart, '$dart.of(_${_scalar(named['backing'])}($a))'),
@@ -174,12 +173,10 @@ final class _Generator {
 
   /// The member's value as [LwRef.memberValues] gives it: a view as an [LwRef], a list of views as a list of them.
   String _boxed(Object? type, String getter) {
-    final (t, _) = _read(type, 'a');
+    final (t, _) = _read(type, 'a', '_owner');
     final view = RegExp(r'^(List<)?Lw(\w+)\??>?\??$').firstMatch(t);
     if (view == null || !types.containsKey(view[2]) || types[view[2]]!['kind'] != 'struct') return getter;
-    return view[1] != null
-        ? "_refs('${view[2]}', $getter)"
-        : "_ref('${view[2]}', $getter${t.endsWith('?') ? '?' : ''}.address)";
+    return view[1] != null ? "_refs('${view[2]}', $getter)" : "_ref('${view[2]}', $getter)";
   }
 
   String run() {
@@ -209,9 +206,9 @@ final class _Generator {
           _ffiClass(t, 'Union');
       }
     }
-    out.writeln('List<(String, Object?)> _members(String type, int address) => switch (type) {');
+    out.writeln('List<(String, Object?)> _members(String type, int address, LwDocument? owner) => switch (type) {');
     for (final t in types.values.where((t) => t['kind'] == 'struct')) {
-      out.writeln("  '${t['name']}' => Lw${t['name']}._(address).memberValues,");
+      out.writeln("  '${t['name']}' => Lw${t['name']}._(address, owner).memberValues,");
     }
     out.writeln("  _ => throw ArgumentError.value(type, 'type', 'no struct of the description'),\n};");
     out.writeln(
@@ -327,34 +324,34 @@ final class _Generator {
     final members = (t['members']! as List).cast<_Json>();
     final listed = <(String, String)>[];
     out.write(_doc(t['doc'] as String?));
-    out.writeln('extension type const $name._(int address) {');
-    out.writeln('  /// The struct as dart:ffi lays it out.');
-    out.writeln('  ${name}Struct get ref => Pointer<${name}Struct>.fromAddress(address).ref;\n');
+    out.writeln('final class $name extends LwView {');
+    out.writeln('  $name._(super.address, super.owner) : super._();\n');
     for (final m in members) {
       final at = m['offset'] == 0 ? 'address' : 'address + ${m['offset']}';
       final union = _kind(m['type']) == 'ref' ? _named(m['type']) : null;
       if (union != null && union['kind'] == 'union') {
         final tag = members.firstWhere((x) => x['name'] == m['tag']);
-        final (_, tagRead) = _read(tag['type'], tag['offset'] == 0 ? 'address' : 'address + ${tag['offset']}');
+        final (_, tagRead) = _read(
+          tag['type'],
+          tag['offset'] == 0 ? 'address' : 'address + ${tag['offset']}',
+          '_owner',
+        );
         final raw = tagRead.replaceFirstMapped(RegExp(r'^Lw\w+(?:\.of)?\((.*)\)$'), (x) => x[1]!);
         for (final u in (union['members']! as List).cast<_Json>()) {
           final tags = _tags(union, u);
           if (tags.isEmpty) continue;
-          final (type, read) = _read(u['type'], at);
+          final (type, read) = _read(u['type'], at, '_owner');
           final field = _camel(u['name']! as String, _viewMembers);
           out.write(_doc(u['doc'] as String?, prefix: 'Null unless `${m['tag']}` selects it'));
           final select = tags.length == 1
               ? '$raw == ${tags.single} ? $read : null'
               : 'switch ($raw) { ${tags.join(' || ')} => $read, _ => null }';
           out.writeln('${type.endsWith('?') ? type : '$type?'} get $field => $select;');
-          listed.add((
-            u['name']! as String,
-            _boxed(u['type'], field).replaceFirst('$field.address', '$field?.address'),
-          ));
+          listed.add((u['name']! as String, _boxed(u['type'], field)));
         }
         continue;
       }
-      final (type, read) = _read(m['type'], at);
+      final (type, read) = _read(m['type'], at, '_owner');
       final field = _camel(m['name']! as String, _viewMembers);
       out.write(_doc(m['doc'] as String?, prefix: m['computed'] == true ? 'Computed by parse' : ''));
       out.writeln('$type get $field => $read;');

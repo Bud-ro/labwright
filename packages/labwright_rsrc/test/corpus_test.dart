@@ -213,7 +213,7 @@ void main() {
         }
       }
 
-      visit(LwRef('Doc', file.doc.address));
+      visit(LwRef('Doc', file.doc));
       file.release();
     }
     expect(read, greaterThan(1000000));

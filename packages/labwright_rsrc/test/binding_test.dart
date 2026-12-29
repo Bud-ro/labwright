@@ -83,6 +83,18 @@ void main() {
     );
   });
 
+  test('a view, a list or bytes read from a document keep the document alive', () {
+    final (doc, undecoded, body, files, control) = _held();
+    for (var i = 0; i < 1000 && control.target != null; i++) {
+      _churn();
+    }
+    expect(control.target, isNull, reason: 'the garbage collector never ran');
+    expect([for (final f in files) f.target != null], [true, true, true]);
+    expect(doc.description, 'A description');
+    expect(ascii.decode(undecoded.single.tag), 'XTXT');
+    expect(latin1.decode(body), 'opaque bytes');
+  });
+
   test('the catalog gives its rows as views', () {
     final catalog = lwCatalog;
     expect(catalog.primitiveSide, 32);
@@ -92,4 +104,20 @@ void main() {
     expect(LwClass.frame.name, 'frame');
     expect(const LwClass(0x1ff).name, isNull);
   });
+}
+
+(LwDoc, List<LwDocResource>, Uint8List, List<WeakReference<LwDocument>>, WeakReference<Object>) _held() {
+  final files = [for (var i = 0; i < 3; i++) LwDocument.parse(fixture())];
+  return (
+    files[0].doc,
+    files[1].doc.undecoded,
+    files[2].doc.undecoded.single.body,
+    [for (final f in files) WeakReference(f)],
+    WeakReference(Object()),
+  );
+}
+
+void _churn() {
+  final garbage = [for (var i = 0; i < 10000; i++) Object()];
+  if (garbage.isEmpty) throw StateError('unreachable');
 }
