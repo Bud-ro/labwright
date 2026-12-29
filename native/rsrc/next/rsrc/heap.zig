@@ -24,7 +24,7 @@ const Route = @import("../model/geometry.zig").Route;
 const route = @import("route.zig");
 const Version = @import("../model/versions.zig").Version;
 
-const Header = packed struct(u16) {
+pub const Header = packed struct(u16) {
     id: u10,
     scope: Scope,
     attributes: bool,

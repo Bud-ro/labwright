@@ -3,6 +3,7 @@
 
 const std = @import("std");
 
+const CompactHeap = @import("tree.zig").CompactHeap;
 const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
 const Heap = @import("tree.zig").Heap;
@@ -60,6 +61,10 @@ pub const Doc = extern struct {
     data_spaces: Slice(DataSpace),
     front_panel: ?*const Heap,
     block_diagram: ?*const Heap,
+    /// DRAFT: the front panel of a file that holds it in the compact form
+    compact_front_panel: ?*const CompactHeap,
+    /// DRAFT: the block diagram of a file that holds it in the compact form
+    compact_block_diagram: ?*const CompactHeap,
     /// DRAFT: ascending by depth, then by id
     icons: Slice(Icon),
     /// DRAFT: null in an LLB or a menu

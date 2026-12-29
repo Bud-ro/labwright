@@ -5,6 +5,7 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const codec = @import("codec.zig");
+const compact = @import("compact.zig");
 const computed = @import("diagram.zig");
 const container = @import("container.zig");
 const declared = @import("declared.zig");
@@ -186,6 +187,8 @@ const singles = .{
     Single("LPIN", 0, "loop_invariant", layouts.objects),
     Single("HLPP", 0, "help_path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
+    Single("FPHc", 0, "compact_front_panel", compact.heap),
+    Single("BDHc", 0, "compact_block_diagram", compact.heap),
 };
 // TODO: resources not decoded yet, with what the corpus shows of each to hold once they are:
 // CPST of a palette menu: texts after a word that counts them.
@@ -193,7 +196,7 @@ const singles = .{
 // path.
 // PALM: the little-endian word 0; FLAG: one byte, 0 or 2.
 // ADir: a directory of version 2, one entry per UCRF, naming its id, name, kind and major version.
-// WEMF: a Windows enhanced metafile; FPHc and BDHc: heaps whose objects and references hold no oids.
+// WEMF: a Windows enhanced metafile; FPHP and BDHP: heaps of LabVIEW 7.0 whose form is not known.
 /// DRAFT: A tag whose resources LabVIEW stores compressed from version `from` on.
 const Compressed = struct { tag: Tag, from: struct { u8, u8 } = .{ 0, 0 } };
 
@@ -478,6 +481,8 @@ fn parseFile(arena: std.mem.Allocator, inflater: *zlib.Inflater, file: []const u
         .loop_invariant = null,
         .help_path = null,
         .run_time_menu = null,
+        .compact_front_panel = null,
+        .compact_block_diagram = null,
         .libraries = .empty,
         .vi_links = null,
         .panel_links = null,

@@ -1781,6 +1781,21 @@ extension type const LwDataSpaceFlags(int bits) {
   int get high => bits >> 16 & 32767;
 }
 
+enum LwCompactNodeForm {
+  object,
+  record,
+  list,
+  reference,
+  number,
+  bytes,
+  set,
+  ;
+
+  int get value => index;
+
+  static LwCompactNodeForm of(int value) => values[value];
+}
+
 /// Values not named here are kept as they are.
 extension type const LwGcdiRecordKind(int value) {
   static const item = LwGcdiRecordKind(1);
@@ -2281,6 +2296,8 @@ final class LwDocStruct extends Struct {
   external LwSliceStruct dataSpaces;
   external Pointer<LwHeapStruct> frontPanel;
   external Pointer<LwHeapStruct> blockDiagram;
+  external Pointer<LwCompactHeapStruct> compactFrontPanel;
+  external Pointer<LwCompactHeapStruct> compactBlockDiagram;
   external LwSliceStruct icons;
   external Pointer<LwFontsStruct> fonts;
   external Pointer<LwHistoryStruct> history;
@@ -2395,143 +2412,149 @@ extension type const LwDoc._(int address) {
   LwHeap? get frontPanel => _maybe(_ptr(address + 200), LwHeap._);
   LwHeap? get blockDiagram => _maybe(_ptr(address + 208), LwHeap._);
 
+  /// the front panel of a file that holds it in the compact form
+  LwCompactHeap? get compactFrontPanel => _maybe(_ptr(address + 216), LwCompactHeap._);
+
+  /// the block diagram of a file that holds it in the compact form
+  LwCompactHeap? get compactBlockDiagram => _maybe(_ptr(address + 224), LwCompactHeap._);
+
   /// ascending by depth, then by id
-  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 216, 1056, LwIcon._);
+  List<LwIcon> get icons => LwSlice<LwIcon>._(address + 232, 1056, LwIcon._);
 
   /// null in an LLB or a menu
-  LwFonts? get fonts => _maybe(_ptr(address + 232), LwFonts._);
+  LwFonts? get fonts => _maybe(_ptr(address + 248), LwFonts._);
 
   /// null in an LLB or a menu
-  LwHistory? get history => _maybe(_ptr(address + 240), LwHistory._);
+  LwHistory? get history => _maybe(_ptr(address + 256), LwHistory._);
 
   /// the VI's description, which the Context Help window shows
-  LwStoredText? get description => _maybe(_ptr(address + 248), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 264), LwStoredText._);
 
   /// the front panel's window title; null when the VI shows its name
-  String? get windowTitle => _maybe(_ptr(address + 256), _text);
+  String? get windowTitle => _maybe(_ptr(address + 272), _text);
 
   /// the topic of the VI in its help file
-  String get helpTag => _text(address + 264);
+  String get helpTag => _text(address + 280);
 
   /// the address of the VI's help on the web
-  LwStoredText? get helpUrl => _maybe(_ptr(address + 280), LwStoredText._);
-  int? get unknownHlpx => _maybe(_ptr(address + 288), _u32);
-  int? get unknownHlpu => _maybe(_ptr(address + 296), _u32);
+  LwStoredText? get helpUrl => _maybe(_ptr(address + 296), LwStoredText._);
+  int? get unknownHlpx => _maybe(_ptr(address + 304), _u32);
+  int? get unknownHlpu => _maybe(_ptr(address + 312), _u32);
 
   /// the help file of the VI
-  LwPath? get helpPath => _maybe(_ptr(address + 304), LwPath._);
+  LwPath? get helpPath => _maybe(_ptr(address + 320), LwPath._);
 
   /// the file of the run-time menu of the VI
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 312), LwPath._);
-  Uint8List? get runTimeSignature => _maybe(_ptr(address + 320), (int p) => _u8n(p, 16));
-  Uint32List get unknownFpse => _u32s(address + 328);
-  Uint32List get unknownBdse => _u32s(address + 344);
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 328), LwPath._);
+  Uint8List? get runTimeSignature => _maybe(_ptr(address + 336), (int p) => _u8n(p, 16));
+  Uint32List get unknownFpse => _u32s(address + 344);
+  Uint32List get unknownBdse => _u32s(address + 360);
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 360, 24, LwCode._);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 376, 24, LwCode._);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 376, 24, LwPicture._);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 392, 24, LwPicture._);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 392, 64, LwImage._);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 408, 64, LwImage._);
 
   /// ascending by id
-  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 408, 16, LwPicc._);
+  List<LwPicc> get unknownPicc => LwSlice<LwPicc>._(address + 424, 16, LwPicc._);
 
   /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 424, 96, LwTextRecord._);
-  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 440, 16, (int e) => _u8n(e, 16));
-  int? get unknownVpdp => _maybe(_ptr(address + 456), _u32);
-  Uint8List? get sourceSignature => _maybe(_ptr(address + 464), (int p) => _u8n(p, 20));
-  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 472), (int p) => _u8n(p, 16));
-  Uint8List? get objectSignature => _maybe(_ptr(address + 480), (int p) => _u8n(p, 16));
-  Uint32List get unknownDldr => _u32s(address + 488);
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 440, 96, LwTextRecord._);
+  List<Uint8List> get passwordDigests => LwSlice<Uint8List>._(address + 456, 16, (int e) => _u8n(e, 16));
+  int? get unknownVpdp => _maybe(_ptr(address + 472), _u32);
+  Uint8List? get sourceSignature => _maybe(_ptr(address + 480), (int p) => _u8n(p, 20));
+  Uint8List? get compiledCodeSignature => _maybe(_ptr(address + 488), (int p) => _u8n(p, 16));
+  Uint8List? get objectSignature => _maybe(_ptr(address + 496), (int p) => _u8n(p, 16));
+  Uint32List get unknownDldr => _u32s(address + 504);
 
   /// the conditional compilation symbols and their values when the VI was saved
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 504), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 520), (int p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._));
 
   /// the page setup for printing the VI
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 512), LwPageSetup._);
-  Uint16List? get unknownCpmp => _maybe(_ptr(address + 520), _u16s);
-  Uint8List? get unknownGcpr => _maybe(_ptr(address + 528), (int p) => _u8n(p, 13));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 528), LwPageSetup._);
+  Uint16List? get unknownCpmp => _maybe(_ptr(address + 536), _u16s);
+  Uint8List? get unknownGcpr => _maybe(_ptr(address + 544), (int p) => _u8n(p, 13));
 
   /// the bookmarks of the block diagram
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 536), LwBookmarks._);
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 552), LwBookmarks._);
   List<LwObject>? get unknownNuid =>
-      _maybe(_ptr(address + 544), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 560), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
   List<LwNumberedObject>? get unknownSuid =>
-      _maybe(_ptr(address + 552), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+      _maybe(_ptr(address + 568), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
   List<LwNumberedObject>? get unknownBnid =>
-      _maybe(_ptr(address + 560), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
+      _maybe(_ptr(address + 576), (int p) => LwSlice<LwNumberedObject>._(p, 16, LwNumberedObject._));
   List<LwBfalRecord>? get unknownBfal =>
-      _maybe(_ptr(address + 568), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
+      _maybe(_ptr(address + 584), (int p) => LwSlice<LwBfalRecord>._(p, 12, LwBfalRecord._));
   List<LwGcdiRecord>? get unknownGcdi =>
-      _maybe(_ptr(address + 576), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
-  Uint32List? get unknownIpsr => _maybe(_ptr(address + 584), _u32s);
-  Uint32List? get unknownCout => _maybe(_ptr(address + 592), (int p) => _u32n(p, 2));
+      _maybe(_ptr(address + 592), (int p) => LwSlice<LwGcdiRecord>._(p, 8, LwGcdiRecord._));
+  Uint32List? get unknownIpsr => _maybe(_ptr(address + 600), _u32s);
+  Uint32List? get unknownCout => _maybe(_ptr(address + 608), (int p) => _u32n(p, 2));
   List<LwWordPair>? get unknownGtmi =>
-      _maybe(_ptr(address + 600), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
+      _maybe(_ptr(address + 616), (int p) => LwSlice<LwWordPair>._(p, 8, LwWordPair._));
   List<LwHalfPair>? get unknownVims =>
-      _maybe(_ptr(address + 608), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
-  LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 616), LwFacadeRect._);
-  LwPath? get unknownDllp => _maybe(_ptr(address + 624), LwPath._);
+      _maybe(_ptr(address + 624), (int p) => LwSlice<LwHalfPair>._(p, 4, LwHalfPair._));
+  LwFacadeRect? get unknownFprt => _maybe(_ptr(address + 632), LwFacadeRect._);
+  LwPath? get unknownDllp => _maybe(_ptr(address + 640), LwPath._);
 
   /// ascending by id
-  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 632, 24, LwStr._);
+  List<LwStr> get unknownStr => LwSlice<LwStr>._(address + 648, 24, LwStr._);
 
   /// the tags of objects of the front panel
   List<LwObjectTags>? get panelTags =>
-      _maybe(_ptr(address + 648), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+      _maybe(_ptr(address + 664), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
 
   /// the tags of objects of the block diagram
   List<LwObjectTags>? get diagramTags =>
-      _maybe(_ptr(address + 656), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
-  List<String>? get unknownHbuf => _maybe(_ptr(address + 664), (int p) => LwSlice<String>._(p, 16, _text));
+      _maybe(_ptr(address + 672), (int p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._));
+  List<String>? get unknownHbuf => _maybe(_ptr(address + 680), (int p) => LwSlice<String>._(p, 16, _text));
   List<LwHbinEntry>? get unknownHbin =>
-      _maybe(_ptr(address + 672), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
+      _maybe(_ptr(address + 688), (int p) => LwSlice<LwHbinEntry>._(p, 20, LwHbinEntry._));
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 680), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
+      _maybe(_ptr(address + 696), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 688, 16, _text);
+  List<String> get selectorNames => LwSlice<String>._(address + 704, 16, _text);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String>? get polymorphicMenu => _maybe(_ptr(address + 704), (int p) => LwSlice<String>._(p, 16, _text));
+  List<String>? get polymorphicMenu => _maybe(_ptr(address + 720), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// the objects of the block diagram LabVIEW folded into constants
   List<LwObject>? get constantFolded =>
-      _maybe(_ptr(address + 712), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 728), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the objects of the block diagram LabVIEW found invariant in their loops
   List<LwObject>? get loopInvariant =>
-      _maybe(_ptr(address + 720), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
+      _maybe(_ptr(address + 736), (int p) => LwSlice<LwObject>._(p, 8, (int e) => LwObject._(_ptr(e))));
 
   /// the LabVIEW libraries that own the document, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 728, 16, _text);
+  List<String> get libraries => LwSlice<String>._(address + 744, 16, _text);
 
   /// what the VI as a whole links to; null in an LLB or a menu
-  LwLinkList? get viLinks => _maybe(_ptr(address + 744), LwLinkList._);
+  LwLinkList? get viLinks => _maybe(_ptr(address + 760), LwLinkList._);
 
   /// what the front panel links to
-  LwLinkList? get panelLinks => _maybe(_ptr(address + 752), LwLinkList._);
+  LwLinkList? get panelLinks => _maybe(_ptr(address + 768), LwLinkList._);
 
   /// what the block diagram links to
-  LwLinkList? get diagramLinks => _maybe(_ptr(address + 760), LwLinkList._);
+  LwLinkList? get diagramLinks => _maybe(_ptr(address + 776), LwLinkList._);
 
   /// what the data space links to; null when the document has no data space
-  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 768), LwLinkList._);
+  LwLinkList? get dataSpaceLinks => _maybe(_ptr(address + 784), LwLinkList._);
 
   /// the files of an LLB, ascending by id
-  List<LwFile> get members => LwSlice<LwFile>._(address + 776, 872, LwFile._);
+  List<LwFile> get members => LwSlice<LwFile>._(address + 792, 888, LwFile._);
 
   /// the instance VIs of an Express VI, ascending by id
-  List<LwFile> get instances => LwSlice<LwFile>._(address + 792, 872, LwFile._);
+  List<LwFile> get instances => LwSlice<LwFile>._(address + 808, 888, LwFile._);
 
   /// ascending by tag, then by id
-  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 808, 40, LwResource._);
+  List<LwResource> get undecoded => LwSlice<LwResource>._(address + 824, 40, LwResource._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2554,6 +2577,8 @@ extension type const LwDoc._(int address) {
     ('data_spaces', _refs('DataSpace', dataSpaces)),
     ('front_panel', _ref('Heap', frontPanel?.address)),
     ('block_diagram', _ref('Heap', blockDiagram?.address)),
+    ('compact_front_panel', _ref('CompactHeap', compactFrontPanel?.address)),
+    ('compact_block_diagram', _ref('CompactHeap', compactBlockDiagram?.address)),
     ('icons', _refs('Icon', icons)),
     ('fonts', _ref('Fonts', fonts?.address)),
     ('history', _ref('History', history?.address)),
@@ -3588,6 +3613,80 @@ extension type const LwHeap._(int address) {
   ];
 }
 
+final class LwCompactNodeStruct extends Struct {
+  @Uint8()
+  external int form;
+  @Uint16()
+  external int id;
+  @Uint16()
+  external int class$;
+  @Bool()
+  external bool keepsUid;
+  @Uint32()
+  external int len;
+  external LwSliceStruct bytes;
+  external LwSliceStruct nodes;
+}
+
+/// A node of a compact heap: what it is, its field id in what holds it, and what it holds by `form`.
+extension type const LwCompactNode._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCompactNodeStruct get ref => Pointer<LwCompactNodeStruct>.fromAddress(address).ref;
+
+  LwCompactNodeForm get form => LwCompactNodeForm.of(_u8(address));
+
+  /// of a list item, the root and a field of a record, the id as the file stores it
+  LwFieldId get id => LwFieldId(_u16(address + 2));
+
+  /// of an object or a record
+  LwClass get class$ => LwClass(_u16(address + 4));
+
+  /// of an object or a reference, whether it keeps a uid apart; one that does not names none
+  bool get keepsUid => _u8(address + 6) != 0;
+
+  /// of a list, its length
+  int get len => _u32(address + 8);
+
+  /// of a number, its zero to four bytes; of bytes, the bytes
+  Uint8List get bytes => _u8s(address + 16);
+
+  /// of an object, a record or a list, the nodes it holds in the order the file stores them
+  List<LwCompactNode> get nodes => LwSlice<LwCompactNode>._(address + 32, 48, LwCompactNode._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('form', form),
+    ('id', id),
+    ('class', class$),
+    ('keeps_uid', keepsUid),
+    ('len', len),
+    ('bytes', bytes),
+    ('nodes', _refs('CompactNode', nodes)),
+  ];
+}
+
+final class LwCompactHeapStruct extends Struct {
+  external LwCompactNodeStruct root;
+  external LwSliceStruct unknownValues;
+}
+
+/// A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
+/// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in
+/// `unknown_values`, or names none.
+extension type const LwCompactHeap._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwCompactHeapStruct get ref => Pointer<LwCompactHeapStruct>.fromAddress(address).ref;
+
+  LwCompactNode get root => LwCompactNode._(address);
+  Uint16List get unknownValues => _u16s(address + 48);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('root', _ref('CompactNode', root.address)),
+    ('unknown_values', unknownValues),
+  ];
+}
+
 final class LwIconStruct extends Struct {
   @Int32()
   external int id;
@@ -4105,11 +4204,11 @@ extension type const LwFile._(int address) {
   LwDoc get doc => LwDoc._(address + 24);
 
   /// of a member of an LLB, its description
-  LwStoredText? get description => _maybe(_ptr(address + 848), LwStoredText._);
+  LwStoredText? get description => _maybe(_ptr(address + 864), LwStoredText._);
 
   /// of a member of an LLB, its window title
-  String? get windowTitle => _maybe(_ptr(address + 856), _text);
-  List<String>? get unknownTexts => _maybe(_ptr(address + 864), (int p) => LwSlice<String>._(p, 16, _text));
+  String? get windowTitle => _maybe(_ptr(address + 872), _text);
+  List<String>? get unknownTexts => _maybe(_ptr(address + 880), (int p) => LwSlice<String>._(p, 16, _text));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -6758,6 +6857,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Type' => LwType._(address).memberValues,
   'DataSpace' => LwDataSpace._(address).memberValues,
   'Heap' => LwHeap._(address).memberValues,
+  'CompactNode' => LwCompactNode._(address).memberValues,
+  'CompactHeap' => LwCompactHeap._(address).memberValues,
   'Icon' => LwIcon._(address).memberValues,
   'Fonts' => LwFonts._(address).memberValues,
   'Rect' => LwRect._(address).memberValues,
@@ -6888,6 +6989,8 @@ Map<String, int> get lwStructSizes => {
   'Type': sizeOf<LwTypeStruct>(),
   'DataSpace': sizeOf<LwDataSpaceStruct>(),
   'Heap': sizeOf<LwHeapStruct>(),
+  'CompactNode': sizeOf<LwCompactNodeStruct>(),
+  'CompactHeap': sizeOf<LwCompactHeapStruct>(),
   'Icon': sizeOf<LwIconStruct>(),
   'Fonts': sizeOf<LwFontsStruct>(),
   'Rect': sizeOf<LwRectStruct>(),

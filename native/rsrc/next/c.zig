@@ -168,6 +168,7 @@ pub const bytes_members = [_]BytesMember{
     .{ .holder = lw.Image, .name = "data" },
     .{ .holder = lw.Image, .name = "unknown" },
     .{ .holder = lw.Code, .name = "bytes" },
+    .{ .holder = lw.CompactNode, .name = "bytes" },
     .{ .holder = lw.CallLibrary, .name = "path" },
     .{ .holder = lw.Route, .name = "marks" },
     .{ .holder = lw.Type, .name = "unknown" },

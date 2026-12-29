@@ -780,3 +780,32 @@ pub const Item = extern struct {
     index: u32,
     value: Value,
 };
+
+/// DRAFT: A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
+/// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in `unknown_values`,
+/// or names none.
+pub const CompactHeap = extern struct {
+    root: CompactNode,
+    // TODO: a value per object or reference that keeps its uid apart and four per number of no bytes of some field
+    // ids; which value is whose is not decoded, as the order of the nodes does not give it.
+    unknown_values: Slice(u16),
+};
+
+/// DRAFT: A node of a compact heap: what it is, its field id in what holds it, and what it holds by `form`.
+pub const CompactNode = extern struct {
+    form: Form,
+    /// DRAFT: of a list item, the root and a field of a record, the id as the file stores it
+    id: catalog.FieldId,
+    /// DRAFT: of an object or a record
+    class: catalog.Class = @fromBackingInt(0),
+    /// DRAFT: of an object or a reference, whether it keeps a uid apart; one that does not names none
+    keeps_uid: bool = false,
+    /// DRAFT: of a list, its length
+    len: u32 = 0,
+    /// DRAFT: of a number, its zero to four bytes; of bytes, the bytes
+    bytes: Slice(u8) = .empty,
+    /// DRAFT: of an object, a record or a list, the nodes it holds in the order the file stores them
+    nodes: Slice(CompactNode) = .empty,
+
+    pub const Form = enum(u8) { object, record, list, reference, number, bytes, set };
+};
