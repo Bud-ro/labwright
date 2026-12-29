@@ -47,7 +47,7 @@ fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
         if (p.part != .strip) continue;
         const owner = p.object.owner orelse return ctx.fail("strip row {d} paints a root", .{k});
         const structure = switch (owner.kind) {
-            .structure, .loop, .flat_sequence, .case_structure => true,
+            .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => true,
             else => false,
         };
         if (p.object.class != .case_selector_label or !structure) ctx.fail("strip row {d} paints object {d} of class {t}, held by one of class {t}", .{ k, p.object.oid, p.object.class, owner.class });

@@ -48,14 +48,12 @@ fn check(T: type, comptime diagram_only: bool) fn (*Ctx, *const lw.Doc, *const l
     }.run;
 }
 
-const structure_kinds = [_]lw.tree.Object.Kind{ .structure, .loop, .flat_sequence, .case_structure };
-
 fn isNode(o: *const lw.tree.Object) bool {
     return o.kind.is(lw.tree.Node);
 }
 
 fn isStructure(o: *const lw.tree.Object) bool {
-    return std.mem.findScalar(lw.tree.Object.Kind, &structure_kinds, o.kind) != null;
+    return o.kind.is(lw.tree.Structure);
 }
 
 const NodeTerminals = struct {
@@ -91,10 +89,32 @@ const BorderNodes = struct {
     vi: *const lw.Vi,
 
     pub fn object(s: *BorderNodes, o: *const lw.tree.Object) void {
-        if (std.mem.findScalar(lw.tree.Object.Class, &lw.catalog.border_nodes, o.class) == null) return;
+        if (o.kind != .border_node) return;
         const frame = o.owner orelse return s.ctx.fail("border node {d} has no owner", .{o.oid});
         const structure = frame.owner orelse return s.ctx.fail("border node {d} lies in a frame of no structure", .{o.oid});
         if (frame.kind != .frame or structure.class != .in_place_element_structure) s.ctx.fail("border node {d} of class 0x{x} is not held by the frame of an In Place Element structure", .{ o.oid, @backingInt(o.class) });
+    }
+};
+
+const Posers = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *Posers, o: *const lw.tree.Object) void {
+        if (o.kind == .border_node) {
+            const p = o.as.border_node.poser_ref orelse return s.ctx.fail("border node {d} names no poser interface", .{o.oid});
+            if (p.kind != .poser_interface or (p.as.poser_interface.left_border_node != o and p.as.poser_interface.right_border_node != o)) s.ctx.fail("border node {d} names object {d}, a poser interface of neither of its sides", .{ o.oid, p.oid });
+        }
+        if (o.kind == .poser_interface) {
+            const pi = o.as.poser_interface;
+            const structure = o.owner orelse return s.ctx.fail("poser interface {d} has no owner", .{o.oid});
+            if (structure.kind != .in_place_element_structure) return s.ctx.fail("poser interface {d} is held by an object of class 0x{x}", .{ o.oid, @backingInt(structure.class) });
+            for ([_]?*const lw.tree.Object{ pi.left_border_node, pi.right_border_node }) |n| {
+                const node = n orelse return s.ctx.fail("poser interface {d} lacks a side", .{o.oid});
+                if (node.kind != .border_node or node.owner == null or node.owner.?.owner != structure) s.ctx.fail("poser interface {d} names node {d}, no border node of its structure", .{ o.oid, node.oid });
+            }
+            if (pi.left_border_node != null and pi.right_border_node != null and pi.left_border_node.?.class != pi.right_border_node.?.class) s.ctx.fail("the sides of poser interface {d} are of two classes", .{o.oid});
+        }
     }
 };
 
@@ -234,7 +254,7 @@ const InPlaceRoles = struct {
             if (item.value.kind != .object) continue;
             const left = reference(item.value.as.object, .left_border_node) orelse continue;
             const right = reference(item.value.as.object, .right_border_node) orelse continue;
-            if (left.class != .in_place_node0150) continue;
+            if (left.class != .decompose_cluster_node) continue;
             const l = s.check(o, left, true);
             const r = s.check(o, right, false);
             if (l != r) s.ctx.fail("of pair {d}, the left node has {d} element terminals and the right {d}", .{ item.value.as.object.oid, l, r });
@@ -634,7 +654,8 @@ const RunFonts = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "runs_name_fonts", .statement = "every font run names one of the document's fonts, never a predefined one: the font its index names among those after the predefined", .check = .{ .vi = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
-    .{ .name = "border_nodes_in_place", .statement = "every object of a border node class is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
+    .{ .name = "border_nodes_in_place", .statement = "every border node is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
+    .{ .name = "posers_pair_border_nodes", .statement = "every border node names a poser interface of which it is the left or the right side, and every poser interface is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Posers, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

@@ -119,13 +119,11 @@ pub const FieldId = enum(u16) {
     override = 0x1c1,
     overflow = 0x1c2,
     quantize = 0x1c3,
-    /// DRAFT: of an In Place Element structure, the objects that each name a pair of its border nodes
+    // TODO: named from its use.
     border_node_pairs = 0x1c6,
-    /// DRAFT: of a pair of border nodes of an In Place Element structure, the node on the left, which the
-    /// value the pair works on enters by
+    // TODO: named from its use.
     left_border_node = 0x1c7,
-    /// DRAFT: of a pair of border nodes of an In Place Element structure, the node on the right, which the
-    /// value leaves by
+    // TODO: named from its use.
     right_border_node = 0x1c8,
     poser_ref = 0x1cf,
     data_val_ref_dco_ref = 0x1d0,
@@ -331,16 +329,16 @@ pub const kinds = [_]KindOf{
     .{ .kind = .call_library, .classes = &.{.call_library} },
     .{ .kind = .property_node, .classes = &.{.property_node} },
     .{ .kind = .invoke_node, .classes = &.{ .invoke_node, .constructor_node } },
-    .{ .kind = .node, .classes = &.{ .source_node, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .convert_unit, .scan_from_string, .format_into_string, .call_by_reference, .matlab_script_node, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .waveform_node, .event_data_node, .register_for_events, .event_refnum_node, .initialize_array, .reshape_array, .feedback_node, .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .map_set_node, .matlab_node } },
+    .{ .kind = .node, .classes = &.{ .source_node, .bundle, .unbundle, .build_array, .index_bundle_cluster_array, .concatenate_strings, .decimate_array, .node0042, .index_array, .array_subset, .formula_node, .convert_unit, .scan_from_string, .format_into_string, .call_by_reference, .matlab_script_node, .replace_array_subset, .insert_into_array, .delete_from_array, .expression_node, .waveform_node, .event_data_node, .register_for_events, .event_refnum_node, .initialize_array, .reshape_array, .feedback_node, .math_script_sub_vi, .open_variable_connection, .write_variable, .feedback_initializer, .merge_errors, .python_node, .node0189, .node018b, .matlab_node } },
     .{ .kind = .primitive, .classes = &.{.primitive} },
     .{ .kind = .loop, .classes = &.{ .for_loop, .while_loop } },
     .{ .kind = .flat_sequence, .classes = &.{.flat_sequence} },
-    .{ .kind = .structure, .classes = &.{ .stacked_sequence, .disable_structure, .event_structure, .timed_loop, .in_place_element_structure, .math_script_node, .sequence_frame, .xnode, .timed_loop_node } },
+    .{ .kind = .structure, .classes = &.{ .stacked_sequence, .disable_structure, .event_structure, .timed_loop, .math_script_node, .sequence_frame, .xnode, .timed_loop_node } },
     .{ .kind = .case_structure, .classes = &.{.case_structure} },
     .{ .kind = .terminal_holder, .classes = &.{ .terminal_holder, .panel_terminal } },
     .{ .kind = .tunnel, .classes = &.{ .loop_tunnel, .case_tunnel, .disable_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .in_place_border_terminal } },
     .{ .kind = .shift_register, .classes = &.{ .left_shift_register, .right_shift_register, .feedback_initializer_terminal, .feedback_terminal0144, .feedback_terminal0146 } },
-    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .in_place_terminal0155, .in_place_terminal0156, .in_place_terminal0163, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
+    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .decompose_dco, .decompose_cluster_dco, .decompose_array_node_dco, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
     .{ .kind = .property_item, .classes = &.{.property_item} },
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .terminal_cluster, .item_list, .numeric_display, .case_selector_label } },
@@ -355,6 +353,9 @@ pub const kinds = [_]KindOf{
     .{ .kind = .bundle_by_name, .classes = &.{.bundle_by_name} },
     .{ .kind = .build_array_terminal, .classes = &.{.build_array_terminal} },
     .{ .kind = .conditional_terminal, .classes = &.{.conditional_terminal} },
+    .{ .kind = .in_place_element_structure, .classes = &.{.in_place_element_structure} },
+    .{ .kind = .border_node, .classes = &.{ .decompose_array_node, .decompose_cluster_node, .decompose_match_node, .decompose_data_val_ref_node, .map_set_node } },
+    .{ .kind = .poser_interface, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
 };
 
 const max_class = 1 << 9;
@@ -400,10 +401,8 @@ pub const always = [_]Always{
     .{ .field = .tunnel_conditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
     .{ .field = .image_res_id, .classes = &.{ .chrome, .text_label, .item_list, .case_selector_label, .numeric_display, .pane, .attachment_arrow } },
     .{ .field = .doc_bounds, .classes = &.{.pane} },
+    .{ .field = .border_node_pairs, .classes = &.{.in_place_element_structure} },
 };
-
-/// DRAFT: The classes of the nodes that sit on the border of an In Place Element structure, held by its frame.
-pub const border_nodes = [_]Object.Class{ .in_place_node014f, .in_place_node0150, .in_place_node0152, .in_place_node0153 };
 
 /// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.
 pub const type_defaulted = [_]FieldId{.default_data};

@@ -41,7 +41,7 @@ fn nearestStructure(o: *const lw.tree.Object) ?lw.tree.Object.Class {
     var at = o.owner;
     while (at) |x| : (at = x.owner) {
         switch (x.kind) {
-            .structure, .loop, .flat_sequence, .case_structure => if (x.owner != null) return x.class,
+            .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => if (x.owner != null) return x.class,
             else => {},
         }
     }

@@ -178,9 +178,9 @@ const Kinds = struct {
                 }
                 s.label(o, o.as.wire.label);
             },
-            .node, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .compound_arithmetic, .bundle_by_name => s.node(o, o.as.node.*),
+            .node, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .compound_arithmetic, .bundle_by_name, .border_node => s.node(o, o.as.node.*),
             .primitive => s.node(o, o.as.primitive.node),
-            .structure, .loop, .flat_sequence, .case_structure => {
+            .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => {
                 s.node(o, o.as.structure.node);
                 s.each(o, "a frame", o.as.structure.frames.items(), .frame);
             },
@@ -193,7 +193,7 @@ const Kinds = struct {
             .constant => s.one(o, "the control", o.as.constant.ddo_ref, .control),
             .dco => s.one(o, "the control", o.as.dco.ddo_ref, .control),
             .terminal, .tunnel, .shift_register, .compound_arithmetic_terminal, .build_array_terminal, .conditional_terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
-            .property_item, .label, .part, .control, .pane, .arrow, .tip_strip => {},
+            .property_item, .label, .part, .control, .pane, .arrow, .tip_strip, .poser_interface => {},
         }
     }
 };

@@ -240,7 +240,7 @@ fn hide(rows: []Row) void {
     for (rows, 0..) |row, k| {
         const o = row.object;
         switch (o.kind) {
-            .structure, .loop, .flat_sequence, .case_structure => {
+            .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => {
                 const st = o.as.structure;
                 const frames = st.frames.items();
                 if (frames.len >= 2 and isFramed(o) and geometry.isPositive(o.area)) {

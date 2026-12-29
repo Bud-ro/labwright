@@ -64,12 +64,12 @@ const LwObjectClass kLvInPlaceElementClass = LwObjectClass.inPlaceElementStructu
 
 const Set<LwObjectClass> kLvInPlaceElementBorderClasses = {
   kLvDataValueRefBorderClass,
-  LwObjectClass.inPlaceNode0150,
-  LwObjectClass.inPlaceNode014f,
-  LwObjectClass.inPlaceNode0152,
+  LwObjectClass.decomposeClusterNode,
+  LwObjectClass.decomposeArrayNode,
+  LwObjectClass.decomposeMatchNode,
 };
 
-const LwObjectClass kLvDataValueRefBorderClass = LwObjectClass.inPlaceNode0153;
+const LwObjectClass kLvDataValueRefBorderClass = LwObjectClass.decomposeDataValRefNode;
 
 const Map<String, int> kCorpusInPlaceElement = {
   'ipe.blocked': 524,
@@ -200,11 +200,11 @@ const ({int libraries, int entryPoints}) kCorpusForeignCalls = (libraries: 51, e
 
 const int kCorpusReviewListFloor = 150;
 
-const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 239, nodes: 34369, vis: 13424);
+const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 238, nodes: 34359, vis: 13420);
 
 const int kReviewListFloor = 10;
 
-const ({int identities, int nodes}) kReviewListTotals = (identities: 80, nodes: 291);
+const ({int identities, int nodes}) kReviewListTotals = (identities: 79, nodes: 289);
 
 const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
 

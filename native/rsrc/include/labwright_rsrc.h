@@ -33,7 +33,6 @@ typedef struct lw_slice_catalog_field lw_slice_catalog_field;
 typedef struct lw_slice_catalog_kind_of lw_slice_catalog_kind_of;
 typedef struct lw_slice_catalog_always lw_slice_catalog_always;
 typedef struct lw_slice_field_id lw_slice_field_id;
-typedef struct lw_slice_object_class lw_slice_object_class;
 typedef struct lw_slice_catalog_replacement lw_slice_catalog_replacement;
 typedef struct lw_slice_catalog_data_space_held lw_slice_catalog_data_space_held;
 typedef struct lw_slice_catalog_placement lw_slice_catalog_placement;
@@ -50,6 +49,7 @@ typedef struct lw_slice_u8 lw_slice_u8;
 typedef struct lw_icon lw_icon;
 typedef struct lw_doc_resource lw_doc_resource;
 typedef struct lw_catalog_field lw_catalog_field;
+typedef struct lw_slice_object_class lw_slice_object_class;
 typedef struct lw_catalog_kind_of lw_catalog_kind_of;
 typedef struct lw_catalog_release lw_catalog_release;
 typedef struct lw_catalog_always lw_catalog_always;
@@ -244,6 +244,9 @@ typedef struct lw_compound_arithmetic_terminal lw_compound_arithmetic_terminal;
 typedef struct lw_bundle_by_name lw_bundle_by_name;
 typedef struct lw_build_array_terminal lw_build_array_terminal;
 typedef struct lw_conditional_terminal lw_conditional_terminal;
+typedef struct lw_in_place_element_structure lw_in_place_element_structure;
+typedef struct lw_border_node lw_border_node;
+typedef struct lw_poser_interface lw_poser_interface;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -423,13 +426,8 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_OVERRIDE = 449,
   LW_FIELD_ID_OVERFLOW = 450,
   LW_FIELD_ID_QUANTIZE = 451,
-  // of an In Place Element structure, the objects that each name a pair of its border nodes
   LW_FIELD_ID_BORDER_NODE_PAIRS = 454,
-  // of a pair of border nodes of an In Place Element structure, the node on the left, which the value the
-  // pair works on enters by
   LW_FIELD_ID_LEFT_BORDER_NODE = 455,
-  // of a pair of border nodes of an In Place Element structure, the node on the right, which the value leaves
-  // by
   LW_FIELD_ID_RIGHT_BORDER_NODE = 456,
   LW_FIELD_ID_POSER_REF = 463,
   LW_FIELD_ID_DATA_VAL_REF_DCO_REF = 464,
@@ -491,6 +489,92 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_TUNNEL_CONDITIONS = 642,
   LW_FIELD_ID_CONDITION_REF = 643,
 } lw_field_id;
+
+// Bits per pixel.
+typedef enum lw_icon_depth : uint32_t {
+  LW_ICON_DEPTH_ONE = 1,
+  LW_ICON_DEPTH_FOUR = 4,
+  LW_ICON_DEPTH_EIGHT = 8,
+} lw_icon_depth;
+
+// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
+// counted when longer, or else stands for true.
+typedef enum lw_field_holds : uint8_t {
+  // a number, its bytes big-endian two's complement
+  LW_FIELD_HOLDS_NUMBER = 0,
+  // true, or false as an empty leaf
+  LW_FIELD_HOLDS_BOOLEAN = 1,
+  LW_FIELD_HOLDS_BYTES = 2,
+  // text in the file's code page
+  LW_FIELD_HOLDS_TEXT = 3,
+  // texts in the file's code page, each a Pascal string, end to end
+  LW_FIELD_HOLDS_TEXTS = 4,
+  // top, left, bottom and right, two bytes each
+  LW_FIELD_HOLDS_RECT = 5,
+  // vertical and horizontal, two bytes each
+  LW_FIELD_HOLDS_POINT = 6,
+  // four bytes
+  LW_FIELD_HOLDS_COLOR = 7,
+  // a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
+  // the bytes of its own width
+  LW_FIELD_HOLDS_TYPED_LEAST = 8,
+  // a value of the object's type, flattened, and one zero byte more when its bytes are all zero
+  LW_FIELD_HOLDS_TYPED_FLAT = 9,
+  // a type, as its place in the document's heap types, counted from 1
+  LW_FIELD_HOLDS_TYPE = 10,
+} lw_field_holds;
+
+// How many bytes the numbers of a field are written in.
+typedef enum lw_field_width : uint8_t {
+  // the fewest that hold the number as a two's-complement integer
+  LW_FIELD_WIDTH_FEWEST = 0,
+  LW_FIELD_WIDTH_FOUR = 1,
+  LW_FIELD_WIDTH_TWO = 2,
+} lw_field_width;
+
+// What an object is, which says which member of `Object.as` it holds.
+typedef enum lw_object_kind : uint8_t {
+  LW_OBJECT_KIND_OTHER = 0,
+  LW_OBJECT_KIND_FRAME = 1,
+  LW_OBJECT_KIND_WIRE = 2,
+  LW_OBJECT_KIND_NODE = 3,
+  LW_OBJECT_KIND_PRIMITIVE = 4,
+  LW_OBJECT_KIND_SUB_VI = 5,
+  LW_OBJECT_KIND_VARIABLE = 6,
+  LW_OBJECT_KIND_CALL_LIBRARY = 7,
+  LW_OBJECT_KIND_PROPERTY_NODE = 8,
+  LW_OBJECT_KIND_INVOKE_NODE = 9,
+  LW_OBJECT_KIND_STRUCTURE = 10,
+  LW_OBJECT_KIND_LOOP = 11,
+  LW_OBJECT_KIND_FLAT_SEQUENCE = 12,
+  LW_OBJECT_KIND_CASE_STRUCTURE = 13,
+  LW_OBJECT_KIND_TERMINAL_HOLDER = 14,
+  LW_OBJECT_KIND_TERMINAL = 15,
+  LW_OBJECT_KIND_TUNNEL = 16,
+  LW_OBJECT_KIND_SHIFT_REGISTER = 17,
+  LW_OBJECT_KIND_PROPERTY_ITEM = 18,
+  LW_OBJECT_KIND_LABEL = 19,
+  LW_OBJECT_KIND_PART = 20,
+  LW_OBJECT_KIND_CONSTANT = 21,
+  LW_OBJECT_KIND_CONTROL = 22,
+  LW_OBJECT_KIND_DCO = 23,
+  LW_OBJECT_KIND_PANE = 24,
+  LW_OBJECT_KIND_ARROW = 25,
+  LW_OBJECT_KIND_TIP_STRIP = 26,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 27,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 28,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 29,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 30,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 31,
+  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 32,
+  LW_OBJECT_KIND_BORDER_NODE = 33,
+  LW_OBJECT_KIND_POSER_INTERFACE = 34,
+} lw_object_kind;
+
+typedef enum lw_placement_side : uint8_t {
+  LW_PLACEMENT_SIDE_BEFORE = 0,
+  LW_PLACEMENT_SIDE_AFTER = 1,
+} lw_placement_side;
 
 // The class of an object or record of a front panel or block diagram heap.
 typedef enum lw_object_class : uint16_t {
@@ -673,18 +757,18 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_ENUM014C = 332,
   LW_OBJECT_CLASS_IN_PLACE_ELEMENT_STRUCTURE = 333,
   LW_OBJECT_CLASS_IN_PLACE_BORDER_TERMINAL = 334,
-  LW_OBJECT_CLASS_IN_PLACE_NODE014F = 335,
-  LW_OBJECT_CLASS_IN_PLACE_NODE0150 = 336,
-  LW_OBJECT_CLASS_IN_PLACE_NODE0152 = 338,
-  LW_OBJECT_CLASS_IN_PLACE_NODE0153 = 339,
-  LW_OBJECT_CLASS_IN_PLACE_PART0154 = 340,
-  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0155 = 341,
-  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0156 = 342,
-  LW_OBJECT_CLASS_IN_PLACE_PART0158 = 344,
-  LW_OBJECT_CLASS_IN_PLACE_PART0159 = 345,
-  LW_OBJECT_CLASS_IN_PLACE_PART015B = 347,
+  LW_OBJECT_CLASS_DECOMPOSE_ARRAY_NODE = 335,
+  LW_OBJECT_CLASS_DECOMPOSE_CLUSTER_NODE = 336,
+  LW_OBJECT_CLASS_DECOMPOSE_MATCH_NODE = 338,
+  LW_OBJECT_CLASS_DECOMPOSE_DATA_VAL_REF_NODE = 339,
+  LW_OBJECT_CLASS_DATA_VAL_REF_POSER_INTERFACE = 340,
+  LW_OBJECT_CLASS_DECOMPOSE_DCO = 341,
+  LW_OBJECT_CLASS_DECOMPOSE_CLUSTER_DCO = 342,
+  LW_OBJECT_CLASS_ARRAY_POSER_INTERFACE = 344,
+  LW_OBJECT_CLASS_CLUSTER_POSER_INTERFACE = 345,
+  LW_OBJECT_CLASS_MATCH_POSER_INTERFACE = 347,
   LW_OBJECT_CLASS_MATH_SCRIPT_PART = 351,
-  LW_OBJECT_CLASS_IN_PLACE_TERMINAL0163 = 355,
+  LW_OBJECT_CLASS_DECOMPOSE_ARRAY_NODE_DCO = 355,
   LW_OBJECT_CLASS_MATH_SCRIPT_SUB_VI = 359,
   LW_OBJECT_CLASS_PARALLEL_INSTANCES_TERMINAL = 361,
   LW_OBJECT_CLASS_OPEN_VARIABLE_CONNECTION = 362,
@@ -710,89 +794,6 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_MATLAB_NODE = 403,
   LW_OBJECT_CLASS_MATLAB_TERMINAL = 404,
 } lw_object_class;
-
-// Bits per pixel.
-typedef enum lw_icon_depth : uint32_t {
-  LW_ICON_DEPTH_ONE = 1,
-  LW_ICON_DEPTH_FOUR = 4,
-  LW_ICON_DEPTH_EIGHT = 8,
-} lw_icon_depth;
-
-// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
-// counted when longer, or else stands for true.
-typedef enum lw_field_holds : uint8_t {
-  // a number, its bytes big-endian two's complement
-  LW_FIELD_HOLDS_NUMBER = 0,
-  // true, or false as an empty leaf
-  LW_FIELD_HOLDS_BOOLEAN = 1,
-  LW_FIELD_HOLDS_BYTES = 2,
-  // text in the file's code page
-  LW_FIELD_HOLDS_TEXT = 3,
-  // texts in the file's code page, each a Pascal string, end to end
-  LW_FIELD_HOLDS_TEXTS = 4,
-  // top, left, bottom and right, two bytes each
-  LW_FIELD_HOLDS_RECT = 5,
-  // vertical and horizontal, two bytes each
-  LW_FIELD_HOLDS_POINT = 6,
-  // four bytes
-  LW_FIELD_HOLDS_COLOR = 7,
-  // a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
-  // the bytes of its own width
-  LW_FIELD_HOLDS_TYPED_LEAST = 8,
-  // a value of the object's type, flattened, and one zero byte more when its bytes are all zero
-  LW_FIELD_HOLDS_TYPED_FLAT = 9,
-  // a type, as its place in the document's heap types, counted from 1
-  LW_FIELD_HOLDS_TYPE = 10,
-} lw_field_holds;
-
-// How many bytes the numbers of a field are written in.
-typedef enum lw_field_width : uint8_t {
-  // the fewest that hold the number as a two's-complement integer
-  LW_FIELD_WIDTH_FEWEST = 0,
-  LW_FIELD_WIDTH_FOUR = 1,
-  LW_FIELD_WIDTH_TWO = 2,
-} lw_field_width;
-
-// What an object is, which says which member of `Object.as` it holds.
-typedef enum lw_object_kind : uint8_t {
-  LW_OBJECT_KIND_OTHER = 0,
-  LW_OBJECT_KIND_FRAME = 1,
-  LW_OBJECT_KIND_WIRE = 2,
-  LW_OBJECT_KIND_NODE = 3,
-  LW_OBJECT_KIND_PRIMITIVE = 4,
-  LW_OBJECT_KIND_SUB_VI = 5,
-  LW_OBJECT_KIND_VARIABLE = 6,
-  LW_OBJECT_KIND_CALL_LIBRARY = 7,
-  LW_OBJECT_KIND_PROPERTY_NODE = 8,
-  LW_OBJECT_KIND_INVOKE_NODE = 9,
-  LW_OBJECT_KIND_STRUCTURE = 10,
-  LW_OBJECT_KIND_LOOP = 11,
-  LW_OBJECT_KIND_FLAT_SEQUENCE = 12,
-  LW_OBJECT_KIND_CASE_STRUCTURE = 13,
-  LW_OBJECT_KIND_TERMINAL_HOLDER = 14,
-  LW_OBJECT_KIND_TERMINAL = 15,
-  LW_OBJECT_KIND_TUNNEL = 16,
-  LW_OBJECT_KIND_SHIFT_REGISTER = 17,
-  LW_OBJECT_KIND_PROPERTY_ITEM = 18,
-  LW_OBJECT_KIND_LABEL = 19,
-  LW_OBJECT_KIND_PART = 20,
-  LW_OBJECT_KIND_CONSTANT = 21,
-  LW_OBJECT_KIND_CONTROL = 22,
-  LW_OBJECT_KIND_DCO = 23,
-  LW_OBJECT_KIND_PANE = 24,
-  LW_OBJECT_KIND_ARROW = 25,
-  LW_OBJECT_KIND_TIP_STRIP = 26,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 27,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 28,
-  LW_OBJECT_KIND_BUNDLE_BY_NAME = 29,
-  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 30,
-  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 31,
-} lw_object_kind;
-
-typedef enum lw_placement_side : uint8_t {
-  LW_PLACEMENT_SIDE_BEFORE = 0,
-  LW_PLACEMENT_SIDE_AFTER = 1,
-} lw_placement_side;
 
 // The code of a type descriptor, which says what the type is.
 typedef enum lw_type_code : uint8_t {
@@ -1759,11 +1760,6 @@ struct lw_slice_field_id {
   size_t len;
 };
 
-struct lw_slice_object_class {
-  const lw_object_class *ptr;
-  size_t len;
-};
-
 struct lw_slice_catalog_replacement {
   const lw_catalog_replacement *ptr;
   size_t len;
@@ -1829,8 +1825,6 @@ struct lw_catalog {
   lw_slice_catalog_always always;
   // the fields LabVIEW writes only where their value differs from the default value of the object's type
   lw_slice_field_id type_defaulted;
-  // the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
-  lw_slice_object_class border_nodes;
   // the fields LabVIEW writes on some classes in place of others
   lw_slice_catalog_replacement replacements;
   // the fields LabVIEW holds in the data space in files of early releases
@@ -1890,6 +1884,11 @@ struct lw_catalog_field {
   lw_field_id id;
   lw_field_holds holds;
   lw_field_width width;
+};
+
+struct lw_slice_object_class {
+  const lw_object_class *ptr;
+  size_t len;
 };
 
 struct lw_catalog_kind_of {
@@ -2839,6 +2838,9 @@ union lw_object_as {
   lw_bundle_by_name *bundle_by_name;
   lw_build_array_terminal *build_array_terminal;
   lw_conditional_terminal *conditional_terminal;
+  lw_in_place_element_structure *in_place_element_structure;
+  lw_border_node *border_node;
+  lw_poser_interface *poser_interface;
 };
 
 struct lw_slice_field {
@@ -3708,6 +3710,28 @@ struct lw_conditional_terminal {
   lw_conditional_terminal_flags obj_flags;
 };
 
+// An In Place Element structure: the pairs of nodes on its border.
+struct lw_in_place_element_structure {
+  lw_structure structure;
+  // the poser interfaces that each pair a node on the left of its border with one on the right
+  lw_slice_object_ptr border_node_pairs;
+};
+
+// A node on the border of an In Place Element structure.
+struct lw_border_node {
+  lw_node node;
+  // the poser interface that pairs it with the node on the other side of the border
+  const lw_object *poser_ref;
+};
+
+// A pair of nodes on the border of an In Place Element structure.
+struct lw_poser_interface {
+  // the node on the left, by which the value the pair works on enters
+  const lw_object *left_border_node;
+  // the node on the right, by which the value leaves
+  const lw_object *right_border_node;
+};
+
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
 // decoded.
 struct lw_icon_edit_layer_picture {
@@ -3875,12 +3899,12 @@ static_assert(sizeof(lw_doc_form) == 4, "lw_doc_form");
 static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");
 static_assert(sizeof(lw_code_page) == 4, "lw_code_page");
 static_assert(sizeof(lw_field_id) == 2, "lw_field_id");
-static_assert(sizeof(lw_object_class) == 2, "lw_object_class");
 static_assert(sizeof(lw_icon_depth) == 4, "lw_icon_depth");
 static_assert(sizeof(lw_field_holds) == 1, "lw_field_holds");
 static_assert(sizeof(lw_field_width) == 1, "lw_field_width");
 static_assert(sizeof(lw_object_kind) == 1, "lw_object_kind");
 static_assert(sizeof(lw_placement_side) == 1, "lw_placement_side");
+static_assert(sizeof(lw_object_class) == 2, "lw_object_class");
 static_assert(sizeof(lw_type_code) == 1, "lw_type_code");
 static_assert(sizeof(lw_type_shape) == 1, "lw_type_shape");
 static_assert(sizeof(lw_type_number) == 1, "lw_type_number");
@@ -3970,10 +3994,6 @@ static_assert(sizeof(lw_slice_field_id) == 16, "lw_slice_field_id");
 static_assert(alignof(lw_slice_field_id) == 8, "lw_slice_field_id");
 static_assert(offsetof(lw_slice_field_id, ptr) == 0, "lw_slice_field_id.ptr");
 static_assert(offsetof(lw_slice_field_id, len) == 8, "lw_slice_field_id.len");
-static_assert(sizeof(lw_slice_object_class) == 16, "lw_slice_object_class");
-static_assert(alignof(lw_slice_object_class) == 8, "lw_slice_object_class");
-static_assert(offsetof(lw_slice_object_class, ptr) == 0, "lw_slice_object_class.ptr");
-static_assert(offsetof(lw_slice_object_class, len) == 8, "lw_slice_object_class.len");
 static_assert(sizeof(lw_slice_catalog_replacement) == 16, "lw_slice_catalog_replacement");
 static_assert(alignof(lw_slice_catalog_replacement) == 8, "lw_slice_catalog_replacement");
 static_assert(offsetof(lw_slice_catalog_replacement, ptr) == 0, "lw_slice_catalog_replacement.ptr");
@@ -4018,26 +4038,25 @@ static_assert(sizeof(lw_slice_catalog_icon_palette) == 16, "lw_slice_catalog_ico
 static_assert(alignof(lw_slice_catalog_icon_palette) == 8, "lw_slice_catalog_icon_palette");
 static_assert(offsetof(lw_slice_catalog_icon_palette, ptr) == 0, "lw_slice_catalog_icon_palette.ptr");
 static_assert(offsetof(lw_slice_catalog_icon_palette, len) == 8, "lw_slice_catalog_icon_palette.len");
-static_assert(sizeof(lw_catalog) == 280, "lw_catalog");
+static_assert(sizeof(lw_catalog) == 264, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
 static_assert(offsetof(lw_catalog, always) == 32, "lw_catalog.always");
 static_assert(offsetof(lw_catalog, type_defaulted) == 48, "lw_catalog.type_defaulted");
-static_assert(offsetof(lw_catalog, border_nodes) == 64, "lw_catalog.border_nodes");
-static_assert(offsetof(lw_catalog, replacements) == 80, "lw_catalog.replacements");
-static_assert(offsetof(lw_catalog, data_space_held) == 96, "lw_catalog.data_space_held");
-static_assert(offsetof(lw_catalog, order) == 112, "lw_catalog.order");
-static_assert(offsetof(lw_catalog, placements) == 128, "lw_catalog.placements");
-static_assert(offsetof(lw_catalog, record_fields) == 144, "lw_catalog.record_fields");
-static_assert(offsetof(lw_catalog, type_codes) == 160, "lw_catalog.type_codes");
-static_assert(offsetof(lw_catalog, refnum_kinds) == 176, "lw_catalog.refnum_kinds");
-static_assert(offsetof(lw_catalog, primitives) == 192, "lw_catalog.primitives");
-static_assert(offsetof(lw_catalog, primitive_side) == 208, "lw_catalog.primitive_side");
-static_assert(offsetof(lw_catalog, icon_offsets) == 216, "lw_catalog.icon_offsets");
-static_assert(offsetof(lw_catalog, tag_names) == 232, "lw_catalog.tag_names");
-static_assert(offsetof(lw_catalog, produced) == 248, "lw_catalog.produced");
-static_assert(offsetof(lw_catalog, icon_palettes) == 264, "lw_catalog.icon_palettes");
+static_assert(offsetof(lw_catalog, replacements) == 64, "lw_catalog.replacements");
+static_assert(offsetof(lw_catalog, data_space_held) == 80, "lw_catalog.data_space_held");
+static_assert(offsetof(lw_catalog, order) == 96, "lw_catalog.order");
+static_assert(offsetof(lw_catalog, placements) == 112, "lw_catalog.placements");
+static_assert(offsetof(lw_catalog, record_fields) == 128, "lw_catalog.record_fields");
+static_assert(offsetof(lw_catalog, type_codes) == 144, "lw_catalog.type_codes");
+static_assert(offsetof(lw_catalog, refnum_kinds) == 160, "lw_catalog.refnum_kinds");
+static_assert(offsetof(lw_catalog, primitives) == 176, "lw_catalog.primitives");
+static_assert(offsetof(lw_catalog, primitive_side) == 192, "lw_catalog.primitive_side");
+static_assert(offsetof(lw_catalog, icon_offsets) == 200, "lw_catalog.icon_offsets");
+static_assert(offsetof(lw_catalog, tag_names) == 216, "lw_catalog.tag_names");
+static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
+static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palettes");
 static_assert(sizeof(lw_slice_u8) == 16, "lw_slice_u8");
 static_assert(alignof(lw_slice_u8) == 8, "lw_slice_u8");
 static_assert(offsetof(lw_slice_u8, ptr) == 0, "lw_slice_u8.ptr");
@@ -4059,6 +4078,10 @@ static_assert(alignof(lw_catalog_field) == 2, "lw_catalog_field");
 static_assert(offsetof(lw_catalog_field, id) == 0, "lw_catalog_field.id");
 static_assert(offsetof(lw_catalog_field, holds) == 2, "lw_catalog_field.holds");
 static_assert(offsetof(lw_catalog_field, width) == 3, "lw_catalog_field.width");
+static_assert(sizeof(lw_slice_object_class) == 16, "lw_slice_object_class");
+static_assert(alignof(lw_slice_object_class) == 8, "lw_slice_object_class");
+static_assert(offsetof(lw_slice_object_class, ptr) == 0, "lw_slice_object_class.ptr");
+static_assert(offsetof(lw_slice_object_class, len) == 8, "lw_slice_object_class.len");
 static_assert(sizeof(lw_catalog_kind_of) == 24, "lw_catalog_kind_of");
 static_assert(alignof(lw_catalog_kind_of) == 8, "lw_catalog_kind_of");
 static_assert(offsetof(lw_catalog_kind_of, kind) == 0, "lw_catalog_kind_of.kind");
@@ -5151,6 +5174,18 @@ static_assert(sizeof(lw_conditional_terminal) == 112, "lw_conditional_terminal")
 static_assert(alignof(lw_conditional_terminal) == 8, "lw_conditional_terminal");
 static_assert(offsetof(lw_conditional_terminal, terminal) == 0, "lw_conditional_terminal.terminal");
 static_assert(offsetof(lw_conditional_terminal, obj_flags) == 104, "lw_conditional_terminal.obj_flags");
+static_assert(sizeof(lw_in_place_element_structure) == 160, "lw_in_place_element_structure");
+static_assert(alignof(lw_in_place_element_structure) == 8, "lw_in_place_element_structure");
+static_assert(offsetof(lw_in_place_element_structure, structure) == 0, "lw_in_place_element_structure.structure");
+static_assert(offsetof(lw_in_place_element_structure, border_node_pairs) == 144, "lw_in_place_element_structure.border_node_pairs");
+static_assert(sizeof(lw_border_node) == 64, "lw_border_node");
+static_assert(alignof(lw_border_node) == 8, "lw_border_node");
+static_assert(offsetof(lw_border_node, node) == 0, "lw_border_node.node");
+static_assert(offsetof(lw_border_node, poser_ref) == 56, "lw_border_node.poser_ref");
+static_assert(sizeof(lw_poser_interface) == 16, "lw_poser_interface");
+static_assert(alignof(lw_poser_interface) == 8, "lw_poser_interface");
+static_assert(offsetof(lw_poser_interface, left_border_node) == 0, "lw_poser_interface.left_border_node");
+static_assert(offsetof(lw_poser_interface, right_border_node) == 8, "lw_poser_interface.right_border_node");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");

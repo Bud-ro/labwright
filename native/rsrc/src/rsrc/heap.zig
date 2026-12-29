@@ -711,7 +711,7 @@ fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{O
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
-        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal => |k| {
+        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .in_place_element_structure, .border_node, .poser_interface => |k| {
             const Pair = extern struct { object: Object, members: KindOf(k) };
             const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
             pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);

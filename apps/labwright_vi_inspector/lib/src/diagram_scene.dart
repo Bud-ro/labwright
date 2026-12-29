@@ -96,6 +96,7 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.label => SceneRole.part,
   LwObjectKind.loop ||
   LwObjectKind.caseStructure ||
+  LwObjectKind.inPlaceElementStructure ||
   LwObjectKind.flatSequence ||
   LwObjectKind.pane => SceneRole.structure,
   LwObjectKind.structure =>
@@ -107,6 +108,7 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.primitive ||
   LwObjectKind.compoundArithmetic ||
   LwObjectKind.bundleByName ||
+  LwObjectKind.borderNode ||
   LwObjectKind.subVi ||
   LwObjectKind.variable ||
   LwObjectKind.callLibrary ||
@@ -126,7 +128,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.tunnel ||
   LwObjectKind.shiftRegister ||
   LwObjectKind.propertyItem ||
-  LwObjectKind.tipStrip => SceneRole.terminal,
+  LwObjectKind.tipStrip ||
+  LwObjectKind.poserInterface => SceneRole.terminal,
   LwObjectKind.wire => SceneRole.wire,
   LwObjectKind.dco => SceneRole.control,
   LwObjectKind.other =>

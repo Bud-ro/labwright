@@ -109,6 +109,9 @@ pub const Object = extern struct {
         bundle_by_name: *BundleByName,
         build_array_terminal: *BuildArrayTerminal,
         conditional_terminal: *ConditionalTerminal,
+        in_place_element_structure: *InPlaceElementStructure,
+        border_node: *BorderNode,
+        poser_interface: *PoserInterface,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -304,18 +307,18 @@ pub const Object = extern struct {
         enum014c = 0x014c,
         in_place_element_structure = 0x014d,
         in_place_border_terminal = 0x014e,
-        in_place_node014f = 0x014f,
-        in_place_node0150 = 0x0150,
-        in_place_node0152 = 0x0152,
-        in_place_node0153 = 0x0153,
-        in_place_part0154 = 0x0154,
-        in_place_terminal0155 = 0x0155,
-        in_place_terminal0156 = 0x0156,
-        in_place_part0158 = 0x0158,
-        in_place_part0159 = 0x0159,
-        in_place_part015b = 0x015b,
+        decompose_array_node = 0x014f,
+        decompose_cluster_node = 0x0150,
+        decompose_match_node = 0x0152,
+        decompose_data_val_ref_node = 0x0153,
+        data_val_ref_poser_interface = 0x0154,
+        decompose_dco = 0x0155,
+        decompose_cluster_dco = 0x0156,
+        array_poser_interface = 0x0158,
+        cluster_poser_interface = 0x0159,
+        match_poser_interface = 0x015b,
         math_script_part = 0x015f,
-        in_place_terminal0163 = 0x0163,
+        decompose_array_node_dco = 0x0163,
         math_script_sub_vi = 0x0167,
         parallel_instances_terminal = 0x0169,
         open_variable_connection = 0x016a,
@@ -381,6 +384,9 @@ pub const Object = extern struct {
         bundle_by_name,
         build_array_terminal,
         conditional_terminal,
+        in_place_element_structure,
+        border_node,
+        poser_interface,
 
         /// DRAFT: Whether the struct of the kind is `S` or leads with it, as the struct of every kind of node leads with
         /// `Node`.
@@ -689,6 +695,28 @@ pub const Structure = extern struct {
     image_res_id: i32 = 0,
     /// DRAFT: the image of `Doc.images` that image_res_id names; null where none is named or found
     image: ?*const Image = null,
+};
+
+/// DRAFT: An In Place Element structure: the pairs of nodes on its border.
+pub const InPlaceElementStructure = extern struct {
+    structure: Structure = .{},
+    /// DRAFT: the poser interfaces that each pair a node on the left of its border with one on the right
+    border_node_pairs: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: A node on the border of an In Place Element structure.
+pub const BorderNode = extern struct {
+    node: Node = .{},
+    /// DRAFT: the poser interface that pairs it with the node on the other side of the border
+    poser_ref: ?*const Object = null,
+};
+
+/// DRAFT: A pair of nodes on the border of an In Place Element structure.
+pub const PoserInterface = extern struct {
+    /// DRAFT: the node on the left, by which the value the pair works on enters
+    left_border_node: ?*const Object = null,
+    /// DRAFT: the node on the right, by which the value leaves
+    right_border_node: ?*const Object = null,
 };
 
 /// DRAFT: A For Loop or a While Loop.

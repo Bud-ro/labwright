@@ -643,7 +643,7 @@ class _Builder {
     final units = <LvUnit>[];
     for (final child in frame.children) {
       for (final object in child.class$ == LwObjectClass.sourceNode ? child.children : [child]) {
-        if (inPlace && _borderNodes.contains(object.class$)) continue;
+        if (inPlace && object.kind == LwObjectKind.borderNode) continue;
         if (_unitOf(object) case final unit?) units.add(unit);
       }
     }
@@ -667,10 +667,13 @@ class _Builder {
     LwObjectKind.structure ||
     LwObjectKind.loop ||
     LwObjectKind.flatSequence ||
-    LwObjectKind.caseStructure => object.class$ == LwObjectClass.xnode ? _primUnit(object) : _structUnit(object),
+    LwObjectKind.caseStructure ||
+    LwObjectKind.inPlaceElementStructure =>
+      object.class$ == LwObjectClass.xnode ? _primUnit(object) : _structUnit(object),
     LwObjectKind.node => _primUnit(object),
     LwObjectKind.compoundArithmetic ||
     LwObjectKind.bundleByName ||
+    LwObjectKind.borderNode ||
     LwObjectKind.primitive ||
     LwObjectKind.callLibrary ||
     LwObjectKind.variable ||
@@ -767,8 +770,6 @@ class _Builder {
     LwObjectClass.flatSequence: LvStructureKind.flatSequence,
     LwObjectClass.inPlaceElementStructure: LvStructureKind.inPlaceElement,
   };
-
-  static final Set<LwObjectClass> _borderNodes = lwCatalog.borderNodes.toSet();
 
   static LvTerminalRole? _roleOf(LwTerminalHolderRole role, LvStructureKind kind) => switch (role) {
     LwTerminalHolderRole.tunnel => switch (kind) {
@@ -886,9 +887,9 @@ class _Builder {
     final borders = [
       if (frames.length == 1)
         for (final child in frames.single.children)
-          if (_borderNodes.contains(child.class$)) child,
+          if (child.kind == LwObjectKind.borderNode) child,
     ];
-    if (borders.isEmpty || borders.any((border) => border.class$ != LwObjectClass.inPlaceNode0150)) {
+    if (borders.isEmpty || borders.any((border) => border.class$ != LwObjectClass.decomposeClusterNode)) {
       lvRefuse(
         LvRefusalKind.structure,
         'an In Place Element structure whose border nodes are '

@@ -238,16 +238,8 @@ extension type const LwFieldId(int value) {
   static const override = LwFieldId(449);
   static const overflow = LwFieldId(450);
   static const quantize = LwFieldId(451);
-
-  /// of an In Place Element structure, the objects that each name a pair of its border nodes
   static const borderNodePairs = LwFieldId(454);
-
-  /// of a pair of border nodes of an In Place Element structure, the node on the left, which the value the pair
-  /// works on enters by
   static const leftBorderNode = LwFieldId(455);
-
-  /// of a pair of border nodes of an In Place Element structure, the node on the right, which the value leaves
-  /// by
   static const rightBorderNode = LwFieldId(456);
   static const poserRef = LwFieldId(463);
   static const dataValRefDcoRef = LwFieldId(464);
@@ -483,6 +475,132 @@ extension type const LwFieldId(int value) {
   };
 }
 
+/// Bits per pixel.
+enum LwIconDepth {
+  one(1),
+  four(4),
+  eight(8),
+  ;
+
+  const LwIconDepth(this.value);
+  final int value;
+
+  static LwIconDepth of(int value) => switch (value) {
+    1 => one,
+    4 => four,
+    8 => eight,
+    _ => throw ArgumentError.value(value, 'value', 'no LwIconDepth'),
+  };
+}
+
+/// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
+/// or counted when longer, or else stands for true.
+enum LwFieldHolds {
+  /// a number, its bytes big-endian two's complement
+  number,
+
+  /// true, or false as an empty leaf
+  boolean,
+  bytes,
+
+  /// text in the file's code page
+  text,
+
+  /// texts in the file's code page, each a Pascal string, end to end
+  texts,
+
+  /// top, left, bottom and right, two bytes each
+  rect,
+
+  /// vertical and horizontal, two bytes each
+  point,
+
+  /// four bytes
+  color,
+
+  /// a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
+  /// the bytes of its own width
+  typedLeast,
+
+  /// a value of the object's type, flattened, and one zero byte more when its bytes are all zero
+  typedFlat,
+
+  /// a type, as its place in the document's heap types, counted from 1
+  type,
+  ;
+
+  int get value => index;
+
+  static LwFieldHolds of(int value) => values[value];
+}
+
+/// How many bytes the numbers of a field are written in.
+enum LwFieldWidth {
+  /// the fewest that hold the number as a two's-complement integer
+  fewest,
+  four,
+  two,
+  ;
+
+  int get value => index;
+
+  static LwFieldWidth of(int value) => values[value];
+}
+
+/// What an object is, which says which member of `Object.as` it holds.
+enum LwObjectKind {
+  other,
+  frame,
+  wire,
+  node,
+  primitive,
+  subVi,
+  variable,
+  callLibrary,
+  propertyNode,
+  invokeNode,
+  structure,
+  loop,
+  flatSequence,
+  caseStructure,
+  terminalHolder,
+  terminal,
+  tunnel,
+  shiftRegister,
+  propertyItem,
+  label,
+  part,
+  constant,
+  control,
+  dco,
+  pane,
+  arrow,
+  tipStrip,
+  compoundArithmetic,
+  compoundArithmeticTerminal,
+  bundleByName,
+  buildArrayTerminal,
+  conditionalTerminal,
+  inPlaceElementStructure,
+  borderNode,
+  poserInterface,
+  ;
+
+  int get value => index;
+
+  static LwObjectKind of(int value) => values[value];
+}
+
+enum LwPlacementSide {
+  before,
+  after,
+  ;
+
+  int get value => index;
+
+  static LwPlacementSide of(int value) => values[value];
+}
+
 /// The class of an object or record of a front panel or block diagram heap. Values not named here are kept as
 /// they are.
 extension type const LwObjectClass(int value) {
@@ -665,18 +783,18 @@ extension type const LwObjectClass(int value) {
   static const enum014c = LwObjectClass(332);
   static const inPlaceElementStructure = LwObjectClass(333);
   static const inPlaceBorderTerminal = LwObjectClass(334);
-  static const inPlaceNode014f = LwObjectClass(335);
-  static const inPlaceNode0150 = LwObjectClass(336);
-  static const inPlaceNode0152 = LwObjectClass(338);
-  static const inPlaceNode0153 = LwObjectClass(339);
-  static const inPlacePart0154 = LwObjectClass(340);
-  static const inPlaceTerminal0155 = LwObjectClass(341);
-  static const inPlaceTerminal0156 = LwObjectClass(342);
-  static const inPlacePart0158 = LwObjectClass(344);
-  static const inPlacePart0159 = LwObjectClass(345);
-  static const inPlacePart015b = LwObjectClass(347);
+  static const decomposeArrayNode = LwObjectClass(335);
+  static const decomposeClusterNode = LwObjectClass(336);
+  static const decomposeMatchNode = LwObjectClass(338);
+  static const decomposeDataValRefNode = LwObjectClass(339);
+  static const dataValRefPoserInterface = LwObjectClass(340);
+  static const decomposeDco = LwObjectClass(341);
+  static const decomposeClusterDco = LwObjectClass(342);
+  static const arrayPoserInterface = LwObjectClass(344);
+  static const clusterPoserInterface = LwObjectClass(345);
+  static const matchPoserInterface = LwObjectClass(347);
   static const mathScriptPart = LwObjectClass(351);
-  static const inPlaceTerminal0163 = LwObjectClass(355);
+  static const decomposeArrayNodeDco = LwObjectClass(355);
   static const mathScriptSubVi = LwObjectClass(359);
   static const parallelInstancesTerminal = LwObjectClass(361);
   static const openVariableConnection = LwObjectClass(362);
@@ -883,18 +1001,18 @@ extension type const LwObjectClass(int value) {
     332 => 'enum014c',
     333 => 'inPlaceElementStructure',
     334 => 'inPlaceBorderTerminal',
-    335 => 'inPlaceNode014f',
-    336 => 'inPlaceNode0150',
-    338 => 'inPlaceNode0152',
-    339 => 'inPlaceNode0153',
-    340 => 'inPlacePart0154',
-    341 => 'inPlaceTerminal0155',
-    342 => 'inPlaceTerminal0156',
-    344 => 'inPlacePart0158',
-    345 => 'inPlacePart0159',
-    347 => 'inPlacePart015b',
+    335 => 'decomposeArrayNode',
+    336 => 'decomposeClusterNode',
+    338 => 'decomposeMatchNode',
+    339 => 'decomposeDataValRefNode',
+    340 => 'dataValRefPoserInterface',
+    341 => 'decomposeDco',
+    342 => 'decomposeClusterDco',
+    344 => 'arrayPoserInterface',
+    345 => 'clusterPoserInterface',
+    347 => 'matchPoserInterface',
     351 => 'mathScriptPart',
-    355 => 'inPlaceTerminal0163',
+    355 => 'decomposeArrayNodeDco',
     359 => 'mathScriptSubVi',
     361 => 'parallelInstancesTerminal',
     362 => 'openVariableConnection',
@@ -921,129 +1039,6 @@ extension type const LwObjectClass(int value) {
     404 => 'matlabTerminal',
     _ => null,
   };
-}
-
-/// Bits per pixel.
-enum LwIconDepth {
-  one(1),
-  four(4),
-  eight(8),
-  ;
-
-  const LwIconDepth(this.value);
-  final int value;
-
-  static LwIconDepth of(int value) => switch (value) {
-    1 => one,
-    4 => four,
-    8 => eight,
-    _ => throw ArgumentError.value(value, 'value', 'no LwIconDepth'),
-  };
-}
-
-/// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
-/// or counted when longer, or else stands for true.
-enum LwFieldHolds {
-  /// a number, its bytes big-endian two's complement
-  number,
-
-  /// true, or false as an empty leaf
-  boolean,
-  bytes,
-
-  /// text in the file's code page
-  text,
-
-  /// texts in the file's code page, each a Pascal string, end to end
-  texts,
-
-  /// top, left, bottom and right, two bytes each
-  rect,
-
-  /// vertical and horizontal, two bytes each
-  point,
-
-  /// four bytes
-  color,
-
-  /// a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
-  /// the bytes of its own width
-  typedLeast,
-
-  /// a value of the object's type, flattened, and one zero byte more when its bytes are all zero
-  typedFlat,
-
-  /// a type, as its place in the document's heap types, counted from 1
-  type,
-  ;
-
-  int get value => index;
-
-  static LwFieldHolds of(int value) => values[value];
-}
-
-/// How many bytes the numbers of a field are written in.
-enum LwFieldWidth {
-  /// the fewest that hold the number as a two's-complement integer
-  fewest,
-  four,
-  two,
-  ;
-
-  int get value => index;
-
-  static LwFieldWidth of(int value) => values[value];
-}
-
-/// What an object is, which says which member of `Object.as` it holds.
-enum LwObjectKind {
-  other,
-  frame,
-  wire,
-  node,
-  primitive,
-  subVi,
-  variable,
-  callLibrary,
-  propertyNode,
-  invokeNode,
-  structure,
-  loop,
-  flatSequence,
-  caseStructure,
-  terminalHolder,
-  terminal,
-  tunnel,
-  shiftRegister,
-  propertyItem,
-  label,
-  part,
-  constant,
-  control,
-  dco,
-  pane,
-  arrow,
-  tipStrip,
-  compoundArithmetic,
-  compoundArithmeticTerminal,
-  bundleByName,
-  buildArrayTerminal,
-  conditionalTerminal,
-  ;
-
-  int get value => index;
-
-  static LwObjectKind of(int value) => values[value];
-}
-
-enum LwPlacementSide {
-  before,
-  after,
-  ;
-
-  int get value => index;
-
-  static LwPlacementSide of(int value) => values[value];
 }
 
 /// The code of a type descriptor, which says what the type is. Values not named here are kept as they are.
@@ -2478,7 +2473,6 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct kinds;
   external LwSliceStruct always;
   external LwSliceStruct typeDefaulted;
-  external LwSliceStruct borderNodes;
   external LwSliceStruct replacements;
   external LwSliceStruct dataSpaceHeld;
   external LwSliceStruct order;
@@ -2512,58 +2506,54 @@ final class LwCatalog extends LwView {
   List<LwFieldId> get typeDefaulted =>
       LwSlice<LwFieldId>._(address + 48, 2, (int e, LwDocument? o) => LwFieldId(_u16(e)), _owner);
 
-  /// the classes of the nodes that sit on the border of an In Place Element structure, held by its frame
-  List<LwObjectClass> get borderNodes =>
-      LwSlice<LwObjectClass>._(address + 64, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
-
   /// the fields LabVIEW writes on some classes in place of others
   List<LwCatalogReplacement> get replacements =>
-      LwSlice<LwCatalogReplacement>._(address + 80, 24, LwCatalogReplacement._, _owner);
+      LwSlice<LwCatalogReplacement>._(address + 64, 24, LwCatalogReplacement._, _owner);
 
   /// the fields LabVIEW holds in the data space in files of early releases
   List<LwCatalogDataSpaceHeld> get dataSpaceHeld =>
-      LwSlice<LwCatalogDataSpaceHeld>._(address + 96, 32, LwCatalogDataSpaceHeld._, _owner);
+      LwSlice<LwCatalogDataSpaceHeld>._(address + 80, 32, LwCatalogDataSpaceHeld._, _owner);
 
   /// the order LabVIEW writes the fields of an object in, but where a placement moves one
   List<LwFieldId> get order =>
-      LwSlice<LwFieldId>._(address + 112, 2, (int e, LwDocument? o) => LwFieldId(_u16(e)), _owner);
+      LwSlice<LwFieldId>._(address + 96, 2, (int e, LwDocument? o) => LwFieldId(_u16(e)), _owner);
 
   /// the fields that some classes write just before or just after another
   List<LwCatalogPlacement> get placements =>
-      LwSlice<LwCatalogPlacement>._(address + 128, 24, LwCatalogPlacement._, _owner);
+      LwSlice<LwCatalogPlacement>._(address + 112, 24, LwCatalogPlacement._, _owner);
 
   /// the fields of records that hold other than numbers written in the fewest bytes
   List<LwCatalogRecordField> get recordFields =>
-      LwSlice<LwCatalogRecordField>._(address + 144, 6, LwCatalogRecordField._, _owner);
+      LwSlice<LwCatalogRecordField>._(address + 128, 6, LwCatalogRecordField._, _owner);
 
   /// every type code the library names
-  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 160, 24, LwCatalogTypeCode._, _owner);
+  List<LwCatalogTypeCode> get typeCodes => LwSlice<LwCatalogTypeCode>._(address + 144, 24, LwCatalogTypeCode._, _owner);
 
   /// every refnum kind the library names
   List<LwCatalogRefnumKind> get refnumKinds =>
-      LwSlice<LwCatalogRefnumKind>._(address + 176, 6, LwCatalogRefnumKind._, _owner);
+      LwSlice<LwCatalogRefnumKind>._(address + 160, 6, LwCatalogRefnumKind._, _owner);
 
   /// the built-in functions, ascending by id
   List<LwCatalogPrimitive> get primitives =>
-      LwSlice<LwCatalogPrimitive>._(address + 192, 24, LwCatalogPrimitive._, _owner);
+      LwSlice<LwCatalogPrimitive>._(address + 176, 24, LwCatalogPrimitive._, _owner);
 
   /// the side of the square node of a built-in function, in pixels
-  int get primitiveSide => _u32(address + 208);
+  int get primitiveSide => _u32(address + 192);
 
   /// where the terminals of a built-in function count from in its node, for the functions whose terminals do
   /// not span their icon
   List<LwCatalogIconOffset> get iconOffsets =>
-      LwSlice<LwCatalogIconOffset>._(address + 216, 8, LwCatalogIconOffset._, _owner);
+      LwSlice<LwCatalogIconOffset>._(address + 200, 8, LwCatalogIconOffset._, _owner);
 
   /// what the resources of each tag hold, ascending by tag
-  List<LwCatalogTagName> get tagNames => LwSlice<LwCatalogTagName>._(address + 232, 24, LwCatalogTagName._, _owner);
+  List<LwCatalogTagName> get tagNames => LwSlice<LwCatalogTagName>._(address + 216, 24, LwCatalogTagName._, _owner);
 
   /// what an output terminal of a built-in function carries where the terminal names no type
-  List<LwCatalogProduced> get produced => LwSlice<LwCatalogProduced>._(address + 248, 8, LwCatalogProduced._, _owner);
+  List<LwCatalogProduced> get produced => LwSlice<LwCatalogProduced>._(address + 232, 8, LwCatalogProduced._, _owner);
 
   /// the colors of the pixels of an icon at each depth
   List<LwCatalogIconPalette> get iconPalettes =>
-      LwSlice<LwCatalogIconPalette>._(address + 264, 24, LwCatalogIconPalette._, _owner);
+      LwSlice<LwCatalogIconPalette>._(address + 248, 24, LwCatalogIconPalette._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2571,7 +2561,6 @@ final class LwCatalog extends LwView {
     ('kinds', _refs('CatalogKindOf', kinds)),
     ('always', _refs('CatalogAlways', always)),
     ('type_defaulted', typeDefaulted),
-    ('border_nodes', borderNodes),
     ('replacements', _refs('CatalogReplacement', replacements)),
     ('data_space_held', _refs('CatalogDataSpaceHeld', dataSpaceHeld)),
     ('order', order),
@@ -5159,6 +5148,9 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwBundleByNameStruct> bundleByName;
   external Pointer<LwBuildArrayTerminalStruct> buildArrayTerminal;
   external Pointer<LwConditionalTerminalStruct> conditionalTerminal;
+  external Pointer<LwInPlaceElementStructureStruct> inPlaceElementStructure;
+  external Pointer<LwBorderNodeStruct> borderNode;
+  external Pointer<LwPoserInterfaceStruct> poserInterface;
 }
 
 final class LwObjectStruct extends Struct {
@@ -5215,7 +5207,21 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwNode? get node => switch (_u8(address + 2)) {
-    3 || 4 || 5 || 6 || 7 || 8 || 9 || 10 || 11 || 12 || 13 || 27 || 29 => LwNode._(_ptr(address + 64), _owner),
+    3 ||
+    4 ||
+    5 ||
+    6 ||
+    7 ||
+    8 ||
+    9 ||
+    10 ||
+    11 ||
+    12 ||
+    13 ||
+    27 ||
+    29 ||
+    32 ||
+    33 => LwNode._(_ptr(address + 64), _owner),
     _ => null,
   };
 
@@ -5239,7 +5245,7 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwStructure? get structure => switch (_u8(address + 2)) {
-    10 || 11 || 12 || 13 => LwStructure._(_ptr(address + 64), _owner),
+    10 || 11 || 12 || 13 || 32 => LwStructure._(_ptr(address + 64), _owner),
     _ => null,
   };
 
@@ -5317,6 +5323,17 @@ final class LwObject extends LwView {
   LwConditionalTerminal? get conditionalTerminal =>
       _u8(address + 2) == 31 ? LwConditionalTerminal._(_ptr(address + 64), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwInPlaceElementStructure? get inPlaceElementStructure =>
+      _u8(address + 2) == 32 ? LwInPlaceElementStructure._(_ptr(address + 64), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwBorderNode? get borderNode => _u8(address + 2) == 33 ? LwBorderNode._(_ptr(address + 64), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwPoserInterface? get poserInterface =>
+      _u8(address + 2) == 34 ? LwPoserInterface._(_ptr(address + 64), _owner) : null;
+
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 72, 32, LwField._, _owner);
 
@@ -5362,6 +5379,9 @@ final class LwObject extends LwView {
     ('bundle_by_name', _ref('BundleByName', bundleByName)),
     ('build_array_terminal', _ref('BuildArrayTerminal', buildArrayTerminal)),
     ('conditional_terminal', _ref('ConditionalTerminal', conditionalTerminal)),
+    ('in_place_element_structure', _ref('InPlaceElementStructure', inPlaceElementStructure)),
+    ('border_node', _ref('BorderNode', borderNode)),
+    ('poser_interface', _ref('PoserInterface', poserInterface)),
     ('rest', _refs('Field', rest)),
   ];
 }
@@ -7647,6 +7667,68 @@ final class LwConditionalTerminal extends LwView {
   List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal)), ('obj_flags', objFlags)];
 }
 
+final class LwInPlaceElementStructureStruct extends Struct {
+  external LwStructureStruct structure;
+  external LwSliceStruct borderNodePairs;
+}
+
+/// An In Place Element structure: the pairs of nodes on its border.
+final class LwInPlaceElementStructure extends LwView {
+  LwInPlaceElementStructure._(super.address, super.owner) : super._();
+
+  LwStructure get structure => LwStructure._(address, _owner);
+
+  /// the poser interfaces that each pair a node on the left of its border with one on the right
+  List<LwObject> get borderNodePairs =>
+      LwSlice<LwObject>._(address + 144, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('structure', _ref('Structure', structure)),
+    ('border_node_pairs', _refs('Object', borderNodePairs)),
+  ];
+}
+
+final class LwBorderNodeStruct extends Struct {
+  external LwNodeStruct node;
+  external Pointer<LwObjectStruct> poserRef;
+}
+
+/// A node on the border of an In Place Element structure.
+final class LwBorderNode extends LwView {
+  LwBorderNode._(super.address, super.owner) : super._();
+
+  LwNode get node => LwNode._(address, _owner);
+
+  /// the poser interface that pairs it with the node on the other side of the border
+  LwObject? get poserRef => _maybe(_ptr(address + 56), (p) => LwObject._(p, _owner));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('poser_ref', _ref('Object', poserRef))];
+}
+
+final class LwPoserInterfaceStruct extends Struct {
+  external Pointer<LwObjectStruct> leftBorderNode;
+  external Pointer<LwObjectStruct> rightBorderNode;
+}
+
+/// A pair of nodes on the border of an In Place Element structure.
+final class LwPoserInterface extends LwView {
+  LwPoserInterface._(super.address, super.owner) : super._();
+
+  /// the node on the left, by which the value the pair works on enters
+  LwObject? get leftBorderNode => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
+
+  /// the node on the right, by which the value leaves
+  LwObject? get rightBorderNode => _maybe(_ptr(address + 8), (p) => LwObject._(p, _owner));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('left_border_node', _ref('Object', leftBorderNode)),
+    ('right_border_node', _ref('Object', rightBorderNode)),
+  ];
+}
+
 final class LwIconEditLayerPictureStruct extends Struct {
   @Uint32()
   external int form;
@@ -8198,6 +8280,9 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'BundleByName' => LwBundleByName._(address, owner).memberValues,
   'BuildArrayTerminal' => LwBuildArrayTerminal._(address, owner).memberValues,
   'ConditionalTerminal' => LwConditionalTerminal._(address, owner).memberValues,
+  'InPlaceElementStructure' => LwInPlaceElementStructure._(address, owner).memberValues,
+  'BorderNode' => LwBorderNode._(address, owner).memberValues,
+  'PoserInterface' => LwPoserInterface._(address, owner).memberValues,
   'IconEditLayerPicture' => LwIconEditLayerPicture._(address, owner).memberValues,
   'IconEditLayer' => LwIconEditLayer._(address, owner).memberValues,
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
@@ -8374,6 +8459,9 @@ Map<String, int> get lwStructSizes => {
   'BundleByName': sizeOf<LwBundleByNameStruct>(),
   'BuildArrayTerminal': sizeOf<LwBuildArrayTerminalStruct>(),
   'ConditionalTerminal': sizeOf<LwConditionalTerminalStruct>(),
+  'InPlaceElementStructure': sizeOf<LwInPlaceElementStructureStruct>(),
+  'BorderNode': sizeOf<LwBorderNodeStruct>(),
+  'PoserInterface': sizeOf<LwPoserInterfaceStruct>(),
   'IconEditLayerPicture': sizeOf<LwIconEditLayerPictureStruct>(),
   'IconEditLayer': sizeOf<LwIconEditLayerStruct>(),
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),

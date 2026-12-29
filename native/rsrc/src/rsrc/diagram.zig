@@ -6,7 +6,6 @@
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
-const catalog = @import("../catalog.zig");
 const codec = @import("codec.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
@@ -43,12 +42,12 @@ const Gathered = struct {
         switch (o.kind) {
             .sub_vi, .variable => try g.calls.append(gpa, o),
             .call_library => try g.libraries.append(gpa, o),
-            .structure, .loop, .flat_sequence, .case_structure => try g.structures.append(gpa, o),
+            .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => try g.structures.append(gpa, o),
             .terminal_holder => try g.holders.append(gpa, o),
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal => {},
+            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .poser_interface => {},
         }
     }
 };
@@ -276,14 +275,6 @@ fn net(o: *const Object) ?*const Object {
     return at;
 }
 
-/// DRAFT: The object field `id` of `o` names, or null where `o` holds no such field.
-fn named(o: *const Object, id: catalog.FieldId) ?*const Object {
-    for (o.rest.items()) |f| {
-        if (f.id == id and f.value.kind == .reference) return f.value.as.reference;
-    }
-    return null;
-}
-
 /// DRAFT: The terminal of `d`, a part on the border of structure `s`, that lies outside `s`; null where none does.
 fn outside(d: *const Object, s: *const Object) ?*const Object {
     if (d.kind != .terminal) return null;
@@ -318,29 +309,26 @@ fn nthOfRole(n: *const Object, s: *const Object, role: Role, k: usize) ?*const O
 /// and pairs those of the left node of each pair it lists with those at their places on the right.
 // TODO: what the terminals of the border nodes of the other classes are is not decoded.
 fn inPlace(o: *const Object) void {
-    if (o.class != .in_place_element_structure) return;
-    for (o.rest.items()) |f| {
-        if (f.id != .border_node_pairs or f.value.kind != .list) continue;
-        for (f.value.as.list.items.items()) |item| {
-            if (item.value.kind != .object) continue;
-            const left = named(item.value.as.object, .left_border_node) orelse continue;
-            const right = named(item.value.as.object, .right_border_node) orelse continue;
-            if (left.class != .in_place_node0150 or right.class != .in_place_node0150) continue;
-            for ([_]*const Object{ left, right }) |n| {
-                for (n.as.node.terminals.items()) |t| {
-                    const role = inPlaceRole(n, t, o) orelse continue;
-                    t.as.terminal_holder.role = role;
-                    if (role == .in_place_element) continue;
-                    if (outside(t.as.terminal_holder.dco_ref.?, o)) |x| x.as.terminal_holder.role = role;
-                }
+    if (o.kind != .in_place_element_structure) return;
+    for (o.as.in_place_element_structure.border_node_pairs.items()) |poser| {
+        if (poser.kind != .poser_interface) continue;
+        const left = poser.as.poser_interface.left_border_node orelse continue;
+        const right = poser.as.poser_interface.right_border_node orelse continue;
+        if (left.class != .decompose_cluster_node or right.class != .decompose_cluster_node) continue;
+        for ([_]*const Object{ left, right }) |n| {
+            for (n.as.node.terminals.items()) |t| {
+                const role = inPlaceRole(n, t, o) orelse continue;
+                t.as.terminal_holder.role = role;
+                if (role == .in_place_element) continue;
+                if (outside(t.as.terminal_holder.dco_ref.?, o)) |x| x.as.terminal_holder.role = role;
             }
-            for ([_]Role{ .in_place_value, .in_place_element }) |role| {
-                var k: usize = 0;
-                while (nthOfRole(left, o, role, k)) |l| : (k += 1) {
-                    const r = nthOfRole(right, o, role, k) orelse break;
-                    l.as.terminal_holder.pair = r;
-                    r.as.terminal_holder.pair = l;
-                }
+        }
+        for ([_]Role{ .in_place_value, .in_place_element }) |role| {
+            var k: usize = 0;
+            while (nthOfRole(left, o, role, k)) |l| : (k += 1) {
+                const r = nthOfRole(right, o, role, k) orelse break;
+                l.as.terminal_holder.pair = r;
+                r.as.terminal_holder.pair = l;
             }
         }
     }
