@@ -128,7 +128,7 @@ fn renderNumber(r: *const lw.tree.CaseRange, out: *Buffer) bool {
 
 fn textOf(o: *const lw.tree.Object) []const u8 {
     return switch (o.kind) {
-        .label => internal.rsrc.diagram.labelText(o.as.label).items(),
+        .label => internal.rsrc.diagram.labelText(o.as.part).items(),
         .part => o.as.part.textRecField.text.items(),
         .other, .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .constant, .control, .dco, .pane, .arrow, .tip_strip => "",
     };

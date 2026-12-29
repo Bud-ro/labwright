@@ -1853,7 +1853,7 @@ test Read {
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const heap = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const t = heap.root.as.label.textRecField;
+    const t = heap.root.as.part.textRecField;
     try std.testing.expectEqual(0, heap.root.rest.len);
     try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());

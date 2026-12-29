@@ -167,7 +167,7 @@ const Body = struct {
 
     fn label(b: *Body, o: *const Object) void {
         if (b.found != null or o.class != .text_label) return;
-        if (std.mem.trim(u8, o.as.label.textRecField.text.items(), &std.ascii.whitespace).len != 0) b.found = o;
+        if (std.mem.trim(u8, o.as.part.textRecField.text.items(), &std.ascii.whitespace).len != 0) b.found = o;
     }
 
     fn child(b: *Body, o: *const Object) void {

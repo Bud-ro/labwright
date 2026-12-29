@@ -142,7 +142,7 @@ fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc) void {
         const shown = d.as.dco.ddoRef orelse continue;
         if (shown.kind != .control) continue;
         const label = shown.as.control.label orelse continue;
-        const text = internal.rsrc.diagram.labelText(label.as.label).items();
+        const text = internal.rsrc.diagram.labelText(label.as.part).items();
         if (text.len == 0 or t.label.len == 0) continue;
         if (!std.mem.eql(u8, text, t.label.items())) ctx.fail("DCO {d} labeled '{s}', its type '{s}'", .{ d.oid, text, t.label.items() });
     }

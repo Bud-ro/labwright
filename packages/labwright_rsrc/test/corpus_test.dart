@@ -133,7 +133,7 @@ void main() {
       final file = parsed(path);
       if (file == null) continue;
       for (final o in diagram(file.doc)) {
-        final text = o.label?.textRecField.text ?? '';
+        final text = o.label?.part.textRecField.text ?? '';
         if (text.runes.any((r) => r > 0x7f)) found.add(text);
       }
       file.release();

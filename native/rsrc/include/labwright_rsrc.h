@@ -227,8 +227,8 @@ typedef struct lw_shift_register lw_shift_register;
 typedef struct lw_property_item lw_property_item;
 typedef struct lw_slice_font_run lw_slice_font_run;
 typedef struct lw_text lw_text;
-typedef struct lw_label lw_label;
 typedef struct lw_part lw_part;
+typedef struct lw_label lw_label;
 typedef struct lw_constant lw_constant;
 typedef struct lw_control lw_control;
 typedef struct lw_dco lw_dco;
@@ -3443,18 +3443,6 @@ struct lw_text {
   lw_slice_font_run runs;
 };
 
-struct lw_label {
-  int32_t partRole;
-  lw_color fgColor;
-  lw_color backgroundColor;
-  // the text and how it is drawn
-  lw_text textRecField;
-  // Computed by parse: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-  const lw_text_record *textRecord;
-  // the object a comment is attached to
-  const lw_object *attachmentRef;
-};
-
 // A part of a control, which draws some of it.
 struct lw_part {
   int32_t partRole;
@@ -3468,6 +3456,13 @@ struct lw_part {
   lw_slice_slice_u8 bufValue;
   // of the display of a number, the format it shows the number in, such as %.2f
   lw_slice_u8 formatStyle;
+};
+
+// A label: the part of an object that shows a text.
+struct lw_label {
+  lw_part part;
+  // the object a comment is attached to
+  const lw_object *attachmentRef;
 };
 
 // A constant of a block diagram: the control that shows its value.
@@ -4883,14 +4878,6 @@ static_assert(offsetof(lw_text, text) == 8, "lw_text.text");
 static_assert(offsetof(lw_text, bounds) == 24, "lw_text.bounds");
 static_assert(offsetof(lw_text, backgroundColor) == 32, "lw_text.backgroundColor");
 static_assert(offsetof(lw_text, runs) == 40, "lw_text.runs");
-static_assert(sizeof(lw_label) == 88, "lw_label");
-static_assert(alignof(lw_label) == 8, "lw_label");
-static_assert(offsetof(lw_label, partRole) == 0, "lw_label.partRole");
-static_assert(offsetof(lw_label, fgColor) == 4, "lw_label.fgColor");
-static_assert(offsetof(lw_label, backgroundColor) == 8, "lw_label.backgroundColor");
-static_assert(offsetof(lw_label, textRecField) == 16, "lw_label.textRecField");
-static_assert(offsetof(lw_label, textRecord) == 72, "lw_label.textRecord");
-static_assert(offsetof(lw_label, attachmentRef) == 80, "lw_label.attachmentRef");
 static_assert(sizeof(lw_part) == 112, "lw_part");
 static_assert(alignof(lw_part) == 8, "lw_part");
 static_assert(offsetof(lw_part, partRole) == 0, "lw_part.partRole");
@@ -4900,6 +4887,10 @@ static_assert(offsetof(lw_part, textRecField) == 16, "lw_part.textRecField");
 static_assert(offsetof(lw_part, textRecord) == 72, "lw_part.textRecord");
 static_assert(offsetof(lw_part, bufValue) == 80, "lw_part.bufValue");
 static_assert(offsetof(lw_part, formatStyle) == 96, "lw_part.formatStyle");
+static_assert(sizeof(lw_label) == 120, "lw_label");
+static_assert(alignof(lw_label) == 8, "lw_label");
+static_assert(offsetof(lw_label, part) == 0, "lw_label.part");
+static_assert(offsetof(lw_label, attachmentRef) == 112, "lw_label.attachmentRef");
 static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddoRef) == 0, "lw_constant.ddoRef");

@@ -37,7 +37,7 @@ pub fn isComputed(S: type, comptime name: []const u8) bool {
 
 /// DRAFT: Whether `T` is the struct of the members of a more general kind, which a struct of a kind leads with.
 pub fn isBase(T: type) bool {
-    return T == Node or T == Structure or T == Terminal;
+    return T == Node or T == Structure or T == Terminal or T == Part;
 }
 
 /// DRAFT: The members of `Object` that hold what the file stores outside its fields.
@@ -504,17 +504,9 @@ pub const ShiftRegister = extern struct {
     rightRegister: ?*const Object = null,
 };
 
+/// DRAFT: A label: the part of an object that shows a text.
 pub const Label = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Label){.textRecord};
-    // TODO: 16 on the label of the object that owns it and 82 on its caption; other values are not established.
-    partRole: i32 = 0,
-    fgColor: Color = .{},
-    backgroundColor: Color = .{},
-    // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
-    /// DRAFT: the text and how it is drawn
-    textRecField: Text = .{},
-    /// DRAFT: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-    textRecord: ?*const TextRecord = null,
+    part: Part = .{},
     /// DRAFT: the object a comment is attached to
     attachmentRef: ?*const Object = null,
 };
@@ -522,7 +514,8 @@ pub const Label = extern struct {
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Part){.textRecord};
-    // TODO: what part of its control it is; the values are not established.
+    // TODO: what part of its owner it is; of a label, 16 on the label of the object that owns it and 82 on its
+    // caption; other values are not established.
     partRole: i32 = 0,
     fgColor: Color = .{},
     backgroundColor: Color = .{},

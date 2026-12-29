@@ -78,30 +78,27 @@ int? _fieldColor(LwObject o, LwFieldId id) {
   return null;
 }
 
-LwText? _textOf(LwObject o) => o.label?.textRecField ?? o.part?.textRecField;
+LwText? _textOf(LwObject o) => o.part?.textRecField;
 
 String sceneObjectText(LwObject o) {
-  final record = o.label?.textRecord ?? o.part?.textRecord;
+  final record = o.part?.textRecord;
   if (record != null) return record.runs.join();
   return _textOf(o)?.text ?? '';
 }
 
 int? sceneBackground(LwObject o) => switch (o.node?.backgroundColor ??
     o.frame?.backgroundColor ??
-    o.label?.backgroundColor ??
     o.part?.backgroundColor ??
     o.arrow?.backgroundColor) {
   final c? => _rgb(c),
   null => _fieldColor(o, LwFieldId.backgroundColor),
 };
 
-int? sceneForeground(LwObject o) => switch (o.node?.fgColor ??
-    o.label?.fgColor ??
-    o.part?.fgColor ??
-    o.arrow?.fgColor) {
-  final c? => _rgb(c),
-  null => _fieldColor(o, LwFieldId.fgColor),
-};
+int? sceneForeground(LwObject o) =>
+    switch (o.node?.fgColor ?? o.part?.fgColor ?? o.arrow?.fgColor) {
+      final c? => _rgb(c),
+      null => _fieldColor(o, LwFieldId.fgColor),
+    };
 
 int? sceneBorder(LwObject o) => o.control == null
     ? _fieldColor(o, LwFieldId.borderColor)

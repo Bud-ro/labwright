@@ -508,9 +508,9 @@ const Set<String> _viSuffixes = {'.vi', '.vim'};
 bool _isViFileName(String name) => _viSuffixes.any(name.toLowerCase().endsWith);
 
 String lvLabelText(LwObject? object) {
-  final own = (object?.label?.textRecField ?? object?.part?.textRecField)?.text ?? '';
+  final own = object?.part?.textRecField.text ?? '';
   if (own.isNotEmpty) return own;
-  final runs = (object?.label?.textRecord ?? object?.part?.textRecord)?.runs;
+  final runs = object?.part?.textRecord?.runs;
   return runs != null && runs.length == 1 ? runs.single : '';
 }
 

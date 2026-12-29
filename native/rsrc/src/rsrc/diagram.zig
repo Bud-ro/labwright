@@ -138,7 +138,7 @@ fn textRecord(o: *const Object, text_records: []const TextRecord) void {
         if (f.id != .textRecField or f.value.kind != .number) continue;
         for (text_records) |*t| {
             if (t.id != f.value.as.number) continue;
-            if (o.kind == .label) o.as.label.textRecord = t else o.as.part.textRecord = t;
+            o.as.part.textRecord = t;
             return;
         }
     }
@@ -496,12 +496,12 @@ fn panelName(o: *const Object) void {
     const c = d.as.dco.ddoRef orelse return;
     if (c.kind != .control) return;
     const label = c.as.control.label orelse return;
-    h.name = labelText(label.as.label);
+    h.name = labelText(label.as.part);
 }
 
 /// DRAFT: The text of a label: its own, or of a file of LabVIEW 8.5 or earlier that of the one run of the text
 /// record it names.
-pub fn labelText(l: *const model.Label) Slice(u8) {
+pub fn labelText(l: *const model.Part) Slice(u8) {
     if (l.textRecField.text.len != 0) return l.textRecField.text;
     const r = l.textRecord orelse return .empty;
     return if (r.runs.len == 1) r.runs.items()[0] else .empty;
@@ -509,7 +509,7 @@ pub fn labelText(l: *const model.Label) Slice(u8) {
 
 fn control(o: *const Object) void {
     for (o.as.control.parts.items()) |p| {
-        if (p.kind == .label and p.as.label.partRole == label_role) {
+        if (p.kind == .label and p.as.part.partRole == label_role) {
             o.as.control.label = p;
             return;
         }

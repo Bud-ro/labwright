@@ -75,7 +75,7 @@ fn underConstant(o: *const lw.tree.Object) bool {
 
 fn firstLabel(found: *?*const lw.tree.Object, o: *const lw.tree.Object) void {
     if (found.* != null or o.class != .text_label) return;
-    if (std.mem.trim(u8, o.as.label.textRecField.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
+    if (std.mem.trim(u8, o.as.part.textRecField.text.items(), &std.ascii.whitespace).len != 0) found.* = o;
 }
 
 fn constantBodies(ctx: *Ctx, doc: *const lw.Doc) void {

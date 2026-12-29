@@ -1928,13 +1928,6 @@
    {"name":"bounds","type":{"ref":"Rect"},"offset":24},
    {"name":"backgroundColor","type":{"ref":"Color"},"offset":32},
    {"name":"runs","type":{"slice":{"ref":"FontRun"}},"offset":40,"doc":"the runs of characters drawn in one font and color, ascending by start"}]},
-  {"kind":"struct","name":"Label","c_name":"lw_label","size":88,"align":8,"members":[
-   {"name":"partRole","type":"i32","offset":0},
-   {"name":"fgColor","type":{"ref":"Color"},"offset":4},
-   {"name":"backgroundColor","type":{"ref":"Color"},"offset":8},
-   {"name":"textRecField","type":{"ref":"Text"},"offset":16,"doc":"the text and how it is drawn"},
-   {"name":"textRecord","type":{"pointer":{"ref":"TextRecord"},"nullable":true},"offset":72,"computed":true,"doc":"of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names"},
-   {"name":"attachmentRef","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":80,"doc":"the object a comment is attached to"}]},
   {"kind":"struct","name":"Part","c_name":"lw_part","size":112,"align":8,"doc":"A part of a control, which draws some of it.","members":[
    {"name":"partRole","type":"i32","offset":0},
    {"name":"fgColor","type":{"ref":"Color"},"offset":4},
@@ -1943,6 +1936,9 @@
    {"name":"textRecord","type":{"pointer":{"ref":"TextRecord"},"nullable":true},"offset":72,"computed":true,"doc":"of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names"},
    {"name":"bufValue","type":{"slice":"text"},"offset":80,"doc":"of the item list of a ring, an enumeration or a boolean, the texts of its items"},
    {"name":"formatStyle","type":"text","offset":96,"doc":"of the display of a number, the format it shows the number in, such as %.2f"}]},
+  {"kind":"struct","name":"Label","c_name":"lw_label","size":120,"align":8,"doc":"A label: the part of an object that shows a text.","members":[
+   {"name":"part","type":{"ref":"Part"},"offset":0,"base":true},
+   {"name":"attachmentRef","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the object a comment is attached to"}]},
   {"kind":"struct","name":"Constant","c_name":"lw_constant","size":32,"align":8,"doc":"A constant of a block diagram: the control that shows its value.","members":[
    {"name":"ddoRef","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"constValue","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its tdOffset names, which emit writes there, and no bytes where that data space is not decoded"}]},

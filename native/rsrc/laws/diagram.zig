@@ -328,7 +328,7 @@ const PanelNames = struct {
         if (o.class != .panel_terminal) return;
         const label = o.as.terminal_holder.label orelse return;
         if (label.kind != .label) return s.ctx.fail("the label of panel terminal {d} is of class 0x{x}", .{ o.oid, @backingInt(label.class) });
-        const text = internal.rsrc.diagram.labelText(label.as.label).items();
+        const text = internal.rsrc.diagram.labelText(label.as.part).items();
         if (text.len != 0) s.ctx.fail("the label of panel terminal {d} holds '{s}'", .{ o.oid, text });
     }
 };
@@ -440,11 +440,11 @@ const ControlLabels = struct {
         var caption: ?usize = null;
         for (o.as.control.parts.items(), 0..) |p, k| {
             if (p.kind != .label) continue;
-            if (p.as.label.partRole == 16) {
+            if (p.as.part.partRole == 16) {
                 if (label != null) s.ctx.fail("control {d} has two labels", .{o.oid});
                 label = k;
             }
-            if (p.as.label.partRole == 82 and caption == null) caption = k;
+            if (p.as.part.partRole == 82 and caption == null) caption = k;
         }
         if (label != null and caption != null and caption.? > label.?) s.ctx.fail("the caption of control {d} follows its label", .{o.oid});
     }
@@ -562,7 +562,7 @@ const TextRecords = struct {
 
     pub fn object(s: *TextRecords, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
-        const named = if (o.kind == .label) o.as.label.textRecord else o.as.part.textRecord;
+        const named = o.as.part.textRecord;
         for (o.rest.items()) |f| {
             if (f.id != .textRecField or f.value.kind != .number) continue;
             if (named == null) s.ctx.fail("object {d} names text record {d}, which the document does not hold", .{ o.oid, f.value.as.number });
@@ -580,7 +580,7 @@ const RunsAscend = struct {
 
     pub fn object(s: *RunsAscend, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
-        const t = if (o.kind == .label) o.as.label.textRecField else o.as.part.textRecField;
+        const t = o.as.part.textRecField;
         const runs = t.runs.items();
         for (runs[0..runs.len -| 1], runs[@min(1, runs.len)..]) |a, b| {
             if (b.start <= a.start) s.ctx.fail("the runs of the text of object {d} start at {d}, then {d}", .{ o.oid, a.start, b.start });
@@ -595,7 +595,7 @@ const RunFonts = struct {
 
     pub fn object(s: *RunFonts, o: *const lw.tree.Object) void {
         if (o.kind != .label and o.kind != .part) return;
-        const t = if (o.kind == .label) o.as.label.textRecField else o.as.part.textRecField;
+        const t = o.as.part.textRecField;
         const count = if (s.doc.fonts) |f| f.items.len else 0;
         for (t.runs.items()) |r| {
             if (r.font + lw.tree.FontRun.predefined >= count) s.ctx.fail("a run of the text of object {d} names font {d} of {d}", .{ o.oid, r.font, count });

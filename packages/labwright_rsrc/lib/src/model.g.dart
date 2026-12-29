@@ -5273,7 +5273,10 @@ extension type const LwObject._(int address) {
   LwLabel? get label => _u8(address + 2) == 19 ? LwLabel._(_ptr(address + 64)) : null;
 
   /// Null unless `kind` selects it.
-  LwPart? get part => _u8(address + 2) == 20 ? LwPart._(_ptr(address + 64)) : null;
+  LwPart? get part => switch (_u8(address + 2)) {
+    19 || 20 => LwPart._(_ptr(address + 64)),
+    _ => null,
+  };
 
   /// Null unless `kind` selects it.
   LwConstant? get constant => _u8(address + 2) == 21 ? LwConstant._(_ptr(address + 64)) : null;
@@ -6911,46 +6914,6 @@ extension type const LwText._(int address) {
   ];
 }
 
-final class LwLabelStruct extends Struct {
-  @Int32()
-  external int partRole;
-  @Uint32()
-  external int fgColor;
-  @Uint32()
-  external int backgroundColor;
-  external LwTextStruct textRecField;
-  external Pointer<LwTextRecordStruct> textRecord;
-  external Pointer<LwObjectStruct> attachmentRef;
-}
-
-extension type const LwLabel._(int address) {
-  /// The struct as dart:ffi lays it out.
-  LwLabelStruct get ref => Pointer<LwLabelStruct>.fromAddress(address).ref;
-
-  int get partRole => _i32(address);
-  LwColor get fgColor => LwColor(_u32(address + 4));
-  LwColor get backgroundColor => LwColor(_u32(address + 8));
-
-  /// the text and how it is drawn
-  LwText get textRecField => LwText._(address + 16);
-
-  /// Computed by parse: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-  LwTextRecord? get textRecord => _maybe(_ptr(address + 72), LwTextRecord._);
-
-  /// the object a comment is attached to
-  LwObject? get attachmentRef => _maybe(_ptr(address + 80), LwObject._);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('partRole', partRole),
-    ('fgColor', fgColor),
-    ('backgroundColor', backgroundColor),
-    ('textRecField', _ref('Text', textRecField.address)),
-    ('textRecord', _ref('TextRecord', textRecord?.address)),
-    ('attachmentRef', _ref('Object', attachmentRef?.address)),
-  ];
-}
-
 final class LwPartStruct extends Struct {
   @Int32()
   external int partRole;
@@ -6994,6 +6957,28 @@ extension type const LwPart._(int address) {
     ('textRecord', _ref('TextRecord', textRecord?.address)),
     ('bufValue', bufValue),
     ('formatStyle', formatStyle),
+  ];
+}
+
+final class LwLabelStruct extends Struct {
+  external LwPartStruct part;
+  external Pointer<LwObjectStruct> attachmentRef;
+}
+
+/// A label: the part of an object that shows a text.
+extension type const LwLabel._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwLabelStruct get ref => Pointer<LwLabelStruct>.fromAddress(address).ref;
+
+  LwPart get part => LwPart._(address);
+
+  /// the object a comment is attached to
+  LwObject? get attachmentRef => _maybe(_ptr(address + 112), LwObject._);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('part', _ref('Part', part.address)),
+    ('attachmentRef', _ref('Object', attachmentRef?.address)),
   ];
 }
 
@@ -7623,8 +7608,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'ShiftRegister' => LwShiftRegister._(address).memberValues,
   'PropertyItem' => LwPropertyItem._(address).memberValues,
   'Text' => LwText._(address).memberValues,
-  'Label' => LwLabel._(address).memberValues,
   'Part' => LwPart._(address).memberValues,
+  'Label' => LwLabel._(address).memberValues,
   'Constant' => LwConstant._(address).memberValues,
   'Control' => LwControl._(address).memberValues,
   'Dco' => LwDco._(address).memberValues,
@@ -7777,8 +7762,8 @@ Map<String, int> get lwStructSizes => {
   'ShiftRegister': sizeOf<LwShiftRegisterStruct>(),
   'PropertyItem': sizeOf<LwPropertyItemStruct>(),
   'Text': sizeOf<LwTextStruct>(),
-  'Label': sizeOf<LwLabelStruct>(),
   'Part': sizeOf<LwPartStruct>(),
+  'Label': sizeOf<LwLabelStruct>(),
   'Constant': sizeOf<LwConstantStruct>(),
   'Control': sizeOf<LwControlStruct>(),
   'Dco': sizeOf<LwDcoStruct>(),

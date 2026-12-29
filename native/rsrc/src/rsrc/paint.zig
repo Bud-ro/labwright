@@ -216,7 +216,7 @@ fn isFramed(o: *const Object) bool {
 }
 
 fn textOf(o: *const Object) []const u8 {
-    const t = if (o.kind == .label) o.as.label.textRecField.text else if (o.kind == .part) o.as.part.textRecField.text else return "";
+    const t = if (o.kind == .label or o.kind == .part) o.as.part.textRecField.text else return "";
     return std.mem.trim(u8, t.items(), &std.ascii.whitespace);
 }
 
@@ -594,7 +594,7 @@ fn kept(r: Row) bool {
 fn backed(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     if (o.kind != .label or o.objFlags.label_hidden) return false;
-    const color: u32 = @bitCast(o.as.label.backgroundColor);
+    const color: u32 = @bitCast(o.as.part.backgroundColor);
     if (color == 0 or color == transparent or color == transparent_high) return false;
     const holder = o.owner orelse return false;
     return switch (holder.class) {
@@ -832,7 +832,7 @@ fn panelDrawable(rows: []const Row, at: u32) bool {
 
 /// DRAFT: A loop holding a frame that holds a node with a label, for the tests.
 const Tiny = struct {
-    label_members: model.Label = .{ .textRecField = .{ .text = .of("Add") } },
+    label_members: model.Label = .{ .part = .{ .textRecField = .{ .text = .of("Add") } } },
     label: Object = undefined,
     node_members: model.Node = .{},
     node: Object = undefined,
