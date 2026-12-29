@@ -227,6 +227,8 @@ typedef struct lw_terminal lw_terminal;
 typedef struct lw_tunnel lw_tunnel;
 typedef struct lw_shift_register lw_shift_register;
 typedef struct lw_property_item lw_property_item;
+typedef struct lw_cosm_image lw_cosm_image;
+typedef struct lw_cosm lw_cosm;
 typedef struct lw_slice_font_run lw_slice_font_run;
 typedef struct lw_text lw_text;
 typedef struct lw_part lw_part;
@@ -3555,6 +3557,22 @@ struct lw_property_item {
   int32_t prop_item_code;
 };
 
+// The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
+// resources.
+struct lw_cosm_image {
+  int32_t image_res_id;
+  int32_t image_internals_res_id;
+};
+
+// What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an
+// attachment arrow.
+struct lw_cosm {
+  uint32_t how_grow;
+  int32_t master_part;
+  // the image the object is drawn with
+  lw_cosm_image image_res_id;
+};
+
 struct lw_slice_font_run {
   const lw_font_run *ptr;
   size_t len;
@@ -3574,6 +3592,7 @@ struct lw_text {
 
 // A part of a control, which draws some of it.
 struct lw_part {
+  lw_cosm cosm;
   int32_t part_role;
   lw_color fg_color;
   lw_color background_color;
@@ -3603,6 +3622,7 @@ struct lw_constant {
 };
 
 struct lw_control {
+  lw_cosm cosm;
   lw_slice_object_ptr parts;
   // of a table, a listbox or a graph legend, the color of its border
   lw_color border_color;
@@ -3635,15 +3655,22 @@ struct lw_dco {
 };
 
 struct lw_pane {
+  lw_cosm cosm;
   lw_slice_object_ptr parts;
-  lw_slice_object_ptr objects;
+  uint32_t pane_flags;
+  lw_point min_pane_size;
   lw_point origin;
+  lw_rect doc_bounds;
+  lw_slice_object_ptr objects;
 };
 
 // The arrow from a comment to the object it is attached to.
 struct lw_arrow {
+  lw_cosm cosm;
   lw_color fg_color;
   lw_color background_color;
+  // the object the arrow points at
+  const lw_object *attached_object_ref;
 };
 
 // The texts that describe the object that holds it.
@@ -5029,6 +5056,15 @@ static_assert(sizeof(lw_property_item) == 24, "lw_property_item");
 static_assert(alignof(lw_property_item) == 8, "lw_property_item");
 static_assert(offsetof(lw_property_item, prop_item_name) == 0, "lw_property_item.prop_item_name");
 static_assert(offsetof(lw_property_item, prop_item_code) == 16, "lw_property_item.prop_item_code");
+static_assert(sizeof(lw_cosm_image) == 8, "lw_cosm_image");
+static_assert(alignof(lw_cosm_image) == 4, "lw_cosm_image");
+static_assert(offsetof(lw_cosm_image, image_res_id) == 0, "lw_cosm_image.image_res_id");
+static_assert(offsetof(lw_cosm_image, image_internals_res_id) == 4, "lw_cosm_image.image_internals_res_id");
+static_assert(sizeof(lw_cosm) == 16, "lw_cosm");
+static_assert(alignof(lw_cosm) == 4, "lw_cosm");
+static_assert(offsetof(lw_cosm, how_grow) == 0, "lw_cosm.how_grow");
+static_assert(offsetof(lw_cosm, master_part) == 4, "lw_cosm.master_part");
+static_assert(offsetof(lw_cosm, image_res_id) == 8, "lw_cosm.image_res_id");
 static_assert(sizeof(lw_slice_font_run) == 16, "lw_slice_font_run");
 static_assert(alignof(lw_slice_font_run) == 8, "lw_slice_font_run");
 static_assert(offsetof(lw_slice_font_run, ptr) == 0, "lw_slice_font_run.ptr");
@@ -5041,49 +5077,57 @@ static_assert(offsetof(lw_text, text) == 8, "lw_text.text");
 static_assert(offsetof(lw_text, bounds) == 24, "lw_text.bounds");
 static_assert(offsetof(lw_text, background_color) == 32, "lw_text.background_color");
 static_assert(offsetof(lw_text, runs) == 40, "lw_text.runs");
-static_assert(sizeof(lw_part) == 112, "lw_part");
+static_assert(sizeof(lw_part) == 128, "lw_part");
 static_assert(alignof(lw_part) == 8, "lw_part");
-static_assert(offsetof(lw_part, part_role) == 0, "lw_part.part_role");
-static_assert(offsetof(lw_part, fg_color) == 4, "lw_part.fg_color");
-static_assert(offsetof(lw_part, background_color) == 9, "lw_part.background_color");
-static_assert(offsetof(lw_part, text_rec_field) == 16, "lw_part.text_rec_field");
-static_assert(offsetof(lw_part, text_record) == 72, "lw_part.text_record");
-static_assert(offsetof(lw_part, buf_value) == 80, "lw_part.buf_value");
-static_assert(offsetof(lw_part, format_style) == 96, "lw_part.format_style");
-static_assert(sizeof(lw_label) == 120, "lw_label");
+static_assert(offsetof(lw_part, cosm) == 0, "lw_part.cosm");
+static_assert(offsetof(lw_part, part_role) == 16, "lw_part.part_role");
+static_assert(offsetof(lw_part, fg_color) == 20, "lw_part.fg_color");
+static_assert(offsetof(lw_part, background_color) == 25, "lw_part.background_color");
+static_assert(offsetof(lw_part, text_rec_field) == 32, "lw_part.text_rec_field");
+static_assert(offsetof(lw_part, text_record) == 88, "lw_part.text_record");
+static_assert(offsetof(lw_part, buf_value) == 96, "lw_part.buf_value");
+static_assert(offsetof(lw_part, format_style) == 112, "lw_part.format_style");
+static_assert(sizeof(lw_label) == 136, "lw_label");
 static_assert(alignof(lw_label) == 8, "lw_label");
 static_assert(offsetof(lw_label, part) == 0, "lw_label.part");
-static_assert(offsetof(lw_label, attachment_ref) == 112, "lw_label.attachment_ref");
+static_assert(offsetof(lw_label, attachment_ref) == 128, "lw_label.attachment_ref");
 static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 152, "lw_control");
+static_assert(sizeof(lw_control) == 168, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
-static_assert(offsetof(lw_control, parts) == 0, "lw_control.parts");
-static_assert(offsetof(lw_control, border_color) == 16, "lw_control.border_color");
-static_assert(offsetof(lw_control, std_num_min) == 24, "lw_control.std_num_min");
-static_assert(offsetof(lw_control, std_num_max) == 48, "lw_control.std_num_max");
-static_assert(offsetof(lw_control, std_num_inc) == 72, "lw_control.std_num_inc");
-static_assert(offsetof(lw_control, index_values) == 96, "lw_control.index_values");
-static_assert(offsetof(lw_control, member_list) == 112, "lw_control.member_list");
-static_assert(offsetof(lw_control, ring_values) == 128, "lw_control.ring_values");
-static_assert(offsetof(lw_control, label) == 144, "lw_control.label");
+static_assert(offsetof(lw_control, cosm) == 0, "lw_control.cosm");
+static_assert(offsetof(lw_control, parts) == 16, "lw_control.parts");
+static_assert(offsetof(lw_control, border_color) == 32, "lw_control.border_color");
+static_assert(offsetof(lw_control, std_num_min) == 40, "lw_control.std_num_min");
+static_assert(offsetof(lw_control, std_num_max) == 64, "lw_control.std_num_max");
+static_assert(offsetof(lw_control, std_num_inc) == 88, "lw_control.std_num_inc");
+static_assert(offsetof(lw_control, index_values) == 112, "lw_control.index_values");
+static_assert(offsetof(lw_control, member_list) == 128, "lw_control.member_list");
+static_assert(offsetof(lw_control, ring_values) == 144, "lw_control.ring_values");
+static_assert(offsetof(lw_control, label) == 160, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");
 static_assert(offsetof(lw_dco, terminal) == 8, "lw_dco.terminal");
 static_assert(offsetof(lw_dco, con_num) == 16, "lw_dco.con_num");
 static_assert(offsetof(lw_dco, default_data) == 24, "lw_dco.default_data");
-static_assert(sizeof(lw_pane) == 40, "lw_pane");
+static_assert(sizeof(lw_pane) == 72, "lw_pane");
 static_assert(alignof(lw_pane) == 8, "lw_pane");
-static_assert(offsetof(lw_pane, parts) == 0, "lw_pane.parts");
-static_assert(offsetof(lw_pane, objects) == 16, "lw_pane.objects");
-static_assert(offsetof(lw_pane, origin) == 32, "lw_pane.origin");
-static_assert(sizeof(lw_arrow) == 10, "lw_arrow");
-static_assert(alignof(lw_arrow) == 1, "lw_arrow");
-static_assert(offsetof(lw_arrow, fg_color) == 0, "lw_arrow.fg_color");
-static_assert(offsetof(lw_arrow, background_color) == 5, "lw_arrow.background_color");
+static_assert(offsetof(lw_pane, cosm) == 0, "lw_pane.cosm");
+static_assert(offsetof(lw_pane, parts) == 16, "lw_pane.parts");
+static_assert(offsetof(lw_pane, pane_flags) == 32, "lw_pane.pane_flags");
+static_assert(offsetof(lw_pane, min_pane_size) == 36, "lw_pane.min_pane_size");
+static_assert(offsetof(lw_pane, origin) == 40, "lw_pane.origin");
+static_assert(offsetof(lw_pane, doc_bounds) == 44, "lw_pane.doc_bounds");
+static_assert(offsetof(lw_pane, objects) == 56, "lw_pane.objects");
+static_assert(sizeof(lw_arrow) == 40, "lw_arrow");
+static_assert(alignof(lw_arrow) == 8, "lw_arrow");
+static_assert(offsetof(lw_arrow, cosm) == 0, "lw_arrow.cosm");
+static_assert(offsetof(lw_arrow, fg_color) == 16, "lw_arrow.fg_color");
+static_assert(offsetof(lw_arrow, background_color) == 21, "lw_arrow.background_color");
+static_assert(offsetof(lw_arrow, attached_object_ref) == 32, "lw_arrow.attached_object_ref");
 static_assert(sizeof(lw_tip_strip) == 16, "lw_tip_strip");
 static_assert(alignof(lw_tip_strip) == 8, "lw_tip_strip");
 static_assert(offsetof(lw_tip_strip, tip_texts) == 0, "lw_tip_strip.tip_texts");

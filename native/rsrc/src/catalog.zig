@@ -398,6 +398,8 @@ pub const always = [_]Always{
     .{ .field = .shift_registers, .classes = &.{ .for_loop, .while_loop } },
     .{ .field = .member_list, .classes = &.{ .cluster, .radio_buttons } },
     .{ .field = .tunnel_conditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
+    .{ .field = .image_res_id, .classes = &.{ .chrome, .text_label, .item_list, .case_selector_label, .numeric_display, .pane, .attachment_arrow } },
+    .{ .field = .doc_bounds, .classes = &.{.pane} },
 };
 
 /// DRAFT: The classes of the nodes that sit on the border of an In Place Element structure, held by its frame.
@@ -513,7 +515,7 @@ pub const placements = [_]Placement{
 
 /// DRAFT: A kind of record the model holds in a struct of its own: the struct declares the kind as `record`
 /// and names its members as `recordSpec(kind).ids` names the fields.
-pub const RecordKind = enum(u8) { text, font_run, case_range };
+pub const RecordKind = enum(u8) { text, font_run, case_range, cosm_image };
 
 /// DRAFT: The class of the records of a kind, the ids of their fields, and the fields LabVIEW writes whatever
 /// their value. LabVIEW writes the fields of these records in ascending order of id.
@@ -524,12 +526,14 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
         .text => .{ .class = 0x001, .ids = TextFieldId, .always = &.{ 0x021, 0x024 } },
         .font_run => .{ .class = 0x000, .ids = FontRunFieldId },
         .case_range => .{ .class = 0x3a2, .ids = CaseRangeFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022, 0x023 } },
+        .cosm_image => .{ .class = 0x258, .ids = CosmImageFieldId, .always = &.{0x01f} },
     };
 }
 
 pub const TextFieldId = enum(u16) { unknown_20 = 0x020, mode = 0x021, text = 0x022, bounds = 0x023, background_color = 0x024, runs = 0x025 };
 pub const FontRunFieldId = enum(u16) { start = 0x027, font_index = 0x028, color = 0x029 };
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 0x021, high_bound = 0x022, frame = 0x023 };
+pub const CosmImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 

@@ -571,7 +571,7 @@ fn recordId(R: type, comptime name: []const u8) u16 {
 }
 
 comptime {
-    for ([_]type{ model.Text, model.FontRun, model.CaseRange }) |R| {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.CosmImage }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
             if (model.isComputed(R, name)) continue;
@@ -1804,7 +1804,7 @@ const example = "\x00\x00\x00\x49" ++
     "\xc4\x2d\x08abcdefgh" ++
     "\x84\x28\x00\x00\x00\x0c" ++
     "\x10\x55\x01\xfb\x00\x03" ++
-    "\x10\x19\x02\xfe\x00\x0a\xfd\x00\x02" ++ "\x15\xcf\x01\xfd\x00\x01" ++ "\x08\x19" ++
+    "\x10\x19\x02\xfe\x00\x0b\xfd\x00\x02" ++ "\x15\xcf\x01\xfd\x00\x01" ++ "\x08\x19" ++
     "\x10\x19\x02\xfe\x01\x90\xfa\x00\x02" ++ "\xe4\x33" ++ "\x08\x19" ++
     "\x08\x55" ++
     "\x46\x6c\xff\xff" ++
@@ -1961,7 +1961,7 @@ test Read {
     const element = @backingInt(Tag.element);
     const text_field: u10 = @intCast(@backingInt(catalog.FieldId.text_rec_field));
     var b: Builder = .{};
-    try b.object(@backingInt(Tag.root), .text_label, 1);
+    try b.object(@backingInt(Tag.root), .control_part, 1);
     try b.record(text_field, 1);
     try b.leaf(@fromBackingInt(0x021), "\x04");
     try b.leaf(@fromBackingInt(0x022), "hello");
@@ -2000,7 +2000,7 @@ test Read {
 fn expectUnfitInRest() !void {
     const text_field: u10 = @intCast(@backingInt(catalog.FieldId.text_rec_field));
     var b: Builder = .{};
-    try b.object(@backingInt(Tag.root), .text_label, 1);
+    try b.object(@backingInt(Tag.root), .control_part, 1);
     try b.record(text_field, 1);
     try b.leaf(@fromBackingInt(0x022), "no mode");
     try b.close(text_field);

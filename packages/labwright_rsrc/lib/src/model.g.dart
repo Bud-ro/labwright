@@ -7218,6 +7218,55 @@ final class LwPropertyItem extends LwView {
   List<(String, Object?)> get memberValues => [('prop_item_name', propItemName), ('prop_item_code', propItemCode)];
 }
 
+final class LwCosmImageStruct extends Struct {
+  @Int32()
+  external int imageResId;
+  @Int32()
+  external int imageInternalsResId;
+}
+
+/// The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
+/// resources.
+final class LwCosmImage extends LwView {
+  LwCosmImage._(super.address, super.owner) : super._();
+
+  int get imageResId => _i32(address);
+  int get imageInternalsResId => _i32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('image_res_id', imageResId),
+    ('image_internals_res_id', imageInternalsResId),
+  ];
+}
+
+final class LwCosmStruct extends Struct {
+  @Uint32()
+  external int howGrow;
+  @Int32()
+  external int masterPart;
+  external LwCosmImageStruct imageResId;
+}
+
+/// What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an
+/// attachment arrow.
+final class LwCosm extends LwView {
+  LwCosm._(super.address, super.owner) : super._();
+
+  int get howGrow => _u32(address);
+  int get masterPart => _i32(address + 4);
+
+  /// the image the object is drawn with
+  LwCosmImage get imageResId => LwCosmImage._(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('how_grow', howGrow),
+    ('master_part', masterPart),
+    ('image_res_id', _ref('CosmImage', imageResId)),
+  ];
+}
+
 final class LwTextStruct extends Struct {
   @Uint32()
   external int unknown20;
@@ -7256,6 +7305,7 @@ final class LwText extends LwView {
 }
 
 final class LwPartStruct extends Struct {
+  external LwCosmStruct cosm;
   @Int32()
   external int partRole;
   external LwColorStruct fgColor;
@@ -7270,24 +7320,26 @@ final class LwPartStruct extends Struct {
 final class LwPart extends LwView {
   LwPart._(super.address, super.owner) : super._();
 
-  int get partRole => _i32(address);
-  LwColor get fgColor => LwColor._(address + 4, _owner);
-  LwColor get backgroundColor => LwColor._(address + 9, _owner);
+  LwCosm get cosm => LwCosm._(address, _owner);
+  int get partRole => _i32(address + 16);
+  LwColor get fgColor => LwColor._(address + 20, _owner);
+  LwColor get backgroundColor => LwColor._(address + 25, _owner);
 
   /// the text a part shows and how it is drawn
-  LwText get textRecField => LwText._(address + 16, _owner);
+  LwText get textRecField => LwText._(address + 32, _owner);
 
   /// Computed by parse: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-  LwTextRecord? get textRecord => _maybe(_ptr(address + 72), (p) => LwTextRecord._(p, _owner));
+  LwTextRecord? get textRecord => _maybe(_ptr(address + 88), (p) => LwTextRecord._(p, _owner));
 
   /// of the item list of a ring, an enumeration or a boolean, the texts of its items
-  List<String> get bufValue => LwSlice<String>._(address + 80, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get bufValue => LwSlice<String>._(address + 96, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// of the display of a number, the format it shows the number in, such as %.2f
-  String get formatStyle => _text(address + 96);
+  String get formatStyle => _text(address + 112);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
+    ('cosm', _ref('Cosm', cosm)),
     ('part_role', partRole),
     ('fg_color', _ref('Color', fgColor)),
     ('background_color', _ref('Color', backgroundColor)),
@@ -7310,7 +7362,7 @@ final class LwLabel extends LwView {
   LwPart get part => LwPart._(address, _owner);
 
   /// the object a comment is attached to
-  LwObject? get attachmentRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get attachmentRef => _maybe(_ptr(address + 128), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7342,6 +7394,7 @@ final class LwConstant extends LwView {
 }
 
 final class LwControlStruct extends Struct {
+  external LwCosmStruct cosm;
   external LwSliceStruct parts;
   external LwColorStruct borderColor;
   external LwDataStruct stdNumMin;
@@ -7356,36 +7409,39 @@ final class LwControlStruct extends Struct {
 final class LwControl extends LwView {
   LwControl._(super.address, super.owner) : super._();
 
-  List<LwObject> get parts => LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  LwCosm get cosm => LwCosm._(address, _owner);
+  List<LwObject> get parts =>
+      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// of a table, a listbox or a graph legend, the color of its border
-  LwColor get borderColor => LwColor._(address + 16, _owner);
+  LwColor get borderColor => LwColor._(address + 32, _owner);
 
   /// of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the
   /// file stores none
-  LwData get stdNumMin => LwData._(address + 24, _owner);
+  LwData get stdNumMin => LwData._(address + 40, _owner);
 
   /// the greatest value it takes
-  LwData get stdNumMax => LwData._(address + 48, _owner);
+  LwData get stdNumMax => LwData._(address + 64, _owner);
 
   /// the step by which it changes its value
-  LwData get stdNumInc => LwData._(address + 72, _owner);
+  LwData get stdNumInc => LwData._(address + 88, _owner);
 
   /// of an array, the index of the element it shows first, one for each dimension of its type
-  Int32List get indexValues => _i32s(address + 96, _owner);
+  Int32List get indexValues => _i32s(address + 112, _owner);
 
   /// of a cluster or radio buttons, the controls of its members, in the order of the members
   List<LwObject> get memberList =>
-      LwSlice<LwObject>._(address + 112, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 128, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// of a ring, the value of each item, of its type
-  List<LwData> get ringValues => LwSlice<LwData>._(address + 128, 24, LwData._, _owner);
+  List<LwData> get ringValues => LwSlice<LwData>._(address + 144, 24, LwData._, _owner);
 
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
-  LwObject? get label => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 160), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
+    ('cosm', _ref('Cosm', cosm)),
     ('parts', _refs('Object', parts)),
     ('border_color', _ref('Color', borderColor)),
     ('std_num_min', _ref('Data', stdNumMin)),
@@ -7430,43 +7486,65 @@ final class LwDco extends LwView {
 }
 
 final class LwPaneStruct extends Struct {
+  external LwCosmStruct cosm;
   external LwSliceStruct parts;
-  external LwSliceStruct objects;
+  @Uint32()
+  external int paneFlags;
+  external LwPointStruct minPaneSize;
   external LwPointStruct origin;
+  external LwRectStruct docBounds;
+  external LwSliceStruct objects;
 }
 
 final class LwPane extends LwView {
   LwPane._(super.address, super.owner) : super._();
 
-  List<LwObject> get parts => LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  List<LwObject> get objects =>
+  LwCosm get cosm => LwCosm._(address, _owner);
+  List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  LwPoint get origin => LwPoint._(address + 32, _owner);
+  int get paneFlags => _u32(address + 32);
+  LwPoint get minPaneSize => LwPoint._(address + 36, _owner);
+  LwPoint get origin => LwPoint._(address + 40, _owner);
+  LwRect get docBounds => LwRect._(address + 44, _owner);
+  List<LwObject> get objects =>
+      LwSlice<LwObject>._(address + 56, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
+    ('cosm', _ref('Cosm', cosm)),
     ('parts', _refs('Object', parts)),
-    ('objects', _refs('Object', objects)),
+    ('pane_flags', paneFlags),
+    ('min_pane_size', _ref('Point', minPaneSize)),
     ('origin', _ref('Point', origin)),
+    ('doc_bounds', _ref('Rect', docBounds)),
+    ('objects', _refs('Object', objects)),
   ];
 }
 
 final class LwArrowStruct extends Struct {
+  external LwCosmStruct cosm;
   external LwColorStruct fgColor;
   external LwColorStruct backgroundColor;
+  external Pointer<LwObjectStruct> attachedObjectRef;
 }
 
 /// The arrow from a comment to the object it is attached to.
 final class LwArrow extends LwView {
   LwArrow._(super.address, super.owner) : super._();
 
-  LwColor get fgColor => LwColor._(address, _owner);
-  LwColor get backgroundColor => LwColor._(address + 5, _owner);
+  LwCosm get cosm => LwCosm._(address, _owner);
+  LwColor get fgColor => LwColor._(address + 16, _owner);
+  LwColor get backgroundColor => LwColor._(address + 21, _owner);
+
+  /// the object the arrow points at
+  LwObject? get attachedObjectRef => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
+    ('cosm', _ref('Cosm', cosm)),
     ('fg_color', _ref('Color', fgColor)),
     ('background_color', _ref('Color', backgroundColor)),
+    ('attached_object_ref', _ref('Object', attachedObjectRef)),
   ];
 }
 
@@ -8104,6 +8182,8 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Tunnel' => LwTunnel._(address, owner).memberValues,
   'ShiftRegister' => LwShiftRegister._(address, owner).memberValues,
   'PropertyItem' => LwPropertyItem._(address, owner).memberValues,
+  'CosmImage' => LwCosmImage._(address, owner).memberValues,
+  'Cosm' => LwCosm._(address, owner).memberValues,
   'Text' => LwText._(address, owner).memberValues,
   'Part' => LwPart._(address, owner).memberValues,
   'Label' => LwLabel._(address, owner).memberValues,
@@ -8278,6 +8358,8 @@ Map<String, int> get lwStructSizes => {
   'Tunnel': sizeOf<LwTunnelStruct>(),
   'ShiftRegister': sizeOf<LwShiftRegisterStruct>(),
   'PropertyItem': sizeOf<LwPropertyItemStruct>(),
+  'CosmImage': sizeOf<LwCosmImageStruct>(),
+  'Cosm': sizeOf<LwCosmStruct>(),
   'Text': sizeOf<LwTextStruct>(),
   'Part': sizeOf<LwPartStruct>(),
   'Label': sizeOf<LwLabelStruct>(),

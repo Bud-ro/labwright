@@ -1979,6 +1979,13 @@
   {"kind":"struct","name":"PropertyItem","c_name":"lw_property_item","size":24,"align":8,"doc":"A property a terminal of a property node reads or writes.","members":[
    {"name":"prop_item_name","type":"text","offset":0,"doc":"its name, such as App.UserName"},
    {"name":"prop_item_code","type":"i32","offset":16}]},
+  {"kind":"struct","name":"CosmImage","c_name":"lw_cosm_image","size":8,"align":4,"doc":"The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of resources.","members":[
+   {"name":"image_res_id","type":"i32","offset":0},
+   {"name":"image_internals_res_id","type":"i32","offset":4}]},
+  {"kind":"struct","name":"Cosm","c_name":"lw_cosm","size":16,"align":4,"doc":"What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an attachment arrow.","members":[
+   {"name":"how_grow","type":"u32","offset":0},
+   {"name":"master_part","type":"i32","offset":4},
+   {"name":"image_res_id","type":{"ref":"CosmImage"},"offset":8,"doc":"the image the object is drawn with"}]},
   {"kind":"struct","name":"Text","c_name":"lw_text","size":56,"align":8,"doc":"A text and how it is drawn.","members":[
    {"name":"unknown_20","type":"u32","offset":0},
    {"name":"mode","type":{"ref":"TextMode"},"offset":4,"doc":"how the text is laid out in its bounds"},
@@ -1986,42 +1993,50 @@
    {"name":"bounds","type":{"ref":"Rect"},"offset":24},
    {"name":"background_color","type":{"ref":"Color"},"offset":32},
    {"name":"runs","type":{"slice":{"ref":"FontRun"}},"offset":40,"doc":"the runs of characters drawn in one font and color, ascending by start"}]},
-  {"kind":"struct","name":"Part","c_name":"lw_part","size":112,"align":8,"doc":"A part of a control, which draws some of it.","members":[
-   {"name":"part_role","type":"i32","offset":0},
-   {"name":"fg_color","type":{"ref":"Color"},"offset":4},
-   {"name":"background_color","type":{"ref":"Color"},"offset":9},
-   {"name":"text_rec_field","type":{"ref":"Text"},"offset":16,"doc":"the text a part shows and how it is drawn"},
-   {"name":"text_record","type":{"pointer":{"ref":"TextRecord"},"nullable":true},"offset":72,"computed":true,"doc":"of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names"},
-   {"name":"buf_value","type":{"slice":"text"},"offset":80,"doc":"of the item list of a ring, an enumeration or a boolean, the texts of its items"},
-   {"name":"format_style","type":"text","offset":96,"doc":"of the display of a number, the format it shows the number in, such as %.2f"}]},
-  {"kind":"struct","name":"Label","c_name":"lw_label","size":120,"align":8,"doc":"A label: the part of an object that shows a text.","members":[
+  {"kind":"struct","name":"Part","c_name":"lw_part","size":128,"align":8,"doc":"A part of a control, which draws some of it.","members":[
+   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"part_role","type":"i32","offset":16},
+   {"name":"fg_color","type":{"ref":"Color"},"offset":20},
+   {"name":"background_color","type":{"ref":"Color"},"offset":25},
+   {"name":"text_rec_field","type":{"ref":"Text"},"offset":32,"doc":"the text a part shows and how it is drawn"},
+   {"name":"text_record","type":{"pointer":{"ref":"TextRecord"},"nullable":true},"offset":88,"computed":true,"doc":"of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names"},
+   {"name":"buf_value","type":{"slice":"text"},"offset":96,"doc":"of the item list of a ring, an enumeration or a boolean, the texts of its items"},
+   {"name":"format_style","type":"text","offset":112,"doc":"of the display of a number, the format it shows the number in, such as %.2f"}]},
+  {"kind":"struct","name":"Label","c_name":"lw_label","size":136,"align":8,"doc":"A label: the part of an object that shows a text.","members":[
    {"name":"part","type":{"ref":"Part"},"offset":0,"base":true},
-   {"name":"attachment_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the object a comment is attached to"}]},
+   {"name":"attachment_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":128,"doc":"the object a comment is attached to"}]},
   {"kind":"struct","name":"Constant","c_name":"lw_constant","size":32,"align":8,"doc":"A constant of a block diagram: the control that shows its value.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"const_value","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its td_offset names, which emit writes there, and no bytes where that data space is not decoded"}]},
-  {"kind":"struct","name":"Control","c_name":"lw_control","size":152,"align":8,"members":[
-   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
-   {"name":"border_color","type":{"ref":"Color"},"offset":16,"doc":"of a table, a listbox or a graph legend, the color of its border"},
-   {"name":"std_num_min","type":{"ref":"Data"},"offset":24,"doc":"of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the file stores none"},
-   {"name":"std_num_max","type":{"ref":"Data"},"offset":48,"doc":"the greatest value it takes"},
-   {"name":"std_num_inc","type":{"ref":"Data"},"offset":72,"doc":"the step by which it changes its value"},
-   {"name":"index_values","type":{"slice":"i32"},"offset":96,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
-   {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":112,"doc":"of a cluster or radio buttons, the controls of its members, in the order of the members"},
-   {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":128,"doc":"of a ring, the value of each item, of its type"},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":144,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
+  {"kind":"struct","name":"Control","c_name":"lw_control","size":168,"align":8,"members":[
+   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16},
+   {"name":"border_color","type":{"ref":"Color"},"offset":32,"doc":"of a table, a listbox or a graph legend, the color of its border"},
+   {"name":"std_num_min","type":{"ref":"Data"},"offset":40,"doc":"of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the file stores none"},
+   {"name":"std_num_max","type":{"ref":"Data"},"offset":64,"doc":"the greatest value it takes"},
+   {"name":"std_num_inc","type":{"ref":"Data"},"offset":88,"doc":"the step by which it changes its value"},
+   {"name":"index_values","type":{"slice":"i32"},"offset":112,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
+   {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":128,"doc":"of a cluster or radio buttons, the controls of its members, in the order of the members"},
+   {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":144,"doc":"of a ring, the value of each item, of its type"},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":160,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
   {"kind":"struct","name":"Dco","c_name":"lw_dco","size":48,"align":8,"doc":"The object of a front panel that holds a control's data: the control that shows it, and its place on the connector pane.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"terminal","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the panel terminal of the block diagram that stands for it; null where none does"},
    {"name":"con_num","type":"i32","offset":16},
    {"name":"default_data","type":{"ref":"Data"},"offset":24,"doc":"the value the control holds when the VI is loaded, of the object's type"}]},
-  {"kind":"struct","name":"Pane","c_name":"lw_pane","size":40,"align":8,"members":[
-   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
-   {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16},
-   {"name":"origin","type":{"ref":"Point"},"offset":32}]},
-  {"kind":"struct","name":"Arrow","c_name":"lw_arrow","size":10,"align":1,"doc":"The arrow from a comment to the object it is attached to.","members":[
-   {"name":"fg_color","type":{"ref":"Color"},"offset":0},
-   {"name":"background_color","type":{"ref":"Color"},"offset":5}]},
+  {"kind":"struct","name":"Pane","c_name":"lw_pane","size":72,"align":8,"members":[
+   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16},
+   {"name":"pane_flags","type":"u32","offset":32},
+   {"name":"min_pane_size","type":{"ref":"Point"},"offset":36},
+   {"name":"origin","type":{"ref":"Point"},"offset":40},
+   {"name":"doc_bounds","type":{"ref":"Rect"},"offset":44},
+   {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":56}]},
+  {"kind":"struct","name":"Arrow","c_name":"lw_arrow","size":40,"align":8,"doc":"The arrow from a comment to the object it is attached to.","members":[
+   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"fg_color","type":{"ref":"Color"},"offset":16},
+   {"name":"background_color","type":{"ref":"Color"},"offset":21},
+   {"name":"attached_object_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"the object the arrow points at"}]},
   {"kind":"struct","name":"TipStrip","c_name":"lw_tip_strip","size":16,"align":8,"doc":"The texts that describe the object that holds it.","members":[
    {"name":"tip_texts","type":{"slice":"text"},"offset":0}]},
   {"kind":"struct","name":"CompoundArithmetic","c_name":"lw_compound_arithmetic","size":64,"align":8,"doc":"A Compound Arithmetic node.","members":[

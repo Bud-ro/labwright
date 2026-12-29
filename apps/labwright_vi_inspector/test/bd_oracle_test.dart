@@ -28,6 +28,7 @@ final List<int> _synthRecords = diagramRecords(
     element(0x50, 4, [...boundsField(240, 40, 257, 140)]),
     element(0x0a, 6, [
       ...boundsField(222, 40, 239, 100),
+      ...cosmImage(),
       ...textRecord('count'),
     ]),
   ],
@@ -227,6 +228,7 @@ void main() {
       [
         element(0x0a, 2, [
           ...boundsField(24, 24, 44, 200),
+          ...cosmImage(),
           if (rgb != null) ...colorField(fgColorAttribute, rgb),
           ...textRecord('report.txt'),
         ]),
@@ -443,6 +445,7 @@ void main() {
             ]),
             element(0x0a, 3, [
               ...boundsField(40, 20, 130, 37),
+              ...cosmImage(),
               ...textRecord('Do Thing.vi'),
             ]),
           ],

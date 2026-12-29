@@ -25,6 +25,7 @@ DiagramScene modelWithDiagram() => sceneFromRecords(
       ...boundsField(60, 20, 77, 120),
       ...objectNode(0x0e1, 0x0a, 5, [
         ...boundsField(0, 0, 17, 60),
+        ...cosmImage(),
         ...textRecord('Channel'),
       ]),
     ]),
@@ -132,6 +133,7 @@ void main() {
                   element(0x0a, 4, [
                     ...numberField(0x0df, 16),
                     ...boundsField(-17, 0, 0, 40),
+                    ...cosmImage(),
                     ...textRecord('Gain'),
                   ]),
                 ]),

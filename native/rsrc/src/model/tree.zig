@@ -30,7 +30,7 @@ pub fn isComputed(S: type, comptime name: []const u8) bool {
 
 /// DRAFT: Whether `T` is the struct of the members of a more general kind, which a struct of a kind leads with.
 pub fn isBase(T: type) bool {
-    return T == Node or T == Structure or T == Terminal or T == Part or links.isBase(T);
+    return T == Node or T == Structure or T == Terminal or T == Cosm or T == Part or links.isBase(T);
 }
 
 /// DRAFT: The members of `Object` that hold what the file stores outside its fields.
@@ -946,6 +946,28 @@ pub const ShiftRegister = extern struct {
     right_register: ?*const Object = null,
 };
 
+/// DRAFT: What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or
+/// an attachment arrow.
+pub const Cosm = extern struct {
+    // TODO: not decoded.
+    how_grow: u32 = 0,
+    // TODO: not decoded.
+    master_part: i32 = 0,
+    /// DRAFT: the image the object is drawn with
+    image_res_id: CosmImage = .{},
+};
+
+/// DRAFT: The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
+/// resources.
+pub const CosmImage = extern struct {
+    pub const record: catalog.RecordKind = .cosm_image;
+
+    // TODO: not decoded; 0 or negative, the ids of LabVIEW's own images among them.
+    image_res_id: i32 = 0,
+    // TODO: not decoded.
+    image_internals_res_id: i32 = 0,
+};
+
 /// DRAFT: A label: the part of an object that shows a text.
 pub const Label = extern struct {
     part: Part = .{},
@@ -956,6 +978,7 @@ pub const Label = extern struct {
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Part){.text_record};
+    cosm: Cosm = .{},
     // TODO: what part of its owner it is; of a label, 16 on the label of the object that owns it and 82 on its
     // caption; other values are not established.
     part_role: i32 = 0,
@@ -983,6 +1006,7 @@ pub const Constant = extern struct {
 pub const Control = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Control){.label};
 
+    cosm: Cosm = .{},
     parts: Slice(*const Object) = .empty,
     /// DRAFT: of a table, a listbox or a graph legend, the color of its border
     border_color: Color = .{},
@@ -1019,8 +1043,11 @@ pub const Dco = extern struct {
 
 /// DRAFT: The arrow from a comment to the object it is attached to.
 pub const Arrow = extern struct {
+    cosm: Cosm = .{},
     fg_color: Color = .{},
     background_color: Color = .{},
+    /// DRAFT: the object the arrow points at
+    attached_object_ref: ?*const Object = null,
 };
 
 /// DRAFT: The texts that describe the object that holds it.
@@ -1031,9 +1058,16 @@ pub const TipStrip = extern struct {
 };
 
 pub const Pane = extern struct {
+    cosm: Cosm = .{},
     parts: Slice(*const Object) = .empty,
-    objects: Slice(*const Object) = .empty,
+    // TODO: not decoded.
+    pane_flags: u32 = 0,
+    // TODO: not decoded.
+    min_pane_size: Point = .{},
     origin: Point = .{},
+    // TODO: not decoded.
+    doc_bounds: Rect = .{},
+    objects: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: A text and how it is drawn.

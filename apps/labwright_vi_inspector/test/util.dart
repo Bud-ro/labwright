@@ -252,6 +252,21 @@ List<int> textRecord(String text) => [
   ..._header(_textField, _closeScope),
 ];
 
+const int _imageField = 0x08d;
+const int _imageClass = 0x258;
+const int _imageResIdField = 0x01f;
+const int _docBoundsField = 0x05f;
+
+List<int> cosmImage() => [
+  ..._header(_imageField, _open, attributes: true),
+  1,
+  0xfe,
+  _imageClass >> 8,
+  _imageClass & _byteMask,
+  ...numberField(_imageResIdField, 0),
+  ..._header(_imageField, _closeScope),
+];
+
 List<int> labelNode(
   int id,
   int oid,
@@ -260,6 +275,7 @@ List<int> labelNode(
   List<int> fields = const [],
 }) => objectNode(id, _textLabelClass, oid, [
   ...boundsField(rect.$1, rect.$2, rect.$3, rect.$4),
+  ...cosmImage(),
   ...fields,
   ...textRecord(text),
 ]);
@@ -329,6 +345,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
           ...boundsField(0, 0, 300, 400),
           ...objectNode(_paneField, _paneClass, _panelRootOid + 2, [
             ...boundsField(0, 0, 300, 400),
+            ...rectField(_docBoundsField, 0, 0, 0, 0),
             ...listField(_objectsField, [
               labelNode(_elementTag, _panelRootOid + 3, 'Labwright demo', (
                 20,
@@ -337,6 +354,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
                 120,
               )),
             ]),
+            ...cosmImage(),
           ]),
         ]),
       ]),

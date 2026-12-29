@@ -14,9 +14,11 @@ List<int> attachedLabelRecords({
   ]),
   element(0x0a, 3, [
     ...boundsField(label.$1, label.$2, label.$3, label.$4),
+    ...cosmImage(),
     ...textRecord(''),
     ...objectNode(attachmentRef, 0x177, 4, [
       ...boundsField(0, 0, 9, 9),
+      ...cosmImage(),
       ...referenceNode(attachedObjectRef, 2),
     ]),
   ]),

@@ -608,10 +608,7 @@ fn backed(rows: []const Row, at: u32) bool {
 fn arrowTarget(o: *const Object) ?*const Object {
     if (o.kind != .label) return null;
     const arrow = o.as.label.attachment_ref orelse return null;
-    for (arrow.rest.items()) |f| {
-        if (f.id == .attached_object_ref and f.value.kind == .reference) return f.value.as.reference;
-    }
-    return null;
+    return if (arrow.kind == .arrow) arrow.as.arrow.attached_object_ref else null;
 }
 
 fn targetRect(o: *const Object) Rect {
