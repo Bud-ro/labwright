@@ -126,6 +126,7 @@ void main() {
           heapBody(
             objectNode(0x18, 0x7e, 1, [
               ...boundsField(0, 0, 400, 400),
+              ...rootBounds(),
               ...objectNode(0x1a, 0x12, 2, referenceNode(0x053, 3)),
               ...objectNode(0x1b, 0x50, 3, [
                 ...boundsField(20, 20, 50, 160),

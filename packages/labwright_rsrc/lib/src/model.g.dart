@@ -151,6 +151,7 @@ extension type const LwFieldId(int value) {
   static const clumpNum = LwFieldId(58);
   static const conId = LwFieldId(67);
   static const conNum = LwFieldId(68);
+  static const conPane = LwFieldId(69);
   static const connectorTm = LwFieldId(72);
   static const typeBounds = LwFieldId(74);
   static const dBounds = LwFieldId(76);
@@ -177,6 +178,7 @@ extension type const LwFieldId(int value) {
   static const index = LwFieldId(144);
   static const inplace = LwFieldId(151);
   static const instrStyle = LwFieldId(154);
+  static const keyMappingList = LwFieldId(157);
   static const label = LwFieldId(158);
   static const lastSignalKind = LwFieldId(159);
   static const path = LwFieldId(164);
@@ -193,6 +195,7 @@ extension type const LwFieldId(int value) {
   static const origin = LwFieldId(208);
   static const pBounds = LwFieldId(214);
   static const paneFlags = LwFieldId(218);
+  static const paneHierarchy = LwFieldId(219);
   static const paramIdx = LwFieldId(220);
   static const paramTableOffset = LwFieldId(221);
   static const parmIndex = LwFieldId(222);
@@ -203,6 +206,7 @@ extension type const LwFieldId(int value) {
   static const primIndex = LwFieldId(233);
   static const primResId = LwFieldId(234);
   static const sizeExtent = LwFieldId(248);
+  static const root = LwFieldId(245);
   static const menu = LwFieldId(250);
   static const shortCount = LwFieldId(262);
   static const signals = LwFieldId(264);
@@ -322,6 +326,7 @@ extension type const LwFieldId(int value) {
     58 => 'clumpNum',
     67 => 'conId',
     68 => 'conNum',
+    69 => 'conPane',
     72 => 'connectorTm',
     74 => 'typeBounds',
     76 => 'dBounds',
@@ -348,6 +353,7 @@ extension type const LwFieldId(int value) {
     144 => 'index',
     151 => 'inplace',
     154 => 'instrStyle',
+    157 => 'keyMappingList',
     158 => 'label',
     159 => 'lastSignalKind',
     164 => 'path',
@@ -364,6 +370,7 @@ extension type const LwFieldId(int value) {
     208 => 'origin',
     214 => 'pBounds',
     218 => 'paneFlags',
+    219 => 'paneHierarchy',
     220 => 'paramIdx',
     221 => 'paramTableOffset',
     222 => 'parmIndex',
@@ -374,6 +381,7 @@ extension type const LwFieldId(int value) {
     233 => 'primIndex',
     234 => 'primResId',
     248 => 'sizeExtent',
+    245 => 'root',
     250 => 'menu',
     262 => 'shortCount',
     264 => 'signals',
@@ -584,6 +592,9 @@ enum LwObjectKind {
   inPlaceElementStructure,
   borderNode,
   poserInterface,
+  root,
+  panelRoot,
+  conPane,
   ;
 
   int get value => index;
@@ -683,7 +694,7 @@ extension type const LwObjectClass(int value) {
   static const compoundArithmetic = LwObjectClass(108);
   static const compoundArithmeticTerminal = LwObjectClass(109);
   static const root = LwObjectClass(126);
-  static const panelProperties = LwObjectClass(127);
+  static const conPane = LwObjectClass(127);
   static const propertyNode = LwObjectClass(140);
   static const propertyTerminal = LwObjectClass(141);
   static const refErrorTerminal = LwObjectClass(142);
@@ -749,7 +760,7 @@ extension type const LwObjectClass(int value) {
   static const eventRefnumTerminal = LwObjectClass(245);
   static const timedLoopTerminal = LwObjectClass(249);
   static const timedLoop = LwObjectClass(251);
-  static const panelRecord0101 = LwObjectClass(257);
+  static const keyMapList = LwObjectClass(257);
   static const xcontrol = LwObjectClass(258);
   static const strictStaticViReference = LwObjectClass(259);
   static const classMethodCall = LwObjectClass(260);
@@ -901,7 +912,7 @@ extension type const LwObjectClass(int value) {
     108 => 'compoundArithmetic',
     109 => 'compoundArithmeticTerminal',
     126 => 'root',
-    127 => 'panelProperties',
+    127 => 'conPane',
     140 => 'propertyNode',
     141 => 'propertyTerminal',
     142 => 'refErrorTerminal',
@@ -967,7 +978,7 @@ extension type const LwObjectClass(int value) {
     245 => 'eventRefnumTerminal',
     249 => 'timedLoopTerminal',
     251 => 'timedLoop',
-    257 => 'panelRecord0101',
+    257 => 'keyMapList',
     258 => 'xcontrol',
     259 => 'strictStaticViReference',
     260 => 'classMethodCall',
@@ -5151,6 +5162,9 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwInPlaceElementStructureStruct> inPlaceElementStructure;
   external Pointer<LwBorderNodeStruct> borderNode;
   external Pointer<LwPoserInterfaceStruct> poserInterface;
+  external Pointer<LwRootStruct> root;
+  external Pointer<LwPanelRootStruct> panelRoot;
+  external Pointer<LwConPaneStruct> conPane;
 }
 
 final class LwObjectStruct extends Struct {
@@ -5334,6 +5348,15 @@ final class LwObject extends LwView {
   LwPoserInterface? get poserInterface =>
       _u8(address + 2) == 34 ? LwPoserInterface._(_ptr(address + 64), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwRoot? get root => _u8(address + 2) == 35 ? LwRoot._(_ptr(address + 64), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwPanelRoot? get panelRoot => _u8(address + 2) == 36 ? LwPanelRoot._(_ptr(address + 64), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwConPane? get conPane => _u8(address + 2) == 37 ? LwConPane._(_ptr(address + 64), _owner) : null;
+
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 72, 32, LwField._, _owner);
 
@@ -5382,6 +5405,9 @@ final class LwObject extends LwView {
     ('in_place_element_structure', _ref('InPlaceElementStructure', inPlaceElementStructure)),
     ('border_node', _ref('BorderNode', borderNode)),
     ('poser_interface', _ref('PoserInterface', poserInterface)),
+    ('root', _ref('Root', root)),
+    ('panel_root', _ref('PanelRoot', panelRoot)),
+    ('con_pane', _ref('ConPane', conPane)),
     ('rest', _refs('Field', rest)),
   ];
 }
@@ -7729,6 +7755,89 @@ final class LwPoserInterface extends LwView {
   ];
 }
 
+final class LwRootStruct extends Struct {
+  external Pointer<LwObjectStruct> root;
+  @Uint32()
+  external int winFlags;
+  external LwRectStruct pBounds;
+  external LwRectStruct dBounds;
+  external LwPointStruct origin;
+  @Int32()
+  external int instrStyle;
+}
+
+/// The root of a heap: the object it holds, the block diagram's frame or the front panel's panel root, and
+/// the window LabVIEW shows it in.
+final class LwRoot extends LwView {
+  LwRoot._(super.address, super.owner) : super._();
+
+  LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
+  int get winFlags => _u32(address + 8);
+  LwRect get pBounds => LwRect._(address + 12, _owner);
+  LwRect get dBounds => LwRect._(address + 20, _owner);
+  LwPoint get origin => LwPoint._(address + 28, _owner);
+  int get instrStyle => _i32(address + 32);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('root', _ref('Object', root)),
+    ('win_flags', winFlags),
+    ('p_bounds', _ref('Rect', pBounds)),
+    ('d_bounds', _ref('Rect', dBounds)),
+    ('origin', _ref('Point', origin)),
+    ('instr_style', instrStyle),
+  ];
+}
+
+final class LwPanelRootStruct extends Struct {
+  @Int32()
+  external int mouseWheelSupport;
+  external LwSliceStruct memberList;
+  external Pointer<LwObjectStruct> paneHierarchy;
+  external Pointer<LwObjectStruct> conPane;
+  external Pointer<LwObjectStruct> keyMappingList;
+}
+
+/// The object of a front panel that holds its panes, its controls and its connector pane.
+final class LwPanelRoot extends LwView {
+  LwPanelRoot._(super.address, super.owner) : super._();
+
+  int get mouseWheelSupport => _i32(address);
+
+  /// the controls of the front panel
+  List<LwObject> get memberList =>
+      LwSlice<LwObject>._(address + 8, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// the pane that holds the others
+  LwObject? get paneHierarchy => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
+  LwObject? get conPane => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
+  LwObject? get keyMappingList => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('mouse_wheel_support', mouseWheelSupport),
+    ('member_list', _refs('Object', memberList)),
+    ('pane_hierarchy', _ref('Object', paneHierarchy)),
+    ('con_pane', _ref('Object', conPane)),
+    ('key_mapping_list', _ref('Object', keyMappingList)),
+  ];
+}
+
+final class LwConPaneStruct extends Struct {
+  @Int32()
+  external int conId;
+}
+
+/// The connector pane of a VI.
+final class LwConPane extends LwView {
+  LwConPane._(super.address, super.owner) : super._();
+
+  int get conId => _i32(address);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('con_id', conId)];
+}
+
 final class LwIconEditLayerPictureStruct extends Struct {
   @Uint32()
   external int form;
@@ -8283,6 +8392,9 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'InPlaceElementStructure' => LwInPlaceElementStructure._(address, owner).memberValues,
   'BorderNode' => LwBorderNode._(address, owner).memberValues,
   'PoserInterface' => LwPoserInterface._(address, owner).memberValues,
+  'Root' => LwRoot._(address, owner).memberValues,
+  'PanelRoot' => LwPanelRoot._(address, owner).memberValues,
+  'ConPane' => LwConPane._(address, owner).memberValues,
   'IconEditLayerPicture' => LwIconEditLayerPicture._(address, owner).memberValues,
   'IconEditLayer' => LwIconEditLayer._(address, owner).memberValues,
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
@@ -8462,6 +8574,9 @@ Map<String, int> get lwStructSizes => {
   'InPlaceElementStructure': sizeOf<LwInPlaceElementStructureStruct>(),
   'BorderNode': sizeOf<LwBorderNodeStruct>(),
   'PoserInterface': sizeOf<LwPoserInterfaceStruct>(),
+  'Root': sizeOf<LwRootStruct>(),
+  'PanelRoot': sizeOf<LwPanelRootStruct>(),
+  'ConPane': sizeOf<LwConPaneStruct>(),
   'IconEditLayerPicture': sizeOf<LwIconEditLayerPictureStruct>(),
   'IconEditLayer': sizeOf<LwIconEditLayerStruct>(),
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),

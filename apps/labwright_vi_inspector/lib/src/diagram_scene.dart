@@ -129,7 +129,10 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.shiftRegister ||
   LwObjectKind.propertyItem ||
   LwObjectKind.tipStrip ||
-  LwObjectKind.poserInterface => SceneRole.terminal,
+  LwObjectKind.poserInterface ||
+  LwObjectKind.panelRoot ||
+  LwObjectKind.conPane => SceneRole.terminal,
+  LwObjectKind.root => SceneRole.structure,
   LwObjectKind.wire => SceneRole.wire,
   LwObjectKind.dco => SceneRole.control,
   LwObjectKind.other =>

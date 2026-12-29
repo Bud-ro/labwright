@@ -636,11 +636,11 @@ const MemberLists = struct {
 
     pub fn object(s: *MemberLists, h: Held) void {
         const o = h.object;
-        const listed = if (o.kind == .control) o.as.control.member_list.items() else &.{};
-        const holds = o.class == .cluster or o.class == .radio_buttons;
+        const listed = if (o.kind == .control) o.as.control.member_list.items() else if (o.kind == .panel_root) o.as.panel_root.member_list.items() else &.{};
+        const holds = o.class == .cluster or o.class == .radio_buttons or o.class == .panel_root;
         if (!holds) {
             if (listed.len != 0) s.ctx.fail("an object of class {t} holds a member_list", .{o.class});
-            if (o.class != .panel_root and fieldOf(o, .member_list) != null) s.ctx.fail("an object of class {t} keeps a member_list in rest", .{o.class});
+            if (fieldOf(o, .member_list) != null) s.ctx.fail("an object of class {t} keeps a member_list in rest", .{o.class});
             return;
         }
         if (fieldOf(o, .member_list) != null) return s.ctx.fail("a {t} keeps its member_list in rest", .{o.class});
@@ -777,10 +777,10 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .vi = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 126412, .reason = "objects have fields of 423 ids, and the catalog names 158 of them" },
+        .expect = .{ .documents = 10067, .violations = 86144, .reason = "objects have fields of 423 ids, and the catalog names 162 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by std_num_min, 0x221 or std_num_inc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
-    .{ .name = "member_lists", .statement = "every cluster and radio buttons holds the controls of its members as member_list, a cluster one for each member of its type, and no other object holds one but the panel root, which keeps it in rest", .check = .{ .vi = visitWith(MemberLists) } },
+    .{ .name = "member_lists", .statement = "every cluster and radio buttons holds the controls of its members as member_list, a cluster one for each member of its type, and no other object holds one but the panel root", .check = .{ .vi = visitWith(MemberLists) } },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list ring_values is a field of an object of class enum_ring", .check = .{ .vi = visitWith(RingValues) } },
     .{ .name = "known_blobs", .statement = "ole_compound_file holds a compound file (signature D0 CF 11 E0 A1 B1 1A E1, whole 512-byte sectors) on a panel automation_refnum; xcontrol_variant frames as a flattened variant's types and top-level list on a panel xcontrol; dot_net_type_name is printable ASCII ended by one zero byte holding ', Version=' on a diagram invoke_parameter0112; xnode_terminal_text is printable ASCII on a diagram xnode_terminal; menu holds the length 8 and 'Menu Bar' at offset 24 on a panel connector_terminal", .check = .{ .vi = visitWith(Blobs) } },
     .{ .name = "tip_texts_text", .statement = "no text of a tip strip holds a byte below 0x20 but tab, line feed and carriage return", .check = .{ .vi = visitWith(TipTexts) }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose tip strip holds as its third text the four bytes 0, 0, 0 and 1" } },

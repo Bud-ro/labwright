@@ -112,6 +112,9 @@ pub const Object = extern struct {
         in_place_element_structure: *InPlaceElementStructure,
         border_node: *BorderNode,
         poser_interface: *PoserInterface,
+        root: *Root,
+        panel_root: *PanelRoot,
+        con_pane: *ConPane,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -202,7 +205,7 @@ pub const Object = extern struct {
         compound_arithmetic = 0x006c,
         compound_arithmetic_terminal = 0x006d,
         root = 0x007e,
-        panel_properties = 0x007f,
+        con_pane = 0x007f,
         property_node = 0x008c,
         property_terminal = 0x008d,
         ref_error_terminal = 0x008e,
@@ -270,8 +273,7 @@ pub const Object = extern struct {
         event_refnum_terminal = 0x00f5,
         timed_loop_terminal = 0x00f9,
         timed_loop = 0x00fb,
-        // TODO: named only from the shape of its objects
-        panel_record0101 = 0x0101,
+        key_map_list = 0x0101,
         xcontrol = 0x0102,
         strict_static_vi_reference = 0x0103,
         class_method_call = 0x0104,
@@ -387,6 +389,9 @@ pub const Object = extern struct {
         in_place_element_structure,
         border_node,
         poser_interface,
+        root,
+        panel_root,
+        con_pane,
 
         /// DRAFT: Whether the struct of the kind is `S` or leads with it, as the struct of every kind of node leads with
         /// `Node`.
@@ -478,6 +483,40 @@ pub const Color = extern struct {
         try std.testing.expectEqual(null, of(0x1000100));
         try std.testing.expectEqual(0x100000c, of(0x100000c).?.stored());
     }
+};
+
+/// DRAFT: The root of a heap: the object it holds, the block diagram's frame or the front panel's panel root, and
+/// the window LabVIEW shows it in.
+pub const Root = extern struct {
+    root: ?*const Object = null,
+    // TODO: not decoded.
+    win_flags: u32 = 0,
+    // TODO: not decoded.
+    p_bounds: Rect = .{},
+    // TODO: not decoded.
+    d_bounds: Rect = .{},
+    // TODO: not decoded.
+    origin: Point = .{},
+    // TODO: not decoded.
+    instr_style: i32 = 0,
+};
+
+/// DRAFT: The object of a front panel that holds its panes, its controls and its connector pane.
+pub const PanelRoot = extern struct {
+    // TODO: not decoded.
+    mouse_wheel_support: i32 = 0,
+    /// DRAFT: the controls of the front panel
+    member_list: Slice(*const Object) = .empty,
+    /// DRAFT: the pane that holds the others
+    pane_hierarchy: ?*const Object = null,
+    con_pane: ?*const Object = null,
+    key_mapping_list: ?*const Object = null,
+};
+
+/// DRAFT: The connector pane of a VI.
+pub const ConPane = extern struct {
+    // TODO: not decoded.
+    con_id: i32 = 0,
 };
 
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.

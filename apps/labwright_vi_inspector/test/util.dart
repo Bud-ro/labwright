@@ -256,6 +256,14 @@ const int _imageField = 0x08d;
 const int _imageClass = 0x258;
 const int _imageResIdField = 0x01f;
 const int _docBoundsField = 0x05f;
+const int _pBoundsField = 0x0d6;
+const int _dBoundsField = 0x04c;
+const int _memberListField = 0x055;
+
+List<int> rootBounds() => [
+  ...rectField(_pBoundsField, 0, 0, 0, 0),
+  ...rectField(_dBoundsField, 0, 0, 0, 0),
+];
 
 List<int> cosmImage() => [
   ..._header(_imageField, _open, attributes: true),
@@ -296,6 +304,7 @@ List<int> diagramRecords(
     ...listField(_signalsField, signals),
   ]),
   ...boundsField(bounds.$1, bounds.$2, bounds.$3, bounds.$4),
+  ...rootBounds(),
 ]);
 
 List<int> terminalHolder(int oid, int part, int flags, int top, int left) =>
@@ -343,6 +352,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
       objectNode(_rootTag, _rootClass, _panelRootOid, [
         ...objectNode(_frameField, _panelRootClass, _panelRootOid + 1, [
           ...boundsField(0, 0, 300, 400),
+          ...listField(_memberListField, []),
           ...objectNode(_paneField, _paneClass, _panelRootOid + 2, [
             ...boundsField(0, 0, 300, 400),
             ...rectField(_docBoundsField, 0, 0, 0, 0),
@@ -357,6 +367,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
             ...cosmImage(),
           ]),
         ]),
+        ...rootBounds(),
       ]),
     ),
   ),

@@ -709,15 +709,16 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
 /// one allocation.
 fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
     const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
-    switch (fixed.kind) {
-        .other => return b.create(Object, fixed),
-        inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .in_place_element_structure, .border_node, .poser_interface => |k| {
+    if (fixed.kind == .other) return b.create(Object, fixed);
+    inline for (comptime std.enums.values(Object.Kind)[1..]) |k| {
+        if (fixed.kind == k) {
             const Pair = extern struct { object: Object, members: KindOf(k) };
             const pair = try b.create(Pair, .{ .object = fixed, .members = .{} });
             pair.object.as = @unionInit(@FieldType(Object, "as"), @tagName(k), &pair.members);
             return &pair.object;
-        },
+        }
     }
+    unreachable;
 }
 
 const has_always = all: {
@@ -1800,7 +1801,7 @@ fn putLeaf(sink: anytype, id: u10, bytes: []const u8) void {
 }
 
 const example = "\x00\x00\x00\x49" ++
-    "\x10\x18\x02\xfe\x00\x7e\xfd\x00\x01" ++
+    "\x10\x18\x02\xfe\x01\x01\xfd\x00\x01" ++
     "\xc4\x2d\x08abcdefgh" ++
     "\x84\x28\x00\x00\x00\x0c" ++
     "\x10\x55\x01\xfb\x00\x03" ++
@@ -1817,7 +1818,7 @@ test decode {
 
     const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
-    try std.testing.expectEqual(Object.Class.root, root.class);
+    try std.testing.expectEqual(Object.Class.key_map_list, root.class);
     const fields = root.rest.items();
     try std.testing.expectEqual(4, fields.len);
     try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, root.bounds);
@@ -1931,6 +1932,8 @@ test fieldsOf {
     try b.close(element);
     try b.close(@intCast(@backingInt(catalog.FieldId.signals)));
     try b.close(0x0f5);
+    try b.leaf(.p_bounds, &@as([8]u8, @splat(0)));
+    try b.leaf(.d_bounds, &@as([8]u8, @splat(0)));
     try b.close(@backingInt(Tag.root));
     const body = try b.body();
     defer std.testing.allocator.free(body);
@@ -1939,7 +1942,7 @@ test fieldsOf {
 
     const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const frame = root.rest.items()[0].value.as.object.as.frame;
+    const frame = root.as.root.root.?.as.frame;
     const primitive = frame.objects.items()[0];
     const holder = primitive.as.primitive.node.terminals.items()[0];
     const part = holder.as.terminal_holder.dco_ref.?;

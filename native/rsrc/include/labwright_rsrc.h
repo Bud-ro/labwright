@@ -247,6 +247,9 @@ typedef struct lw_conditional_terminal lw_conditional_terminal;
 typedef struct lw_in_place_element_structure lw_in_place_element_structure;
 typedef struct lw_border_node lw_border_node;
 typedef struct lw_poser_interface lw_poser_interface;
+typedef struct lw_root lw_root;
+typedef struct lw_panel_root lw_panel_root;
+typedef struct lw_con_pane lw_con_pane;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -339,6 +342,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_CLUMP_NUM = 58,
   LW_FIELD_ID_CON_ID = 67,
   LW_FIELD_ID_CON_NUM = 68,
+  LW_FIELD_ID_CON_PANE = 69,
   LW_FIELD_ID_CONNECTOR_TM = 72,
   LW_FIELD_ID_TYPE_BOUNDS = 74,
   LW_FIELD_ID_D_BOUNDS = 76,
@@ -365,6 +369,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_INDEX = 144,
   LW_FIELD_ID_INPLACE = 151,
   LW_FIELD_ID_INSTR_STYLE = 154,
+  LW_FIELD_ID_KEY_MAPPING_LIST = 157,
   LW_FIELD_ID_LABEL = 158,
   LW_FIELD_ID_LAST_SIGNAL_KIND = 159,
   LW_FIELD_ID_PATH = 164,
@@ -381,6 +386,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_ORIGIN = 208,
   LW_FIELD_ID_P_BOUNDS = 214,
   LW_FIELD_ID_PANE_FLAGS = 218,
+  LW_FIELD_ID_PANE_HIERARCHY = 219,
   LW_FIELD_ID_PARAM_IDX = 220,
   LW_FIELD_ID_PARAM_TABLE_OFFSET = 221,
   LW_FIELD_ID_PARM_INDEX = 222,
@@ -391,6 +397,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_PRIM_INDEX = 233,
   LW_FIELD_ID_PRIM_RES_ID = 234,
   LW_FIELD_ID_SIZE_EXTENT = 248,
+  LW_FIELD_ID_ROOT = 245,
   LW_FIELD_ID_MENU = 250,
   LW_FIELD_ID_SHORT_COUNT = 262,
   LW_FIELD_ID_SIGNALS = 264,
@@ -569,6 +576,9 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 32,
   LW_OBJECT_KIND_BORDER_NODE = 33,
   LW_OBJECT_KIND_POSER_INTERFACE = 34,
+  LW_OBJECT_KIND_ROOT = 35,
+  LW_OBJECT_KIND_PANEL_ROOT = 36,
+  LW_OBJECT_KIND_CON_PANE = 37,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -657,7 +667,7 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_COMPOUND_ARITHMETIC = 108,
   LW_OBJECT_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
   LW_OBJECT_CLASS_ROOT = 126,
-  LW_OBJECT_CLASS_PANEL_PROPERTIES = 127,
+  LW_OBJECT_CLASS_CON_PANE = 127,
   LW_OBJECT_CLASS_PROPERTY_NODE = 140,
   LW_OBJECT_CLASS_PROPERTY_TERMINAL = 141,
   LW_OBJECT_CLASS_REF_ERROR_TERMINAL = 142,
@@ -723,7 +733,7 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_EVENT_REFNUM_TERMINAL = 245,
   LW_OBJECT_CLASS_TIMED_LOOP_TERMINAL = 249,
   LW_OBJECT_CLASS_TIMED_LOOP = 251,
-  LW_OBJECT_CLASS_PANEL_RECORD0101 = 257,
+  LW_OBJECT_CLASS_KEY_MAP_LIST = 257,
   LW_OBJECT_CLASS_XCONTROL = 258,
   LW_OBJECT_CLASS_STRICT_STATIC_VI_REFERENCE = 259,
   LW_OBJECT_CLASS_CLASS_METHOD_CALL = 260,
@@ -2841,6 +2851,9 @@ union lw_object_as {
   lw_in_place_element_structure *in_place_element_structure;
   lw_border_node *border_node;
   lw_poser_interface *poser_interface;
+  lw_root *root;
+  lw_panel_root *panel_root;
+  lw_con_pane *con_pane;
 };
 
 struct lw_slice_field {
@@ -3730,6 +3743,33 @@ struct lw_poser_interface {
   const lw_object *left_border_node;
   // the node on the right, by which the value leaves
   const lw_object *right_border_node;
+};
+
+// The root of a heap: the object it holds, the block diagram's frame or the front panel's panel root, and the
+// window LabVIEW shows it in.
+struct lw_root {
+  const lw_object *root;
+  uint32_t win_flags;
+  lw_rect p_bounds;
+  lw_rect d_bounds;
+  lw_point origin;
+  int32_t instr_style;
+};
+
+// The object of a front panel that holds its panes, its controls and its connector pane.
+struct lw_panel_root {
+  int32_t mouse_wheel_support;
+  // the controls of the front panel
+  lw_slice_object_ptr member_list;
+  // the pane that holds the others
+  const lw_object *pane_hierarchy;
+  const lw_object *con_pane;
+  const lw_object *key_mapping_list;
+};
+
+// The connector pane of a VI.
+struct lw_con_pane {
+  int32_t con_id;
 };
 
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
@@ -5186,6 +5226,24 @@ static_assert(sizeof(lw_poser_interface) == 16, "lw_poser_interface");
 static_assert(alignof(lw_poser_interface) == 8, "lw_poser_interface");
 static_assert(offsetof(lw_poser_interface, left_border_node) == 0, "lw_poser_interface.left_border_node");
 static_assert(offsetof(lw_poser_interface, right_border_node) == 8, "lw_poser_interface.right_border_node");
+static_assert(sizeof(lw_root) == 40, "lw_root");
+static_assert(alignof(lw_root) == 8, "lw_root");
+static_assert(offsetof(lw_root, root) == 0, "lw_root.root");
+static_assert(offsetof(lw_root, win_flags) == 8, "lw_root.win_flags");
+static_assert(offsetof(lw_root, p_bounds) == 12, "lw_root.p_bounds");
+static_assert(offsetof(lw_root, d_bounds) == 20, "lw_root.d_bounds");
+static_assert(offsetof(lw_root, origin) == 28, "lw_root.origin");
+static_assert(offsetof(lw_root, instr_style) == 32, "lw_root.instr_style");
+static_assert(sizeof(lw_panel_root) == 48, "lw_panel_root");
+static_assert(alignof(lw_panel_root) == 8, "lw_panel_root");
+static_assert(offsetof(lw_panel_root, mouse_wheel_support) == 0, "lw_panel_root.mouse_wheel_support");
+static_assert(offsetof(lw_panel_root, member_list) == 8, "lw_panel_root.member_list");
+static_assert(offsetof(lw_panel_root, pane_hierarchy) == 24, "lw_panel_root.pane_hierarchy");
+static_assert(offsetof(lw_panel_root, con_pane) == 32, "lw_panel_root.con_pane");
+static_assert(offsetof(lw_panel_root, key_mapping_list) == 40, "lw_panel_root.key_mapping_list");
+static_assert(sizeof(lw_con_pane) == 4, "lw_con_pane");
+static_assert(alignof(lw_con_pane) == 4, "lw_con_pane");
+static_assert(offsetof(lw_con_pane, con_id) == 0, "lw_con_pane.con_id");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");

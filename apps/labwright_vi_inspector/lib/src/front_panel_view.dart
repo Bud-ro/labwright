@@ -59,8 +59,8 @@ enum PanelRole {
         c == LwObjectClass.scale) {
       return part;
     }
-    if (c == LwObjectClass.panelProperties ||
-        c == LwObjectClass.panelRecord0101 ||
+    if (c == LwObjectClass.conPane ||
+        c == LwObjectClass.keyMapList ||
         c == LwObjectClass.panelRoot ||
         c == LwObjectClass.root) {
       return root;

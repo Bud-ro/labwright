@@ -354,11 +354,9 @@ const PanelNames = struct {
 
 fn topFrames(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     const root = vi.block_diagram.root orelse return ctx.skip();
-    var frames: usize = 0;
-    for (root.rest.items()) |f| {
-        if (f.value.kind == .object and f.value.as.object.kind == .frame) frames += 1;
-    }
-    if (frames != 1) ctx.fail("the root of the block diagram holds {d} frames", .{frames});
+    if (root.kind != .root) return ctx.fail("the root of the block diagram is of class 0x{x}", .{@backingInt(root.class)});
+    const top = root.as.root.root orelse return ctx.fail("the root of the block diagram holds no object", .{});
+    if (top.kind != .frame) ctx.fail("the root of the block diagram holds an object of class 0x{x}", .{@backingInt(top.class)});
 }
 
 /// DRAFT: The ranges of a case structure: those of select_range_list, or of select_range_list_2 that LabVIEW writes in its
@@ -667,7 +665,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .vi = check(Nets, true) } },
     .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .vi = check(Frames, true) } },
     .{ .name = "shown_frames_named", .statement = "the d_idx of a structure with frames, its high bit aside, names one of them", .check = .{ .vi = check(Shown, true) }, .expect = .{ .documents = 7, .violations = 11, .reason = "11 structures of 7 snippets whose d_idx names a frame they do not hold" } },
-    .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram holds exactly one frame", .check = .{ .vi = topFrames } },
+    .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram is an object of class root whose root is a frame", .check = .{ .vi = topFrames } },
     .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in select_range_list or select_range_list_2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .vi = check(CaseRanges, true) } },
     .{ .name = "case_ranges_of_wide_selectors", .statement = "a case structure stores select_range_list_2, decoded or in rest, exactly when its selector is of a 64-bit integer type", .check = .{ .vi = check(WideSelectors, true) } },
     .{ .name = "case_range_counts_stated", .statement = "the select_n_right_type of a case structure counts its ranges, of select_range_list or of select_range_list_2", .check = .{ .vi = check(RangeCounts, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures of OpenGDS whose select_range_list_2 stays in rest, its first two fields bytes" } },
