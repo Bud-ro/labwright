@@ -40,7 +40,7 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
     each(vi.libraries, visit);
     for (vi.fonts.items.items()) |x| visit.text(x.name.items());
     visit.text(vi.description.items());
-    visit.text(vi.front_panel.title.items());
+    visit.text(vi.front_panel.window_title.items());
     visit.text(vi.help.url.items());
     visit.text(vi.help.tag.items());
     each(vi.selector_names, visit);

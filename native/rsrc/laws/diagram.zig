@@ -595,7 +595,7 @@ const TextRecords = struct {
 };
 
 fn textRecordsDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (law.undecoded(ctx, doc, &.{"TRec"}) == 0 and vi.text_records.len == 0) ctx.skip();
+    if (law.undecoded(ctx, doc, &.{"TRec"}) == 0 and vi.front_panel.text_records.len == 0 and vi.block_diagram.text_records.len == 0) ctx.skip();
 }
 
 const RunsAscend = struct {
@@ -655,7 +655,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose obj_flags hold input and the obj_flags of the part it owns indicator has no wire and is a source", .check = .{ .vi = check(InputIndicators, true) } },
     .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a default_data and whose td_offset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .vi = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose default_data holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .vi = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },
-    .{ .name = "text_records_decoded", .statement = "no TRec resource of a VI or a control stays undecoded", .check = .{ .vi = textRecordsDecoded } },
+    .{ .name = "text_records_decoded", .statement = "no TRec resource of a VI or a control stays undecoded: each is a text record an object of the front panel or of the block diagram names", .check = .{ .vi = textRecordsDecoded }, .expect = .{ .documents = 1, .violations = 1499, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose front panel and block diagram are not decoded, so no object names its text records" } },
     .{ .name = "text_records_named", .statement = "every label or part that names a text record by number names one the document holds", .check = .{ .vi = check(TextRecords, false) } },
     .{ .name = "text_runs_ascend", .statement = "the font runs of a text start in ascending order, none past the text's end", .check = .{ .vi = check(RunsAscend, false) }, .expect = .{ .documents = 9, .violations = 11, .reason = "11 texts of 9 documents with a run that starts past their end" } },
 };

@@ -57,7 +57,7 @@ const Gathered = struct {
 /// objects in the order the file stores them `order` lists, allocating the runs they hold in `arena` and what it
 /// works with in `gpa`, and gives what a viewer paints of each; the calls name links of `diagram_links`, the
 /// labels and parts of a file of LabVIEW 8.5 or earlier entries of `text_records`, and texts are in `page`.
-pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*const Object, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: []const Link, text_records: []const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(Paint) {
+pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*const Object, order: [2][]const *Object, version: ?Version, page: text.CodePage, diagram_links: []const Link, text_records: [2][]const TextRecord, images: []const Image) error{OutOfMemory}![2]Slice(Paint) {
     var g: Gathered = .{};
     defer {
         g.holders.deinit(gpa);
@@ -90,9 +90,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*con
     try links(gpa, g.calls.items, diagram_links);
     for (g.controls.items) |o| control(o);
     for (g.libraries.items) |o| o.as.call_library.library = try library(gpa, arena, page, o.as.call_library.path.items());
-    if (text_records.len != 0) {
-        for (g.texts.items) |o| textRecord(o, text_records);
-    }
+    for (g.texts.items) |o| textRecord(o, text_records);
     for (g.holders.items) |o| panelName(o);
     var paints: [2]Slice(Paint) = @splat(.empty);
     for (&paints, &layouts) |*p, *l| {
@@ -131,13 +129,15 @@ fn image(o: *const Object, images: []const Image) void {
 }
 
 /// DRAFT: Points a label or part that names a text record by its number at the record of that id.
-fn textRecord(o: *const Object, text_records: []const TextRecord) void {
+fn textRecord(o: *const Object, text_records: [2][]const TextRecord) void {
     for (o.rest.items()) |f| {
         if (f.id != .text_rec_field or f.value.kind != .number) continue;
-        for (text_records) |*t| {
-            if (t.id != f.value.as.number) continue;
-            o.as.part.text_record = t;
-            return;
+        for (text_records) |records| {
+            for (records) |*t| {
+                if (t.id != f.value.as.number) continue;
+                o.as.part.text_record = t;
+                return;
+            }
         }
     }
 }
@@ -543,7 +543,7 @@ test compute {
     frame.owner = &root;
 
     const order = [_]*Object{ &root, &frame, &node, &taken, &given, &constant, &signal };
-    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &root }, .{ &.{}, &order }, null, .windows_1252, &.{}, &.{}, &.{});
+    _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &root }, .{ &.{}, &order }, null, .windows_1252, &.{}, .{ &.{}, &.{} }, &.{});
 
     try std.testing.expectEqual(&frame, node_members.node.frame.?);
     try std.testing.expectEqual(&node, taken_members.node.?);

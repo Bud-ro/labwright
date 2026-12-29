@@ -28,6 +28,7 @@ const Link = @import("../model/links.zig").Link;
 const Llb = @import("../model/document.zig").Llb;
 const Object = @import("../model/tree.zig").Object;
 const Slice = @import("../model/slice.zig").Slice;
+const TextRecord = @import("../model/info.zig").TextRecord;
 const Vi = @import("../model/document.zig").Vi;
 const Region = versions.Region;
 const Settings = versions.Settings;
@@ -152,7 +153,7 @@ const manys = .{
     Many("MNGI", "pictures", layouts.whole),
     Many("DSIM", "images", layouts.image),
     Many("WEMF", "metafiles", layouts.metafile),
-    Many("TRec", "text_records", layouts.textRecord),
+    Many("TRec", "front_panel.text_records", layouts.textRecord),
 };
 
 const singles = .{
@@ -160,7 +161,7 @@ const singles = .{
     Single("HIST", 0, "history", layouts.history),
     Single("STRG", 0, "description", layouts.countedText),
     Single("HLPW", 0, "help.url", layouts.countedText),
-    Single("TITL", 0, "front_panel.title", layouts.pascalText),
+    Single("TITL", 0, "front_panel.window_title", layouts.pascalText),
     Single("HLPT", 0, "help.tag", layouts.countedText),
     Single("BDPW", 0, "password_digests", layouts.digests),
     Single("CCST", 0, "symbols", layouts.symbols),
@@ -476,11 +477,12 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
             if (try reverses(scratch, codec.encode(M.g, scratch, page, version, v), b[1])) {
                 kept_items.appendAssumeCapacity(v.*);
-                try taken.add(scratch, M.t, b[0]);
+                if (comptime !is(M.t, &text_record)) try taken.add(scratch, M.t, b[0]);
             }
         }
         memberOf(&vi, M.name).* = .of(try arena.dupe(M.T, kept_items.items));
     }
+    try placeTextRecords(scratch, arena, &vi, read_heaps.order, &taken);
     if (max_oid_body) |b| {
         if (vi.front_panel.root != null and vi.block_diagram.root != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
     }
@@ -528,7 +530,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     switch (contents.kind) {
         .vi, .control => {
-            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, version, page, vi.block_diagram.links.items(), vi.text_records.items(), vi.images.items());
+            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, version, page, vi.block_diagram.links.items(), .{ vi.front_panel.text_records.items(), vi.block_diagram.text_records.items() }, vi.images.items());
             vi.versions = .of(try arena.dupe(Stamp, kept_stamps.items));
             for (vi.versions.items()) |*s| {
                 if (s.id == Vi.saved_by) vi.version = &s.version;
@@ -593,6 +595,33 @@ fn writeList(scratch: std.mem.Allocator, vi: *const Vi, kind: Doc.Kind, page: Co
 }
 
 /// DRAFT: The resources a parse decodes into the model, by tag and id, which no two resources of a file share.
+const text_record: Tag = "TRec".*;
+
+/// DRAFT: Moves each text record parse reads into `vi.front_panel.text_records` to the block diagram where an
+/// object of the block diagram names it, keeps it where one of the front panel does, and takes the resources of
+/// both; a record no object names stays an undecoded resource.
+fn placeTextRecords(scratch: std.mem.Allocator, arena: std.mem.Allocator, vi: *Vi, heap_objects: [2][]const *Object, taken: *Kept) error{OutOfMemory}!void {
+    var named: [2]std.AutoHashMapUnmanaged(i32, void) = @splat(.empty);
+    for (heap_objects, &named) |objects, *n| {
+        for (objects) |o| {
+            for (o.rest.items()) |f| {
+                if (f.id == .text_rec_field and f.value.kind == .number) try n.put(scratch, f.value.as.number, {});
+            }
+        }
+    }
+    var placed: [2]std.ArrayList(TextRecord) = @splat(.empty);
+    for (vi.front_panel.text_records.items()) |t| {
+        for (named, &placed) |n, *p| {
+            if (!n.contains(t.id)) continue;
+            try p.append(scratch, t);
+            try taken.add(scratch, text_record, t.id);
+            break;
+        }
+    }
+    vi.front_panel.text_records = .of(try arena.dupe(TextRecord, placed[0].items));
+    vi.block_diagram.text_records = .of(try arena.dupe(TextRecord, placed[1].items));
+}
+
 const Kept = struct {
     keys: std.AutoHashMapUnmanaged(u64, void) = .empty,
 
@@ -806,7 +835,7 @@ pub fn emit(gpa: std.mem.Allocator, doc: *const Doc, form: Doc.Form) Doc.EmitErr
 }
 
 fn manyCount(vi: *const Vi) usize {
-    var n: usize = 0;
+    var n: usize = vi.block_diagram.text_records.len;
     inline for (manys) |M| n += memberOf(vi, M.name).len;
     return n;
 }
@@ -884,6 +913,7 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
     inline for (manys) |M| {
         for (memberOf(vi, M.name).items()) |*x| list.appendAssumeCapacity(.{ .tag = M.t, .id = x.id, .name = "", .body = try codec.encode(M.g, scratch, page, version, x) });
     }
+    for (vi.block_diagram.text_records.items()) |*x| list.appendAssumeCapacity(.{ .tag = text_record, .id = x.id, .name = "", .body = try codec.encode(layouts.textRecord, scratch, page, version, x) });
     inline for (singles) |S| {
         if (S.set(vi)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, version, v) });
     }

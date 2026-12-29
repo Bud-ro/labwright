@@ -40,7 +40,7 @@ class ViOverview {
       kind: doc.kind,
       name: vi?.name ?? '',
       version: version == null ? null : versionText(version),
-      title: switch (vi?.frontPanel.title) {
+      title: switch (vi?.frontPanel.windowTitle) {
         null || '' => null,
         final title => title,
       },

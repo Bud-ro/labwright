@@ -33,7 +33,7 @@ void main() {
     final doc = file.doc;
     expect(doc.kind, LwDocKind.vi);
     expect(doc.vi!.description, 'A description');
-    expect(doc.vi!.frontPanel.title, 'Café window');
+    expect(doc.vi!.frontPanel.windowTitle, 'Café window');
     expect(doc.vi!.blockDiagram.root, isNull);
     expect(
       [for (final r in doc.undecoded) '${ascii.decode(r.tag)}:${r.id}:${r.name}:${latin1.decode(r.body)}'],
@@ -49,7 +49,7 @@ void main() {
     final inflated = file.emit(LwDocForm.inflated);
     final again = LwDocument.parse(file.emit(LwDocForm.stored));
     expect(again.emit(LwDocForm.inflated), inflated);
-    expect(again.doc.vi!.frontPanel.title, file.doc.vi!.frontPanel.title);
+    expect(again.doc.vi!.frontPanel.windowTitle, file.doc.vi!.frontPanel.windowTitle);
     file.release();
     again.release();
   });
@@ -67,7 +67,7 @@ void main() {
 
   test('a document parsed in the background reads on the calling isolate', () async {
     final file = await LwDocument.parseInBackground(fixture());
-    expect(file.doc.vi!.frontPanel.title, 'Café window');
+    expect(file.doc.vi!.frontPanel.windowTitle, 'Café window');
     expect(file.emit(LwDocForm.inflated), LwDocument.parse(fixture()).emit(LwDocForm.inflated));
     file.release();
     await expectLater(

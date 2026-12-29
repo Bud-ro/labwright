@@ -74,6 +74,7 @@ typedef struct lw_vi_types lw_vi_types;
 typedef struct lw_slice_data_space lw_slice_data_space;
 typedef struct lw_slice_paint lw_slice_paint;
 typedef struct lw_slice_link lw_slice_link;
+typedef struct lw_slice_text_record lw_slice_text_record;
 typedef struct lw_panel lw_panel;
 typedef struct lw_slice_object_ptr lw_slice_object_ptr;
 typedef struct lw_diagram lw_diagram;
@@ -86,7 +87,6 @@ typedef struct lw_slice_code lw_slice_code;
 typedef struct lw_slice_picture lw_slice_picture;
 typedef struct lw_slice_image lw_slice_image;
 typedef struct lw_slice_metafile lw_slice_metafile;
-typedef struct lw_slice_text_record lw_slice_text_record;
 typedef struct lw_slice_u8x16 lw_slice_u8x16;
 typedef struct lw_slice_named_value lw_slice_named_value;
 typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
@@ -105,7 +105,6 @@ typedef struct lw_image lw_image;
 typedef struct lw_metafile_rect lw_metafile_rect;
 typedef struct lw_slice_metafile_record lw_slice_metafile_record;
 typedef struct lw_metafile lw_metafile;
-typedef struct lw_text_record lw_text_record;
 typedef struct lw_slice_symbol lw_slice_symbol;
 typedef struct lw_page_setup lw_page_setup;
 typedef struct lw_timestamp lw_timestamp;
@@ -156,6 +155,7 @@ typedef union lw_object_as lw_object_as;
 typedef struct lw_slice_field lw_slice_field;
 typedef struct lw_object lw_object;
 typedef struct lw_paint lw_paint;
+typedef struct lw_text_record lw_text_record;
 typedef struct lw_slice_object_tags lw_slice_object_tags;
 typedef struct lw_slice_bookmarks_numbered lw_slice_bookmarks_numbered;
 typedef struct lw_slice_bookmark lw_slice_bookmark;
@@ -1969,6 +1969,11 @@ struct lw_slice_link {
   size_t len;
 };
 
+struct lw_slice_text_record {
+  const lw_text_record *ptr;
+  size_t len;
+};
+
 // The front panel of a VI: its objects under one root, and what LabVIEW keeps beside them.
 struct lw_panel {
   // null when the file holds the front panel in a form the library does not decode, which `undecoded` then
@@ -1977,9 +1982,11 @@ struct lw_panel {
   // Computed by parse: what a viewer paints of the front panel, in the order to paint it
   lw_slice_paint paint;
   // the title of the front panel's window; empty when the window shows the VI's name
-  lw_slice_u8 title;
+  lw_slice_u8 window_title;
   // what the front panel links to
   lw_slice_link links;
+  // of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+  lw_slice_text_record text_records;
   // the tags of objects of the front panel; null when the file stores no such resource
   const lw_slice_object_tags *tags;
 };
@@ -1998,6 +2005,8 @@ struct lw_diagram {
   lw_slice_paint paint;
   // what the block diagram links to
   lw_slice_link links;
+  // of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+  lw_slice_text_record text_records;
   // the tags of objects of the block diagram; null when the file stores no such resource
   const lw_slice_object_tags *tags;
   // null when the file stores no bookmark resource
@@ -2066,11 +2075,6 @@ struct lw_slice_metafile {
   size_t len;
 };
 
-struct lw_slice_text_record {
-  const lw_text_record *ptr;
-  size_t len;
-};
-
 struct lw_slice_u8x16 {
   const uint8_t (*ptr)[16];
   size_t len;
@@ -2125,8 +2129,6 @@ struct lw_vi {
   lw_slice_image images;
   // ascending by id
   lw_slice_metafile metafiles;
-  // the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  lw_slice_text_record text_records;
   // the digests of the password of the block diagram
   lw_slice_u8x16 password_digests;
   // the conditional compilation symbols and their values when the VI was saved; null when the file stores no
@@ -2280,21 +2282,6 @@ struct lw_metafile {
   lw_slice_metafile_record records;
   // the bytes after the end record
   lw_slice_u8 rest;
-};
-
-// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
-// names by id.
-struct lw_text_record {
-  int32_t id;
-  uint32_t unknown_0;
-  uint32_t unknown_4;
-  uint32_t unknown_8;
-  lw_rect bounds;
-  uint32_t unknown_20[4];
-  uint32_t unknown_36[2];
-  uint32_t unknown_44[7];
-  // the texts of its runs, in order
-  lw_slice_slice_u8 runs;
 };
 
 struct lw_slice_symbol {
@@ -2772,6 +2759,21 @@ struct lw_paint {
   const lw_object *target;
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
+};
+
+// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
+// names by id.
+struct lw_text_record {
+  int32_t id;
+  uint32_t unknown_0;
+  uint32_t unknown_4;
+  uint32_t unknown_8;
+  lw_rect bounds;
+  uint32_t unknown_20[4];
+  uint32_t unknown_36[2];
+  uint32_t unknown_44[7];
+  // the texts of its runs, in order
+  lw_slice_slice_u8 runs;
 };
 
 struct lw_slice_object_tags {
@@ -3790,26 +3792,32 @@ static_assert(sizeof(lw_slice_link) == 16, "lw_slice_link");
 static_assert(alignof(lw_slice_link) == 8, "lw_slice_link");
 static_assert(offsetof(lw_slice_link, ptr) == 0, "lw_slice_link.ptr");
 static_assert(offsetof(lw_slice_link, len) == 8, "lw_slice_link.len");
-static_assert(sizeof(lw_panel) == 64, "lw_panel");
+static_assert(sizeof(lw_slice_text_record) == 16, "lw_slice_text_record");
+static_assert(alignof(lw_slice_text_record) == 8, "lw_slice_text_record");
+static_assert(offsetof(lw_slice_text_record, ptr) == 0, "lw_slice_text_record.ptr");
+static_assert(offsetof(lw_slice_text_record, len) == 8, "lw_slice_text_record.len");
+static_assert(sizeof(lw_panel) == 80, "lw_panel");
 static_assert(alignof(lw_panel) == 8, "lw_panel");
 static_assert(offsetof(lw_panel, root) == 0, "lw_panel.root");
 static_assert(offsetof(lw_panel, paint) == 8, "lw_panel.paint");
-static_assert(offsetof(lw_panel, title) == 24, "lw_panel.title");
+static_assert(offsetof(lw_panel, window_title) == 24, "lw_panel.window_title");
 static_assert(offsetof(lw_panel, links) == 40, "lw_panel.links");
-static_assert(offsetof(lw_panel, tags) == 56, "lw_panel.tags");
+static_assert(offsetof(lw_panel, text_records) == 56, "lw_panel.text_records");
+static_assert(offsetof(lw_panel, tags) == 72, "lw_panel.tags");
 static_assert(sizeof(lw_slice_object_ptr) == 16, "lw_slice_object_ptr");
 static_assert(alignof(lw_slice_object_ptr) == 8, "lw_slice_object_ptr");
 static_assert(offsetof(lw_slice_object_ptr, ptr) == 0, "lw_slice_object_ptr.ptr");
 static_assert(offsetof(lw_slice_object_ptr, len) == 8, "lw_slice_object_ptr.len");
-static_assert(sizeof(lw_diagram) == 88, "lw_diagram");
+static_assert(sizeof(lw_diagram) == 104, "lw_diagram");
 static_assert(alignof(lw_diagram) == 8, "lw_diagram");
 static_assert(offsetof(lw_diagram, root) == 0, "lw_diagram.root");
 static_assert(offsetof(lw_diagram, paint) == 8, "lw_diagram.paint");
 static_assert(offsetof(lw_diagram, links) == 24, "lw_diagram.links");
-static_assert(offsetof(lw_diagram, tags) == 40, "lw_diagram.tags");
-static_assert(offsetof(lw_diagram, bookmarks) == 48, "lw_diagram.bookmarks");
-static_assert(offsetof(lw_diagram, constant_folded) == 56, "lw_diagram.constant_folded");
-static_assert(offsetof(lw_diagram, loop_invariant) == 72, "lw_diagram.loop_invariant");
+static_assert(offsetof(lw_diagram, text_records) == 40, "lw_diagram.text_records");
+static_assert(offsetof(lw_diagram, tags) == 56, "lw_diagram.tags");
+static_assert(offsetof(lw_diagram, bookmarks) == 64, "lw_diagram.bookmarks");
+static_assert(offsetof(lw_diagram, constant_folded) == 72, "lw_diagram.constant_folded");
+static_assert(offsetof(lw_diagram, loop_invariant) == 88, "lw_diagram.loop_invariant");
 static_assert(sizeof(lw_slice_font) == 16, "lw_slice_font");
 static_assert(alignof(lw_slice_font) == 8, "lw_slice_font");
 static_assert(offsetof(lw_slice_font, ptr) == 0, "lw_slice_font.ptr");
@@ -3852,10 +3860,6 @@ static_assert(sizeof(lw_slice_metafile) == 16, "lw_slice_metafile");
 static_assert(alignof(lw_slice_metafile) == 8, "lw_slice_metafile");
 static_assert(offsetof(lw_slice_metafile, ptr) == 0, "lw_slice_metafile.ptr");
 static_assert(offsetof(lw_slice_metafile, len) == 8, "lw_slice_metafile.len");
-static_assert(sizeof(lw_slice_text_record) == 16, "lw_slice_text_record");
-static_assert(alignof(lw_slice_text_record) == 8, "lw_slice_text_record");
-static_assert(offsetof(lw_slice_text_record, ptr) == 0, "lw_slice_text_record.ptr");
-static_assert(offsetof(lw_slice_text_record, len) == 8, "lw_slice_text_record.len");
 static_assert(sizeof(lw_slice_u8x16) == 16, "lw_slice_u8x16");
 static_assert(alignof(lw_slice_u8x16) == 8, "lw_slice_u8x16");
 static_assert(offsetof(lw_slice_u8x16, ptr) == 0, "lw_slice_u8x16.ptr");
@@ -3872,7 +3876,7 @@ static_assert(sizeof(lw_slice_doc) == 16, "lw_slice_doc");
 static_assert(alignof(lw_slice_doc) == 8, "lw_slice_doc");
 static_assert(offsetof(lw_slice_doc, ptr) == 0, "lw_slice_doc.ptr");
 static_assert(offsetof(lw_slice_doc, len) == 8, "lw_slice_doc.len");
-static_assert(sizeof(lw_vi) == 816, "lw_vi");
+static_assert(sizeof(lw_vi) == 832, "lw_vi");
 static_assert(alignof(lw_vi) == 8, "lw_vi");
 static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
 static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
@@ -3882,27 +3886,26 @@ static_assert(offsetof(lw_vi, settings) == 48, "lw_vi.settings");
 static_assert(offsetof(lw_vi, types) == 216, "lw_vi.types");
 static_assert(offsetof(lw_vi, data_spaces) == 312, "lw_vi.data_spaces");
 static_assert(offsetof(lw_vi, front_panel) == 328, "lw_vi.front_panel");
-static_assert(offsetof(lw_vi, block_diagram) == 392, "lw_vi.block_diagram");
-static_assert(offsetof(lw_vi, fonts) == 480, "lw_vi.fonts");
-static_assert(offsetof(lw_vi, history) == 504, "lw_vi.history");
-static_assert(offsetof(lw_vi, description) == 528, "lw_vi.description");
-static_assert(offsetof(lw_vi, help) == 544, "lw_vi.help");
-static_assert(offsetof(lw_vi, run_time_menu) == 584, "lw_vi.run_time_menu");
-static_assert(offsetof(lw_vi, compiled_code) == 592, "lw_vi.compiled_code");
-static_assert(offsetof(lw_vi, pictures) == 608, "lw_vi.pictures");
-static_assert(offsetof(lw_vi, images) == 624, "lw_vi.images");
-static_assert(offsetof(lw_vi, metafiles) == 640, "lw_vi.metafiles");
-static_assert(offsetof(lw_vi, text_records) == 656, "lw_vi.text_records");
-static_assert(offsetof(lw_vi, password_digests) == 672, "lw_vi.password_digests");
-static_assert(offsetof(lw_vi, symbols) == 688, "lw_vi.symbols");
-static_assert(offsetof(lw_vi, page_setup) == 696, "lw_vi.page_setup");
-static_assert(offsetof(lw_vi, tags) == 704, "lw_vi.tags");
-static_assert(offsetof(lw_vi, selector_names) == 720, "lw_vi.selector_names");
-static_assert(offsetof(lw_vi, polymorphic_menu) == 736, "lw_vi.polymorphic_menu");
-static_assert(offsetof(lw_vi, libraries) == 752, "lw_vi.libraries");
-static_assert(offsetof(lw_vi, links) == 768, "lw_vi.links");
-static_assert(offsetof(lw_vi, data_space_links) == 784, "lw_vi.data_space_links");
-static_assert(offsetof(lw_vi, instances) == 800, "lw_vi.instances");
+static_assert(offsetof(lw_vi, block_diagram) == 408, "lw_vi.block_diagram");
+static_assert(offsetof(lw_vi, fonts) == 512, "lw_vi.fonts");
+static_assert(offsetof(lw_vi, history) == 536, "lw_vi.history");
+static_assert(offsetof(lw_vi, description) == 560, "lw_vi.description");
+static_assert(offsetof(lw_vi, help) == 576, "lw_vi.help");
+static_assert(offsetof(lw_vi, run_time_menu) == 616, "lw_vi.run_time_menu");
+static_assert(offsetof(lw_vi, compiled_code) == 624, "lw_vi.compiled_code");
+static_assert(offsetof(lw_vi, pictures) == 640, "lw_vi.pictures");
+static_assert(offsetof(lw_vi, images) == 656, "lw_vi.images");
+static_assert(offsetof(lw_vi, metafiles) == 672, "lw_vi.metafiles");
+static_assert(offsetof(lw_vi, password_digests) == 688, "lw_vi.password_digests");
+static_assert(offsetof(lw_vi, symbols) == 704, "lw_vi.symbols");
+static_assert(offsetof(lw_vi, page_setup) == 712, "lw_vi.page_setup");
+static_assert(offsetof(lw_vi, tags) == 720, "lw_vi.tags");
+static_assert(offsetof(lw_vi, selector_names) == 736, "lw_vi.selector_names");
+static_assert(offsetof(lw_vi, polymorphic_menu) == 752, "lw_vi.polymorphic_menu");
+static_assert(offsetof(lw_vi, libraries) == 768, "lw_vi.libraries");
+static_assert(offsetof(lw_vi, links) == 784, "lw_vi.links");
+static_assert(offsetof(lw_vi, data_space_links) == 800, "lw_vi.data_space_links");
+static_assert(offsetof(lw_vi, instances) == 816, "lw_vi.instances");
 static_assert(sizeof(lw_slice_llb_member) == 16, "lw_slice_llb_member");
 static_assert(alignof(lw_slice_llb_member) == 8, "lw_slice_llb_member");
 static_assert(offsetof(lw_slice_llb_member, ptr) == 0, "lw_slice_llb_member.ptr");
@@ -3986,17 +3989,6 @@ static_assert(offsetof(lw_metafile, device_height_mm) == 76, "lw_metafile.device
 static_assert(offsetof(lw_metafile, header_rest) == 80, "lw_metafile.header_rest");
 static_assert(offsetof(lw_metafile, records) == 96, "lw_metafile.records");
 static_assert(offsetof(lw_metafile, rest) == 112, "lw_metafile.rest");
-static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
-static_assert(alignof(lw_text_record) == 8, "lw_text_record");
-static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");
-static_assert(offsetof(lw_text_record, unknown_0) == 4, "lw_text_record.unknown_0");
-static_assert(offsetof(lw_text_record, unknown_4) == 8, "lw_text_record.unknown_4");
-static_assert(offsetof(lw_text_record, unknown_8) == 12, "lw_text_record.unknown_8");
-static_assert(offsetof(lw_text_record, bounds) == 16, "lw_text_record.bounds");
-static_assert(offsetof(lw_text_record, unknown_20) == 24, "lw_text_record.unknown_20");
-static_assert(offsetof(lw_text_record, unknown_36) == 40, "lw_text_record.unknown_36");
-static_assert(offsetof(lw_text_record, unknown_44) == 48, "lw_text_record.unknown_44");
-static_assert(offsetof(lw_text_record, runs) == 80, "lw_text_record.runs");
 static_assert(sizeof(lw_slice_symbol) == 16, "lw_slice_symbol");
 static_assert(alignof(lw_slice_symbol) == 8, "lw_slice_symbol");
 static_assert(offsetof(lw_slice_symbol, ptr) == 0, "lw_slice_symbol.ptr");
@@ -4267,6 +4259,17 @@ static_assert(offsetof(lw_paint, rect) == 16, "lw_paint.rect");
 static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");
 static_assert(offsetof(lw_paint, target) == 32, "lw_paint.target");
 static_assert(offsetof(lw_paint, target_rect) == 40, "lw_paint.target_rect");
+static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
+static_assert(alignof(lw_text_record) == 8, "lw_text_record");
+static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");
+static_assert(offsetof(lw_text_record, unknown_0) == 4, "lw_text_record.unknown_0");
+static_assert(offsetof(lw_text_record, unknown_4) == 8, "lw_text_record.unknown_4");
+static_assert(offsetof(lw_text_record, unknown_8) == 12, "lw_text_record.unknown_8");
+static_assert(offsetof(lw_text_record, bounds) == 16, "lw_text_record.bounds");
+static_assert(offsetof(lw_text_record, unknown_20) == 24, "lw_text_record.unknown_20");
+static_assert(offsetof(lw_text_record, unknown_36) == 40, "lw_text_record.unknown_36");
+static_assert(offsetof(lw_text_record, unknown_44) == 48, "lw_text_record.unknown_44");
+static_assert(offsetof(lw_text_record, runs) == 80, "lw_text_record.runs");
 static_assert(sizeof(lw_slice_object_tags) == 16, "lw_slice_object_tags");
 static_assert(alignof(lw_slice_object_tags) == 8, "lw_slice_object_tags");
 static_assert(offsetof(lw_slice_object_tags, ptr) == 0, "lw_slice_object_tags.ptr");

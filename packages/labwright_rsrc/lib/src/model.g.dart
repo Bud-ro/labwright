@@ -3064,8 +3064,9 @@ final class LwViTypes extends LwView {
 final class LwPanelStruct extends Struct {
   external Pointer<LwObjectStruct> root;
   external LwSliceStruct paint;
-  external LwSliceStruct title;
+  external LwSliceStruct windowTitle;
   external LwSliceStruct links;
+  external LwSliceStruct textRecords;
   external Pointer<LwSliceStruct> tags;
 }
 
@@ -3081,21 +3082,25 @@ final class LwPanel extends LwView {
   List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._, _owner);
 
   /// the title of the front panel's window; empty when the window shows the VI's name
-  String get title => _text(address + 24);
+  String get windowTitle => _text(address + 24);
 
   /// what the front panel links to
   List<LwLink> get links => LwSlice<LwLink>._(address + 40, 368, LwLink._, _owner);
 
+  /// of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 56, 96, LwTextRecord._, _owner);
+
   /// the tags of objects of the front panel; null when the file stores no such resource
   List<LwObjectTags>? get tags =>
-      _maybe(_ptr(address + 56), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
+      _maybe(_ptr(address + 72), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('root', _ref('Object', root)),
     ('paint', _refs('Paint', paint)),
-    ('title', title),
+    ('window_title', windowTitle),
     ('links', _refs('Link', links)),
+    ('text_records', _refs('TextRecord', textRecords)),
     ('tags', _refs('ObjectTags', tags)),
   ];
 }
@@ -3104,6 +3109,7 @@ final class LwDiagramStruct extends Struct {
   external Pointer<LwObjectStruct> root;
   external LwSliceStruct paint;
   external LwSliceStruct links;
+  external LwSliceStruct textRecords;
   external Pointer<LwSliceStruct> tags;
   external Pointer<LwBookmarksStruct> bookmarks;
   external LwSliceStruct constantFolded;
@@ -3124,26 +3130,30 @@ final class LwDiagram extends LwView {
   /// what the block diagram links to
   List<LwLink> get links => LwSlice<LwLink>._(address + 24, 368, LwLink._, _owner);
 
+  /// of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 40, 96, LwTextRecord._, _owner);
+
   /// the tags of objects of the block diagram; null when the file stores no such resource
   List<LwObjectTags>? get tags =>
-      _maybe(_ptr(address + 40), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
+      _maybe(_ptr(address + 56), (p) => LwSlice<LwObjectTags>._(p, 24, LwObjectTags._, _owner));
 
   /// null when the file stores no bookmark resource
-  LwBookmarks? get bookmarks => _maybe(_ptr(address + 48), (p) => LwBookmarks._(p, _owner));
+  LwBookmarks? get bookmarks => _maybe(_ptr(address + 64), (p) => LwBookmarks._(p, _owner));
 
   /// the objects LabVIEW folded into constants
   List<LwObject> get constantFolded =>
-      LwSlice<LwObject>._(address + 56, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 72, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// the objects LabVIEW found invariant in their loops
   List<LwObject> get loopInvariant =>
-      LwSlice<LwObject>._(address + 72, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 88, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('root', _ref('Object', root)),
     ('paint', _refs('Paint', paint)),
     ('links', _refs('Link', links)),
+    ('text_records', _refs('TextRecord', textRecords)),
     ('tags', _refs('ObjectTags', tags)),
     ('bookmarks', _ref('Bookmarks', bookmarks)),
     ('constant_folded', _refs('Object', constantFolded)),
@@ -3268,7 +3278,6 @@ final class LwViStruct extends Struct {
   external LwSliceStruct pictures;
   external LwSliceStruct images;
   external LwSliceStruct metafiles;
-  external LwSliceStruct textRecords;
   external LwSliceStruct passwordDigests;
   external Pointer<LwSliceStruct> symbols;
   external Pointer<LwPageSetupStruct> pageSetup;
@@ -3305,65 +3314,62 @@ final class LwVi extends LwView {
   /// ascending by id
   List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 312, 72, LwDataSpace._, _owner);
   LwPanel get frontPanel => LwPanel._(address + 328, _owner);
-  LwDiagram get blockDiagram => LwDiagram._(address + 392, _owner);
-  LwFonts get fonts => LwFonts._(address + 480, _owner);
-  LwHistory get history => LwHistory._(address + 504, _owner);
+  LwDiagram get blockDiagram => LwDiagram._(address + 408, _owner);
+  LwFonts get fonts => LwFonts._(address + 512, _owner);
+  LwHistory get history => LwHistory._(address + 536, _owner);
 
   /// the VI's description, which the Context Help window shows
-  String get description => _text(address + 528);
-  LwViHelp get help => LwViHelp._(address + 544, _owner);
+  String get description => _text(address + 560);
+  LwViHelp get help => LwViHelp._(address + 576, _owner);
 
   /// the file of the VI's own run-time menu; null when it has none
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 584), (p) => LwPath._(p, _owner));
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 616), (p) => LwPath._(p, _owner));
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 592, 24, LwCode._, _owner);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 624, 24, LwCode._, _owner);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 608, 24, LwPicture._, _owner);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 640, 24, LwPicture._, _owner);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 624, 64, LwImage._, _owner);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 656, 64, LwImage._, _owner);
 
   /// ascending by id
-  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 640, 128, LwMetafile._, _owner);
-
-  /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 656, 96, LwTextRecord._, _owner);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 672, 128, LwMetafile._, _owner);
 
   /// the digests of the password of the block diagram
   List<Uint8List> get passwordDigests =>
-      LwSlice<Uint8List>._(address + 672, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
+      LwSlice<Uint8List>._(address + 688, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
 
   /// the conditional compilation symbols and their values when the VI was saved; null when the file stores no
   /// list of them
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 688), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 704), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
 
   /// the page setup for printing the VI; null when the VI keeps none of its own
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 696), (p) => LwPageSetup._(p, _owner));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 712), (p) => LwPageSetup._(p, _owner));
 
   /// the named values the VI keeps, in the order the file stores them
-  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 704, 96, LwNamedValue._, _owner);
+  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 720, 96, LwNamedValue._, _owner);
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 720, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get selectorNames => LwSlice<String>._(address + 736, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String> get polymorphicMenu => LwSlice<String>._(address + 736, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get polymorphicMenu => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// the LabVIEW libraries that own the VI, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get libraries => LwSlice<String>._(address + 768, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// what the VI as a whole links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 768, 368, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 784, 368, LwLink._, _owner);
 
   /// what the data space links to, which the file stores exactly when it stores the values of the data space
   /// (DFDS)
-  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 784, 368, LwLink._, _owner);
+  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 800, 368, LwLink._, _owner);
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
-  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 800, 48, LwDoc._, _owner);
+  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 816, 48, LwDoc._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3385,7 +3391,6 @@ final class LwVi extends LwView {
     ('pictures', _refs('Picture', pictures)),
     ('images', _refs('Image', images)),
     ('metafiles', _refs('Metafile', metafiles)),
-    ('text_records', _refs('TextRecord', textRecords)),
     ('password_digests', passwordDigests),
     ('symbols', _refs('Symbol', symbols)),
     ('page_setup', _ref('PageSetup', pageSetup)),
@@ -3713,56 +3718,6 @@ final class LwMetafile extends LwView {
     ('header_rest', headerRest),
     ('records', _refs('MetafileRecord', records)),
     ('rest', rest),
-  ];
-}
-
-final class LwTextRecordStruct extends Struct {
-  @Int32()
-  external int id;
-  @Uint32()
-  external int unknown0;
-  @Uint32()
-  external int unknown4;
-  @Uint32()
-  external int unknown8;
-  external LwRectStruct bounds;
-  @Array(4)
-  external Array<Uint32> unknown20;
-  @Array(2)
-  external Array<Uint32> unknown36;
-  @Array(7)
-  external Array<Uint32> unknown44;
-  external LwSliceStruct runs;
-}
-
-/// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
-/// names by id.
-final class LwTextRecord extends LwView {
-  LwTextRecord._(super.address, super.owner) : super._();
-
-  int get id => _i32(address);
-  int get unknown0 => _u32(address + 4);
-  int get unknown4 => _u32(address + 8);
-  int get unknown8 => _u32(address + 12);
-  LwRect get bounds => LwRect._(address + 16, _owner);
-  Uint32List get unknown20 => _u32n(address + 24, 4, _owner);
-  Uint32List get unknown36 => _u32n(address + 40, 2, _owner);
-  Uint32List get unknown44 => _u32n(address + 48, 7, _owner);
-
-  /// the texts of its runs, in order
-  List<String> get runs => LwSlice<String>._(address + 80, 16, (int e, LwDocument? o) => _text(e), _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('id', id),
-    ('unknown_0', unknown0),
-    ('unknown_4', unknown4),
-    ('unknown_8', unknown8),
-    ('bounds', _ref('Rect', bounds)),
-    ('unknown_20', unknown20),
-    ('unknown_36', unknown36),
-    ('unknown_44', unknown44),
-    ('runs', runs),
   ];
 }
 
@@ -5155,6 +5110,56 @@ final class LwPaint extends LwView {
     ('wire', _ref('Object', wire)),
     ('target', _ref('Object', target)),
     ('target_rect', _ref('Rect', targetRect)),
+  ];
+}
+
+final class LwTextRecordStruct extends Struct {
+  @Int32()
+  external int id;
+  @Uint32()
+  external int unknown0;
+  @Uint32()
+  external int unknown4;
+  @Uint32()
+  external int unknown8;
+  external LwRectStruct bounds;
+  @Array(4)
+  external Array<Uint32> unknown20;
+  @Array(2)
+  external Array<Uint32> unknown36;
+  @Array(7)
+  external Array<Uint32> unknown44;
+  external LwSliceStruct runs;
+}
+
+/// A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
+/// names by id.
+final class LwTextRecord extends LwView {
+  LwTextRecord._(super.address, super.owner) : super._();
+
+  int get id => _i32(address);
+  int get unknown0 => _u32(address + 4);
+  int get unknown4 => _u32(address + 8);
+  int get unknown8 => _u32(address + 12);
+  LwRect get bounds => LwRect._(address + 16, _owner);
+  Uint32List get unknown20 => _u32n(address + 24, 4, _owner);
+  Uint32List get unknown36 => _u32n(address + 40, 2, _owner);
+  Uint32List get unknown44 => _u32n(address + 48, 7, _owner);
+
+  /// the texts of its runs, in order
+  List<String> get runs => LwSlice<String>._(address + 80, 16, (int e, LwDocument? o) => _text(e), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('id', id),
+    ('unknown_0', unknown0),
+    ('unknown_4', unknown4),
+    ('unknown_8', unknown8),
+    ('bounds', _ref('Rect', bounds)),
+    ('unknown_20', unknown20),
+    ('unknown_36', unknown36),
+    ('unknown_44', unknown44),
+    ('runs', runs),
   ];
 }
 
@@ -6995,7 +7000,6 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Image' => LwImage._(address, owner).memberValues,
   'MetafileRect' => LwMetafileRect._(address, owner).memberValues,
   'Metafile' => LwMetafile._(address, owner).memberValues,
-  'TextRecord' => LwTextRecord._(address, owner).memberValues,
   'PageSetup' => LwPageSetup._(address, owner).memberValues,
   'Timestamp' => LwTimestamp._(address, owner).memberValues,
   'Data' => LwData._(address, owner).memberValues,
@@ -7030,6 +7034,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Type' => LwType._(address, owner).memberValues,
   'Object' => LwObject._(address, owner).memberValues,
   'Paint' => LwPaint._(address, owner).memberValues,
+  'TextRecord' => LwTextRecord._(address, owner).memberValues,
   'Bookmarks' => LwBookmarks._(address, owner).memberValues,
   'Font' => LwFont._(address, owner).memberValues,
   'Symbol' => LwSymbol._(address, owner).memberValues,
@@ -7130,7 +7135,6 @@ Map<String, int> get lwStructSizes => {
   'Image': sizeOf<LwImageStruct>(),
   'MetafileRect': sizeOf<LwMetafileRectStruct>(),
   'Metafile': sizeOf<LwMetafileStruct>(),
-  'TextRecord': sizeOf<LwTextRecordStruct>(),
   'PageSetup': sizeOf<LwPageSetupStruct>(),
   'Timestamp': sizeOf<LwTimestampStruct>(),
   'DataAs': sizeOf<LwDataAsUnion>(),
@@ -7170,6 +7174,7 @@ Map<String, int> get lwStructSizes => {
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
+  'TextRecord': sizeOf<LwTextRecordStruct>(),
   'Bookmarks': sizeOf<LwBookmarksStruct>(),
   'Font': sizeOf<LwFontStruct>(),
   'Symbol': sizeOf<LwSymbolStruct>(),

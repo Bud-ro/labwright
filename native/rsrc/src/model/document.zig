@@ -176,8 +176,6 @@ pub const Vi = extern struct {
     images: Slice(Image) = .empty,
     /// DRAFT: ascending by id
     metafiles: Slice(Metafile) = .empty,
-    /// DRAFT: the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-    text_records: Slice(info.TextRecord) = .empty,
     // TODO: the digests are not decoded; the first is the MD5 digest of no bytes in most files.
     /// DRAFT: the digests of the password of the block diagram
     password_digests: Slice([16]u8) = .empty,
@@ -250,9 +248,11 @@ pub const Panel = extern struct {
     /// DRAFT: what a viewer paints of the front panel, in the order to paint it
     paint: Slice(Paint) = .empty,
     /// DRAFT: the title of the front panel's window; empty when the window shows the VI's name
-    title: Slice(u8) = .empty,
+    window_title: Slice(u8) = .empty,
     /// DRAFT: what the front panel links to
     links: Slice(Link) = .empty,
+    /// DRAFT: of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+    text_records: Slice(info.TextRecord) = .empty,
     // TODO: a file may store a resource of tags of objects that holds none or no such resource; what tells them
     // apart is not known.
     /// DRAFT: the tags of objects of the front panel; null when the file stores no such resource
@@ -270,6 +270,8 @@ pub const Diagram = extern struct {
     paint: Slice(Paint) = .empty,
     /// DRAFT: what the block diagram links to
     links: Slice(Link) = .empty,
+    /// DRAFT: of a file of LabVIEW 8.5 or earlier, the texts its labels and parts name by number, ascending by id
+    text_records: Slice(info.TextRecord) = .empty,
     // TODO: a file may store a resource of tags of objects that holds none or no such resource; what tells them
     // apart is not known.
     /// DRAFT: the tags of objects of the block diagram; null when the file stores no such resource
