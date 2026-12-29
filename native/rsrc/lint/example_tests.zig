@@ -4,6 +4,11 @@
 //! Unit tests are better left in their own file, like by mirroring the file
 //! structure of `src` into a dedicated `test` folder.
 
+const std = @import("std");
+
+const zlinter = @import("zlinter");
+const Ast = std.zig.Ast;
+
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .warning,
 };
@@ -117,7 +122,3 @@ test "example_tests" {
     }
     try zlinter.testing.testRunRule(buildRule(.{}), source, .{}, Config{ .severity = .off }, &.{});
 }
-
-const Ast = std.zig.Ast;
-const std = @import("std");
-const zlinter = @import("zlinter");

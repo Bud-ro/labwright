@@ -1,6 +1,13 @@
 //! KEEP: `one_export`: A zlinter rule which ensures symbols are only exported a single time.
 //! This ensures that every API from the library has a clear and obvious access point.
 
+const std = @import("std");
+
+const zlinter = @import("zlinter");
+const Ast = std.zig.Ast;
+const DeclId = zlinter.session.DeclStore.DeclId;
+const FileId = zlinter.session.FileStore.FileId;
+
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .warning,
     /// DRAFT: Allow a type a second public name, as the Zig standard library lifts the main type of
@@ -356,9 +363,3 @@ test "one_export second public namespace" {
     }
     try zlinter.testing.testRunRule(buildRule(.{}), source, .{ .filename = "one_export_twice.zig" }, Config{ .severity = .off }, &.{});
 }
-
-const Ast = std.zig.Ast;
-const DeclId = zlinter.session.DeclStore.DeclId;
-const FileId = zlinter.session.FileStore.FileId;
-const std = @import("std");
-const zlinter = @import("zlinter");

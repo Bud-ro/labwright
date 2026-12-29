@@ -6,6 +6,12 @@
 //! - Declarations that have the same name as their file (ex: `parse.zig` may declare `parse`)
 //! - Plural namespace with singular decls (`links.Link`)
 
+const std = @import("std");
+
+const zlinter = @import("zlinter");
+const Ast = std.zig.Ast;
+const FileId = zlinter.session.FileStore.FileId;
+
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .warning,
     /// KEEP: Exclude private declarations, which nothing refers to through their namespace.
@@ -330,8 +336,3 @@ test under {
     try std.testing.expectEqualStrings("a/b.zig", under("/p/a/b.zig", "/p/").?);
     try std.testing.expect(under("/pa/b.zig", "/p") == null);
 }
-
-const Ast = std.zig.Ast;
-const FileId = zlinter.session.FileStore.FileId;
-const std = @import("std");
-const zlinter = @import("zlinter");

@@ -2,6 +2,11 @@
 //! `///` or `//!`, to open with one of the configured strings. You can use this to mark
 //! APIs in a very consistent manner (such as for stability, lifecycle, etc.)
 
+const std = @import("std");
+
+const zlinter = @import("zlinter");
+const Ast = std.zig.Ast;
+
 pub const Config = struct {
     severity: zlinter.rules.LintProblemSeverity = .@"error",
     marks: []const []const u8 = &.{ "DRAFT:", "KEEP:" },
@@ -85,7 +90,3 @@ test "the marks are configured" {
         .{ .rule_id = "doc_mark", .severity = .@"error", .slice = "/// KEEP: no longer enough", .message = "A doc comment opens with none of the marks REVIEWED:" },
     });
 }
-
-const Ast = std.zig.Ast;
-const std = @import("std");
-const zlinter = @import("zlinter");

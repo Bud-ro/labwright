@@ -1,5 +1,6 @@
-const builtin = @import("builtin");
 const std = @import("std");
+
+const builtin = @import("builtin");
 const Dependency = struct { url: []const u8, hash: []const u8, lazy: bool = false };
 const manifest: struct {
     name: @TypeOf(.labwright_rsrc),

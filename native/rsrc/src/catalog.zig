@@ -186,6 +186,8 @@ pub const Class = enum(u16) {
     shared_variable = 0x0148,
     shared_variable_terminal = 0x0149,
     feedback_node = 0x014a,
+    // TODO: "cluster" in the name is not established; what sets this class of terminal apart from primitive_terminal
+    // is not known.
     primitive_cluster_terminal = 0x014b,
     enum014c = 0x014c,
     in_place_element_structure = 0x014d,
