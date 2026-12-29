@@ -35,7 +35,7 @@ class ViOverview {
       histogram.update(typeCodeName(t.code), (n) => n + 1, ifAbsent: () => 1);
       if (t.label.isNotEmpty) named++;
     }
-    final version = doc.version;
+    final version = doc.vi?.version;
     return ViOverview(
       kind: doc.kind,
       name: vi?.name ?? '',

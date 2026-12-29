@@ -156,19 +156,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
         : SceneRole.terminal,
 };
 
-LwType sceneResolved(LwType t) {
-  var at = t;
-  for (var hops = 0; hops < _typedefLimit; hops++) {
-    final d = at.typedef;
-    if (d == null) return at;
-    at = d.base;
-  }
-  return at;
-}
-
 List<int> sceneMemberCodes(LwType t) => [
-  for (final m in t.cluster?.members ?? const <LwType>[])
-    sceneResolved(m).code.value,
+  for (final m in t.cluster?.members ?? const <LwType>[]) m.resolved.code.value,
 ];
 
 double _quad(Uint8List b) {
@@ -204,7 +193,7 @@ final class SceneConstant {
   final String? format;
   final int firstShown;
 
-  late final LwType? _resolved = type == null ? null : sceneResolved(type!);
+  late final LwType? _resolved = type?.resolved;
 
   bool get isArray => value.kind == LwDataKind.array;
 
@@ -238,7 +227,7 @@ final class SceneConstant {
     final element = _resolved?.array?.element;
     if (a == null || element == null) return null;
     if (!a.elements.every((e) => _number(e) != null)) return null;
-    final resolved = sceneResolved(element).code;
+    final resolved = element.resolved.code;
     final number = resolved == LwTypeCode.boolean
         ? LwTypeNumber.u8
         : _numberOf[resolved.value] ?? LwTypeNumber.none;
@@ -552,7 +541,7 @@ final class _SceneBuilder {
       drawn,
       paint,
       shellWraps,
-      document.doc.version?.major ?? 0,
+      document.doc.vi?.version?.major ?? 0,
     );
   }
 

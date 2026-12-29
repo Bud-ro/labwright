@@ -61,7 +61,7 @@ const Lifted = struct {
             if (f.id == .type_desc_index and f.value.kind == .number and s.vi.types.heap.len == 0) {
                 s.ctx.fail("type_desc_index {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
             } else if (f.id == .text_rec_field and f.value.kind == .number) {
-                s.ctx.fail("text_rec_field {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });
+                s.ctx.fail("text_rec_field {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, law.savedBy(s.doc).?.major, law.savedBy(s.doc).?.minor });
             } else s.ctx.fail("field {t} of an object of class 0x{x} stays in rest, holding {t}", .{ f.id, @backingInt(held.object.class), f.value.kind });
         }
     }

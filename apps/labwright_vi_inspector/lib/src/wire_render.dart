@@ -180,14 +180,14 @@ Color clusterTint(List<int> members, {required bool errorCluster}) =>
     : kWireUnresolved;
 
 Color _typeColor(LwType type, {bool element = true}) {
-  final r = sceneResolved(type);
+  final r = type.resolved;
   final e = element ? type.array?.element : null;
   if (e != null) {
-    final members = sceneMemberCodes(sceneResolved(e));
+    final members = sceneMemberCodes(e.resolved);
     if (members.isNotEmpty) {
       return clusterTint(members, errorCluster: e.errorCluster);
     }
-    return typeCodeColor(sceneResolved(e).code.value);
+    return typeCodeColor(e.resolved.code.value);
   }
   final members = sceneMemberCodes(r);
   if (members.isNotEmpty) {

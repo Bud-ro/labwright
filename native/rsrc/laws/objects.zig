@@ -631,7 +631,7 @@ fn valued(comptime kind: lw.tree.Object.Kind) fn (*Ctx, *const lw.Doc, *const lw
     return struct {
         fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
             if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
-            if (kind == .dco and (doc.version() == null or doc.version().?.atLeast(10, 0))) return ctx.skip();
+            if (kind == .dco and (law.savedBy(doc) == null or law.savedBy(doc).?.atLeast(10, 0))) return ctx.skip();
             var v: Valued = .{ .ctx = ctx, .vi = vi, .kind = kind };
             walk(ctx.gpa, doc, vi, &v);
         }

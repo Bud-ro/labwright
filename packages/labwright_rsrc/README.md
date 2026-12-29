@@ -5,7 +5,7 @@ Dart bindings for the [native RSRC parser](../../native/rsrc/README.md). The cod
 ```dart
 final file = LwDocument.parse(File('example.vi').readAsBytesSync());
 final doc = file.doc;
-print('${doc.kind.name} ${doc.vi?.name}, saved by ${doc.version?.major}.${doc.version?.minor}');
+print('${doc.kind.name} ${doc.vi?.name}, saved by ${doc.vi?.version?.major}.${doc.vi?.version?.minor}');
 for (final r in doc.undecoded) {
   print('not decoded: ${ascii.decode(r.tag)} ${r.id} "${r.name}"');
 }

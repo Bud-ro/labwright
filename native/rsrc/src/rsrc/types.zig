@@ -434,8 +434,9 @@ fn descriptor(r: *Reader, t: *Type, excess: u16) Undecodable!void {
     r.start = start;
     defer r.end, r.start = saved;
     const flags = (try r.take(1))[0];
-    t.* = .{ .code = @fromBackingInt((try r.take(1))[0]), .flags = @bitCast(flags & ~@as(u8, labeled_bit)), .label = .empty, .as = std.mem.zeroes(@FieldType(Type, "as")), .unknown = .empty };
+    t.* = .{ .code = @fromBackingInt((try r.take(1))[0]), .flags = @bitCast(flags & ~@as(u8, labeled_bit)), .label = .empty, .as = std.mem.zeroes(@FieldType(Type, "as")), .unknown = .empty, .resolved = t };
     try shape(r, t);
+    if (t.code.shape() == .typedef) t.resolved = t.as.typedef.base.resolved;
     const sh = t.code.shape();
     var label_at = r.end;
     if (flags & labeled_bit != 0) {

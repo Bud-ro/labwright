@@ -12,7 +12,6 @@ import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/scene_details.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocVersion;
 import 'package:labwright_vi_inspector/src/prim_icon_catalog.dart';
 
 import '../test/util.dart';
@@ -67,7 +66,7 @@ void main() {
           final status = document.doc.vi?.settings.status;
           final hasWatermark =
               status != null && (status.evaluation || status.student);
-          final v = document.doc.version;
+          final v = document.doc.vi?.version;
           final version = v == null ? '?' : '${v.major}.${v.minor}';
           if (table.isEmpty) continue;
           snippets++;

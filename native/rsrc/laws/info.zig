@@ -111,7 +111,7 @@ fn listings(ctx: *Ctx, doc: *const lw.Doc) void {
     for (doc.as.llb.members.items()) |f| {
         const l = f.listing;
         if (f.kind != .doc) continue;
-        const v = f.as.doc.version() orelse continue;
+        const v = law.savedBy(f.as.doc) orelse continue;
         if (l.version.major != v.major or l.version.stage != .release) ctx.fail("member {d} listed of version {d}.{d}.{d} stage {t}, saved by {d}.{d}.{d}", .{ f.id, l.version.major, l.version.minor, l.version.patch, l.version.stage, v.major, v.minor, v.patch });
     }
 }

@@ -132,8 +132,14 @@ pub fn keeps(doc: *const lw.Doc, tag: []const u8) bool {
 }
 
 /// DRAFT: The fields of `o` of `doc` as the file stores them, allocated with `arena`.
+/// DRAFT: The version of LabVIEW that saved `doc`, or null when it records none.
+pub fn savedBy(doc: *const lw.Doc) ?lw.versions.Version {
+    const vi = doc.vi() orelse return null;
+    return (vi.version orelse return null).*;
+}
+
 pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.tree.Object) []const lw.tree.Field {
-    return internal.rsrc.heap.fieldsOf(arena, o, doc.version()) catch oom();
+    return internal.rsrc.heap.fieldsOf(arena, o, savedBy(doc)) catch oom();
 }
 
 /// DRAFT: The fields of the objects along one path of a walk down a heap: those of the object at each depth

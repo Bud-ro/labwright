@@ -13,7 +13,7 @@ const Version = @import("versions.zig").Version;
 /// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
 /// names the member, none for a code whose type holds nothing more or whose layout is not decoded.
 pub const Type = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Type){.error_cluster};
+    pub const computed = [_]std.meta.FieldEnum(Type){ .error_cluster, .resolved };
 
     /// DRAFT: How a number of a numeric type is held.
     pub const Number = enum(u8) { none, i8, i16, i32, i64, u8, u16, u32, u64, single, double, extended, complex_single, complex_double, complex_extended };
@@ -28,6 +28,9 @@ pub const Type = extern struct {
     flags: Flags,
     /// DRAFT: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
     error_cluster: bool = false,
+    /// DRAFT: the type it comes to once the bases of typedefs are followed, as `resolved` gives it; itself where it
+    /// is no typedef
+    resolved: *const Type,
     /// DRAFT: empty when the type has none
     label: Slice(u8),
     as: extern union {
@@ -398,12 +401,12 @@ pub fn isErrorCluster(t: *const Type) bool {
 }
 
 test isErrorCluster {
-    const status: Type = .{ .code = .boolean, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
-    const code: Type = .{ .code = .i32, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
-    const source: Type = .{ .code = .string, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .string = .{ .size = -1 } } };
+    const status: Type = .{ .code = .boolean, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = undefined };
+    const code: Type = .{ .code = .i32, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = undefined };
+    const source: Type = .{ .code = .string, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = .{ .string = .{ .size = -1 } } };
     const members = [_]*const Type{ &status, &code, &source };
-    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
-    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster, .base_length_excess = 4 } } };
+    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = .{ .cluster = .{ .members = .of(&members) } } };
+    const named: Type = .{ .code = .typedef, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = .{ .typedef = .{ .flags = 0, .name = .empty, .base = &cluster, .base_length_excess = 4 } } };
 
     try std.testing.expect(isErrorCluster(&named));
     try std.testing.expect(!isErrorCluster(&code));

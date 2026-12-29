@@ -89,20 +89,6 @@ final class LwDocument implements Finalizable {
   }
 }
 
-/// What a VI says of itself beyond its members.
-extension LwViVersion on LwVi {
-  /// The version of LabVIEW that saved the file, or null when it records none.
-  LwVersion? get version => versions.where((s) => s.id == _savedBy).firstOrNull?.version;
-}
-
-/// What a document says of itself beyond its members.
-extension LwDocVersion on LwDoc {
-  /// The version of LabVIEW that saved the file, or null when it records none, as an LLB and a menu do not.
-  LwVersion? get version => vi?.version;
-}
-
-const _savedBy = 4;
-
 /// What the library knows of the format, static data that lives as long as the process.
 LwCatalog get lwCatalog => LwCatalog._(_lwGetCatalog().address, null);
 

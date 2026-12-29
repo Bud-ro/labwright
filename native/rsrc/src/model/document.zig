@@ -65,12 +65,6 @@ pub const Doc = extern struct {
         };
     }
 
-    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none, as an LLB and a menu do
-    /// not.
-    pub fn version(doc: *const Doc) ?versions.Version {
-        return (doc.vi() orelse return null).version();
-    }
-
     /// DRAFT: How `emit` writes the resources LabVIEW stores compressed.
     pub const Form = enum(u32) {
         /// DRAFT: as `lw.normalized` writes them
@@ -149,6 +143,8 @@ pub const Doc = extern struct {
 /// DRAFT: A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data
 /// space, and what LabVIEW keeps beside them.
 pub const Vi = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Vi){.version};
+
     /// DRAFT: the name the settings resource (LVSR) carries, in UTF-8 like every text of the model; empty when it
     /// carries none
     name: Slice(u8) = .empty,
@@ -156,6 +152,9 @@ pub const Vi = extern struct {
     region: versions.Region = .us,
     /// DRAFT: the versions the file records, ascending by id; that of id 4 saved the file
     versions: Slice(versions.Stamp) = .empty,
+    /// DRAFT: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null when the file
+    /// records none
+    version: ?*const versions.Version = null,
     settings: versions.Settings = std.mem.zeroes(versions.Settings),
     types: Types = .{},
     /// DRAFT: ascending by id
@@ -237,14 +236,7 @@ pub const Vi = extern struct {
         path: ?*const Path = null,
     };
 
-    /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
-    pub fn version(vi: *const Vi) ?versions.Version {
-        for (vi.versions.items()) |s| {
-            if (s.id == saved_by) return s.version;
-        }
-        return null;
-    }
-
+    /// DRAFT: The id of the stamp of `versions` that the version that saved the file holds.
     pub const saved_by = 4;
 };
 

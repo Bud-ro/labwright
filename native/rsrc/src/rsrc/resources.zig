@@ -388,9 +388,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var kept_types: types.Read = .{ .types = &.{}, .top = &.{} };
     var heap_types: Slice(*const types.Type) = .empty;
     if (read_types) |t| {
-        const types_version = for (kept_stamps.items) |s| {
-            if (s.id == Vi.saved_by) break s.version;
-        } else null;
+        const types_version = savedBy(kept_stamps.items);
         if (t.types.len != 0 and heap_types_body != null and ownTypes(types_version) == (types_form == .own) and try reverses(scratch, types.encode(scratch, page, types_version, t.types, t.top, types_form), types_from.?)) {
             if (if (types_form == .own) Slice(*const types.Type).of(t.top) else heapTypes(t.top, heap_types_body.?)) |run| {
                 kept_types = t;
@@ -398,9 +396,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             }
         }
     }
-    const version = for (kept_stamps.items) |s| {
-        if (s.id == Vi.saved_by) break s.version;
-    } else null;
+    const version = savedBy(kept_stamps.items);
     if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(version, read_heaps.version)) {
         read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, version, heap_types);
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
@@ -460,7 +456,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         }
     }
     if (read_libraries) |l| {
-        if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, vi.version(), l), library_body.?)) {
+        if (l.len != 0 and try reverses(scratch, codec.encode(libraryNames, scratch, page, version, l), library_body.?)) {
             vi.libraries = l.*;
             try taken.add(scratch, libraries, 0);
         }
@@ -468,7 +464,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     inline for (singles, single_reads, single_bodies, single_fixups) |S, read, body, fixups| {
         if (read) |p| {
             const v: *const S.T = @ptrCast(@alignCast(p));
-            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(scratch, codec.encode(S.g, scratch, page, vi.version(), v), body.?)) {
+            if (S.present(v) and resolve(fixups.items, read_heaps.entries, decoded) and try reverses(scratch, codec.encode(S.g, scratch, page, version, v), body.?)) {
                 S.keep(&vi, v);
                 try taken.add(scratch, S.t, S.at);
             }
@@ -478,7 +474,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         var kept_items: std.ArrayList(M.T) = try .initCapacity(scratch, bodies.items.len);
         for (bodies.items, reads) |b, read| {
             const v: *const M.T = @ptrCast(@alignCast(read orelse continue));
-            if (try reverses(scratch, codec.encode(M.g, scratch, page, vi.version(), v), b[1])) {
+            if (try reverses(scratch, codec.encode(M.g, scratch, page, version, v), b[1])) {
                 kept_items.appendAssumeCapacity(v.*);
                 try taken.add(scratch, M.t, b[0]);
             }
@@ -491,7 +487,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     const qualified = try qualifiedName(scratch, &vi);
     inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
         if (read) |l| {
-            if ((!t.with_values or value_bodies.items.len != 0) and std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (vi.version() == null or vi.version().?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
+            if ((!t.with_values or value_bodies.items.len != 0) and std.mem.eql(u8, &l.root, &rootOf(t, contents.kind)) and (version == null or version.?.major >= 14 or std.mem.eql(u8, l.qualified.items(), qualified)) and resolve(fixups.items, read_heaps.entries, decoded)) {
                 if (try reverses(scratch, writeList(scratch, &vi, contents.kind, page, t, l.links), body.?)) {
                     memberOf(&vi, t.field).* = l.links;
                     try taken.add(scratch, t.tag, 0);
@@ -532,8 +528,11 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     switch (contents.kind) {
         .vi, .control => {
-            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, vi.version(), page, vi.block_diagram.links.items(), vi.text_records.items(), vi.images.items());
+            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, version, page, vi.block_diagram.links.items(), vi.text_records.items(), vi.images.items());
             vi.versions = .of(try arena.dupe(Stamp, kept_stamps.items));
+            for (vi.versions.items()) |*s| {
+                if (s.id == Vi.saved_by) vi.version = &s.version;
+            }
             doc.as = .{ .vi = try create(arena, Vi, vi) };
         },
         .llb => doc.as = .{ .llb = try create(arena, Llb, llb) },
@@ -590,7 +589,7 @@ fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept:
 
 fn writeList(scratch: std.mem.Allocator, vi: *const Vi, kind: Doc.Kind, page: CodePage, t: ListTag, items: Slice(Link)) Doc.EmitError![]u8 {
     var l: links.List = .{ .root = rootOf(t, kind), .qualified = .of(try qualifiedName(scratch, vi)), .links = items };
-    return codec.encodeIn(links.list, .{ .gpa = scratch, .page = page, .version = vi.version(), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
+    return codec.encodeIn(links.list, .{ .gpa = scratch, .page = page, .version = savedBy(vi.versions.items()), .data_space = std.mem.eql(u8, &l.root, &data_space_root) }, &l);
 }
 
 /// DRAFT: The resources a parse decodes into the model, by tag and id, which no two resources of a file share.
@@ -760,6 +759,13 @@ fn provisional(read: ?types.Read, body: ?[]const u8, form: types.Form) Slice(*co
 
 /// DRAFT: Whether a file that `version` saved holds no type list resource and its heap type resource holds types
 /// of its own: one of LabVIEW before 8.6.
+fn savedBy(stamps: []const Stamp) ?Version {
+    for (stamps) |s| {
+        if (s.id == Vi.saved_by) return s.version;
+    }
+    return null;
+}
+
 fn ownTypes(version: ?Version) bool {
     const v = version orelse return false;
     return !v.atLeast(8, 6);
@@ -825,7 +831,7 @@ fn emitFile(gpa: std.mem.Allocator, scratch: std.mem.Allocator, deflater: *zlib.
         list.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = if (names_doc) name else try stored(scratch, page, r.name.items()), .body = r.body.items() });
     }
     if (form == .stored) {
-        const saved = doc.version();
+        const saved = if (doc.vi()) |vi| savedBy(vi.versions.items()) else null;
         for (list.items) |*r| {
             if (compresses(r.tag, saved)) r.body = try deflater.deflate(scratch, r.body);
         }
@@ -852,7 +858,7 @@ fn emitLlb(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc
 
 fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc, page: CodePage, name: []const u8, form: Doc.Form, list: *std.ArrayList(container.Resource)) Doc.EmitError!void {
     const vi = doc.as.vi;
-    const version = vi.version();
+    const version = savedBy(vi.versions.items());
     try list.ensureUnusedCapacity(scratch, vi.instances.len + vi.versions.len + 2 * vi.data_spaces.len + heaps.len + type_refs.len + link_lists.len + manyCount(vi) + singles.len + 7);
     if (vi.types.list.len != 0 and ownTypes(version)) {
         list.appendAssumeCapacity(.{ .tag = heap_type_run, .id = 0, .name = "", .body = try types.encode(scratch, page, version, vi.types.list.items(), vi.types.top.items(), .own) });

@@ -563,7 +563,7 @@ const UnstoredDefaults = struct {
 };
 
 fn unstoredDefaults(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    const v = vi.version() orelse return ctx.skip();
+    const v = (vi.version orelse return ctx.skip()).*;
     if (v.atLeast(10, 0)) return ctx.skip();
     check(UnstoredDefaults, true)(ctx, doc, vi);
 }

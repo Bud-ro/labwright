@@ -471,7 +471,7 @@ fn kindOf(t: *const Type) Data.Kind {
 }
 
 fn testType(code: catalog.TypeCode) Type {
-    return .{ .code = code, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    return .{ .code = code, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined, .resolved = undefined };
 }
 
 test read {

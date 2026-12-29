@@ -2076,6 +2076,9 @@ struct lw_vi {
   lw_region region;
   // the versions the file records, ascending by id; that of id 4 saved the file
   lw_slice_stamp versions;
+  // Computed by parse: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null
+  // when the file records none
+  const lw_version *version;
   lw_settings settings;
   lw_vi_types types;
   // ascending by id
@@ -2664,6 +2667,9 @@ struct lw_type {
   lw_type_flags flags;
   // Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
   bool error_cluster;
+  // Computed by parse: the type it comes to once the bases of typedefs are followed, as `resolved` gives it;
+  // itself where it is no typedef
+  const lw_type *resolved;
   // empty when the type has none
   lw_slice_u8 label;
   lw_type_as as;
@@ -3830,36 +3836,37 @@ static_assert(sizeof(lw_slice_doc) == 16, "lw_slice_doc");
 static_assert(alignof(lw_slice_doc) == 8, "lw_slice_doc");
 static_assert(offsetof(lw_slice_doc, ptr) == 0, "lw_slice_doc.ptr");
 static_assert(offsetof(lw_slice_doc, len) == 8, "lw_slice_doc.len");
-static_assert(sizeof(lw_vi) == 808, "lw_vi");
+static_assert(sizeof(lw_vi) == 816, "lw_vi");
 static_assert(alignof(lw_vi) == 8, "lw_vi");
 static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
 static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
 static_assert(offsetof(lw_vi, versions) == 24, "lw_vi.versions");
-static_assert(offsetof(lw_vi, settings) == 40, "lw_vi.settings");
-static_assert(offsetof(lw_vi, types) == 208, "lw_vi.types");
-static_assert(offsetof(lw_vi, data_spaces) == 304, "lw_vi.data_spaces");
-static_assert(offsetof(lw_vi, front_panel) == 320, "lw_vi.front_panel");
-static_assert(offsetof(lw_vi, block_diagram) == 384, "lw_vi.block_diagram");
-static_assert(offsetof(lw_vi, fonts) == 472, "lw_vi.fonts");
-static_assert(offsetof(lw_vi, history) == 496, "lw_vi.history");
-static_assert(offsetof(lw_vi, description) == 520, "lw_vi.description");
-static_assert(offsetof(lw_vi, help) == 536, "lw_vi.help");
-static_assert(offsetof(lw_vi, run_time_menu) == 576, "lw_vi.run_time_menu");
-static_assert(offsetof(lw_vi, compiled_code) == 584, "lw_vi.compiled_code");
-static_assert(offsetof(lw_vi, pictures) == 600, "lw_vi.pictures");
-static_assert(offsetof(lw_vi, images) == 616, "lw_vi.images");
-static_assert(offsetof(lw_vi, metafiles) == 632, "lw_vi.metafiles");
-static_assert(offsetof(lw_vi, text_records) == 648, "lw_vi.text_records");
-static_assert(offsetof(lw_vi, password_digests) == 664, "lw_vi.password_digests");
-static_assert(offsetof(lw_vi, symbols) == 680, "lw_vi.symbols");
-static_assert(offsetof(lw_vi, page_setup) == 688, "lw_vi.page_setup");
-static_assert(offsetof(lw_vi, tags) == 696, "lw_vi.tags");
-static_assert(offsetof(lw_vi, selector_names) == 712, "lw_vi.selector_names");
-static_assert(offsetof(lw_vi, polymorphic_menu) == 728, "lw_vi.polymorphic_menu");
-static_assert(offsetof(lw_vi, libraries) == 744, "lw_vi.libraries");
-static_assert(offsetof(lw_vi, links) == 760, "lw_vi.links");
-static_assert(offsetof(lw_vi, data_space_links) == 776, "lw_vi.data_space_links");
-static_assert(offsetof(lw_vi, instances) == 792, "lw_vi.instances");
+static_assert(offsetof(lw_vi, version) == 40, "lw_vi.version");
+static_assert(offsetof(lw_vi, settings) == 48, "lw_vi.settings");
+static_assert(offsetof(lw_vi, types) == 216, "lw_vi.types");
+static_assert(offsetof(lw_vi, data_spaces) == 312, "lw_vi.data_spaces");
+static_assert(offsetof(lw_vi, front_panel) == 328, "lw_vi.front_panel");
+static_assert(offsetof(lw_vi, block_diagram) == 392, "lw_vi.block_diagram");
+static_assert(offsetof(lw_vi, fonts) == 480, "lw_vi.fonts");
+static_assert(offsetof(lw_vi, history) == 504, "lw_vi.history");
+static_assert(offsetof(lw_vi, description) == 528, "lw_vi.description");
+static_assert(offsetof(lw_vi, help) == 544, "lw_vi.help");
+static_assert(offsetof(lw_vi, run_time_menu) == 584, "lw_vi.run_time_menu");
+static_assert(offsetof(lw_vi, compiled_code) == 592, "lw_vi.compiled_code");
+static_assert(offsetof(lw_vi, pictures) == 608, "lw_vi.pictures");
+static_assert(offsetof(lw_vi, images) == 624, "lw_vi.images");
+static_assert(offsetof(lw_vi, metafiles) == 640, "lw_vi.metafiles");
+static_assert(offsetof(lw_vi, text_records) == 656, "lw_vi.text_records");
+static_assert(offsetof(lw_vi, password_digests) == 672, "lw_vi.password_digests");
+static_assert(offsetof(lw_vi, symbols) == 688, "lw_vi.symbols");
+static_assert(offsetof(lw_vi, page_setup) == 696, "lw_vi.page_setup");
+static_assert(offsetof(lw_vi, tags) == 704, "lw_vi.tags");
+static_assert(offsetof(lw_vi, selector_names) == 720, "lw_vi.selector_names");
+static_assert(offsetof(lw_vi, polymorphic_menu) == 736, "lw_vi.polymorphic_menu");
+static_assert(offsetof(lw_vi, libraries) == 752, "lw_vi.libraries");
+static_assert(offsetof(lw_vi, links) == 768, "lw_vi.links");
+static_assert(offsetof(lw_vi, data_space_links) == 784, "lw_vi.data_space_links");
+static_assert(offsetof(lw_vi, instances) == 800, "lw_vi.instances");
 static_assert(sizeof(lw_slice_llb_member) == 16, "lw_slice_llb_member");
 static_assert(alignof(lw_slice_llb_member) == 8, "lw_slice_llb_member");
 static_assert(offsetof(lw_slice_llb_member, ptr) == 0, "lw_slice_llb_member.ptr");
@@ -4191,14 +4198,15 @@ static_assert(offsetof(lw_type_fixed_point, maximum) == 24, "lw_type_fixed_point
 static_assert(offsetof(lw_type_fixed_point, delta) == 40, "lw_type_fixed_point.delta");
 static_assert(sizeof(lw_type_as) == 80, "lw_type_as");
 static_assert(alignof(lw_type_as) == 8, "lw_type_as");
-static_assert(sizeof(lw_type) == 120, "lw_type");
+static_assert(sizeof(lw_type) == 128, "lw_type");
 static_assert(alignof(lw_type) == 8, "lw_type");
 static_assert(offsetof(lw_type, code) == 0, "lw_type.code");
 static_assert(offsetof(lw_type, flags) == 1, "lw_type.flags");
 static_assert(offsetof(lw_type, error_cluster) == 2, "lw_type.error_cluster");
-static_assert(offsetof(lw_type, label) == 8, "lw_type.label");
-static_assert(offsetof(lw_type, as) == 24, "lw_type.as");
-static_assert(offsetof(lw_type, unknown) == 104, "lw_type.unknown");
+static_assert(offsetof(lw_type, resolved) == 8, "lw_type.resolved");
+static_assert(offsetof(lw_type, label) == 16, "lw_type.label");
+static_assert(offsetof(lw_type, as) == 32, "lw_type.as");
+static_assert(offsetof(lw_type, unknown) == 112, "lw_type.unknown");
 static_assert(sizeof(lw_object_as) == 8, "lw_object_as");
 static_assert(alignof(lw_object_as) == 8, "lw_object_as");
 static_assert(sizeof(lw_slice_field) == 16, "lw_slice_field");

@@ -2996,7 +2996,7 @@ final class LwViTypes extends LwView {
 
   /// in the order of the type list resource; in a file before LabVIEW 8.6, which holds none, those its heap
   /// type resource (DTHP) holds of its own
-  List<LwType> get list => LwSlice<LwType>._(address, 120, LwType._, _owner);
+  List<LwType> get list => LwSlice<LwType>._(address, 128, LwType._, _owner);
 
   /// the types the VI names by place: its data space, its heaps and its connector pane name entries of this
   /// list; two entries may name one type. In a file before LabVIEW 8.6, those its heaps name.
@@ -3010,11 +3010,11 @@ final class LwViTypes extends LwView {
   LwType? get connectorPane => _maybe(_ptr(address + 48), (p) => LwType._(_ptr(p), _owner));
 
   /// in a file before LabVIEW 8.6, the types the connector pane is built of, itself last; else empty
-  List<LwType> get connectorPaneTypes => LwSlice<LwType>._(address + 56, 120, LwType._, _owner);
+  List<LwType> get connectorPaneTypes => LwSlice<LwType>._(address + 56, 128, LwType._, _owner);
 
   /// the entry of `top` that is the type of the front panel's datalog record; held as the connector pane is
   LwType? get datalog => _maybe(_ptr(address + 72), (p) => LwType._(_ptr(p), _owner));
-  List<LwType> get datalogTypes => LwSlice<LwType>._(address + 80, 120, LwType._, _owner);
+  List<LwType> get datalogTypes => LwSlice<LwType>._(address + 80, 128, LwType._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3220,6 +3220,7 @@ final class LwViStruct extends Struct {
   @Uint16()
   external int region;
   external LwSliceStruct versions;
+  external Pointer<LwVersionStruct> version;
   external LwSettingsStruct settings;
   external LwViTypesStruct types;
   external LwSliceStruct dataSpaces;
@@ -3261,77 +3262,82 @@ final class LwVi extends LwView {
 
   /// the versions the file records, ascending by id; that of id 4 saved the file
   List<LwStamp> get versions => LwSlice<LwStamp>._(address + 24, 32, LwStamp._, _owner);
-  LwSettings get settings => LwSettings._(address + 40, _owner);
-  LwViTypes get types => LwViTypes._(address + 208, _owner);
+
+  /// Computed by parse: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null
+  /// when the file records none
+  LwVersion? get version => _maybe(_ptr(address + 40), (p) => LwVersion._(p, _owner));
+  LwSettings get settings => LwSettings._(address + 48, _owner);
+  LwViTypes get types => LwViTypes._(address + 216, _owner);
 
   /// ascending by id
-  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 304, 72, LwDataSpace._, _owner);
-  LwPanel get frontPanel => LwPanel._(address + 320, _owner);
-  LwDiagram get blockDiagram => LwDiagram._(address + 384, _owner);
-  LwFonts get fonts => LwFonts._(address + 472, _owner);
-  LwHistory get history => LwHistory._(address + 496, _owner);
+  List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 312, 72, LwDataSpace._, _owner);
+  LwPanel get frontPanel => LwPanel._(address + 328, _owner);
+  LwDiagram get blockDiagram => LwDiagram._(address + 392, _owner);
+  LwFonts get fonts => LwFonts._(address + 480, _owner);
+  LwHistory get history => LwHistory._(address + 504, _owner);
 
   /// the VI's description, which the Context Help window shows
-  String get description => _text(address + 520);
-  LwViHelp get help => LwViHelp._(address + 536, _owner);
+  String get description => _text(address + 528);
+  LwViHelp get help => LwViHelp._(address + 544, _owner);
 
   /// the file of the VI's own run-time menu; null when it has none
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 576), (p) => LwPath._(p, _owner));
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 584), (p) => LwPath._(p, _owner));
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 584, 24, LwCode._, _owner);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 592, 24, LwCode._, _owner);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 600, 24, LwPicture._, _owner);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 608, 24, LwPicture._, _owner);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 616, 64, LwImage._, _owner);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 624, 64, LwImage._, _owner);
 
   /// ascending by id
-  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 632, 128, LwMetafile._, _owner);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 640, 128, LwMetafile._, _owner);
 
   /// the texts of the front panel and block diagram of a file of LabVIEW 8.5 or earlier, ascending by id
-  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 648, 96, LwTextRecord._, _owner);
+  List<LwTextRecord> get textRecords => LwSlice<LwTextRecord>._(address + 656, 96, LwTextRecord._, _owner);
 
   /// the digests of the password of the block diagram
   List<Uint8List> get passwordDigests =>
-      LwSlice<Uint8List>._(address + 664, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
+      LwSlice<Uint8List>._(address + 672, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
 
   /// the conditional compilation symbols and their values when the VI was saved; null when the file stores no
   /// list of them
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 680), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 688), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
 
   /// the page setup for printing the VI; null when the VI keeps none of its own
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 688), (p) => LwPageSetup._(p, _owner));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 696), (p) => LwPageSetup._(p, _owner));
 
   /// the named values the VI keeps, in the order the file stores them
-  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 696, 96, LwNamedValue._, _owner);
+  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 704, 96, LwNamedValue._, _owner);
 
   /// of a polymorphic VI, the names its selector shows
-  List<String> get selectorNames => LwSlice<String>._(address + 712, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get selectorNames => LwSlice<String>._(address + 720, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// of a polymorphic VI, the text its menu shows for each instance it links to
-  List<String> get polymorphicMenu => LwSlice<String>._(address + 728, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get polymorphicMenu => LwSlice<String>._(address + 736, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// the LabVIEW libraries that own the VI, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 744, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get libraries => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// what the VI as a whole links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 760, 368, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 768, 368, LwLink._, _owner);
 
   /// what the data space links to, which the file stores exactly when it stores the values of the data space
   /// (DFDS)
-  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 776, 368, LwLink._, _owner);
+  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 784, 368, LwLink._, _owner);
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
-  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 792, 48, LwDoc._, _owner);
+  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 800, 48, LwDoc._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('name', name),
     ('region', region),
     ('versions', _refs('Stamp', versions)),
+    ('version', _ref('Version', version)),
     ('settings', _ref('Settings', settings)),
     ('types', _ref('ViTypes', types)),
     ('data_spaces', _refs('DataSpace', dataSpaces)),
@@ -3426,7 +3432,7 @@ final class LwDataSpace extends LwView {
   List<LwData> get values => LwSlice<LwData>._(address + 40, 24, LwData._, _owner);
 
   /// of a file before LabVIEW 8.6, the types its type map holds of its own; else empty
-  List<LwType> get ownTypes => LwSlice<LwType>._(address + 56, 120, LwType._, _owner);
+  List<LwType> get ownTypes => LwSlice<LwType>._(address + 56, 128, LwType._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3959,7 +3965,7 @@ final class LwVariant extends LwView {
   LwVariant._(super.address, super.owner) : super._();
 
   LwVersion get version => LwVersion._(address, _owner);
-  List<LwType> get types => LwSlice<LwType>._(address + 8, 120, LwType._, _owner);
+  List<LwType> get types => LwSlice<LwType>._(address + 8, 128, LwType._, _owner);
 
   /// null when the variant holds no value
   LwType? get type => _maybe(_ptr(address + 24), (p) => LwType._(p, _owner));
@@ -4739,6 +4745,7 @@ final class LwTypeStruct extends Struct {
   external int flags;
   @Bool()
   external bool errorCluster;
+  external Pointer<LwTypeStruct> resolved;
   external LwSliceStruct label;
   external LwTypeAsUnion as;
   external LwSliceStruct unknown;
@@ -4755,87 +4762,92 @@ final class LwType extends LwView {
   /// Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
   bool get errorCluster => _u8(address + 2) != 0;
 
+  /// Computed by parse: the type it comes to once the bases of typedefs are followed, as `resolved` gives it;
+  /// itself where it is no typedef
+  LwType get resolved => LwType._(_ptr(address + 8), _owner);
+
   /// empty when the type has none
-  String get label => _text(address + 8);
+  String get label => _text(address + 16);
 
   /// Null unless `code` selects it.
   LwTypeNumeric? get numeric => switch (_u8(address)) {
-    1 || 2 || 3 || 4 || 5 || 6 || 7 || 8 || 9 || 10 || 11 || 12 || 13 || 14 => LwTypeNumeric._(address + 24, _owner),
+    1 || 2 || 3 || 4 || 5 || 6 || 7 || 8 || 9 || 10 || 11 || 12 || 13 || 14 => LwTypeNumeric._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
   LwTypeUnit? get unit => switch (_u8(address)) {
-    25 || 26 || 27 || 28 || 29 || 30 => LwTypeUnit._(address + 24, _owner),
+    25 || 26 || 27 || 28 || 29 || 30 => LwTypeUnit._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
   LwTypeEnumeration? get enumeration => switch (_u8(address)) {
-    21 || 22 || 23 => LwTypeEnumeration._(address + 24, _owner),
+    21 || 22 || 23 => LwTypeEnumeration._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
   LwTypeString? get string => switch (_u8(address)) {
-    48 || 50 || 51 || 63 => LwTypeString._(address + 24, _owner),
+    48 || 50 || 51 || 63 => LwTypeString._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
-  LwTypePoly? get poly => _u8(address) == 242 ? LwTypePoly._(address + 24, _owner) : null;
+  LwTypePoly? get poly => _u8(address) == 242 ? LwTypePoly._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
-  LwTypeTag? get tag => _u8(address) == 55 ? LwTypeTag._(address + 24, _owner) : null;
+  LwTypeTag? get tag => _u8(address) == 55 ? LwTypeTag._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
   LwTypeArray? get array => switch (_u8(address)) {
-    64 || 65 || 79 => LwTypeArray._(address + 24, _owner),
+    64 || 65 || 79 => LwTypeArray._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
   LwTypeCluster? get cluster => switch (_u8(address)) {
-    80 || 116 => LwTypeCluster._(address + 24, _owner),
+    80 || 116 => LwTypeCluster._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
-  LwTypeFunction? get function => _u8(address) == 240 ? LwTypeFunction._(address + 24, _owner) : null;
+  LwTypeFunction? get function => _u8(address) == 240 ? LwTypeFunction._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
-  LwMeasureFlavor? get measure => _u8(address) == 84 ? LwMeasureFlavor(_u16(address + 24)) : null;
+  LwMeasureFlavor? get measure => _u8(address) == 84 ? LwMeasureFlavor(_u16(address + 32)) : null;
 
   /// Null unless `code` selects it.
-  LwTypeRefnum? get refnum => _u8(address) == 112 ? LwTypeRefnum._(address + 24, _owner) : null;
+  LwTypeRefnum? get refnum => _u8(address) == 112 ? LwTypeRefnum._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
   LwType? get pointer => switch (_u8(address)) {
-    98 || 101 || 115 || 131 => LwType._(_ptr(address + 24), _owner),
+    98 || 101 || 115 || 131 => LwType._(_ptr(address + 32), _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
-  LwTypeBlock? get block => _u8(address) == 96 ? LwTypeBlock._(address + 24, _owner) : null;
+  LwTypeBlock? get block => _u8(address) == 96 ? LwTypeBlock._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
   LwTypeBlockOf? get blockOf => switch (_u8(address)) {
-    99 || 100 => LwTypeBlockOf._(address + 24, _owner),
+    99 || 100 => LwTypeBlockOf._(address + 32, _owner),
     _ => null,
   };
 
   /// Null unless `code` selects it.
-  LwTypeTypedef? get typedef => _u8(address) == 241 ? LwTypeTypedef._(address + 24, _owner) : null;
+  LwTypeTypedef? get typedef => _u8(address) == 241 ? LwTypeTypedef._(address + 32, _owner) : null;
 
   /// Null unless `code` selects it.
-  LwTypeFixedPoint? get fixedPoint => _u8(address) == 95 ? LwTypeFixedPoint._(address + 24, _owner) : null;
-  Uint8List get unknown => _u8s(address + 104, _owner);
+  LwTypeFixedPoint? get fixedPoint => _u8(address) == 95 ? LwTypeFixedPoint._(address + 32, _owner) : null;
+  Uint8List get unknown => _u8s(address + 112, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('code', code),
     ('flags', flags),
     ('error_cluster', errorCluster),
+    ('resolved', _ref('Type', resolved)),
     ('label', label),
     ('numeric', _ref('TypeNumeric', numeric)),
     ('unit', _ref('TypeUnit', unit)),

@@ -189,9 +189,9 @@ test values {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const number: Type = .{ .code = .i16, .flags = .{}, .label = .empty, .unknown = .empty, .as = undefined };
+    const number: Type = .{ .code = .i16, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = undefined };
     const members = [_]*const Type{ &number, &number, &number };
-    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .as = .{ .cluster = .{ .members = .of(&members) } } };
+    const cluster: Type = .{ .code = .cluster, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = .{ .cluster = .{ .members = .of(&members) } } };
     const top = [_]*const Type{ &number, &cluster, &number };
     const flags = [_]DataSpace.Flags{ .{ .has_save_data = true }, .{ .panel_operation = true }, .{ .bit_11 = true } };
     var space: DataSpace = .{ .id = 0, .types = .of(&top), .flags = .of(&flags) };

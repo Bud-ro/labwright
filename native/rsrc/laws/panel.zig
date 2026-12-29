@@ -110,7 +110,7 @@ fn typesAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
-    const own = if (doc.version()) |v| !v.atLeast(8, 6) else false;
+    const own = if (law.savedBy(doc)) |v| !v.atLeast(8, 6) else false;
     for (p.parameters, 0..) |param, k| {
         if (isVoid(param.type)) continue;
         const d = p.dcoAt(k) orelse continue;
@@ -133,7 +133,7 @@ fn labelsAgree(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    const v = doc.version() orelse return ctx.skip();
+    const v = law.savedBy(doc) orelse return ctx.skip();
     if (v.atLeast(8, 6)) return ctx.skip();
     var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);

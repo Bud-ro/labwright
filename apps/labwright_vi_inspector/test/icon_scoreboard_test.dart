@@ -5,8 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwDocument, LwDocVersion;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDocument;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -42,7 +41,7 @@ void main() {
         final LwDocument? document = documentOfPng(bytes);
         if (document == null) continue;
         final table = DiagramScene.of(document);
-        final v = document.doc.version;
+        final v = document.doc.vi?.version;
         final version = v == null
             ? '?'
             : v.patch == 0
