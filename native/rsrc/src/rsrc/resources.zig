@@ -23,10 +23,10 @@ const CodePage = text.CodePage;
 const Doc = model.Doc;
 const Data = @import("../model/types.zig").Data;
 const DataSpace = @import("../model/types.zig").DataSpace;
-const Heap = @import("../model/tree.zig").Heap;
 const Icon = @import("../model/pictures.zig").Icon;
 const Link = @import("../model/links.zig").Link;
 const Llb = @import("../model/document.zig").Llb;
+const Object = @import("../model/tree.zig").Object;
 const Slice = @import("../model/slice.zig").Slice;
 const Vi = @import("../model/document.zig").Vi;
 const Region = versions.Region;
@@ -59,10 +59,10 @@ const libraries: Tag = "LIBN".*;
 /// of the kind of file, and whether a file stores it exactly when it stores the values of the data space.
 const ListTag = struct { tag: Tag, field: []const u8, root: ?Tag, with_values: bool = false };
 const link_lists = [_]ListTag{
-    .{ .tag = "LIvi".*, .field = "links.vi", .root = null },
-    .{ .tag = "LIfp".*, .field = "links.panel", .root = "FPHP".* },
-    .{ .tag = "LIbd".*, .field = "links.diagram", .root = "BDHP".* },
-    .{ .tag = "LIds".*, .field = "links.data_space", .root = data_space_root, .with_values = true },
+    .{ .tag = "LIvi".*, .field = "links", .root = null },
+    .{ .tag = "LIfp".*, .field = "front_panel.links", .root = "FPHP".* },
+    .{ .tag = "LIbd".*, .field = "block_diagram.links", .root = "BDHP".* },
+    .{ .tag = "LIds".*, .field = "data_space_links", .root = data_space_root, .with_values = true },
 };
 const data_space_root: Tag = "VIDS".*;
 const qualifier = ":";
@@ -160,19 +160,19 @@ const singles = .{
     Single("HIST", 0, "history", layouts.history),
     Single("STRG", 0, "description", layouts.countedText),
     Single("HLPW", 0, "help.url", layouts.countedText),
-    Single("TITL", 0, "window_title", layouts.pascalText),
+    Single("TITL", 0, "front_panel.title", layouts.pascalText),
     Single("HLPT", 0, "help.tag", layouts.countedText),
     Single("BDPW", 0, "password_digests", layouts.digests),
     Single("CCST", 0, "symbols", layouts.symbols),
     Single("VITS", 0, "tags", layouts.tags),
     Single("PRT ", 0, "page_setup", layouts.pageSetup),
-    Single("BKMK", 0, "bookmarks", layouts.bookmarks),
+    Single("BKMK", 0, "block_diagram.bookmarks", layouts.bookmarks),
     Single("CPSP", 0, "selector_names", layouts.pascalTexts),
     Single("CPST", 0, "polymorphic_menu", layouts.pascalTexts),
-    Single("FPTS", 0, "panel_tags", layouts.objectTags),
-    Single("BDTS", 0, "diagram_tags", layouts.objectTags),
-    Single("CNST", 0, "constant_folded", layouts.objects),
-    Single("LPIN", 0, "loop_invariant", layouts.objects),
+    Single("FPTS", 0, "front_panel.tags", layouts.objectTags),
+    Single("BDTS", 0, "block_diagram.tags", layouts.objectTags),
+    Single("CNST", 0, "block_diagram.constant_folded", layouts.objects),
+    Single("LPIN", 0, "block_diagram.loop_invariant", layouts.objects),
     Single("HLPP", 0, "help.path", links.path),
     Single("RTMP", 0, "run_time_menu", links.path),
 };
@@ -425,8 +425,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .versions = .of(kept_stamps.items),
         .settings = kept_settings,
         .types = .{ .list = .of(kept_types.types), .top = .of(kept_types.top), .heap = heap_types },
-        .front_panel = decoded[0],
-        .block_diagram = decoded[1],
+        .front_panel = .{ .root = decoded[0] },
+        .block_diagram = .{ .root = decoded[1] },
     };
     if (kept_types.types.len != 0) {
         var spaces: std.ArrayList(DataSpace) = try .initCapacity(scratch, map_bodies.items.len);
@@ -486,7 +486,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         memberOf(&vi, M.name).* = .of(try arena.dupe(M.T, kept_items.items));
     }
     if (max_oid_body) |b| {
-        if (vi.front_panel != null and vi.block_diagram != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
+        if (vi.front_panel.root != null and vi.block_diagram.root != null and try reverses(scratch, writeMaxOid(scratch, &vi), b)) try taken.add(scratch, max_oid, 0);
     }
     const qualified = try qualifiedName(scratch, &vi);
     inline for (link_lists, read_lists, list_fixups, list_bodies) |t, read, fixups, body| {
@@ -521,7 +521,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         if (is(r.tag, &instance) and r.id == directory_id and r.name.len == 0 and vi.instances.len != 0 and try reverses(scratch, writeDirectory(scratch, &vi, page), r.body.items())) try taken.add(scratch, instance, directory_id);
     }
     const llb: Llb = .{ .members = .of(try arena.dupe(Llb.Member, members.items)) };
-    var doc: Doc = .{ .kind = contents.kind, .code_page = page, .icons = .of(try arena.dupe(Icon, read_icons.items)), .as = undefined, .undecoded = .empty };
+    var doc: Doc = .{ .kind = contents.kind, .code_page = page, .icons = .of(try arena.dupe(Icon, read_icons.items)), .as = std.mem.zeroes(@FieldType(Doc, "as")), .undecoded = .empty };
     var kept: usize = 0;
     for (undecoded.items) |r| {
         if (taken.has(r.tag, r.id)) continue;
@@ -532,10 +532,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     switch (contents.kind) {
         .vi, .control => {
-            const paints = try computed.compute(arena, scratch, .{ vi.front_panel, vi.block_diagram }, read_heaps.order, vi.version(), page, vi.links.diagram.items(), vi.text_records.items(), vi.images.items());
-            for ([_]*?*const Heap{ &vi.front_panel, &vi.block_diagram }, paints) |slot, p| {
-                if (slot.*) |h| slot.* = try create(arena, Heap, .{ .root = h.root, .paint = p });
-            }
+            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, vi.version(), page, vi.block_diagram.links.items(), vi.text_records.items(), vi.images.items());
             vi.versions = .of(try arena.dupe(Stamp, kept_stamps.items));
             doc.as = .{ .vi = try create(arena, Vi, vi) };
         },
@@ -582,7 +579,7 @@ fn qualifiedName(scratch: std.mem.Allocator, vi: *const Vi) error{OutOfMemory}![
 
 /// DRAFT: Points every fixup at the object of its oid, and tells whether each names an object of a heap
 /// that is decoded.
-fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept: [heaps.len]?*const Heap) bool {
+fn resolve(fixups: []const codec.Fixup, entries: []const heap.Entry, heaps_kept: [heaps.len]?*const Object) bool {
     for (fixups) |f| {
         const e = heap.find(entries, f.oid) orelse return false;
         if (heaps_kept[e.heap] == null) return false;
@@ -642,7 +639,7 @@ fn holdsValues(doc: *const Doc) bool {
 /// DRAFT: The MUID body of `doc`: the largest oid of its front panel and block diagram as a word.
 fn writeMaxOid(scratch: std.mem.Allocator, vi: *const Vi) error{OutOfMemory}![]u8 {
     const out = try scratch.alloc(u8, 4);
-    std.mem.writeInt(u32, out[0..4], @max(heap.maxOid(vi.front_panel.?.root), heap.maxOid(vi.block_diagram.?.root)), .big);
+    std.mem.writeInt(u32, out[0..4], @max(heap.maxOid(vi.front_panel.root.?), heap.maxOid(vi.block_diagram.root.?)), .big);
     return out;
 }
 
@@ -739,10 +736,6 @@ fn readListings(scratch: std.mem.Allocator, arena: std.mem.Allocator, page: Code
     return true;
 }
 
-/// DRAFT: The kind an LLB's directory lists of a file it holds that is not read as a document: what follows the file's
-/// name after its last dot, as LabVIEW lists it.
-// TODO: the kinds of the files that are not RSRC files are kept with them, not derived.
-
 fn writeListings(scratch: std.mem.Allocator, llb: *const Llb, page: CodePage) Doc.EmitError![]u8 {
     const all = try scratch.alloc(layouts.Listed, llb.members.len);
     for (all, llb.members.items()) |*e, m| e.* = .{ .id = m.id, .name = m.name, .listing = m.listing };
@@ -756,8 +749,6 @@ fn reverses(scratch: std.mem.Allocator, encoded: Doc.EmitError![]u8, body: []con
     return std.mem.eql(u8, bytes, body);
 }
 
-/// DRAFT: The run of `top` that a DTHP body names: a half-word count, then, when it is not 0, the place of
-/// the first of the run in `top`, counted from 1. Null when the body does not take that form.
 /// DRAFT: The heap types that `read`, the types as read, and `body`, the DTHP resource, give before the code
 /// page is known; empty when either is missing.
 fn provisional(read: ?types.Read, body: ?[]const u8, form: types.Form) Slice(*const types.Type) {
@@ -774,6 +765,8 @@ fn ownTypes(version: ?Version) bool {
     return !v.atLeast(8, 6);
 }
 
+/// DRAFT: The run of `top` that a DTHP body names: a half-word count, then, when it is not 0, the place of
+/// the first of the run in `top`, counted from 1. Null when the body does not take that form.
 fn heapTypes(top: []const *const types.Type, body: []const u8) ?Slice(*const types.Type) {
     if (body.len == position_len) return if (std.mem.readInt(u16, body[0..2], .big) == 0) .of(top[0..0]) else null;
     if (body.len != 2 * position_len) return null;
@@ -888,11 +881,11 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
     inline for (singles) |S| {
         if (S.set(vi)) |v| list.appendAssumeCapacity(.{ .tag = S.t, .id = S.at, .name = S.stored_name, .body = try codec.encode(S.g, scratch, page, version, v) });
     }
-    if (vi.front_panel != null and vi.block_diagram != null) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, vi) });
+    if (vi.front_panel.root != null and vi.block_diagram.root != null) list.appendAssumeCapacity(.{ .tag = max_oid, .id = 0, .name = "", .body = try writeMaxOid(scratch, vi) });
     if (vi.instances.len != 0) list.appendAssumeCapacity(.{ .tag = instance, .id = directory_id, .name = "", .body = try writeDirectory(scratch, vi, page) });
     if (vi.libraries.len != 0) list.appendAssumeCapacity(.{ .tag = libraries, .id = 0, .name = "", .body = try codec.encode(libraryNames, scratch, page, version, &vi.libraries) });
-    for (heaps, [_]?*const Heap{ vi.front_panel, vi.block_diagram }) |t, h| {
-        if (h) |present| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, version, present) });
+    for (heaps, [_]?*const Object{ vi.front_panel.root, vi.block_diagram.root }) |t, root| {
+        if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, version, r) });
     }
     for (vi.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, vi.region, page) });
     list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, &vi.settings, vi.region) });

@@ -32,10 +32,13 @@ int touch(LwDoc doc) {
     }
   }
 
-  for (final heap in [doc.vi?.frontPanel, doc.vi?.blockDiagram]) {
-    if (heap == null) continue;
-    object(heap.root);
-    for (final p in heap.paint) {
+  for (final (root, paint) in [
+    (doc.vi?.frontPanel.root, doc.vi?.frontPanel.paint),
+    (doc.vi?.blockDiagram.root, doc.vi?.blockDiagram.paint),
+  ]) {
+    if (root == null) continue;
+    object(root);
+    for (final p in paint!) {
       sum += p.object.oid + p.flags.bits;
     }
   }

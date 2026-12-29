@@ -6,13 +6,13 @@ const std = @import("std");
 const Bytes = @import("slice.zig").Bytes;
 const container = @import("../rsrc/container.zig");
 const DataSpace = @import("types.zig").DataSpace;
-const Heap = @import("tree.zig").Heap;
 const Icon = @import("pictures.zig").Icon;
 const Image = @import("pictures.zig").Image;
 const info = @import("info.zig");
 const Link = @import("links.zig").Link;
 const Metafile = @import("pictures.zig").Metafile;
 const Object = @import("tree.zig").Object;
+const Paint = @import("geometry.zig").Paint;
 const Path = @import("links.zig").Path;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
@@ -28,8 +28,8 @@ pub const Doc = extern struct {
     code_page: versions.CodePage,
     /// DRAFT: ascending by depth, then by id
     icons: Slice(Icon),
-    /// DRAFT: the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; none of a menu, of which the
-    /// library decodes nothing but the icons
+    /// DRAFT: the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library
+    /// decodes nothing but the icons, a null pointer
     as: extern union {
         vi: *const Vi,
         llb: *const Llb,
@@ -160,18 +160,12 @@ pub const Vi = extern struct {
     types: Types = .{},
     /// DRAFT: ascending by id
     data_spaces: Slice(DataSpace) = .empty,
-    /// DRAFT: null when the file holds the front panel in a form the library does not decode, which `undecoded`
-    /// then holds
-    front_panel: ?*const Heap = null,
-    /// DRAFT: null when the file holds the block diagram in a form the library does not decode, which `undecoded`
-    /// then holds
-    block_diagram: ?*const Heap = null,
+    front_panel: Panel = .{},
+    block_diagram: Diagram = .{},
     fonts: info.Fonts = std.mem.zeroes(info.Fonts),
     history: info.History = std.mem.zeroes(info.History),
     /// DRAFT: the VI's description, which the Context Help window shows
     description: Slice(u8) = .empty,
-    /// DRAFT: the front panel's window title; empty when the VI shows its name
-    window_title: Slice(u8) = .empty,
     help: Help = .{},
     /// DRAFT: the file of the VI's own run-time menu; null when it has none
     run_time_menu: ?*const Path = null,
@@ -194,29 +188,19 @@ pub const Vi = extern struct {
     symbols: ?*const Slice(info.Symbol) = null,
     /// DRAFT: the page setup for printing the VI; null when the VI keeps none of its own
     page_setup: ?*const info.PageSetup = null,
-    // TODO: a file may store a bookmark resource that holds none or no bookmark resource; what tells them apart is
-    // not known.
-    /// DRAFT: the bookmarks of the block diagram; null when the file stores no bookmark resource
-    bookmarks: ?*const info.Bookmarks = null,
-    // TODO: a file may store resources of tags of objects that hold none or no such resources; what tells them apart
-    // is not known.
-    /// DRAFT: the tags of objects of the front panel; null when the file stores no such resource
-    panel_tags: ?*const Slice(info.ObjectTags) = null,
-    /// DRAFT: the tags of objects of the block diagram; null when the file stores no such resource
-    diagram_tags: ?*const Slice(info.ObjectTags) = null,
     /// DRAFT: the named values the VI keeps, in the order the file stores them
     tags: Slice(info.NamedValue) = .empty,
     /// DRAFT: of a polymorphic VI, the names its selector shows
     selector_names: Slice(Slice(u8)) = .empty,
     /// DRAFT: of a polymorphic VI, the text its menu shows for each instance it links to
     polymorphic_menu: Slice(Slice(u8)) = .empty,
-    /// DRAFT: the objects of the block diagram LabVIEW folded into constants
-    constant_folded: Slice(*const Object) = .empty,
-    /// DRAFT: the objects of the block diagram LabVIEW found invariant in their loops
-    loop_invariant: Slice(*const Object) = .empty,
     /// DRAFT: the LabVIEW libraries that own the VI, outermost first
     libraries: Slice(Slice(u8)) = .empty,
-    links: Links = .{},
+    /// DRAFT: what the VI as a whole links to
+    links: Slice(Link) = .empty,
+    /// DRAFT: what the data space links to, which the file stores exactly when it stores the values of the data
+    /// space (DFDS)
+    data_space_links: Slice(Link) = .empty,
     /// DRAFT: of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count
     /// from 1
     instances: Slice(Doc) = .empty,
@@ -253,15 +237,6 @@ pub const Vi = extern struct {
         path: ?*const Path = null,
     };
 
-    /// DRAFT: What the VI as a whole, its front panel, its block diagram and its data space link to.
-    pub const Links = extern struct {
-        vi: Slice(Link) = .empty,
-        panel: Slice(Link) = .empty,
-        diagram: Slice(Link) = .empty,
-        /// DRAFT: which the file stores exactly when it stores the values of the data space (DFDS)
-        data_space: Slice(Link) = .empty,
-    };
-
     /// DRAFT: The version of LabVIEW that saved the file, or null when it records none.
     pub fn version(vi: *const Vi) ?versions.Version {
         for (vi.versions.items()) |s| {
@@ -271,6 +246,50 @@ pub const Vi = extern struct {
     }
 
     pub const saved_by = 4;
+};
+
+/// DRAFT: The front panel of a VI: its objects under one root, and what LabVIEW keeps beside them.
+pub const Panel = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Panel){.paint};
+
+    /// DRAFT: null when the file holds the front panel in a form the library does not decode, which `undecoded`
+    /// then holds
+    root: ?*const Object = null,
+    /// DRAFT: what a viewer paints of the front panel, in the order to paint it
+    paint: Slice(Paint) = .empty,
+    /// DRAFT: the title of the front panel's window; empty when the window shows the VI's name
+    title: Slice(u8) = .empty,
+    /// DRAFT: what the front panel links to
+    links: Slice(Link) = .empty,
+    // TODO: a file may store a resource of tags of objects that holds none or no such resource; what tells them
+    // apart is not known.
+    /// DRAFT: the tags of objects of the front panel; null when the file stores no such resource
+    tags: ?*const Slice(info.ObjectTags) = null,
+};
+
+/// DRAFT: The block diagram of a VI: its objects under one root, and what LabVIEW keeps beside them.
+pub const Diagram = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Diagram){.paint};
+
+    /// DRAFT: null when the file holds the block diagram in a form the library does not decode, which `undecoded`
+    /// then holds
+    root: ?*const Object = null,
+    /// DRAFT: what a viewer paints of the block diagram, in the order to paint it
+    paint: Slice(Paint) = .empty,
+    /// DRAFT: what the block diagram links to
+    links: Slice(Link) = .empty,
+    // TODO: a file may store a resource of tags of objects that holds none or no such resource; what tells them
+    // apart is not known.
+    /// DRAFT: the tags of objects of the block diagram; null when the file stores no such resource
+    tags: ?*const Slice(info.ObjectTags) = null,
+    // TODO: a file may store a bookmark resource that holds none or no bookmark resource; what tells them apart is
+    // not known.
+    /// DRAFT: null when the file stores no bookmark resource
+    bookmarks: ?*const info.Bookmarks = null,
+    /// DRAFT: the objects LabVIEW folded into constants
+    constant_folded: Slice(*const Object) = .empty,
+    /// DRAFT: the objects LabVIEW found invariant in their loops
+    loop_invariant: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: An LLB: a file that holds other files, which its directory (ADir) lists.

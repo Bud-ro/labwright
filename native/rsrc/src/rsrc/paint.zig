@@ -1,5 +1,5 @@
 //! DRAFT: Walks each heap in the order the file stores its objects, placing them, and works out from that walk
-//! what a viewer paints of the heap, part by part in the order to paint it: `Heap.paint`. Both run inside
+//! what a viewer paints of the heap, part by part in the order to paint it: the `paint` of a `Panel` and a `Diagram`. Both run inside
 //! `Doc.parse`, the list after the geometry of terminals and wires.
 
 const std = @import("std");
@@ -150,14 +150,14 @@ pub const Layout = struct {
     }
 };
 
-/// DRAFT: Walks `h`, whose objects in the order the file stores them `order` lists, `placing` them, giving each
+/// DRAFT: Walks the heap under `root`, whose objects in the order the file stores them `order` lists, `placing` them, giving each
 /// node and terminal the frame that holds it and each terminal a node lists that node and its place, and gives
 /// its layout.
-pub fn walk(gpa: std.mem.Allocator, h: *const model.Heap, order: []const *Object, placing: geometry.Placing) error{OutOfMemory}!Layout {
+pub fn walk(gpa: std.mem.Allocator, root: *const Object, order: []const *Object, placing: geometry.Placing) error{OutOfMemory}!Layout {
     var l: Layout = .{ .panel = placing.panel };
     errdefer l.deinit(gpa);
     var w: Walk = .{ .gpa = gpa, .rows = &l.rows.all, .order = order, .placing = placing, .parent = none, .depth = 0, .frame = null, .inner = .{}, .outer = .{} };
-    w.visit(h.root, .bounds);
+    w.visit(root, .bounds);
     if (w.failed) return error.OutOfMemory;
     return l;
 }
@@ -843,7 +843,7 @@ const Tiny = struct {
     loop_members: model.Loop = .{},
     loop: Object = undefined,
 
-    fn init(t: *Tiny) model.Heap {
+    fn init(t: *Tiny) *const Object {
         t.label = .{ .class = .text_label, .kind = .label, .oid = 3, .owner = &t.node, .bounds = .{ .top = -14, .left = 0, .bottom = 0, .right = 30 }, .as = .{ .label = &t.label_members }, .rest = .empty };
         t.node_members.label = &t.label;
         t.node = .{ .class = .bundle, .kind = .node, .oid = 2, .owner = &t.frame, .bounds = .{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, .as = .{ .node = &t.node_members }, .rest = .empty };
@@ -853,7 +853,7 @@ const Tiny = struct {
         t.frames = .{&t.frame};
         t.loop_members.structure.frames = .of(&t.frames);
         t.loop = .{ .class = .while_loop, .kind = .loop, .oid = 4, .owner = null, .bounds = .{ .top = 100, .left = 200, .bottom = 300, .right = 400 }, .as = .{ .loop = &t.loop_members }, .rest = .empty };
-        return .{ .root = &t.loop };
+        return &t.loop;
     }
 };
 
@@ -862,7 +862,7 @@ test walk {
     const h = t.init();
     const order = [_]*Object{ &t.loop, &t.frame, &t.node, &t.label };
 
-    var l = try walk(std.testing.allocator, &h, &order, .{ .panel = false, .before86 = false });
+    var l = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = false });
     defer l.deinit(std.testing.allocator);
 
     try std.testing.expectEqual(4, l.objects().len);
@@ -870,7 +870,7 @@ test walk {
     try std.testing.expectEqual(Rect{ .top = 96, .left = 220, .bottom = 110, .right = 250 }, t.label.area);
     try std.testing.expectEqual(&t.frame, t.node_members.frame.?);
 
-    var shared = try walk(std.testing.allocator, &h, &order, .{ .panel = false, .before86 = true });
+    var shared = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = true });
     defer shared.deinit(std.testing.allocator);
 
     try std.testing.expectEqual(Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, t.node.area);
@@ -882,7 +882,7 @@ test Layout {
     var t: Tiny = .{};
     const h = t.init();
     const order = [_]*Object{ &t.loop, &t.frame, &t.node, &t.label };
-    var l = try walk(std.testing.allocator, &h, &order, .{ .panel = false, .before86 = false });
+    var l = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = false });
     defer l.deinit(std.testing.allocator);
 
     const rows = (try l.paint(std.testing.allocator, arena.allocator())).items();

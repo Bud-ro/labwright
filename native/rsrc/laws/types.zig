@@ -69,20 +69,16 @@ fn entriesNamed(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (!any) ctx.skip();
 }
 
-fn anyDecoded(ctx: *Ctx, doc: *const lw.Doc) bool {
-    const vi = doc.vi() orelse {
-        ctx.skip();
-        return false;
-    };
+/// DRAFT: Whether the types of `vi` are decoded; where not, the law does not apply.
+fn anyDecoded(ctx: *Ctx, vi: *const lw.Vi) bool {
     if (vi.types.list.len != 0) return true;
     ctx.skip();
     return false;
 }
 
-/// DRAFT: Calls `check(ctx, t)` on every type of `doc` and every base of a typedef.
-fn everyOne(ctx: *Ctx, doc: *const lw.Doc, comptime check: fn (*Ctx, *const lw.types.Type) void) void {
-    if (!anyDecoded(ctx, doc)) return;
-    const vi = doc.as.vi;
+/// DRAFT: Calls `check(ctx, t)` on every type of `vi` and every base of a typedef.
+fn everyOne(ctx: *Ctx, vi: *const lw.Vi, comptime check: fn (*Ctx, *const lw.types.Type) void) void {
+    if (!anyDecoded(ctx, vi)) return;
     for (vi.types.list.items()) |*t| {
         var at: *const lw.types.Type = t;
         check(ctx, at);
@@ -131,8 +127,8 @@ fn dotNetAutoRef(ctx: *Ctx, t: *const lw.types.Type) void {
     }
 }
 
-fn tagVersions(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyDecoded(ctx, doc)) return;
+fn tagVersions(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!anyDecoded(ctx, vi)) return;
     const saved = vi.settings.version;
     for (vi.types.list.items()) |t| {
         if (t.code.shape() != .refnum) continue;
@@ -148,8 +144,8 @@ fn tagVersions(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 
 const last_pattern = 35;
 
-fn connectorPatterns(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyDecoded(ctx, doc)) return;
+fn connectorPatterns(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!anyDecoded(ctx, vi)) return;
     for (vi.types.list.items()) |t| {
         if (t.code.shape() != .function) continue;
         const c = t.as.function.connector;
@@ -187,8 +183,8 @@ fn connectorByKind(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (function == paneless) ctx.fail("a VI of kind {t} and a connector pane of code 0x{x:0>2}", .{ s.kind, @backingInt(pane.*.code) });
 }
 
-fn heapTypesAtTail(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyDecoded(ctx, doc) or vi.types.heap.len == 0) return ctx.skip();
+fn heapTypesAtTail(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!anyDecoded(ctx, vi) or vi.types.heap.len == 0) return ctx.skip();
     const end = @intFromPtr(vi.types.heap.ptr + vi.types.heap.len);
     if (end != @intFromPtr(vi.types.top.ptr + vi.types.top.len)) ctx.fail("the heap types end short of the top types", .{});
 }
@@ -227,10 +223,10 @@ fn fixedPointRanges(ctx: *Ctx, t: *const lw.types.Type) void {
     }
 }
 
-fn visit(comptime check: fn (*Ctx, *const lw.types.Type) void) fn (*Ctx, *const lw.Doc) void {
+fn visit(comptime check: fn (*Ctx, *const lw.types.Type) void) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn run(ctx: *Ctx, doc: *const lw.Doc) void {
-            everyOne(ctx, doc, check);
+        fn run(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+            everyOne(ctx, vi, check);
         }
     }.run;
 }
@@ -244,7 +240,7 @@ fn valuesDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn dataSpaceMapped(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyDecoded(ctx, doc)) return;
+    if (!anyDecoded(ctx, vi)) return;
     var dfds = false;
     for (doc.undecoded.items()) |r| dfds = dfds or (std.mem.eql(u8, &r.tag, "DFDS") and r.id == 0);
     var mapped = false;
@@ -264,14 +260,14 @@ pub const laws = [_]law.Spec{
     .{ .name = "heap_types_decoded", .statement = "no DTHP resource of a VI or a control stays undecoded", .check = .{ .vi = dthpDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose DTHP takes a form of its own, not decoded" } },
     .{ .name = "type_refs_decoded", .statement = "no CONP or FPTD resource of a VI or a control stays undecoded", .check = .{ .vi = refsDecoded }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds an FPTD resource not decoded" } },
     .{ .name = "type_refs_own_types", .statement = "the connector pane and the datalog type of a file before LabVIEW 8.6, and only of one, are the last of types their resources hold of their own", .check = .{ .vi = ownRefs } },
-    .{ .name = "enum_types_have_items", .statement = "every enumeration type has items", .check = .{ .document = visit(enumItems) } },
-    .{ .name = "type_codes_named", .statement = "the code of every type, the kind of every refnum and the flavor of every measure is named in the catalog", .check = .{ .document = visit(codesNamed) }, .expect = .{ .documents = 19, .violations = 42, .reason = "refnums of kinds 0x23, 0x25, 0x26 and 0x27, which the catalog does not name" } },
-    .{ .name = "types_decoded_whole", .statement = "no type holds bytes not decoded", .check = .{ .document = visit(unknownBytes) }, .expect = .{ .documents = 1501, .violations = 4513, .reason = "the byte after the client of a data value reference (2698), the 16 bytes after the version of a tag refnum (1160 of kinds visa, ivi, user_defined, user_defined_tag and user_defined_tag_flattened, and 3 longer), what follows the kind of a tag type (610), and 42 refnums of kinds lv_object_control, callback, 0x27, class_instance and user_event" } },
-    .{ .name = "dot_net_auto_ref_tails", .statement = "every .NET refnum leads with 1 and names a type that holds ', Version='; every automation refnum leads with 1 and holds entries whose first words are 1 and 4, or 1, 2 and 4", .check = .{ .document = visit(dotNetAutoRef) } },
+    .{ .name = "enum_types_have_items", .statement = "every enumeration type has items", .check = .{ .vi = visit(enumItems) } },
+    .{ .name = "type_codes_named", .statement = "the code of every type, the kind of every refnum and the flavor of every measure is named in the catalog", .check = .{ .vi = visit(codesNamed) }, .expect = .{ .documents = 19, .violations = 42, .reason = "refnums of kinds 0x23, 0x25, 0x26 and 0x27, which the catalog does not name" } },
+    .{ .name = "types_decoded_whole", .statement = "no type holds bytes not decoded", .check = .{ .vi = visit(unknownBytes) }, .expect = .{ .documents = 1501, .violations = 4513, .reason = "the byte after the client of a data value reference (2698), the 16 bytes after the version of a tag refnum (1160 of kinds visa, ivi, user_defined, user_defined_tag and user_defined_tag_flattened, and 3 longer), what follows the kind of a tag type (610), and 42 refnums of kinds lv_object_control, callback, 0x27, class_instance and user_event" } },
+    .{ .name = "dot_net_auto_ref_tails", .statement = "every .NET refnum leads with 1 and names a type that holds ', Version='; every automation refnum leads with 1 and holds entries whose first words are 1 and 4, or 1, 2 and 4", .check = .{ .vi = visit(dotNetAutoRef) } },
     .{ .name = "tag_versions", .statement = "the version every VISA, IVI or user-defined tag refnum holds is the version the settings follow", .check = .{ .vi = tagVersions } },
     .{ .name = "connector_patterns", .statement = "the connector of every function type has a pattern of at most 35 and a turn of 0, 1, 2, 3 or 6, and that of the connector pane a turn of 0, 1 or 2", .check = .{ .vi = connectorPatterns } },
-    .{ .name = "parameter_flag_bits", .statement = "of the parameters of a function type only an output has bit_10, and only one whose type resolves to a refnum of kind class_instance has bit_15", .check = .{ .document = visit(parameterFlags) } },
+    .{ .name = "parameter_flag_bits", .statement = "of the parameters of a function type only an output has bit_10, and only one whose type resolves to a refnum of kind class_instance has bit_15", .check = .{ .vi = visit(parameterFlags) } },
     .{ .name = "connector_function_by_kind", .statement = "the connector pane of a VI is a function type exactly when the VI's kind is none of control, global and polymorphic", .check = .{ .vi = connectorByKind } },
     .{ .name = "heap_types_at_tail", .statement = "the heap types, where there are any, end where the top types end", .check = .{ .vi = heapTypesAtTail }, .expect = .{ .documents = 13, .violations = 13, .reason = "twelve GoCommando VIs and one other keep the heap types away from the end of the top types; why is not known" } },
-    .{ .name = "fixed_point_ranges", .statement = "the minimum and maximum of every fixed-point type are the least and greatest integers of its word length, signed where bit 0x40 of its encoding is set, times 2^(integer word length - word length), and its delta is 2^(integer word length - word length); each value leads with 0 or 1, and with 1 where it is negative", .check = .{ .document = visit(fixedPointRanges) } },
+    .{ .name = "fixed_point_ranges", .statement = "the minimum and maximum of every fixed-point type are the least and greatest integers of its word length, signed where bit 0x40 of its encoding is set, times 2^(integer word length - word length), and its delta is 2^(integer word length - word length); each value leads with 0 or 1, and with 1 where it is negative", .check = .{ .vi = visit(fixedPointRanges) } },
 };

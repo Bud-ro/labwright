@@ -295,7 +295,8 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
         r.as = switch (layout.holds) {
             .control => .{ .control = .{ .flags = 0, .item = 0, .item_code = 0, .parts = .empty } },
             .tag => .{ .tag = .{ .name = .empty, .values = .empty, .library = .empty, .version = undefined } },
-            .none, .class, .event_registration, .dot_net, .auto_ref => undefined,
+            .none => std.mem.zeroes(@TypeOf(r.as)),
+            .class, .event_registration, .dot_net, .auto_ref => undefined,
         };
     }
     if (layout.clients) try c.list(u16, *const Type, &r.clients, ref);
@@ -433,7 +434,7 @@ fn descriptor(r: *Reader, t: *Type, excess: u16) Undecodable!void {
     r.start = start;
     defer r.end, r.start = saved;
     const flags = (try r.take(1))[0];
-    t.* = .{ .code = @fromBackingInt((try r.take(1))[0]), .flags = @bitCast(flags & ~@as(u8, labeled_bit)), .label = .empty, .as = undefined, .unknown = .empty };
+    t.* = .{ .code = @fromBackingInt((try r.take(1))[0]), .flags = @bitCast(flags & ~@as(u8, labeled_bit)), .label = .empty, .as = std.mem.zeroes(@FieldType(Type, "as")), .unknown = .empty };
     try shape(r, t);
     const sh = t.code.shape();
     var label_at = r.end;

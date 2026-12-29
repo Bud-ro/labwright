@@ -555,7 +555,7 @@ class _Builder {
   LvRefusal? _unlowerable;
 
   LvDataflow build() {
-    final root = vi.blockDiagram!.root;
+    final root = vi.blockDiagram.root!;
     final frame = root.children.where((child) => child.kind == LwObjectKind.frame).firstOrNull;
     if (frame == null) lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
     final wires = <LwObject>[];

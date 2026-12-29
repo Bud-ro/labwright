@@ -26,11 +26,12 @@ fn decodedAll(comptime tags: []const []const u8) fn (*Ctx, *const lw.Doc, *const
 }
 
 fn foldedOnDiagram(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const bd = vi.block_diagram orelse return ctx.skip();
-    if (vi.constant_folded.len == 0 and vi.loop_invariant.len == 0) return ctx.skip();
-    for ([_]lw.Slice(*const lw.tree.Object){ vi.constant_folded, vi.loop_invariant }) |all| {
+    const d = &vi.block_diagram;
+    const root = d.root orelse return ctx.skip();
+    if (d.constant_folded.len == 0 and d.loop_invariant.len == 0) return ctx.skip();
+    for ([_]lw.Slice(*const lw.tree.Object){ d.constant_folded, d.loop_invariant }) |all| {
         for (all.items()) |o| {
-            if (!law.inHeap(bd, o)) ctx.fail("object {d} is not of the block diagram", .{o.oid});
+            if (!law.inHeap(root, o)) ctx.fail("object {d} is not of the block diagram", .{o.oid});
         }
     }
 }
@@ -48,8 +49,9 @@ fn nearestStructure(o: *const lw.tree.Object) ?lw.tree.Object.Class {
 }
 
 fn foldedInWhileLoops(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.constant_folded.len == 0) return ctx.skip();
-    for (vi.constant_folded.items()) |o| {
+    const folded = vi.block_diagram.constant_folded;
+    if (folded.len == 0) return ctx.skip();
+    for (folded.items()) |o| {
         const s = nearestStructure(o) orelse continue;
         if (s != .while_loop and s != .timed_loop_node) ctx.fail("folded object {d} lies in a structure of class {t}", .{ o.oid, s });
     }
@@ -70,7 +72,7 @@ fn runTimeMenus(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn maxOidWithHeaps(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.front_panel == null or vi.block_diagram == null) return ctx.skip();
+    if (vi.front_panel.root == null or vi.block_diagram.root == null) return ctx.skip();
     _ = law.undecoded(ctx, doc, &.{"MUID"});
 }
 
@@ -87,14 +89,14 @@ fn pageSetupWords(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn bookmarksOnDiagram(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const b = vi.bookmarks orelse return ctx.skip();
-    const bd = vi.block_diagram orelse return ctx.fail("bookmarks without a block diagram", .{});
-    for (b.unknown_numbered.items()) |n| check(ctx, bd, n.bookmark);
-    for (b.items.items()) |x| check(ctx, bd, x);
+    const b = vi.block_diagram.bookmarks orelse return ctx.skip();
+    const root = vi.block_diagram.root orelse return ctx.fail("bookmarks without a block diagram", .{});
+    for (b.unknown_numbered.items()) |n| check(ctx, root, n.bookmark);
+    for (b.items.items()) |x| check(ctx, root, x);
 }
 
-fn check(ctx: *Ctx, bd: *const lw.tree.Heap, b: lw.info.Bookmarks.Bookmark) void {
-    if (b.label.kind != .label or !law.inHeap(bd, b.label)) ctx.fail("bookmark {s} names object {d}, no label of the block diagram", .{ b.name.items(), b.label.oid });
+fn check(ctx: *Ctx, root: *const lw.tree.Object, b: lw.info.Bookmarks.Bookmark) void {
+    if (b.label.kind != .label or !law.inHeap(root, b.label)) ctx.fail("bookmark {s} names object {d}, no label of the block diagram", .{ b.name.items(), b.label.oid });
     if (std.mem.findScalar(u8, b.name.items(), '#') == null) ctx.fail("bookmark {s} holds no #", .{b.name.items()});
 }
 
@@ -136,17 +138,17 @@ fn polymorphicMenu(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     const menu = vi.polymorphic_menu;
     if (menu.len == 0) return ctx.fail("a polymorphic VI without a menu", .{});
     var instances: usize = 0;
-    for (vi.links.vi.items()) |k| {
+    for (vi.links.items()) |k| {
         if (k.kind == .vivi) instances += 1;
     }
     if (menu.len != instances) ctx.fail("{d} texts for {d} instances", .{ menu.len, instances });
 }
 
 fn objectTagsOwn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.panel_tags == null and vi.diagram_tags == null) return ctx.skip();
-    for ([_]?*const lw.Slice(lw.info.ObjectTags){ vi.panel_tags, vi.diagram_tags }, [_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |all, heap| {
+    if (vi.front_panel.tags == null and vi.block_diagram.tags == null) return ctx.skip();
+    for ([_]?*const lw.Slice(lw.info.ObjectTags){ vi.front_panel.tags, vi.block_diagram.tags }, law.roots(vi)) |all, root| {
         for ((all orelse continue).items()) |t| {
-            if (heap == null or !law.inHeap(heap.?, t.object)) ctx.fail("tags of object {d}, not of its heap", .{t.object.oid});
+            if (root == null or !law.inHeap(root.?, t.object)) ctx.fail("tags of object {d}, not of its heap", .{t.object.oid});
         }
     }
 }
@@ -174,8 +176,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "digests_decoded", .statement = "no BDPW resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("BDPW") } },
     .{ .name = "symbols_decoded", .statement = "no CCST or CPSP resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "CCST", "CPSP" }) } },
     .{ .name = "tags_decoded", .statement = "no VITS resource of a VI or a control stays undecoded", .check = .{ .vi = decoded("VITS") }, .expect = .{ .documents = 203, .violations = 203, .reason = "202 VIs store a VITS resource that holds no tag, which the model holds as none, and LABORATORIOS.vi of LabVIEW 7.0 holds tags of the form before 8.0, whose types nest inline, which the library does not read" } },
-    .{ .name = "icon_edits_decoded", .statement = "every tag NI_IconEditor holds an icon edit and no other tag does: an object of a LabVIEW class whose layers each frame their picture", .check = .{ .document = iconEdits }, .expect = .{ .documents = 145, .violations = 145, .reason = "strings whose leading version ends in a line feed and a byte 1 (140) or 2 (3), and 2 of version 9.0b30 in a carriage return the class follows at once, rather than a carriage return and a zero byte: forms not framed" } },
-    .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels", .check = .{ .document = layerForms } },
+    .{ .name = "icon_edits_decoded", .statement = "every tag NI_IconEditor holds an icon edit and no other tag does: an object of a LabVIEW class whose layers each frame their picture", .check = .{ .vi = iconEdits }, .expect = .{ .documents = 145, .violations = 145, .reason = "strings whose leading version ends in a line feed and a byte 1 (140) or 2 (3), and 2 of version 9.0b30 in a carriage return the class follows at once, rather than a carriage return and a zero byte: forms not framed" } },
+    .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels", .check = .{ .vi = layerForms } },
     .{ .name = "folded_objects_decoded", .statement = "no CNST or LPIN resource of a VI or a control stays undecoded: each names objects of the document", .check = .{ .vi = decodedAll(&.{ "CNST", "LPIN" }) }, .expect = .{ .documents = 49, .violations = 73, .reason = "25 CNST and 48 LPIN resources of 49 VIs name no object, which the model holds as none" } },
     .{ .name = "folded_objects_on_diagram", .statement = "the objects CNST and LPIN name are objects of the block diagram", .check = .{ .vi = foldedOnDiagram } },
     .{ .name = "paths_decoded", .statement = "no HLPP or RTMP resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "HLPP", "RTMP" }) } },
@@ -188,16 +190,16 @@ pub const laws = [_]law.Spec{
 
 fn eachTag(vi: *const lw.Vi, context: anytype, comptime visit: fn (@TypeOf(context), *const lw.info.NamedValue) void) void {
     for (vi.tags.items()) |*t| visit(context, t);
-    for ([_]?*const lw.Slice(lw.info.ObjectTags){ vi.panel_tags, vi.diagram_tags }) |objects| {
+    for ([_]?*const lw.Slice(lw.info.ObjectTags){ vi.front_panel.tags, vi.block_diagram.tags }) |objects| {
         for ((objects orelse continue).items()) |o| {
             for (o.tags.items()) |*t| visit(context, t);
         }
     }
 }
 
-fn iconEdits(ctx: *Ctx, doc: *const lw.Doc) void {
+fn iconEdits(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     var seen = false;
-    eachTag(doc.vi() orelse return ctx.skip(), .{ ctx, &seen }, struct {
+    eachTag(vi, .{ ctx, &seen }, struct {
         fn visit(c: struct { *Ctx, *bool }, t: *const lw.info.NamedValue) void {
             const named = std.mem.eql(u8, t.name.items(), "NI_IconEditor");
             if (named) c[1].* = true;
@@ -219,9 +221,9 @@ fn leadOf(v: lw.types.Data) []const u8 {
     return "another line break";
 }
 
-fn layerForms(ctx: *Ctx, doc: *const lw.Doc) void {
+fn layerForms(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     var seen = false;
-    eachTag(doc.vi() orelse return ctx.skip(), .{ ctx, &seen }, struct {
+    eachTag(vi, .{ ctx, &seen }, struct {
         fn visit(c: struct { *Ctx, *bool }, t: *const lw.info.NamedValue) void {
             const edit = t.icon_edit orelse return;
             c[1].* = true;

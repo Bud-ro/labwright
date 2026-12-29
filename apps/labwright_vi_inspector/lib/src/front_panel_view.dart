@@ -106,7 +106,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
   bool _fitted = false;
   bool _shelfOpen = true;
 
-  late final LwHeap? _panel = widget.document?.doc.vi?.frontPanel;
+  late final LwPanel? _panel = widget.document?.doc.vi?.frontPanel;
 
   late final List<LwPaint> _drawable = _panel?.paint ?? const [];
 
@@ -118,7 +118,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
   );
 
   late final List<LwObject> _dcos = [
-    if (_panel case final panel?) ..._dcosUnder(panel.root),
+    if (_panel?.root case final root?) ..._dcosUnder(root),
   ];
 
   static Iterable<LwObject> _dcosUnder(LwObject o) sync* {

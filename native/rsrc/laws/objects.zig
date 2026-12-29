@@ -15,14 +15,13 @@ const Site = struct { panel: bool, owner: ?*const lw.tree.Object, field: lw.tree
 pub const Held = struct { object: *const lw.tree.Object, fields: []const lw.tree.Field, holder: ?*const lw.tree.Object };
 
 /// DRAFT: Calls those of `visit.object`, `visit.field`, `visit.value`, `visit.record` and `visit.list`
-/// that it declares on every part of the heaps of `doc`.
-pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, visit: anytype) void {
-    const vi = doc.vi() orelse return;
+/// that it declares on every part of the heaps of `vi`, the VI of `doc`.
+pub fn walk(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: anytype) void {
     var depths: law.Depths = .{ .gpa = gpa, .doc = doc };
     defer depths.deinit();
     const w: Walker = .{ .depths = &depths };
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }, [_]bool{ true, false }) |h, panel| {
-        if (h) |heap| w.object(heap.root, null, panel, 0, visit);
+    for (law.roots(vi), [_]bool{ true, false }) |root, panel| {
+        if (root) |r| w.object(r, null, panel, 0, visit);
     }
 }
 
@@ -70,7 +69,7 @@ fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
         any = true;
         ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
     }
-    if (!any and vi.front_panel == null and vi.block_diagram == null) ctx.skip();
+    if (!any and !law.anyHeap(vi)) ctx.skip();
 }
 
 const Oids = struct {
@@ -84,21 +83,11 @@ const Oids = struct {
     }
 };
 
-fn anyHeap(ctx: *Ctx, doc: *const lw.Doc) bool {
-    const vi = doc.vi() orelse {
-        ctx.skip();
-        return false;
-    };
-    if (vi.front_panel != null or vi.block_diagram != null) return true;
-    ctx.skip();
-    return false;
-}
-
-fn oidsUnique(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyHeap(ctx, doc)) return;
+fn oidsUnique(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var oids: Oids = .{ .gpa = ctx.gpa };
     defer oids.seen.deinit(ctx.gpa);
-    walk(ctx.gpa, doc, &oids);
+    walk(ctx.gpa, doc, vi, &oids);
     if (oids.duplicates != 0) ctx.fail("{d} objects share the oid of another", .{oids.duplicates});
 }
 
@@ -111,14 +100,14 @@ const Count = struct {
 };
 
 fn childrenOwned(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyHeap(ctx, doc)) return;
+    if (!law.anyHeap(vi)) return ctx.skip();
     var count: Count = .{};
-    walk(ctx.gpa, doc, &count);
+    walk(ctx.gpa, doc, vi, &count);
     var reached: usize = 0;
     var stack: std.ArrayList(*const lw.tree.Object) = .empty;
     defer stack.deinit(ctx.gpa);
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
-        stack.append(ctx.gpa, (h orelse continue).root) catch law.oom();
+    for (law.roots(vi)) |root| {
+        stack.append(ctx.gpa, root orelse continue) catch law.oom();
     }
     while (stack.pop()) |o| {
         reached += 1;
@@ -145,13 +134,13 @@ const References = struct {
     }
 };
 
-fn referencesResolve(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyHeap(ctx, doc)) return;
+fn referencesResolve(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var oids: Oids = .{ .gpa = ctx.gpa };
     defer oids.seen.deinit(ctx.gpa);
-    walk(ctx.gpa, doc, &oids);
+    walk(ctx.gpa, doc, vi, &oids);
     var refs: References = .{ .oids = &oids, .ctx = ctx };
-    walk(ctx.gpa, doc, &refs);
+    walk(ctx.gpa, doc, vi, &refs);
 }
 
 const Names = struct {
@@ -168,21 +157,21 @@ const Names = struct {
     }
 };
 
-fn names(ctx: *Ctx, doc: *const lw.Doc, classes: bool) void {
-    if (!anyHeap(ctx, doc)) return;
+fn names(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi, classes: bool) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var n: Names = .{ .gpa = ctx.gpa, .classes = classes };
     defer n.unnamed.deinit(ctx.gpa);
-    walk(ctx.gpa, doc, &n);
+    walk(ctx.gpa, doc, vi, &n);
     var it = n.unnamed.keyIterator();
     while (it.next()) |code| ctx.fail("{s} 0x{x:0>3} is not named in the catalog", .{ if (classes) "class" else "field", code.* });
 }
 
-fn classesNamed(ctx: *Ctx, doc: *const lw.Doc) void {
-    names(ctx, doc, true);
+fn classesNamed(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    names(ctx, doc, vi, true);
 }
 
-fn fieldIdsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
-    names(ctx, doc, false);
+fn fieldIdsNamed(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    names(ctx, doc, vi, false);
 }
 
 const Lists = struct {
@@ -198,17 +187,17 @@ const Lists = struct {
     }
 };
 
-fn listItemsInRange(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyHeap(ctx, doc)) return;
+fn listItemsInRange(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var lists: Lists = .{ .ctx = ctx };
-    walk(ctx.gpa, doc, &lists);
+    walk(ctx.gpa, doc, vi, &lists);
 }
 
-fn rootsAreRoots(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyHeap(ctx, doc)) return;
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
-        const heap = h orelse continue;
-        if (heap.root.class != .root) ctx.fail("a heap's root is of class 0x{x:0>4}", .{@backingInt(heap.root.class)});
+fn rootsAreRoots(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
+    for (law.roots(vi)) |r| {
+        const root = r orelse continue;
+        if (root.class != .root) ctx.fail("a heap's root is of class 0x{x:0>4}", .{@backingInt(root.class)});
     }
 }
 
@@ -392,33 +381,33 @@ const ConstValues = struct {
 
 fn visitWith(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn check(ctx: *Ctx, doc: *const lw.Doc, _: *const lw.Vi) void {
-            if (!anyHeap(ctx, doc)) return;
+        fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+            if (!law.anyHeap(vi)) return ctx.skip();
             var v: T = .{ .ctx = ctx };
-            walk(ctx.gpa, doc, &v);
+            walk(ctx.gpa, doc, vi, &v);
         }
     }.check;
 }
 
-fn signalKindsU16(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyHeap(ctx, doc)) return;
+fn signalKindsU16(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var v: SignalKinds = .{ .ctx = ctx, .reserved = false };
-    walk(ctx.gpa, doc, &v);
+    walk(ctx.gpa, doc, vi, &v);
 }
 
-fn signalKindBitsClear(ctx: *Ctx, doc: *const lw.Doc) void {
-    if (!anyHeap(ctx, doc)) return;
+fn signalKindBitsClear(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
     var v: SignalKinds = .{ .ctx = ctx, .reserved = true };
-    walk(ctx.gpa, doc, &v);
+    walk(ctx.gpa, doc, vi, &v);
 }
 
 fn constValuesOnConstants(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyHeap(ctx, doc)) return;
+    if (!law.anyHeap(vi)) return ctx.skip();
     var v: ConstValues = .{ .ctx = ctx };
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     const w: Walker = .{ .depths = &depths };
-    if (vi.block_diagram) |heap| w.object(heap.root, null, false, 0, &v);
+    if (vi.block_diagram.root) |root| w.object(root, null, false, 0, &v);
 }
 
 fn declared(holder: ?lw.tree.Object.Class, id: lw.catalog.FieldId) lw.catalog.Field.Holds {
@@ -475,12 +464,12 @@ const Holding = struct {
 };
 
 fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!anyHeap(ctx, doc)) return;
+    if (!law.anyHeap(vi)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
     var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = vi.types.list.len == 0 };
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |heap| {
-        if (heap) |present| h.fields(depths.fields(0, present.root), null, 0);
+    for (law.roots(vi)) |root| {
+        if (root) |r| h.fields(depths.fields(0, r), null, 0);
     }
 }
 
@@ -506,12 +495,12 @@ const Colors = struct {
 
 const NamedTypes = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
     lowest: ?usize = null,
 
     pub fn value(s: *NamedTypes, v: lw.tree.Value) void {
         if (v.kind != .type) return;
-        const run = s.doc.as.vi.types.heap;
+        const run = s.vi.types.heap;
         const at = (@intFromPtr(v.as.type) -% @intFromPtr(run.ptr)) / @sizeOf(*const lw.types.Type);
         if (at >= run.len) return s.ctx.fail("a field names an entry outside the heap types", .{});
         s.lowest = @min(s.lowest orelse at, at);
@@ -519,9 +508,9 @@ const NamedTypes = struct {
 };
 
 fn typesInRun(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
-    var v: NamedTypes = .{ .ctx = ctx, .doc = doc };
-    walk(ctx.gpa, doc, &v);
+    if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
+    var v: NamedTypes = .{ .ctx = ctx, .vi = vi };
+    walk(ctx.gpa, doc, vi, &v);
     if (v.lowest) |l| {
         if (l != 0) ctx.fail("the first heap type the heaps name is entry {d} of the run", .{l});
     }
@@ -614,16 +603,16 @@ const Rings = struct {
 };
 
 fn ringValues(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
     var v: Rings = .{ .ctx = ctx };
-    walk(ctx.gpa, doc, &v);
+    walk(ctx.gpa, doc, vi, &v);
 }
 
 const objectType = internal.rsrc.heap.typeOf;
 
 const Valued = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
     kind: lw.tree.Object.Kind,
 
     pub fn object(s: *Valued, h: Held) void {
@@ -631,7 +620,7 @@ const Valued = struct {
         if (o.kind != s.kind or o.typeDescIndex == null) return;
         const v = if (o.kind == .dco) o.as.dco.defaultData else o.as.constant.constValue;
         if (v.kind != .typed or v.as.typed.len != 0) return;
-        const values = for (s.doc.as.vi.data_spaces.items()) |d| {
+        const values = for (s.vi.data_spaces.items()) |d| {
             if (d.id == 0) break d.values.len != 0;
         } else false;
         s.ctx.fail("{t} {d} of type {t} holds no value; its data space values are decoded: {}", .{ o.kind, o.oid, o.typeDescIndex.?.*.code, values });
@@ -641,10 +630,10 @@ const Valued = struct {
 fn valued(comptime kind: lw.tree.Object.Kind) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
         fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-            if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+            if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
             if (kind == .dco and (doc.version() == null or doc.version().?.atLeast(10, 0))) return ctx.skip();
-            var v: Valued = .{ .ctx = ctx, .doc = doc, .kind = kind };
-            walk(ctx.gpa, doc, &v);
+            var v: Valued = .{ .ctx = ctx, .vi = vi, .kind = kind };
+            walk(ctx.gpa, doc, vi, &v);
         }
     }.check;
 }
@@ -695,20 +684,20 @@ fn datedData(ctx: *Ctx, owner: *const lw.tree.Object, v: lw.types.Data) void {
 }
 
 fn timestampsDated(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
-        if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, dated);
+    for (law.roots(vi)) |root| {
+        if (root) |r| eachUnder(ctx, &depths, 0, r, dated);
     }
 }
 
 fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.types.list.len == 0 or !anyHeap(ctx, doc)) return ctx.skip();
+    if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
-        if (h) |heap| eachUnder(ctx, &depths, 0, heap.root, typedRead);
+    for (law.roots(vi)) |root| {
+        if (root) |r| eachUnder(ctx, &depths, 0, r, typedRead);
     }
 }
 
@@ -724,19 +713,19 @@ pub const laws = [_]law.Spec{
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },
     .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .vi = childrenOwned } },
-    .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .document = oidsUnique } },
-    .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .document = referencesResolve } },
+    .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .vi = oidsUnique } },
+    .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .vi = referencesResolve } },
     .{ .name = "roots_are_roots", .statement = "the root object of every heap is of class root", .check = .{ .vi = rootsAreRoots } },
-    .{ .name = "list_items_in_range", .statement = "the items of every list ascend by index and lie below its length", .check = .{ .document = listItemsInRange } },
+    .{ .name = "list_items_in_range", .statement = "the items of every list ascend by index and lie below its length", .check = .{ .vi = listItemsInRange } },
     .{
         .name = "classes_named",
         .statement = "the class of every object is named in the catalog; a document violates it once per class it has that is not",
-        .check = .{ .document = classesNamed },
+        .check = .{ .vi = classesNamed },
     },
     .{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
-        .check = .{ .document = fieldIdsNamed },
+        .check = .{ .vi = fieldIdsNamed },
         .expect = .{ .documents = 10067, .violations = 130014, .reason = "objects have fields of 423 ids, and the catalog names 157 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by stdNumMin, 0x221 or stdNumInc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
@@ -745,7 +734,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "tip_texts_text", .statement = "no text of a tip strip holds a byte below 0x20 but tab, line feed and carriage return", .check = .{ .vi = visitWith(TipTexts) }, .expect = .{ .documents = 1, .violations = 1, .reason = "a snippet whose tip strip holds as its third text the four bytes 0, 0, 0 and 1" } },
     .{ .name = "plot_names_text", .statement = "every plot name, field 0x027 of a record of class 0x396, is non-empty text that holds no control character", .check = .{ .vi = visitWith(PlotNames) } },
     .{ .name = "plot_image_lists", .statement = "every list plot_image_list is a field of a panel object of class graph, and each of its items is a record of the fields 0x1f, 0x20 and 0x21 in that order, each a number, a boolean or bytes", .check = .{ .vi = visitWith(PlotImages) } },
-    .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or source_node fits 16 bits, signed or not", .check = .{ .document = signalKindsU16 } },
-    .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or source_node has bits 12 and 13 of its low 16 bits clear", .check = .{ .document = signalKindBitsClear } },
+    .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every object of class signal or source_node fits 16 bits, signed or not", .check = .{ .vi = signalKindsU16 } },
+    .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every object of class signal or source_node has bits 12 and 13 of its low 16 bits clear", .check = .{ .vi = signalKindBitsClear } },
     .{ .name = "const_values_on_constants", .statement = "a block diagram object has a constValue field only if it is of class constant, and at most one", .check = .{ .vi = constValuesOnConstants } },
 };

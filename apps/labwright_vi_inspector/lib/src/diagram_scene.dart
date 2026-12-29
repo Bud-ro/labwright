@@ -448,8 +448,9 @@ final class DiagramScene {
 
   factory DiagramScene.of(LwDocument document) {
     final diagram = document.doc.vi?.blockDiagram;
-    if (diagram == null) return empty;
-    return _SceneBuilder(document, diagram).build();
+    final root = diagram?.root;
+    if (diagram == null || root == null) return empty;
+    return _SceneBuilder(document, root, diagram.paint).build();
   }
 
   final LwDocument? document;
@@ -493,11 +494,12 @@ final class DiagramScene {
 }
 
 final class _SceneBuilder {
-  _SceneBuilder(this.document, this.heap)
+  _SceneBuilder(this.document, this.root, this.heapPaint)
     : _fonts = document.doc.vi?.fonts.items;
 
   final LwDocument document;
-  final LwHeap heap;
+  final LwObject root;
+  final List<LwPaint> heapPaint;
   final List<LwFont>? _fonts;
   final List<SceneObject> _objects = [];
   final Map<LwObject, int> _index = {};
@@ -514,10 +516,10 @@ final class _SceneBuilder {
   }
 
   DiagramScene build() {
-    _walk(heap.root, null);
+    _walk(root, null);
     final drawn = <SceneObject>[];
     final shellWraps = <int, List<Rect>>{};
-    final paint = heap.paint;
+    final paint = heapPaint;
     for (final p in paint) {
       final at = _index[p.object];
       if (at == null) continue;

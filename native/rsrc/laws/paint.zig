@@ -1,4 +1,4 @@
-//! DRAFT: The laws of what a viewer paints of a heap: `Heap.paint`, and the geometry it rests on.
+//! DRAFT: The laws of what a viewer paints of a front panel and a block diagram, and the geometry it rests on.
 
 const std = @import("std");
 
@@ -8,28 +8,28 @@ const lw = internal.lw;
 const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
 
-fn heaps(doc: *const lw.Doc) [2]?*const lw.tree.Heap {
-    const vi = doc.vi() orelse return .{ null, null };
-    return .{ vi.front_panel, vi.block_diagram };
+/// DRAFT: The root and the paint of the front panel and of the block diagram of `vi`.
+fn heaps(vi: *const lw.Vi) [2]struct { ?*const lw.tree.Object, []const lw.geometry.Paint } {
+    return .{ .{ vi.front_panel.root, vi.front_panel.paint.items() }, .{ vi.block_diagram.root, vi.block_diagram.paint.items() } };
 }
 
-fn rowsInHeap(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
-    for (heaps(doc)) |h| {
-        const present = h orelse continue;
-        for (present.paint.items(), 0..) |p, k| {
-            if (!law.inHeap(present, p.object)) ctx.fail("row {d} paints object {d}, of another heap", .{ k, p.object.oid });
+fn rowsInHeap(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
+    for (heaps(vi)) |h| {
+        const root = h[0] orelse continue;
+        for (h[1], 0..) |p, k| {
+            if (!law.inHeap(root, p.object)) ctx.fail("row {d} paints object {d}, of another heap", .{ k, p.object.oid });
             if (p.target) |t| {
-                if (!law.inHeap(present, t)) ctx.fail("the arrow of row {d} points at object {d}, of another heap", .{ k, t.oid });
+                if (!law.inHeap(root, t)) ctx.fail("the arrow of row {d} points at object {d}, of another heap", .{ k, t.oid });
             }
         }
     }
 }
 
-fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
-    for (heaps(doc)) |h| {
-        for ((h orelse continue).paint.items(), 0..) |p, k| {
+fn rowsSayWhat(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
+    for (heaps(vi)) |h| {
+        for (h[1], 0..) |p, k| {
             const o = p.object;
             if (o.class == .signal and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
             if (o.class == .signal and p.wire != o) ctx.fail("row {d} of wire {d} names another wire", .{ k, o.oid });
@@ -41,7 +41,8 @@ fn rowsSayWhat(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
+    const d = &vi.block_diagram;
+    if (d.root == null) return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         if (p.part != .strip) continue;
         const owner = p.object.owner orelse return ctx.fail("strip row {d} paints a root", .{k});
@@ -53,10 +54,10 @@ fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
-fn hiddenLabels(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.front_panel == null and vi.block_diagram == null) return ctx.skip();
-    for (heaps(doc)) |h| {
-        for ((h orelse continue).paint.items(), 0..) |p, k| {
+fn hiddenLabels(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
+    for (heaps(vi)) |h| {
+        for (h[1], 0..) |p, k| {
             if (p.object.class == .text_label and p.object.objFlags.label_hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
         }
     }
@@ -80,7 +81,8 @@ fn firstLabel(found: *?*const lw.tree.Object, o: *const lw.tree.Object) void {
 }
 
 fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
+    const d = &vi.block_diagram;
+    if (d.root == null) return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         const o = p.object;
         if (p.part != .whole or p.flags.shell_wrap or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.tree.Rect{}) or !underConstant(o)) continue;
@@ -106,12 +108,13 @@ const PaneWalk = struct {
 };
 
 fn paneMembers(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
+    const d = &vi.block_diagram;
+    const root = d.root orelse return ctx.skip();
     var painted: std.ArrayList(*const lw.tree.Object) = .empty;
     defer painted.deinit(ctx.gpa);
     var walk: std.ArrayList(*const lw.tree.Object) = .empty;
     defer walk.deinit(ctx.gpa);
-    walk.append(ctx.gpa, d.root) catch law.oom();
+    walk.append(ctx.gpa, root) catch law.oom();
     while (walk.pop()) |o| {
         heap.eachChild(o, &walk, push);
         if (o.class != .pane) continue;
@@ -135,7 +138,8 @@ fn touches(a: lw.tree.Rect, b: lw.tree.Rect) bool {
 }
 
 fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
+    const d = &vi.block_diagram;
+    if (d.root == null) return ctx.skip();
     for (d.paint.items()) |p| {
         if (p.part != .arrow) continue;
         const label = p.object;

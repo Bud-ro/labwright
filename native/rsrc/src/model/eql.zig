@@ -1,10 +1,11 @@
 const std = @import("std");
 
 const Data = @import("types.zig").Data;
+const Diagram = @import("document.zig").Diagram;
 const Doc = @import("document.zig").Doc;
-const Heap = tree.Heap;
 const Llb = @import("document.zig").Llb;
 const Object = tree.Object;
+const Panel = @import("document.zig").Panel;
 const Slice = @import("slice.zig").Slice;
 const tree = @import("tree.zig");
 const Type = @import("types.zig").Type;
@@ -19,7 +20,7 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     if (T == Value) return sameValue(a, b);
     if (T == Data) return sameData(a, b);
     if (T == Type) return sameType(a, b);
-    if (T == Heap) return sameObject(a.root, b.root);
+    if (T == Panel or T == Diagram) return sameHeap(a, b);
     if (T == Doc) return sameDoc(a, b);
     if (T == Llb.Member) return sameMember(a, b);
     if (T == *const Object) return a.oid == b.oid;
@@ -64,6 +65,20 @@ fn sameDoc(a: Doc, b: Doc) bool {
         .llb => eql(a.as.llb, b.as.llb),
         .menu => true,
     };
+}
+
+/// DRAFT: Whether `a` and `b`, two front panels or two block diagrams, hold equal members but those parse computes,
+/// the objects under their roots the same in depth.
+fn sameHeap(a: anytype, b: @TypeOf(a)) bool {
+    const T = @TypeOf(a);
+    if (a.root == null or b.root == null) {
+        if (a.root != null or b.root != null) return false;
+    } else if (!sameObject(a.root.?, b.root.?)) return false;
+    inline for (@typeInfo(T).@"struct".field_names) |name| {
+        if (comptime tree.isComputed(T, name) or std.mem.eql(u8, name, "root")) continue;
+        if (!eql(@field(a, name), @field(b, name))) return false;
+    }
+    return true;
 }
 
 fn sameMember(a: Llb.Member, b: Llb.Member) bool {
@@ -195,8 +210,8 @@ fn expectDeep() !void {
     node.owner = &first;
     moved.owner = &second;
 
-    try std.testing.expect(!eql(Heap{ .root = &first }, Heap{ .root = &second }));
+    try std.testing.expect(!eql(Diagram{ .root = &first }, Diagram{ .root = &second }));
 
     moved.bounds = .{};
-    try std.testing.expect(eql(Heap{ .root = &first }, Heap{ .root = &second }));
+    try std.testing.expect(eql(Diagram{ .root = &first }, Diagram{ .root = &second }));
 }

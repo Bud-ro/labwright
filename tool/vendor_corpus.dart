@@ -428,7 +428,7 @@ Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
 
 void _pathsOf(LwDoc doc, List<LwPath> out) {
   final vi = doc.vi;
-  for (final list in [vi?.links.vi, vi?.links.panel, vi?.links.diagram, vi?.links.dataSpace]) {
+  for (final list in [vi?.links, vi?.frontPanel.links, vi?.blockDiagram.links, vi?.dataSpaceLinks]) {
     for (final link in list ?? const <LwLink>[]) {
       out
         ..add(link.path)

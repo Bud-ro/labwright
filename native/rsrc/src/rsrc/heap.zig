@@ -379,7 +379,7 @@ const Decoder = struct {
         return own;
     }
 
-    fn heap(d: *Decoder, body: []const u8) Undecodable!*const model.Heap {
+    fn heap(d: *Decoder, body: []const u8) Undecodable!*const Object {
         d.depth = 0;
         d.fields.clearRetainingCapacity();
         d.items.clearRetainingCapacity();
@@ -391,7 +391,7 @@ const Decoder = struct {
         if (n.header.id != @backingInt(Tag.root) or n.header.scope != .open) return error.Undecodable;
         const root = try d.value(n, .object, n.header.id);
         if (root.kind != .object or d.at != body.len) return error.Undecodable;
-        return d.bump.create(model.Heap, .{ .root = root.as.object });
+        return root.as.object;
     }
 };
 
@@ -625,7 +625,7 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
 /// DRAFT: A new object of `class` with every member at its default, and the struct of its kind beside it in
 /// one allocation.
 fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
-    const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = undefined, .rest = .empty };
+    const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
     switch (fixed.kind) {
         .other => return b.create(Object, fixed),
         inline .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .label, .part, .constant, .control, .dco, .pane, .arrow, .tip_strip => |k| {
@@ -1122,7 +1122,7 @@ fn create(gpa: std.mem.Allocator, T: type, v: T) error{OutOfMemory}!*const T {
 
 /// DRAFT: Points every reference at the object it names, and makes null every heap that holds a reference
 /// to no object of a heap that is not null, until no more change.
-fn settle(comptime n: usize, heaps: *[n]?*const model.Heap, fixups: []const Fixup, entries: []const Entry) void {
+fn settle(comptime n: usize, heaps: *[n]?*const Object, fixups: []const Fixup, entries: []const Entry) void {
     var changed = true;
     while (changed) {
         changed = false;
@@ -1158,11 +1158,11 @@ pub fn find(entries: []const Entry, oid: u32) ?Entry {
     return if (lo < entries.len and entries[lo].oid == oid) entries[lo] else null;
 }
 
-/// DRAFT: The heaps of one document as read from the bodies of its heap resources, their texts still in the
-/// document's code page; `check` converts them and keeps the heaps that encode back exactly.
+/// DRAFT: The heaps of one document as read from the bodies of its heap resources, each by its root object, their
+/// texts still in the document's code page; `check` keeps the heaps that encode back exactly.
 pub fn Read(comptime n: usize) type {
     return struct {
-        heaps: [n]?*const model.Heap,
+        heaps: [n]?*const Object,
         fixups: []const Fixup,
         entries: []const Entry,
         /// DRAFT: the objects of each heap in the order the file stores them, through which parse works out
@@ -1178,13 +1178,13 @@ pub fn Read(comptime n: usize) type {
 
         /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
         /// reference to an object of a heap that is null.
-        pub fn check(r: *const @This(), scratch: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const model.Heap {
+        pub fn check(r: *const @This(), scratch: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const Object {
             var heaps = r.heaps;
             var failed = false;
             for (&heaps, bodies) |*h, body| {
-                const heap = h.* orelse continue;
+                const root = h.* orelse continue;
                 var c: Comparer = .{ .gpa = scratch, .page = page, .heap_types = r.run, .version = r.version, .body = body.? };
-                encodeRoot(&c, heap.root);
+                encodeRoot(&c, root);
                 if (c.same and c.at == body.?.len) continue;
                 h.* = null;
                 failed = true;
@@ -1200,7 +1200,7 @@ pub fn Read(comptime n: usize) type {
 /// type naming an entry of `run`. A heap is null where its body is null, does not read, or holds a reference to
 /// no object of the document or to one of a heap that is null.
 pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
-    var heaps: [n]?*const model.Heap = @splat(null);
+    var heaps: [n]?*const Object = @splat(null);
     var ranges: [n][2]usize = @splat(.{ 0, 0 });
     var d: Decoder = .{ .scratch = scratch, .arena = arena, .bump = .{ .arena = arena }, .body = &.{}, .at = 0, .version = version, .run = run };
     for (bodies, &ranges, 0..) |body, *range, k| {
@@ -1281,13 +1281,13 @@ const Appender = struct {
     }
 };
 
-/// DRAFT: The body of the heap resource of `heap`, its texts in `page`, as `version` writes it, allocated with
-/// `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), version: ?Version, heap: *const model.Heap) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
+/// DRAFT: The body of the heap resource of the heap under `root`, its texts in `page`, as `version` writes it,
+/// allocated with `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), version: ?Version, root: *const Object) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
     var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .version = version };
     errdefer a.out.deinit(gpa);
     a.put(&@as([length_len]u8, @splat(0)));
-    encodeRoot(&a, heap.root);
+    encodeRoot(&a, root);
     if (a.failed) return error.OutOfMemory;
     if (a.refused) return error.NotInCodePage;
     if (a.out.items.len - length_len > std.math.maxInt(u32)) return error.TooLarge;
@@ -1691,9 +1691,8 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
-    const root = heap.root;
     try std.testing.expectEqual(Object.Class.root, root.class);
     const fields = root.rest.items();
     try std.testing.expectEqual(4, fields.len);
@@ -1713,9 +1712,9 @@ test decode {
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const heap = (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).heaps[0].?;
 
-    const body = try encode(arena.allocator(), .windows_1252, .empty, null, heap);
+    const body = try encode(arena.allocator(), .windows_1252, .empty, null, root);
 
     try std.testing.expectEqualSlices(u8, example, body);
 }
@@ -1814,9 +1813,9 @@ test fieldsOf {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const frame = heap.root.rest.items()[0].value.as.object.as.frame;
+    const frame = root.rest.items()[0].value.as.object.as.frame;
     const primitive = frame.objects.items()[0];
     const holder = primitive.as.primitive.node.terminals.items()[0];
     const part = holder.as.terminal_holder.dcoRef.?;
@@ -1831,7 +1830,7 @@ test fieldsOf {
     var ids: [4]catalog.FieldId = undefined;
     for (try fieldsOf(arena.allocator(), primitive, null), &ids) |f, *id| id.* = f.id;
     try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .shortCount, .primResID }, &ids);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 
 test Read {
@@ -1861,17 +1860,17 @@ test Read {
 
     const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
-    const heap = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const t = heap.root.as.part.textRecField;
-    try std.testing.expectEqual(0, heap.root.rest.len);
+    const t = root.as.part.textRecField;
+    try std.testing.expectEqual(0, root.rest.len);
     try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());
     try std.testing.expectEqual(model.Color{ .high = 1 }, t.backgroundColor);
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 
 fn expectUnfitInRest() !void {
@@ -1887,10 +1886,10 @@ fn expectUnfitInRest() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const heap = (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).heaps[0].?;
 
-    try std.testing.expectEqual(catalog.FieldId.textRecField, heap.root.rest.items()[0].id);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+    try std.testing.expectEqual(catalog.FieldId.textRecField, root.rest.items()[0].id);
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 
 test lifts {
@@ -1916,12 +1915,12 @@ test lifts {
 
     const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
-    const heap = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
-    const c = heap.root.as.case_structure;
+    const c = root.as.case_structure;
     try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .lowBound = .inclusive, .highBound = .inclusive, .frame = 1 }, c.selectRangeList.items()[0]);
     try std.testing.expectEqualStrings("ab", c.selectStringList.items()[0].items());
     try std.testing.expectEqualStrings("longer", c.selectStringList.items()[1].items());
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, heap));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
     try expectUnfitInRest();
 }

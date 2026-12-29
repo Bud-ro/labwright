@@ -10,23 +10,13 @@ const objects = @import("objects.zig");
 const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
 
-fn anyHeap(ctx: *Ctx, doc: *const lw.Doc) bool {
-    const vi = doc.vi() orelse {
-        ctx.skip();
-        return false;
-    };
-    if (vi.front_panel != null or vi.block_diagram != null) return true;
-    ctx.skip();
-    return false;
-}
-
 fn visitWith(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
         fn check(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-            if (!anyHeap(ctx, doc)) return;
-            var v: T = .{ .ctx = ctx, .doc = doc };
-            for ([_]?*const lw.tree.Heap{ vi.front_panel, vi.block_diagram }) |h| {
-                if (h) |present| Walk(T).object(&v, present.root, null);
+            if (!law.anyHeap(vi)) return ctx.skip();
+            var v: T = .{ .ctx = ctx, .doc = doc, .vi = vi };
+            for (law.roots(vi)) |root| {
+                if (root) |r| Walk(T).object(&v, r, null);
             }
             if (@hasDecl(T, "deinit")) v.deinit();
         }
@@ -63,11 +53,12 @@ fn Walk(T: type) type {
 const Lifted = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Lifted, held: objects.Held) void {
         for (held.object.rest.items()) |f| {
             if (!heap.lifts(held.object.kind, f.id)) continue;
-            if (f.id == .typeDescIndex and f.value.kind == .number and s.doc.as.vi.types.heap.len == 0) {
+            if (f.id == .typeDescIndex and f.value.kind == .number and s.vi.types.heap.len == 0) {
                 s.ctx.fail("typeDescIndex {d} of a document whose heap types are not decoded stays in rest", .{f.value.as.number});
             } else if (f.id == .textRecField and f.value.kind == .number) {
                 s.ctx.fail("textRecField {d} of a file of {d}.{d} stays in rest", .{ f.value.as.number, s.doc.version().?.major, s.doc.version().?.minor });
@@ -79,6 +70,7 @@ const Lifted = struct {
 const Ordered = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
     depths: ?law.Depths = null,
 
     fn deinit(s: *Ordered) void {
@@ -100,6 +92,7 @@ const named_flags: u32 = @bitCast(lw.tree.Object.Flags{ .indicator = true, .labe
 const FlagBits = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
     seen: u32 = 0,
 
     pub fn object(s: *FlagBits, held: objects.Held) void {
@@ -114,6 +107,7 @@ const FlagBits = struct {
 const Owners = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Owners, held: objects.Held) void {
         if (held.object.owner != held.holder) s.ctx.fail("object {d} names an owner other than the object that holds it", .{held.object.oid});
@@ -127,6 +121,7 @@ fn classOf(p: ?*const lw.tree.Object) u16 {
 const Kinds = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     fn each(s: *Kinds, o: *const lw.tree.Object, comptime what: []const u8, all: anytype, want: lw.tree.Object.Class) void {
         for (all) |item| {
@@ -186,6 +181,7 @@ const Kinds = struct {
 const Constants = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Constants, held: objects.Held) void {
         const o = held.object;

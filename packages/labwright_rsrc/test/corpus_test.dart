@@ -28,8 +28,8 @@ Iterable<LwObject> objects(LwObject root) sync* {
   }
 }
 
-Iterable<LwObject> diagram(LwDoc doc) => switch (doc.vi?.blockDiagram) {
-  final bd? => objects(bd.root),
+Iterable<LwObject> diagram(LwDoc doc) => switch (doc.vi?.blockDiagram.root) {
+  final root? => objects(root),
   null => const [],
 };
 
@@ -92,7 +92,7 @@ void main() {
           if (wire.source case final source?) expect(source.terminalHolder?.wire, o, reason: path);
         }
       }
-      for (final p in file.doc.vi?.blockDiagram?.paint ?? const <LwPaint>[]) {
+      for (final p in file.doc.vi?.blockDiagram.paint ?? const <LwPaint>[]) {
         painted++;
         expect(p.object.oid, isNonZero);
       }
@@ -119,7 +119,7 @@ void main() {
           t.code.name != null && lwCatalog.typeCodes.any((r) => r.code == t.code && r.shape == LwTypeShape.numeric),
         );
       }
-      for (final list in [vi.links.vi, vi.links.diagram, vi.links.panel]) {
+      for (final list in [vi.links, vi.blockDiagram.links, vi.frontPanel.links]) {
         for (final link in list) {
           links++;
           expect(link.name.join(':'), isA<String>());

@@ -35,12 +35,12 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
         }
     };
     var heaps: Heaps = .{ .inner = visit };
-    @import("objects.zig").walk(gpa, doc, &heaps);
+    @import("objects.zig").walk(gpa, doc, vi, &heaps);
     for (vi.types.list.items()) |*t| typeTexts(t, visit);
     each(vi.libraries, visit);
     for (vi.fonts.items.items()) |x| visit.text(x.name.items());
     visit.text(vi.description.items());
-    visit.text(vi.window_title.items());
+    visit.text(vi.front_panel.title.items());
     visit.text(vi.help.url.items());
     visit.text(vi.help.tag.items());
     each(vi.selector_names, visit);
@@ -53,7 +53,7 @@ fn viTexts(gpa: std.mem.Allocator, doc: *const lw.Doc, vi: *const lw.Vi, visit: 
             visit.text(x.value.items());
         }
     }
-    for ([_]lw.Slice(lw.links.Link){ vi.links.vi, vi.links.panel, vi.links.diagram, vi.links.data_space }) |l| {
+    for ([_]lw.Slice(lw.links.Link){ vi.links, vi.front_panel.links, vi.block_diagram.links, vi.data_space_links }) |l| {
         for (l.items()) |*link| linkTexts(link, visit);
     }
 }

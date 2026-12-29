@@ -40,7 +40,7 @@ class ViOverview {
       kind: doc.kind,
       name: vi?.name ?? '',
       version: version == null ? null : versionText(version),
-      title: switch (vi?.windowTitle) {
+      title: switch (vi?.frontPanel.title) {
         null || '' => null,
         final title => title,
       },
@@ -59,15 +59,15 @@ class ViOverview {
           EmbeddedFile(name: held.vi?.name ?? '', doc: held),
       ],
       undecodedCount: doc.undecoded.length,
-      hasFrontPanel: vi?.frontPanel != null,
-      hasBlockDiagram: vi?.blockDiagram != null,
+      hasFrontPanel: vi?.frontPanel.root != null,
+      hasBlockDiagram: vi?.blockDiagram.root != null,
       hasConnectorPane:
           vi?.types.connectorPane?.function?.parameters.isNotEmpty ?? false,
       hasLinks: [
-        vi?.links.vi,
-        vi?.links.panel,
-        vi?.links.diagram,
-        vi?.links.dataSpace,
+        vi?.links,
+        vi?.frontPanel.links,
+        vi?.blockDiagram.links,
+        vi?.dataSpaceLinks,
       ].any((l) => l != null && l.isNotEmpty),
     );
   }

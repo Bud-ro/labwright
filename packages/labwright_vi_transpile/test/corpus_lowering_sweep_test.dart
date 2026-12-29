@@ -494,7 +494,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
 }
 
 Iterable<LwObject> _diagramObjects(LvViUnit unit) sync* {
-  final pending = [unit.vi.blockDiagram!.root];
+  final pending = [unit.vi.blockDiagram.root!];
   while (pending.isNotEmpty) {
     final object = pending.removeLast();
     yield object;

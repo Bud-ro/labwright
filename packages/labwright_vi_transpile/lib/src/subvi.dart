@@ -54,7 +54,7 @@ class LvViUnit {
     } on LwException {
       return null;
     }
-    if (document.doc.vi?.blockDiagram != null) {
+    if (document.doc.vi?.blockDiagram.root != null) {
       return LvViUnit._parsed(fileName: fileName, document: document, path: path);
     }
     document.release();
@@ -68,7 +68,7 @@ class LvViUnit {
   late final List<LwLink> links =
       _links ??
       [
-        for (final link in vi.links.diagram)
+        for (final link in vi.blockDiagram.links)
           if (link.kind == LwLinkKind.iuvi) link,
       ];
 
@@ -85,7 +85,7 @@ class LvViUnit {
       object.children.forEach(visit);
     }
 
-    if (vi.frontPanel case final panel?) visit(panel.root);
+    if (vi.frontPanel.root case final root?) visit(root);
     return terminals;
   }();
 

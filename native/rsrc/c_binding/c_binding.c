@@ -114,7 +114,7 @@ static void check_file(const char *path) {
   if (!doc) return;
   counts n = {0};
   const lw_vi *vi = vi_of(doc);
-  if (vi && vi->block_diagram) walk(vi->block_diagram->root, NULL, &n);
+  if (vi && vi->block_diagram.root) walk(vi->block_diagram.root, NULL, &n);
   uint8_t *inflated = NULL, *stored = NULL, *again = NULL;
   size_t inflated_len = 0, stored_len = 0, again_len = 0;
   EXPECT(lw_emit(doc, LW_DOC_FORM_INFLATED, &inflated, &inflated_len) == LW_STATUS_OK && inflated_len > 0);

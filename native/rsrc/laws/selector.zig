@@ -191,9 +191,9 @@ const Labels = struct {
 };
 
 fn labelsMatch(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
+    const root = vi.block_diagram.root orelse return ctx.skip();
     var s: Labels = .{ .ctx = ctx };
-    s.object(d.root);
+    s.object(root);
 }
 
 pub const laws = [_]law.Spec{

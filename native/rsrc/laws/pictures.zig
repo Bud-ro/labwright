@@ -83,8 +83,7 @@ fn walkImages(ctx: *Ctx, o: *const lw.tree.Object) void {
 }
 
 fn xnodesDrawn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    const d = vi.block_diagram orelse return ctx.skip();
-    walkImages(ctx, d.root);
+    walkImages(ctx, vi.block_diagram.root orelse return ctx.skip());
 }
 
 fn metafilesDecoded(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {

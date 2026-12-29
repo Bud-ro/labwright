@@ -15,12 +15,8 @@ const Front = struct {
     dcos: std.ArrayList(*const lw.tree.Object) = .empty,
     parameters: []const @FieldType(@FieldType(lw.types.Type, "as"), "function").Parameter = &.{},
 
-    fn of(ctx: *Ctx, doc: *const lw.Doc) ?Front {
-        const vi = doc.vi() orelse {
-            ctx.skip();
-            return null;
-        };
-        const fp = vi.front_panel orelse {
+    fn of(ctx: *Ctx, vi: *const lw.Vi) ?Front {
+        const root = vi.front_panel.root orelse {
             ctx.skip();
             return null;
         };
@@ -29,7 +25,7 @@ const Front = struct {
             if (c.*.code == .function) p.parameters = c.*.as.function.parameters.items();
         }
         var collect: Collect = .{ .gpa = ctx.gpa, .into = &p.dcos };
-        collect.object(fp.root);
+        collect.object(root);
         return p;
     }
 
@@ -73,8 +69,8 @@ fn isVoid(t: *const lw.types.Type) bool {
     return t.code == .void;
 }
 
-fn slotsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
-    var p = Front.of(ctx, doc) orelse return;
+fn slotsNamed(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     var seen: std.bit_set.Static(max_dcos) = .empty;
@@ -91,8 +87,8 @@ fn slotsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn slotsBound(ctx: *Ctx, doc: *const lw.Doc) void {
-    var p = Front.of(ctx, doc) orelse return;
+fn slotsBound(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     for (p.parameters, 0..) |param, k| {
@@ -100,8 +96,8 @@ fn slotsBound(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn outputsAreIndicators(ctx: *Ctx, doc: *const lw.Doc) void {
-    var p = Front.of(ctx, doc) orelse return;
+fn outputsAreIndicators(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     for (p.parameters, 0..) |param, k| {
@@ -110,8 +106,8 @@ fn outputsAreIndicators(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn typesAgree(ctx: *Ctx, doc: *const lw.Doc) void {
-    var p = Front.of(ctx, doc) orelse return;
+fn typesAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     const own = if (doc.version()) |v| !v.atLeast(8, 6) else false;
@@ -124,8 +120,8 @@ fn typesAgree(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn labelsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
-    var p = Front.of(ctx, doc) orelse return;
+fn labelsAgree(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     for (p.parameters, 0..) |param, k| {
@@ -136,10 +132,10 @@ fn labelsAgree(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
-fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc) void {
+fn labelsNameTypes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     const v = doc.version() orelse return ctx.skip();
     if (v.atLeast(8, 6)) return ctx.skip();
-    var p = Front.of(ctx, doc) orelse return;
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     for (p.dcos.items) |d| {
         const t = (d.typeDescIndex orelse continue).*;
@@ -177,7 +173,7 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     const space = for (vi.data_spaces.items()) |d| {
         if (d.id == 0 and d.values.len != 0) break d;
     } else return ctx.skip();
-    var p = Front.of(ctx, doc) orelse return;
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
     defer arena.deinit();
@@ -200,20 +196,20 @@ fn defaultsAgree(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
-fn controlFiles(ctx: *Ctx, doc: *const lw.Doc) void {
+fn controlFiles(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (doc.kind != .control) return ctx.skip();
-    var p = Front.of(ctx, doc) orelse return;
+    var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.dcos.items.len > 1) ctx.fail("{d} DCOs in a control", .{p.dcos.items.len});
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "pane_slots_named", .statement = "the conNum of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .document = slotsNamed } },
-    .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose conNum is its place", .check = .{ .document = slotsBound } },
-    .{ .name = "pane_outputs_are_indicators", .statement = "a parameter of the connector pane is an output exactly when the DCO of its slot is an indicator", .check = .{ .document = outputsAreIndicators } },
-    .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .document = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
-    .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .document = labelsAgree } },
-    .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .document = labelsNameTypes } },
+    .{ .name = "pane_slots_named", .statement = "the conNum of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
+    .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose conNum is its place", .check = .{ .vi = slotsBound } },
+    .{ .name = "pane_outputs_are_indicators", .statement = "a parameter of the connector pane is an output exactly when the DCO of its slot is an indicator", .check = .{ .vi = outputsAreIndicators } },
+    .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .vi = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
+    .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .vi = labelsAgree } },
+    .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .vi = labelsNameTypes } },
     .{ .name = "control_defaults_agree", .statement = "a DCO that stores a defaultData and whose tdOffset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .vi = defaultsAgree } },
-    .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .document = controlFiles } },
+    .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .vi = controlFiles } },
 };

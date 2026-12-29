@@ -156,11 +156,21 @@ pub const Depths = struct {
     }
 };
 
-/// DRAFT: Whether `o` is an object of `heap`.
-pub fn inHeap(heap: *const lw.tree.Heap, o: *const lw.tree.Object) bool {
+/// DRAFT: The roots of the front panel and the block diagram of `vi`, each null where it is not decoded.
+pub fn roots(vi: *const lw.Vi) [2]?*const lw.tree.Object {
+    return .{ vi.front_panel.root, vi.block_diagram.root };
+}
+
+/// DRAFT: Whether `vi` holds its front panel or its block diagram decoded.
+pub fn anyHeap(vi: *const lw.Vi) bool {
+    return vi.front_panel.root != null or vi.block_diagram.root != null;
+}
+
+/// DRAFT: Whether `o` is an object of the heap under `root`.
+pub fn inHeap(root: *const lw.tree.Object, o: *const lw.tree.Object) bool {
     var at: ?*const lw.tree.Object = o;
     while (at) |x| : (at = x.owner) {
-        if (x == heap.root) return true;
+        if (x == root) return true;
     }
     return false;
 }

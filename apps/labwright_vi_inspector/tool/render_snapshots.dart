@@ -98,7 +98,7 @@ void main() {
         final table = isFrontPanel ? null : DiagramScene.of(document);
         final modelMs = lap();
         if (isFrontPanel
-            ? document.doc.vi?.frontPanel == null
+            ? document.doc.vi?.frontPanel.root == null
             : table!.isEmpty) {
           return;
         }

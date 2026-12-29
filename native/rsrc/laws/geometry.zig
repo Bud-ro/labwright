@@ -12,7 +12,7 @@ const route = internal.rsrc.route;
 
 /// DRAFT: Calls `visit.object(o)` on every object of the block diagram of `doc`.
 fn walk(vi: *const lw.Vi, visit: anytype) void {
-    if (vi.block_diagram) |d| Walk(@TypeOf(visit)).object(visit, d.root);
+    if (vi.block_diagram.root) |root| Walk(@TypeOf(visit)).object(visit, root);
 }
 
 fn Walk(V: type) type {
@@ -36,9 +36,9 @@ fn Walk(V: type) type {
 
 fn check(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     return struct {
-        fn run(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-            if (vi.block_diagram == null) return ctx.skip();
-            var v: T = .{ .ctx = ctx, .doc = doc };
+        fn run(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+            if (vi.block_diagram.root == null) return ctx.skip();
+            var v: T = .{ .ctx = ctx, .vi = vi };
             walk(vi, &v);
         }
     }.run;
@@ -46,7 +46,7 @@ fn check(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
 
 const RoutesRead = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *RoutesRead, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -59,7 +59,7 @@ const RoutesRead = struct {
 
 const RouteShapes = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *RouteShapes, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -87,7 +87,7 @@ fn partClass(t: *const lw.tree.Object) []const u8 {
 
 const PathsClose = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *PathsClose, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -106,7 +106,7 @@ const PathsClose = struct {
 
 const TreesReach = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *TreesReach, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -124,7 +124,7 @@ const TreesReach = struct {
 
 const Walked = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Walked, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -145,7 +145,7 @@ const Walked = struct {
 
 const AxisAligned = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *AxisAligned, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -157,7 +157,7 @@ const AxisAligned = struct {
 
 const EndsOnSegments = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *EndsOnSegments, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -177,7 +177,7 @@ const max_depth = 6;
 
 const Depths = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Depths, o: *const lw.tree.Object) void {
         if (o.class != .signal) return;
@@ -190,7 +190,7 @@ const Depths = struct {
 
 const DepthsCount = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *DepthsCount, o: *const lw.tree.Object) void {
         if (o.kind != .wire) return;
@@ -204,7 +204,7 @@ const DepthsCount = struct {
 
 const Square = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Square, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
@@ -215,7 +215,7 @@ const Square = struct {
 
 const Named = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Named, o: *const lw.tree.Object) void {
         if (o.kind != .primitive) return;
@@ -229,7 +229,7 @@ const Named = struct {
 
 const Indexing = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *Indexing, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
@@ -260,7 +260,7 @@ const basic_segments = [_][2]lw.tree.Point{
 
 const BasicRoutes = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
     at: usize = 0,
 
     pub fn object(s: *BasicRoutes, o: *const lw.tree.Object) void {
@@ -274,19 +274,19 @@ const BasicRoutes = struct {
     }
 };
 
-fn basicRoutes(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
-    if (!std.mem.endsWith(u8, ctx.path, basic_snippet) or vi.block_diagram == null) return ctx.skip();
-    var v: BasicRoutes = .{ .ctx = ctx, .doc = doc };
+fn basicRoutes(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!std.mem.endsWith(u8, ctx.path, basic_snippet) or vi.block_diagram.root == null) return ctx.skip();
+    var v: BasicRoutes = .{ .ctx = ctx, .vi = vi };
     walk(vi, &v);
     if (v.at != basic_segments.len) ctx.fail("{d} segments, not {d}", .{ v.at, basic_segments.len });
 }
 
 const PaneMembers = struct {
     ctx: *Ctx,
-    doc: *const lw.Doc,
+    vi: *const lw.Vi,
 
     pub fn object(s: *PaneMembers, o: *const lw.tree.Object) void {
-        if (o.class != .pane or o.owner == null or !law.inHeap(s.doc.as.vi.block_diagram.?, o)) return;
+        if (o.class != .pane or o.owner == null or !law.inHeap(s.vi.block_diagram.root.?, o)) return;
         const a = o.area;
         if (@as(i32, a.right) - a.left <= collapsed or @as(i32, a.bottom) - a.top <= collapsed) return;
         for (o.as.pane.objects.items()) |m| {
