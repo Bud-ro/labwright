@@ -714,9 +714,14 @@ pub const order = [_]FieldId{
 
 /// DRAFT: A field that the objects of `classes` write just before or just after another, not where
 /// `order` puts it.
-pub const Placement = struct { classes: []const Class, field: FieldId, side: Side, of: FieldId };
+pub const Placement = struct {
+    classes: []const Class,
+    field: FieldId,
+    side: Side,
+    of: FieldId,
 
-pub const Side = enum(u8) { before, after };
+    pub const Side = enum(u8) { before, after };
+};
 
 pub const placements = [_]Placement{
     .{ .classes = &.{ .numeric, .slide, .enum_ring }, .field = .dsw, .side = .before, .of = unnamed(0x054) },
@@ -1279,15 +1284,19 @@ pub const primitives = [_]Primitive{
 /// DRAFT: The side of the square node of a built-in function, in pixels.
 pub const primitive_side = 32;
 
-/// DRAFT: One of the two axes of the heap's coordinates.
-pub const Axis = enum(u8) { v, h };
-
 // TODO: measured from the wires of the corpus; whether a connector pattern gives these offsets is not known.
 /// DRAFT: Where the termBounds of the terminals of a built-in function count from in its node, along one axis,
 /// for the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
 /// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
 /// the box leaves an odd count of pixels.
-pub const IconOffset = struct { id: u32, axis: Axis, at: i16 };
+pub const IconOffset = struct {
+    id: u32,
+    axis: Axis,
+    at: i16,
+
+    /// DRAFT: One of the two axes of the heap's coordinates.
+    pub const Axis = enum(u8) { v, h };
+};
 
 pub const icon_offsets = [_]IconOffset{
     .{ .id = 1062, .axis = .h, .at = 6 },

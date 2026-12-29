@@ -32,6 +32,28 @@ pub const Route = extern struct {
         /// DRAFT: runs that fork to reach three ends or more
         tree,
     };
+
+    /// DRAFT: What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate
+    /// of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
+    /// left for `back`, a direction that goes back the way the route came becoming left.
+    pub const Turn = enum(u8) {
+        /// DRAFT: turn toward the right or down
+        positive = 0,
+        /// DRAFT: turn toward the left or up
+        negative = 1,
+        // TODO: seen in routes that store marks; what it does is not known.
+        unknown_2 = 2,
+        /// DRAFT: return to the latest fork with a direction not yet taken, and take it
+        back = 3,
+        /// DRAFT: fork up, down and right
+        cross = 4,
+        /// DRAFT: fork down and right
+        down_right = 5,
+        /// DRAFT: fork up and right
+        up_right = 6,
+        /// DRAFT: fork up and down
+        up_down = 7,
+    };
 };
 
 /// DRAFT: A set of the four directions a run leaves a point in.
@@ -44,28 +66,6 @@ pub const Headings = packed struct(u8) {
     unknown_4: u4 = 0,
 };
 
-/// DRAFT: What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate
-/// of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
-/// left for `back`, a direction that goes back the way the route came becoming left.
-pub const Turn = enum(u8) {
-    /// DRAFT: turn toward the right or down
-    positive = 0,
-    /// DRAFT: turn toward the left or up
-    negative = 1,
-    // TODO: seen in routes that store marks; what it does is not known.
-    unknown_2 = 2,
-    /// DRAFT: return to the latest fork with a direction not yet taken, and take it
-    back = 3,
-    /// DRAFT: fork up, down and right
-    cross = 4,
-    /// DRAFT: fork down and right
-    down_right = 5,
-    /// DRAFT: fork up and right
-    up_right = 6,
-    /// DRAFT: fork up and down
-    up_down = 7,
-};
-
 /// DRAFT: A straight run of a wire between two points of the heap's coordinates.
 pub const Segment = extern struct {
     from: Point,
@@ -74,17 +74,17 @@ pub const Segment = extern struct {
     from_fork: Fork = .none,
     /// DRAFT: the fork of the route at `to`
     to_fork: Fork = .none,
-};
 
-/// DRAFT: How a route forks at a point: by a turn that forks, or at its first point by starting in several
-/// directions.
-pub const Fork = enum(u8) {
-    none,
-    cross,
-    down_right,
-    up_right,
-    up_down,
-    start,
+    /// DRAFT: How a route forks at a point: by a turn that forks, or at its first point by starting in several
+    /// directions.
+    pub const Fork = enum(u8) {
+        none,
+        cross,
+        down_right,
+        up_right,
+        up_down,
+        start,
+    };
 };
 
 /// DRAFT: Where the runs of a wire meet one of its ends.

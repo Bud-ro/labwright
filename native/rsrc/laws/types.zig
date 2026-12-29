@@ -203,7 +203,7 @@ const Scaled = struct {
         return .{ .m = x.m >> shift, .e = x.e + shift };
     }
 
-    fn of(v: lw.types.FixedPoint.Value) Scaled {
+    fn of(v: lw.types.Type.FixedPoint.Value) Scaled {
         return .{ .m = v.mantissa, .e = v.integer_word_length - @as(i32, v.word_length) };
     }
 };
@@ -219,7 +219,7 @@ fn fixedPointRanges(ctx: *Ctx, t: *const lw.types.Type) void {
     const e = x.integer_word_length - @as(i32, x.word_length);
     const top: u7 = @intCast(x.word_length - @intFromBool(signed));
     const want = [_]Scaled{ .{ .m = if (signed) -(@as(i128, 1) << top) else 0, .e = e }, .{ .m = (@as(i128, 1) << top) - 1, .e = e }, .{ .m = 1, .e = e } };
-    for (want, [_]lw.types.FixedPoint.Value{ x.minimum, x.maximum, x.delta }, [_][]const u8{ "minimum", "maximum", "delta" }) |w, v, name| {
+    for (want, [_]lw.types.Type.FixedPoint.Value{ x.minimum, x.maximum, x.delta }, [_][]const u8{ "minimum", "maximum", "delta" }) |w, v, name| {
         const got = Scaled.of(v).reduced();
         const r = w.reduced();
         if (got.m != r.m or got.e != r.e) ctx.fail("the {s} is {d} * 2^{d}, not {d} * 2^{d}", .{ name, got.m, got.e, r.m, r.e });

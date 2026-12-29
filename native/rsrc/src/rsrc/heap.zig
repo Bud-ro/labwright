@@ -13,7 +13,7 @@ const CodePage = text.CodePage;
 const Data = types.Data;
 const DataSpace = types.DataSpace;
 const Field = model.Field;
-const Item = model.Item;
+const Item = model.Value.List.Item;
 const Object = model.Object;
 const Bytes = @import("../model/slice.zig").Bytes;
 const Slice = @import("../model/slice.zig").Slice;
@@ -245,7 +245,7 @@ const Decoder = struct {
                 }
                 if (a.are(.{ .class = true })) return .{ .kind = .record, .as = .{ .record = try d.record(n) } };
                 if (!a.are(.{ .elements = true })) return error.Undecodable;
-                const l = try d.bump.create(model.List, .{ .len = a.elements, .items = .of(try d.list(n.header.id, holder.decl(id))) });
+                const l = try d.bump.create(model.Value.List, .{ .len = a.elements, .items = .of(try d.list(n.header.id, holder.decl(id))) });
                 return .{ .kind = .list, .as = .{ .list = l } };
             },
             .leaf => {
@@ -537,7 +537,7 @@ fn fits(T: type, v: Value) ?bool {
 }
 
 /// DRAFT: Whether the items of `l` are all there, each at its place.
-fn whole(l: *const model.List) bool {
+fn whole(l: *const model.Value.List) bool {
     if (l.len != l.items.len) return false;
     for (l.items.items(), 0..) |item, k| {
         if (item.index != k) return false;
@@ -832,7 +832,7 @@ fn holdsOf(id: catalog.FieldId) catalog.Holds {
 
 /// DRAFT: How many references the items of `l` hold, or null when an item is not an object or a reference
 /// or the items leave one out.
-fn references(l: *const model.List) ?usize {
+fn references(l: *const model.Value.List) ?usize {
     if (l.len != l.items.len) return null;
     var n: usize = 0;
     for (l.items.items(), 0..) |item, k| {
@@ -853,9 +853,9 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         model.Rect => return if (v.kind == .rect) v.as.rect else null,
         model.Point => return if (v.kind == .point) v.as.point else null,
         model.Color => return if (v.kind == .color) v.as.color else null,
-        model.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
+        model.Object.Flags, u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
-        model.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
+        model.Wire.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
         ?*const *const Type => return if (v.kind == .type) v.as.type else null,
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
@@ -967,9 +967,9 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v } },
         model.Point => .{ .kind = .point, .as = .{ .point = v } },
         model.Color => .{ .kind = .color, .as = .{ .color = v } },
-        model.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
+        model.Object.Flags, u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
-        model.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
+        model.Wire.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
         ?*const Object => pointed(o, v),
         Data => .{ .kind = .data, .as = .{ .data = get(m, o) } },
@@ -1051,7 +1051,7 @@ fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) erro
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);
     for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, p) };
-    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
+    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
 }
 
 /// DRAFT: The value of `v`, of `T`, a member of a struct of a record kind, a record or a run of records or
@@ -1079,7 +1079,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
     const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
     const items = try gpa.alloc(Item, v.len);
     for (items, v.items(), 0..) |*item, *x, at| item.* = .{ .index = @intCast(at), .value = try plainValue(gpa, R, x) };
-    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.List, .{ .len = @intCast(v.len), .items = .of(items) }) } };
+    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(v.len), .items = .of(items) }) } };
 }
 
 /// DRAFT: Writes `v`, of `T`, a member of a struct of a record kind, a record or a run of records or texts, as

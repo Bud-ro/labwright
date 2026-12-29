@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwFlags;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectFlags;
 
 const int _optionKeyBase = -0x1800000000000000;
 const int _optionShift = 8;
@@ -96,7 +96,7 @@ enum PrimIconOption {
 
   final String suffix;
 
-  bool on(LwFlags flags) => switch (this) {
+  bool on(LwObjectFlags flags) => switch (this) {
     lines => flags.readLines,
     legacyData => flags.convertLegacy,
   };

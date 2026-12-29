@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwClass,
-        LwFork,
+        LwSegmentFork,
         LwImageForm,
         LwObject,
         LwPaint,
@@ -2461,8 +2461,8 @@ class BdDiagramPainter extends CustomPainter {
         legs.add([from]);
       }
       legs.last.add(to);
-      if (segment.fromFork != LwFork.none) junctions.add(from);
-      if (segment.toFork != LwFork.none) junctions.add(to);
+      if (segment.fromFork != LwSegmentFork.none) junctions.add(from);
+      if (segment.toFork != LwSegmentFork.none) junctions.add(to);
     }
     legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     if (junctions.isEmpty) _meetArt(wire, legs);

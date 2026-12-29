@@ -49,7 +49,7 @@ LvSignature lvSignature(List<LvTerminal> terminals, LvErrorMode mode) {
 }
 
 List<LvTerminal> lvTerminals(LwType? conpane) => [
-  for (final parameter in conpane?.function?.parameters ?? const <LwFunctionParameter>[])
+  for (final parameter in conpane?.function?.parameters ?? const <LwTypeFunctionParameter>[])
     LvTerminal(
       parameter.type.lvLabel ?? '',
       mapLvType(parameter.type),

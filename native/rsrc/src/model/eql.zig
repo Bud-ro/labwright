@@ -139,7 +139,7 @@ fn sameType(a: Type, b: Type) bool {
     };
 }
 
-fn sameRefnum(a: @import("types.zig").Refnum, b: @import("types.zig").Refnum) bool {
+fn sameRefnum(a: Type.Refnum, b: Type.Refnum) bool {
     if (a.kind != b.kind or !eql(a.clients, b.clients)) return false;
     return switch (a.kind.layout().holds) {
         .none => true,

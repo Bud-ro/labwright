@@ -155,7 +155,7 @@ fn reference(o: *const lw.tree.Object, id: lw.catalog.FieldId) ?*const lw.tree.O
     return null;
 }
 
-fn borderNodePairs(o: *const lw.tree.Object) []const lw.tree.Item {
+fn borderNodePairs(o: *const lw.tree.Object) []const lw.tree.Value.List.Item {
     for (o.rest.items()) |f| {
         if (f.id == .border_node_pairs and f.value.kind == .list) return f.value.as.list.items.items();
     }

@@ -62,7 +62,7 @@ class LvViUnit {
           if (link.kind == LwLinkKind.iuvi) link,
       ];
 
-  late final List<LwFunctionParameter> _pane = doc.types.connectorPane?.function?.parameters ?? const [];
+  late final List<LwTypeFunctionParameter> _pane = doc.types.connectorPane?.function?.parameters ?? const [];
 
   int get paneWidth => _pane.length;
 

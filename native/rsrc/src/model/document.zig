@@ -90,16 +90,16 @@ pub const Doc = extern struct {
     libraries: Slice(Slice(u8)),
     links: Links,
     /// DRAFT: the files of an LLB, ascending by id
-    members: Slice(Doc.File),
+    members: Slice(File),
     /// DRAFT: the files of an LLB that are not RSRC files, or that the library does not read as documents, ascending
     /// by id
-    other_members: Slice(Doc.OtherFile),
+    other_members: Slice(OtherFile),
     /// DRAFT: the palettes of a menu file or an LLB, ascending by id
-    palettes: Slice(Doc.Palette),
+    palettes: Slice(Palette),
     /// DRAFT: the instance VIs of an Express VI, ascending by id
-    instances: Slice(Doc.File),
+    instances: Slice(File),
     /// DRAFT: ascending by tag, then by id
-    undecoded: Slice(Doc.Resource),
+    undecoded: Slice(Resource),
     unknown: Unknown,
 
     /// DRAFT: The types of a document and the entries of its top types that the connector pane and the front panel's
@@ -208,11 +208,75 @@ pub const Doc = extern struct {
         hbin: ?*const Slice(info.HbinEntry) = null,
     };
 
-    pub const File = @import("document.zig").File;
-    pub const Listing = @import("document.zig").Listing;
-    pub const OtherFile = @import("document.zig").OtherFile;
-    pub const Palette = @import("document.zig").Palette;
-    pub const Resource = @import("document.zig").Resource;
+    /// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
+    pub const File = extern struct {
+        /// DRAFT: the id that ties the file to the other resources about it
+        id: i32,
+        /// DRAFT: empty when it has none
+        name: Slice(u8),
+        doc: Doc,
+        /// DRAFT: of a member of an LLB, its description
+        description: ?*const info.StoredText = null,
+        /// DRAFT: of a member of an LLB, its window title
+        window_title: ?*const Slice(u8) = null,
+        // TODO: of a member of an LLB, texts, its name alone in nearly every list; not decoded.
+        unknown_texts: ?*const Slice(Slice(u8)) = null,
+        /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
+        listing: ?*const Listing = null,
+    };
+
+    /// DRAFT: A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
+    pub const Palette = extern struct {
+        id: i32,
+        name: Slice(u8),
+        // TODO: texts after a word that counts them, the file names of VIs among them (CPST); not decoded.
+        unknown_texts: ?*const Slice(Slice(u8)) = null,
+        // TODO: one byte, 0 or 2 (FLAG); not decoded.
+        unknown_flag: ?*const u8 = null,
+        // TODO: paths, of VIs among them (LPTH); not decoded.
+        unknown_paths: ?*const Slice(Path) = null,
+        // TODO: a path (PATH); not decoded.
+        unknown_path: ?*const Path = null,
+        // TODO: Pascal strings after a half-word that counts them, empty in most (STR#); not decoded.
+        unknown_strings: ?*const Slice(Slice(u8)) = null,
+        /// DRAFT: the topic of the palette in its help file
+        help_tag: ?*const Slice(u8) = null,
+        // TODO: of a palette of an LLB, the little-endian word 0 (PALM), whose id counts up from 0 as the palette's counts
+        // down from -1; not decoded.
+        unknown_palm: ?*const u32 = null,
+    };
+
+    /// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
+    pub const OtherFile = extern struct {
+        id: i32,
+        name: Slice(u8),
+        bytes: Bytes,
+        /// DRAFT: what the LLB's directory lists of it beside its id and name
+        listing: ?*const Listing = null,
+    };
+
+    /// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
+    pub const Listing = extern struct {
+        /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
+        kind: [4]u8,
+        /// DRAFT: a version of the major version of LabVIEW that saved the member
+        version: versions.Version,
+        // TODO: 0 or 0x10; not decoded.
+        unknown_12: u32,
+        // TODO: two words not decoded.
+        unknown_24: u32,
+        unknown_28: u32,
+    };
+
+    /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it
+    /// compressed.
+    pub const Resource = extern struct {
+        tag: [4]u8,
+        id: i32,
+        /// DRAFT: empty when it has none
+        name: Slice(u8),
+        body: Bytes,
+    };
 
     pub const Kind = enum(u32) {
         /// DRAFT: .vi, .vit, .vim
@@ -299,74 +363,4 @@ pub const Doc = extern struct {
         try std.testing.expect(stored.len != inflated.len);
         try std.testing.expectEqualSlices(u8, inflated, try again.emit(a, .inflated));
     }
-};
-
-/// DRAFT: A whole file that a document holds, and what an LLB keeps about it beside it.
-const File = extern struct {
-    /// DRAFT: the id that ties the file to the other resources about it
-    id: i32,
-    /// DRAFT: empty when it has none
-    name: Slice(u8),
-    doc: Doc,
-    /// DRAFT: of a member of an LLB, its description
-    description: ?*const info.StoredText = null,
-    /// DRAFT: of a member of an LLB, its window title
-    window_title: ?*const Slice(u8) = null,
-    // TODO: of a member of an LLB, texts, its name alone in nearly every list; not decoded.
-    unknown_texts: ?*const Slice(Slice(u8)) = null,
-    /// DRAFT: of a member of an LLB, what the LLB's directory lists of it beside its id and name
-    listing: ?*const Listing = null,
-};
-
-/// DRAFT: A palette of a menu file or an LLB: what the resources of one negative id and one name hold.
-const Palette = extern struct {
-    id: i32,
-    name: Slice(u8),
-    // TODO: texts after a word that counts them, the file names of VIs among them (CPST); not decoded.
-    unknown_texts: ?*const Slice(Slice(u8)) = null,
-    // TODO: one byte, 0 or 2 (FLAG); not decoded.
-    unknown_flag: ?*const u8 = null,
-    // TODO: paths, of VIs among them (LPTH); not decoded.
-    unknown_paths: ?*const Slice(Path) = null,
-    // TODO: a path (PATH); not decoded.
-    unknown_path: ?*const Path = null,
-    // TODO: Pascal strings after a half-word that counts them, empty in most (STR#); not decoded.
-    unknown_strings: ?*const Slice(Slice(u8)) = null,
-    /// DRAFT: the topic of the palette in its help file
-    help_tag: ?*const Slice(u8) = null,
-    // TODO: of a palette of an LLB, the little-endian word 0 (PALM), whose id counts up from 0 as the palette's counts
-    // down from -1; not decoded.
-    unknown_palm: ?*const u32 = null,
-};
-
-/// DRAFT: A file an LLB holds that is not an RSRC file, or that the library does not read as a document, whole.
-const OtherFile = extern struct {
-    id: i32,
-    name: Slice(u8),
-    bytes: Bytes,
-    /// DRAFT: what the LLB's directory lists of it beside its id and name
-    listing: ?*const Listing = null,
-};
-
-/// DRAFT: What the directory of an LLB (ADir) lists of a member beside its id and its name.
-const Listing = extern struct {
-    /// DRAFT: the kind of file: of an RSRC file the four characters its header names, such as LVIN for a VI
-    kind: [4]u8,
-    /// DRAFT: a version of the major version of LabVIEW that saved the member
-    version: versions.Version,
-    // TODO: 0 or 0x10; not decoded.
-    unknown_12: u32,
-    // TODO: two words not decoded.
-    unknown_24: u32,
-    unknown_28: u32,
-};
-
-/// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it
-/// compressed.
-const Resource = extern struct {
-    tag: [4]u8,
-    id: i32,
-    /// DRAFT: empty when it has none
-    name: Slice(u8),
-    body: Bytes,
 };

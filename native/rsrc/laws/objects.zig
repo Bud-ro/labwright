@@ -183,7 +183,7 @@ fn fieldIdsNamed(ctx: *Ctx, doc: *const lw.Doc) void {
 const Lists = struct {
     ctx: *Ctx,
 
-    pub fn list(s: *Lists, l: *const lw.tree.List) void {
+    pub fn list(s: *Lists, l: *const lw.tree.Value.List) void {
         var next: u32 = 0;
         for (l.items.items()) |item| {
             if (item.index < next) s.ctx.fail("a list item of index {d} follows one of index {d}", .{ item.index, next - 1 });
@@ -562,7 +562,7 @@ fn fieldOf(o: *const lw.tree.Object, id: lw.catalog.FieldId) ?lw.tree.Value {
     return null;
 }
 
-const Ring = struct { values: ?*const lw.tree.List, items: usize, shown: ?i32 };
+const Ring = struct { values: ?*const lw.tree.Value.List, items: usize, shown: ?i32 };
 
 fn ringOf(checked: ?*Ctx, ring: *const lw.tree.Object) Ring {
     var out: Ring = .{ .values = null, .items = 0, .shown = null };

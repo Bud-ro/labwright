@@ -56,9 +56,9 @@ pub const Catalog = extern struct {
     /// DRAFT: the fields of records that hold other than numbers written in the fewest bytes
     record_fields: Slice(Row(catalog.RecordField)),
     /// DRAFT: every type code the library names
-    type_codes: Slice(CatalogTypeCode),
+    type_codes: Slice(TypeCode),
     /// DRAFT: every refnum kind the library names
-    refnum_kinds: Slice(CatalogRefnumKind),
+    refnum_kinds: Slice(RefnumKind),
     /// DRAFT: the built-in functions, ascending by id
     primitives: Slice(Row(catalog.Primitive)),
     /// DRAFT: the side of the square node of a built-in function, in pixels
@@ -70,28 +70,28 @@ pub const Catalog = extern struct {
     tag_names: Slice(Row(catalog.TagName)),
     /// DRAFT: what an output terminal of a built-in function carries where the terminal names no type
     produced: Slice(Row(catalog.Produced)),
-};
 
-/// DRAFT: What a type of a code holds.
-pub const CatalogTypeCode = extern struct {
-    code: catalog.TypeCode,
-    /// DRAFT: the member of the type's `as` it holds
-    shape: catalog.Shape,
-    /// DRAFT: how a number of the type is held
-    number: catalog.Number,
-    /// DRAFT: the family of values the type holds
-    family: catalog.Family,
-};
+    /// DRAFT: What a type of a code holds.
+    pub const TypeCode = extern struct {
+        code: catalog.TypeCode,
+        /// DRAFT: the member of the type's `as` it holds
+        shape: catalog.Shape,
+        /// DRAFT: how a number of the type is held
+        number: catalog.Number,
+        /// DRAFT: the family of values the type holds
+        family: catalog.Family,
+    };
 
-/// DRAFT: What a refnum type of a kind holds.
-pub const CatalogRefnumKind = extern struct {
-    kind: catalog.RefnumKind,
-    /// DRAFT: the member of the refnum's `as` it holds
-    holds: catalog.RefnumLayout.Member,
-    /// DRAFT: whether it lists the types of its clients after its kind
-    clients: bool,
-    /// DRAFT: whether a tag refnum of the kind names a library after its values
-    library: bool,
+    /// DRAFT: What a refnum type of a kind holds.
+    pub const RefnumKind = extern struct {
+        kind: catalog.RefnumKind,
+        /// DRAFT: the member of the refnum's `as` it holds
+        holds: catalog.RefnumLayout.Member,
+        /// DRAFT: whether it lists the types of its clients after its kind
+        clients: bool,
+        /// DRAFT: whether a tag refnum of the kind names a library after its values
+        library: bool,
+    };
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
@@ -138,12 +138,12 @@ fn rows(T: type, comptime all: []const T) Slice(Crossing(T)) {
 
 const the_catalog: Catalog = blk: {
     @setEvalBranchQuota(1 << 20);
-    var codes: []const CatalogTypeCode = &.{};
-    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{CatalogTypeCode{ .code = code, .shape = code.shape(), .number = code.number(), .family = code.family() }};
-    var kinds: []const CatalogRefnumKind = &.{};
+    var codes: []const Catalog.TypeCode = &.{};
+    for (std.enums.values(catalog.TypeCode)) |code| codes = codes ++ .{Catalog.TypeCode{ .code = code, .shape = code.shape(), .number = code.number(), .family = code.family() }};
+    var kinds: []const Catalog.RefnumKind = &.{};
     for (std.enums.values(catalog.RefnumKind)) |kind| {
         const l = kind.layout();
-        kinds = kinds ++ .{CatalogRefnumKind{ .kind = kind, .holds = l.holds, .clients = l.clients, .library = l.library }};
+        kinds = kinds ++ .{Catalog.RefnumKind{ .kind = kind, .holds = l.holds, .clients = l.clients, .library = l.library }};
     }
     const code_rows = codes[0..codes.len].*;
     const kind_rows = kinds[0..kinds.len].*;
@@ -177,7 +177,7 @@ pub const tagged = [_]Tagged{
     .{ .holder = lw.tree.Value, .tag = "kind", .select = byName(lw.tree.Value.Kind) },
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
-    .{ .holder = lw.types.Refnum, .tag = "kind", .select = refnumHolds },
+    .{ .holder = lw.types.Type.Refnum, .tag = "kind", .select = refnumHolds },
     .{ .holder = lw.info.Str, .tag = "kind", .select = byName(lw.info.Str.Kind) },
 };
 

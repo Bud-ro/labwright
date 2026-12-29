@@ -8,13 +8,13 @@ const geometry = @import("../model/geometry.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
 const End = geometry.End;
-const Fork = geometry.Fork;
+const Fork = geometry.Segment.Fork;
 const Object = model.Object;
 const Point = model.Point;
 const Rect = model.Rect;
 const Route = geometry.Route;
 const Segment = geometry.Segment;
-const Turn = geometry.Turn;
+const Turn = geometry.Route.Turn;
 
 /// DRAFT: How the objects of one heap are placed: of a front panel, and saved by a LabVIEW older than 8.6.
 pub const Placing = struct {

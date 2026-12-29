@@ -193,7 +193,7 @@ fn bookmarksOnDiagram(ctx: *Ctx, doc: *const lw.Doc) void {
     for (b.items.items()) |x| check(ctx, bd, x);
 }
 
-fn check(ctx: *Ctx, bd: *const lw.tree.Heap, b: lw.info.Bookmark) void {
+fn check(ctx: *Ctx, bd: *const lw.tree.Heap, b: lw.info.Bookmarks.Bookmark) void {
     if (b.label.kind != .label or !law.inHeap(bd, b.label)) ctx.fail("bookmark {s} names object {d}, no label of the block diagram", .{ b.name.items(), b.label.oid });
     if (std.mem.findScalar(u8, b.name.items(), '#') == null) ctx.fail("bookmark {s} holds no #", .{b.name.items()});
 }

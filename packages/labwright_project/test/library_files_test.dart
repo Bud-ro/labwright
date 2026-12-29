@@ -227,7 +227,7 @@ Iterable<LwType> _reachable(LwDoc doc) {
       ?type.pointer,
       ?type.blockOf?.of,
       ...?type.refnum?.clients,
-      for (final p in type.function?.parameters ?? const <LwFunctionParameter>[]) p.type,
+      for (final p in type.function?.parameters ?? const <LwTypeFunctionParameter>[]) p.type,
     ]);
   }
   return seen;

@@ -86,11 +86,11 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
         .array => {
             const dimensions = t.as.array.dimensions.len;
             if (C.reads) {
-                const e = try c.arena.create(types.Elements);
+                const e = try c.arena.create(types.Data.Elements);
                 e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
                 v.* = .{ .kind = .array, .as = .{ .array = e } };
             }
-            const e: *types.Elements = @constCast(v.as.array);
+            const e: *types.Data.Elements = @constCast(v.as.array);
             if (!C.reads and e.dimensions.len != dimensions) return C.refused;
             try c.many(dimensions, u32, &e.dimensions, size);
             var count: usize = 1;
@@ -135,7 +135,7 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
             const n = t.as.block_of.count;
             if (C.reads) {
                 if (n > c.body.len - c.at and leastLen(t.as.block_of.of) != 0) return C.refused;
-                const e = try c.arena.create(types.Elements);
+                const e = try c.arena.create(types.Data.Elements);
                 e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
                 v.* = .{ .kind = .array, .as = .{ .array = e } };
             } else if (v.as.array.dimensions.len != 0) return C.refused;
@@ -392,7 +392,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Dat
         .boolean => v.as = .{ .boolean = false },
         .text => v.as = .{ .text = .empty },
         .array => {
-            const e = try arena.create(types.Elements);
+            const e = try arena.create(types.Data.Elements);
             const zeros = try arena.alloc(u32, t.as.array.dimensions.len);
             @memset(zeros, 0);
             e.* = .{ .dimensions = .of(zeros), .numbers = .empty, .elements = .empty };

@@ -116,40 +116,40 @@ pub const Object = extern struct {
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
+
+    /// DRAFT: The flags of an object.
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: a control that shows a value and takes none
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u2 = 0,
+        label_hidden: bool = false,
+        // TODO: not decoded.
+        unknown_4: u7 = 0,
+        label_no_backing: bool = false,
+        // TODO: not decoded.
+        unknown_12: u2 = 0,
+        /// DRAFT: a terminal that takes its wire's value
+        input: bool = false,
+        /// DRAFT: a terminal that takes its wire's value
+        sink: bool = false,
+        /// DRAFT: on Build Array, the inputs are joined; on a loop condition, stop if true
+        concatenate: bool = false,
+        // TODO: not decoded; on a tunnel, bits 20 and 21 together are drawn as a center dot.
+        unknown_17: u5 = 0,
+        convert_legacy: bool = false,
+        glyph_hidden: bool = false,
+        /// DRAFT: on a tunnel, drawn hollow; on a case structure, Case Insensitive Match
+        tunnel_hollow: bool = false,
+        // TODO: not decoded.
+        unknown_25: u1 = 0,
+        read_lines: bool = false,
+        // TODO: not decoded.
+        unknown_27: u5 = 0,
+    };
 };
 
 // zlinter-enable field_naming
-
-/// DRAFT: The flags of an object.
-pub const Flags = packed struct(u32) {
-    /// DRAFT: a control that shows a value and takes none
-    indicator: bool = false,
-    // TODO: not decoded.
-    unknown_1: u2 = 0,
-    label_hidden: bool = false,
-    // TODO: not decoded.
-    unknown_4: u7 = 0,
-    label_no_backing: bool = false,
-    // TODO: not decoded.
-    unknown_12: u2 = 0,
-    /// DRAFT: a terminal that takes its wire's value
-    input: bool = false,
-    /// DRAFT: a terminal that takes its wire's value
-    sink: bool = false,
-    /// DRAFT: on Build Array, the inputs are joined; on a loop condition, stop if true
-    concatenate: bool = false,
-    // TODO: not decoded; on a tunnel, bits 20 and 21 together are drawn as a center dot.
-    unknown_17: u5 = 0,
-    convert_legacy: bool = false,
-    glyph_hidden: bool = false,
-    /// DRAFT: on a tunnel, drawn hollow; on a case structure, Case Insensitive Match
-    tunnel_hollow: bool = false,
-    // TODO: not decoded.
-    unknown_25: u1 = 0,
-    read_lines: bool = false,
-    // TODO: not decoded.
-    unknown_27: u5 = 0,
-};
 
 /// DRAFT: A color as LabVIEW stores it.
 pub const Color = packed struct(u32) {
@@ -201,41 +201,41 @@ pub const Wire = extern struct {
     /// DRAFT: where the segments meet the ends, the first end first, then the others in the order the runs reach
     /// them; an end no run is found to meet is not listed
     ends: Slice(End) = .empty,
-};
 
-/// DRAFT: What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an
-/// array that of its element, and the depth of the drawing. All zero where LabVIEW records none.
-pub const SignalKind = packed struct(u16) {
-    code: catalog.TypeCode = .void,
-    // TODO: the count of dimensions of an array, plus 1 for a number or boolean, 2 for a string, path or picture
-    // and 3 for a cluster, a variant or a measure, on most wires but not all; what it counts on others is not known.
-    depth: u4 = 0,
-    // TODO: not decoded; clear on every wire.
-    unknown_12: u2 = 0,
-    // TODO: not decoded; set on some wires of numbers, booleans, strings, paths and refnums.
-    unknown_14: bool = false,
-    // TODO: not decoded; set on most wires of clusters and on some of refnums and measures.
-    unknown_15: bool = false,
+    /// DRAFT: What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an
+    /// array that of its element, and the depth of the drawing. All zero where LabVIEW records none.
+    pub const SignalKind = packed struct(u16) {
+        code: catalog.TypeCode = .void,
+        // TODO: the count of dimensions of an array, plus 1 for a number or boolean, 2 for a string, path or picture
+        // and 3 for a cluster, a variant or a measure, on most wires but not all; what it counts on others is not known.
+        depth: u4 = 0,
+        // TODO: not decoded; clear on every wire.
+        unknown_12: u2 = 0,
+        // TODO: not decoded; set on some wires of numbers, booleans, strings, paths and refnums.
+        unknown_14: bool = false,
+        // TODO: not decoded; set on most wires of clusters and on some of refnums and measures.
+        unknown_15: bool = false,
 
-    /// DRAFT: How many array dimensions surround the type `code` names: `depth` less that of the type, 1 for a
-    /// number or boolean, 2 for a string, path or picture and 3 for a cluster, variant or measure; 0 for another
-    /// code at depth 1; null where the depth gives none.
-    pub fn dimensions(kind: SignalKind) ?u32 {
-        const base: u32 = switch (kind.code) {
-            .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
-            .string, .path, .picture => 2,
-            .cluster, .cluster_variant, .variant, .measure_data => 3,
-            .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => return if (kind.depth == 1) 0 else null,
-        };
-        return if (kind.depth < base) null else kind.depth - base;
-    }
+        /// DRAFT: How many array dimensions surround the type `code` names: `depth` less that of the type, 1 for a
+        /// number or boolean, 2 for a string, path or picture and 3 for a cluster, variant or measure; 0 for another
+        /// code at depth 1; null where the depth gives none.
+        pub fn dimensions(kind: SignalKind) ?u32 {
+            const base: u32 = switch (kind.code) {
+                .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
+                .string, .path, .picture => 2,
+                .cluster, .cluster_variant, .variant, .measure_data => 3,
+                .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => return if (kind.depth == 1) 0 else null,
+            };
+            return if (kind.depth < base) null else kind.depth - base;
+        }
 
-    test dimensions {
-        try std.testing.expectEqual(0, dimensions(.{ .code = .dbl, .depth = 1 }));
-        try std.testing.expectEqual(2, dimensions(.{ .code = .dbl, .depth = 3 }));
-        try std.testing.expectEqual(1, dimensions(.{ .code = .cluster, .depth = 4 }));
-        try std.testing.expectEqual(null, dimensions(.{ .code = .cluster, .depth = 2 }));
-    }
+        test dimensions {
+            try std.testing.expectEqual(0, dimensions(.{ .code = .dbl, .depth = 1 }));
+            try std.testing.expectEqual(2, dimensions(.{ .code = .dbl, .depth = 3 }));
+            try std.testing.expectEqual(1, dimensions(.{ .code = .cluster, .depth = 4 }));
+            try std.testing.expectEqual(null, dimensions(.{ .code = .cluster, .depth = 2 }));
+        }
+    };
 };
 
 /// DRAFT: A node of a block diagram: its terminals and its label.
@@ -606,18 +606,18 @@ pub const Text = extern struct {
     backgroundColor: Color = .{},
     /// DRAFT: the runs of characters drawn in one font and color, ascending by start
     runs: Slice(FontRun) = .empty,
-};
 
-// TODO: what the bits named unknown_N mean is not known; centered and inset are read as the inspector draws
-// labels to match LabVIEW's renders of snippets, which no corpus law establishes.
-pub const Mode = packed struct(u32) {
-    unknown_0: u5 = 0,
-    /// DRAFT: the text is centered in its bounds
-    centered: bool = false,
-    unknown_6: u17 = 0,
-    /// DRAFT: the text is drawn two pixels in from its bounds, not one
-    inset: bool = false,
-    unknown_24: u8 = 0,
+    // TODO: what the bits named unknown_N mean is not known; centered and inset are read as the inspector draws
+    // labels to match LabVIEW's renders of snippets, which no corpus law establishes.
+    pub const Mode = packed struct(u32) {
+        unknown_0: u5 = 0,
+        /// DRAFT: the text is centered in its bounds
+        centered: bool = false,
+        unknown_6: u17 = 0,
+        /// DRAFT: the text is drawn two pixels in from its bounds, not one
+        inset: bool = false,
+        unknown_24: u8 = 0,
+    };
 };
 
 pub const FontRun = extern struct {
@@ -695,24 +695,24 @@ pub const Value = extern struct {
     },
 
     pub const Kind = enum(u32) { number, boolean, bytes, text, texts, rect, point, color, object, record, list, reference, type, data };
+
+    /// DRAFT: An array: its length, and the items the file stores; an item it leaves out holds its default.
+    pub const List = extern struct {
+        len: u32,
+        /// DRAFT: ascending by index
+        items: Slice(Item),
+
+        pub const Item = extern struct {
+            index: u32,
+            value: Value,
+        };
+    };
 };
 
 pub const Rect = extern struct { top: i16 = 0, left: i16 = 0, bottom: i16 = 0, right: i16 = 0 };
 
 /// DRAFT: A point, vertical first as LabVIEW orders it.
 pub const Point = extern struct { v: i16 = 0, h: i16 = 0 };
-
-/// DRAFT: An array: its length, and the items the file stores; an item it leaves out holds its default.
-pub const List = extern struct {
-    len: u32,
-    /// DRAFT: ascending by index
-    items: Slice(Item),
-};
-
-pub const Item = extern struct {
-    index: u32,
-    value: Value,
-};
 
 /// DRAFT: A front panel or a block diagram in the compact form of LabVIEW before 9.0 (FPHc, BDHc): the nodes of a
 /// heap, which name no uid where they stand: an object or a reference keeps its uid apart, in `unknown_values`,

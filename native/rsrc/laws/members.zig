@@ -91,7 +91,7 @@ const Ordered = struct {
     }
 };
 
-const named_flags: u32 = @bitCast(lw.tree.Flags{ .indicator = true, .label_hidden = true, .label_no_backing = true, .input = true, .sink = true, .concatenate = true, .convert_legacy = true, .glyph_hidden = true, .tunnel_hollow = true, .read_lines = true });
+const named_flags: u32 = @bitCast(lw.tree.Object.Flags{ .indicator = true, .label_hidden = true, .label_no_backing = true, .input = true, .sink = true, .concatenate = true, .convert_legacy = true, .glyph_hidden = true, .tunnel_hollow = true, .read_lines = true });
 
 const FlagBits = struct {
     ctx: *Ctx,
@@ -102,7 +102,7 @@ const FlagBits = struct {
         const fresh = @as(u32, @bitCast(held.object.objFlags)) & ~named_flags & ~s.seen;
         s.seen |= fresh;
         for (0..32) |bit| {
-            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.tree.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
+            if (fresh >> @intCast(bit) & 1 != 0) s.ctx.fail("flag bit {d}, which lw.tree.Object.Flags does not name, is set on an object of class 0x{x}", .{ bit, @backingInt(held.object.class) });
         }
     }
 };
@@ -198,7 +198,7 @@ const Constants = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "members_hold_their_fields", .statement = "every field that a member of an object's kind holds is in the member, not in rest: LabVIEW writes it exactly when its value differs from the member's default, or where catalog.always says it writes it whatever its value", .check = .{ .document = visitWith(Lifted) }, .expect = .{ .documents = 240, .violations = 5386, .reason = "63 documents of LabVIEW 8.0 and 8.5 keep in rest 4839 textRecField fields, as the numbers they store; 148 documents of LabVIEW 8.5 to 11.0 keep 450 empty tunnelConditions lists of loops in rest, which those versions write in some files and not in others; 3 documents keep 9 propertyItems lists that are no run of objects; 1 snippet keeps the 2 compressedWireTable fields of its broken wires, which store no route `rsrc/route.zig` reads; 13 documents keep the stdNumMin, stdNumMax and stdNumInc of 23 numerics, which store a record, not decoded; 3 documents keep the selectRangeList2 of 3 case structures whose first two fields are bytes, not decoded; 7 documents before LabVIEW 10.0 keep the defaultData of 14 DCOs, a value the data space holds, with which control_defaults_agree confirms it agrees" } },
     .{ .name = "fields_in_order", .statement = "the fields of every object follow catalog.order, but where catalog.placements moves one for the object's class", .check = .{ .document = visitWith(Ordered) } },
-    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.tree.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
+    .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that lw.tree.Object.Flags names", .check = .{ .document = visitWith(FlagBits) }, .expect = .{ .documents = 10067, .violations = 164699, .reason = "a document violates it once per bit: bits 1, 4, 5, 6, 8, 10, 17, 18, 20 and 21 are set in all 10067 documents, bit 2 in 10047, 12 in 9907, 9 in 8942, 19 in 8314, 7 in 8147, 13 in 5191, 28 in 4834, 25 in 4239, 30 in 2028, 27 in 1043, 29 in 797 and 31 in 540" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .document = visitWith(Owners) } },
     .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .document = visitWith(Kinds) } },
     .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has, alone of the objects it holds", .check = .{ .document = visitWith(Constants) } },

@@ -1,7 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwFamily, LwObject, LwSignalKind, LwType, LwTypeCode;
+    show LwFamily, LwObject, LwWireSignalKind, LwType, LwTypeCode;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -121,7 +121,7 @@ WireStyle? _estimate(int code, int depth) {
   return null;
 }
 
-LwSignalKind _kind(LwObject wire) => wire.wire!.lastSignalKind;
+LwWireSignalKind _kind(LwObject wire) => wire.wire!.lastSignalKind;
 
 WireStyle? measuredWireStyle(LwObject wire) {
   final kind = _kind(wire);

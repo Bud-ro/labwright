@@ -313,7 +313,7 @@ final class SceneObject {
   int? get parentOid => model.owner?.oid;
   LwClass get cls => model.class$;
   int get classCode => model.class$.value;
-  LwFlags get objFlags => model.objFlags;
+  LwObjectFlags get objFlags => model.objFlags;
   late final SceneRole role = sceneRole(model);
   late final Rect? bounds = sceneBounded(model) ? sceneRect(model.area) : null;
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
@@ -353,7 +353,7 @@ final class SceneObject {
 
   bool get _textLabel => cls == LwClass.textLabel;
   bool get isLabel => _textLabel || cls == LwClass.caseSelectorLabel;
-  LwMode? get _mode => _textOf(model)?.mode;
+  LwTextMode? get _mode => _textOf(model)?.mode;
   bool get labelHidden => _textLabel && objFlags.labelHidden;
   bool get labelCentered => _textLabel && (_mode?.centered ?? false);
   int get labelInset => _textLabel && (_mode?.inset ?? false)
@@ -607,7 +607,7 @@ final class _SceneBuilder {
     if (display == null) return;
     for (final f in _objects[display].model.rest) {
       if (f.id != LwFieldId.memberList) continue;
-      final items = f.value.list?.items ?? const <LwItem>[];
+      final items = f.value.list?.items ?? const <LwValueListItem>[];
       if (items.length != values.length) return;
       for (final (k, item) in items.indexed) {
         final m = _index[item.value.reference];

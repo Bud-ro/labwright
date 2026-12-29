@@ -110,7 +110,7 @@ pub const Reader = struct {
         return @constCast(v.items());
     }
 
-    fn base(r: *Reader, v: *model.Typedef) Undecodable!void {
+    fn base(r: *Reader, v: *model.Type.Typedef) Undecodable!void {
         const t = try r.arena.create(Type);
         var stored: u16 = undefined;
         if (r.end - r.at < 2) return error.Undecodable;
@@ -182,7 +182,7 @@ pub const Writer = struct {
         return v.items();
     }
 
-    fn base(w: *Writer, v: *const model.Typedef) Error!void {
+    fn base(w: *Writer, v: *const model.Type.Typedef) Error!void {
         try writeDescriptor(w, v.base, v.base_length_excess);
     }
 };
@@ -315,7 +315,7 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
         },
         .event_registration => {
             try c.int(u16, &r.as.event_registration.unknown_lead);
-            try c.list(u16, model.Refnum.EventRegistration.Event, &r.as.event_registration.events, event);
+            try c.list(u16, model.Type.Refnum.EventRegistration.Event, &r.as.event_registration.events, event);
         },
         .dot_net => {
             try c.int(u32, &r.as.dot_net.unknown_lead);
@@ -349,7 +349,7 @@ fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
         .none, .unknown => {},
         .numeric => try property(c, &t.as.numeric.property, false),
         .unit => {
-            try c.list(u16, model.UnitTerm, &t.as.unit.units, unitTerm);
+            try c.list(u16, model.Type.Unit.Term, &t.as.unit.units, unitTerm);
             try property(c, &t.as.unit.property, false);
         },
         .enumeration => {
@@ -371,12 +371,12 @@ fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
         .cluster => try c.list(u16, *const Type, &t.as.cluster.members, ref),
         .function => {
             const f = &t.as.function;
-            try c.list(u16, model.Function.Parameter, &f.parameters, parameterRef);
+            try c.list(u16, model.Type.Function.Parameter, &f.parameters, parameterRef);
             try c.int(u16, &f.flags);
-            try c.int(model.Function.Connector, &f.connector);
-            for (c.mutable(model.Function.Parameter, &f.parameters)) |*p| {
+            try c.int(model.Type.Function.Connector, &f.connector);
+            for (c.mutable(model.Type.Function.Parameter, &f.parameters)) |*p| {
                 if (c.wide) {
-                    try c.int(model.Function.Parameter.Flags, &p.flags);
+                    try c.int(model.Type.Function.Parameter.Flags, &p.flags);
                 } else {
                     const all: u32 = @bitCast(p.flags);
                     var low: u16 = @truncate(all);

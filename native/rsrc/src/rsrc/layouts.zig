@@ -28,7 +28,7 @@ pub fn fonts(c: anytype, v: *info.Fonts) @TypeOf(c.*).Error!void {
     try c.constant(font_table_version);
     try c.int(u16, &v.platform);
     try c.constant(predefined_fonts);
-    try c.list(u16, info.Font, &v.items, font);
+    try c.list(u16, info.Fonts.Font, &v.items, font);
     const at = codec.at(c);
     var name_at = at;
     for (@constCast(v.items.items()), 0..) |*f, k| {
@@ -48,14 +48,14 @@ pub fn fonts(c: anytype, v: *info.Fonts) @TypeOf(c.*).Error!void {
     }
 }
 
-fn font(c: anytype, f: *info.Font) @TypeOf(c.*).Error!void {
+fn font(c: anytype, f: *info.Fonts.Font) @TypeOf(c.*).Error!void {
     var place: u32 = 0;
     try c.int(u32, &place);
     if (@TypeOf(c.*).reads) f.name = .empty;
     try c.int(u16, &f.size);
     try c.int(u8, &f.unknown_6);
     try c.int(u8, &f.style);
-    try c.int(info.Font.Weight, &f.weight);
+    try c.int(info.Fonts.Font.Weight, &f.weight);
     try c.int(u16, &f.cell_height);
     try c.int(u16, &f.unknown_12);
     try c.int(u16, &f.unknown_14);
@@ -295,21 +295,21 @@ fn editData(c: anytype, v: *info.IconEdit) @TypeOf(c.*).Error!void {
     try c.int(u16, &v.unknown_2);
     try links.path(c, &v.unknown_path);
     try c.bytes(u32, &v.composite);
-    try c.list(u32, info.IconLayer, &v.layers, iconLayer);
+    try c.list(u32, info.IconEdit.Layer, &v.layers, iconLayer);
     try c.many(edit_texts, Slice(u8), &v.texts, countedText);
     for (&v.unknown_words) |*w| try c.int(u32, w);
     try countedText(c, &v.font);
     for (&v.unknown_end) |*b| try c.int(u8, b);
 }
 
-fn iconLayer(c: anytype, v: *info.IconLayer) @TypeOf(c.*).Error!void {
+fn iconLayer(c: anytype, v: *info.IconEdit.Layer) @TypeOf(c.*).Error!void {
     try flatClass(c, &v.class, v, layerData);
 }
 
-fn layerData(c: anytype, v: *info.IconLayer) @TypeOf(c.*).Error!void {
+fn layerData(c: anytype, v: *info.IconEdit.Layer) @TypeOf(c.*).Error!void {
     try c.int(i32, &v.unknown_0);
     try c.int(i32, &v.unknown_4);
-    try c.sized(info.IconPicture, &v.picture, iconPicture);
+    try c.sized(info.IconEdit.Layer.Picture, &v.picture, iconPicture);
     try countedText(c, &v.name);
     try c.int(u8, &v.unknown_end_0);
     try c.int(u8, &v.unknown_end_1);
@@ -356,13 +356,13 @@ const pixmap_head_len = 24;
 /// DRAFT: The form of the picture `bytes` hold: one drawing instruction, an opcode 0x1d or 0x28 and a word that counts
 /// the bytes after it, then a word that counts the pixels' bytes and the head of a pixel map, the pixels, and for 0x28
 /// a mask; else bytes not decoded.
-fn pictureForm(bytes: []const u8) info.IconPicture.Form {
+fn pictureForm(bytes: []const u8) info.IconEdit.Layer.Picture.Form {
     if (bytes.len < instruction_len + pixmap_head_len) return .other;
     const op = std.mem.readInt(u16, bytes[0..2], .big);
     const body = std.mem.readInt(u32, bytes[2..6], .big);
     const pixels = std.mem.readInt(u32, bytes[6..10], .big);
     const room = bytes.len - instruction_len - pixmap_head_len;
-    const form: info.IconPicture.Form = switch (op) {
+    const form: info.IconEdit.Layer.Picture.Form = switch (op) {
         pixmap_opcode => .pixmap,
         masked_opcode => .masked,
         else => return .other,
@@ -371,7 +371,7 @@ fn pictureForm(bytes: []const u8) info.IconPicture.Form {
     return form;
 }
 
-fn iconPicture(c: anytype, v: *info.IconPicture) @TypeOf(c.*).Error!void {
+fn iconPicture(c: anytype, v: *info.IconEdit.Layer.Picture) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     if (C.reads) v.* = .{ .form = pictureForm(c.body[c.at..]) };
     if (v.form == .other) return c.rest(&v.unknown);
@@ -604,16 +604,16 @@ fn numberedObject(c: anytype, v: *info.NumberedObject) @TypeOf(c.*).Error!void {
 /// DRAFT: BKMK: the numbered bookmarks after a word that counts them, then the bookmarks after one; each a number,
 /// in the first list, then the label named by its oid and the name after a word that counts its bytes.
 pub fn bookmarks(c: anytype, v: *info.Bookmarks) @TypeOf(c.*).Error!void {
-    try c.list(u32, info.NumberedBookmark, &v.unknown_numbered, numberedBookmark);
-    try c.list(u32, info.Bookmark, &v.items, bookmark);
+    try c.list(u32, info.Bookmarks.Numbered, &v.unknown_numbered, numberedBookmark);
+    try c.list(u32, info.Bookmarks.Bookmark, &v.items, bookmark);
 }
 
-fn numberedBookmark(c: anytype, v: *info.NumberedBookmark) @TypeOf(c.*).Error!void {
+fn numberedBookmark(c: anytype, v: *info.Bookmarks.Numbered) @TypeOf(c.*).Error!void {
     try c.int(u32, &v.number);
     try bookmark(c, &v.bookmark);
 }
 
-fn bookmark(c: anytype, v: *info.Bookmark) @TypeOf(c.*).Error!void {
+fn bookmark(c: anytype, v: *info.Bookmarks.Bookmark) @TypeOf(c.*).Error!void {
     try c.object(&v.label);
     try countedText(c, &v.name);
 }

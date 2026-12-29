@@ -14,29 +14,29 @@ pub const Fonts = extern struct {
     // TODO: the platform that saved the fonts; 2 in nearly every file, else 1, 3 or 4.
     platform: u16,
     items: Slice(Font),
-};
 
-pub const Font = extern struct {
-    // TODO: bold is read as the inspector draws labels to match LabVIEW's renders of snippets, which no corpus law
-    // establishes; three fonts hold a weight of 1, whose meaning is not known.
-    pub const Weight = enum(u16) { normal = 0, bold = 1000, not_set = 0x8000, _ };
+    pub const Font = extern struct {
+        // TODO: bold is read as the inspector draws labels to match LabVIEW's renders of snippets, which no corpus law
+        // establishes; three fonts hold a weight of 1, whose meaning is not known.
+        pub const Weight = enum(u16) { normal = 0, bold = 1000, not_set = 0x8000, _ };
 
-    /// DRAFT: empty for a font named by its place alone
-    name: Slice(u8),
-    /// DRAFT: in points; 0x8000 when not set
-    size: u16,
-    // TODO: not decoded; 0, 4, 128 or 132 in nearly every font.
-    unknown_6: u8,
-    // TODO: the style bits are not decoded.
-    style: u8,
-    weight: Weight,
-    // TODO: equal to `size` in most fonts that set one; the inspector lays out a line of text this many pixels
-    // high to match LabVIEW's renders of snippets, which no corpus law establishes.
-    cell_height: u16,
-    // TODO: not decoded.
-    unknown_12: u16,
-    // TODO: not decoded.
-    unknown_14: u16,
+        /// DRAFT: empty for a font named by its place alone
+        name: Slice(u8),
+        /// DRAFT: in points; 0x8000 when not set
+        size: u16,
+        // TODO: not decoded; 0, 4, 128 or 132 in nearly every font.
+        unknown_6: u8,
+        // TODO: the style bits are not decoded.
+        style: u8,
+        weight: Weight,
+        // TODO: equal to `size` in most fonts that set one; the inspector lays out a line of text this many pixels
+        // high to match LabVIEW's renders of snippets, which no corpus law establishes.
+        cell_height: u16,
+        // TODO: not decoded.
+        unknown_12: u16,
+        // TODO: not decoded.
+        unknown_14: u16,
+    };
 };
 
 /// DRAFT: A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
@@ -138,13 +138,44 @@ pub const IconEdit = extern struct {
     unknown_path: Path,
     // TODO: bytes perhaps of the composite picture; not decoded.
     composite: Bytes,
-    layers: Slice(IconLayer),
+    layers: Slice(Layer),
     // TODO: four texts not decoded.
     texts: Slice(Slice(u8)),
     unknown_words: [4]u32,
     /// DRAFT: the name of a font
     font: Slice(u8),
     unknown_end: [5]u8,
+
+    /// DRAFT: A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.
+    pub const Layer = extern struct {
+        class: FlatClass,
+        unknown_0: i32,
+        unknown_4: i32,
+        picture: Picture,
+        name: Slice(u8),
+        unknown_end_0: u8,
+        unknown_end_1: u8,
+        unknown_end_2: u16,
+
+        /// DRAFT: The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes
+        /// not decoded.
+        pub const Picture = extern struct {
+            form: Form,
+            bounds: Rect = .{},
+            /// DRAFT: the bits of a pixel
+            depth: u16 = 0,
+            unknown_20: u32 = 0,
+            unknown_24: u32 = 0,
+            unknown_28: u16 = 0,
+            pixels: Bytes = .empty,
+            /// DRAFT: of form masked, the mask
+            mask: Bytes = .empty,
+            // TODO: of form other, the bytes not decoded.
+            unknown: Bytes = .empty,
+
+            pub const Form = enum(u32) { pixmap, masked, other };
+        };
+    };
 };
 
 /// DRAFT: The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its version.
@@ -154,37 +185,6 @@ pub const FlatClass = extern struct {
     minor: u16,
     fix: u16,
     build: u16,
-};
-
-/// DRAFT: A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.
-pub const IconLayer = extern struct {
-    class: FlatClass,
-    unknown_0: i32,
-    unknown_4: i32,
-    picture: IconPicture,
-    name: Slice(u8),
-    unknown_end_0: u8,
-    unknown_end_1: u8,
-    unknown_end_2: u16,
-};
-
-/// DRAFT: The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes
-/// not decoded.
-pub const IconPicture = extern struct {
-    form: Form,
-    bounds: Rect = .{},
-    /// DRAFT: the bits of a pixel
-    depth: u16 = 0,
-    unknown_20: u32 = 0,
-    unknown_24: u32 = 0,
-    unknown_28: u16 = 0,
-    pixels: Bytes = .empty,
-    /// DRAFT: of form masked, the mask
-    mask: Bytes = .empty,
-    // TODO: of form other, the bytes not decoded.
-    unknown: Bytes = .empty,
-
-    pub const Form = enum(u32) { pixmap, masked, other };
 };
 
 // TODO: what LabVIEW keeps of the page setup for printing is not decoded. No corpus law establishes the names; the words are little-endian, in a few files byte-swapped.
@@ -218,19 +218,19 @@ pub const PageSetup = extern struct {
 /// DRAFT: The bookmarks of the block diagram: free labels whose text holds a word led by '#'.
 pub const Bookmarks = extern struct {
     // TODO: a list of the bookmarks each after a number, beside the plain list; what the number means is not known.
-    unknown_numbered: Slice(NumberedBookmark),
+    unknown_numbered: Slice(Numbered),
     items: Slice(Bookmark),
-};
 
-pub const Bookmark = extern struct {
-    label: *const Object,
-    /// DRAFT: a word of the label's text led by '#', or in some files a line of the text that holds one
-    name: Slice(u8),
-};
+    pub const Bookmark = extern struct {
+        label: *const Object,
+        /// DRAFT: a word of the label's text led by '#', or in some files a line of the text that holds one
+        name: Slice(u8),
+    };
 
-pub const NumberedBookmark = extern struct {
-    number: u32,
-    bookmark: Bookmark,
+    pub const Numbered = extern struct {
+        number: u32,
+        bookmark: Bookmark,
+    };
 };
 
 /// DRAFT: An object of the block diagram and a number beside it, as SUID and BNID pair them.

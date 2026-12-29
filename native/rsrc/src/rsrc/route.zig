@@ -8,7 +8,7 @@ const std = @import("std");
 const geometry = @import("../model/geometry.zig");
 const Headings = geometry.Headings;
 const Route = geometry.Route;
-const Turn = geometry.Turn;
+const Turn = geometry.Route.Turn;
 
 const wide = 0xff;
 /// DRAFT: The most bytes a route takes: 255 points, 255 marks, and every length wide.

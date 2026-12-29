@@ -434,7 +434,7 @@ List<TestSegment> wireSegments(lw.LwObject wire) => [
     (
       from: scenePoint(g.from),
       to: scenePoint(g.to),
-      fromFork: g.fromFork != lw.LwFork.none,
-      toFork: g.toFork != lw.LwFork.none,
+      fromFork: g.fromFork != lw.LwSegmentFork.none,
+      toFork: g.toFork != lw.LwSegmentFork.none,
     ),
 ];

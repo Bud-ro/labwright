@@ -160,8 +160,8 @@ fn anonymousParent(U: type) ?Parent {
 }
 
 /// DRAFT: The name of a struct, union, enum or set of flags: the names of its declaration and of those around it,
-/// past the file, end to end; a row of the catalog's is named with Catalog first, an unnamed union by the struct
-/// that holds it and the member.
+/// past the file, end to end, a name in the plural followed by its singular given once; a row of the catalog's is
+/// named with Catalog first, an unnamed union by the struct that holds it and the member.
 fn nameOf(T: type) []const u8 {
     inline for (abi.row_sources) |S| {
         if (T == abi.Row(S)) return "Catalog" ++ baseName(@typeName(S));
@@ -182,7 +182,8 @@ fn baseName(comptime full: []const u8) []const u8 {
     var out: []const u8 = "";
     var it = std.mem.splitScalar(u8, full, '.');
     while (it.next()) |part| {
-        if (std.ascii.isUpper(part[0])) out = out ++ part;
+        if (!std.ascii.isUpper(part[0])) continue;
+        out = if (std.mem.endsWith(u8, out, part ++ "s")) out[0 .. out.len - 1] else out ++ part;
     }
     return out;
 }

@@ -18,7 +18,7 @@ class ViCoverageView extends StatefulWidget {
 
 class _ViCoverageViewState extends State<ViCoverageView> {
   late final List<UndecodedResource> _resources = [
-    for (final r in widget.document?.undecoded ?? const <LwResource>[])
+    for (final r in widget.document?.undecoded ?? const <LwDocResource>[])
       (
         tag: latin1.decode(r.tag),
         id: r.id,
