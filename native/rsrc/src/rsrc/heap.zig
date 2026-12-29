@@ -48,7 +48,7 @@ const wide_from = std.math.maxInt(i16);
 const counted_u16 = 0xff;
 const counted_u32 = 0xfe;
 const max_depth = 1024;
-const chunk_len = 64 << 10;
+const chunk_len = 8 << 10;
 
 /// DRAFT: What the leaves of a field hold and how many bytes its numbers take.
 const Decl = struct { holds: catalog.Holds = .number, width: catalog.Width = .fewest };
