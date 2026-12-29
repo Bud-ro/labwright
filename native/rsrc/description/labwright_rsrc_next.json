@@ -1072,6 +1072,10 @@
    {"name":"unknown_6","bit":6,"type":"u17"},
    {"name":"inset","bit":23,"type":"bool","doc":"the text is drawn two pixels in from its bounds, not one"},
    {"name":"unknown_24","bit":24,"type":"u8"}]},
+  {"kind":"enum","name":"IconPictureForm","c_name":"lwn_icon_picture_form","backing":"u32","values":[
+   {"name":"pixmap","value":0},
+   {"name":"masked","value":1},
+   {"name":"other","value":2}]},
   {"kind":"enum","name":"Turn","c_name":"lwn_turn","backing":"u8","doc":"What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others left for `back`, a direction that goes back the way the route came becoming left.","values":[
    {"name":"positive","value":0,"doc":"turn toward the right or down"},
    {"name":"negative","value":1,"doc":"turn toward the left or up"},
@@ -1572,9 +1576,10 @@
    {"name":"type","type":{"pointer":{"ref":"Type"},"nullable":true},"offset":24,"doc":"null when the variant holds no value"},
    {"name":"value","type":{"ref":"Value"},"offset":32},
    {"name":"attributes","type":{"slice":{"ref":"VariantAttribute"}},"offset":56}]},
-  {"kind":"struct","name":"NamedValue","c_name":"lwn_named_value","size":88,"align":8,"doc":"A named value a VI or control keeps beside its panels and diagrams.","members":[
+  {"kind":"struct","name":"NamedValue","c_name":"lwn_named_value","size":96,"align":8,"doc":"A named value a VI or control keeps beside its panels and diagrams.","members":[
    {"name":"name","type":"text","offset":0},
-   {"name":"value","type":{"ref":"Variant"},"offset":16}]},
+   {"name":"value","type":{"ref":"Variant"},"offset":16,"doc":"its value; of no bytes where `icon_edit` holds the string it is"},
+   {"name":"icon_edit","type":{"pointer":{"ref":"IconEdit"},"nullable":true},"offset":88,"doc":"of the tag NI_IconEditor, the icon edit its string holds"}]},
   {"kind":"union","name":"ObjectAs","c_name":"lwn_object_as","size":8,"align":8,"doc":"the member `kind` names, the object's members of its kind; none for kind `other`","members":[
    {"name":"frame","type":{"pointer":{"ref":"Frame"}},"tags":[1]},
    {"name":"wire","type":{"pointer":{"ref":"Wire"}},"tags":[2]},
@@ -1670,6 +1675,24 @@
    {"name":"unknown","type":{"slice":"u8"},"offset":248},
    {"name":"unknown_target","type":{"ref":"Named"},"offset":264},
    {"name":"api","type":{"ref":"LinkApi"},"offset":304}]},
+  {"kind":"struct","name":"FlatClass","c_name":"lwn_flat_class","size":24,"align":8,"doc":"The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its version.","members":[
+   {"name":"names","type":{"slice":"text"},"offset":0},
+   {"name":"major","type":"u16","offset":16},
+   {"name":"minor","type":"u16","offset":18},
+   {"name":"fix","type":"u16","offset":20},
+   {"name":"build","type":"u16","offset":22}]},
+  {"kind":"struct","name":"IconEdit","c_name":"lwn_icon_edit","size":160,"align":8,"doc":"What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the layers the icon is composed of.","members":[
+   {"name":"version","type":"text","offset":0,"doc":"the version of the icon editor, in printable ASCII"},
+   {"name":"class","c_name":"class_","type":{"ref":"FlatClass"},"offset":16},
+   {"name":"unknown_0","type":"u16","offset":40},
+   {"name":"unknown_2","type":"u16","offset":42},
+   {"name":"unknown_path","type":{"ref":"Path"},"offset":48},
+   {"name":"composite","type":{"slice":"u8"},"offset":72},
+   {"name":"layers","type":{"slice":{"ref":"IconLayer"}},"offset":88},
+   {"name":"texts","type":{"slice":"text"},"offset":104},
+   {"name":"unknown_words","type":{"array":"u32","len":4},"offset":120},
+   {"name":"font","type":"text","offset":136,"doc":"the name of a font"},
+   {"name":"unknown_end","type":{"array":"u8","len":5},"offset":152}]},
   {"kind":"struct","name":"UnitTerm","c_name":"lwn_unit_term","size":4,"align":2,"members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u16","offset":2}]},
@@ -1861,6 +1884,25 @@
    {"name":"backgroundColor","type":{"ref":"Color"},"offset":4}]},
   {"kind":"struct","name":"TipStrip","c_name":"lwn_tip_strip","size":16,"align":8,"doc":"The texts that describe the object that holds it.","members":[
    {"name":"tip_texts","type":{"slice":"text"},"offset":0}]},
+  {"kind":"struct","name":"IconPicture","c_name":"lwn_icon_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
+   {"name":"form","type":{"ref":"IconPictureForm"},"offset":0},
+   {"name":"bounds","type":{"ref":"Rect"},"offset":4},
+   {"name":"depth","type":"u16","offset":12,"doc":"the bits of a pixel"},
+   {"name":"unknown_20","type":"u32","offset":16},
+   {"name":"unknown_24","type":"u32","offset":20},
+   {"name":"unknown_28","type":"u16","offset":24},
+   {"name":"pixels","type":{"slice":"u8"},"offset":32},
+   {"name":"mask","type":{"slice":"u8"},"offset":48,"doc":"of form masked, the mask"},
+   {"name":"unknown","type":{"slice":"u8"},"offset":64}]},
+  {"kind":"struct","name":"IconLayer","c_name":"lwn_icon_layer","size":136,"align":8,"doc":"A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.","members":[
+   {"name":"class","c_name":"class_","type":{"ref":"FlatClass"},"offset":0},
+   {"name":"unknown_0","type":"i32","offset":24},
+   {"name":"unknown_4","type":"i32","offset":28},
+   {"name":"picture","type":{"ref":"IconPicture"},"offset":32},
+   {"name":"name","type":"text","offset":112},
+   {"name":"unknown_end_0","type":"u8","offset":128},
+   {"name":"unknown_end_1","type":"u8","offset":129},
+   {"name":"unknown_end_2","type":"u16","offset":130}]},
   {"kind":"struct","name":"LinkApiClass","c_name":"lwn_link_api_class","size":48,"align":8,"members":[
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16},

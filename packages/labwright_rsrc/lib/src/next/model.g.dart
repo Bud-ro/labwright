@@ -2204,6 +2204,17 @@ extension type const LwMode(int bits) {
   int get unknown24 => bits >> 24 & 255;
 }
 
+enum LwIconPictureForm {
+  pixmap,
+  masked,
+  other,
+  ;
+
+  int get value => index;
+
+  static LwIconPictureForm of(int value) => values[value];
+}
+
 /// What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of
 /// the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
 /// left for `back`, a direction that goes back the way the route came becoming left.
@@ -2516,7 +2527,7 @@ extension type const LwDoc._(int address) {
 
   /// the named values the document keeps, in the order the file stores them
   List<LwNamedValue>? get tags =>
-      _maybe(_ptr(address + 696), (int p) => LwSlice<LwNamedValue>._(p, 88, LwNamedValue._));
+      _maybe(_ptr(address + 696), (int p) => LwSlice<LwNamedValue>._(p, 96, LwNamedValue._));
 
   /// of a polymorphic VI, the names its selector shows
   List<String> get selectorNames => LwSlice<String>._(address + 704, 16, _text);
@@ -4672,7 +4683,7 @@ extension type const LwObjectTags._(int address) {
   LwObjectTagsStruct get ref => Pointer<LwObjectTagsStruct>.fromAddress(address).ref;
 
   LwObject get object => LwObject._(_ptr(address));
-  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 8, 88, LwNamedValue._);
+  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 8, 96, LwNamedValue._);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4938,6 +4949,7 @@ extension type const LwVariant._(int address) {
 final class LwNamedValueStruct extends Struct {
   external LwSliceStruct name;
   external LwVariantStruct value;
+  external Pointer<LwIconEditStruct> iconEdit;
 }
 
 /// A named value a VI or control keeps beside its panels and diagrams.
@@ -4946,10 +4958,19 @@ extension type const LwNamedValue._(int address) {
   LwNamedValueStruct get ref => Pointer<LwNamedValueStruct>.fromAddress(address).ref;
 
   String get name => _text(address);
+
+  /// its value; of no bytes where `icon_edit` holds the string it is
   LwVariant get value => LwVariant._(address + 16);
 
+  /// of the tag NI_IconEditor, the icon edit its string holds
+  LwIconEdit? get iconEdit => _maybe(_ptr(address + 88), LwIconEdit._);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('name', name), ('value', _ref('Variant', value.address))];
+  List<(String, Object?)> get memberValues => [
+    ('name', name),
+    ('value', _ref('Variant', value.address)),
+    ('icon_edit', _ref('IconEdit', iconEdit?.address)),
+  ];
 }
 
 final class LwObjectAsUnion extends Union {
@@ -5444,6 +5465,95 @@ extension type const LwLink._(int address) {
     ('unknown', unknown),
     ('unknown_target', _ref('Named', unknownTarget.address)),
     ('api', _ref('LinkApi', api.address)),
+  ];
+}
+
+final class LwFlatClassStruct extends Struct {
+  external LwSliceStruct names;
+  @Uint16()
+  external int major;
+  @Uint16()
+  external int minor;
+  @Uint16()
+  external int fix;
+  @Uint16()
+  external int build;
+}
+
+/// The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
+/// version.
+extension type const LwFlatClass._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwFlatClassStruct get ref => Pointer<LwFlatClassStruct>.fromAddress(address).ref;
+
+  List<String> get names => LwSlice<String>._(address, 16, _text);
+  int get major => _u16(address + 16);
+  int get minor => _u16(address + 18);
+  int get fix => _u16(address + 20);
+  int get build => _u16(address + 22);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('names', names),
+    ('major', major),
+    ('minor', minor),
+    ('fix', fix),
+    ('build', build),
+  ];
+}
+
+final class LwIconEditStruct extends Struct {
+  external LwSliceStruct version;
+  external LwFlatClassStruct class$;
+  @Uint16()
+  external int unknown0;
+  @Uint16()
+  external int unknown2;
+  external LwPathStruct unknownPath;
+  external LwSliceStruct composite;
+  external LwSliceStruct layers;
+  external LwSliceStruct texts;
+  @Array(4)
+  external Array<Uint32> unknownWords;
+  external LwSliceStruct font;
+  @Array(5)
+  external Array<Uint8> unknownEnd;
+}
+
+/// What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the
+/// layers the icon is composed of.
+extension type const LwIconEdit._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwIconEditStruct get ref => Pointer<LwIconEditStruct>.fromAddress(address).ref;
+
+  /// the version of the icon editor, in printable ASCII
+  String get version => _text(address);
+  LwFlatClass get class$ => LwFlatClass._(address + 16);
+  int get unknown0 => _u16(address + 40);
+  int get unknown2 => _u16(address + 42);
+  LwPath get unknownPath => LwPath._(address + 48);
+  Uint8List get composite => _u8s(address + 72);
+  List<LwIconLayer> get layers => LwSlice<LwIconLayer>._(address + 88, 136, LwIconLayer._);
+  List<String> get texts => LwSlice<String>._(address + 104, 16, _text);
+  Uint32List get unknownWords => _u32n(address + 120, 4);
+
+  /// the name of a font
+  String get font => _text(address + 136);
+  Uint8List get unknownEnd => _u8n(address + 152, 5);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('version', version),
+    ('class', _ref('FlatClass', class$.address)),
+    ('unknown_0', unknown0),
+    ('unknown_2', unknown2),
+    ('unknown_path', _ref('Path', unknownPath.address)),
+    ('composite', composite),
+    ('layers', _refs('IconLayer', layers)),
+    ('texts', texts),
+    ('unknown_words', unknownWords),
+    ('font', font),
+    ('unknown_end', unknownEnd),
   ];
 }
 
@@ -6613,6 +6723,100 @@ extension type const LwTipStrip._(int address) {
   List<(String, Object?)> get memberValues => [('tip_texts', tipTexts)];
 }
 
+final class LwIconPictureStruct extends Struct {
+  @Uint32()
+  external int form;
+  external LwRectStruct bounds;
+  @Uint16()
+  external int depth;
+  @Uint32()
+  external int unknown20;
+  @Uint32()
+  external int unknown24;
+  @Uint16()
+  external int unknown28;
+  external LwSliceStruct pixels;
+  external LwSliceStruct mask;
+  external LwSliceStruct unknown;
+}
+
+/// The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
+/// decoded.
+extension type const LwIconPicture._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwIconPictureStruct get ref => Pointer<LwIconPictureStruct>.fromAddress(address).ref;
+
+  LwIconPictureForm get form => LwIconPictureForm.of(_u32(address));
+  LwRect get bounds => LwRect._(address + 4);
+
+  /// the bits of a pixel
+  int get depth => _u16(address + 12);
+  int get unknown20 => _u32(address + 16);
+  int get unknown24 => _u32(address + 20);
+  int get unknown28 => _u16(address + 24);
+  Uint8List get pixels => _u8s(address + 32);
+
+  /// of form masked, the mask
+  Uint8List get mask => _u8s(address + 48);
+  Uint8List get unknown => _u8s(address + 64);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('form', form),
+    ('bounds', _ref('Rect', bounds.address)),
+    ('depth', depth),
+    ('unknown_20', unknown20),
+    ('unknown_24', unknown24),
+    ('unknown_28', unknown28),
+    ('pixels', pixels),
+    ('mask', mask),
+    ('unknown', unknown),
+  ];
+}
+
+final class LwIconLayerStruct extends Struct {
+  external LwFlatClassStruct class$;
+  @Int32()
+  external int unknown0;
+  @Int32()
+  external int unknown4;
+  external LwIconPictureStruct picture;
+  external LwSliceStruct name;
+  @Uint8()
+  external int unknownEnd0;
+  @Uint8()
+  external int unknownEnd1;
+  @Uint16()
+  external int unknownEnd2;
+}
+
+/// A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.
+extension type const LwIconLayer._(int address) {
+  /// The struct as dart:ffi lays it out.
+  LwIconLayerStruct get ref => Pointer<LwIconLayerStruct>.fromAddress(address).ref;
+
+  LwFlatClass get class$ => LwFlatClass._(address);
+  int get unknown0 => _i32(address + 24);
+  int get unknown4 => _i32(address + 28);
+  LwIconPicture get picture => LwIconPicture._(address + 32);
+  String get name => _text(address + 112);
+  int get unknownEnd0 => _u8(address + 128);
+  int get unknownEnd1 => _u8(address + 129);
+  int get unknownEnd2 => _u16(address + 130);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('class', _ref('FlatClass', class$.address)),
+    ('unknown_0', unknown0),
+    ('unknown_4', unknown4),
+    ('picture', _ref('IconPicture', picture.address)),
+    ('name', name),
+    ('unknown_end_0', unknownEnd0),
+    ('unknown_end_1', unknownEnd1),
+    ('unknown_end_2', unknownEnd2),
+  ];
+}
+
 final class LwLinkApiClassStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
@@ -6910,6 +7114,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Named' => LwNamed._(address).memberValues,
   'LinkApi' => LwLinkApi._(address).memberValues,
   'Link' => LwLink._(address).memberValues,
+  'FlatClass' => LwFlatClass._(address).memberValues,
+  'IconEdit' => LwIconEdit._(address).memberValues,
   'UnitTerm' => LwUnitTerm._(address).memberValues,
   'FunctionParameter' => LwFunctionParameter._(address).memberValues,
   'Field' => LwField._(address).memberValues,
@@ -6945,6 +7151,8 @@ List<(String, Object?)> _members(String type, int address) => switch (type) {
   'Pane' => LwPane._(address).memberValues,
   'Arrow' => LwArrow._(address).memberValues,
   'TipStrip' => LwTipStrip._(address).memberValues,
+  'IconPicture' => LwIconPicture._(address).memberValues,
+  'IconLayer' => LwIconLayer._(address).memberValues,
   'LinkApiClass' => LwLinkApiClass._(address).memberValues,
   'LinkApiAncestor' => LwLinkApiAncestor._(address).memberValues,
   'RefnumEventRegistrationEvent' => LwRefnumEventRegistrationEvent._(address).memberValues,
@@ -7045,6 +7253,8 @@ Map<String, int> get lwStructSizes => {
   'Named': sizeOf<LwNamedStruct>(),
   'LinkApi': sizeOf<LwLinkApiStruct>(),
   'Link': sizeOf<LwLinkStruct>(),
+  'FlatClass': sizeOf<LwFlatClassStruct>(),
+  'IconEdit': sizeOf<LwIconEditStruct>(),
   'UnitTerm': sizeOf<LwUnitTermStruct>(),
   'FunctionParameter': sizeOf<LwFunctionParameterStruct>(),
   'Field': sizeOf<LwFieldStruct>(),
@@ -7080,6 +7290,8 @@ Map<String, int> get lwStructSizes => {
   'Pane': sizeOf<LwPaneStruct>(),
   'Arrow': sizeOf<LwArrowStruct>(),
   'TipStrip': sizeOf<LwTipStripStruct>(),
+  'IconPicture': sizeOf<LwIconPictureStruct>(),
+  'IconLayer': sizeOf<LwIconLayerStruct>(),
   'LinkApiClass': sizeOf<LwLinkApiClassStruct>(),
   'LinkApiAncestor': sizeOf<LwLinkApiAncestorStruct>(),
   'RefnumEventRegistrationEvent': sizeOf<LwRefnumEventRegistrationEventStruct>(),

@@ -6,6 +6,7 @@ const codec = @import("codec.zig");
 const flat = @import("flat.zig");
 const Image = @import("../model/pictures.zig").Image;
 const info = @import("../model/info.zig");
+const links = @import("links.zig");
 const Object = @import("../model/tree.zig").Object;
 const Picc = @import("../model/pictures.zig").Picc;
 const Slice = @import("../model/slice.zig").Slice;
@@ -207,8 +208,6 @@ fn symbol(c: anytype, v: *info.Symbol) @TypeOf(c.*).Error!void {
 
 // TODO: the tags of a file before LabVIEW 8.0, each value a word that counts its bytes with itself, a type and a
 // value, are not decoded.
-// TODO: the value of the tag NI_IconEditor, a string held as bytes, is an icon edit the old reader framed into its
-// layers (`src/section/icon_edit.zig`); not decoded yet.
 /// DRAFT: VITS: the tags after a word that counts them, each a name after a word that counts its bytes, then a
 /// flattened variant, from LabVIEW 15.0 after a word that counts its bytes.
 pub fn tags(c: anytype, v: *Slice(info.NamedValue)) @TypeOf(c.*).Error!void {
@@ -245,9 +244,151 @@ fn hbinEntry(c: anytype, v: *info.HbinEntry) @TypeOf(c.*).Error!void {
 }
 
 fn tag(c: anytype, t: *info.NamedValue) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
     try c.text(u32, &t.name);
-    if (c.atLeast(15, 0, 0)) return c.sized(@TypeOf(t.value), &t.value, topVariant);
-    try topVariant(c, &t.value);
+    var written = t.value;
+    if (!C.reads) {
+        if (t.icon_edit) |edit| written.value = .{ .kind = .bytes, .as = .{ .bytes = .of(try encodeIn(c, iconEdit, edit)) } };
+    }
+    const value = if (C.reads) &t.value else &written;
+    if (c.atLeast(15, 0, 0)) try c.sized(Variant, value, topVariant) else try topVariant(c, value);
+    if (!C.reads) return;
+    t.icon_edit = null;
+    if (!std.mem.eql(u8, t.name.items(), icon_edit_tag) or t.value.value.kind != .bytes) return;
+    var r = c.*;
+    r.body = t.value.value.as.bytes.items();
+    r.at = 0;
+    t.icon_edit = try codec.decodeIn(info.IconEdit, iconEdit, r) orelse return;
+    t.value.value = .empty;
+}
+
+/// DRAFT: The bytes `grammar` writes of `v` with the settings of the writer `c`.
+fn encodeIn(c: anytype, grammar: anytype, v: anytype) @TypeOf(c.*).Error![]u8 {
+    return codec.encodeIn(grammar, .{ .gpa = c.gpa, .page = c.page, .version = c.version }, v);
+}
+
+const icon_edit_tag = "NI_IconEditor";
+const edit_texts = 4;
+const flat_class_levels = "\x00\x00\x00\x01";
+const class_align = 4;
+
+/// DRAFT: An icon edit: the editor's version in printable ASCII, a carriage return and a zero byte, then its class and,
+/// after a word that counts their bytes, two half-words, a path, bytes after a word that counts them, the layers
+/// after a word that counts them, four texts and the font after words that count their bytes, four words between
+/// them, and five bytes.
+fn iconEdit(c: anytype, v: *info.IconEdit) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    const n = if (C.reads) std.mem.findScalar(u8, c.body, '\r') orelse return C.refused else v.version.len;
+    try c.run(n, &v.version);
+    for (v.version.items()) |d| {
+        if (!std.ascii.isPrint(d)) return C.refused;
+    }
+    try c.constant("\r\x00");
+    try flatClass(c, &v.class, v, editData);
+}
+
+fn editData(c: anytype, v: *info.IconEdit) @TypeOf(c.*).Error!void {
+    try c.int(u16, &v.unknown_0);
+    try c.int(u16, &v.unknown_2);
+    try links.path(c, &v.unknown_path);
+    try c.bytes(u32, &v.composite);
+    try c.list(u32, info.IconLayer, &v.layers, iconLayer);
+    try c.many(edit_texts, Slice(u8), &v.texts, countedText);
+    for (&v.unknown_words) |*w| try c.int(u32, w);
+    try countedText(c, &v.font);
+    for (&v.unknown_end) |*b| try c.int(u8, b);
+}
+
+fn iconLayer(c: anytype, v: *info.IconLayer) @TypeOf(c.*).Error!void {
+    try flatClass(c, &v.class, v, layerData);
+}
+
+fn layerData(c: anytype, v: *info.IconLayer) @TypeOf(c.*).Error!void {
+    try c.int(i32, &v.unknown_0);
+    try c.int(i32, &v.unknown_4);
+    try c.sized(info.IconPicture, &v.picture, iconPicture);
+    try countedText(c, &v.name);
+    try c.int(u8, &v.unknown_end_0);
+    try c.int(u8, &v.unknown_end_1);
+    try c.int(u16, &v.unknown_end_2);
+}
+
+/// DRAFT: An object of a LabVIEW class: a word 1, a byte that counts the bytes of the names, the names as Pascal
+/// strings ended by a zero byte, zero bytes up to a multiple of four from the word, the version as four half-words,
+/// then what `data` reads of `v` after a word that counts its bytes.
+fn flatClass(c: anytype, class: *info.FlatClass, v: anytype, data: anytype) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    const start = codec.at(c);
+    try c.constant(flat_class_levels);
+    var total: u8 = 1;
+    if (!C.reads) {
+        for (class.names.items()) |name| total +|= @intCast(@min(1 + name.len, std.math.maxInt(u8)));
+    }
+    try c.int(u8, &total);
+    const names_at = codec.at(c);
+    const n = if (C.reads) pascalsIn(c.body[c.at..@min(c.body.len, c.at + total - 1)]) orelse return C.refused else class.names.len;
+    try c.many(n, Slice(u8), &class.names, codec.pascal);
+    try c.constant("\x00");
+    if (class.names.len == 0 or codec.at(c) - names_at != total) return C.refused;
+    const over = (codec.at(c) - start) % class_align;
+    const zeros: [class_align]u8 = @splat(0);
+    if (over != 0) try c.constant(zeros[0 .. class_align - over]);
+    for ([_]*u16{ &class.major, &class.minor, &class.fix, &class.build }) |h| try c.int(u16, h);
+    try c.sized(@TypeOf(v.*), v, data);
+}
+
+/// DRAFT: How many Pascal strings fill `bytes`; null where they do not end with it.
+fn pascalsIn(bytes: []const u8) ?usize {
+    var at: usize = 0;
+    var n: usize = 0;
+    while (at < bytes.len) : (n += 1) at += 1 + @as(usize, bytes[at]);
+    return if (at == bytes.len) n else null;
+}
+
+const pixmap_opcode = 0x1d;
+const masked_opcode = 0x28;
+const instruction_len = 6;
+const pixmap_head_len = 24;
+
+/// DRAFT: The form of the picture `bytes` hold: one drawing instruction, an opcode 0x1d or 0x28 and a word that counts
+/// the bytes after it, then a word that counts the pixels' bytes and the head of a pixel map, the pixels, and for 0x28
+/// a mask; else bytes not decoded.
+fn pictureForm(bytes: []const u8) info.IconPicture.Form {
+    if (bytes.len < instruction_len + pixmap_head_len) return .other;
+    const op = std.mem.readInt(u16, bytes[0..2], .big);
+    const body = std.mem.readInt(u32, bytes[2..6], .big);
+    const pixels = std.mem.readInt(u32, bytes[6..10], .big);
+    const room = bytes.len - instruction_len - pixmap_head_len;
+    const form: info.IconPicture.Form = switch (op) {
+        pixmap_opcode => .pixmap,
+        masked_opcode => .masked,
+        else => return .other,
+    };
+    if (body != bytes.len - instruction_len or pixels > room or (form == .pixmap and pixels != room)) return .other;
+    return form;
+}
+
+fn iconPicture(c: anytype, v: *info.IconPicture) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (C.reads) v.* = .{ .form = pictureForm(c.body[c.at..]) };
+    if (v.form == .other) return c.rest(&v.unknown);
+    var op: u16 = if (v.form == .pixmap) pixmap_opcode else masked_opcode;
+    try c.int(u16, &op);
+    var body = std.math.cast(u32, pixmap_head_len + v.pixels.len + v.mask.len) orelse return C.refused;
+    try c.int(u32, &body);
+    var pixels: u32 = @intCast(v.pixels.len);
+    try c.int(u32, &pixels);
+    try c.int(i16, &v.bounds.top);
+    try c.int(i16, &v.bounds.left);
+    try c.int(i16, &v.bounds.bottom);
+    try c.int(i16, &v.bounds.right);
+    try c.int(u16, &v.depth);
+    try c.int(u32, &v.unknown_20);
+    try c.int(u32, &v.unknown_24);
+    try c.int(u16, &v.unknown_28);
+    try c.run(pixels, &v.pixels);
+    try c.rest(&v.mask);
+    if (v.form == .pixmap and v.mask.len != 0) return C.refused;
 }
 
 fn topVariant(c: anytype, v: anytype) @TypeOf(c.*).Error!void {

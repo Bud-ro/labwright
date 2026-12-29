@@ -321,6 +321,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "words_decoded", .statement = "no VPDP or DLDR resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "VPDP", "DLDR" }) } },
     .{ .name = "symbols_decoded", .statement = "no CCST or CPSP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "CCST", "CPSP" }) } },
     .{ .name = "tags_decoded", .statement = "no VITS resource of a document stays undecoded", .check = .{ .document = decoded("VITS") }, .expect = .{ .documents = 1, .violations = 1, .reason = "LABORATORIOS.vi of LabVIEW 7.0 holds tags of the form before 8.0, whose types nest inline, which the library does not read" } },
+    .{ .name = "icon_edits_decoded", .statement = "every tag NI_IconEditor holds an icon edit and no other tag does: an object of a LabVIEW class whose layers each frame their picture", .check = .{ .document = iconEdits }, .expect = .{ .documents = 145, .violations = 145, .reason = "strings whose leading version ends in a line feed and a byte 1 (140) or 2 (3), and 2 of version 9.0b30 in a carriage return the class follows at once, rather than a carriage return and a zero byte: forms the old reader did not frame either" } },
+    .{ .name = "icon_layer_forms", .statement = "a picture of an icon edit's layer read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels", .check = .{ .document = layerForms } },
     .{ .name = "folded_objects_decoded", .statement = "no CNST or LPIN resource of a document stays undecoded: each names objects of the document", .check = .{ .document = decodedAll(&.{ "CNST", "LPIN" }) } },
     .{ .name = "folded_objects_on_diagram", .statement = "the objects CNST and LPIN name are objects of the block diagram", .check = .{ .document = foldedOnDiagram } },
     .{ .name = "paths_decoded", .statement = "no HLPP or RTMP resource of a document stays undecoded", .check = .{ .document = decodedAll(&.{ "HLPP", "RTMP" }) } },
@@ -333,3 +335,56 @@ pub const laws = [_]law.Spec{
     .{ .name = "run_time_menus_rtm", .statement = "the last component of the path of the run-time menu of a VI ends in .rtm", .check = .{ .document = runTimeMenus } },
     .{ .name = "fonts_predefined", .statement = "every font table holds at least the three predefined fonts", .check = .{ .document = fontsNamed } },
 };
+
+fn eachTag(doc: *const lw.Doc, context: anytype, comptime visit: fn (@TypeOf(context), *const lw.NamedValue) void) void {
+    if (doc.tags) |all| {
+        for (all.items()) |*t| visit(context, t);
+    }
+    for ([_]?*const lw.Slice(lw.ObjectTags){ doc.panel_tags, doc.diagram_tags }) |objects| {
+        for ((objects orelse continue).items()) |o| {
+            for (o.tags.items()) |*t| visit(context, t);
+        }
+    }
+}
+
+fn iconEdits(ctx: *Ctx, doc: *const lw.Doc) void {
+    var seen = false;
+    eachTag(doc, .{ ctx, &seen }, struct {
+        fn visit(c: struct { *Ctx, *bool }, t: *const lw.NamedValue) void {
+            const named = std.mem.eql(u8, t.name.items(), "NI_IconEditor");
+            if (named) c[1].* = true;
+            if (named and t.icon_edit == null) c[0].fail("a tag NI_IconEditor holds no icon edit: {s}", .{leadOf(t.value.value)});
+            if (!named and t.icon_edit != null) c[0].fail("a tag '{s}' holds an icon edit", .{t.name.items()});
+        }
+    }.visit);
+    if (!seen) ctx.skip();
+}
+
+/// DRAFT: The line break and the byte after the text that leads the bytes of `v`.
+fn leadOf(v: lw.Value) []const u8 {
+    if (v.kind != .bytes) return "no bytes";
+    const b = v.as.bytes.items();
+    const k = std.mem.findAny(u8, b, "\r\n") orelse return "no line break";
+    if (b.len - k < 2) return "nothing after the line break";
+    if (b[k] == '\n' and b[k + 1] == 1) return "a line feed and a byte 1";
+    if (b[k] == '\n' and b[k + 1] == 2) return "a line feed and a byte 2";
+    return "another line break";
+}
+
+fn layerForms(ctx: *Ctx, doc: *const lw.Doc) void {
+    var seen = false;
+    eachTag(doc, .{ ctx, &seen }, struct {
+        fn visit(c: struct { *Ctx, *bool }, t: *const lw.NamedValue) void {
+            const edit = t.icon_edit orelse return;
+            c[1].* = true;
+            for (edit.layers.items()) |l| {
+                const p = l.picture;
+                if (p.form == .other) continue;
+                const b = p.bounds;
+                const area = @as(i64, b.bottom - b.top) * (b.right - b.left);
+                if (area < 0 or p.pixels.len * 8 < @as(u64, @intCast(area)) * p.depth) c[0].fail("layer '{s}' of {d} bytes of pixels for {d} pixels of depth {d}", .{ l.name.items(), p.pixels.len, area, p.depth });
+            }
+        }
+    }.visit);
+    if (!seen) ctx.skip();
+}

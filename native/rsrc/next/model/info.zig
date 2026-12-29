@@ -2,6 +2,7 @@
 //! its signatures. Every type is laid out for C.
 
 const Object = @import("tree.zig").Object;
+const Path = @import("deps.zig").Path;
 const Rect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 const Variant = @import("tree.zig").Variant;
@@ -117,7 +118,72 @@ pub const FacadeRect = extern struct {
 /// DRAFT: A named value a VI or control keeps beside its panels and diagrams.
 pub const NamedValue = extern struct {
     name: Slice(u8),
+    /// DRAFT: its value; of no bytes where `icon_edit` holds the string it is
     value: Variant,
+    /// DRAFT: of the tag NI_IconEditor, the icon edit its string holds
+    icon_edit: ?*const IconEdit = null,
+};
+
+/// DRAFT: What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the
+/// layers the icon is composed of.
+pub const IconEdit = extern struct {
+    /// DRAFT: the version of the icon editor, in printable ASCII
+    version: Slice(u8),
+    class: FlatClass,
+    // TODO: two half-words not decoded.
+    unknown_0: u16,
+    unknown_2: u16,
+    // TODO: a path not decoded.
+    unknown_path: Path,
+    // TODO: bytes the old reader named the composite; not decoded.
+    composite: Slice(u8),
+    layers: Slice(IconLayer),
+    // TODO: four texts not decoded.
+    texts: Slice(Slice(u8)),
+    unknown_words: [4]u32,
+    /// DRAFT: the name of a font
+    font: Slice(u8),
+    unknown_end: [5]u8,
+};
+
+/// DRAFT: The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its version.
+pub const FlatClass = extern struct {
+    names: Slice(Slice(u8)),
+    major: u16,
+    minor: u16,
+    fix: u16,
+    build: u16,
+};
+
+/// DRAFT: A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.
+pub const IconLayer = extern struct {
+    class: FlatClass,
+    unknown_0: i32,
+    unknown_4: i32,
+    picture: IconPicture,
+    name: Slice(u8),
+    unknown_end_0: u8,
+    unknown_end_1: u8,
+    unknown_end_2: u16,
+};
+
+/// DRAFT: The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes
+/// not decoded.
+pub const IconPicture = extern struct {
+    form: Form,
+    bounds: Rect = .{},
+    /// DRAFT: the bits of a pixel
+    depth: u16 = 0,
+    unknown_20: u32 = 0,
+    unknown_24: u32 = 0,
+    unknown_28: u16 = 0,
+    pixels: Slice(u8) = .empty,
+    /// DRAFT: of form masked, the mask
+    mask: Slice(u8) = .empty,
+    // TODO: of form other, the bytes not decoded.
+    unknown: Slice(u8) = .empty,
+
+    pub const Form = enum(u32) { pixmap, masked, other };
 };
 
 // TODO: what LabVIEW keeps of the page setup for printing is not decoded. The names are those the old reader gave,

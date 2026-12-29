@@ -170,6 +170,9 @@ typedef struct lwn_slice_link_api_class lwn_slice_link_api_class;
 typedef struct lwn_slice_link_api_ancestor lwn_slice_link_api_ancestor;
 typedef struct lwn_link_api lwn_link_api;
 typedef struct lwn_link lwn_link;
+typedef struct lwn_flat_class lwn_flat_class;
+typedef struct lwn_slice_icon_layer lwn_slice_icon_layer;
+typedef struct lwn_icon_edit lwn_icon_edit;
 typedef struct lwn_unit_term lwn_unit_term;
 typedef struct lwn_function_parameter lwn_function_parameter;
 typedef struct lwn_field lwn_field;
@@ -213,6 +216,8 @@ typedef struct lwn_dco lwn_dco;
 typedef struct lwn_pane lwn_pane;
 typedef struct lwn_arrow lwn_arrow;
 typedef struct lwn_tip_strip lwn_tip_strip;
+typedef struct lwn_icon_picture lwn_icon_picture;
+typedef struct lwn_icon_layer lwn_icon_layer;
 typedef struct lwn_link_api_class lwn_link_api_class;
 typedef struct lwn_slice_named lwn_slice_named;
 typedef struct lwn_link_api_ancestor lwn_link_api_ancestor;
@@ -1519,6 +1524,12 @@ typedef uint32_t lwn_mode;
 #define LWN_MODE_UNKNOWN_24 0xff000000u
 #define LWN_MODE_UNKNOWN_24_SHIFT 24
 
+typedef enum lwn_icon_picture_form : uint32_t {
+  LWN_ICON_PICTURE_FORM_PIXMAP = 0,
+  LWN_ICON_PICTURE_FORM_MASKED = 1,
+  LWN_ICON_PICTURE_FORM_OTHER = 2,
+} lwn_icon_picture_form;
+
 // What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of
 // the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
 // left for `back`, a direction that goes back the way the route came becoming left.
@@ -2673,7 +2684,10 @@ struct lwn_variant {
 // A named value a VI or control keeps beside its panels and diagrams.
 struct lwn_named_value {
   lwn_slice_u8 name;
+  // its value; of no bytes where `icon_edit` holds the string it is
   lwn_variant value;
+  // of the tag NI_IconEditor, the icon edit its string holds
+  const lwn_icon_edit *icon_edit;
 };
 
 // the member `kind` names, the object's members of its kind; none for kind `other`
@@ -2840,6 +2854,39 @@ struct lwn_link {
   lwn_slice_u8 unknown;
   lwn_named unknown_target;
   lwn_link_api api;
+};
+
+// The class an object of a LabVIEW class is flattened as: its qualified name, outermost first, and its
+// version.
+struct lwn_flat_class {
+  lwn_slice_slice_u8 names;
+  uint16_t major;
+  uint16_t minor;
+  uint16_t fix;
+  uint16_t build;
+};
+
+struct lwn_slice_icon_layer {
+  const lwn_icon_layer *ptr;
+  size_t len;
+};
+
+// What the icon editor keeps of a VI's icon: its version, then an object of a LabVIEW class that holds the
+// layers the icon is composed of.
+struct lwn_icon_edit {
+  // the version of the icon editor, in printable ASCII
+  lwn_slice_u8 version;
+  lwn_flat_class class_;
+  uint16_t unknown_0;
+  uint16_t unknown_2;
+  lwn_path unknown_path;
+  lwn_slice_u8 composite;
+  lwn_slice_icon_layer layers;
+  lwn_slice_slice_u8 texts;
+  uint32_t unknown_words[4];
+  // the name of a font
+  lwn_slice_u8 font;
+  uint8_t unknown_end[5];
 };
 
 struct lwn_unit_term {
@@ -3279,6 +3326,34 @@ struct lwn_tip_strip {
   lwn_slice_slice_u8 tip_texts;
 };
 
+// The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
+// decoded.
+struct lwn_icon_picture {
+  lwn_icon_picture_form form;
+  lwn_rect bounds;
+  // the bits of a pixel
+  uint16_t depth;
+  uint32_t unknown_20;
+  uint32_t unknown_24;
+  uint16_t unknown_28;
+  lwn_slice_u8 pixels;
+  // of form masked, the mask
+  lwn_slice_u8 mask;
+  lwn_slice_u8 unknown;
+};
+
+// A layer of an icon edit, an object of a LabVIEW class of its own: its picture and its name.
+struct lwn_icon_layer {
+  lwn_flat_class class_;
+  int32_t unknown_0;
+  int32_t unknown_4;
+  lwn_icon_picture picture;
+  lwn_slice_u8 name;
+  uint8_t unknown_end_0;
+  uint8_t unknown_end_1;
+  uint16_t unknown_end_2;
+};
+
 struct lwn_link_api_class {
   lwn_slice_slice_u8 name;
   lwn_path path;
@@ -3423,6 +3498,7 @@ static_assert(sizeof(lwn_terminal_holder_role) == 1, "lwn_terminal_holder_role")
 static_assert(sizeof(lwn_route_shape) == 1, "lwn_route_shape");
 static_assert(sizeof(lwn_headings) == 1, "lwn_headings");
 static_assert(sizeof(lwn_mode) == 4, "lwn_mode");
+static_assert(sizeof(lwn_icon_picture_form) == 4, "lwn_icon_picture_form");
 static_assert(sizeof(lwn_turn) == 1, "lwn_turn");
 static_assert(sizeof(lwn_fork) == 1, "lwn_fork");
 static_assert(sizeof(lwn_case_range_bound) == 4, "lwn_case_range_bound");
@@ -4153,10 +4229,11 @@ static_assert(offsetof(lwn_variant, types) == 8, "lwn_variant.types");
 static_assert(offsetof(lwn_variant, type) == 24, "lwn_variant.type");
 static_assert(offsetof(lwn_variant, value) == 32, "lwn_variant.value");
 static_assert(offsetof(lwn_variant, attributes) == 56, "lwn_variant.attributes");
-static_assert(sizeof(lwn_named_value) == 88, "lwn_named_value");
+static_assert(sizeof(lwn_named_value) == 96, "lwn_named_value");
 static_assert(alignof(lwn_named_value) == 8, "lwn_named_value");
 static_assert(offsetof(lwn_named_value, name) == 0, "lwn_named_value.name");
 static_assert(offsetof(lwn_named_value, value) == 16, "lwn_named_value.value");
+static_assert(offsetof(lwn_named_value, icon_edit) == 88, "lwn_named_value.icon_edit");
 static_assert(sizeof(lwn_object_as) == 8, "lwn_object_as");
 static_assert(alignof(lwn_object_as) == 8, "lwn_object_as");
 static_assert(sizeof(lwn_slice_field) == 16, "lwn_slice_field");
@@ -4247,6 +4324,30 @@ static_assert(offsetof(lwn_link, unknown_boolean) == 240, "lwn_link.unknown_bool
 static_assert(offsetof(lwn_link, unknown) == 248, "lwn_link.unknown");
 static_assert(offsetof(lwn_link, unknown_target) == 264, "lwn_link.unknown_target");
 static_assert(offsetof(lwn_link, api) == 304, "lwn_link.api");
+static_assert(sizeof(lwn_flat_class) == 24, "lwn_flat_class");
+static_assert(alignof(lwn_flat_class) == 8, "lwn_flat_class");
+static_assert(offsetof(lwn_flat_class, names) == 0, "lwn_flat_class.names");
+static_assert(offsetof(lwn_flat_class, major) == 16, "lwn_flat_class.major");
+static_assert(offsetof(lwn_flat_class, minor) == 18, "lwn_flat_class.minor");
+static_assert(offsetof(lwn_flat_class, fix) == 20, "lwn_flat_class.fix");
+static_assert(offsetof(lwn_flat_class, build) == 22, "lwn_flat_class.build");
+static_assert(sizeof(lwn_slice_icon_layer) == 16, "lwn_slice_icon_layer");
+static_assert(alignof(lwn_slice_icon_layer) == 8, "lwn_slice_icon_layer");
+static_assert(offsetof(lwn_slice_icon_layer, ptr) == 0, "lwn_slice_icon_layer.ptr");
+static_assert(offsetof(lwn_slice_icon_layer, len) == 8, "lwn_slice_icon_layer.len");
+static_assert(sizeof(lwn_icon_edit) == 160, "lwn_icon_edit");
+static_assert(alignof(lwn_icon_edit) == 8, "lwn_icon_edit");
+static_assert(offsetof(lwn_icon_edit, version) == 0, "lwn_icon_edit.version");
+static_assert(offsetof(lwn_icon_edit, class_) == 16, "lwn_icon_edit.class");
+static_assert(offsetof(lwn_icon_edit, unknown_0) == 40, "lwn_icon_edit.unknown_0");
+static_assert(offsetof(lwn_icon_edit, unknown_2) == 42, "lwn_icon_edit.unknown_2");
+static_assert(offsetof(lwn_icon_edit, unknown_path) == 48, "lwn_icon_edit.unknown_path");
+static_assert(offsetof(lwn_icon_edit, composite) == 72, "lwn_icon_edit.composite");
+static_assert(offsetof(lwn_icon_edit, layers) == 88, "lwn_icon_edit.layers");
+static_assert(offsetof(lwn_icon_edit, texts) == 104, "lwn_icon_edit.texts");
+static_assert(offsetof(lwn_icon_edit, unknown_words) == 120, "lwn_icon_edit.unknown_words");
+static_assert(offsetof(lwn_icon_edit, font) == 136, "lwn_icon_edit.font");
+static_assert(offsetof(lwn_icon_edit, unknown_end) == 152, "lwn_icon_edit.unknown_end");
 static_assert(sizeof(lwn_unit_term) == 4, "lwn_unit_term");
 static_assert(alignof(lwn_unit_term) == 2, "lwn_unit_term");
 static_assert(offsetof(lwn_unit_term, unknown_0) == 0, "lwn_unit_term.unknown_0");
@@ -4505,6 +4606,27 @@ static_assert(offsetof(lwn_arrow, backgroundColor) == 4, "lwn_arrow.backgroundCo
 static_assert(sizeof(lwn_tip_strip) == 16, "lwn_tip_strip");
 static_assert(alignof(lwn_tip_strip) == 8, "lwn_tip_strip");
 static_assert(offsetof(lwn_tip_strip, tip_texts) == 0, "lwn_tip_strip.tip_texts");
+static_assert(sizeof(lwn_icon_picture) == 80, "lwn_icon_picture");
+static_assert(alignof(lwn_icon_picture) == 8, "lwn_icon_picture");
+static_assert(offsetof(lwn_icon_picture, form) == 0, "lwn_icon_picture.form");
+static_assert(offsetof(lwn_icon_picture, bounds) == 4, "lwn_icon_picture.bounds");
+static_assert(offsetof(lwn_icon_picture, depth) == 12, "lwn_icon_picture.depth");
+static_assert(offsetof(lwn_icon_picture, unknown_20) == 16, "lwn_icon_picture.unknown_20");
+static_assert(offsetof(lwn_icon_picture, unknown_24) == 20, "lwn_icon_picture.unknown_24");
+static_assert(offsetof(lwn_icon_picture, unknown_28) == 24, "lwn_icon_picture.unknown_28");
+static_assert(offsetof(lwn_icon_picture, pixels) == 32, "lwn_icon_picture.pixels");
+static_assert(offsetof(lwn_icon_picture, mask) == 48, "lwn_icon_picture.mask");
+static_assert(offsetof(lwn_icon_picture, unknown) == 64, "lwn_icon_picture.unknown");
+static_assert(sizeof(lwn_icon_layer) == 136, "lwn_icon_layer");
+static_assert(alignof(lwn_icon_layer) == 8, "lwn_icon_layer");
+static_assert(offsetof(lwn_icon_layer, class_) == 0, "lwn_icon_layer.class");
+static_assert(offsetof(lwn_icon_layer, unknown_0) == 24, "lwn_icon_layer.unknown_0");
+static_assert(offsetof(lwn_icon_layer, unknown_4) == 28, "lwn_icon_layer.unknown_4");
+static_assert(offsetof(lwn_icon_layer, picture) == 32, "lwn_icon_layer.picture");
+static_assert(offsetof(lwn_icon_layer, name) == 112, "lwn_icon_layer.name");
+static_assert(offsetof(lwn_icon_layer, unknown_end_0) == 128, "lwn_icon_layer.unknown_end_0");
+static_assert(offsetof(lwn_icon_layer, unknown_end_1) == 129, "lwn_icon_layer.unknown_end_1");
+static_assert(offsetof(lwn_icon_layer, unknown_end_2) == 130, "lwn_icon_layer.unknown_end_2");
 static_assert(sizeof(lwn_link_api_class) == 48, "lwn_link_api_class");
 static_assert(alignof(lwn_link_api_class) == 8, "lwn_link_api_class");
 static_assert(offsetof(lwn_link_api_class, name) == 0, "lwn_link_api_class.name");
