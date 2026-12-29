@@ -28,8 +28,8 @@ pub const Type = extern struct {
     flags: Flags,
     /// DRAFT: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
     error_cluster: bool = false,
-    /// DRAFT: the type it comes to once the bases of typedefs are followed, as `resolved` gives it; itself where it
-    /// is no typedef
+    /// DRAFT: the type it comes to once the bases of typedefs are followed, which the function `resolved` gives;
+    /// itself where it is no typedef
     resolved: *const Type,
     /// DRAFT: empty when the type has none
     label: Slice(u8),

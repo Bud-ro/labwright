@@ -2720,8 +2720,8 @@ struct lw_type {
   lw_type_flags flags;
   // Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
   bool error_cluster;
-  // Computed by parse: the type it comes to once the bases of typedefs are followed, as `resolved` gives it;
-  // itself where it is no typedef
+  // Computed by parse: the type it comes to once the bases of typedefs are followed, which the function
+  // `resolved` gives; itself where it is no typedef
   const lw_type *resolved;
   // empty when the type has none
   lw_slice_u8 label;

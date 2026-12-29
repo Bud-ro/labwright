@@ -1563,7 +1563,7 @@
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
    {"name":"flags","type":{"ref":"TypeFlags"},"offset":1},
    {"name":"error_cluster","type":"bool","offset":2,"computed":true,"doc":"whether the type is LabVIEW's error cluster, as `isErrorCluster` says"},
-   {"name":"resolved","type":{"pointer":{"ref":"Type"}},"offset":8,"computed":true,"doc":"the type it comes to once the bases of typedefs are followed, as `resolved` gives it; itself where it is no typedef"},
+   {"name":"resolved","type":{"pointer":{"ref":"Type"}},"offset":8,"computed":true,"doc":"the type it comes to once the bases of typedefs are followed, which the function `resolved` gives; itself where it is no typedef"},
    {"name":"label","type":"text","offset":16,"doc":"empty when the type has none"},
    {"name":"as","type":{"ref":"TypeAs"},"offset":32,"tag":"code"},
    {"name":"unknown","type":{"slice":"u8"},"offset":112}]},

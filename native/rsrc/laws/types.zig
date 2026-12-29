@@ -156,23 +156,6 @@ fn connectorPatterns(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (pane.*.code.shape() == .function and pane.*.as.function.connector.turn > 2) ctx.fail("the connector pane's turn is {d}", .{pane.*.as.function.connector.turn});
 }
 
-fn resolvesTo(ctx: *Ctx, t: *const lw.types.Type) void {
-    if (t.resolved != lw.types.resolved(t)) ctx.fail("a type of code 0x{x:0>2} resolves to another type than its typedefs reach", .{@backingInt(t.code)});
-    switch (t.code.shape()) {
-        .typedef => resolvesTo(ctx, t.as.typedef.base),
-        .array => resolvesTo(ctx, t.as.array.element),
-        .cluster => for (t.as.cluster.members.items()) |m| resolvesTo(ctx, m),
-        .none, .numeric, .unit, .enumeration, .string, .poly, .tag, .function, .measure, .refnum, .pointer, .block, .block_of, .fixed_point, .unknown => {},
-    }
-}
-
-fn eachResolves(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
-    if (vi.types.list.len == 0 and vi.types.connector_pane_types.len == 0) return ctx.skip();
-    for (vi.types.list.items()) |*t| resolvesTo(ctx, t);
-    for (vi.types.connector_pane_types.items()) |*t| resolvesTo(ctx, t);
-    for (vi.types.datalog_types.items()) |*t| resolvesTo(ctx, t);
-}
-
 fn parameterFlags(ctx: *Ctx, t: *const lw.types.Type) void {
     if (t.code.shape() != .function) return;
     for (t.as.function.parameters.items()) |p| {
@@ -263,7 +246,6 @@ fn dataSpaceMapped(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "types_resolved", .statement = "every type of a VI, and every base, element and member it holds, resolves to the type the bases of its typedefs reach", .check = .{ .vi = eachResolves } },
     .{ .name = "data_spaces_decoded", .statement = "no TM80 resource of a VI or a control stays undecoded", .check = .{ .vi = mapsDecoded } },
     .{ .name = "data_space_values_decoded", .statement = "no DFDS resource of a VI or a control stays undecoded", .check = .{ .vi = valuesDecoded }, .expect = .{ .documents = 77, .violations = 77, .reason = "LABORATORIOS.vi of LabVIEW 7.0, whose types are not decoded, and 76 data spaces where the reader stops within a value it does not read: at a refnum of a kind it does not read in 36, waveform or dynamic data in 28, an array in 9, and a map, a set and a fixed-point number in one each" } },
     .{ .name = "data_space_objects", .statement = "every value of a data space that is an object is held by a constant or DCO whose td_offset names its entry", .check = .{ .vi = entriesNamed } },

@@ -4939,8 +4939,8 @@ final class LwType extends LwView {
   /// Computed by parse: whether the type is LabVIEW's error cluster, as `isErrorCluster` says
   bool get errorCluster => _u8(address + 2) != 0;
 
-  /// Computed by parse: the type it comes to once the bases of typedefs are followed, as `resolved` gives it;
-  /// itself where it is no typedef
+  /// Computed by parse: the type it comes to once the bases of typedefs are followed, which the function
+  /// `resolved` gives; itself where it is no typedef
   LwType get resolved => LwType._(_ptr(address + 8), _owner);
 
   /// empty when the type has none
