@@ -304,7 +304,9 @@ const Decoder = struct {
             .texts => if (try pascals(d.box(), bytes)) |all| return .{ .kind = .texts, .as = .{ .texts = .of(all) } },
             .rect => if (bytes.len == rect_len) return .{ .kind = .rect, .as = .{ .rect = .{ .top = be(i16, bytes[0..2]), .left = be(i16, bytes[2..4]), .bottom = be(i16, bytes[4..6]), .right = be(i16, bytes[6..8]) } } },
             .point => if (bytes.len == word_len) return .{ .kind = .point, .as = .{ .point = .{ .v = be(i16, bytes[0..2]), .h = be(i16, bytes[2..4]) } } },
-            .color => if (bytes.len == word_len) return .{ .kind = .color, .as = .{ .color = @bitCast(be(u32, bytes[0..4])) } },
+            .color => if (bytes.len == word_len) {
+                if (model.Color.of(be(u32, bytes[0..4]))) |c| return .{ .kind = .color, .as = .{ .color = c } };
+            },
         }
         const own = try d.box().alloc(u8, bytes.len);
         @memcpy(own, bytes);
@@ -488,7 +490,7 @@ fn isDefault(comptime m: Member, o: *const Object, v: *const m.T) bool {
 
 /// DRAFT: Whether `T` is a word of flags of a record, a packed struct of 32 bits.
 fn isWord(T: type) bool {
-    return T != model.Color and @typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed" and @bitSizeOf(T) == 32;
+    return @typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".layout == .@"packed" and @bitSizeOf(T) == 32;
 }
 
 fn isRun(T: type) bool {
@@ -546,7 +548,7 @@ comptime {
 fn fits(T: type, v: Value) ?bool {
     switch (T) {
         u32, i32 => return if (v.kind == .number) v.as.number == 0 else null,
-        model.Color => return if (v.kind == .color) @as(u32, @bitCast(v.as.color)) == 0 else null,
+        model.Color => return if (v.kind == .color) false else null,
         Data => return if (v.kind == .data) false else null,
         model.Rect => return if (v.kind == .rect) std.meta.eql(v.as.rect, model.Rect{}) else null,
         Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
@@ -1514,7 +1516,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
         },
         .color => {
             var b: [word_len]u8 = undefined;
-            std.mem.writeInt(u32, &b, @bitCast(v.as.color), .big);
+            std.mem.writeInt(u32, &b, v.as.color.stored() orelse return sink.refuse(), .big);
             putLeaf(sink, id, &b);
         },
         .number => putNumber(sink, id, v.as.number, holder.decl(id).width),
@@ -1779,7 +1781,7 @@ test decode {
     const fields = root.rest.items();
     try std.testing.expectEqual(4, fields.len);
     try std.testing.expectEqual(model.Rect{ .top = 0x6162, .left = 0x6364, .bottom = 0x6566, .right = 0x6768 }, root.bounds);
-    try std.testing.expectEqual(12, @as(u32, @bitCast(fields[0].value.as.color)));
+    try std.testing.expectEqual(12, fields[0].value.as.color.stored().?);
     const items = fields[1].value.as.list.items.items();
     try std.testing.expectEqual(3, fields[1].value.as.list.len);
     try std.testing.expectEqual(root, items[0].value.as.object.rest.items()[0].value.as.reference.?);
@@ -1948,10 +1950,10 @@ test Read {
     try std.testing.expectEqual(0, root.rest.len);
     try std.testing.expectEqual(4, @as(u32, @bitCast(t.mode)));
     try std.testing.expectEqualStrings("hello", t.text.items());
-    try std.testing.expectEqual(model.Color{ .system = true }, t.background_color);
+    try std.testing.expectEqual(model.Color{ .kind = .transparent }, t.background_color);
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font_index = 2 }, t.runs.items()[0]);
-    try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .red = 255 } }, t.runs.items()[1]);
+    try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .kind = .rgb, .red = 255 } }, t.runs.items()[1]);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
 }
 

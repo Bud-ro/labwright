@@ -594,8 +594,10 @@ fn kept(r: Row) bool {
 fn backed(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     if (o.kind != .label or o.obj_flags.label_hidden) return false;
-    const color: u32 = @bitCast(o.as.part.background_color);
-    if (color == 0 or color == transparent or color == transparent_high) return false;
+    switch (o.as.part.background_color.kind) {
+        .default, .transparent => return false,
+        .rgb, .system => {},
+    }
     const holder = o.owner orelse return false;
     return switch (holder.class) {
         .frame => true,
@@ -603,9 +605,6 @@ fn backed(rows: []const Row, at: u32) bool {
         else => false,
     };
 }
-
-const transparent = 0x1;
-const transparent_high = 0x01000000;
 
 fn arrowTarget(o: *const Object) ?*const Object {
     if (o.kind != .label) return null;

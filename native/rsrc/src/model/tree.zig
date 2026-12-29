@@ -377,16 +377,56 @@ pub const Object = extern struct {
     };
 };
 
-/// DRAFT: A color as LabVIEW stores it: its red, green and blue, or one of LabVIEW's system colors.
-pub const Color = packed struct(u32) {
-    blue: u8 = 0,
-    green: u8 = 0,
+/// DRAFT: A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
+/// colors; in a member of an object or record that stores no such field, the default of its class.
+pub const Color = extern struct {
+    kind: Kind = .default,
     red: u8 = 0,
+    green: u8 = 0,
+    blue: u8 = 0,
     // TODO: which color each index names is not decoded.
-    /// DRAFT: the color is a system color, which `blue` names by its index
-    system: bool = false,
-    // TODO: not decoded; zero in every color.
-    unknown_25: u7 = 0,
+    /// DRAFT: of a system color, its index
+    index: u8 = 0,
+
+    pub const Kind = enum(u8) {
+        // TODO: the default color of each class is not decoded.
+        /// DRAFT: the object or record stores no color: that of its class
+        default,
+        rgb,
+        /// DRAFT: LabVIEW's transparent color, which it stores as system color 0
+        transparent,
+        system,
+    };
+
+    const system_bit = 0x0100_0000;
+    const index_mask = 0xff;
+
+    /// DRAFT: The color LabVIEW stores as `word`: below 0x1000000 its red, green and blue; 0x1000000 transparent;
+    /// 0x1000000 and an index in the low byte a system color; null for any other word.
+    pub fn of(word: u32) ?Color {
+        if (word < system_bit) return .{ .kind = .rgb, .red = @truncate(word >> 16), .green = @truncate(word >> 8), .blue = @truncate(word) };
+        if (word == system_bit) return .{ .kind = .transparent };
+        if (word & ~@as(u32, index_mask) != system_bit) return null;
+        return .{ .kind = .system, .index = @truncate(word) };
+    }
+
+    /// DRAFT: The word LabVIEW stores for `c`; null for the default, which it stores as no field.
+    pub fn stored(c: Color) ?u32 {
+        return switch (c.kind) {
+            .default => null,
+            .rgb => @as(u32, c.red) << 16 | @as(u32, c.green) << 8 | c.blue,
+            .transparent => system_bit,
+            .system => system_bit | @as(u32, c.index),
+        };
+    }
+
+    test of {
+        try std.testing.expectEqual(Color{ .kind = .rgb, .red = 0x12, .green = 0x34, .blue = 0x56 }, of(0x123456).?);
+        try std.testing.expectEqual(Color{ .kind = .transparent }, of(0x1000000).?);
+        try std.testing.expectEqual(Color{ .kind = .system, .index = 12 }, of(0x100000c).?);
+        try std.testing.expectEqual(null, of(0x1000100));
+        try std.testing.expectEqual(0x100000c, of(0x100000c).?.stored());
+    }
 };
 
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.

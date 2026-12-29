@@ -481,15 +481,23 @@ const TextsUtf8 = struct {
     }
 };
 
-const rgb_max = 0xffffff;
-const color_flag = 0x01000000;
+const font_run_class = 0x000;
 
 const Colors = struct {
     ctx: *Ctx,
+    class: ?lw.tree.Object.Class = null,
+
+    pub fn record(s: *Colors, r: *const lw.tree.Record) void {
+        s.class = r.class;
+    }
 
     pub fn field(s: *Colors, site: Site) void {
-        const v = site.field.value;
-        if (v.kind == .color and @as(u32, @bitCast(v.as.color)) & ~@as(u32, color_flag) > rgb_max) s.ctx.fail("field 0x{x} holds color 0x{x:0>8}", .{ @backingInt(site.field.id), @as(u32, @bitCast(v.as.color)) });
+        const id = site.field.id;
+        const holds_color = if (site.owner != null)
+            std.mem.findScalar(lw.catalog.FieldId, &held_colors, id) != null
+        else
+            s.class != null and @backingInt(s.class.?) == font_run_class and id == .text_color;
+        if (holds_color and site.field.value.kind != .color) s.ctx.fail("field 0x{x} holds {t}", .{ @backingInt(id), site.field.value.kind });
     }
 };
 
@@ -502,16 +510,6 @@ const HeldColors = struct {
         for (held.object.rest.items()) |f| {
             if (std.mem.findScalar(lw.catalog.FieldId, &held_colors, f.id) != null) s.ctx.fail("{t} {d} keeps {t} in rest", .{ held.object.class, held.object.oid, f.id });
         }
-    }
-};
-
-const SystemColors = struct {
-    ctx: *Ctx,
-
-    pub fn field(s: *SystemColors, site: Site) void {
-        const v = site.field.value;
-        if (v.kind != .color or !v.as.color.system) return;
-        if (v.as.color.red != 0 or v.as.color.green != 0) s.ctx.fail("field 0x{x} holds system color 0x{x:0>8}", .{ @backingInt(site.field.id), @as(u32, @bitCast(v.as.color)) });
     }
 };
 
@@ -761,8 +759,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
-    .{ .name = "system_colors_indexed", .statement = "every system color of a field or a record names its color by its blue byte alone, its red and green zero", .check = .{ .vi = visitWith(SystemColors) } },
-    .{ .name = "colors_rgb", .statement = "every color of a field, of background_color, border_color, content_color, fg_color, plot_color and struct_color, a font run's color and the colors of records of classes 0x001 and 0x320, is a 24-bit RGB value, with a high byte of 0 or 1", .check = .{ .vi = visitWith(Colors) } },
+    .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },
     .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },

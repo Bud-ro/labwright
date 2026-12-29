@@ -7,8 +7,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 const int scenePlainLabelInset = 1;
 const int _wideLabelInset = 2;
 const int _typedefLimit = 16;
-const int _rgbMask = 0xffffff;
-const int _nearBlack = 0x01;
 const String _pathSeparator = r'\';
 
 enum SceneRole {
@@ -54,13 +52,11 @@ String sceneText(String label) => label.contains('\r')
     ? label.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
     : label;
 
-int? _rgb(LwColor c) {
-  final rgb = c.bits & _rgbMask;
-  if (c.bits == 0 || c.bits == _nearBlack || (c.system && rgb == 0)) {
-    return null;
-  }
-  return rgb;
-}
+int? _rgb(LwColor c) => switch (c.kind) {
+  LwColorKind.rgb => c.red << 16 | c.green << 8 | c.blue,
+  LwColorKind.system => c.index,
+  LwColorKind.default$ || LwColorKind.transparent => null,
+};
 
 LwText? _textOf(LwObject o) => o.part?.textRecField;
 
