@@ -4,6 +4,7 @@ const std = @import("std");
 
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
+const objects = @import("objects.zig");
 const lw = internal.lw;
 const png = internal.rsrc.png;
 const Ctx = law.Ctx;
@@ -591,6 +592,68 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     }
 }
 
+/// DRAFT: The color LabVIEW draws a coercion dot in, and the lengths of the edge of the terminal along which it
+/// draws one: a triangle whose rows, from that edge inward, are 2 shorter at each end than the row before.
+const coercion_red = 0xff0000;
+const coercion_bases = [_]i64{ 6, 4 };
+
+/// DRAFT: Whether a coercion dot lies in `r`: a triangle of `coercion_red` pointing in from any side, with no
+/// pixel of that color touching it.
+fn coercionDot(pic: png.Picture, r: Rect, ox: i64, oy: i64) bool {
+    var y: i64 = r.top;
+    while (y < r.bottom) : (y += 1) {
+        var x: i64 = r.left;
+        while (x < r.right) : (x += 1) {
+            if (pic.at(x + ox, y + oy) != coercion_red) continue;
+            for (steps) |in| {
+                const along = [2]i64{ in[1], in[0] };
+                for (coercion_bases) |base| {
+                    if (triangle(pic, x + ox, y + oy, in, along, base)) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+fn triangle(pic: png.Picture, x: i64, y: i64, in: [2]i64, along: [2]i64, base: i64) bool {
+    var depth: i64 = -1;
+    while (depth <= @divTrunc(base, 2)) : (depth += 1) {
+        var i: i64 = -1;
+        while (i <= base) : (i += 1) {
+            const inside = depth >= 0 and depth < @divTrunc(base, 2) and i >= depth and i < base - depth;
+            const px = pic.at(x + depth * in[0] + i * along[0], y + depth * in[1] + i * along[1]);
+            if ((px == coercion_red) != inside) return false;
+        }
+    }
+    return true;
+}
+
+fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    defer f.pic.deinit(ctx.gpa);
+    const frame = frames(f.pic, f.vi.block_diagram.paint.items(), f.box) orelse return ctx.skip();
+    const ox = frame.offset(f.box).h;
+    const oy = frame.offset(f.box).v;
+    const Visit = struct {
+        ctx: *Ctx,
+        pic: png.Picture,
+        ox: i64,
+        oy: i64,
+        pub fn object(v: *@This(), held: objects.Held) void {
+            const o = held.object;
+            if (o.kind != .terminal_holder or o.class == .panel_terminal or !visible(o)) return;
+            const h = o.as.terminal_holder;
+            if (h.wire == null or !positive(h.area)) return;
+            const shown = coercionDot(v.pic, h.area, v.ox, v.oy);
+            if (shown != o.obj_flags.terminal_holder.coerced) v.ctx.fail("terminal {d} of class 0x{x}, a {t} of a part of class 0x{x}, with obj_flags 0x{x} is drawn {s}", .{ o.oid, @backingInt(o.class), h.direction, if (h.dco_ref) |d| @backingInt(d.class) else 0, o.obj_flags.word, if (shown) "with a coercion dot" else "without one" });
+        }
+    };
+    var v: Visit = .{ .ctx = ctx, .pic = f.pic, .ox = ox, .oy = oy };
+    const doc = parsed catch return;
+    objects.walk(ctx.gpa, doc, f.vi, &v);
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 192, .violations = 192, .reason = "50 snippets whose picture is smaller than that in rows or columns; 29 of one collection whose pictures are 3 columns wider and 4 rows taller than in the first frame, draw the content 4 further right and 1 further down, and draw comments of ffffd7 in ffffcc; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 9,080 wires with a route that show in the 601 snippets that frame their content, 8,558 have 8 points to judge and 8,424 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
@@ -599,4 +662,5 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the 9 broken wires judged, 5 are drawn with a red cross, of which the 3 longer hold and the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,949 ends of the 8,558 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
+    .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal other than a panel terminal, of a frame that shows, that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 23, .violations = 37, .reason = "of the 18,026 terminals other than panel terminals judged, 159 are coerced, every one a sink, and 123 of them drawn with a coercion dot; 29 in 18 snippets whose pictures draw no coercion dot at all are drawn without; 7 in 4 snippets that draw dots elsewhere are drawn without, 2 of calls of class methods with a round dot left of their area, 2 left shift registers, a loop tunnel, a terminal of a primitive and one of a polymorphic VI; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
 };

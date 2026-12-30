@@ -2179,11 +2179,24 @@ extension type const LwTerminalHolderFlags(int bits) {
 
   /// the terminal takes its wire's value
   bool get sink => bits & 32768 != 0;
-  int get unknown16 => bits >> 16 & 127;
+  int get unknown16 => bits >> 16 & 3;
+
+  /// LabVIEW converts the value at the terminal to another type; at a terminal of a node or a structure it
+  /// draws a coercion dot
+  bool get coerced => bits & 262144 != 0;
+  int get unknown19 => bits >> 19 & 3;
+
+  /// the part the terminal holds is a loop tunnel
+  bool get loopTunnel => bits & 2097152 != 0;
+  bool get unknown22 => bits & 4194304 != 0;
 
   /// the terminal hides the picture of the part it owns
   bool get glyphHidden => bits & 8388608 != 0;
-  int get unknown24 => bits >> 24 & 255;
+  int get unknown24 => bits >> 24 & 3;
+
+  /// a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
+  bool get viewAsIcon => bits & 67108864 != 0;
+  int get unknown27 => bits >> 27 & 31;
 }
 
 extension type const LwTerminalFlags(int bits) {

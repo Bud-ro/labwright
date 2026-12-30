@@ -530,6 +530,24 @@ const PanelTerminals = struct {
     }
 };
 
+/// DRAFT: The side of the square of a panel terminal that LabVIEW draws as the icon of its control.
+const icon_terminal_side = 38;
+
+const HolderFlags = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *HolderFlags, o: *const lw.tree.Object) void {
+        if (o.kind != .terminal_holder) return;
+        const f = o.obj_flags.terminal_holder;
+        const b = o.bounds;
+        const icon = o.class == .panel_terminal and b.right - b.left == icon_terminal_side and b.bottom - b.top == icon_terminal_side;
+        if (f.view_as_icon != icon) s.ctx.fail("terminal holder {d} of class 0x{x} and bounds {d} by {d} sets view_as_icon {}", .{ o.oid, @backingInt(o.class), b.right - b.left, b.bottom - b.top, f.view_as_icon });
+        const tunnel = if (o.as.terminal_holder.dco_ref) |d| d.class == .loop_tunnel else false;
+        if (f.loop_tunnel != tunnel) s.ctx.fail("terminal holder {d} sets loop_tunnel {} and holds a loop tunnel {}", .{ o.oid, f.loop_tunnel, tunnel });
+    }
+};
+
 const ControlLabels = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -771,6 +789,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "calls_link", .statement = "every call of a subVI names the link of the block diagram whose users name it or an object under it, one link of the kind its class prefers", .check = .{ .vi = callsLink }, .expect = .{ .documents = 5, .violations = 5, .reason = "5 class method calls (class 0x124) of templates of JKI and OpenGDS, that no link's users name" } },
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .vi = check(PanelTerminals, true) } },
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
+    .{ .name = "terminal_holders_flag_icons_and_loop_tunnels", .statement = "a terminal holder sets view_as_icon exactly where it is a panel terminal whose bounds are 38 by 38, the square of a control's icon, and loop_tunnel exactly where the part it holds is a loop tunnel", .check = .{ .vi = check(HolderFlags, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (part_role 16), and where it has a caption (part_role 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle By Name node (class 0x63) that unbundles has exactly one sink, and one that does not exactly one source", .check = .{ .vi = check(ByName, true) } },
     .{ .name = "indexers_flag_their_tunnels", .statement = "the indexer of a tunnel is a terminal whose obj_flags set no bit but 0, 22 and 24, and bits 0 and 24 exactly where the tunnel's set indicator and bit 24", .check = .{ .vi = check(IndexerFlags, true) } },

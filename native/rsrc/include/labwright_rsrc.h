@@ -1534,12 +1534,24 @@ typedef uint32_t lw_terminal_holder_flags;
 #define LW_TERMINAL_HOLDER_FLAGS_INPUT 0x4000u
 // the terminal takes its wire's value
 #define LW_TERMINAL_HOLDER_FLAGS_SINK 0x8000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_16 0x7f0000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_16 0x30000u
 #define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_16_SHIFT 16
+// LabVIEW converts the value at the terminal to another type; at a terminal of a node or a structure it draws
+// a coercion dot
+#define LW_TERMINAL_HOLDER_FLAGS_COERCED 0x40000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_19 0x180000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_19_SHIFT 19
+// the part the terminal holds is a loop tunnel
+#define LW_TERMINAL_HOLDER_FLAGS_LOOP_TUNNEL 0x200000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_22 0x400000u
 // the terminal hides the picture of the part it owns
 #define LW_TERMINAL_HOLDER_FLAGS_GLYPH_HIDDEN 0x800000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24 0xff000000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24 0x3000000u
 #define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24_SHIFT 24
+// a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
+#define LW_TERMINAL_HOLDER_FLAGS_VIEW_AS_ICON 0x4000000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27 0xf8000000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27_SHIFT 27
 
 typedef uint32_t lw_terminal_flags;
 // the terminal that owns the part gives its wire a value

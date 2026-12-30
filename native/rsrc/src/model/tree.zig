@@ -968,12 +968,25 @@ pub const TerminalHolder = extern struct {
         /// DRAFT: the terminal takes its wire's value
         sink: bool = false,
         // TODO: not decoded.
-        unknown_16: u7 = 0,
+        unknown_16: u2 = 0,
+        /// DRAFT: LabVIEW converts the value at the terminal to another type; at a terminal of a node or a structure it
+        /// draws a coercion dot
+        coerced: bool = false,
+        // TODO: not decoded.
+        unknown_19: u2 = 0,
+        /// DRAFT: the part the terminal holds is a loop tunnel
+        loop_tunnel: bool = false,
+        // TODO: not decoded.
+        unknown_22: bool = false,
         // TODO: named from its use.
         /// DRAFT: the terminal hides the picture of the part it owns
         glyph_hidden: bool = false,
         // TODO: not decoded.
-        unknown_24: u8 = 0,
+        unknown_24: u2 = 0,
+        /// DRAFT: a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
+        view_as_icon: bool = false,
+        // TODO: not decoded.
+        unknown_27: u5 = 0,
     };
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel
