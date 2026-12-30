@@ -139,7 +139,6 @@ static void check_file(const char *path) {
 }
 
 int main(int argc, char **argv) {
-  EXPECT(lw_abi_version() == LW_ABI_VERSION);
   const lw_doc *none = (const lw_doc *)1;
   EXPECT(lw_parse((const uint8_t *)"not a file", 10, LW_DOC_SOURCE_RSRC, &none) == LW_STATUS_NOT_RSRC && none == NULL);
   lw_free(NULL);

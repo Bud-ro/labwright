@@ -13,10 +13,6 @@ const lw = @import("labwright_rsrc.zig");
 const catalog = lw.catalog;
 const Slice = lw.Slice;
 
-/// DRAFT: The version of the C interface, which `lw_abi_version` returns and a binding checks against the
-/// version it was generated for.
-pub const abi_version = 2;
-
 /// DRAFT: Whether a function did what it was asked.
 pub const Status = enum(u32) {
     ok,
@@ -237,11 +233,6 @@ fn refnumHolds(v: comptime_int) ?[]const u8 {
 
 /// DRAFT: What a parse gives the caller, after the arena that holds everything it reaches.
 const Owned = struct { arena: std.heap.ArenaAllocator, value: extern union { doc: lw.Doc, flattened: lw.types.Flattened } };
-
-/// DRAFT: The version of the C interface this library implements.
-pub export fn lw_abi_version() callconv(.c) u32 {
-    return abi_version;
-}
 
 /// DRAFT: Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with
 /// `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null

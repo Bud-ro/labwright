@@ -24,8 +24,6 @@
 extern "C" {
 #endif
 
-#define LW_ABI_VERSION 2
-
 typedef struct lw_slice_icon lw_slice_icon;
 typedef union lw_doc_as lw_doc_as;
 typedef struct lw_slice_doc_resource lw_slice_doc_resource;
@@ -4468,9 +4466,6 @@ struct lw_value_list_item {
   uint32_t index;
   lw_value value;
 };
-
-// The version of the C interface this library implements.
-uint32_t lw_abi_version(void);
 
 // Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with
 // `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null

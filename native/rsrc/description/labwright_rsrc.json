@@ -1,6 +1,5 @@
 {
  "library": "labwright_rsrc",
- "abi_version": 2,
  "doc": "The C interface of labwright_rsrc. `lw_parse` gives a document whose model a caller reads as the plain structs below, `lw_emit` writes it back as an RSRC file, and `lw_free` frees it; `lw_parse_flattened` and `lw_emit_flattened` do the same for a value flattened outside an RSRC file. Every text of the model is UTF-8, a pointer and a length, and no text ends with a zero byte. `lw_get_catalog` gives what the library knows of the format as rows of plain structs.\n\nNeither this library nor its authors are affiliated with NI.",
  "types": [
   {"kind":"enum","name":"DocSource","c_name":"lw_doc_source","backing":"u32","bits":32,"doc":"What the bytes `parse` reads are.","values":[
@@ -2432,7 +2431,6 @@
    {"name":"value","type":{"ref":"Value"},"offset":8}]}
  ],
  "functions": [
-  {"name":"abi_version","symbol":"lw_abi_version","returns":"u32","doc":"The version of the C interface this library implements.","params":[]},
   {"name":"parse","symbol":"lw_parse","returns":{"ref":"Status"},"doc":"Parses the RSRC file `bytes` are or carry, as `source` says, into a document the caller frees with `lw_free`. The document owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0. On failure `*doc` is null.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}},{"name":"len","type":"usize"},{"name":"source","type":{"ref":"DocSource"}},{"name":"doc","type":{"pointer":{"pointer":{"ref":"Doc"},"nullable":true}}}]},
   {"name":"free","symbol":"lw_free","returns":"void","doc":"Frees a document from `lw_parse` or a value from `lw_parse_flattened` and everything it reaches. A null `owned` is ignored.","params":[{"name":"owned","type":{"pointer":"void","nullable":true}}]},
   {"name":"emit","symbol":"lw_emit","returns":{"ref":"Status"},"doc":"Writes the RSRC file of a document from `lw_parse` into bytes the caller frees with `lw_bytes_free`. On failure `*bytes` is null and `*len` 0.","params":[{"name":"doc","type":{"pointer":{"ref":"Doc"}}},{"name":"form","type":{"ref":"DocForm"}},{"name":"bytes","type":{"pointer":{"pointer":"u8","nullable":true}}},{"name":"len","type":{"pointer":"usize"}}]},

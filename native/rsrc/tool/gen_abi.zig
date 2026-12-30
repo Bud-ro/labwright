@@ -405,7 +405,6 @@ fn writeHeader(g: *Gen) !void {
     try out.writeAll("//\n");
     try wrapped(out, "Needs C23 or C++11. A member named as a keyword of C or C++ takes an underscore after its name. A set of flags is an unsigned integer and a mask of each of its members; a member wider than a bit also has its shift. Defining " ++ comptime upper(prefix) ++ "_ASSERT_LAYOUT before including the header checks every size, alignment and offset against what the library was built with.", "// ");
     try out.writeAll("\n#ifndef " ++ comptime upper(library) ++ "_H\n#define " ++ upper(library) ++ "_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
-    try out.print("#define {s}_ABI_VERSION {d}\n\n", .{ comptime upper(prefix), abi.abi_version });
     inline for (ordered) |T| switch (comptime category(T)) {
         .@"struct" => try out.writeAll("typedef struct " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
         .slice => if (comptime firstSlice(T)) try out.writeAll("typedef struct " ++ comptime cName(T) ++ " " ++ cName(T) ++ ";\n"),
@@ -552,7 +551,7 @@ fn writeJson(g: *Gen) !void {
     @setEvalBranchQuota(1 << 24);
     const out = g.out;
     try out.writeAll("{\n \"library\": \"" ++ library ++ "\",\n");
-    try out.print(" \"abi_version\": {d},\n \"doc\": ", .{abi.abi_version});
+    try out.writeAll(" \"doc\": ");
     try std.json.Stringify.encodeJsonString(g.docs.module, .{}, out);
     try out.writeAll(",\n \"types\": [");
     var first_type = true;

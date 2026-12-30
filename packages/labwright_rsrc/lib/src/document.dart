@@ -59,9 +59,6 @@ int _parsed(
   String operation,
   int Function(Pointer<Uint8> bytes, int len, Pointer<Pointer<Void>> out) parse,
 ) {
-  if (_lwAbiVersion() != lwAbiVersion) {
-    throw StateError('the native library is not the one the binding was generated for');
-  }
   final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
   final out = malloc<Pointer<Void>>();
   try {
