@@ -403,8 +403,6 @@ const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
 Color? bdDecodedColor(int? rgb) =>
     rgb == null ? null : Color(0xFF000000 | (rgb & 0xFFFFFF));
 
-int bdLabelBackingRgb(int rgb) => rgb == 0xFFFFD7 ? 0xFFFFCC : rgb;
-
 const int _disabledFloor = 153;
 const int _channelMax = 255;
 const int _channelMask = 0xff;
@@ -1684,7 +1682,7 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintLabelBacking(Canvas canvas, SceneObject object) {
     final rect = _rectOf(object);
-    final backing = bdDecodedColor(bdLabelBackingRgb(object.background!));
+    final backing = bdDecodedColor(object.background!);
     if (backing == null) return;
     canvas.drawRect(rect, Paint()..color = _dimFor(object.oid, Colors.black));
     canvas.drawRect(
