@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'bd_oracle.dart';
+import 'bd_text_font.dart';
 import 'corpus_browser.dart';
 import 'coverage_view.dart';
 import 'demo_vi.dart';
@@ -168,6 +169,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       return;
     }
     final scene = DiagramScene.of(doc);
+    await loadSystemFamilies({for (final o in scene.objects) ?o.labelFontName});
     final wanted = subViWantedNamesOf(scene);
     final icons = viPath == null || wanted.isEmpty
         ? const <String, ViIcon>{}

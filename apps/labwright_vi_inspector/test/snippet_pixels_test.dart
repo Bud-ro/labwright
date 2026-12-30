@@ -10,12 +10,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart' show imageToPng;
+import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
 import 'util.dart';
 
 enum TextLook { bilevel, clearType, grayscale, blended, none }
+
+/// How the ink of a label's text in our drawing compares with the picture's: the bounding boxes of the pixels other
+/// than the most common color of the label's rect agree within [_layoutSlack] pixels on every edge, or differ first
+/// in width, in height, in where they lie, or one of them holds no ink.
+enum TextLayout { agrees, width, height, origin, missing, extra }
 
 const int _black = 0x000000;
 const int _white = 0xffffff;
@@ -25,6 +31,8 @@ const int _grayscaleLevels = 64;
 const int _blendedPercent = 20;
 const int _wireReach = 2;
 const String _noRow = 'no row';
+const int _layoutSlack = 2;
+const bool _systemFonts = bool.fromEnvironment('PIXEL_SYSTEM_FONTS');
 final String _textRow = LwPaintPart.text.name;
 
 final class Measured {
@@ -40,6 +48,7 @@ final class Measured {
   int get nonText => total - text;
   int get nonTextMatched => matched - textMatched;
   final Map<String, int> misses = {};
+  final Map<TextLayout, int> layouts = {};
   final Map<(String, int, int), int> pairs = {};
 }
 
@@ -121,6 +130,54 @@ TextLook textLook(
   if (ink == 0) return TextLook.none;
   if (blends * 100 >= edges * _blendedPercent) return TextLook.blended;
   return TextLook.bilevel;
+}
+
+ui.Rect? _inkBox(Uint32List px, int width, int l, int t, int r, int b) {
+  final counts = <int, int>{};
+  for (var y = t; y < b; y++) {
+    for (var x = l; x < r; x++) {
+      counts[px[y * width + x]] = (counts[px[y * width + x]] ?? 0) + 1;
+    }
+  }
+  if (counts.isEmpty) return null;
+  final background = counts.entries
+      .reduce((a, c) => c.value > a.value ? c : a)
+      .key;
+  int? left, top, right, bottom;
+  for (var y = t; y < b; y++) {
+    for (var x = l; x < r; x++) {
+      if (px[y * width + x] == background) continue;
+      left = math.min(left ?? x, x);
+      right = math.max(right ?? x, x);
+      top ??= y;
+      bottom = y;
+    }
+  }
+  return left == null
+      ? null
+      : ui.Rect.fromLTRB(
+          left.toDouble(),
+          top!.toDouble(),
+          right! + 1.0,
+          bottom! + 1.0,
+        );
+}
+
+TextLayout _layoutOf(ui.Rect? labview, ui.Rect? ours) {
+  if (labview == null || ours == null) {
+    return labview == null && ours == null
+        ? TextLayout.agrees
+        : labview == null
+        ? TextLayout.extra
+        : TextLayout.missing;
+  }
+  bool near(double a, double b) => (a - b).abs() <= _layoutSlack;
+  if (!near(labview.width, ours.width)) return TextLayout.width;
+  if (!near(labview.height, ours.height)) return TextLayout.height;
+  if (!near(labview.left, ours.left) || !near(labview.top, ours.top)) {
+    return TextLayout.origin;
+  }
+  return TextLayout.agrees;
 }
 
 String _rowKey(LwPaint p) => p.part == LwPaintPart.whole
@@ -260,6 +317,11 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
     image.dispose();
     final ox = snippet.offsetH, oy = snippet.offsetV;
     final table = DiagramScene.of(document);
+    if (_systemFonts) {
+      await loadSystemFamilies({
+        for (final o in table.objects) ?o.labelFontName,
+      });
+    }
     final paint = table.paint;
     final box = ui.Rect.fromLTRB(
       (snippet.content.left + ox).toDouble(),
@@ -294,6 +356,22 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         }
       }
     }
+    for (final p in paint) {
+      if (p.part != LwPaintPart.text ||
+          p.object.class$ != LwObjectClass.textLabel) {
+        continue;
+      }
+      final l = math.max(p.rect.left + ox, box.left.toInt()),
+          t = math.max(p.rect.top + oy, box.top.toInt()),
+          r = math.min(p.rect.right + ox, box.right.toInt()),
+          b = math.min(p.rect.bottom + oy, box.bottom.toInt());
+      if (r <= l || b <= t) continue;
+      final layout = _layoutOf(
+        _inkBox(pic, width, l, t, r, b),
+        _inkBox(ours, width, l, t, r, b),
+      );
+      m.layouts[layout] = (m.layouts[layout] ?? 0) + 1;
+    }
     if (dump != null) {
       final out = await _sideBySide(pic, ours, width, height, box);
       File(
@@ -322,9 +400,12 @@ void main() {
           : (Directory(dumpDir)..createSync(recursive: true));
       final results = <Measured>[];
       await tester.runAsync(() async {
+        if (_systemFonts) await loadSystemUiFont();
         for (final file in corpusFiles(corpusVi, '.png')) {
           if (only.isNotEmpty && !file.path.contains(only)) continue;
-          if (await measure(file, dump: dump) case final m?) results.add(m);
+          if (await measure(file, dump: dump) case final m?) {
+            results.add(m);
+          }
         }
       });
       final byLook = <TextLook, List<Measured>>{};
@@ -364,6 +445,17 @@ void main() {
           '  text $textMatched/$text ${_percent(textMatched, text)}, non-text ${matched - textMatched}/${total - text} '
           '${_percent(matched - textMatched, total - text)}, $exactNonText exact on non-text',
         );
+        final layouts = <TextLayout, int>{};
+        for (final m in of) {
+          for (final e in m.layouts.entries) {
+            layouts[e.key] = (layouts[e.key] ?? 0) + e.value;
+          }
+        }
+        final labels = layouts.values.fold(0, (s, n) => s + n);
+        lines.add(
+          '  text layout: ${layouts[TextLayout.agrees] ?? 0}/$labels labels agree; '
+          '${[for (final l in TextLayout.values.skip(1)) '${l.name} ${layouts[l] ?? 0}'].join(', ')}',
+        );
         lines.add(
           '  misses: ${ranked.map((e) => '${e.key} ${e.value}').join(', ')}',
         );
@@ -394,7 +486,7 @@ void main() {
             .where((l) => !l.startsWith(RegExp('[a-zA-Z]+ [0-9]| {4}')))
             .join('\n'),
       );
-      if (only.isNotEmpty) return;
+      if (only.isNotEmpty || _systemFonts) return;
       final bilevel = byLook[TextLook.bilevel] ?? const [];
       int sum(List<Measured> of, int Function(Measured) f) =>
           of.fold(0, (s, m) => s + f(m));
@@ -407,10 +499,22 @@ void main() {
           sum(results, (m) => m.nonTextMatched),
           sum(bilevel, (m) => m.textMatched),
           sum(bilevel, (m) => m.nonTextMatched),
+          sum(results, (m) => m.layouts[TextLayout.agrees] ?? 0),
+          sum(bilevel, (m) => m.layouts[TextLayout.agrees] ?? 0),
           sum(bilevel, (m) => m.aliased),
           bilevel.where((m) => m.nonTextMatched == m.nonText).length,
         ),
-        ('52 520 15 4 10', 5811117, 107672390, 655106, 15650043, 16346083, 0),
+        (
+          '52 520 15 4 10',
+          5804713,
+          107672393,
+          656127,
+          15652023,
+          3073,
+          272,
+          16348968,
+          0,
+        ),
       );
     },
   );

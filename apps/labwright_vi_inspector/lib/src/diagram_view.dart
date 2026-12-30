@@ -1165,6 +1165,7 @@ class BdDiagramPainter extends CustomPainter {
     double fontSize,
     FontWeight fontWeight,
     FontStyle? fontStyle,
+    String fontFamily,
   ) {
     final key = (
       glyph,
@@ -1172,7 +1173,7 @@ class BdDiagramPainter extends CustomPainter {
       fontSize,
       fontWeight,
       fontStyle,
-      bdTextFontFamily,
+      fontFamily,
     );
     final cached = scene.textGlyphCache[key];
     if (cached != null) return cached;
@@ -1185,13 +1186,16 @@ class BdDiagramPainter extends CustomPainter {
           height: kBdTextLineHeight,
           fontWeight: fontWeight,
           fontStyle: fontStyle,
-          fontFamily: bdTextFontFamily,
+          fontFamily: fontFamily,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     final main = build(color);
-    final hinted = fontSize == kBdTextSize && glyph.length == 1
+    final hinted =
+        fontFamily == bdTextFontFamily &&
+            fontSize == kBdTextSize &&
+            glyph.length == 1
         ? bdHintedAdvance(
             glyph.codeUnitAt(0),
             bold: fontWeight.value >= FontWeight.w700.value,
@@ -1216,8 +1220,10 @@ class BdDiagramPainter extends CustomPainter {
     double fontSize = kBdTextSize,
     FontWeight fontWeight = FontWeight.w400,
     FontStyle? fontStyle,
+    String? fontFamily,
     int? maxLines,
   }) {
+    final family = fontFamily ?? bdTextFontFamily;
     var lineCount = 1;
     for (var i = 0; i < text.length; i++) {
       if (text.codeUnitAt(i) == 0x0a) lineCount++;
@@ -1230,7 +1236,7 @@ class BdDiagramPainter extends CustomPainter {
       fontWeight,
       fontStyle,
       lineCount,
-      bdTextFontFamily,
+      family,
     );
     final cached = scene.textLayoutCache[key];
     if (cached != null) return cached;
@@ -1251,6 +1257,7 @@ class BdDiagramPainter extends CustomPainter {
             fontSize,
             fontWeight,
             fontStyle,
+            family,
           );
           final pen = Offset(
             x,
@@ -2364,9 +2371,13 @@ class BdDiagramPainter extends CustomPainter {
         final rect = _rectOf(object);
         if (rect.width < 8 || rect.height < 8) return;
         final cellHeight = object.labelCellHeight;
-        final fontSize = cellHeight == null
-            ? kBdTextSize
-            : bdEmForCellHeight(cellHeight);
+        final family = bdFamilyFor(object.labelFontName);
+        final faceSize = object.labelFace?.size ?? kBdUnsetFontSize;
+        final fontSize = cellHeight != null
+            ? bdEmForCellHeight(cellHeight)
+            : faceSize < kBdUnsetFontSize
+            ? bdEmForCellHeight(faceSize)
+            : kBdTextSize;
         final run = _layoutText(
           text,
           color: _dimFor(
@@ -2375,6 +2386,7 @@ class BdDiagramPainter extends CustomPainter {
           ),
           fontSize: fontSize,
           fontWeight: object.labelBold ? FontWeight.w700 : FontWeight.w400,
+          fontFamily: family,
           maxLines: math.max(1, (rect.height / bdLineBox(fontSize)).round()),
         );
         final centered = !selector && object.labelCentered;
