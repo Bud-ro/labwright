@@ -533,10 +533,16 @@ test compute {
     var frame: Object = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = null, .as = .{ .frame = &frame_members }, .rest = .empty };
     const fields = [_]model.Field{.{ .id = @fromBackingInt(0x0f5), .value = .{ .kind = .object, .as = .{ .object = &frame } } }};
     var root: Object = .{ .class = .root, .kind = .other, .oid = 7, .owner = null, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .of(&fields) };
-    for ([_]*Object{ &node, &given, &signal }) |o| o.owner = &frame;
+    for ([_]*Object{ &node, &given, &signal }, [_]@FieldType(model.Field, "id"){ .objects, .objects, .signals }) |o, field| {
+        o.owner = &frame;
+        o.held_in = field;
+    }
     taken.owner = &node;
+    taken.held_in = .terminals;
     constant.owner = &given;
+    constant.held_in = .dco_ref;
     frame.owner = &root;
+    frame.held_in = @fromBackingInt(0x0f5);
 
     const order = [_]*Object{ &root, &frame, &node, &taken, &given, &constant, &signal };
     _ = try compute(arena.allocator(), std.testing.allocator, .{ null, &root }, .{ &.{}, &order }, null, .windows_1252, &.{}, .{ &.{}, &.{} }, &.{});

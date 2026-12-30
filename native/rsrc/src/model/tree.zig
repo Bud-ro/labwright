@@ -59,13 +59,15 @@ fn checkStored(S: type, comptime others: []const []const u8) void {
 /// a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's
 /// default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.
 pub const Object = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner, .children, .area };
+    pub const computed = [_]std.meta.FieldEnum(Object){ .kind, .owner, .held_in, .children, .area };
 
     class: Class,
     kind: Kind,
     oid: u32,
     /// DRAFT: the object whose field holds it; null for a heap's root
     owner: ?*const Object,
+    /// DRAFT: the field of its owner that holds it; any other field that names it refers to it
+    held_in: catalog.FieldId = .heap_root,
     /// DRAFT: the objects it holds as its own, in the order the file stores them
     children: Slice(*const Object) = .empty,
     obj_flags: Flags = .{ .word = 0 },
@@ -541,6 +543,8 @@ pub const ConnectorPane = extern struct {
 pub const Frame = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Frame){ .index, .ranges };
     objects: Slice(*const Object) = .empty,
+    // TODO: what a frame holds here is not established: source nodes it holds as its own, and objects it refers to.
+    source_nodes: Slice(*const Object) = .empty,
     signals: Slice(*const Object) = .empty,
     // TODO: not decoded.
     first_node_idx: i32 = 0,

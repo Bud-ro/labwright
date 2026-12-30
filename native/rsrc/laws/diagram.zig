@@ -362,6 +362,34 @@ const Frames = struct {
     }
 };
 
+const SourceNodes = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    fn owns(f: *const lw.tree.Object, x: *const lw.tree.Object) bool {
+        return x.owner == f and x.held_in == .source_nodes;
+    }
+
+    fn listed(f: *const lw.tree.Object, x: *const lw.tree.Object) bool {
+        for (f.as.frame.objects.items()) |y| {
+            if (y == x) return true;
+            if (y.kind == .flat_sequence and x.owner == y) return true;
+        }
+        return false;
+    }
+
+    pub fn object(s: *SourceNodes, o: *const lw.tree.Object) void {
+        if (o.kind != .frame) return;
+        for (o.as.frame.source_nodes.items(), 0..) |x, k| {
+            if (k == 0) {
+                if (x.class != .source_node or !owns(o, x)) s.ctx.fail("the first source node of frame {d} is {t} {d}, not a source node of its own", .{ o.oid, x.class, x.oid });
+            } else if (owns(o, x)) {
+                if (x.class == .source_node or !isNode(x)) s.ctx.fail("frame {d} holds {t} {d} among its source nodes as its own", .{ o.oid, x.class, x.oid });
+            } else if (!listed(o, x)) s.ctx.fail("frame {d} names {t} {d} among its source nodes, which its objects do not hold", .{ o.oid, x.class, x.oid });
+        }
+    }
+};
+
 const Shown = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -732,6 +760,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "call_library_paths_flattened", .statement = "the path of every call of a shared library that holds bytes holds a path whole in LabVIEW's flattened form, which names its library", .check = .{ .vi = check(LibraryPaths, true) } },
     .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heaps name the types of their objects, a type", .check = .{ .vi = check(Nets, true) } },
     .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .vi = check(Frames, true) } },
+    .{ .name = "frame_source_nodes", .statement = "the source_nodes of a frame begin with a source node it holds as its own; each after it is a node that the frame holds as its own there, or one its objects hold or a frame of a flat sequence its objects hold, to which it refers", .check = .{ .vi = check(SourceNodes, true) } },
     .{ .name = "shown_frames_named", .statement = "the d_idx of a structure with frames, its high bit aside, names one of them", .check = .{ .vi = check(Shown, true) }, .expect = .{ .documents = 47, .violations = 137, .reason = "11 structures of 7 snippets whose d_idx names a frame they do not hold; 126 structures of 40 documents whose heaps are in the split form, 115 case structures whose d_idx is one past their td_offset, 10 stacked sequences and one event structure, whose d_idx names no frame they hold, what it names in that form not established" } },
     .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram is an object of class root whose root is a frame", .check = .{ .vi = topFrames } },
     .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in select_range_list or select_range_list_2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .vi = check(CaseRanges, true) } },

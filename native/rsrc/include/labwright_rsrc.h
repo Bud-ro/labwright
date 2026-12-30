@@ -333,6 +333,8 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_COORD_X = 0,
   LW_FIELD_ID_COORD_Y = 1,
   LW_FIELD_ID_ARRAY_INDEX = 21,
+  // no field: the id of the node that holds the root object of a heap
+  LW_FIELD_ID_HEAP_ROOT = 24,
   LW_FIELD_ID_COSM_FG_COLOR = 32,
   LW_FIELD_ID_COSM_COLOR_B = 33,
   LW_FIELD_ID_SHORT_TEXT = 34,
@@ -2999,6 +3001,8 @@ struct lw_object {
   uint32_t oid;
   // Computed by parse: the object whose field holds it; null for a heap's root
   const lw_object *owner;
+  // Computed by parse: the field of its owner that holds it; any other field that names it refers to it
+  lw_field_id held_in;
   // Computed by parse: the objects it holds as its own, in the order the file stores them
   lw_slice_object_ptr children;
   lw_object_flags obj_flags;
@@ -3411,6 +3415,7 @@ struct lw_slice_case_range_ptr {
 // A frame of a structure, or the block diagram's own: the objects and signals it holds.
 struct lw_frame {
   lw_slice_object_ptr objects;
+  lw_slice_object_ptr source_nodes;
   lw_slice_object_ptr signals;
   int32_t first_node_idx;
   lw_color background_color;
@@ -4890,20 +4895,21 @@ static_assert(sizeof(lw_slice_field) == 16, "lw_slice_field");
 static_assert(alignof(lw_slice_field) == 8, "lw_slice_field");
 static_assert(offsetof(lw_slice_field, ptr) == 0, "lw_slice_field.ptr");
 static_assert(offsetof(lw_slice_field, len) == 8, "lw_slice_field.len");
-static_assert(sizeof(lw_object) == 88, "lw_object");
+static_assert(sizeof(lw_object) == 96, "lw_object");
 static_assert(alignof(lw_object) == 8, "lw_object");
 static_assert(offsetof(lw_object, class_) == 0, "lw_object.class");
 static_assert(offsetof(lw_object, kind) == 2, "lw_object.kind");
 static_assert(offsetof(lw_object, oid) == 4, "lw_object.oid");
 static_assert(offsetof(lw_object, owner) == 8, "lw_object.owner");
-static_assert(offsetof(lw_object, children) == 16, "lw_object.children");
-static_assert(offsetof(lw_object, obj_flags) == 32, "lw_object.obj_flags");
-static_assert(offsetof(lw_object, bounds) == 36, "lw_object.bounds");
-static_assert(offsetof(lw_object, area) == 44, "lw_object.area");
-static_assert(offsetof(lw_object, dsw) == 52, "lw_object.dsw");
-static_assert(offsetof(lw_object, type_desc_index) == 56, "lw_object.type_desc_index");
-static_assert(offsetof(lw_object, as) == 64, "lw_object.as");
-static_assert(offsetof(lw_object, rest) == 72, "lw_object.rest");
+static_assert(offsetof(lw_object, held_in) == 16, "lw_object.held_in");
+static_assert(offsetof(lw_object, children) == 24, "lw_object.children");
+static_assert(offsetof(lw_object, obj_flags) == 40, "lw_object.obj_flags");
+static_assert(offsetof(lw_object, bounds) == 44, "lw_object.bounds");
+static_assert(offsetof(lw_object, area) == 52, "lw_object.area");
+static_assert(offsetof(lw_object, dsw) == 60, "lw_object.dsw");
+static_assert(offsetof(lw_object, type_desc_index) == 64, "lw_object.type_desc_index");
+static_assert(offsetof(lw_object, as) == 72, "lw_object.as");
+static_assert(offsetof(lw_object, rest) == 80, "lw_object.rest");
 static_assert(sizeof(lw_paint) == 48, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
@@ -5164,14 +5170,15 @@ static_assert(sizeof(lw_slice_case_range_ptr) == 16, "lw_slice_case_range_ptr");
 static_assert(alignof(lw_slice_case_range_ptr) == 8, "lw_slice_case_range_ptr");
 static_assert(offsetof(lw_slice_case_range_ptr, ptr) == 0, "lw_slice_case_range_ptr.ptr");
 static_assert(offsetof(lw_slice_case_range_ptr, len) == 8, "lw_slice_case_range_ptr.len");
-static_assert(sizeof(lw_frame) == 64, "lw_frame");
+static_assert(sizeof(lw_frame) == 80, "lw_frame");
 static_assert(alignof(lw_frame) == 8, "lw_frame");
 static_assert(offsetof(lw_frame, objects) == 0, "lw_frame.objects");
-static_assert(offsetof(lw_frame, signals) == 16, "lw_frame.signals");
-static_assert(offsetof(lw_frame, first_node_idx) == 32, "lw_frame.first_node_idx");
-static_assert(offsetof(lw_frame, background_color) == 36, "lw_frame.background_color");
-static_assert(offsetof(lw_frame, index) == 44, "lw_frame.index");
-static_assert(offsetof(lw_frame, ranges) == 48, "lw_frame.ranges");
+static_assert(offsetof(lw_frame, source_nodes) == 16, "lw_frame.source_nodes");
+static_assert(offsetof(lw_frame, signals) == 32, "lw_frame.signals");
+static_assert(offsetof(lw_frame, first_node_idx) == 48, "lw_frame.first_node_idx");
+static_assert(offsetof(lw_frame, background_color) == 52, "lw_frame.background_color");
+static_assert(offsetof(lw_frame, index) == 60, "lw_frame.index");
+static_assert(offsetof(lw_frame, ranges) == 64, "lw_frame.ranges");
 static_assert(sizeof(lw_slice_route_turn) == 16, "lw_slice_route_turn");
 static_assert(alignof(lw_slice_route_turn) == 8, "lw_slice_route_turn");
 static_assert(offsetof(lw_slice_route_turn, ptr) == 0, "lw_slice_route_turn.ptr");

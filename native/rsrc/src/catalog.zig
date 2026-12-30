@@ -11,6 +11,8 @@ pub const FieldId = enum(u16) {
     coord_x = 0x000,
     coord_y = 0x001,
     array_index = 0x015,
+    /// DRAFT: no field: the id of the node that holds the root object of a heap
+    heap_root = 0x018,
     cosm_fg_color = 0x020,
     cosm_color_b = 0x021,
     short_text = 0x022,

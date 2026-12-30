@@ -191,6 +191,8 @@ const Decoder = struct {
     typed: std.ArrayList(Typed) = .empty,
     /// DRAFT: the innermost object being read
     object: ?*Object = null,
+    /// DRAFT: the field of `object` being read
+    held_in: catalog.FieldId = .heap_root,
     form: Form,
     /// DRAFT: of a heap in the split form, the half-words after its nodes
     table: []const u8 = &.{},
@@ -302,7 +304,7 @@ const Decoder = struct {
             .open => {
                 if (a.are(.{ .class = true, .uid = true })) {
                     const c = try class(a.class);
-                    const o = try blank(&d.bump, c, a.uid, d.object);
+                    const o = try blank(&d.bump, c, a.uid, d.object, d.held_in);
                     try d.objects.append(d.scratch, .{ .oid = o.oid, .object = o, .heap = d.which });
                     const outer = d.object;
                     d.object = o;
@@ -399,11 +401,14 @@ const Decoder = struct {
         try d.enter();
         const first = d.fields.items.len;
         const mark = d.pending.items.len;
+        const outer = d.held_in;
+        defer d.held_in = outer;
         var taken: u32 = 0;
         while (true) {
             const start = d.at;
             const n = try d.node();
             if (try d.closes(n, id)) break;
+            if (o != null) d.held_in = @fromBackingInt(n.header.id);
             const v = if (o) |object| try d.field(object, n, start, &taken) orelse continue else try d.value(n, holder, n.header.id);
             try d.fields.append(d.scratch, .{ .id = @fromBackingInt(@intCast(n.header.id)), .value = v });
         }
@@ -492,6 +497,7 @@ const Decoder = struct {
         d.at = 0;
         d.cursor = .{};
         d.table = &.{};
+        d.held_in = .heap_root;
         if (try d.int(u32) != body.len - length_len) return error.Undecodable;
         if (d.form == .split) {
             if (body.len < 2 * length_len) return error.Undecodable;
@@ -744,8 +750,8 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
 
 /// DRAFT: A new object of `class` with every member at its default, and the struct of its kind beside it in
 /// one allocation.
-fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object) error{OutOfMemory}!*Object {
-    const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
+fn blank(b: *Bump, class: Object.Class, oid: u32, owner: ?*const Object, held_in: catalog.FieldId) error{OutOfMemory}!*Object {
+    const fixed: Object = .{ .class = class, .kind = catalog.kindOf(class), .oid = oid, .owner = owner, .held_in = held_in, .as = std.mem.zeroes(@FieldType(Object, "as")), .rest = .empty };
     if (fixed.kind == .other) return b.create(Object, fixed);
     inline for (comptime std.enums.values(Object.Kind)[1..]) |k| {
         if (fixed.kind == k) {
@@ -870,10 +876,11 @@ fn held(o: *const Object, id: catalog.FieldId) bool {
     return false;
 }
 
-/// DRAFT: Whether `p`, a pointer a member of `o` holds, names an object `o` holds as its own.
-fn owns(o: *const Object, p: ?*const Object) bool {
+/// DRAFT: Whether `p`, a pointer the member of `o` that holds field `field` holds, names an object `o` holds in that
+/// field as its own.
+fn owns(o: *const Object, field: catalog.FieldId, p: ?*const Object) bool {
     const target = p orelse return false;
-    return target.owner == o;
+    return target.owner == o and target.held_in == field;
 }
 
 /// DRAFT: Calls `visit(context, child)` on every object that a member of `o` holds as `o`'s own.
@@ -882,11 +889,11 @@ pub fn eachChild(o: *const Object, context: anytype, comptime visit: fn (@TypeOf
         inline else => |k| inline for (comptime members(k)) |m| {
             const v = get(m, o);
             if (m.T == ?*const Object) {
-                if (owns(o, v.*)) visit(context, v.*.?);
+                if (owns(o, m.id, v.*)) visit(context, v.*.?);
             } else if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
                 for (v.items()) |c| {
                     const x: ?*const Object = c;
-                    if (owns(o, x)) visit(context, x.?);
+                    if (owns(o, m.id, x)) visit(context, x.?);
                 }
             }
         },
@@ -911,7 +918,7 @@ pub fn eachInOrder(o: *const Object, context: anytype, comptime visit: fn (@Type
             var order: [hs.len]u8 = undefined;
             var n: usize = 0;
             inline for (hs, 0..) |m, i| {
-                if (holdsOwn(o, get(m, o))) {
+                if (holdsOwn(o, m.id, get(m, o))) {
                     var at = n;
                     while (at > 0 and precedes(o.class, m.id, hs[order[at - 1]].id)) : (at -= 1) order[at] = order[at - 1];
                     order[at] = i;
@@ -929,7 +936,7 @@ pub fn eachInOrder(o: *const Object, context: anytype, comptime visit: fn (@Type
                             visit(context, v.*.?, m.id);
                         } else for (v.items()) |c| {
                             const x: ?*const Object = c;
-                            if (owns(o, x)) visit(context, x.?, m.id);
+                            if (owns(o, m.id, x)) visit(context, x.?, m.id);
                         }
                     }
                 }
@@ -939,10 +946,10 @@ pub fn eachInOrder(o: *const Object, context: anytype, comptime visit: fn (@Type
     }
 }
 
-fn holdsOwn(o: *const Object, v: anytype) bool {
-    if (@TypeOf(v) == *const ?*const Object) return owns(o, v.*);
+fn holdsOwn(o: *const Object, field: catalog.FieldId, v: anytype) bool {
+    if (@TypeOf(v) == *const ?*const Object) return owns(o, field, v.*);
     for (v.items()) |c| {
-        if (owns(o, c)) return true;
+        if (owns(o, field, c)) return true;
     }
     return false;
 }
@@ -1128,8 +1135,8 @@ fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void 
     putFields(sink, rest[r..], .object);
 }
 
-fn pointed(o: *const Object, p: ?*const Object) Value {
-    return if (owns(o, p)) .{ .kind = .object, .as = .{ .object = p.? } } else .{ .kind = .reference, .as = .{ .reference = p } };
+fn pointed(o: *const Object, field: catalog.FieldId, p: ?*const Object) Value {
+    return if (owns(o, field, p)) .{ .kind = .object, .as = .{ .object = p.? } } else .{ .kind = .reference, .as = .{ .reference = p } };
 }
 
 fn memberValue(comptime m: Member, o: *const Object) Value {
@@ -1144,7 +1151,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         bool => .{ .kind = .boolean, .as = .{ .boolean = v } },
         model.Wire.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => if (v) |t| .{ .kind = .type, .as = .{ .type = t } } else .{ .kind = .number, .as = .{ .number = 0 } },
-        ?*const Object => pointed(o, v),
+        ?*const Object => pointed(o, m.id, v),
         Data => .{ .kind = .data, .as = .{ .data = get(m, o) } },
         Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
         Slice(u8) => .{ .kind = .text, .as = .{ .text = v } },
@@ -1171,7 +1178,7 @@ fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
         putAttributes(sink, &.{.{ .elements, @intCast(all.len) }}, .object);
-        for (all) |p| encodeValue(sink, @backingInt(Tag.element), pointed(o, p), .object, null);
+        for (all) |p| encodeValue(sink, @backingInt(Tag.element), pointed(o, m.id, p), .object, null);
         return close(sink, id);
     }
     encodeValue(sink, id, memberValue(m, o), .object, null);
@@ -1223,7 +1230,7 @@ fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) erro
     if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);
-    for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, p) };
+    for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, m.id, p) };
     return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
 }
 

@@ -837,12 +837,12 @@ const Tiny = struct {
     loop: Object = undefined,
 
     fn init(t: *Tiny) *const Object {
-        t.label = .{ .class = .text_label, .kind = .label, .oid = 3, .owner = &t.node, .bounds = .{ .top = -14, .left = 0, .bottom = 0, .right = 30 }, .as = .{ .label = &t.label_members }, .rest = .empty };
+        t.label = .{ .class = .text_label, .kind = .label, .oid = 3, .owner = &t.node, .held_in = .label, .bounds = .{ .top = -14, .left = 0, .bottom = 0, .right = 30 }, .as = .{ .label = &t.label_members }, .rest = .empty };
         t.node_members.label = &t.label;
-        t.node = .{ .class = .bundle, .kind = .node, .oid = 2, .owner = &t.frame, .bounds = .{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, .as = .{ .node = &t.node_members }, .rest = .empty };
+        t.node = .{ .class = .bundle, .kind = .node, .oid = 2, .owner = &t.frame, .held_in = .objects, .bounds = .{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, .as = .{ .node = &t.node_members }, .rest = .empty };
         t.objects = .{&t.node};
         t.frame_members.objects = .of(&t.objects);
-        t.frame = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = &t.loop, .as = .{ .frame = &t.frame_members }, .rest = .empty };
+        t.frame = .{ .class = .frame, .kind = .frame, .oid = 1, .owner = &t.loop, .held_in = .frames, .as = .{ .frame = &t.frame_members }, .rest = .empty };
         t.frames = .{&t.frame};
         t.loop_members.structure.frames = .of(&t.frames);
         t.loop = .{ .class = .while_loop, .kind = .loop, .oid = 4, .owner = null, .bounds = .{ .top = 100, .left = 200, .bottom = 300, .right = 400 }, .as = .{ .loop = &t.loop_members }, .rest = .empty };
