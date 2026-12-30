@@ -406,10 +406,19 @@ pub fn kindOf(class: Object.Class) Object.Kind {
 /// DRAFT: A LabVIEW release, major then minor.
 pub const Release = struct { major: u8, minor: u8 };
 
-/// DRAFT: A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a
-/// release from `from` and before `before` saved. Every other field it writes only where its value differs
+/// DRAFT: The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.
+pub const Writer = enum(u8) {
+    any,
+    /// DRAFT: a LabVIEW before 10.0, in a file it saved
+    before_10,
+    /// DRAFT: LabVIEW 10.0 or later, in a file of its own version or one it saved for an earlier version
+    from_10,
+};
+
+/// DRAFT: A field that LabVIEW writes on the objects of `classes` whatever its value, in files saved as a release
+/// from `from` and before `before` that `writer` wrote. Every other field it writes only where its value differs
 /// from its default, which the member that holds it declares.
-pub const Always = struct { field: FieldId, classes: []const Object.Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
+pub const Always = struct { field: FieldId, classes: []const Object.Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 }, writer: Writer = .any };
 
 pub const always = [_]Always{
     .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_page, .control_group } },
@@ -434,6 +443,8 @@ pub const always = [_]Always{
     .{ .field = .fpga_implementation, .classes = &.{.array}, .from = .{ .major = 12, .minor = 0 } },
     .{ .field = .fpga_enable_bounds_mux, .classes = &.{.array}, .from = .{ .major = 14, .minor = 0 } },
     .{ .field = .ring_disabled_indicies, .classes = &.{ .enum_ring, .polymorphic_selector }, .from = .{ .major = 10, .minor = 0 } },
+    .{ .field = .ring_disabled_indicies, .classes = &.{ .enum_ring, .polymorphic_selector }, .from = .{ .major = 9, .minor = 0 }, .writer = .before_10 },
+    .{ .field = .saved_size, .classes = &.{ .cluster, .radio_buttons }, .writer = .from_10 },
     .{ .field = .priv_data_list, .classes = &.{ .invoke_node, .constructor_node, .invoke_terminal, .property_terminal } },
     .{ .field = .data_type_desc, .classes = &.{.property_item} },
     .{ .field = .static_parallel_instances, .classes = &.{.for_loop}, .from = .{ .major = 9, .minor = 0 } },
@@ -443,13 +454,14 @@ pub const always = [_]Always{
 };
 
 /// DRAFT: A field whose value parse finds from the rest of the model, which LabVIEW writes on the objects of
-/// `classes` in files that a release from `from` and before `before` saved, where it names an object: emit writes
-/// it from the model.
+/// `classes` in files saved as a release from `from` and before `before` that `writer` wrote, where it has a value:
+/// emit writes it from the model.
 pub const Computed = struct {
     field: FieldId,
     classes: []const Object.Class,
     from: Release = all.from,
     before: Release = all.before,
+    writer: Writer = .any,
 
     /// DRAFT: The window of every release.
     pub const all: struct { from: Release, before: Release } = .{ .from = .{ .major = 0, .minor = 0 }, .before = .{ .major = 255, .minor = 0 } };
@@ -458,6 +470,7 @@ pub const Computed = struct {
 pub const computed = [_]Computed{
     .{ .field = .wire, .classes = &.{ .terminal_holder, .panel_terminal }, .before = .{ .major = 8, .minor = 6 } },
     .{ .field = .src_dco_ref, .classes = &.{ .index_array, .initialize_array, .reshape_array } },
+    .{ .field = .saved_size, .classes = &.{.panel_root}, .writer = .from_10 },
 };
 
 /// DRAFT: A field that a heap in the split form writes on the objects of `classes` whatever its value; where the field

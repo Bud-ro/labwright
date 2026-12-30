@@ -1365,6 +1365,9 @@ pub const Control = extern struct {
     index_values: Slice(i32) = .empty,
     /// DRAFT: of a cluster or radio buttons, the controls of its members, in the order of the members
     member_list: Slice(*const Object) = .empty,
+    // TODO: what the rect records is not established; zero, or of no size, on most clusters.
+    /// DRAFT: of a cluster or radio buttons, in a file LabVIEW 10.0 or later wrote
+    saved_size: Rect = .{},
     /// DRAFT: of a ring, the value of each item, of its type
     ring_values: Slice(Data) = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role label

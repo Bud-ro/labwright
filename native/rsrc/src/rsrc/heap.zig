@@ -28,6 +28,7 @@ const flat = @import("flat.zig");
 const Form = @import("../model/document.zig").Vi.HeapForm;
 const Route = @import("../model/geometry.zig").Route;
 const route = @import("route.zig");
+const Saved = @import("../model/versions.zig").Saved;
 const Version = @import("../model/versions.zig").Version;
 
 pub const Header = packed struct(u16) {
@@ -182,9 +183,8 @@ const Decoder = struct {
     fixups: std.ArrayList(Fixup) = .empty,
     /// DRAFT: every text read, still in the document's code page
     texts: std.ArrayList(*Slice(u8)) = .empty,
-    /// DRAFT: the version of LabVIEW that saved the document, which says which fields it writes whatever
-    /// their value
-    version: ?Version,
+    /// DRAFT: what the document was saved as, which says which fields LabVIEW writes whatever their value
+    saved: Saved,
     /// DRAFT: the document's heap types, which the fields that name a type name by place
     run: Slice(*const Type),
     /// DRAFT: every value read of a field that holds a value of its object's type
@@ -428,7 +428,7 @@ const Decoder = struct {
         const place = places[@backingInt(o.kind)][n.header.id];
         d.transient = false;
         if (place == no_member) return try d.value(n, .object, n.header.id);
-        d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.version);
+        d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.saved.version);
         const marks: [5]usize = .{ d.pending.items.len, d.objects.items.len, d.fixups.items.len, d.texts.items.len, d.typed.items.len };
         const cursor = d.cursor;
         const v = try d.value(n, .object, n.header.id);
@@ -789,12 +789,21 @@ fn atLeast(v: ?Version, r: catalog.Release) bool {
     return got.atLeast(r.major, r.minor);
 }
 
-/// DRAFT: Whether LabVIEW of `version` writes field `id` of an object of `class` whatever its value.
-pub fn always(class: Object.Class, id: catalog.FieldId, version: ?Version) bool {
+/// DRAFT: Whether a file `saved` as says is written by `writer`.
+fn writtenBy(saved: Saved, writer: catalog.Writer) bool {
+    return switch (writer) {
+        .any => true,
+        .before_10 => !saved.by_10_or_later,
+        .from_10 => saved.by_10_or_later,
+    };
+}
+
+/// DRAFT: Whether LabVIEW writes field `id` of an object of `class` whatever its value in a file `saved` as says.
+pub fn always(class: Object.Class, id: catalog.FieldId, saved: Saved) bool {
     if (!has_always[@backingInt(id)]) return false;
     for (catalog.always) |a| {
         if (a.field != id or std.mem.findScalar(Object.Class, a.classes, class) == null) continue;
-        if (atLeast(version, a.from) and !atLeast(version, a.before)) return true;
+        if (atLeast(saved.version, a.from) and !atLeast(saved.version, a.before) and writtenBy(saved, a.writer)) return true;
     }
     return false;
 }
@@ -850,9 +859,9 @@ fn inRest(o: *const Object, id: catalog.FieldId) bool {
     return false;
 }
 
-/// DRAFT: Whether emit writes member `m` of `o` in `form` for LabVIEW of `version`.
-fn writes(comptime m: Member, o: *const Object, form: Form, version: ?Version) bool {
-    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id) or splitAlways(form, o.class, m.id)) and !inRest(o, m.id) and !dataSpaceHeld(o.class, m.id, version);
+/// DRAFT: Whether emit writes member `m` of `o` in `form` in a file `saved` as says.
+fn writes(comptime m: Member, o: *const Object, form: Form, saved: Saved) bool {
+    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, saved) and !replaced(o, m.id) or splitAlways(form, o.class, m.id)) and !inRest(o, m.id) and !dataSpaceHeld(o.class, m.id, saved.version);
 }
 
 /// DRAFT: Whether a heap in `form` writes field `id` of an object of `class` whatever its value.
@@ -1095,7 +1104,7 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                 const x = try convert(d, m, v) orelse return false;
                 const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;
                 const default = if (v.kind == .reference) !named else isDefault(m, o, &x);
-                if (default and !always(o.class, m.id, d.version) and !splitAlways(d.form, o.class, m.id) or dataSpaceHeld(o.class, m.id, d.version)) return false;
+                if (default and !always(o.class, m.id, d.saved) and !splitAlways(d.form, o.class, m.id) or dataSpaceHeld(o.class, m.id, d.saved.version)) return false;
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
@@ -1139,8 +1148,8 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
 fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void {
     var buf: [ms.len]u8 = undefined;
     var counts: [max_computed]Field = undefined;
-    var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, sink.version, &counts) };
-    for (chosen(o, ms, sink.form, sink.version, &buf)) |i| {
+    var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, sink.saved, &counts) };
+    for (chosen(o, ms, sink.form, sink.saved, &buf)) |i| {
         while (rest.next(ms[i].id)) |f| encodeValue(sink, @intCast(@backingInt(f.id)), f.value, .object, null);
         inline for (ms, 0..) |m, j| {
             if (i == j) putMember(sink, o, m);
@@ -1172,31 +1181,46 @@ const Rest = struct {
 
 const max_computed = 2;
 
-/// DRAFT: The object field `c.field` of `o` names, which parse finds: of a terminal holder, the wire that ends at it;
-/// of a node, the part of its first terminal.
-fn computedObject(o: *const Object, comptime c: catalog.Computed) ?*const Object {
-    return switch (c.field) {
+/// DRAFT: The value of field `c.field` of `o`, which parse finds: of a terminal holder, the wire that ends at it; of a
+/// node, the part of its first terminal; of a panel root, its bounds moved so that its top left corner is 0, 0. Null
+/// where it names no object.
+fn computedValue(o: *const Object, comptime c: catalog.Computed) ?Value {
+    const named: ?*const Object = switch (c.field) {
         .wire => o.as.terminal_holder.wire,
-        .src_dco_ref => {
+        .src_dco_ref => named: {
             const first = if (o.as.node.terminals.len == 0) return null else o.as.node.terminals.items()[0];
-            return if (first.kind == .terminal_holder) first.as.terminal_holder.dco_ref else null;
+            break :named if (first.kind == .terminal_holder) first.as.terminal_holder.dco_ref else null;
         },
-        else => @compileError("no object is computed for field " ++ @tagName(c.field)),
+        .saved_size => {
+            const b = o.bounds;
+            return .{ .kind = .rect, .as = .{ .rect = .{ .bottom = b.bottom -% b.top, .right = b.right -% b.left } } };
+        },
+        else => @compileError("no value is computed for field " ++ @tagName(c.field)),
+    };
+    return .{ .kind = .reference, .as = .{ .reference = named orelse return null } };
+}
+
+fn sameComputed(a: Value, b: Value) bool {
+    if (a.kind != b.kind) return false;
+    return switch (a.kind) {
+        .reference => a.as.reference == b.as.reference,
+        .rect => std.meta.eql(a.as.rect, b.as.rect),
+        .number, .boolean, .bytes, .text, .texts, .point, .color, .object, .record, .list, .type, .data => false,
     };
 }
 
-/// DRAFT: Whether LabVIEW of `version` writes field `c.field` of `o` where it names an object; a file that records no
-/// version is saved by none of the releases of a window that `c` bounds.
-fn computes(comptime c: catalog.Computed, o: *const Object, version: ?Version) bool {
-    if (std.mem.findScalar(Object.Class, c.classes, o.class) == null) return false;
-    const v = version orelse return std.meta.eql(c.from, catalog.Computed.all.from) and std.meta.eql(c.before, catalog.Computed.all.before);
+/// DRAFT: Whether LabVIEW writes field `c.field` of `o` in a file `saved` as says; a file that records no version is
+/// saved by none of the releases of a window that `c` bounds.
+fn computes(comptime c: catalog.Computed, o: *const Object, saved: Saved) bool {
+    if (std.mem.findScalar(Object.Class, c.classes, o.class) == null or !writtenBy(saved, c.writer)) return false;
+    const v = saved.version orelse return std.meta.eql(c.from, catalog.Computed.all.from) and std.meta.eql(c.before, catalog.Computed.all.before);
     return v.atLeast(c.from.major, c.from.minor) and !v.atLeast(c.before.major, c.before.minor);
 }
 
 /// DRAFT: The fields emit computes for `o`, written to `buf`, in the order LabVIEW writes them: the length of each
-/// list of `counts` of its kind that it records, and each field of `catalog.computed` its class and `version` write
-/// that names an object and that its rest does not hold.
-fn computedFields(o: *const Object, version: ?Version, buf: *[max_computed]Field) []const Field {
+/// list of `counts` of its kind that it records, and each field of `catalog.computed` its class and `saved` write that
+/// has a value and that its rest does not hold.
+fn computedFields(o: *const Object, saved: Saved, buf: *[max_computed]Field) []const Field {
     var n: usize = 0;
     switch (o.kind) {
         inline else => |k| {
@@ -1213,9 +1237,9 @@ fn computedFields(o: *const Object, version: ?Version, buf: *[max_computed]Field
         },
     }
     inline for (catalog.computed) |c| {
-        if (computes(c, o, version) and !inRest(o, c.field)) {
-            if (computedObject(o, c)) |p| {
-                buf[n] = .{ .id = c.field, .value = .{ .kind = .reference, .as = .{ .reference = p } } };
+        if (computes(c, o, saved) and !inRest(o, c.field)) {
+            if (computedValue(o, c)) |v| {
+                buf[n] = .{ .id = c.field, .value = v };
                 n += 1;
             }
         }
@@ -1225,7 +1249,7 @@ fn computedFields(o: *const Object, version: ?Version, buf: *[max_computed]Field
 
 /// DRAFT: Moves out of the rest of `o` each field that emit computes from the model as `computedFields` does and
 /// that holds what it computes, setting the member that records each count.
-fn takeComputed(o: *Object, version: ?Version) void {
+fn takeComputed(o: *Object, saved: Saved) void {
     const rest: []Field = @constCast(o.rest.items());
     var kept: usize = 0;
     next: for (rest) |f| {
@@ -1243,7 +1267,11 @@ fn takeComputed(o: *Object, version: ?Version) void {
             },
         }
         inline for (catalog.computed) |c| {
-            if (f.id == c.field and computes(c, o, version) and f.value.kind == .reference and f.value.as.reference != null and f.value.as.reference == computedObject(o, c)) continue :next;
+            if (f.id == c.field and computes(c, o, saved)) {
+                if (computedValue(o, c)) |v| {
+                    if (sameComputed(f.value, v)) continue :next;
+                }
+            }
         }
         rest[kept] = f;
         kept += 1;
@@ -1253,7 +1281,7 @@ fn takeComputed(o: *Object, version: ?Version) void {
 
 /// DRAFT: Gives each terminal holder of the decoded `heaps` the wire that ends at it, and moves out of the rest of
 /// every object the fields emit computes, after its texts and typed values are read.
-pub fn takeAllComputed(comptime n: usize, heaps: [n]?*const Object, entries: []const Entry, version: ?Version) void {
+pub fn takeAllComputed(comptime n: usize, heaps: [n]?*const Object, entries: []const Entry, saved: Saved) void {
     for (entries) |e| {
         if (heaps[e.heap] == null or e.object.kind != .wire) continue;
         for (e.object.as.wire.terminals.items()) |end| {
@@ -1262,7 +1290,7 @@ pub fn takeAllComputed(comptime n: usize, heaps: [n]?*const Object, entries: []c
         }
     }
     for (entries) |e| {
-        if (heaps[e.heap] != null) takeComputed(e.object, version);
+        if (heaps[e.heap] != null) takeComputed(e.object, saved);
     }
 }
 
@@ -1316,12 +1344,12 @@ fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
     encodeValue(sink, id, memberValue(m, o), .object, null);
 }
 
-/// DRAFT: The members of `o` that emit writes in `form` for LabVIEW of `version`, as indices into `ms`, in the order
+/// DRAFT: The members of `o` that emit writes in `form` in a file `saved` as says, as indices into `ms`, in the order
 /// LabVIEW writes them.
-fn chosen(o: *const Object, comptime ms: []const Member, form: Form, version: ?Version, out: *[ms.len]u8) []const u8 {
+fn chosen(o: *const Object, comptime ms: []const Member, form: Form, saved: Saved, out: *[ms.len]u8) []const u8 {
     var n: usize = 0;
     inline for (ms, 0..) |m, i| {
-        if (writes(m, o, form, version)) {
+        if (writes(m, o, form, saved)) {
             var at = n;
             while (at > 0 and precedes(o.class, m.id, ms[out[at - 1]].id)) : (at -= 1) out[at] = out[at - 1];
             out[at] = i;
@@ -1331,17 +1359,17 @@ fn chosen(o: *const Object, comptime ms: []const Member, form: Form, version: ?V
     return out[0..n];
 }
 
-/// DRAFT: The fields of `o` as emit writes them in `form` for LabVIEW of `version`, in order, allocated with `gpa`.
-pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, version: ?Version) error{OutOfMemory}![]Field {
+/// DRAFT: The fields of `o` as emit writes them in `form` in a file `saved` as says, in order, allocated with `gpa`.
+pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, saved: Saved) error{OutOfMemory}![]Field {
     var out: std.ArrayList(Field) = .empty;
     switch (o.kind) {
         inline else => |k| {
             const ms = comptime members(k);
             var counts: [max_computed]Field = undefined;
-            var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, version, &counts) };
+            var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, saved, &counts) };
             try out.ensureTotalCapacity(gpa, o.rest.len + rest.counts.len + ms.len);
             var buf: [ms.len]u8 = undefined;
-            for (chosen(o, ms, form, version, &buf)) |i| {
+            for (chosen(o, ms, form, saved, &buf)) |i| {
                 while (rest.next(ms[i].id)) |f| out.appendAssumeCapacity(f);
                 inline for (ms, 0..) |m, j| {
                     if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, m, o) });
@@ -1531,8 +1559,8 @@ pub fn Read(comptime n: usize) type {
         texts: []const *Slice(u8),
         /// DRAFT: where each value of a field that holds a value of its object's type sits
         typed: []const Typed,
-        /// DRAFT: the version and the heap types the heaps were read with
-        version: ?Version,
+        /// DRAFT: what the document was saved as and the heap types the heaps were read with
+        saved: Saved,
         run: Slice(*const Type),
         form: Form,
 
@@ -1543,7 +1571,7 @@ pub fn Read(comptime n: usize) type {
             var failed = false;
             for (&heaps, bodies) |*h, body| {
                 const root = h.* orelse continue;
-                var c: Comparer = .{ .gpa = scratch, .page = page, .heap_types = r.run, .version = r.version, .form = r.form, .body = body.? };
+                var c: Comparer = .{ .gpa = scratch, .page = page, .heap_types = r.run, .saved = r.saved, .form = r.form, .body = body.? };
                 encodeRoot(&c, root);
                 if (r.form == .split) {
                     c.put(c.table.items);
@@ -1560,13 +1588,13 @@ pub fn Read(comptime n: usize) type {
 }
 
 /// DRAFT: Reads the heaps of one document from the bodies of its heap resources, allocated with `arena`, the
-/// lists of `Read` with `scratch`, which the caller frees whole, as `version` writes them, a field that names a
+/// lists of `Read` with `scratch`, which the caller frees whole, as a file `saved` as says writes them, a field that names a
 /// type naming an entry of `run`. A heap is null where its body is null, does not read, or holds a reference to
 /// no object of the document or to one of a heap that is null.
-pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, form: Form, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
+pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, form: Form, saved: Saved, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const Object = @splat(null);
     var ranges: [n][2]usize = @splat(.{ 0, 0 });
-    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .version = version, .run = run, .form = form };
+    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .saved = saved, .run = run, .form = form };
     for (bodies, &ranges, 0..) |body, *range, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
@@ -1593,19 +1621,19 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
     for (&order, ranges) |*o, r| o.* = all[r[0]..r[1]];
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run, .form = form };
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .saved = saved, .run = run, .form = form };
     }
     settle(n, &heaps, d.fixups.items, entries, true);
     try linkAnnexes(n, scratch, arena, &heaps, entries);
     d.bump.release();
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run, .form = form };
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .saved = saved, .run = run, .form = form };
 }
 
 const Comparer = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
     heap_types: Slice(*const Type),
-    version: ?Version,
+    saved: Saved,
     owner: ?*const Type = null,
     form: Form,
     table: std.ArrayList(u8) = .empty,
@@ -1632,7 +1660,7 @@ const Appender = struct {
     gpa: std.mem.Allocator,
     page: CodePage,
     heap_types: Slice(*const Type),
-    version: ?Version,
+    saved: Saved,
     owner: ?*const Type = null,
     form: Form,
     table: std.ArrayList(u8) = .empty,
@@ -1653,10 +1681,10 @@ const Appender = struct {
     }
 };
 
-/// DRAFT: The body of the heap resource of the heap under `root` in `form`, its texts in `page`, as `version` writes
-/// it, allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), form: Form, version: ?Version, root: *const Object) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
-    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .form = form, .version = version };
+/// DRAFT: The body of the heap resource of the heap under `root` in `form`, its texts in `page`, as a file `saved` as
+/// says writes it, allocated with `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), form: Form, saved: Saved, root: *const Object) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
+    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .form = form, .saved = saved };
     errdefer a.out.deinit(gpa);
     defer a.table.deinit(gpa);
     a.put(&@as([length_len]u8, @splat(0)));
@@ -2144,7 +2172,7 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     try std.testing.expectEqual(Object.Class.key_map_list, root.class);
     const fields = root.rest.items();
@@ -2159,16 +2187,16 @@ test decode {
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
     try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.data.as.typed.items());
     try std.testing.expectEqual(-1, fields[3].value.as.number);
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, .whole, null, .empty)).heaps[0]);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, .whole, .{}, .empty)).heaps[0]);
     try expectSplit();
 }
 
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).heaps[0].?;
 
-    const body = try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root);
+    const body = try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root);
 
     try std.testing.expectEqualSlices(u8, example, body);
 }
@@ -2187,15 +2215,15 @@ fn expectSplit() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .split, null, .empty)).check(arena.allocator(), .windows_1252, .{split_example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .split, .{}, .empty)).check(arena.allocator(), .windows_1252, .{split_example}))[0].?;
 
     try std.testing.expectEqual(1, root.oid);
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 11, .right = 22 }, root.bounds);
     const element = root.rest.items()[0].value.as.list.items.items()[0].value.as.object;
     try std.testing.expectEqual(5, element.oid);
     try std.testing.expectEqual(element, element.rest.items()[0].value.as.reference.?);
-    try std.testing.expectEqualSlices(u8, split_example, try encode(arena.allocator(), .windows_1252, .empty, .split, null, root));
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .whole, null, .empty)).heaps[0]);
+    try std.testing.expectEqualSlices(u8, split_example, try encode(arena.allocator(), .windows_1252, .empty, .split, .{}, root));
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .whole, .{}, .empty)).heaps[0]);
 }
 
 /// DRAFT: Builds the body of a heap resource for the tests, node by node.
@@ -2294,7 +2322,7 @@ test fieldsOf {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
     const frame = root.as.root.root.?.as.frame;
     const primitive = frame.objects.items()[0];
@@ -2310,9 +2338,9 @@ test fieldsOf {
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.term_bounds);
     try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
     var ids: [4]catalog.FieldId = undefined;
-    for (try fieldsOf(arena.allocator(), primitive, .whole, null), &ids) |f, *id| id.* = f.id;
+    for (try fieldsOf(arena.allocator(), primitive, .whole, .{}), &ids) |f, *id| id.* = f.id;
     try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .short_count, .prim_res_id }, &ids);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
 }
 
 test Read {
@@ -2340,7 +2368,7 @@ test Read {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
@@ -2352,7 +2380,7 @@ test Read {
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font_index = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .kind = .rgb, .red = 255 } }, t.runs.items()[1]);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
 }
 
 fn expectUnfitInRest() !void {
@@ -2368,10 +2396,10 @@ fn expectUnfitInRest() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).heaps[0].?;
 
     try std.testing.expectEqual(catalog.FieldId.text_rec_field, root.rest.items()[0].id);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
 }
 
 test lifts {
@@ -2395,7 +2423,7 @@ test lifts {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
@@ -2403,6 +2431,6 @@ test lifts {
     try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .low_bound = .inclusive, .high_bound = .inclusive, .frame = 1 }, c.select_range_list.items()[0]);
     try std.testing.expectEqualStrings("ab", c.select_string_list.items()[0].items());
     try std.testing.expectEqualStrings("longer", c.select_string_list.items()[1].items());
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
     try expectUnfitInRest();
 }

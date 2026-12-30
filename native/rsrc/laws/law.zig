@@ -139,7 +139,7 @@ pub fn savedBy(doc: *const lw.Doc) ?lw.versions.Version {
 }
 
 pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.tree.Object) []const lw.tree.Field {
-    return internal.rsrc.heap.fieldsOf(arena, o, doc.as.vi.heap_form, savedBy(doc)) catch oom();
+    return internal.rsrc.heap.fieldsOf(arena, o, doc.as.vi.heap_form, .{ .version = savedBy(doc), .by_10_or_later = doc.as.vi.written_by_10_or_later }) catch oom();
 }
 
 /// DRAFT: The fields of the objects along one path of a walk down a heap: those of the object at each depth

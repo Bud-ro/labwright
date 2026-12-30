@@ -617,6 +617,15 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_LIST_ITEM = 43,
 } lw_object_kind;
 
+// The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.
+typedef enum lw_writer : uint8_t {
+  LW_WRITER_ANY = 0,
+  // a LabVIEW before 10.0, in a file it saved
+  LW_WRITER_BEFORE_10 = 1,
+  // LabVIEW 10.0 or later, in a file of its own version or one it saved for an earlier version
+  LW_WRITER_FROM_10 = 2,
+} lw_writer;
+
 typedef enum lw_placement_side : uint8_t {
   LW_PLACEMENT_SIDE_BEFORE = 0,
   LW_PLACEMENT_SIDE_AFTER = 1,
@@ -2065,14 +2074,15 @@ struct lw_catalog_release {
   uint8_t minor;
 };
 
-// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
-// `from` and before `before` saved. Every other field it writes only where its value differs from its
-// default, which the member that holds it declares.
+// A field that LabVIEW writes on the objects of `classes` whatever its value, in files saved as a release
+// from `from` and before `before` that `writer` wrote. Every other field it writes only where its value
+// differs from its default, which the member that holds it declares.
 struct lw_catalog_always {
   lw_field_id field;
   lw_slice_object_class classes;
   lw_catalog_release from;
   lw_catalog_release before;
+  lw_writer writer;
 };
 
 // A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out
@@ -2415,6 +2425,10 @@ struct lw_vi {
   // Computed by parse: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null
   // when the file records none
   const lw_version *version;
+  // Computed by parse: whether LabVIEW 10.0 or later wrote the file: one of 10.0 or later, or one of an
+  // earlier version that records the stamp of id `written_by_10_stamp`, which LabVIEW 10.0 or later saved for
+  // that version
+  bool written_by_10_or_later;
   lw_settings settings;
   lw_vi_types types;
   // ascending by id
@@ -3960,6 +3974,8 @@ struct lw_control {
   lw_slice_i32 index_values;
   // of a cluster or radio buttons, the controls of its members, in the order of the members
   lw_slice_object_ptr member_list;
+  // of a cluster or radio buttons, in a file LabVIEW 10.0 or later wrote
+  lw_rect saved_size;
   // of a ring, the value of each item, of its type
   lw_slice_data ring_values;
   // Computed by parse: the label of the control, the first of its parts that is a text label of part_role
@@ -4334,6 +4350,7 @@ static_assert(sizeof(lw_icon_depth) == 4, "lw_icon_depth");
 static_assert(sizeof(lw_field_holds) == 1, "lw_field_holds");
 static_assert(sizeof(lw_field_width) == 1, "lw_field_width");
 static_assert(sizeof(lw_object_kind) == 1, "lw_object_kind");
+static_assert(sizeof(lw_writer) == 1, "lw_writer");
 static_assert(sizeof(lw_placement_side) == 1, "lw_placement_side");
 static_assert(sizeof(lw_object_class) == 2, "lw_object_class");
 static_assert(sizeof(lw_type_code) == 1, "lw_type_code");
@@ -4542,6 +4559,7 @@ static_assert(offsetof(lw_catalog_always, field) == 0, "lw_catalog_always.field"
 static_assert(offsetof(lw_catalog_always, classes) == 8, "lw_catalog_always.classes");
 static_assert(offsetof(lw_catalog_always, from) == 24, "lw_catalog_always.from");
 static_assert(offsetof(lw_catalog_always, before) == 26, "lw_catalog_always.before");
+static_assert(offsetof(lw_catalog_always, writer) == 28, "lw_catalog_always.writer");
 static_assert(sizeof(lw_catalog_replacement) == 24, "lw_catalog_replacement");
 static_assert(alignof(lw_catalog_replacement) == 8, "lw_catalog_replacement");
 static_assert(offsetof(lw_catalog_replacement, field) == 0, "lw_catalog_replacement.field");
@@ -4770,7 +4788,8 @@ static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
 static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
 static_assert(offsetof(lw_vi, versions) == 24, "lw_vi.versions");
 static_assert(offsetof(lw_vi, version) == 40, "lw_vi.version");
-static_assert(offsetof(lw_vi, settings) == 48, "lw_vi.settings");
+static_assert(offsetof(lw_vi, written_by_10_or_later) == 48, "lw_vi.written_by_10_or_later");
+static_assert(offsetof(lw_vi, settings) == 52, "lw_vi.settings");
 static_assert(offsetof(lw_vi, types) == 216, "lw_vi.types");
 static_assert(offsetof(lw_vi, data_spaces) == 312, "lw_vi.data_spaces");
 static_assert(offsetof(lw_vi, heap_form) == 328, "lw_vi.heap_form");
@@ -5631,7 +5650,7 @@ static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 280, "lw_control");
+static_assert(sizeof(lw_control) == 288, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, graphic) == 0, "lw_control.graphic");
 static_assert(offsetof(lw_control, parts) == 32, "lw_control.parts");
@@ -5652,8 +5671,9 @@ static_assert(offsetof(lw_control, std_num_max) == 176, "lw_control.std_num_max"
 static_assert(offsetof(lw_control, std_num_inc) == 200, "lw_control.std_num_inc");
 static_assert(offsetof(lw_control, index_values) == 224, "lw_control.index_values");
 static_assert(offsetof(lw_control, member_list) == 240, "lw_control.member_list");
-static_assert(offsetof(lw_control, ring_values) == 256, "lw_control.ring_values");
-static_assert(offsetof(lw_control, label) == 272, "lw_control.label");
+static_assert(offsetof(lw_control, saved_size) == 256, "lw_control.saved_size");
+static_assert(offsetof(lw_control, ring_values) == 264, "lw_control.ring_values");
+static_assert(offsetof(lw_control, label) == 280, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");

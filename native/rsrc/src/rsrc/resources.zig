@@ -37,6 +37,7 @@ const Region = versions.Region;
 const Settings = versions.Settings;
 const Stamp = versions.Stamp;
 const Version = versions.Version;
+const Saved = versions.Saved;
 
 const Tag = [4]u8;
 
@@ -355,13 +356,15 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     if (heap_form == .split) heap_bodies = split_bodies;
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var saved_by: ?Version = null;
+    var stamped_10 = false;
     for (stamps.items) |s| {
         if (s.read.stamp.id == Vi.saved_by) saved_by = s.read.stamp.version;
+        if (s.read.stamp.id == Vi.written_by_10_stamp) stamped_10 = true;
     }
     const types_form: types.Form = if (ownTypes(saved_by)) .own else .list;
     const types_from = if (types_form == .own) heap_types_body else types_body;
     const read_types = if (types_from) |b| try types.decode(scratch, arena, b, saved_by, &texts, types_form) else null;
-    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, saved_by, provisional(read_types, heap_types_body, types_form));
+    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, savedAs(saved_by, stamped_10), provisional(read_types, heap_types_body, types_form));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
     const read_selector = if (selector_body) |b| try codec.decode(Slice(Slice(u8)), layouts.pascalTexts, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
@@ -423,8 +426,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         }
     }
     const version = savedBy(kept_stamps.items);
-    if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(version, read_heaps.version)) {
-        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, version, heap_types);
+    const saved = savedAs(version, recordsWrittenBy10(kept_stamps.items));
+    if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(saved, read_heaps.saved)) {
+        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, saved, heap_types);
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
@@ -433,7 +437,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         t.data.* = value orelse .{ .kind = .typed, .as = .{ .typed = .of(try arena.dupe(u8, bytes)) } };
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
-    heap.takeAllComputed(heaps.len, read_heaps.heaps, read_heaps.entries, version);
+    heap.takeAllComputed(heaps.len, read_heaps.heaps, read_heaps.entries, saved);
     const decoded = try read_heaps.check(scratch, page, heap_bodies);
     for (heapTags(heap_form), decoded) |t, h| {
         if (h != null) try taken.add(scratch, t, 0);
@@ -576,6 +580,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
             for (vi.versions.items()) |*s| {
                 if (s.id == Vi.saved_by) vi.version = &s.version;
             }
+            vi.written_by_10_or_later = saved.by_10_or_later;
             doc.as = .{ .vi = try create(arena, Vi, vi) };
         },
         .llb => doc.as = .{ .llb = try create(arena, Llb, llb) },
@@ -847,8 +852,6 @@ fn provisional(read: ?types.Read, body: ?[]const u8, form: types.Form) Slice(*co
     return heapTypes(t.top, body orelse return .empty) orelse .empty;
 }
 
-/// DRAFT: Whether a file that `version` saved holds no type list resource and its heap type resource holds types
-/// of its own: one of LabVIEW before 8.6.
 fn savedBy(stamps: []const Stamp) ?Version {
     for (stamps) |s| {
         if (s.id == Vi.saved_by) return s.version;
@@ -856,6 +859,22 @@ fn savedBy(stamps: []const Stamp) ?Version {
     return null;
 }
 
+/// DRAFT: What a file that `version` saved was saved as, `stamped_10` telling whether it records the stamp of id
+/// `Vi.written_by_10_stamp`.
+fn savedAs(version: ?Version, stamped_10: bool) Saved {
+    const from_10 = if (version) |v| v.atLeast(10, 0) else false;
+    return .{ .version = version, .by_10_or_later = from_10 or stamped_10 };
+}
+
+fn recordsWrittenBy10(stamps: []const Stamp) bool {
+    for (stamps) |s| {
+        if (s.id == Vi.written_by_10_stamp) return true;
+    }
+    return false;
+}
+
+/// DRAFT: Whether a file that `version` saved holds no type list resource and its heap type resource holds types
+/// of its own: one of LabVIEW before 8.6.
 fn ownTypes(version: ?Version) bool {
     const v = version orelse return false;
     return !v.atLeast(8, 6);
@@ -992,7 +1011,7 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
         list.appendAssumeCapacity(.{ .tag = menu_names, .id = 0, .name = "", .body = try codec.encode(layouts.pascalTexts, scratch, page, version, &Slice(Slice(u8)).of(menu)) });
     }
     for (heapTags(vi.heap_form), [_]?*const Object{ vi.front_panel.root, vi.block_diagram.root }) |t, root| {
-        if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, vi.heap_form, version, r) });
+        if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, vi.heap_form, savedAs(version, recordsWrittenBy10(vi.versions.items())), r) });
     }
     for (vi.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, vi.region, page) });
     list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, &vi.settings, vi.region) });

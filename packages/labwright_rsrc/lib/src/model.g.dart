@@ -628,6 +628,22 @@ enum LwObjectKind {
   static LwObjectKind of(int value) => values[value];
 }
 
+/// The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.
+enum LwWriter {
+  any,
+
+  /// a LabVIEW before 10.0, in a file it saved
+  before10,
+
+  /// LabVIEW 10.0 or later, in a file of its own version or one it saved for an earlier version
+  from10,
+  ;
+
+  int get value => index;
+
+  static LwWriter of(int value) => values[value];
+}
+
 enum LwPlacementSide {
   before,
   after,
@@ -2891,11 +2907,13 @@ final class LwCatalogAlwaysStruct extends Struct {
   external LwSliceStruct classes;
   external LwCatalogReleaseStruct from;
   external LwCatalogReleaseStruct before;
+  @Uint8()
+  external int writer;
 }
 
-/// A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from
-/// `from` and before `before` saved. Every other field it writes only where its value differs from its
-/// default, which the member that holds it declares.
+/// A field that LabVIEW writes on the objects of `classes` whatever its value, in files saved as a release
+/// from `from` and before `before` that `writer` wrote. Every other field it writes only where its value
+/// differs from its default, which the member that holds it declares.
 final class LwCatalogAlways extends LwView {
   LwCatalogAlways._(super.address, super.owner) : super._();
 
@@ -2904,6 +2922,7 @@ final class LwCatalogAlways extends LwView {
       LwSlice<LwObjectClass>._(address + 8, 2, (int e, LwDocument? o) => LwObjectClass(_u16(e)), _owner);
   LwCatalogRelease get from => LwCatalogRelease._(address + 24, _owner);
   LwCatalogRelease get before => LwCatalogRelease._(address + 26, _owner);
+  LwWriter get writer => LwWriter.of(_u8(address + 28));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -2911,6 +2930,7 @@ final class LwCatalogAlways extends LwView {
     ('classes', classes),
     ('from', _ref('CatalogRelease', from)),
     ('before', _ref('CatalogRelease', before)),
+    ('writer', writer),
   ];
 }
 
@@ -3609,6 +3629,8 @@ final class LwViStruct extends Struct {
   external int region;
   external LwSliceStruct versions;
   external Pointer<LwVersionStruct> version;
+  @Bool()
+  external bool writtenBy10OrLater;
   external LwSettingsStruct settings;
   external LwViTypesStruct types;
   external LwSliceStruct dataSpaces;
@@ -3654,7 +3676,12 @@ final class LwVi extends LwView {
   /// Computed by parse: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null
   /// when the file records none
   LwVersion? get version => _maybe(_ptr(address + 40), (p) => LwVersion._(p, _owner));
-  LwSettings get settings => LwSettings._(address + 48, _owner);
+
+  /// Computed by parse: whether LabVIEW 10.0 or later wrote the file: one of 10.0 or later, or one of an
+  /// earlier version that records the stamp of id `written_by_10_stamp`, which LabVIEW 10.0 or later saved for
+  /// that version
+  bool get writtenBy10OrLater => _u8(address + 48) != 0;
+  LwSettings get settings => LwSettings._(address + 52, _owner);
   LwViTypes get types => LwViTypes._(address + 216, _owner);
 
   /// ascending by id
@@ -3722,6 +3749,7 @@ final class LwVi extends LwView {
     ('region', region),
     ('versions', _refs('Stamp', versions)),
     ('version', _ref('Version', version)),
+    ('written_by_10_or_later', writtenBy10OrLater),
     ('settings', _ref('Settings', settings)),
     ('types', _ref('ViTypes', types)),
     ('data_spaces', _refs('DataSpace', dataSpaces)),
@@ -8056,6 +8084,7 @@ final class LwControlStruct extends Struct {
   external LwDataStruct stdNumInc;
   external LwSliceStruct indexValues;
   external LwSliceStruct memberList;
+  external LwRectStruct savedSize;
   external LwSliceStruct ringValues;
   external Pointer<LwObjectStruct> label;
 }
@@ -8104,12 +8133,15 @@ final class LwControl extends LwView {
   List<LwObject> get memberList =>
       LwSlice<LwObject>._(address + 240, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
+  /// of a cluster or radio buttons, in a file LabVIEW 10.0 or later wrote
+  LwRect get savedSize => LwRect._(address + 256, _owner);
+
   /// of a ring, the value of each item, of its type
-  List<LwData> get ringValues => LwSlice<LwData>._(address + 256, 24, LwData._, _owner);
+  List<LwData> get ringValues => LwSlice<LwData>._(address + 264, 24, LwData._, _owner);
 
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role
   /// label
-  LwObject? get label => _maybe(_ptr(address + 272), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 280), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8132,6 +8164,7 @@ final class LwControl extends LwView {
     ('std_num_inc', _ref('Data', stdNumInc)),
     ('index_values', indexValues),
     ('member_list', _refs('Object', memberList)),
+    ('saved_size', _ref('Rect', savedSize)),
     ('ring_values', _refs('Data', ringValues)),
     ('label', _ref('Object', label)),
   ];

@@ -143,7 +143,7 @@ pub const Doc = extern struct {
 /// DRAFT: A VI or a control: its name, the versions that saved it, its types, front panel, block diagram and data
 /// space, and what LabVIEW keeps beside them.
 pub const Vi = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Vi){.version};
+    pub const computed = [_]std.meta.FieldEnum(Vi){ .version, .written_by_10_or_later };
 
     /// DRAFT: the name the settings resource (LVSR) carries, in UTF-8 like every text of the model; empty when it
     /// carries none
@@ -155,6 +155,9 @@ pub const Vi = extern struct {
     /// DRAFT: the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null when the file
     /// records none
     version: ?*const versions.Version = null,
+    /// DRAFT: whether LabVIEW 10.0 or later wrote the file: one of 10.0 or later, or one of an earlier version that
+    /// records the stamp of id `written_by_10_stamp`, which LabVIEW 10.0 or later saved for that version
+    written_by_10_or_later: bool = false,
     settings: versions.Settings = std.mem.zeroes(versions.Settings),
     types: Types = .{},
     /// DRAFT: ascending by id
@@ -235,6 +238,10 @@ pub const Vi = extern struct {
 
     /// DRAFT: The id of the stamp of `versions` that the version that saved the file holds.
     pub const saved_by = 4;
+
+    /// DRAFT: The id of a stamp that a file of a version before 10.0 records exactly where LabVIEW 10.0 or later
+    /// wrote it.
+    pub const written_by_10_stamp = 7;
 
     /// DRAFT: How the file stores the objects of its front panel and block diagram: each heap a tree of nodes.
     pub const HeapForm = enum(u32) {

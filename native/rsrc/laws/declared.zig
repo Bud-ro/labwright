@@ -66,10 +66,16 @@ fn guids(ctx: *Ctx, doc: *const lw.Doc) void {
     }
 }
 
+fn writtenBy10(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.settings.stored_len == 0 or vi.version == null) return ctx.skip();
+    if (vi.written_by_10_or_later != (vi.settings.stored_len >= guid_120_end)) ctx.fail("written_by_10_or_later is {}, the settings store {d} bytes", .{ vi.written_by_10_or_later, vi.settings.stored_len });
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "versions_decoded", .statement = "no vers resource of a VI or a control stays undecoded", .check = .{ .vi = versionsDecoded } },
     .{ .name = "settings_decoded", .statement = "no LVSR resource of a VI or a control stays undecoded", .check = .{ .vi = lvsrDecoded } },
     .{ .name = "settings_patch_zero", .statement = "the version the settings follow has patch 0", .check = .{ .document = patchZero } },
     .{ .name = "stages_named", .statement = "every version a document records has a named stage", .check = .{ .vi = stagesNamed } },
+    .{ .name = "written_by_10_settings", .statement = "a document is written_by_10_or_later exactly where its settings store unknown_120, as those of every file of LabVIEW 10.0 or later do: a file of an earlier version records the stamp of id written_by_10_stamp exactly where its settings are as long as those of a later version", .check = .{ .vi = writtenBy10 } },
     .{ .name = "settings_guids", .statement = "each of unknown_52, unknown_80 and unknown_120 of the settings, where stored, is 16 zero bytes or a version-4 GUID of variant bits 10 in byte 8, the version in the high nibble of byte 6 or of byte 7", .check = .{ .document = guids }, .expect = .{ .documents = 4, .violations = 11, .reason = "_LaunchHelp.vi holds a version-1 GUID in Microsoft's byte order in unknown_52 and unknown_80, and three files of one tooling repository hold in all three 16 bytes that read as two little-endian doubles between 0 and 1" } },
 };

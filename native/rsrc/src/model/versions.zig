@@ -26,6 +26,13 @@ pub const Stamp = extern struct {
     note: @import("slice.zig").Slice(u8),
 };
 
+/// DRAFT: What a file was saved as: the version of LabVIEW that saved it, and whether LabVIEW 10.0 or later wrote it,
+/// as it writes every file of 10.0 or later and those it saves for an earlier version.
+pub const Saved = struct {
+    version: ?Version = null,
+    by_10_or_later: bool = false,
+};
+
 /// DRAFT: The language of the LabVIEW that saved a file.
 pub const Region = enum(u16) { us = 0, french = 1, japanese = 14, korean = 23, chinese = 33, _ };
 

@@ -276,6 +276,10 @@
    {"name":"tab_page","value":41},
    {"name":"control_group","value":42},
    {"name":"list_item","value":43}]},
+  {"kind":"enum","name":"Writer","c_name":"lw_writer","backing":"u8","bits":8,"doc":"The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.","values":[
+   {"name":"any","value":0},
+   {"name":"before_10","value":1,"doc":"a LabVIEW before 10.0, in a file it saved"},
+   {"name":"from_10","value":2,"doc":"LabVIEW 10.0 or later, in a file of its own version or one it saved for an earlier version"}]},
   {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","bits":8,"values":[
    {"name":"before","value":0},
    {"name":"after","value":1}]},
@@ -1264,11 +1268,12 @@
   {"kind":"struct","name":"CatalogRelease","c_name":"lw_catalog_release","size":2,"align":1,"doc":"A LabVIEW release, major then minor.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1}]},
-  {"kind":"struct","name":"CatalogAlways","c_name":"lw_catalog_always","size":32,"align":8,"doc":"A field that LabVIEW writes on the objects of `classes` whatever its value, in files that a release from `from` and before `before` saved. Every other field it writes only where its value differs from its default, which the member that holds it declares.","members":[
+  {"kind":"struct","name":"CatalogAlways","c_name":"lw_catalog_always","size":32,"align":8,"doc":"A field that LabVIEW writes on the objects of `classes` whatever its value, in files saved as a release from `from` and before `before` that `writer` wrote. Every other field it writes only where its value differs from its default, which the member that holds it declares.","members":[
    {"name":"field","type":{"ref":"FieldId"},"offset":0},
    {"name":"classes","type":{"slice":{"ref":"ObjectClass"}},"offset":8},
    {"name":"from","type":{"ref":"CatalogRelease"},"offset":24},
-   {"name":"before","type":{"ref":"CatalogRelease"},"offset":26}]},
+   {"name":"before","type":{"ref":"CatalogRelease"},"offset":26},
+   {"name":"writer","type":{"ref":"Writer"},"offset":28}]},
   {"kind":"struct","name":"CatalogReplacement","c_name":"lw_catalog_replacement","size":24,"align":8,"doc":"A field that LabVIEW writes on the objects of `classes` in place of `field`, which it then leaves out whatever `always` says.","members":[
    {"name":"field","type":{"ref":"FieldId"},"offset":0},
    {"name":"by","type":{"ref":"FieldId"},"offset":2},
@@ -1399,7 +1404,8 @@
    {"name":"region","type":{"ref":"Region"},"offset":16,"doc":"the language of the LabVIEW that saved the file"},
    {"name":"versions","type":{"slice":{"ref":"Stamp"}},"offset":24,"doc":"the versions the file records, ascending by id; that of id 4 saved the file"},
    {"name":"version","type":{"pointer":{"ref":"Version"},"nullable":true},"offset":40,"computed":true,"doc":"the version of LabVIEW that saved the file, that of the stamp of id `saved_by`; null when the file records none"},
-   {"name":"settings","type":{"ref":"Settings"},"offset":48},
+   {"name":"written_by_10_or_later","type":"bool","offset":48,"computed":true,"doc":"whether LabVIEW 10.0 or later wrote the file: one of 10.0 or later, or one of an earlier version that records the stamp of id `written_by_10_stamp`, which LabVIEW 10.0 or later saved for that version"},
+   {"name":"settings","type":{"ref":"Settings"},"offset":52},
    {"name":"types","type":{"ref":"ViTypes"},"offset":216},
    {"name":"data_spaces","type":{"slice":{"ref":"DataSpace"}},"offset":312,"doc":"ascending by id"},
    {"name":"heap_form","type":{"ref":"ViHeapForm"},"offset":328},
@@ -2168,7 +2174,7 @@
   {"kind":"struct","name":"Constant","c_name":"lw_constant","size":32,"align":8,"doc":"A constant of a block diagram: the control that shows its value.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"const_value","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its td_offset names, which emit writes there, and no bytes where that data space is not decoded"}]},
-  {"kind":"struct","name":"Control","c_name":"lw_control","size":280,"align":8,"members":[
+  {"kind":"struct","name":"Control","c_name":"lw_control","size":288,"align":8,"members":[
    {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":32},
    {"name":"part_role","type":{"ref":"PartRole"},"offset":48},
@@ -2188,8 +2194,9 @@
    {"name":"std_num_inc","type":{"ref":"Data"},"offset":200,"doc":"the step by which it changes its value"},
    {"name":"index_values","type":{"slice":"i32"},"offset":224,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
    {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":240,"doc":"of a cluster or radio buttons, the controls of its members, in the order of the members"},
-   {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":256,"doc":"of a ring, the value of each item, of its type"},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":272,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role label"}]},
+   {"name":"saved_size","type":{"ref":"Rect"},"offset":256,"doc":"of a cluster or radio buttons, in a file LabVIEW 10.0 or later wrote"},
+   {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":264,"doc":"of a ring, the value of each item, of its type"},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":280,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role label"}]},
   {"kind":"struct","name":"Dco","c_name":"lw_dco","size":48,"align":8,"doc":"The object of a front panel that holds a control's data: the control that shows it, and its place on the connector pane.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"terminal","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the panel terminal of the block diagram that stands for it; null where none does"},
