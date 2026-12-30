@@ -24,7 +24,6 @@ const TextRecord = @import("../model/info.zig").TextRecord;
 const Type = @import("../model/types.zig").Type;
 const Version = @import("../model/versions.zig").Version;
 
-const label_role = 16;
 const shown_mask = 0x7fffffff;
 const max_steps = 1 << 16;
 
@@ -505,7 +504,7 @@ pub fn labelText(l: *const model.Part) Slice(u8) {
 
 fn control(o: *const Object) void {
     for (o.as.control.parts.items()) |p| {
-        if (p.kind == .label and p.as.part.part_role == label_role) {
+        if (p.kind == .label and p.as.part.part_role == .label) {
             o.as.control.label = p;
             return;
         }

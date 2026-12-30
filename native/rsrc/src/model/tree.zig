@@ -925,7 +925,7 @@ pub const TerminalHolder = extern struct {
     /// DRAFT: where it lies in the coordinates of its heap: the area of the part that draws it, on a terminal of a
     /// built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out,
     /// and reflected across the node for the output of a parameter of a shared library call; of a panel terminal its
-    /// own, of a constant's terminal that of the control that shows the value
+    /// own, of a constant's terminal the frame of the control that shows its value, else that control but its label
     area: Rect = .{},
     /// DRAFT: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the part that
     /// draws it and 8 left on the strip by which a cluster enters a Bundle node
@@ -1186,7 +1186,7 @@ pub const Annex = extern struct {
         .{ .field = .h_grow_node_list_length, .list = "linked_nodes", .recorded = "counts_linked_nodes" },
     };
     // TODO: 66 on every annex; what it says of the part is not established.
-    part_role: i32 = 0,
+    part_role: PartRole = @fromBackingInt(@intCast(0)),
     // TODO: not decoded.
     rsrc_id: i32 = 0,
     // TODO: not decoded.
@@ -1224,9 +1224,7 @@ pub const Label = extern struct {
 pub const Part = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Part){.text_record};
     graphic: Graphic = .{},
-    // TODO: what part of its owner it is; of a label, 16 on the label of the object that owns it and 82 on its
-    // caption; other values are not established.
-    part_role: i32 = 0,
+    part_role: PartRole = @fromBackingInt(@intCast(0)),
     fg_color: Color = .{},
     background_color: Color = .{},
     // TODO: a file of LabVIEW 8.5 or earlier stores a number here, which stays in `rest`.
@@ -1240,6 +1238,18 @@ pub const Part = extern struct {
     format_style: Slice(u8) = .empty,
     // TODO: not decoded; of a case selector label.
     n_vis_items: i32 = 0,
+};
+
+/// DRAFT: What a part, a control or a scale draws of the object that holds it.
+pub const PartRole = enum(i32) {
+    /// DRAFT: the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
+    frame = 9,
+    /// DRAFT: the label of the object that holds it
+    label = 16,
+    /// DRAFT: the caption of the object that holds it
+    caption = 82,
+    // TODO: other values are not established.
+    _,
 };
 
 /// DRAFT: A part drawn as one of its picture items, one for each state it shows, such as the button of a Boolean,
@@ -1268,7 +1278,7 @@ pub const Scale = extern struct {
     graphic: Graphic = .{},
     parts: Slice(*const Object) = .empty,
     // TODO: not decoded.
-    part_role: i32 = 0,
+    part_role: PartRole = @fromBackingInt(@intCast(0)),
     /// DRAFT: the format it shows the values of its markers in, such as %.1f
     format_style: Slice(u8) = .empty,
     // TODO: not decoded; of the size of its bounds less the text of its markers.
@@ -1301,7 +1311,7 @@ pub const Control = extern struct {
     graphic: Graphic = .{},
     parts: Slice(*const Object) = .empty,
     // TODO: not decoded.
-    part_role: i32 = 0,
+    part_role: PartRole = @fromBackingInt(@intCast(0)),
     // TODO: not decoded.
     mouse_wheel_support: i32 = 0,
     // TODO: not decoded; of a boolean.
@@ -1337,7 +1347,7 @@ pub const Control = extern struct {
     member_list: Slice(*const Object) = .empty,
     /// DRAFT: of a ring, the value of each item, of its type
     ring_values: Slice(Data) = .empty,
-    /// DRAFT: the label of the control, the first of its parts that is a text label of part_role 16
+    /// DRAFT: the label of the control, the first of its parts that is a text label of part_role label
     label: ?*const Object = null,
 
     pub const Flags = packed struct(u32) {

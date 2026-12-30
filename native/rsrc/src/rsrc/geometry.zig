@@ -118,7 +118,7 @@ pub fn terminal(o: *const Object) void {
         h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
     } else if (d.kind == .constant) {
         const c = d.as.constant.ddo_ref orelse return;
-        h.area = elementFrame(c) orelse body(c);
+        h.area = frame(c) orelse body(c);
         h.attach = middle(h.area);
     }
 }
@@ -129,23 +129,15 @@ fn mirrored(r: Rect, across: Rect) Rect {
     return .{ .top = r.top, .bottom = r.bottom, .left = across.left +% across.right -% r.right, .right = across.left +% across.right -% r.left };
 }
 
-/// DRAFT: Of an array control `c`, the decoration that frames the element it shows: of the decorations it holds,
-/// the one that shares the right edge of them all and the top of the one at their top left, which frames its
-/// indexes; null for any other control or where there is none such.
-fn elementFrame(c: *const Object) ?Rect {
-    if (c.class != .array) return null;
-    var all: ?Rect = null;
-    for (c.children.items()) |x| {
-        if (x.class != .chrome or std.meta.eql(x.bounds, Rect{})) continue;
-        all = if (all) |u| join(u, x.area) else x.area;
-    }
-    const box = all orelse return null;
-    const indexes = for (c.children.items()) |x| {
-        if (x.class == .chrome and !std.meta.eql(x.bounds, Rect{}) and x.area.left == box.left and x.area.top == box.top) break x.area;
+/// DRAFT: The frame of the value control `c` shows, or the control a type definition holds shows: the area of its
+/// part of role frame; null where it has none, as a Boolean has none.
+fn frame(c: *const Object) ?Rect {
+    var x = c;
+    while (x.class == .type_definition) x = for (x.children.items()) |y| {
+        if (y.kind == .control) break y;
     } else return null;
-    for (c.children.items()) |x| {
-        if (x.class != .chrome or std.meta.eql(x.bounds, Rect{})) continue;
-        if (x.area.right == box.right and x.area.top == indexes.top and !std.meta.eql(x.area, indexes)) return x.area;
+    for (x.children.items()) |p| {
+        if (p.kind.is(model.Part) and p.as.part.part_role == .frame) return p.area;
     }
     return null;
 }

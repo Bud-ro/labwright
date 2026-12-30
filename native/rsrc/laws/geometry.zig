@@ -354,13 +354,36 @@ const PaneMembers = struct {
 
 const collapsed = 32;
 
+const ConstantFrames = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *ConstantFrames, o: *const lw.tree.Object) void {
+        if (o.kind != .constant) return;
+        var c = o.as.constant.ddo_ref orelse return;
+        while (c.class == .type_definition) c = for (c.children.items()) |x| {
+            if (x.kind == .control) break x;
+        } else return s.ctx.fail("the type definition of constant {d} holds no control", .{o.oid});
+        var frames: usize = 0;
+        var others: usize = 0;
+        for (c.children.items()) |p| {
+            if (!p.kind.is(lw.tree.Part)) continue;
+            frames += @intFromBool(p.as.part.part_role == .frame);
+            others += @intFromBool(p.as.part.part_role != .label);
+        }
+        const want: usize = if (c.class == .boolean or others == 0) 0 else 1;
+        if (frames != want) s.ctx.fail("the {t} of constant {d} holds {d} parts of role frame", .{ c.class, o.oid, frames });
+    }
+};
+
 pub const laws = [_]law.Spec{
     .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .vi = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
     .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the last_signal_kind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 372, .violations = 548, .reason = "548 nodes of 47 built-in functions that the catalog does not name yet" } },
-    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 77, .violations = 99, .reason = "68 paths from constants, whose first point no rule found places, 12 from Scan From String, 11 from terminals of built-in functions and 4 others, and 4 routes of two ends with marks that fork and go back, which are not walked" } },
-    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 171, .violations = 373, .reason = "43 ends of trees from constants and 10 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 35 of trees that store marks, 77 of trees from terminals of built-in functions and 208 of trees from other terminals" } },
+    .{ .name = "constant_frames", .statement = "the control that shows the value of a constant, or the control its type definition holds, holds exactly one part of role frame, unless it is a Boolean, which holds none, or holds no part but its label", .check = .{ .vi = check(ConstantFrames) } },
+    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 33, .violations = 37, .reason = "12 paths from Scan From String, 11 from terminals of built-in functions, 6 from constants, 2 of them icon constants whose frame is larger than their area and 4 numeric constants of 13 by 19 whose increment arrows lie left of their area, and 4 others, and 4 routes of two ends with marks that fork and go back, which are not walked" } },
+    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 160, .violations = 349, .reason = "19 ends of trees from constants and 10 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 35 of trees that store marks, 77 of trees from terminals of built-in functions and 208 of trees from other terminals" } },
     .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .vi = check(Walked) }, .expect = .{ .documents = 2, .violations = 4, .reason = "4 routes of two ends with marks that fork and go back, which decode as paths" } },
     .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .vi = check(EndsOnSegments) } },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records a last_signal_kind records a depth from 1 to 6", .check = .{ .vi = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose last_signal_kind gives depth 7" } },

@@ -2390,6 +2390,27 @@ extension type const LwTunnelMode(int value) {
   };
 }
 
+/// What a part, a control or a scale draws of the object that holds it. Values not named here are kept as
+/// they are.
+extension type const LwPartRole(int value) {
+  /// the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
+  static const frame = LwPartRole(9);
+
+  /// the label of the object that holds it
+  static const label = LwPartRole(16);
+
+  /// the caption of the object that holds it
+  static const caption = LwPartRole(82);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    9 => 'frame',
+    16 => 'label',
+    82 => 'caption',
+    _ => null,
+  };
+}
+
 enum LwValueKind {
   number,
   boolean,
@@ -7477,7 +7498,8 @@ final class LwTerminalHolder extends LwView {
   /// Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it, on a
   /// terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig`
   /// `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library
-  /// call; of a panel terminal its own, of a constant's terminal that of the control that shows the value
+  /// call; of a panel terminal its own, of a constant's terminal the frame of the control that shows its value,
+  /// else that control but its label
   LwRect get area => LwRect._(address + 70, _owner);
 
   /// Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
@@ -7784,7 +7806,7 @@ final class LwPart extends LwView {
   LwPart._(super.address, super.owner) : super._();
 
   LwGraphic get graphic => LwGraphic._(address, _owner);
-  int get partRole => _i32(address + 32);
+  LwPartRole get partRole => LwPartRole(_i32(address + 32));
   LwColor get fgColor => LwColor._(address + 36, _owner);
   LwColor get backgroundColor => LwColor._(address + 41, _owner);
 
@@ -7884,7 +7906,7 @@ final class LwScale extends LwView {
   LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  int get partRole => _i32(address + 48);
+  LwPartRole get partRole => LwPartRole(_i32(address + 48));
 
   /// the format it shows the values of its markers in, such as %.1f
   String get formatStyle => _text(address + 56);
@@ -7974,7 +7996,7 @@ final class LwControl extends LwView {
   LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  int get partRole => _i32(address + 48);
+  LwPartRole get partRole => LwPartRole(_i32(address + 48));
   int get mouseWheelSupport => _i32(address + 52);
   LwPoint get minButSize => LwPoint._(address + 56, _owner);
 
@@ -8015,7 +8037,8 @@ final class LwControl extends LwView {
   /// of a ring, the value of each item, of its type
   List<LwData> get ringValues => LwSlice<LwData>._(address + 256, 24, LwData._, _owner);
 
-  /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
+  /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role
+  /// label
   LwObject? get label => _maybe(_ptr(address + 272), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -8393,7 +8416,7 @@ final class LwAnnexStruct extends Struct {
 final class LwAnnex extends LwView {
   LwAnnex._(super.address, super.owner) : super._();
 
-  int get partRole => _i32(address);
+  LwPartRole get partRole => LwPartRole(_i32(address));
   int get rsrcId => _i32(address + 4);
   int get annexDdoFlag => _i32(address + 8);
 

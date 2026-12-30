@@ -1716,6 +1716,16 @@ typedef enum lw_tunnel_mode : int32_t {
   LW_TUNNEL_MODE_INDEXING = 1,
 } lw_tunnel_mode;
 
+// What a part, a control or a scale draws of the object that holds it.
+typedef enum lw_part_role : int32_t {
+  // the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
+  LW_PART_ROLE_FRAME = 9,
+  // the label of the object that holds it
+  LW_PART_ROLE_LABEL = 16,
+  // the caption of the object that holds it
+  LW_PART_ROLE_CAPTION = 82,
+} lw_part_role;
+
 typedef enum lw_value_kind : uint32_t {
   LW_VALUE_KIND_NUMBER = 0,
   LW_VALUE_KIND_BOOLEAN = 1,
@@ -3713,7 +3723,8 @@ struct lw_terminal_holder {
   // Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it, on a
   // terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig`
   // `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library
-  // call; of a panel terminal its own, of a constant's terminal that of the control that shows the value
+  // call; of a panel terminal its own, of a constant's terminal the frame of the control that shows its
+  // value, else that control but its label
   lw_rect area;
   // Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
   // part that draws it and 8 left on the strip by which a cluster enters a Bundle node
@@ -3822,7 +3833,7 @@ struct lw_text {
 // A part of a control, which draws some of it.
 struct lw_part {
   lw_graphic graphic;
-  int32_t part_role;
+  lw_part_role part_role;
   lw_color fg_color;
   lw_color background_color;
   // the text a part shows and how it is drawn
@@ -3861,7 +3872,7 @@ struct lw_picture_item_part {
 struct lw_scale {
   lw_graphic graphic;
   lw_slice_object_ptr parts;
-  int32_t part_role;
+  lw_part_role part_role;
   // the format it shows the values of its markers in, such as %.1f
   lw_slice_u8 format_style;
   lw_rect dyn_bounds;
@@ -3887,7 +3898,7 @@ struct lw_constant {
 struct lw_control {
   lw_graphic graphic;
   lw_slice_object_ptr parts;
-  int32_t part_role;
+  lw_part_role part_role;
   int32_t mouse_wheel_support;
   lw_point min_but_size;
   // of a cluster or radio buttons, the pane that holds the controls of its members
@@ -3916,7 +3927,8 @@ struct lw_control {
   lw_slice_object_ptr member_list;
   // of a ring, the value of each item, of its type
   lw_slice_data ring_values;
-  // Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
+  // Computed by parse: the label of the control, the first of its parts that is a text label of part_role
+  // label
   const lw_object *label;
 };
 
@@ -4032,7 +4044,7 @@ struct lw_connector_pane {
 
 // The part of a control or a pane that LabVIEW calls its annex.
 struct lw_annex {
-  int32_t part_role;
+  lw_part_role part_role;
   int32_t rsrc_id;
   int32_t annex_ddo_flag;
   // Computed by parse: the local variables that read or write its control
@@ -4327,6 +4339,7 @@ static_assert(sizeof(lw_wire_signal_kind) == 2, "lw_wire_signal_kind");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
 static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
+static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");

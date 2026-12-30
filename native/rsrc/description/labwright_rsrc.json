@@ -1133,6 +1133,10 @@
   {"kind":"enum","name":"TunnelMode","c_name":"lw_tunnel_mode","backing":"i32","bits":32,"open":true,"doc":"How a loop tunnel passes values through the loop, as the pictures of snippets draw it.","values":[
    {"name":"unstored","value":0,"doc":"the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes"},
    {"name":"indexing","value":1,"doc":"indexes an array per iteration, drawn with brackets"}]},
+  {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
+   {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
+   {"name":"label","value":16,"doc":"the label of the object that holds it"},
+   {"name":"caption","value":82,"doc":"the caption of the object that holds it"}]},
   {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
@@ -2071,7 +2075,7 @@
    {"name":"index","type":"u32","offset":64,"computed":true,"doc":"its place in the terminals of its node, or of the border object it is a side of"},
    {"name":"direction","type":{"ref":"TerminalHolderDirection"},"offset":68,"computed":true},
    {"name":"role","type":{"ref":"TerminalHolderRole"},"offset":69,"computed":true,"doc":"what the terminal is, by the object it holds or names"},
-   {"name":"area","type":{"ref":"Rect"},"offset":70,"computed":true,"doc":"where it lies in the coordinates of its heap: the area of the part that draws it, on a terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library call; of a panel terminal its own, of a constant's terminal that of the control that shows the value"},
+   {"name":"area","type":{"ref":"Rect"},"offset":70,"computed":true,"doc":"where it lies in the coordinates of its heap: the area of the part that draws it, on a terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library call; of a panel terminal its own, of a constant's terminal the frame of the control that shows its value, else that control but its label"},
    {"name":"attach","type":{"ref":"Point"},"offset":78,"computed":true,"doc":"the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the part that draws it and 8 left on the strip by which a cluster enters a Bundle node"}]},
   {"kind":"struct","name":"Terminal","c_name":"lw_terminal","size":120,"align":8,"doc":"The part that draws a terminal. On a structure's border, a tunnel or shift register owns the terminals of its outer and inner sides.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
@@ -2121,7 +2125,7 @@
    {"name":"runs","type":{"slice":{"ref":"FontRun"}},"offset":40,"doc":"the runs of characters drawn in one font and color, ascending by start"}]},
   {"kind":"struct","name":"Part","c_name":"lw_part","size":152,"align":8,"doc":"A part of a control, which draws some of it.","members":[
    {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
-   {"name":"part_role","type":"i32","offset":32},
+   {"name":"part_role","type":{"ref":"PartRole"},"offset":32},
    {"name":"fg_color","type":{"ref":"Color"},"offset":36},
    {"name":"background_color","type":{"ref":"Color"},"offset":41},
    {"name":"text_rec_field","type":{"ref":"Text"},"offset":48,"doc":"the text a part shows and how it is drawn"},
@@ -2138,7 +2142,7 @@
   {"kind":"struct","name":"Scale","c_name":"lw_scale","size":128,"align":8,"doc":"The scale of a graph, a slide or a gauge: the range of values it marks, how it marks them, and the parts that draw it.","members":[
    {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":32},
-   {"name":"part_role","type":"i32","offset":48},
+   {"name":"part_role","type":{"ref":"PartRole"},"offset":48},
    {"name":"format_style","type":"text","offset":56,"doc":"the format it shows the values of its markers in, such as %.1f"},
    {"name":"dyn_bounds","type":{"ref":"Rect"},"offset":72},
    {"name":"scale_d_min","type":"f64","offset":80,"doc":"the least value it marks"},
@@ -2153,7 +2157,7 @@
   {"kind":"struct","name":"Control","c_name":"lw_control","size":280,"align":8,"members":[
    {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":32},
-   {"name":"part_role","type":"i32","offset":48},
+   {"name":"part_role","type":{"ref":"PartRole"},"offset":48},
    {"name":"mouse_wheel_support","type":"i32","offset":52},
    {"name":"min_but_size","type":{"ref":"Point"},"offset":56},
    {"name":"pane_hierarchy","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":64,"doc":"of a cluster or radio buttons, the pane that holds the controls of its members"},
@@ -2171,7 +2175,7 @@
    {"name":"index_values","type":{"slice":"i32"},"offset":224,"doc":"of an array, the index of the element it shows first, one for each dimension of its type"},
    {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":240,"doc":"of a cluster or radio buttons, the controls of its members, in the order of the members"},
    {"name":"ring_values","type":{"slice":{"ref":"Data"}},"offset":256,"doc":"of a ring, the value of each item, of its type"},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":272,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role 16"}]},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":272,"computed":true,"doc":"the label of the control, the first of its parts that is a text label of part_role label"}]},
   {"kind":"struct","name":"Dco","c_name":"lw_dco","size":48,"align":8,"doc":"The object of a front panel that holds a control's data: the control that shows it, and its place on the connector pane.","members":[
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"terminal","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"computed":true,"doc":"the panel terminal of the block diagram that stands for it; null where none does"},
@@ -2228,7 +2232,7 @@
   {"kind":"struct","name":"ConnectorPane","c_name":"lw_connector_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
    {"name":"con_id","type":"i32","offset":0}]},
   {"kind":"struct","name":"Annex","c_name":"lw_annex","size":56,"align":8,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
-   {"name":"part_role","type":"i32","offset":0},
+   {"name":"part_role","type":{"ref":"PartRole"},"offset":0},
    {"name":"rsrc_id","type":"i32","offset":4},
    {"name":"annex_ddo_flag","type":"i32","offset":8},
    {"name":"local_variables","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"computed":true,"doc":"the local variables that read or write its control"},

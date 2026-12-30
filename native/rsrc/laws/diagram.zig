@@ -540,11 +540,11 @@ const ControlLabels = struct {
         var caption: ?usize = null;
         for (o.as.control.parts.items(), 0..) |p, k| {
             if (p.kind != .label) continue;
-            if (p.as.part.part_role == 16) {
+            if (p.as.part.part_role == .label) {
                 if (label != null) s.ctx.fail("control {d} has two labels", .{o.oid});
                 label = k;
             }
-            if (p.as.part.part_role == 82 and caption == null) caption = k;
+            if (p.as.part.part_role == .caption and caption == null) caption = k;
         }
         if (label != null and caption != null and caption.? > label.?) s.ctx.fail("the caption of control {d} follows its label", .{o.oid});
     }
