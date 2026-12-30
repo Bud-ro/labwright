@@ -575,12 +575,17 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     doc.undecoded = .of(try arena.dupe(Doc.Resource, undecoded.items[0..kept]));
     switch (contents.kind) {
         .vi, .control => {
-            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, scratch, decoded, read_heaps.order, version, page, vi.block_diagram.links.items(), .{ vi.front_panel.text_records.items(), vi.block_diagram.text_records.items() }, vi.images.items());
             vi.versions = .of(try arena.dupe(Stamp, kept_stamps.items));
             for (vi.versions.items()) |*s| {
                 if (s.id == Vi.saved_by) vi.version = &s.version;
             }
             vi.written_by_10_or_later = saved.by_10_or_later;
+            const objects = try std.mem.concat(gpa, *Object, &read_heaps.order);
+            defer gpa.free(objects);
+            const panel_len = read_heaps.order[0].len;
+            _ = scratch_state.reset(.free_all);
+            const heap_order: [heaps.len][]const *Object = .{ objects[0..panel_len], objects[panel_len..] };
+            vi.front_panel.paint, vi.block_diagram.paint = try computed.compute(arena, gpa, decoded, heap_order, version, page, vi.block_diagram.links.items(), .{ vi.front_panel.text_records.items(), vi.block_diagram.text_records.items() }, vi.images.items());
             doc.as = .{ .vi = try create(arena, Vi, vi) };
         },
         .llb => doc.as = .{ .llb = try create(arena, Llb, llb) },
