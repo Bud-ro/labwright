@@ -308,7 +308,7 @@ pub const Data = extern struct {
         /// DRAFT: a value of a cluster type: the value of each member, in order
         cluster: Slice(Data),
         variant: *const Variant,
-        instance: *const Instance,
+        class_instance: *const ClassInstance,
         flattened_tag: *const FlattenedTag,
         // TODO: how the word holds the value of a fixed-point type is not established.
         fixed_point: u64,
@@ -316,7 +316,7 @@ pub const Data = extern struct {
         object: *const Object,
     },
 
-    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, instance, flattened_tag, fixed_point, object };
+    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, class_instance, flattened_tag, fixed_point, object };
 
     /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
     pub const empty: Data = .{ .kind = .typed, .as = .{ .typed = .empty } };
@@ -351,7 +351,7 @@ pub const Variant = extern struct {
 
 /// DRAFT: A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW
 /// Object, and its levels, each a version and private data.
-pub const Instance = extern struct {
+pub const ClassInstance = extern struct {
     class: Slice(Slice(u8)),
     // TODO: which class of the hierarchy each level stands for is not established.
     levels: Slice(Level),

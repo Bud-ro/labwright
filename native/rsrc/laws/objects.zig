@@ -755,7 +755,7 @@ fn datedData(ctx: *Ctx, owner: *const lw.tree.Object, v: lw.types.Data) void {
         },
         .array => for (v.as.array.elements.items()) |e| datedData(ctx, owner, e),
         .cluster => for (v.as.cluster.items()) |e| datedData(ctx, owner, e),
-        .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point, .object => {},
+        .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point, .object => {},
     }
 }
 

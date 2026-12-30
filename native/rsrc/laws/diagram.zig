@@ -646,7 +646,7 @@ fn zeroData(v: lw.types.Data) bool {
         .cluster => for (v.as.cluster.items()) |m| {
             if (!zeroData(m)) break false;
         } else true,
-        .complex_single, .complex_double, .path, .variant, .instance, .flattened_tag, .fixed_point, .object => false,
+        .complex_single, .complex_double, .path, .variant, .class_instance, .flattened_tag, .fixed_point, .object => false,
     };
 }
 

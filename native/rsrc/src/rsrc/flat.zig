@@ -18,7 +18,7 @@ const types = @import("../model/types.zig");
 const Data = types.Data;
 const Type = types.Type;
 const Variant = types.Variant;
-const Instance = types.Instance;
+const ClassInstance = types.ClassInstance;
 const FlattenedTag = types.FlattenedTag;
 const Version = @import("../model/versions.zig").Version;
 
@@ -169,8 +169,8 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
         },
         .refnum => {
             if (t.as.refnum.kind == .class_instance) {
-                if (C.reads) v.* = .{ .kind = .instance, .as = .{ .instance = try c.arena.create(Instance) } };
-                return instance(c, @constCast(v.as.instance));
+                if (C.reads) v.* = .{ .kind = .class_instance, .as = .{ .class_instance = try c.arena.create(ClassInstance) } };
+                return classInstance(c, @constCast(v.as.class_instance));
             }
             if (t.as.refnum.kind == .user_defined_tag_flattened) {
                 if (C.reads) v.* = .{ .kind = .flattened_tag, .as = .{ .flattened_tag = try c.arena.create(FlattenedTag) } };
@@ -333,13 +333,13 @@ fn heldValue(c: anytype, t: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Er
 /// DRAFT: Reads or writes a LabVIEW object: a word count of its levels, and where there are any, the name of its
 /// class padded to a multiple of 4 bytes, the version of each level, and unless every version is 0.0.0.0 the data
 /// of each level after a word count of its bytes.
-fn instance(c: anytype, o: *Instance) @TypeOf(c.*).Error!void {
+fn classInstance(c: anytype, o: *ClassInstance) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
     var n: u32 = if (C.reads) 0 else @intCast(o.levels.len);
     try c.int(u32, &n);
     if (C.reads) {
         if (n > c.body.len - c.at) return C.refused;
-        o.* = .{ .class = .empty, .levels = .of(try c.arena.alloc(Instance.Level, n)) };
+        o.* = .{ .class = .empty, .levels = .of(try c.arena.alloc(ClassInstance.Level, n)) };
     }
     if (n == 0) {
         if (!C.reads and o.class.len != 0) return C.refused;
@@ -353,7 +353,7 @@ fn instance(c: anytype, o: *Instance) @TypeOf(c.*).Error!void {
     var any = false;
     for (@constCast(o.levels.items())) |*l| {
         inline for (.{ &l.version.major, &l.version.minor, &l.version.fix, &l.version.build }) |x| try c.int(u16, x);
-        any = any or !std.meta.eql(l.version, std.mem.zeroes(Instance.LibraryVersion));
+        any = any or !std.meta.eql(l.version, std.mem.zeroes(ClassInstance.LibraryVersion));
     }
     for (@constCast(o.levels.items())) |*l| {
         if (any) try c.bytes(u32, &l.data) else if (C.reads) l.data = .empty else if (l.data.len != 0) return C.refused;
@@ -570,7 +570,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Dat
             for (members, all) |m, *x| x.* = try default(arena, m);
             v.as = .{ .cluster = .of(all) };
         },
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => return .empty,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => return .empty,
     }
     return v;
 }
@@ -593,7 +593,7 @@ pub fn isDefault(of: *const Type, v: Data) bool {
         .cluster => for (t.as.cluster.members.items(), v.as.cluster.items()) |m, x| {
             if (!isDefault(m, x)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => false,
     };
 }
 
@@ -608,7 +608,7 @@ fn hasDefault(of: *const Type) bool {
         .cluster => t.code == .cluster and for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => false,
     };
 }
 
@@ -629,7 +629,7 @@ fn kindOf(t: *const Type) Data.Kind {
             .array, .repeated_block, .set, .map => .array,
             .cluster => .cluster,
             .measure_data => if (t.as.measure == .time_stamp) .timestamp else if (measured(t.as.measure)) |m| kindOf(m) else .typed,
-            .refnum => if (t.as.refnum.kind == .class_instance) .instance else if (t.as.refnum.kind == .user_defined_tag_flattened) .flattened_tag else if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
+            .refnum => if (t.as.refnum.kind == .class_instance) .class_instance else if (t.as.refnum.kind == .user_defined_tag_flattened) .flattened_tag else if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
             .variant => .variant,
             .fixed_point => .fixed_point,
             .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
@@ -743,10 +743,10 @@ test value {
     const d = (try read(a, a, .windows_1252, &class, default_object)).?;
     const w = (try read(a, a, .windows_1252, &class, with_data)).?;
 
-    try std.testing.expectEqualStrings("A.lvclass", d.as.instance.class.items()[0].items());
-    try std.testing.expectEqual(0, d.as.instance.levels.items()[0].data.len);
-    try std.testing.expectEqual(2, w.as.instance.levels.items()[0].version.build);
-    try std.testing.expectEqualSlices(u8, "\x07", w.as.instance.levels.items()[0].data.items());
+    try std.testing.expectEqualStrings("A.lvclass", d.as.class_instance.class.items()[0].items());
+    try std.testing.expectEqual(0, d.as.class_instance.levels.items()[0].data.len);
+    try std.testing.expectEqual(2, w.as.class_instance.levels.items()[0].version.build);
+    try std.testing.expectEqualSlices(u8, "\x07", w.as.class_instance.levels.items()[0].data.items());
     try std.testing.expectEqualSlices(u8, default_object, (try write(a, .windows_1252, &class, &d)).?);
     try std.testing.expectEqualSlices(u8, with_data, (try write(a, .windows_1252, &class, &w)).?);
 

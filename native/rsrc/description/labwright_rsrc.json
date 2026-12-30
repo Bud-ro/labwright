@@ -1005,7 +1005,7 @@
    {"name":"array","value":13},
    {"name":"cluster","value":14},
    {"name":"variant","value":15},
-   {"name":"instance","value":16},
+   {"name":"class_instance","value":16},
    {"name":"flattened_tag","value":17},
    {"name":"fixed_point","value":18},
    {"name":"object","value":19}]},
@@ -1506,7 +1506,7 @@
    {"name":"array","type":{"pointer":{"ref":"DataElements"}},"tags":[13],"doc":"a value of an array type; also of a set, its elements, and of a map, its entries, each a cluster of its key and value"},
    {"name":"cluster","type":{"slice":{"ref":"Data"}},"tags":[14],"doc":"a value of a cluster type: the value of each member, in order"},
    {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[15]},
-   {"name":"instance","type":{"pointer":{"ref":"Instance"}},"tags":[16]},
+   {"name":"class_instance","type":{"pointer":{"ref":"ClassInstance"}},"tags":[16]},
    {"name":"flattened_tag","type":{"pointer":{"ref":"FlattenedTag"}},"tags":[17]},
    {"name":"fixed_point","type":"u64","tags":[18]},
    {"name":"object","type":{"pointer":{"ref":"Object"}},"tags":[19],"doc":"of an entry of a data space, the object that holds its value"}]},
@@ -2241,9 +2241,9 @@
    {"name":"dimensions","type":{"slice":"u32"},"offset":0},
    {"name":"numbers","type":{"slice":"u8"},"offset":16,"doc":"of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty"},
    {"name":"elements","type":{"slice":{"ref":"Data"}},"offset":32,"doc":"of an array of any other type, a set or a map, the elements; else empty"}]},
-  {"kind":"struct","name":"Instance","c_name":"lw_instance","size":32,"align":8,"doc":"A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW Object, and its levels, each a version and private data.","members":[
+  {"kind":"struct","name":"ClassInstance","c_name":"lw_class_instance","size":32,"align":8,"doc":"A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW Object, and its levels, each a version and private data.","members":[
    {"name":"class","c_name":"class_","type":{"slice":"text"},"offset":0},
-   {"name":"levels","type":{"slice":{"ref":"InstanceLevel"}},"offset":16}]},
+   {"name":"levels","type":{"slice":{"ref":"ClassInstanceLevel"}},"offset":16}]},
   {"kind":"struct","name":"FlattenedTag","c_name":"lw_flattened_tag","size":72,"align":8,"doc":"A value of a flattened user-defined tag refnum: the name of what it refers to, then texts and a word.","members":[
    {"name":"name","type":"text","offset":0},
    {"name":"unknown_text_0","type":"text","offset":16},
@@ -2278,13 +2278,13 @@
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u32","offset":4},
    {"name":"unknown_6","type":"u16","offset":8}]},
-  {"kind":"struct","name":"InstanceLibraryVersion","c_name":"lw_instance_library_version","size":8,"align":2,"doc":"The version of a LabVIEW class or library.","members":[
+  {"kind":"struct","name":"ClassInstanceLibraryVersion","c_name":"lw_class_instance_library_version","size":8,"align":2,"doc":"The version of a LabVIEW class or library.","members":[
    {"name":"major","type":"u16","offset":0},
    {"name":"minor","type":"u16","offset":2},
    {"name":"fix","type":"u16","offset":4},
    {"name":"build","type":"u16","offset":6}]},
-  {"kind":"struct","name":"InstanceLevel","c_name":"lw_instance_level","size":24,"align":8,"members":[
-   {"name":"version","type":{"ref":"InstanceLibraryVersion"},"offset":0},
+  {"kind":"struct","name":"ClassInstanceLevel","c_name":"lw_class_instance_level","size":24,"align":8,"members":[
+   {"name":"version","type":{"ref":"ClassInstanceLibraryVersion"},"offset":0},
    {"name":"data","type":{"slice":"u8"},"offset":8}]},
   {"kind":"struct","name":"FontRun","c_name":"lw_font_run","size":24,"align":8,"members":[
    {"name":"start","type":"u32","offset":0,"doc":"the character the run begins at, counted from 0"},
