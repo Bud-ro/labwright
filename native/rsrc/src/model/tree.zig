@@ -114,6 +114,7 @@ pub const Object = extern struct {
         property_item: *PropertyItem,
         label: *Label,
         part: *Part,
+        picture_item_part: *PictureItemPart,
         constant: *Constant,
         control: *Control,
         dco: *Dco,
@@ -396,6 +397,7 @@ pub const Object = extern struct {
         property_item,
         label,
         part,
+        picture_item_part,
         constant,
         control,
         dco,
@@ -1157,8 +1159,7 @@ pub const Graphic = extern struct {
     master_part: i32 = 0,
     /// DRAFT: the image the object is drawn with
     image_res_id: GraphicImage = .{},
-    // TODO: a terminal cluster holds here records of class 0x320, each bounds, two colors and an image, which stay
-    // in `rest`; which image a control draws when is not established.
+    // TODO: which image a control draws when is not established.
     /// DRAFT: images the object is drawn with besides
     images: Slice(GraphicImage) = .empty,
 };
@@ -1236,6 +1237,26 @@ pub const Part = extern struct {
     format_style: Slice(u8) = .empty,
     // TODO: not decoded; of a case selector label.
     n_vis_items: i32 = 0,
+};
+
+/// DRAFT: A part drawn as one of its picture items, one for each state it shows, such as the button of a Boolean,
+/// the increment and decrement arrows of a numeric or the pictures of a picture ring.
+pub const PictureItemPart = extern struct {
+    part: Part = .{},
+    /// DRAFT: its picture items, in the order of the states they show; they stand in for the images of the part
+    images: Slice(PictureItem) = .empty,
+};
+
+/// DRAFT: How a part looks in one of its states: the colors a Boolean's Colors property names for the state, as a
+/// foreground and a background, and the image it is drawn with.
+pub const PictureItem = extern struct {
+    pub const record: catalog.RecordKind = .picture_item;
+
+    // TODO: of the size of the part; where its origin lies is not established.
+    bounds: Rect = .{},
+    fg_color: Color = .{},
+    background_color: Color = .{},
+    image: GraphicImage = .{},
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.

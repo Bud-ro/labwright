@@ -238,6 +238,8 @@ typedef struct lw_slice_font_run lw_slice_font_run;
 typedef struct lw_text lw_text;
 typedef struct lw_part lw_part;
 typedef struct lw_label lw_label;
+typedef struct lw_slice_picture_item lw_slice_picture_item;
+typedef struct lw_picture_item_part lw_picture_item_part;
 typedef struct lw_constant lw_constant;
 typedef struct lw_control lw_control;
 typedef struct lw_dco lw_dco;
@@ -272,6 +274,7 @@ typedef struct lw_class_ancestor lw_class_ancestor;
 typedef struct lw_segment lw_segment;
 typedef struct lw_end lw_end;
 typedef struct lw_case_range lw_case_range;
+typedef struct lw_picture_item lw_picture_item;
 typedef struct lw_type_refnum_event_registration_event lw_type_refnum_event_registration_event;
 typedef struct lw_class_instance_library_version lw_class_instance_library_version;
 typedef struct lw_class_instance_level lw_class_instance_level;
@@ -584,26 +587,27 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_PROPERTY_ITEM = 18,
   LW_OBJECT_KIND_LABEL = 19,
   LW_OBJECT_KIND_PART = 20,
-  LW_OBJECT_KIND_CONSTANT = 21,
-  LW_OBJECT_KIND_CONTROL = 22,
-  LW_OBJECT_KIND_DCO = 23,
-  LW_OBJECT_KIND_PANE = 24,
-  LW_OBJECT_KIND_ARROW = 25,
-  LW_OBJECT_KIND_TIP_STRIP = 26,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 27,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 28,
-  LW_OBJECT_KIND_BUNDLE_BY_NAME = 29,
-  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 30,
-  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 31,
-  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 32,
-  LW_OBJECT_KIND_BORDER_NODE = 33,
-  LW_OBJECT_KIND_BORDER_NODE_PAIR = 34,
-  LW_OBJECT_KIND_ROOT = 35,
-  LW_OBJECT_KIND_PANEL_ROOT = 36,
-  LW_OBJECT_KIND_CONNECTOR_PANE = 37,
-  LW_OBJECT_KIND_ANNEX = 38,
-  LW_OBJECT_KIND_TAB_PAGE = 39,
-  LW_OBJECT_KIND_CONTROL_GROUP = 40,
+  LW_OBJECT_KIND_PICTURE_ITEM_PART = 21,
+  LW_OBJECT_KIND_CONSTANT = 22,
+  LW_OBJECT_KIND_CONTROL = 23,
+  LW_OBJECT_KIND_DCO = 24,
+  LW_OBJECT_KIND_PANE = 25,
+  LW_OBJECT_KIND_ARROW = 26,
+  LW_OBJECT_KIND_TIP_STRIP = 27,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 28,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 29,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 30,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 31,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 32,
+  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 33,
+  LW_OBJECT_KIND_BORDER_NODE = 34,
+  LW_OBJECT_KIND_BORDER_NODE_PAIR = 35,
+  LW_OBJECT_KIND_ROOT = 36,
+  LW_OBJECT_KIND_PANEL_ROOT = 37,
+  LW_OBJECT_KIND_CONNECTOR_PANE = 38,
+  LW_OBJECT_KIND_ANNEX = 39,
+  LW_OBJECT_KIND_TAB_PAGE = 40,
+  LW_OBJECT_KIND_CONTROL_GROUP = 41,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -2991,6 +2995,7 @@ union lw_object_as {
   lw_property_item *property_item;
   lw_label *label;
   lw_part *part;
+  lw_picture_item_part *picture_item_part;
   lw_constant *constant;
   lw_control *control;
   lw_dco *dco;
@@ -3833,6 +3838,19 @@ struct lw_label {
   const lw_object *attachment_ref;
 };
 
+struct lw_slice_picture_item {
+  const lw_picture_item *ptr;
+  size_t len;
+};
+
+// A part drawn as one of its picture items, one for each state it shows, such as the button of a Boolean, the
+// increment and decrement arrows of a numeric or the pictures of a picture ring.
+struct lw_picture_item_part {
+  lw_part part;
+  // its picture items, in the order of the states they show; they stand in for the images of the part
+  lw_slice_picture_item images;
+};
+
 // A constant of a block diagram: the control that shows its value.
 struct lw_constant {
   const lw_object *ddo_ref;
@@ -4131,6 +4149,15 @@ struct lw_case_range {
   lw_case_range_bound high_bound;
   // the place of the frame among the structure's frames
   uint32_t frame;
+};
+
+// How a part looks in one of its states: the colors a Boolean's Colors property names for the state, as a
+// foreground and a background, and the image it is drawn with.
+struct lw_picture_item {
+  lw_rect bounds;
+  lw_color fg_color;
+  lw_color background_color;
+  lw_graphic_image image;
 };
 
 struct lw_type_refnum_event_registration_event {
@@ -5479,6 +5506,14 @@ static_assert(sizeof(lw_label) == 160, "lw_label");
 static_assert(alignof(lw_label) == 8, "lw_label");
 static_assert(offsetof(lw_label, part) == 0, "lw_label.part");
 static_assert(offsetof(lw_label, attachment_ref) == 152, "lw_label.attachment_ref");
+static_assert(sizeof(lw_slice_picture_item) == 16, "lw_slice_picture_item");
+static_assert(alignof(lw_slice_picture_item) == 8, "lw_slice_picture_item");
+static_assert(offsetof(lw_slice_picture_item, ptr) == 0, "lw_slice_picture_item.ptr");
+static_assert(offsetof(lw_slice_picture_item, len) == 8, "lw_slice_picture_item.len");
+static_assert(sizeof(lw_picture_item_part) == 168, "lw_picture_item_part");
+static_assert(alignof(lw_picture_item_part) == 8, "lw_picture_item_part");
+static_assert(offsetof(lw_picture_item_part, part) == 0, "lw_picture_item_part.part");
+static_assert(offsetof(lw_picture_item_part, images) == 152, "lw_picture_item_part.images");
 static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
@@ -5674,6 +5709,12 @@ static_assert(offsetof(lw_case_range, high) == 4, "lw_case_range.high");
 static_assert(offsetof(lw_case_range, low_bound) == 8, "lw_case_range.low_bound");
 static_assert(offsetof(lw_case_range, high_bound) == 12, "lw_case_range.high_bound");
 static_assert(offsetof(lw_case_range, frame) == 16, "lw_case_range.frame");
+static_assert(sizeof(lw_picture_item) == 28, "lw_picture_item");
+static_assert(alignof(lw_picture_item) == 4, "lw_picture_item");
+static_assert(offsetof(lw_picture_item, bounds) == 0, "lw_picture_item.bounds");
+static_assert(offsetof(lw_picture_item, fg_color) == 8, "lw_picture_item.fg_color");
+static_assert(offsetof(lw_picture_item, background_color) == 13, "lw_picture_item.background_color");
+static_assert(offsetof(lw_picture_item, image) == 20, "lw_picture_item.image");
 static_assert(sizeof(lw_type_refnum_event_registration_event) == 12, "lw_type_refnum_event_registration_event");
 static_assert(alignof(lw_type_refnum_event_registration_event) == 4, "lw_type_refnum_event_registration_event");
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_0) == 0, "lw_type_refnum_event_registration_event.unknown_0");

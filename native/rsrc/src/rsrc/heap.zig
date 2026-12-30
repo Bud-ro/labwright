@@ -520,7 +520,7 @@ const Decoder = struct {
 const Member = struct { id: catalog.FieldId, T: type, in_kind: bool, at: usize, default: *const anyopaque };
 
 fn membersIn(S: type, in_kind: bool, base: usize, before: []const Member) []const Member {
-    @setEvalBranchQuota(1 << 14);
+    @setEvalBranchQuota(1 << 16);
     var all = before;
     const info = @typeInfo(S).@"struct";
     for (info.field_names, info.field_types, info.field_attrs) |name, T, attrs| {
@@ -543,7 +543,20 @@ fn KindOf(comptime kind: Object.Kind) type {
 fn members(comptime kind: Object.Kind) []const Member {
     const common = membersIn(Object, false, 0, &.{});
     if (kind == .other) return common;
-    return membersIn(KindOf(kind), true, 0, common);
+    return unshadowed(membersIn(KindOf(kind), true, 0, common));
+}
+
+/// DRAFT: `all` without each member that a later one of the same field replaces, as a kind's own member replaces
+/// that of its base.
+fn unshadowed(comptime all: []const Member) []const Member {
+    @setEvalBranchQuota(1 << 16);
+    var kept: []const Member = &.{};
+    for (all, 0..) |m, i| {
+        for (all[i + 1 ..]) |later| {
+            if (later.id == m.id) break;
+        } else kept = kept ++ .{m};
+    }
+    return kept;
 }
 
 fn slot(comptime m: Member, o: *Object) *m.T {
@@ -614,7 +627,7 @@ fn recordId(R: type, comptime name: []const u8) u16 {
 }
 
 comptime {
-    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage }) |R| {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage, model.PictureItem }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
             if (model.isComputed(R, name)) continue;

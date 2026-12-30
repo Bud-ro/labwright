@@ -123,9 +123,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.part =>
     o.class$ == LwObjectClass.chrome
         ? SceneRole.decoration
-        : o.class$ == LwObjectClass.terminalCluster
-        ? SceneRole.terminalCluster
         : SceneRole.terminal,
+  LwObjectKind.pictureItemPart => SceneRole.terminalCluster,
   LwObjectKind.terminalHolder ||
   LwObjectKind.terminal ||
   LwObjectKind.compoundArithmeticTerminal ||
@@ -311,7 +310,7 @@ final class SceneObject {
   late final String text = sceneText(_text());
 
   String _text() {
-    if (model.kind == LwObjectKind.label || model.kind == LwObjectKind.part) {
+    if (model.part != null) {
       final own = sceneObjectText(model);
       final owner = model.owner;
       if (own.isEmpty && owner?.class$ == LwObjectClass.panelTerminal) {
@@ -358,7 +357,8 @@ final class SceneObject {
   bool get errorCluster => type?.errorCluster ?? false;
   late final int carries =
       (type ??
-              (model.kind == LwObjectKind.part
+              (model.kind == LwObjectKind.part ||
+                      model.kind == LwObjectKind.pictureItemPart
                   ? model.owner?.typeDescIndex
                   : null))
           ?.code

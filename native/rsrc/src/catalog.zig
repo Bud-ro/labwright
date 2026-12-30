@@ -357,7 +357,8 @@ pub const kinds = [_]KindOf{
     .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .decompose_dco, .decompose_cluster_dco, .decompose_array_node_dco, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
     .{ .kind = .property_item, .classes = &.{.property_item} },
     .{ .kind = .label, .classes = &.{.text_label} },
-    .{ .kind = .part, .classes = &.{ .chrome, .control_part, .terminal_cluster, .item_list, .numeric_display, .case_selector_label } },
+    .{ .kind = .part, .classes = &.{ .chrome, .control_part, .item_list, .numeric_display, .case_selector_label } },
+    .{ .kind = .picture_item_part, .classes = &.{.terminal_cluster} },
     .{ .kind = .constant, .classes = &.{.constant} },
     .{ .kind = .control, .classes = &control_classes },
     .{ .kind = .dco, .classes = &.{.dco} },
@@ -561,7 +562,7 @@ pub const placements = [_]Placement{
 
 /// DRAFT: A kind of record the model holds in a struct of its own: the struct declares the kind as `record`
 /// and names its members as `recordSpec(kind).ids` names the fields.
-pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image };
+pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image, picture_item };
 
 /// DRAFT: The class of the records of a kind, the ids of their fields, and the fields LabVIEW writes whatever
 /// their value. LabVIEW writes the fields of these records in ascending order of id.
@@ -573,6 +574,7 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
         .font_run => .{ .class = 0x000, .ids = FontRunFieldId },
         .case_range => .{ .class = 0x3a2, .ids = CaseRangeFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022, 0x023 } },
         .graphic_image => .{ .class = 0x258, .ids = GraphicImageFieldId, .always = &.{0x01f} },
+        .picture_item => .{ .class = 0x320, .ids = PictureItemFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022 } },
     };
 }
 
@@ -580,6 +582,7 @@ pub const TextFieldId = enum(u16) { unknown_20 = 0x020, mode = 0x021, text = 0x0
 pub const FontRunFieldId = enum(u16) { start = 0x027, font_index = 0x028, color = 0x029 };
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 0x021, high_bound = 0x022, frame = 0x023 };
 pub const GraphicImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
+pub const PictureItemFieldId = enum(u16) { bounds = 0x01f, fg_color = 0x020, background_color = 0x021, image = 0x022 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 
