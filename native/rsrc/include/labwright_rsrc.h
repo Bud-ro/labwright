@@ -44,6 +44,7 @@ typedef struct lw_slice_catalog_icon_offset lw_slice_catalog_icon_offset;
 typedef struct lw_slice_catalog_tag_name lw_slice_catalog_tag_name;
 typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
 typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
+typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_slice_u8 lw_slice_u8;
 typedef struct lw_icon lw_icon;
@@ -65,6 +66,7 @@ typedef struct lw_catalog_tag_name lw_catalog_tag_name;
 typedef struct lw_catalog_produced lw_catalog_produced;
 typedef struct lw_slice_u32 lw_slice_u32;
 typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
+typedef struct lw_catalog_system_color lw_catalog_system_color;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_version lw_version;
 typedef struct lw_settings lw_settings;
@@ -1883,6 +1885,11 @@ struct lw_slice_catalog_icon_palette {
   size_t len;
 };
 
+struct lw_slice_catalog_system_color {
+  const lw_catalog_system_color *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -1920,6 +1927,8 @@ struct lw_catalog {
   lw_slice_catalog_produced produced;
   // the colors of the pixels of an icon at each depth
   lw_slice_catalog_icon_palette icon_palettes;
+  // the color LabVIEW draws for each system color whose color is established
+  lw_slice_catalog_system_color system_colors;
 };
 
 struct lw_slice_u8 {
@@ -2073,6 +2082,12 @@ struct lw_slice_u32 {
 struct lw_catalog_icon_palette {
   lw_icon_depth depth;
   lw_slice_u32 colors;
+};
+
+// The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.
+struct lw_catalog_system_color {
+  uint8_t index;
+  uint32_t color;
 };
 
 struct lw_slice_stamp {
@@ -4224,7 +4239,11 @@ static_assert(sizeof(lw_slice_catalog_icon_palette) == 16, "lw_slice_catalog_ico
 static_assert(alignof(lw_slice_catalog_icon_palette) == 8, "lw_slice_catalog_icon_palette");
 static_assert(offsetof(lw_slice_catalog_icon_palette, ptr) == 0, "lw_slice_catalog_icon_palette.ptr");
 static_assert(offsetof(lw_slice_catalog_icon_palette, len) == 8, "lw_slice_catalog_icon_palette.len");
-static_assert(sizeof(lw_catalog) == 264, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_system_color) == 16, "lw_slice_catalog_system_color");
+static_assert(alignof(lw_slice_catalog_system_color) == 8, "lw_slice_catalog_system_color");
+static_assert(offsetof(lw_slice_catalog_system_color, ptr) == 0, "lw_slice_catalog_system_color.ptr");
+static_assert(offsetof(lw_slice_catalog_system_color, len) == 8, "lw_slice_catalog_system_color.len");
+static_assert(sizeof(lw_catalog) == 280, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -4243,6 +4262,7 @@ static_assert(offsetof(lw_catalog, icon_offsets) == 200, "lw_catalog.icon_offset
 static_assert(offsetof(lw_catalog, tag_names) == 216, "lw_catalog.tag_names");
 static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
 static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palettes");
+static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_colors");
 static_assert(sizeof(lw_slice_u8) == 16, "lw_slice_u8");
 static_assert(alignof(lw_slice_u8) == 8, "lw_slice_u8");
 static_assert(offsetof(lw_slice_u8, ptr) == 0, "lw_slice_u8.ptr");
@@ -4342,6 +4362,10 @@ static_assert(sizeof(lw_catalog_icon_palette) == 24, "lw_catalog_icon_palette");
 static_assert(alignof(lw_catalog_icon_palette) == 8, "lw_catalog_icon_palette");
 static_assert(offsetof(lw_catalog_icon_palette, depth) == 0, "lw_catalog_icon_palette.depth");
 static_assert(offsetof(lw_catalog_icon_palette, colors) == 8, "lw_catalog_icon_palette.colors");
+static_assert(sizeof(lw_catalog_system_color) == 8, "lw_catalog_system_color");
+static_assert(alignof(lw_catalog_system_color) == 4, "lw_catalog_system_color");
+static_assert(offsetof(lw_catalog_system_color, index) == 0, "lw_catalog_system_color.index");
+static_assert(offsetof(lw_catalog_system_color, color) == 4, "lw_catalog_system_color.color");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

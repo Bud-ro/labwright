@@ -458,7 +458,7 @@ pub const Color = extern struct {
     red: u8 = 0,
     green: u8 = 0,
     blue: u8 = 0,
-    // TODO: which color each index names is not decoded.
+    // TODO: which color an index names is established only for those `catalog.system_colors` lists.
     /// DRAFT: of a system color, its index
     index: u8 = 0,
 

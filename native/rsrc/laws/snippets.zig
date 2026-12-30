@@ -22,7 +22,7 @@ fn visible(o: *const Object) bool {
     return true;
 }
 
-fn positive(r: Rect) bool {
+pub fn positive(r: Rect) bool {
     return r.right > r.left and r.bottom > r.top;
 }
 
@@ -138,7 +138,7 @@ const Scene = struct {
     }
 };
 
-const white = 0xffffff;
+pub const white = 0xffffff;
 
 fn partClass(t: ?*const Object) []const u8 {
     const x = t orelse return "none";
@@ -149,7 +149,7 @@ fn partClass(t: ?*const Object) []const u8 {
 
 /// DRAFT: The picture of `bytes`, a snippet that parses to a VI with a block diagram and no watermark, and the
 /// rectangle of the heap its interior shows; null where the snippet is none such.
-fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?struct { pic: png.Picture, vi: *const lw.Vi, box: Rect } {
+pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?struct { pic: png.Picture, vi: *const lw.Vi, box: Rect } {
     if (ctx.source != .snippet) return null;
     const doc = parsed catch return null;
     const vi = doc.vi() orelse return null;
@@ -182,7 +182,7 @@ fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
 /// taller, or wider or taller still only by the text of the labels at the content's right or bottom edge, drawn
 /// past the rectangle they store, where no text lies at the left or top edge on that axis, so the content's top
 /// left stays where it is.
-fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) bool {
+pub fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) bool {
     const w: i64 = @as(i64, box.right) - box.left;
     const h: i64 = @as(i64, box.bottom) - box.top;
     const wider = @as(i64, pic.width) - w - frame_width;
@@ -241,8 +241,8 @@ const Past = struct {
 /// 2 on each side, and a title bar of 24 above.
 const frame_width = 8;
 const frame_height = 32;
-const frame_left = 4;
-const frame_top = 28;
+pub const frame_left = 4;
+pub const frame_top = 28;
 const least_samples = 8;
 const agreeing_percent = 90;
 const max_shift = 4;

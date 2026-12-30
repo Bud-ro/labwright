@@ -52,9 +52,13 @@ String sceneText(String label) => label.contains('\r')
     ? label.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
     : label;
 
+final Map<int, int> _systemColors = {
+  for (final s in lwCatalog.systemColors) s.index: s.color,
+};
+
 int? _rgb(LwColor c) => switch (c.kind) {
   LwColorKind.rgb => c.red << 16 | c.green << 8 | c.blue,
-  LwColorKind.system => c.index,
+  LwColorKind.system => _systemColors[c.index] ?? c.index,
   LwColorKind.default$ || LwColorKind.transparent => null,
 };
 

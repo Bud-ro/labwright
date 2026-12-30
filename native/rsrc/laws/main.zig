@@ -8,7 +8,7 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const container = internal.rsrc.container;
 
-const all: []const law.Spec = &(@import("round_trip.zig").laws ++ @import("container.zig").laws ++ @import("code_page.zig").laws ++ @import("declared.zig").laws ++ @import("objects.zig").laws ++ @import("members.zig").laws ++ @import("types.zig").laws ++ @import("links.zig").laws ++ @import("pictures.zig").laws ++ @import("info.zig").laws ++ @import("diagram.zig").laws ++ @import("geometry.zig").laws ++ @import("paint.zig").laws ++ @import("panel.zig").laws ++ @import("selector.zig").laws ++ @import("heap_forms.zig").laws ++ @import("kinds.zig").laws ++ @import("snippets.zig").laws);
+const all: []const law.Spec = &(@import("round_trip.zig").laws ++ @import("container.zig").laws ++ @import("code_page.zig").laws ++ @import("declared.zig").laws ++ @import("objects.zig").laws ++ @import("members.zig").laws ++ @import("types.zig").laws ++ @import("links.zig").laws ++ @import("pictures.zig").laws ++ @import("info.zig").laws ++ @import("diagram.zig").laws ++ @import("geometry.zig").laws ++ @import("paint.zig").laws ++ @import("panel.zig").laws ++ @import("selector.zig").laws ++ @import("heap_forms.zig").laws ++ @import("kinds.zig").laws ++ @import("snippets.zig").laws ++ @import("colors.zig").laws);
 
 const max_file_bytes = 1 << 30;
 const max_depth = 8;

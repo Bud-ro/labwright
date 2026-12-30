@@ -1313,6 +1313,26 @@ pub const produced = [_]Produced{
     .{ .id = 1608, .code = .u8 }, // TODO: whether String To Byte Array's output is of this code or an array of it is not established
 };
 
+/// DRAFT: The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.
+pub const SystemColor = struct { index: u8, color: u32 };
+
+// TODO: the indexes 6, 8, 9, 10, 11, 17, 18, 21, 22, 60 and 61 are stored, on front panels and a few block
+// diagram objects, but the color they stand for is not established.
+/// DRAFT: The system colors whose color the pictures of snippets show: 12 the black of text and of the border of
+/// a label, and 55 the white with which a wire's label covers the wire.
+pub const system_colors = [_]SystemColor{
+    .{ .index = 12, .color = 0x000000 },
+    .{ .index = 55, .color = 0xffffff },
+};
+
+/// DRAFT: The color `system_colors` gives for `index`; null where it is not established.
+pub fn systemColor(index: u8) ?u32 {
+    for (system_colors) |s| {
+        if (s.index == index) return s.color;
+    }
+    return null;
+}
+
 /// DRAFT: The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.
 pub const IconPalette = struct { depth: Icon.Depth, colors: []const u32 };
 

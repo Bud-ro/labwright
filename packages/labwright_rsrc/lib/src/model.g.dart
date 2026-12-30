@@ -2560,6 +2560,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct tagNames;
   external LwSliceStruct produced;
   external LwSliceStruct iconPalettes;
+  external LwSliceStruct systemColors;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -2628,6 +2629,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogIconPalette> get iconPalettes =>
       LwSlice<LwCatalogIconPalette>._(address + 248, 24, LwCatalogIconPalette._, _owner);
 
+  /// the color LabVIEW draws for each system color whose color is established
+  List<LwCatalogSystemColor> get systemColors =>
+      LwSlice<LwCatalogSystemColor>._(address + 264, 8, LwCatalogSystemColor._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -2647,6 +2652,7 @@ final class LwCatalog extends LwView {
     ('tag_names', _refs('CatalogTagName', tagNames)),
     ('produced', _refs('CatalogProduced', produced)),
     ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
+    ('system_colors', _refs('CatalogSystemColor', systemColors)),
   ];
 }
 
@@ -3048,6 +3054,24 @@ final class LwCatalogIconPalette extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('depth', depth), ('colors', colors)];
+}
+
+final class LwCatalogSystemColorStruct extends Struct {
+  @Uint8()
+  external int index;
+  @Uint32()
+  external int color;
+}
+
+/// The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.
+final class LwCatalogSystemColor extends LwView {
+  LwCatalogSystemColor._(super.address, super.owner) : super._();
+
+  int get index => _u8(address);
+  int get color => _u32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('index', index), ('color', color)];
 }
 
 final class LwVersionStruct extends Struct {
@@ -8607,6 +8631,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'CatalogTagName' => LwCatalogTagName._(address, owner).memberValues,
   'CatalogProduced' => LwCatalogProduced._(address, owner).memberValues,
   'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
+  'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
   'Version' => LwVersion._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
@@ -8785,6 +8810,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogTagName': sizeOf<LwCatalogTagNameStruct>(),
   'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
+  'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
   'Version': sizeOf<LwVersionStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
