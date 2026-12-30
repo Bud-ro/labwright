@@ -1205,7 +1205,9 @@ pub const tag_names = [_]TagName{
     // connector pane; not decoded.
     .{ .tag = "CPMp".*, .name = "a number per connector pane parameter" },
     .{ .tag = "CPSP".*, .name = "polymorphic selector names" },
-    // TODO: of a palette, Pascal strings after a word that counts them, file names of VIs among them; not decoded.
+    // TODO: of a palette, Pascal strings after a word that counts them, file names of VIs among them; in a file of
+    // LabVIEW 7.0, of ids other than 0, Pascal strings after a word that counts them, texts of a control such as OFF
+    // and ON or the items of a ring, some followed by bytes, whose owners are not decoded.
     .{ .tag = "CPST".*, .name = "polymorphic menu texts, or palette texts" },
     .{ .tag = "CPTM".*, .name = "connector pane type, in a form of LabVIEW 7.0" },
     .{ .tag = "CURS".*, .name = "cursor" },
@@ -1294,6 +1296,8 @@ pub const tag_names = [_]TagName{
     // TODO: Pascal strings after a half-word that counts them: of a member of an LLB its name alone; of a palette, none
     // in most; not decoded.
     .{ .tag = "STR#".*, .name = "string list" },
+    // TODO: in a file of LabVIEW 7.0, of ids other than 0, a text after a word that counts its bytes, a format such as
+    // %.0f, whose owner is not decoded.
     .{ .tag = "STRG".*, .name = "description" },
     // TODO: a word that counts the words after it, two zero words, then pairs of an oid of the block diagram and a
     // word; held exactly where BNID is; not decoded.
