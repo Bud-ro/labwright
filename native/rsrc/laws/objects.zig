@@ -569,6 +569,17 @@ const DcoLists = struct {
     }
 };
 
+const InvokeLists = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *InvokeLists, held: Held) void {
+        const o = held.object;
+        if (o.kind != .invoke_node) return;
+        const n = o.as.invoke_node;
+        if (n.property_items.len != 0 or n.priv_data_list.len != 0) s.ctx.fail("{t} {d} holds {d} property_items and {d} priv_data_list", .{ o.class, o.oid, n.property_items.len, n.priv_data_list.len });
+    }
+};
+
 const ShownItems = struct {
     ctx: *Ctx,
 
@@ -886,6 +897,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 4, .violations = 13, .reason = "13 constants of four picotech VIs of LabVIEW 9.0 whose data space entry holds a value other than that of the item their ring shows, 6 of them where the ring shows its first item" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "invoke_lists_empty", .statement = "every invoke node and constructor node holds no property_items and no priv_data_list, which LabVIEW writes on each of them as empty lists", .check = .{ .vi = visitWith(InvokeLists) } },
     .{ .name = "computed_fields_found", .statement = "no object keeps in rest a field catalog.computed names for its class: LabVIEW writes it exactly where it has a value, the one parse finds: before LabVIEW 8.6 the wire that ends at a terminal holder, on an Index Array, Initialize Array or Reshape Array node the part of its first terminal, and in a file LabVIEW 10.0 or later wrote the saved_size of a panel root, its bounds moved so that its top left corner is 0, 0", .check = .{ .vi = visitWith(ComputedFields) } },
     .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
     .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },

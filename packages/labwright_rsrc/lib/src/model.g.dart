@@ -7300,6 +7300,7 @@ final class LwInvokeNodeStruct extends Struct {
   external Pointer<LwObjectStruct> ddoRef;
   external LwSliceStruct nodeName;
   external LwSliceStruct methodName;
+  external LwSliceStruct propertyItems;
   external LwSliceStruct privDataList;
 }
 
@@ -7315,8 +7316,10 @@ final class LwInvokeNode extends LwView {
   /// the class whose method it calls
   String get nodeName => _text(address + 120);
   String get methodName => _text(address + 136);
-  List<LwObject> get privDataList =>
+  List<LwObject> get propertyItems =>
       LwSlice<LwObject>._(address + 152, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  List<LwObject> get privDataList =>
+      LwSlice<LwObject>._(address + 168, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7324,6 +7327,7 @@ final class LwInvokeNode extends LwView {
     ('ddo_ref', _ref('Object', ddoRef)),
     ('node_name', nodeName),
     ('method_name', methodName),
+    ('property_items', _refs('Object', propertyItems)),
     ('priv_data_list', _refs('Object', privDataList)),
   ];
 }

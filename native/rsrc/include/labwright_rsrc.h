@@ -3665,6 +3665,7 @@ struct lw_invoke_node {
   // the class whose method it calls
   lw_slice_u8 node_name;
   lw_slice_u8 method_name;
+  lw_slice_object_ptr property_items;
   lw_slice_object_ptr priv_data_list;
 };
 
@@ -5504,13 +5505,14 @@ static_assert(alignof(lw_property_node) == 8, "lw_property_node");
 static_assert(offsetof(lw_property_node, node) == 0, "lw_property_node.node");
 static_assert(offsetof(lw_property_node, ddo_ref) == 112, "lw_property_node.ddo_ref");
 static_assert(offsetof(lw_property_node, node_name) == 120, "lw_property_node.node_name");
-static_assert(sizeof(lw_invoke_node) == 168, "lw_invoke_node");
+static_assert(sizeof(lw_invoke_node) == 184, "lw_invoke_node");
 static_assert(alignof(lw_invoke_node) == 8, "lw_invoke_node");
 static_assert(offsetof(lw_invoke_node, node) == 0, "lw_invoke_node.node");
 static_assert(offsetof(lw_invoke_node, ddo_ref) == 112, "lw_invoke_node.ddo_ref");
 static_assert(offsetof(lw_invoke_node, node_name) == 120, "lw_invoke_node.node_name");
 static_assert(offsetof(lw_invoke_node, method_name) == 136, "lw_invoke_node.method_name");
-static_assert(offsetof(lw_invoke_node, priv_data_list) == 152, "lw_invoke_node.priv_data_list");
+static_assert(offsetof(lw_invoke_node, property_items) == 152, "lw_invoke_node.property_items");
+static_assert(offsetof(lw_invoke_node, priv_data_list) == 168, "lw_invoke_node.priv_data_list");
 static_assert(sizeof(lw_structure) == 200, "lw_structure");
 static_assert(alignof(lw_structure) == 8, "lw_structure");
 static_assert(offsetof(lw_structure, node) == 0, "lw_structure.node");

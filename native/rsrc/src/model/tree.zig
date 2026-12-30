@@ -755,6 +755,8 @@ pub const InvokeNode = extern struct {
     node_name: Slice(u8) = .empty,
     method_name: Slice(u8) = .empty,
     // TODO: not decoded; empty on every invoke node.
+    property_items: Slice(*const Object) = .empty,
+    // TODO: not decoded; empty on every invoke node.
     priv_data_list: Slice(*const Object) = .empty,
 };
 

@@ -447,6 +447,7 @@ pub const always = [_]Always{
     .{ .field = .ring_disabled_indicies, .classes = &.{ .enum_ring, .polymorphic_selector }, .from = .{ .major = 9, .minor = 0 }, .writer = .before_10 },
     .{ .field = .saved_size, .classes = &.{ .cluster, .radio_buttons }, .writer = .from_10 },
     .{ .field = .priv_data_list, .classes = &.{ .invoke_node, .constructor_node, .invoke_terminal, .property_terminal } },
+    .{ .field = .property_items, .classes = &.{ .invoke_node, .constructor_node } },
     .{ .field = .data_type_desc, .classes = &.{.property_item} },
     .{ .field = .static_parallel_instances, .classes = &.{.for_loop}, .from = .{ .major = 9, .minor = 0 } },
     .{ .field = .parallel_schedule, .classes = &.{.for_loop}, .from = .{ .major = 9, .minor = 0 } },

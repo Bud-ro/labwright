@@ -2043,12 +2043,13 @@
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
    {"name":"node_name","type":"text","offset":120,"doc":"the class whose properties it reads or writes"}]},
-  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":168,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
+  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":184,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
    {"name":"node_name","type":"text","offset":120,"doc":"the class whose method it calls"},
    {"name":"method_name","type":"text","offset":136},
-   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":152}]},
+   {"name":"property_items","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":152},
+   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":168}]},
   {"kind":"struct","name":"Structure","c_name":"lw_structure","size":200,"align":8,"doc":"A structure: a node whose frames hold diagrams of their own.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":112},
