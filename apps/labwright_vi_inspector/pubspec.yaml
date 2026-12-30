@@ -26,6 +26,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
+dependency_overrides:
+  labwright_rsrc:
+    path: ../../packages/labwright_rsrc
+
 flutter:
   uses-material-design: true
   assets:
