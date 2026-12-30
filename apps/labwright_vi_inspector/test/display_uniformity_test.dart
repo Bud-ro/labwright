@@ -645,7 +645,7 @@ void main() {
           if (!onBorder) continue;
           borderPx++;
           if (oursAt(x, y) != refAt(x, y)) borderMismatched++;
-          if (oursAt(x, y) == '153,153,255') dimBlue++;
+          if (oursAt(x, y) == _canonical(153, 153, 255)) dimBlue++;
         }
       }
       // ignore: avoid_print

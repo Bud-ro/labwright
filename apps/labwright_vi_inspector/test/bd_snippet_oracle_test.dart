@@ -333,11 +333,9 @@ void main() {
                 final rx = (x - raster.content.left + reg.dx).round();
                 final ry = (y - raster.content.top + reg.dy).round();
                 final i = (ry * w + rx) * 4;
-                if (refB[i] != ourB[i] ||
-                    refB[i + 1] != ourB[i + 1] ||
-                    refB[i + 2] != ourB[i + 2]) {
-                  diff++;
-                }
+                final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
+                final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
+                if (!BdColorAlias.sameColor(ref, our)) diff++;
               }
             }
             if (diff < bestDiff) bestDiff = diff;

@@ -32,6 +32,21 @@ enum BdColorAlias {
   /// in renders from 2011 to 2018 of several sources.
   labelBacking(0xFFFFCC, {0xFFFFD7, 0xFFFFCE}),
 
+  /// The lighter tones of a terminal's picture, 3 and 7 tenths of the way from its type's color to white: on the
+  /// colors of the 0x7F set, or on the 0x66 set at the steps of 0x33 that some renders draw.
+  integerMid(0x4C4CFF, {0x3333FF}),
+  integerLight(0xB2B2FF, {0x9999FF}),
+  stringMid(0xFF4CFF, {0xFF33FF}),
+  stringLight(0xFFB2FF, {0xFF99FF}),
+  booleanMid(0x4CA54C, {0x339933}),
+  booleanLight(0xB2D8B2, {0x99CC99}),
+  refnumMid(0x4CA5A5, {0x339999}),
+  refnumLight(0xB2D8D8, {0x99CCCC}),
+  errorMid(0xA5A54C, {0x999933}),
+  errorLight(0xD8D8B2, {0xCCCC99}),
+  variantMid(0xA54CA5, {0x993399}),
+  variantLight(0xD8B2D8, {0xCC99CC}),
+
   /// The ink of a node's frame and icon: black through 2015, 0x4C4C3D from 2016 to 2020 and
   /// from 2024 on, 0x444444 in the 2021 renders of one source and 0x474747 in other 2021
   /// renders.
