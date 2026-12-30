@@ -159,6 +159,18 @@ const Bump = struct {
         return p;
     }
 
+    /// DRAFT: Where the bump stands, which `rewind` returns it to.
+    const Mark = struct { block: [*]u8, free: []u8 };
+
+    fn mark(b: *const Bump) Mark {
+        return .{ .block = b.block.ptr, .free = b.free };
+    }
+
+    /// DRAFT: Gives back what was carved since `m`: of a block carved since, all of it.
+    fn rewind(b: *Bump, m: Mark) void {
+        b.free = if (b.block.ptr == m.block) m.free else b.block;
+    }
+
     /// DRAFT: Gives the arena back what is left free of the last block, where nothing was allocated after it.
     fn release(b: *Bump) void {
         if (b.arena.resize(b.block, b.block.len - b.free.len)) b.free = &.{};
@@ -379,7 +391,8 @@ const Decoder = struct {
                 if (model.Color.of(be(u32, bytes[0..4]))) |c| return .{ .kind = .color, .as = .{ .color = c } };
             },
         }
-        const own = try d.box().alloc(u8, bytes.len);
+        if (d.transient) return .{ .kind = .bytes, .as = .{ .bytes = .of(bytes) } };
+        const own = try d.bump.alloc(u8, bytes.len);
         @memcpy(own, bytes);
         return .{ .kind = .bytes, .as = .{ .bytes = .of(own) } };
     }
@@ -445,9 +458,14 @@ const Decoder = struct {
         d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.saved.version);
         const marks: [5]usize = .{ d.pending.items.len, d.objects.items.len, d.fixups.items.len, d.texts.items.len, d.typed.items.len };
         const cursor = d.cursor;
+        const work = d.work.mark();
         const v = try d.value(n, .object, n.header.id);
-        if (try lift(d, o, place, v, taken)) return null;
+        if (try lift(d, o, place, v, taken)) {
+            d.work.rewind(work);
+            return null;
+        }
         if (!d.transient) return v;
+        d.work.rewind(work);
         d.pending.shrinkRetainingCapacity(marks[0]);
         d.objects.shrinkRetainingCapacity(marks[1]);
         d.fixups.shrinkRetainingCapacity(marks[2]);
