@@ -1,6 +1,7 @@
 //! DRAFT: The icons and pictures of a document. Every type is laid out for C.
 
 const Bytes = @import("slice.zig").Bytes;
+const HeapRect = @import("tree.zig").Rect;
 const Slice = @import("slice.zig").Slice;
 
 /// DRAFT: An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a
@@ -41,6 +42,45 @@ pub const Instruction = extern struct {
 pub const Picture = extern struct {
     id: i32,
     file: Bytes,
+};
+
+/// DRAFT: The picture of a VI snippet: its size, and the frame in which it shows what the block diagram paints.
+pub const Snippet = extern struct {
+    width: u32,
+    height: u32,
+    frame: Frame,
+    /// DRAFT: the rectangle of what the block diagram paints, wires aside, in the coordinates of its heap; empty where
+    /// it paints nothing of positive size
+    content: HeapRect = .{},
+    /// DRAFT: what to add to the horizontal coordinate of a point of the block diagram's heap for the column of the
+    /// picture that shows it; 0 where `frame` is none
+    offset_h: i32 = 0,
+    /// DRAFT: what to add to the vertical coordinate of a point of the block diagram's heap for the row of the picture
+    /// that shows it; 0 where `frame` is none
+    offset_v: i32 = 0,
+
+    /// DRAFT: The frames LabVIEW draws a snippet's picture in, around the rectangle of what the block diagram paints,
+    /// wires aside: the picture may be larger still only by the text of the labels at that rectangle's right or
+    /// bottom edge, where no text lies at its left or top edge on that axis.
+    pub const Frame = enum(u32) {
+        /// DRAFT: the picture frames the block diagram in neither frame, or the document holds no block diagram
+        none,
+        /// DRAFT: 8 more columns and 32 more rows: 4 to each side, a border of 2 and a margin of 2, with a title bar
+        /// of 24 above
+        inset_4,
+        /// DRAFT: 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
+        inset_5,
+
+        /// DRAFT: How far from the picture's left and top the frame shows the rectangle, and by how many columns
+        /// and rows it is wider and taller than the rectangle.
+        pub fn margins(f: Frame) struct { left: i64, top: i64, width: i64, height: i64 } {
+            return switch (f) {
+                .none => .{ .left = 0, .top = 0, .width = 0, .height = 0 },
+                .inset_4 => .{ .left = 4, .top = 28, .width = 8, .height = 32 },
+                .inset_5 => .{ .left = 5, .top = 24, .width = 10, .height = 29 },
+            };
+        }
+    };
 };
 
 /// DRAFT: An image of a document, which an XNode and other objects draw: its size and depth, and a PNG file

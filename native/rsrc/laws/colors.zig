@@ -112,9 +112,9 @@ fn labels(comptime check: LabelCheck) fn (*Ctx, []const u8, lw.Doc.ParseError!*c
             const f = snippets.framed(ctx, bytes, parsed) orelse return ctx.skip();
             defer f.pic.deinit(ctx.gpa);
             const paints = f.vi.block_diagram.paint.items();
-            const frame = snippets.frames(f.pic, paints, f.box) orelse return ctx.skip();
-            const ox = frame.offset(f.box).h;
-            const oy = frame.offset(f.box).v;
+            if (f.frame == .none) return ctx.skip();
+            const ox = f.ox;
+            const oy = f.oy;
             for (paints) |p| {
                 if (p.object.kind != .label or p.part != .text or !inset(p.rect)) continue;
                 check(ctx, p, Region.of(f.pic, p.rect, ox, oy));

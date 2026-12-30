@@ -15,6 +15,7 @@ const links = @import("links.zig");
 const maps = @import("maps.zig");
 const model = @import("../model/document.zig");
 const png = @import("png.zig");
+const snippet = @import("snippet.zig");
 const text = @import("text.zig");
 const types = @import("types.zig");
 const versions = @import("../model/versions.zig");
@@ -30,6 +31,7 @@ const Llb = @import("../model/document.zig").Llb;
 const Object = @import("../model/tree.zig").Object;
 const PolymorphicInstance = @import("../model/info.zig").PolymorphicInstance;
 const Slice = @import("../model/slice.zig").Slice;
+const Snippet = @import("../model/pictures.zig").Snippet;
 const TextRecord = @import("../model/info.zig").TextRecord;
 const Vi = @import("../model/document.zig").Vi;
 const Font = Fonts.Font;
@@ -251,7 +253,12 @@ fn order(resources: []container.Resource) bool {
 pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8, source: Doc.Source) Doc.ParseError!Doc {
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
-    return parseFile(gpa, arena, &inflater, try rsrcFile(bytes, source), 0);
+    var doc = try parseFile(gpa, arena, &inflater, try rsrcFile(bytes, source), 0);
+    if (source == .snippet) {
+        const paints = if (doc.vi()) |vi| vi.block_diagram.paint.items() else &.{};
+        doc.snippet = try create(arena, Snippet, try snippet.of(gpa, &inflater, bytes, paints));
+    }
+    return doc;
 }
 
 /// DRAFT: The tags of the front panel and the block diagram in `form`.

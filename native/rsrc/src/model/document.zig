@@ -17,12 +17,15 @@ const Path = @import("links.zig").Path;
 const Picture = @import("pictures.zig").Picture;
 const resources = @import("../rsrc/resources.zig");
 const Slice = @import("slice.zig").Slice;
+const Snippet = @import("pictures.zig").Snippet;
 const Type = @import("types.zig").Type;
 const versions = @import("versions.zig");
 
 /// DRAFT: A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does
 /// not decode yet.
 pub const Doc = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Doc){.snippet};
+
     kind: Kind,
     /// DRAFT: the code page of the file's texts
     code_page: versions.CodePage,
@@ -36,6 +39,8 @@ pub const Doc = extern struct {
     },
     /// DRAFT: ascending by tag, then by id
     undecoded: Slice(Resource),
+    /// DRAFT: of a document read from a VI snippet, its picture; null for one read from an RSRC file
+    snippet: ?*const Snippet = null,
 
     /// DRAFT: A resource the library does not decode yet, whole, its body inflated when the file stored it
     /// compressed.

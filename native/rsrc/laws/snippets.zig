@@ -23,19 +23,7 @@ fn visible(o: *const Object) bool {
     return true;
 }
 
-pub fn positive(r: Rect) bool {
-    return r.right > r.left and r.bottom > r.top;
-}
-
-fn content(paints: []const lw.geometry.Paint) ?Rect {
-    var box: ?Rect = null;
-    for (paints) |p| {
-        if (p.object.kind == .wire or !positive(p.rect)) continue;
-        const r = p.rect;
-        box = if (box) |b| .{ .top = @min(b.top, r.top), .left = @min(b.left, r.left), .bottom = @max(b.bottom, r.bottom), .right = @max(b.right, r.right) } else r;
-    }
-    return box;
-}
+pub const positive = internal.rsrc.snippet.positive;
 
 fn covers(o: *const Object) bool {
     return o.kind != .wire and o.kind != .frame and !o.kind.is(lw.tree.Structure);
@@ -154,7 +142,7 @@ const Scene = struct {
     }
 };
 
-pub const white = 0xffffff;
+pub const white = internal.rsrc.snippet.white;
 
 fn partClass(t: ?*const Object) []const u8 {
     const x = t orelse return "none";
@@ -163,15 +151,19 @@ fn partClass(t: ?*const Object) []const u8 {
     return @tagName(d.class);
 }
 
-/// DRAFT: The picture of `bytes`, a snippet that parses to a VI with a block diagram and no watermark, and the
-/// rectangle of the heap its interior shows; null where the snippet is none such.
-pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?struct { pic: png.Picture, vi: *const lw.Vi, box: Rect } {
+/// DRAFT: A snippet without a watermark whose VI holds a block diagram: its picture, its VI, the rectangle of what
+/// the block diagram paints, and the frame the model gives with what to add to a point of the heap for its pixel.
+pub const Framed = struct { pic: png.Picture, vi: *const lw.Vi, box: Rect, frame: lw.pictures.Snippet.Frame, ox: i64, oy: i64 };
+
+/// DRAFT: The snippet `bytes` as `Framed` holds it; null where the snippet is none such.
+pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?Framed {
     if (ctx.source != .snippet) return null;
     const doc = parsed catch return null;
     const vi = doc.vi() orelse return null;
     if (vi.block_diagram.root == null) return null;
     const status = vi.settings.status;
     if (status.evaluation or status.student) return null;
+    const box = internal.rsrc.snippet.content(vi.block_diagram.paint.items()) orelse return null;
     var inflater: internal.rsrc.zlib.Inflater = .{};
     defer inflater.deinit();
     const pic = png.picture(ctx.gpa, &inflater, bytes) catch |e| switch (e) {
@@ -181,108 +173,16 @@ pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
             return null;
         },
     };
-    const box = content(vi.block_diagram.paint.items()) orelse {
-        pic.deinit(ctx.gpa);
-        return null;
-    };
-    return .{ .pic = pic, .vi = vi, .box = box };
+    const s = doc.snippet.?;
+    return .{ .pic = pic, .vi = vi, .box = box, .frame = s.frame, .ox = s.offset_h, .oy = s.offset_v };
 }
 
 fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
-    if (frames(f.pic, f.vi.block_diagram.paint.items(), f.box) == null) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
+    if (f.frame == .none) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
 }
 
-/// DRAFT: The frame of `pic` in which it shows `box`, the content that `paints` paint: the first of `frames_drawn`
-/// by which it is as much wider and taller, or wider or taller still only by the text of the labels at the content's
-/// right or bottom edge, drawn past the rectangle they store, where no text lies at the left or top edge on that
-/// axis, so the content's top left stays where it is; null where there is none.
-pub fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) ?Frame {
-    for (frames_drawn) |fr| {
-        if (fits(pic, paints, box, fr)) return fr;
-    }
-    return null;
-}
-
-fn fits(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect, fr: Frame) bool {
-    const w: i64 = @as(i64, box.right) - box.left;
-    const h: i64 = @as(i64, box.bottom) - box.top;
-    const wider = @as(i64, pic.width) - w - fr.width;
-    const taller = @as(i64, pic.height) - h - fr.height;
-    if (wider < 0 or taller < 0) return false;
-    if (wider == 0 and taller == 0) return true;
-    var right_text = false;
-    var bottom_text = false;
-    for (paints) |p| {
-        if (p.part != .text or !positive(p.rect)) continue;
-        if (wider > 0 and p.rect.left == box.left) return false;
-        if (taller > 0 and p.rect.top == box.top) return false;
-        right_text = right_text or p.rect.right == box.right;
-        bottom_text = bottom_text or p.rect.bottom == box.bottom;
-    }
-    if ((wider > 0 and !right_text) or (taller > 0 and !bottom_text)) return false;
-    const past: Past = .{ .pic = pic, .paints = paints, .box = box, .frame = fr };
-    if (wider > 0 and !past.onlyText(.{ .left = fr.left + w, .right = fr.left + w + wider, .top = fr.top, .bottom = fr.top + h }, .right)) return false;
-    if (taller > 0 and !past.onlyText(.{ .left = fr.left, .right = fr.left + w, .top = fr.top + h, .bottom = fr.top + h + taller }, .bottom)) return false;
-    return true;
-}
-
-/// DRAFT: The pixels of a picture past the content it frames.
-const Past = struct {
-    pic: png.Picture,
-    paints: []const lw.geometry.Paint,
-    box: Rect,
-    frame: Frame,
-
-    const Band = struct { left: i64, right: i64, top: i64, bottom: i64 };
-    const Edge = enum { right, bottom };
-
-    /// DRAFT: Whether every pixel of `band` that is not white lies beside the text of a label at the content's `edge`:
-    /// in its rows past the right edge, in its columns past the bottom edge.
-    fn onlyText(past: Past, band: Band, edge: Edge) bool {
-        var y = band.top;
-        while (y < band.bottom) : (y += 1) {
-            var x = band.left;
-            while (x < band.right) : (x += 1) {
-                if (past.pic.at(x, y) == white) continue;
-                const h = x - past.frame.left + past.box.left;
-                const v = y - past.frame.top + past.box.top;
-                for (past.paints) |p| {
-                    if (p.part != .text or !positive(p.rect)) continue;
-                    if (switch (edge) {
-                        .right => p.rect.right == past.box.right and v >= p.rect.top and v < p.rect.bottom,
-                        .bottom => p.rect.bottom == past.box.bottom and h >= p.rect.left and h < p.rect.right,
-                    }) break;
-                } else return false;
-            }
-        }
-        return true;
-    }
-};
-
-/// DRAFT: How much wider and taller the picture of a snippet is than what it shows, and how far from its left and
-/// top what it shows lies.
-pub const Frame = struct {
-    left: i64,
-    top: i64,
-    width: i64,
-    height: i64,
-
-    /// DRAFT: What to add to a point of the heap for the pixel that shows it, where the picture shows `box`.
-    pub fn offset(fr: Frame, box: Rect) struct { h: i64, v: i64 } {
-        return .{ .h = fr.left - box.left, .v = fr.top - box.top };
-    }
-};
-
-// TODO: what decides which of the two frames a snippet is drawn in is not established; it is not the version that
-// saved its VI.
-/// DRAFT: The frames LabVIEW draws a snippet's picture in: 4 to each side, a border of 2 and a margin of 2, with a
-/// title bar of 24 above; or 5 to each side with a title bar of 19 above.
-const frames_drawn = [_]Frame{
-    .{ .left = 4, .top = 28, .width = 8, .height = 32 },
-    .{ .left = 5, .top = 24, .width = 10, .height = 29 },
-};
 const least_samples = 8;
 const agreeing_percent = 90;
 const max_shift = 4;
@@ -412,9 +312,8 @@ fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Judged) void {
 pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, aspect: Aspect) ?Judged {
     const f = framed(ctx, bytes, parsed) orelse return null;
     defer f.pic.deinit(ctx.gpa);
-    const box = f.box;
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, box) orelse return null;
+    if (f.frame == .none) return null;
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
     for (paints) |p| {
@@ -430,8 +329,8 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
         }
     }
     const scene: Scene = .{ .pic = f.pic, .covered = covered.items, .crossings = crossings.items };
-    const ox = frame.offset(box).h;
-    const oy = frame.offset(box).v;
+    const ox = f.ox;
+    const oy = f.oy;
     var j: Judged = .{};
     for (paints) |p| {
         const o = p.object;
@@ -504,15 +403,15 @@ fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
     for (paints) |p| {
         if (covers(p.object) and positive(p.rect)) covered.append(ctx.gpa, p.rect) catch law.oom();
     }
     const scene: Scene = .{ .pic = f.pic, .covered = covered.items };
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    const ox = f.ox;
+    const oy = f.oy;
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
@@ -555,9 +454,9 @@ fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
@@ -592,9 +491,9 @@ fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .tunnel or !p.flags.wire_terminal or !visible(o)) continue;
@@ -618,9 +517,9 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .tunnel or o.class == .loop_tunnel or !p.flags.wire_terminal or !visible(o)) continue;
@@ -681,9 +580,9 @@ fn takesSubset(o: *const Object) bool {
 fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
-    const frame = frames(f.pic, f.vi.block_diagram.paint.items(), f.box) orelse return ctx.skip();
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
     const Visit = struct {
         ctx: *Ctx,
         pic: png.Picture,
@@ -725,9 +624,9 @@ fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
-    const ox = frame.offset(f.box).h;
-    const oy = frame.offset(f.box).v;
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
     for (paints) |p| {
         if (p.part != .coercion_dot) continue;
         const o = p.object;

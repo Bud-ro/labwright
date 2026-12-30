@@ -572,6 +572,26 @@ enum LwIconDepth {
   };
 }
 
+/// The frames LabVIEW draws a snippet's picture in, around the rectangle of what the block diagram paints,
+/// wires aside: the picture may be larger still only by the text of the labels at that rectangle's right or
+/// bottom edge, where no text lies at its left or top edge on that axis.
+enum LwSnippetFrame {
+  /// the picture frames the block diagram in neither frame, or the document holds no block diagram
+  none,
+
+  /// 8 more columns and 32 more rows: 4 to each side, a border of 2 and a margin of 2, with a title bar of 24
+  /// above
+  inset4,
+
+  /// 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
+  inset5,
+  ;
+
+  int get value => index;
+
+  static LwSnippetFrame of(int value) => values[value];
+}
+
 /// What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header,
 /// or counted when longer, or else stands for true.
 enum LwFieldHolds {
@@ -2732,6 +2752,7 @@ final class LwDocStruct extends Struct {
   external LwSliceStruct icons;
   external LwDocAsUnion as;
   external LwSliceStruct undecoded;
+  external Pointer<LwSnippetStruct> snippet;
 }
 
 /// A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does not
@@ -2759,6 +2780,9 @@ final class LwDoc extends LwView {
   /// ascending by tag, then by id
   List<LwDocResource> get undecoded => LwSlice<LwDocResource>._(address + 32, 40, LwDocResource._, _owner);
 
+  /// Computed by parse: of a document read from a VI snippet, its picture; null for one read from an RSRC file
+  LwSnippet? get snippet => _maybe(_ptr(address + 48), (p) => LwSnippet._(p, _owner));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('kind', kind),
@@ -2767,6 +2791,7 @@ final class LwDoc extends LwView {
     ('vi', _ref('Vi', vi)),
     ('llb', _ref('Llb', llb)),
     ('undecoded', _refs('DocResource', undecoded)),
+    ('snippet', _ref('Snippet', snippet)),
   ];
 }
 
@@ -3269,6 +3294,74 @@ final class LwDocResource extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('tag', tag), ('id', id), ('name', name), ('body', body)];
+}
+
+final class LwRectStruct extends Struct {
+  @Int16()
+  external int top;
+  @Int16()
+  external int left;
+  @Int16()
+  external int bottom;
+  @Int16()
+  external int right;
+}
+
+final class LwRect extends LwView {
+  LwRect._(super.address, super.owner) : super._();
+
+  int get top => _i16(address);
+  int get left => _i16(address + 2);
+  int get bottom => _i16(address + 4);
+  int get right => _i16(address + 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
+}
+
+final class LwSnippetStruct extends Struct {
+  @Uint32()
+  external int width;
+  @Uint32()
+  external int height;
+  @Uint32()
+  external int frame;
+  external LwRectStruct content;
+  @Int32()
+  external int offsetH;
+  @Int32()
+  external int offsetV;
+}
+
+/// The picture of a VI snippet: its size, and the frame in which it shows what the block diagram paints.
+final class LwSnippet extends LwView {
+  LwSnippet._(super.address, super.owner) : super._();
+
+  int get width => _u32(address);
+  int get height => _u32(address + 4);
+  LwSnippetFrame get frame => LwSnippetFrame.of(_u32(address + 8));
+
+  /// the rectangle of what the block diagram paints, wires aside, in the coordinates of its heap; empty where
+  /// it paints nothing of positive size
+  LwRect get content => LwRect._(address + 12, _owner);
+
+  /// what to add to the horizontal coordinate of a point of the block diagram's heap for the column of the
+  /// picture that shows it; 0 where `frame` is none
+  int get offsetH => _i32(address + 20);
+
+  /// what to add to the vertical coordinate of a point of the block diagram's heap for the row of the picture
+  /// that shows it; 0 where `frame` is none
+  int get offsetV => _i32(address + 24);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('width', width),
+    ('height', height),
+    ('frame', frame),
+    ('content', _ref('Rect', content)),
+    ('offset_h', offsetH),
+    ('offset_v', offsetV),
+  ];
 }
 
 final class LwCatalogFieldStruct extends Struct {
@@ -3935,29 +4028,6 @@ final class LwFonts extends LwView {
   List<(String, Object?)> get memberValues => [('platform', platform), ('items', _refs('Font', items))];
 }
 
-final class LwRectStruct extends Struct {
-  @Int16()
-  external int top;
-  @Int16()
-  external int left;
-  @Int16()
-  external int bottom;
-  @Int16()
-  external int right;
-}
-
-final class LwRect extends LwView {
-  LwRect._(super.address, super.owner) : super._();
-
-  int get top => _i16(address);
-  int get left => _i16(address + 2);
-  int get bottom => _i16(address + 4);
-  int get right => _i16(address + 6);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('top', top), ('left', left), ('bottom', bottom), ('right', right)];
-}
-
 final class LwHistoryStruct extends Struct {
   @Uint32()
   external int flags;
@@ -4133,7 +4203,7 @@ final class LwVi extends LwView {
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
-  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 808, 48, LwDoc._, _owner);
+  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 808, 56, LwDoc._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -9399,6 +9469,8 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Flattened' => LwFlattened._(address, owner).memberValues,
   'Icon' => LwIcon._(address, owner).memberValues,
   'DocResource' => LwDocResource._(address, owner).memberValues,
+  'Rect' => LwRect._(address, owner).memberValues,
+  'Snippet' => LwSnippet._(address, owner).memberValues,
   'CatalogField' => LwCatalogField._(address, owner).memberValues,
   'CatalogKindOf' => LwCatalogKindOf._(address, owner).memberValues,
   'CatalogRelease' => LwCatalogRelease._(address, owner).memberValues,
@@ -9420,7 +9492,6 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Panel' => LwPanel._(address, owner).memberValues,
   'Diagram' => LwDiagram._(address, owner).memberValues,
   'Fonts' => LwFonts._(address, owner).memberValues,
-  'Rect' => LwRect._(address, owner).memberValues,
   'History' => LwHistory._(address, owner).memberValues,
   'ViHelp' => LwViHelp._(address, owner).memberValues,
   'Vi' => LwVi._(address, owner).memberValues,
@@ -9593,6 +9664,8 @@ Map<String, int> get lwStructSizes => {
   'Flattened': sizeOf<LwFlattenedStruct>(),
   'Icon': sizeOf<LwIconStruct>(),
   'DocResource': sizeOf<LwDocResourceStruct>(),
+  'Rect': sizeOf<LwRectStruct>(),
+  'Snippet': sizeOf<LwSnippetStruct>(),
   'CatalogField': sizeOf<LwCatalogFieldStruct>(),
   'CatalogKindOf': sizeOf<LwCatalogKindOfStruct>(),
   'CatalogRelease': sizeOf<LwCatalogReleaseStruct>(),
@@ -9614,7 +9687,6 @@ Map<String, int> get lwStructSizes => {
   'Panel': sizeOf<LwPanelStruct>(),
   'Diagram': sizeOf<LwDiagramStruct>(),
   'Fonts': sizeOf<LwFontsStruct>(),
-  'Rect': sizeOf<LwRectStruct>(),
   'History': sizeOf<LwHistoryStruct>(),
   'ViHelp': sizeOf<LwViHelpStruct>(),
   'Vi': sizeOf<LwViStruct>(),

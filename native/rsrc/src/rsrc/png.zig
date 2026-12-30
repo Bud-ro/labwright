@@ -95,6 +95,17 @@ pub const Picture = struct {
 
 const max_side = 1 << 14;
 
+pub const Size = struct { width: u32, height: u32 };
+
+/// DRAFT: The width and height the header of the PNG file `png` gives, or null where it has no such header.
+pub fn size(png: []const u8) ?Size {
+    if (!std.mem.startsWith(u8, png, signature)) return null;
+    var chunks: Chunks = .{ .png = png };
+    const header = (chunks.next() catch return null) orelse return null;
+    if (!std.mem.eql(u8, header.kind, header_chunk) or header.data.len != header_len) return null;
+    return .{ .width = std.mem.readInt(u32, header.data[0..4], .big), .height = std.mem.readInt(u32, header.data[4..8], .big) };
+}
+
 /// DRAFT: The picture the PNG file `png` shows, of 8 bits a sample and not interlaced, allocated with `gpa`.
 pub fn picture(gpa: std.mem.Allocator, inflater: *zlib.Inflater, png: []const u8) error{ OutOfMemory, NotPng, Damaged, Unsupported }!Picture {
     if (!std.mem.startsWith(u8, png, signature)) return error.NotPng;
@@ -210,6 +221,9 @@ test picture {
 
     const p = try picture(gpa, &inflater, png.items);
     defer p.deinit(gpa);
+
+    try std.testing.expectEqual(Size{ .width = 2, .height = 2 }, size(png.items).?);
+    try std.testing.expectEqual(null, size(signature));
 
     try std.testing.expectEqual(0x102030, p.at(0, 0).?);
     try std.testing.expectEqual(0x010101, p.at(1, 0).?);

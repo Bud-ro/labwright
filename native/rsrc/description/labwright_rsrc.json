@@ -222,6 +222,10 @@
    {"name":"one","value":1},
    {"name":"four","value":4},
    {"name":"eight","value":8}]},
+  {"kind":"enum","name":"SnippetFrame","c_name":"lw_snippet_frame","backing":"u32","bits":32,"doc":"The frames LabVIEW draws a snippet's picture in, around the rectangle of what the block diagram paints, wires aside: the picture may be larger still only by the text of the labels at that rectangle's right or bottom edge, where no text lies at its left or top edge on that axis.","values":[
+   {"name":"none","value":0,"doc":"the picture frames the block diagram in neither frame, or the document holds no block diagram"},
+   {"name":"inset_4","value":1,"doc":"8 more columns and 32 more rows: 4 to each side, a border of 2 and a margin of 2, with a title bar of 24 above"},
+   {"name":"inset_5","value":2,"doc":"10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above"}]},
   {"kind":"enum","name":"FieldHolds","c_name":"lw_field_holds","backing":"u8","bits":8,"doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
    {"name":"number","value":0,"doc":"a number, its bytes big-endian two's complement"},
    {"name":"boolean","value":1,"doc":"true, or false as an empty leaf"},
@@ -1249,12 +1253,13 @@
   {"kind":"union","name":"DocAs","c_name":"lw_doc_as","size":8,"align":8,"doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer","members":[
    {"name":"vi","type":{"pointer":{"ref":"Vi"}},"tags":[0,1]},
    {"name":"llb","type":{"pointer":{"ref":"Llb"}},"tags":[2]}]},
-  {"kind":"struct","name":"Doc","c_name":"lw_doc","size":48,"align":8,"doc":"A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does not decode yet.","members":[
+  {"kind":"struct","name":"Doc","c_name":"lw_doc","size":56,"align":8,"doc":"A LabVIEW file: its kind, its icons, what a file of its kind holds and the resources the library does not decode yet.","members":[
    {"name":"kind","type":{"ref":"DocKind"},"offset":0},
    {"name":"code_page","type":{"ref":"CodePage"},"offset":4,"doc":"the code page of the file's texts"},
    {"name":"icons","type":{"slice":{"ref":"Icon"}},"offset":8,"doc":"ascending by depth, then by id"},
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
-   {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"}]},
+   {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
+   {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
   {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":280,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
@@ -1343,6 +1348,18 @@
    {"name":"id","type":"i32","offset":4},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"body","type":{"slice":"u8"},"offset":24}]},
+  {"kind":"struct","name":"Rect","c_name":"lw_rect","size":8,"align":2,"members":[
+   {"name":"top","type":"i16","offset":0},
+   {"name":"left","type":"i16","offset":2},
+   {"name":"bottom","type":"i16","offset":4},
+   {"name":"right","type":"i16","offset":6}]},
+  {"kind":"struct","name":"Snippet","c_name":"lw_snippet","size":28,"align":4,"doc":"The picture of a VI snippet: its size, and the frame in which it shows what the block diagram paints.","members":[
+   {"name":"width","type":"u32","offset":0},
+   {"name":"height","type":"u32","offset":4},
+   {"name":"frame","type":{"ref":"SnippetFrame"},"offset":8},
+   {"name":"content","type":{"ref":"Rect"},"offset":12,"doc":"the rectangle of what the block diagram paints, wires aside, in the coordinates of its heap; empty where it paints nothing of positive size"},
+   {"name":"offset_h","type":"i32","offset":20,"doc":"what to add to the horizontal coordinate of a point of the block diagram's heap for the column of the picture that shows it; 0 where `frame` is none"},
+   {"name":"offset_v","type":"i32","offset":24,"doc":"what to add to the vertical coordinate of a point of the block diagram's heap for the row of the picture that shows it; 0 where `frame` is none"}]},
   {"kind":"struct","name":"CatalogField","c_name":"lw_catalog_field","size":4,"align":2,"members":[
    {"name":"id","type":{"ref":"FieldId"},"offset":0},
    {"name":"holds","type":{"ref":"FieldHolds"},"offset":2},
@@ -1463,11 +1480,6 @@
   {"kind":"struct","name":"Fonts","c_name":"lw_fonts","size":24,"align":8,"doc":"The fonts of a document; the first three are predefined.","members":[
    {"name":"platform","type":"u16","offset":0},
    {"name":"items","type":{"slice":{"ref":"Font"}},"offset":8}]},
-  {"kind":"struct","name":"Rect","c_name":"lw_rect","size":8,"align":2,"members":[
-   {"name":"top","type":"i16","offset":0},
-   {"name":"left","type":"i16","offset":2},
-   {"name":"bottom","type":"i16","offset":4},
-   {"name":"right","type":"i16","offset":6}]},
   {"kind":"struct","name":"History","c_name":"lw_history","size":24,"align":4,"doc":"The revision history of a VI, which the History window shows.","members":[
    {"name":"flags","type":"u32","offset":0},
    {"name":"revision","type":"u32","offset":4,"doc":"the revision number"},

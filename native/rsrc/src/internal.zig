@@ -14,6 +14,7 @@ pub const rsrc = struct {
     pub const paint = @import("rsrc/paint.zig");
     pub const png = @import("rsrc/png.zig");
     pub const route = @import("rsrc/route.zig");
+    pub const snippet = @import("rsrc/snippet.zig");
     pub const text = @import("rsrc/text.zig");
     pub const zlib = @import("rsrc/zlib.zig");
 };

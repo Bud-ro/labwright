@@ -66,6 +66,8 @@ typedef union lw_flattened_as lw_flattened_as;
 typedef struct lw_flattened lw_flattened;
 typedef struct lw_icon lw_icon;
 typedef struct lw_doc_resource lw_doc_resource;
+typedef struct lw_rect lw_rect;
+typedef struct lw_snippet lw_snippet;
 typedef struct lw_catalog_field lw_catalog_field;
 typedef struct lw_slice_object_class lw_slice_object_class;
 typedef struct lw_catalog_kind_of lw_catalog_kind_of;
@@ -96,7 +98,6 @@ typedef struct lw_slice_object_ptr lw_slice_object_ptr;
 typedef struct lw_diagram lw_diagram;
 typedef struct lw_slice_font lw_slice_font;
 typedef struct lw_fonts lw_fonts;
-typedef struct lw_rect lw_rect;
 typedef struct lw_history lw_history;
 typedef struct lw_vi_help lw_vi_help;
 typedef struct lw_slice_code lw_slice_code;
@@ -556,6 +557,19 @@ typedef enum lw_icon_depth : uint32_t {
   LW_ICON_DEPTH_FOUR = 4,
   LW_ICON_DEPTH_EIGHT = 8,
 } lw_icon_depth;
+
+// The frames LabVIEW draws a snippet's picture in, around the rectangle of what the block diagram paints,
+// wires aside: the picture may be larger still only by the text of the labels at that rectangle's right or
+// bottom edge, where no text lies at its left or top edge on that axis.
+typedef enum lw_snippet_frame : uint32_t {
+  // the picture frames the block diagram in neither frame, or the document holds no block diagram
+  LW_SNIPPET_FRAME_NONE = 0,
+  // 8 more columns and 32 more rows: 4 to each side, a border of 2 and a margin of 2, with a title bar of 24
+  // above
+  LW_SNIPPET_FRAME_INSET_4 = 1,
+  // 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
+  LW_SNIPPET_FRAME_INSET_5 = 2,
+} lw_snippet_frame;
 
 // What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or
 // counted when longer, or else stands for true.
@@ -1964,6 +1978,8 @@ struct lw_doc {
   lw_doc_as as;
   // ascending by tag, then by id
   lw_slice_doc_resource undecoded;
+  // Computed by parse: of a document read from a VI snippet, its picture; null for one read from an RSRC file
+  const lw_snippet *snippet;
 };
 
 struct lw_slice_catalog_field {
@@ -2254,6 +2270,29 @@ struct lw_doc_resource {
   lw_slice_u8 body;
 };
 
+struct lw_rect {
+  int16_t top;
+  int16_t left;
+  int16_t bottom;
+  int16_t right;
+};
+
+// The picture of a VI snippet: its size, and the frame in which it shows what the block diagram paints.
+struct lw_snippet {
+  uint32_t width;
+  uint32_t height;
+  lw_snippet_frame frame;
+  // the rectangle of what the block diagram paints, wires aside, in the coordinates of its heap; empty where
+  // it paints nothing of positive size
+  lw_rect content;
+  // what to add to the horizontal coordinate of a point of the block diagram's heap for the column of the
+  // picture that shows it; 0 where `frame` is none
+  int32_t offset_h;
+  // what to add to the vertical coordinate of a point of the block diagram's heap for the row of the picture
+  // that shows it; 0 where `frame` is none
+  int32_t offset_v;
+};
+
 struct lw_catalog_field {
   lw_field_id id;
   lw_field_holds holds;
@@ -2521,13 +2560,6 @@ struct lw_slice_font {
 struct lw_fonts {
   uint16_t platform;
   lw_slice_font items;
-};
-
-struct lw_rect {
-  int16_t top;
-  int16_t left;
-  int16_t bottom;
-  int16_t right;
 };
 
 // The revision history of a VI, which the History window shows.
@@ -4478,6 +4510,7 @@ static_assert(sizeof(lw_doc_kind) == 4, "lw_doc_kind");
 static_assert(sizeof(lw_code_page) == 4, "lw_code_page");
 static_assert(sizeof(lw_field_id) == 2, "lw_field_id");
 static_assert(sizeof(lw_icon_depth) == 4, "lw_icon_depth");
+static_assert(sizeof(lw_snippet_frame) == 4, "lw_snippet_frame");
 static_assert(sizeof(lw_field_holds) == 1, "lw_field_holds");
 static_assert(sizeof(lw_field_width) == 1, "lw_field_width");
 static_assert(sizeof(lw_object_kind) == 1, "lw_object_kind");
@@ -4561,13 +4594,14 @@ static_assert(sizeof(lw_slice_doc_resource) == 16, "lw_slice_doc_resource");
 static_assert(alignof(lw_slice_doc_resource) == 8, "lw_slice_doc_resource");
 static_assert(offsetof(lw_slice_doc_resource, ptr) == 0, "lw_slice_doc_resource.ptr");
 static_assert(offsetof(lw_slice_doc_resource, len) == 8, "lw_slice_doc_resource.len");
-static_assert(sizeof(lw_doc) == 48, "lw_doc");
+static_assert(sizeof(lw_doc) == 56, "lw_doc");
 static_assert(alignof(lw_doc) == 8, "lw_doc");
 static_assert(offsetof(lw_doc, kind) == 0, "lw_doc.kind");
 static_assert(offsetof(lw_doc, code_page) == 4, "lw_doc.code_page");
 static_assert(offsetof(lw_doc, icons) == 8, "lw_doc.icons");
 static_assert(offsetof(lw_doc, as) == 24, "lw_doc.as");
 static_assert(offsetof(lw_doc, undecoded) == 32, "lw_doc.undecoded");
+static_assert(offsetof(lw_doc, snippet) == 48, "lw_doc.snippet");
 static_assert(sizeof(lw_slice_catalog_field) == 16, "lw_slice_catalog_field");
 static_assert(alignof(lw_slice_catalog_field) == 8, "lw_slice_catalog_field");
 static_assert(offsetof(lw_slice_catalog_field, ptr) == 0, "lw_slice_catalog_field.ptr");
@@ -4737,6 +4771,20 @@ static_assert(offsetof(lw_doc_resource, tag) == 0, "lw_doc_resource.tag");
 static_assert(offsetof(lw_doc_resource, id) == 4, "lw_doc_resource.id");
 static_assert(offsetof(lw_doc_resource, name) == 8, "lw_doc_resource.name");
 static_assert(offsetof(lw_doc_resource, body) == 24, "lw_doc_resource.body");
+static_assert(sizeof(lw_rect) == 8, "lw_rect");
+static_assert(alignof(lw_rect) == 2, "lw_rect");
+static_assert(offsetof(lw_rect, top) == 0, "lw_rect.top");
+static_assert(offsetof(lw_rect, left) == 2, "lw_rect.left");
+static_assert(offsetof(lw_rect, bottom) == 4, "lw_rect.bottom");
+static_assert(offsetof(lw_rect, right) == 6, "lw_rect.right");
+static_assert(sizeof(lw_snippet) == 28, "lw_snippet");
+static_assert(alignof(lw_snippet) == 4, "lw_snippet");
+static_assert(offsetof(lw_snippet, width) == 0, "lw_snippet.width");
+static_assert(offsetof(lw_snippet, height) == 4, "lw_snippet.height");
+static_assert(offsetof(lw_snippet, frame) == 8, "lw_snippet.frame");
+static_assert(offsetof(lw_snippet, content) == 12, "lw_snippet.content");
+static_assert(offsetof(lw_snippet, offset_h) == 20, "lw_snippet.offset_h");
+static_assert(offsetof(lw_snippet, offset_v) == 24, "lw_snippet.offset_v");
 static_assert(sizeof(lw_catalog_field) == 4, "lw_catalog_field");
 static_assert(alignof(lw_catalog_field) == 2, "lw_catalog_field");
 static_assert(offsetof(lw_catalog_field, id) == 0, "lw_catalog_field.id");
@@ -4914,12 +4962,6 @@ static_assert(sizeof(lw_fonts) == 24, "lw_fonts");
 static_assert(alignof(lw_fonts) == 8, "lw_fonts");
 static_assert(offsetof(lw_fonts, platform) == 0, "lw_fonts.platform");
 static_assert(offsetof(lw_fonts, items) == 8, "lw_fonts.items");
-static_assert(sizeof(lw_rect) == 8, "lw_rect");
-static_assert(alignof(lw_rect) == 2, "lw_rect");
-static_assert(offsetof(lw_rect, top) == 0, "lw_rect.top");
-static_assert(offsetof(lw_rect, left) == 2, "lw_rect.left");
-static_assert(offsetof(lw_rect, bottom) == 4, "lw_rect.bottom");
-static_assert(offsetof(lw_rect, right) == 6, "lw_rect.right");
 static_assert(sizeof(lw_history) == 24, "lw_history");
 static_assert(alignof(lw_history) == 4, "lw_history");
 static_assert(offsetof(lw_history, flags) == 0, "lw_history.flags");
