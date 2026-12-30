@@ -389,6 +389,20 @@ const kBdHatchBand = 5;
 
 const kBdErrorHatch = ['#...', '...#', '..#.', '.#..'];
 
+/// The width of an event structure's striped band on its left, right and bottom sides, between its outer and inner
+/// black lines, and the depth of its top band, which holds its selector, to the inner line.
+const kBdEventBand = 7;
+const kBdEventTop = 16;
+
+/// An event structure's band is striped diagonally: a pixel `i` columns and `j` rows in from the structure's
+/// top-left corner is a stripe where `i + j - kBdEventStripePhase` modulo [kBdEventStripePeriod] is below
+/// [kBdEventStripeWidth].
+const kBdEventStripePeriod = 18;
+const kBdEventStripeWidth = 8;
+const kBdEventStripePhase = 6;
+const Color kBdEventField = Color(0xFFFFFFE5);
+const Color kBdEventStripe = Color(0xFFD8D8C2);
+
 class BdRenderStyle {
   const BdRenderStyle({
     this.whileBandGray = const Color(0xFF7F7F7F),
@@ -1609,6 +1623,8 @@ class BdDiagramPainter extends CustomPainter {
               oid: object.oid,
             );
           }
+        case LwObjectClass.eventStructure:
+          _drawEventStructureBorder(canvas, rect, object.oid);
         case LwObjectClass.flatSequence:
           _drawFlatSequenceBorder(canvas, rect, object);
         case LwObjectClass.disableStructure:
@@ -3309,6 +3325,58 @@ class BdDiagramPainter extends CustomPainter {
   static Paint _solidNoAa(Color color) => Paint()
     ..color = color
     ..isAntiAlias = false;
+
+  void _drawEventStructureBorder(Canvas canvas, Rect rect, int oid) {
+    final l = rect.left.round(), t = rect.top.round();
+    final w = rect.width.round(), h = rect.height.round();
+    if (w <= 2 * kBdEventBand + 2 || h <= kBdEventTop + kBdEventBand + 2) {
+      return;
+    }
+    final field = <double>[], stripes = <double>[];
+    void cell(int i, int j) {
+      final on =
+          (i + j - kBdEventStripePhase) % kBdEventStripePeriod <
+          kBdEventStripeWidth;
+      (on ? stripes : field)
+        ..add(l + i + 0.5)
+        ..add(t + j + 0.5);
+    }
+
+    for (var j = 1; j < h - 1; j++) {
+      final inBand = j <= kBdEventTop - 1 || j >= h - 1 - kBdEventBand;
+      for (var i = 1; i < w - 1; i++) {
+        if (inBand || i <= kBdEventBand || i >= w - 1 - kBdEventBand) {
+          cell(i, j);
+        }
+      }
+    }
+    _drawCellPoints(canvas, field, _dimFor(oid, kBdEventField));
+    _drawCellPoints(canvas, stripes, _dimFor(oid, kBdEventStripe));
+    final black = _solidNoAa(_dimFor(oid, Colors.black));
+    void frame(Rect r) {
+      canvas
+        ..drawRect(Rect.fromLTWH(r.left, r.top, r.width, 1), black)
+        ..drawRect(Rect.fromLTWH(r.left, r.bottom - 1, r.width, 1), black)
+        ..drawRect(Rect.fromLTWH(r.left, r.top, 1, r.height), black)
+        ..drawRect(Rect.fromLTWH(r.right - 1, r.top, 1, r.height), black);
+    }
+
+    final outer = Rect.fromLTWH(
+      l.toDouble(),
+      t.toDouble(),
+      w.toDouble(),
+      h.toDouble(),
+    );
+    frame(outer);
+    frame(
+      Rect.fromLTRB(
+        outer.left + kBdEventBand + 1,
+        outer.top + kBdEventTop,
+        outer.right - kBdEventBand - 1,
+        outer.bottom - kBdEventBand - 1,
+      ),
+    );
+  }
 
   static void _drawCellPoints(
     Canvas canvas,
