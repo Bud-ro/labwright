@@ -3,8 +3,6 @@
 
 const std = @import("std");
 
-const builtin = @import("builtin");
-
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
 const lw = internal.lw;
@@ -20,12 +18,6 @@ const exit_violated = 1;
 const exit_usage = 2;
 const ns_per_s = 1e9;
 const kib_per_mib = 1024;
-
-/// DRAFT: The glibc `mallopt` parameter that sets the size from which `malloc` maps memory of its own, which `free`
-/// returns to the system; setting it stops glibc raising it as the run frees large blocks.
-const m_mmap_threshold = -3;
-const mmap_threshold = 4 << 20;
-extern "c" fn mallopt(param: c_int, value: c_int) c_int;
 
 const Worker = struct {
     gpa: std.mem.Allocator,
@@ -198,7 +190,6 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const gpa = std.heap.c_allocator;
-    if (builtin.target.isGnuLibC()) _ = mallopt(m_mmap_threshold, mmap_threshold);
     const args = try init.minimal.args.toSlice(arena);
     var buffer: [1 << 16]u8 = undefined;
     var stdout: std.Io.File.Writer = .init(.stdout(), io, &buffer);
