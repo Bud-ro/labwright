@@ -109,6 +109,9 @@ pub fn terminal(o: *const Object) void {
     const d = h.dco_ref orelse return;
     if (d.kind.is(model.Terminal)) {
         h.area = d.as.terminal.area;
+        if (d.class == .call_library_terminal and h.direction == .source) {
+            if (h.node) |n| h.area = mirrored(h.area, n.area);
+        }
         h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
         if (h.node) |n| {
             if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
@@ -118,6 +121,12 @@ pub fn terminal(o: *const Object) void {
         h.area = elementFrame(c) orelse body(c);
         h.attach = middle(h.area);
     }
+}
+
+/// DRAFT: `r` reflected across the vertical line through the middle of `across`: where the output of a parameter of
+/// a shared library call lies, across the node from its input, whose place the two share as one term_bounds.
+fn mirrored(r: Rect, across: Rect) Rect {
+    return .{ .top = r.top, .bottom = r.bottom, .left = across.left +% across.right -% r.right, .right = across.left +% across.right -% r.left };
 }
 
 /// DRAFT: Of an array control `c`, the decoration that frames the element it shows: of the decorations it holds,
