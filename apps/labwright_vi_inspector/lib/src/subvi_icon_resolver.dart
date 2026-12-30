@@ -9,8 +9,8 @@ import 'vi_icon.dart';
 
 /// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
 /// [viPath] links to: each link's path record from the VI's directory, else its library-qualified
-/// name through the library files under the directory [levelsUp] above the VI, else the file of
-/// that name nearest the VI within those directories.
+/// name through the library files under the directory [levelsUp] above the VI, else, for a VI in
+/// no library, the file of that name nearest the VI within those directories.
 const int kSubViLevelsUp = 4;
 
 Map<String, ViIcon> resolveSubViIcons(
@@ -63,7 +63,7 @@ Map<String, ViIcon> resolveSubViIcons(
           remaining.remove(fileName!.toLowerCase());
           continue;
         }
-        if (qualifiedName.length > 1) byQualifiedName.add(qualifiedName);
+        if (qualifiedName.length > 1) byQualifiedName.add([...qualifiedName]);
       }
     }
     doc.release();
@@ -80,10 +80,8 @@ Map<String, ViIcon> resolveSubViIcons(
       if (name == null) continue;
       final file = index.fileOf(qualifiedName);
       final icon = file == null ? null : decodeViFileIcon(file);
-      if (icon != null) {
-        out[name] = icon;
-        remaining.remove(fileName);
-      }
+      if (icon != null) out[name] = icon;
+      remaining.remove(fileName);
     }
   }
 
@@ -181,4 +179,16 @@ Set<String> subViWantedNamesOf(DiagramScene scene) => {
       if (o.text.trim() case final label when _isViFileName(label)) label,
       if (o.subViName case final name? when _isViFileName(name)) name,
     ],
+};
+
+/// The icons of [byName], as [resolveSubViIcons] gives them, by the oid of each sub-VI call of [scene] that names one.
+Map<int, ViIcon> subViIconsByOid(
+  DiagramScene scene,
+  Map<String, ViIcon> byName,
+) => {
+  for (final object in scene.objects)
+    if (object.isSubVi)
+      if (byName[object.text.trim()] ?? byName[object.subViName]
+          case final icon?)
+        object.oid: icon,
 };

@@ -13,6 +13,8 @@ import 'package:labwright_vi_inspector/src/bd_oracle.dart' show imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
 import 'util.dart';
 
@@ -49,6 +51,10 @@ final class Measured {
   int get nonTextMatched => matched - textMatched;
   final Map<String, int> misses = {};
   final Map<TextLayout, int> layouts = {};
+  int subVis = 0;
+  int subViIcons = 0;
+  int subViIconsExact = 0;
+  final List<String> subViMisses = [];
   final Map<(String, int, int), int> pairs = {};
 }
 
@@ -233,6 +239,7 @@ Future<ui.Image> _render(
   int height,
   int ox,
   int oy,
+  Map<int, ViIcon> subViIcons,
 ) async {
   final scene = BdScene(table);
   final facades = await xnodeFacadesOf(table);
@@ -247,6 +254,7 @@ Future<ui.Image> _render(
     primIcons: loadPrimIcons(),
     primIconsGray: primIconsGray,
     xnodeFacades: facades,
+    subViIcons: subViIcons,
     drawDotGrid: false,
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
@@ -329,7 +337,11 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       (snippet.content.right + ox).toDouble(),
       (snippet.content.bottom + oy).toDouble(),
     );
-    final rendered = await _render(table, width, height, ox, oy);
+    final subViIcons = subViIconsByOid(
+      table,
+      resolveSubViIcons(file.path, subViWantedNamesOf(table), levelsUp: 0),
+    );
+    final rendered = await _render(table, width, height, ox, oy, subViIcons);
     final ours = _pixels((await rendered.toByteData())!, width, height);
     rendered.dispose();
     final owners = _owners(paint, width, height, ox, oy);
@@ -354,6 +366,30 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           final pair = (key, pic[i], ours[i]);
           m.pairs[pair] = (m.pairs[pair] ?? 0) + 1;
         }
+      }
+    }
+    for (final p in paint) {
+      if (p.part != LwPaintPart.whole ||
+          p.object.class$ != LwObjectClass.subViCall) {
+        continue;
+      }
+      m.subVis++;
+      final o = table.objects.firstWhere((o) => o.model == p.object);
+      if (!subViIcons.containsKey(o.oid)) continue;
+      m.subViIcons++;
+      var wrong = 0;
+      for (var y = p.rect.top + oy; y < p.rect.bottom + oy; y++) {
+        for (var x = p.rect.left + ox; x < p.rect.right + ox; x++) {
+          if (x < 0 || y < 0 || x >= width || y >= height) continue;
+          if (pic[y * width + x] != ours[y * width + x]) wrong++;
+        }
+      }
+      if (wrong == 0) {
+        m.subViIconsExact++;
+      } else {
+        m.subViMisses.add(
+          '$name oid ${o.oid} ${p.rect.right - p.rect.left}x${p.rect.bottom - p.rect.top} wrong $wrong',
+        );
       }
     }
     for (final p in paint) {
@@ -457,6 +493,11 @@ void main() {
           '${[for (final l in TextLayout.values.skip(1)) '${l.name} ${layouts[l] ?? 0}'].join(', ')}',
         );
         lines.add(
+          '  sub VI calls: ${of.fold(0, (s, m) => s + m.subVis)}, '
+          '${of.fold(0, (s, m) => s + m.subViIcons)} with an icon from the project, '
+          '${of.fold(0, (s, m) => s + m.subViIconsExact)} of them exact',
+        );
+        lines.add(
           '  misses: ${ranked.map((e) => '${e.key} ${e.value}').join(', ')}',
         );
         final pairs = <(String, int, int), int>{};
@@ -477,6 +518,9 @@ void main() {
       summarize('all', results);
       for (final look in TextLook.values) {
         summarize(look.name, byLook[look] ?? const []);
+      }
+      for (final m in results) {
+        lines.addAll(m.subViMisses.map((l) => 'subvi $l'));
       }
       if (dump != null)
         File('${dump.path}/summary.txt').writeAsStringSync(lines.join('\n'));

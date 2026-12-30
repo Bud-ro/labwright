@@ -82,6 +82,25 @@ void main() {
   );
 
   test(
+    'a library member that its qualified name does not find resolves to no file of its name outside the library',
+    () {
+      final root = Directory.systemTemp.createTempSync('qualified');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final caller = File('${root.path}/caller.png')
+        ..writeAsBytesSync(
+          File(
+            '${corpusVi.path}/vi-snippets/stackoverflow/70680356_I1bC9.png',
+          ).readAsBytesSync(),
+        );
+      File(
+        '${root.path}/Read.vi',
+      ).writeAsBytesSync(_iconViFile.readAsBytesSync());
+      expect(resolveSubViIcons(caller.path, {'Read.vi'}), isEmpty);
+    },
+    tags: 'corpus',
+  );
+
+  test(
     'the search root climbs no higher than the home directory or the filesystem root',
     () {
       final root = Directory.systemTemp.createTempSync('climb');

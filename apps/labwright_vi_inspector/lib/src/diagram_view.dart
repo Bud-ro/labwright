@@ -32,6 +32,7 @@ import 'prim_icon_choice.dart';
 import 'scene_details.dart';
 import 'prim_icon_border.dart';
 import 'span_annotations.dart';
+import 'subvi_icon_resolver.dart';
 import 'vi_icon.dart';
 import 'vi_images.dart';
 
@@ -80,14 +81,9 @@ class _ViDiagramViewState extends State<ViDiagramView> {
 
   bool _shelfOpen = true;
 
-  late final Map<int, ViIcon> _subViIcons = {
-    if (_scene case final scene?)
-      for (final object in scene.table.objects)
-        if (object.isSubVi)
-          if (widget.subViIcons[object.text.trim()] ??
-                  widget.subViIcons[object.subViName]
-              case final icon?)
-            object.oid: icon,
+  late final Map<int, ViIcon> _subViIcons = switch (_scene) {
+    final scene? => subViIconsByOid(scene.table, widget.subViIcons),
+    null => const {},
   };
   Map<int, ui.Image> _xnodeFacades = const {};
 
