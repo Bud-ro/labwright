@@ -1773,7 +1773,7 @@ typedef enum lw_route_shape : uint8_t {
   LW_ROUTE_SHAPE_NONE = 0,
   // one point and no run
   LW_ROUTE_SHAPE_POINT = 1,
-  // a line of runs from the first end to the second
+  // runs from the first end to the second
   LW_ROUTE_SHAPE_PATH = 2,
   // runs that fork to reach three ends or more
   LW_ROUTE_SHAPE_TREE = 3,
@@ -3481,7 +3481,8 @@ struct lw_slice_route_turn {
 
 // The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn a
 // quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is
-// not stored.
+// not stored; a path may fork as a tree does, to runs that reach no end, and its last run then leaves the
+// fork its last `back` returns to.
 struct lw_route {
   lw_route_shape shape;
   // the directions the first run leaves in: one, or several where a tree forks at its first point

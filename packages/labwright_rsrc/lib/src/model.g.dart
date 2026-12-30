@@ -2471,7 +2471,7 @@ enum LwRouteShape {
   /// one point and no run
   point,
 
-  /// a line of runs from the first end to the second
+  /// runs from the first end to the second
   path,
 
   /// runs that fork to reach three ends or more
@@ -6906,7 +6906,8 @@ final class LwRouteStruct extends Struct {
 
 /// The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn a
 /// quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is
-/// not stored.
+/// not stored; a path may fork as a tree does, to runs that reach no end, and its last run then leaves the
+/// fork its last `back` returns to.
 final class LwRoute extends LwView {
   LwRoute._(super.address, super.owner) : super._();
 

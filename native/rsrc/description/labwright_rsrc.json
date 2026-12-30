@@ -1171,7 +1171,7 @@
   {"kind":"enum","name":"RouteShape","c_name":"lw_route_shape","backing":"u8","bits":8,"values":[
    {"name":"none","value":0,"doc":"LabVIEW stores no route for the wire"},
    {"name":"point","value":1,"doc":"one point and no run"},
-   {"name":"path","value":2,"doc":"a line of runs from the first end to the second"},
+   {"name":"path","value":2,"doc":"runs from the first end to the second"},
    {"name":"tree","value":3,"doc":"runs that fork to reach three ends or more"}]},
   {"kind":"flags","name":"Headings","c_name":"lw_headings","backing":"u8","doc":"A set of the four directions a run leaves a point in.","fields":[
    {"name":"up","bit":0,"type":"bool"},
@@ -1972,7 +1972,7 @@
    {"name":"background_color","type":{"ref":"Color"},"offset":52},
    {"name":"index","type":"u32","offset":60,"computed":true,"doc":"its place among the frames of its structure; 0 for a diagram's own frame"},
    {"name":"ranges","type":{"slice":{"pointer":{"ref":"CaseRange"}}},"offset":64,"computed":true,"doc":"of a frame of a case structure, the ranges of the selector values that choose it"}]},
-  {"kind":"struct","name":"Route","c_name":"lw_route","size":56,"align":8,"doc":"The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn a quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is not stored.","members":[
+  {"kind":"struct","name":"Route","c_name":"lw_route","size":56,"align":8,"doc":"The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn a quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is not stored; a path may fork as a tree does, to runs that reach no end, and its last run then leaves the fork its last `back` returns to.","members":[
    {"name":"shape","type":{"ref":"RouteShape"},"offset":0},
    {"name":"start","type":{"ref":"Headings"},"offset":1,"doc":"the directions the first run leaves in: one, or several where a tree forks at its first point"},
    {"name":"marks","type":{"slice":"u8"},"offset":8,"doc":"of a tree, the points between its runs where an end of the wire meets it: the first after as many runs as the first mark, each other one run more than its mark after the one before"},

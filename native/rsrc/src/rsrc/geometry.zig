@@ -269,10 +269,10 @@ pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void 
         .path => runs: {
             if (terminals.len != 2) return;
             const end = placed(terminals[1]) orelse return;
-            break :runs try path(arena, r, start, end) orelse return;
+            break :runs try path(arena, r, start, end) orelse try tree(arena, r, start, end) orelse return;
         },
         .tree => runs: {
-            const walked = try tree(arena, r, start) orelse return;
+            const walked = try tree(arena, r, start, null) orelse return;
             if (!meetsAll(terminals, walked)) solve(terminals, walked);
             break :runs walked;
         },
@@ -454,7 +454,7 @@ pub fn path(arena: std.mem.Allocator, r: Route, start: Point, end: Point) error{
         at = next;
     }
     if (turns.len != 0 and turns[turns.len - 1] != .straight) step = step.turned(turns[turns.len - 1] == .positive);
-    const last: Point = if (step.horizontal()) .{ .v = at.v, .h = end.h } else .{ .v = end.v, .h = at.h };
+    const last = along(step, at, end);
     if (!std.meta.eql(last, at) or n == 0) {
         out[n] = .{ .from = at, .to = last };
         n += 1;
@@ -462,16 +462,24 @@ pub fn path(arena: std.mem.Allocator, r: Route, start: Point, end: Point) error{
     return out[0..n];
 }
 
+/// DRAFT: The point a run from `at` that takes `step` reaches at the coordinate of `end` on its axis.
+fn along(step: Step, at: Point, end: Point) Point {
+    return if (step.horizontal()) .{ .v = at.v, .h = end.h } else .{ .v = end.v, .h = at.h };
+}
+
 const max_forks = 256;
 
 const Pending = struct { at: Point, fork: Fork, steps: [3]Step, count: u8, next: u8 };
 
 /// DRAFT: The segments of a tree from `start`, each run after a `back` beginning at the fork it returns to, the
-/// points its marks name `through`. Null where a `back` finds no fork with a direction left.
-pub fn tree(arena: std.mem.Allocator, r: Route, start: Point) error{OutOfMemory}!?[]Segment {
+/// points its marks name `through`. A path that forks, whose far end lies at `end`, walks alike, and where a turn
+/// follows its last run, a last run after that turn goes along its axis to the coordinate of `end` on that axis.
+/// Null where a `back` finds no fork with a direction left.
+pub fn tree(arena: std.mem.Allocator, r: Route, start: Point, end: ?Point) error{OutOfMemory}!?[]Segment {
     const lengths = r.lengths.items();
     const turns = r.turns.items();
-    const out = try arena.alloc(Segment, lengths.len);
+    const last = end != null and turns.len == lengths.len and lengths.len != 0;
+    const out = try arena.alloc(Segment, lengths.len + @intFromBool(last));
     var stack: [max_forks]Pending = undefined;
     var depth: usize = 0;
     var at = start;
@@ -496,7 +504,7 @@ pub fn tree(arena: std.mem.Allocator, r: Route, start: Point) error{OutOfMemory}
         depth = 1;
         from_fork = .start;
     }
-    for (lengths, 0..) |l, k| {
+    for (0..out.len) |k| {
         if (k > 0) {
             switch (turns[k - 1]) {
                 .positive, .negative => |t| step = step.turned(t == .positive),
@@ -532,7 +540,7 @@ pub fn tree(arena: std.mem.Allocator, r: Route, start: Point) error{OutOfMemory}
                 .straight => {},
             }
         }
-        const next = step.move(at, l);
+        const next = if (k < lengths.len) step.move(at, lengths[k]) else along(step, at, end.?);
         out[k] = .{ .from = at, .to = next, .from_fork = from_fork };
         from_fork = .none;
         at = next;
@@ -563,7 +571,7 @@ test tree {
     defer arena.deinit();
     const r: Route = .{ .shape = .tree, .start = .{ .right = true }, .turns = .of(&[_]Turn{ .down_right, .back }), .lengths = .of(&[_]u16{ 4, 6, 8 }) };
 
-    const segments = (try tree(arena.allocator(), r, .{ .v = 0, .h = 0 })).?;
+    const segments = (try tree(arena.allocator(), r, .{ .v = 0, .h = 0 }, null)).?;
 
     try std.testing.expectEqual(3, segments.len);
     try std.testing.expectEqual(Fork.down_right, segments[0].to_fork);
@@ -574,12 +582,21 @@ test tree {
 
     const marked: Route = .{ .shape = .tree, .start = .{ .right = true }, .marks = .of("\x00"), .turns = .of(&[_]Turn{ .straight, .positive }), .lengths = .of(&[_]u16{ 4, 6, 2 }) };
 
-    const through = (try tree(arena.allocator(), marked, .{ .v = 0, .h = 0 })).?;
+    const through = (try tree(arena.allocator(), marked, .{ .v = 0, .h = 0 }, null)).?;
 
     try std.testing.expectEqual(Fork.through, through[0].to_fork);
     try std.testing.expectEqual(Point{ .v = 0, .h = 10 }, through[1].to);
     try std.testing.expectEqual(Point{ .v = 2, .h = 10 }, through[2].to);
     try std.testing.expectEqual(0, (try junctions(arena.allocator(), through)).len);
+
+    const forked: Route = .{ .shape = .path, .start = .{ .right = true }, .turns = .of(&[_]Turn{ .negative, .up_right, .positive, .back }), .lengths = .of(&[_]u16{ 26, 9, 95, 177 }) };
+
+    const walked = (try tree(arena.allocator(), forked, .{ .v = 9, .h = 0 }, .{ .v = 0, .h = 75 })).?;
+
+    try std.testing.expectEqual(5, walked.len);
+    try std.testing.expectEqual(Point{ .v = -95, .h = 203 }, walked[3].to);
+    try std.testing.expectEqual(Point{ .v = 0, .h = 26 }, walked[4].from);
+    try std.testing.expectEqual(Point{ .v = 0, .h = 75 }, walked[4].to);
 }
 
 test wire {

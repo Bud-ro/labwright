@@ -9,7 +9,8 @@ const Slice = @import("slice.zig").Slice;
 
 /// DRAFT: The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn
 /// a quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is
-/// not stored.
+/// not stored; a path may fork as a tree does, to runs that reach no end, and its last run then leaves the fork its
+/// last `back` returns to.
 pub const Route = extern struct {
     shape: Shape = .none,
     /// DRAFT: the directions the first run leaves in: one, or several where a tree forks at its first point
@@ -28,7 +29,7 @@ pub const Route = extern struct {
         none,
         /// DRAFT: one point and no run
         point,
-        /// DRAFT: a line of runs from the first end to the second
+        /// DRAFT: runs from the first end to the second
         path,
         /// DRAFT: runs that fork to reach three ends or more
         tree,
