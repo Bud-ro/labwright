@@ -74,6 +74,8 @@ pub const Object = extern struct {
     /// those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a flat
     /// sequence for what it holds but its labels
     area: Rect = .{},
+    // TODO: not decoded; on constants, DCOs, terminals and some controls.
+    dsw: i32 = 0,
     // TODO: a document whose types are not decoded keeps type_desc_index in `rest`, as the number it stores.
     type_desc_index: ?*const *const Type = null,
     /// DRAFT: the member `kind` names, the object's members of its kind; a null pointer for kind `other`
@@ -534,6 +536,8 @@ pub const Frame = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Frame){ .index, .ranges };
     objects: Slice(*const Object) = .empty,
     signals: Slice(*const Object) = .empty,
+    // TODO: not decoded.
+    first_node_idx: i32 = 0,
     background_color: Color = .{},
     /// DRAFT: its place among the frames of its structure; 0 for a diagram's own frame
     index: u32 = 0,
@@ -615,6 +619,8 @@ pub const Node = extern struct {
     short_count: i32 = 0,
     // TODO: not decoded.
     clump_num: i32 = 0,
+    // TODO: not decoded; of a structure other than a flat sequence, a formula node or a MATLAB script node.
+    type_bounds: Rect = .{},
     /// DRAFT: of a formula node or a script node, the color of its text
     fg_color: Color = .{},
     /// DRAFT: of a formula node or a script node, the color behind its text
@@ -803,6 +809,10 @@ pub const CaseStructure = extern struct {
     structure: Structure = .{},
     /// DRAFT: the frame that runs when no selector value matches
     select_default_case: i32 = 0,
+    // TODO: not decoded.
+    select_sel_lab_flags: i32 = 0,
+    // TODO: not decoded.
+    select_n_right_type: i32 = 0,
     /// DRAFT: the values of the selector that choose each frame
     select_range_list: Slice(CaseRange) = .empty,
     // TODO: a range holds its low and high in 32 bits; a list whose values do not fit stays in `rest`.
@@ -932,6 +942,8 @@ pub const Terminal = extern struct {
     prim_index: i32 = 0,
     // TODO: on a primitive's terminal; what it counts is not established.
     parm_index: i32 = 0,
+    // TODO: not decoded; on a primitive's terminal.
+    inplace: i32 = 0,
     /// DRAFT: of the indexer of a tunnel or a conditional terminal of a For Loop, the tunnel it serves
     tunnel_ref: ?*const Object = null,
     /// DRAFT: of a terminal of a Bundle or Unbundle By Name node, the place of the member of the cluster it names
@@ -1133,6 +1145,8 @@ pub const Part = extern struct {
     buf_value: Slice(Slice(u8)) = .empty,
     /// DRAFT: of the display of a number, the format it shows the number in, such as %.2f
     format_style: Slice(u8) = .empty,
+    // TODO: not decoded; of a case selector label.
+    n_vis_items: i32 = 0,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.
@@ -1148,6 +1162,20 @@ pub const Control = extern struct {
 
     cosm: Cosm = .{},
     parts: Slice(*const Object) = .empty,
+    // TODO: not decoded.
+    part_role: i32 = 0,
+    // TODO: not decoded.
+    mouse_wheel_support: i32 = 0,
+    // TODO: not decoded; of a boolean.
+    min_but_size: Point = .{},
+    /// DRAFT: of a cluster or radio buttons, the pane that holds the controls of its members
+    pane_hierarchy: ?*const Object = null,
+    /// DRAFT: of an array, the control of its element; of a refnum, the control of the data it refers to
+    ddo_ref: ?*const Object = null,
+    // TODO: not decoded; of an array.
+    fpga_implementation: i32 = 0,
+    // TODO: not decoded; of an array.
+    fpga_enable_bounds_mux: bool = false,
     /// DRAFT: of a table, a listbox or a graph legend, the color of its border
     border_color: Color = .{},
     /// DRAFT: of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where
@@ -1182,6 +1210,8 @@ pub const Dco = extern struct {
     /// DRAFT: the panel terminal of the block diagram that stands for it; null where none does
     terminal: ?*const Object = null,
     con_num: i32 = 0,
+    // TODO: not decoded.
+    term_list_length: i32 = 0,
     // TODO: of a path, a refnum, a time stamp and the other types whose default value is not known, and of a
     // cluster that holds one, the member holds no bytes where the file stores no value.
     /// DRAFT: the value the control holds when the VI is loaded, of the object's type

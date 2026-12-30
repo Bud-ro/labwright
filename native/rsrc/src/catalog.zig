@@ -324,6 +324,9 @@ pub const fields = [_]Field{
 
 pub const KindOf = struct { kind: Object.Kind, classes: []const Object.Class };
 
+/// DRAFT: The classes of the objects of kind control.
+pub const control_classes = [_]Object.Class{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend };
+
 /// DRAFT: The kind of the objects of each class; an object of a class not named here is of kind `other`.
 pub const kinds = [_]KindOf{
     .{ .kind = .frame, .classes = &.{ .frame, .math_script_frame } },
@@ -347,7 +350,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .terminal_cluster, .item_list, .numeric_display, .case_selector_label } },
     .{ .kind = .constant, .classes = &.{.constant} },
-    .{ .kind = .control, .classes = &.{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend } },
+    .{ .kind = .control, .classes = &control_classes },
     .{ .kind = .dco, .classes = &.{.dco} },
     .{ .kind = .pane, .classes = &.{.pane} },
     .{ .kind = .arrow, .classes = &.{.attachment_arrow} },
@@ -412,7 +415,9 @@ pub const always = [_]Always{
     .{ .field = .border_node_pairs, .classes = &.{.in_place_element_structure} },
     .{ .field = .p_bounds, .classes = &.{.root} },
     .{ .field = .d_bounds, .classes = &.{.root} },
-    .{ .field = .mouse_wheel_support, .classes = &.{.panel_root}, .from = .{ .major = 13, .minor = 0 } },
+    .{ .field = .mouse_wheel_support, .classes = &control_classes ++ .{.panel_root}, .from = .{ .major = 13, .minor = 0 } },
+    .{ .field = .fpga_implementation, .classes = &.{.array}, .from = .{ .major = 12, .minor = 0 } },
+    .{ .field = .fpga_enable_bounds_mux, .classes = &.{.array}, .from = .{ .major = 14, .minor = 0 } },
 };
 
 /// DRAFT: The fields LabVIEW writes only where their value differs from the default value of the object's type.

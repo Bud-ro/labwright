@@ -903,6 +903,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         model.Object.Flags => return if (v.kind == .number) .{ .word = @bitCast(v.as.number) } else null,
         u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
+        bool => return if (v.kind == .boolean) v.as.boolean else null,
         model.Wire.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
         ?*const *const Type => return if (v.kind == .type) v.as.type else null,
         ?*const Object => return switch (v.kind) {
@@ -1052,6 +1053,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         model.Object.Flags => .{ .kind = .number, .as = .{ .number = @bitCast(v.word) } },
         u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v) } },
         i32 => .{ .kind = .number, .as = .{ .number = v } },
+        bool => .{ .kind = .boolean, .as = .{ .boolean = v } },
         model.Wire.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
         ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
         ?*const Object => pointed(o, v),

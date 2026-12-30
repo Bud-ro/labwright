@@ -419,12 +419,8 @@ const RangeCounts = struct {
     pub fn object(s: *RangeCounts, o: *const lw.tree.Object) void {
         if (o.kind != .case_structure) return;
         const n = rangesOf(o.as.case_structure).len;
-        for (o.rest.items()) |f| {
-            if (f.id != .select_n_right_type) continue;
-            if (f.value.kind != .number or f.value.as.number != n) s.ctx.fail("case structure {d} states {d} ranges and holds {d}", .{ o.oid, f.value.as.number, n });
-            return;
-        }
-        if (n != 0) s.ctx.fail("case structure {d} holds {d} ranges and states none", .{ o.oid, n });
+        const stated = o.as.case_structure.select_n_right_type;
+        if (stated != n) s.ctx.fail("case structure {d} states {d} ranges and holds {d}", .{ o.oid, stated, n });
     }
 };
 
