@@ -112,8 +112,8 @@ pub fn terminal(o: *const Object) void {
         if (h.node) |n| {
             if (n.kind == .primitive and d.kind == .terminal) h.area = shift(h.area, iconOffset(n));
         }
-        if (d.class == .call_library_terminal and h.direction == .source) {
-            if (h.node) |n| h.area = mirrored(h.area, n.area);
+        if (h.node) |n| {
+            if (h.direction == .source and sharesWithSink(n, o) and middle(h.area).h < middle(n.area).h) h.area = mirrored(h.area, n.area);
         }
         h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
     } else if (d.kind == .constant) {
@@ -123,8 +123,18 @@ pub fn terminal(o: *const Object) void {
     }
 }
 
-/// DRAFT: `r` reflected across the vertical line through the middle of `across`: where the output of a parameter of
-/// a shared library call lies, across the node from its input, whose place the two share as one term_bounds.
+/// DRAFT: Whether a sink of node `n` other than terminal `t` holds the part `t` holds: an input and an output that
+/// one part draws, as those of a parameter of a shared library call or of a row of Scan From String are.
+fn sharesWithSink(n: *const Object, t: *const Object) bool {
+    if (!n.kind.is(model.Node)) return false;
+    for (n.as.node.terminals.items()) |x| {
+        if (x != t and x.as.terminal_holder.dco_ref == t.as.terminal_holder.dco_ref and x.as.terminal_holder.direction == .sink) return true;
+    }
+    return false;
+}
+
+/// DRAFT: `r` reflected across the vertical line through the middle of `across`: where an output lies whose part an
+/// input of its node shares and stores on the left half of the node, across the node from that input.
 fn mirrored(r: Rect, across: Rect) Rect {
     return .{ .top = r.top, .bottom = r.bottom, .left = across.left +% across.right -% r.right, .right = across.left +% across.right -% r.left };
 }

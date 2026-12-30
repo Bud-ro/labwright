@@ -3722,9 +3722,9 @@ struct lw_terminal_holder {
   lw_terminal_holder_role role;
   // Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it, on a
   // terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig`
-  // `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library
-  // call; of a panel terminal its own, of a constant's terminal the frame of the control that shows its
-  // value, else that control but its label
+  // `iconOffset` works out, and reflected across the node for an output whose part an input of its node
+  // shares on its left half; of a panel terminal its own, of a constant's terminal the frame of the control
+  // that shows its value, else that control but its label
   lw_rect area;
   // Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
   // part that draws it and 8 left on the strip by which a cluster enters a Bundle node
