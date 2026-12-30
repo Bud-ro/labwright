@@ -367,9 +367,10 @@ fn ends(arena: std.mem.Allocator, terminals: []const ?*const Object, runs: []con
     var n: usize = 1;
     for (runs, 0..) |run, k| {
         if (!endsAt(runs, k)) continue;
-        const t = leafEnd(terminals, out[0..n], run.to) orelse continue;
-        out[n] = .{ .terminal = t, .segment = @intCast(k), .point = run.to, .heading = headingOf(run.from, run.to) };
-        n += 1;
+        while (leafEnd(terminals, out[0..n], run.to)) |t| {
+            out[n] = .{ .terminal = t, .segment = @intCast(k), .point = run.to, .heading = headingOf(run.from, run.to) };
+            n += 1;
+        }
     }
     return out[0..n];
 }

@@ -600,7 +600,7 @@ pub const Wire = extern struct {
     /// end; none where that point is not known or the route is not walked
     segments: Slice(Segment) = .empty,
     /// DRAFT: where the segments meet the ends, the first end first, then the others in the order the runs reach
-    /// them; an end no run is found to meet is not listed
+    /// them, every end at a leaf's point met there; an end no run is found to meet is not listed
     ends: Slice(End) = .empty,
     /// DRAFT: the points where LabVIEW draws a dot on the wire, each once: those where its route forks at a turn
     junctions: Slice(Point) = .empty,

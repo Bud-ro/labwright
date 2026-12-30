@@ -6999,7 +6999,7 @@ final class LwWire extends LwView {
   List<LwSegment> get segments => LwSlice<LwSegment>._(address + 136, 10, LwSegment._, _owner);
 
   /// Computed by parse: where the segments meet the ends, the first end first, then the others in the order the
-  /// runs reach them; an end no run is found to meet is not listed
+  /// runs reach them, every end at a leaf's point met there; an end no run is found to meet is not listed
   List<LwEnd> get ends => LwSlice<LwEnd>._(address + 152, 24, LwEnd._, _owner);
 
   /// Computed by parse: the points where LabVIEW draws a dot on the wire, each once: those where its route

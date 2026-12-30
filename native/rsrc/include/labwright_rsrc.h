@@ -3539,7 +3539,7 @@ struct lw_wire {
   // its first end; none where that point is not known or the route is not walked
   lw_slice_segment segments;
   // Computed by parse: where the segments meet the ends, the first end first, then the others in the order
-  // the runs reach them; an end no run is found to meet is not listed
+  // the runs reach them, every end at a leaf's point met there; an end no run is found to meet is not listed
   lw_slice_end ends;
   // Computed by parse: the points where LabVIEW draws a dot on the wire, each once: those where its route
   // forks at a turn
