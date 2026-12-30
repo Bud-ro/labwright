@@ -27,7 +27,9 @@ const list_mark = "\x00\x01";
 const entry_mark = "\x00\x02";
 const no_words = "\x00\x00";
 const end_mark = "\x00\x03";
-const path_forms = [_]*const [4]u8{"PTH0"};
+const path_form = "PTH0";
+const utf8_path_form = "PTH2";
+const absolute_tag = "abs ";
 const empty_path_tail = "\x00\x00\x00\x00";
 const no_users = "\x00\x00\x00\x00";
 const empty_even_text = "\x00\x00";
@@ -392,9 +394,13 @@ fn qualified(c: anytype, v: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
 
 /// DRAFT: A path as LabVIEW stores it: four characters, a word that counts what follows, then a
 /// half-word kind, a half-word that counts the components and the components as Pascal strings; a path
-/// of no bytes, followed by four zero bytes, records none.
+/// of no bytes, followed by four zero bytes, records none. A path that holds a character outside ASCII
+/// takes the form of `utf8Path`.
 pub fn path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
-    try c.constant(path_forms[0]);
+    if (@TypeOf(c.*).reads) {
+        if (c.body.len - c.at >= utf8_path_form.len and std.mem.eql(u8, c.body[c.at..][0..utf8_path_form.len], utf8_path_form)) return utf8Path(c, p);
+    } else if (!ascii(p)) return utf8Path(c, p);
+    try c.constant(path_form);
     if (@TypeOf(c.*).reads) {
         var len: u32 = undefined;
         try c.int(u32, &len);
@@ -408,14 +414,7 @@ pub fn path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
         p.kind = @fromBackingInt(@intCast(kind));
         try c.list(u16, Slice(u8), &p.components, codec.pascal);
         if (c.at != end or p.kind == .none) return @TypeOf(c.*).refused;
-        p.base = .file_system;
-        if (p.kind != .absolute or p.components.len == 0) return;
-        for (std.enums.values(Path.Base)[1..]) |b| {
-            if (!std.mem.eql(u8, p.components.items()[0].items(), b.marker())) continue;
-            p.base = b;
-            p.components = .of(p.components.items()[1..]);
-            break;
-        }
+        based(p);
     } else {
         const len_at = c.out.items.len;
         try c.constant(&@as([4]u8, @splat(0)));
@@ -435,6 +434,73 @@ pub fn path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
         const len = std.math.cast(u32, c.out.items.len - len_at - word) orelse return @TypeOf(c.*).refused;
         std.mem.writeInt(u32, c.out.items[len_at..][0..word], len, .big);
     }
+}
+
+/// DRAFT: Takes the first component of an absolute path `p` as its base where it is the marker of one.
+fn based(p: *Path) void {
+    p.base = .file_system;
+    if (p.kind != .absolute or p.components.len == 0) return;
+    for (std.enums.values(Path.Base)[1..]) |b| {
+        if (!std.mem.eql(u8, p.components.items()[0].items(), b.marker())) continue;
+        p.base = b;
+        p.components = .of(p.components.items()[1..]);
+        break;
+    }
+}
+
+/// DRAFT: Whether every character of the components of `p` is ASCII.
+fn ascii(p: *const Path) bool {
+    for (p.components.items()) |x| {
+        for (x.items()) |b| if (!std.ascii.isAscii(b)) return false;
+    }
+    return true;
+}
+
+/// DRAFT: A path one of whose components holds a character outside ASCII, which LabVIEW stores in UTF-8: four characters, a word that counts what follows, four characters that name its
+/// kind, then each component after a half-word that counts its bytes.
+fn utf8Path(c: anytype, p: *Path) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    try c.constant(utf8_path_form);
+    // TODO: the characters that name a kind of path but absolute are not known.
+    if (C.reads) {
+        var len: u32 = undefined;
+        try c.int(u32, &len);
+        if (len < absolute_tag.len or len > c.body.len - c.at) return C.refused;
+        const all = c.body[c.at..][absolute_tag.len..len];
+        try c.constant(absolute_tag);
+        var count: usize = 0;
+        var k: usize = 0;
+        while (k < all.len) : (count += 1) {
+            if (all.len - k < 2) return C.refused;
+            k += 2 + std.mem.readInt(u16, all[k..][0..2], .big);
+        }
+        if (k != all.len) return C.refused;
+        const parts = try c.arena.alloc(Slice(u8), count);
+        for (parts) |*x| {
+            var n: u16 = undefined;
+            try c.int(u16, &n);
+            try c.run(n, x);
+            if (!std.unicode.utf8ValidateSlice(x.items())) return C.refused;
+        }
+        p.* = .{ .kind = .absolute, .components = .of(parts) };
+        based(p);
+        return;
+    }
+    if (p.kind != .absolute) return C.refused;
+    const len_at = c.out.items.len;
+    try c.constant(&@as([4]u8, @splat(0)));
+    try c.constant(absolute_tag);
+    var marker: Slice(u8) = .of(p.base.marker());
+    if (p.base != .file_system) try utf8Component(c, &marker);
+    for (p.components.items()) |*x| try utf8Component(c, x);
+    const len = std.math.cast(u32, c.out.items.len - len_at - word) orelse return C.refused;
+    std.mem.writeInt(u32, c.out.items[len_at..][0..word], len, .big);
+}
+
+fn utf8Component(c: anytype, x: *const Slice(u8)) @TypeOf(c.*).Error!void {
+    const n = std.math.cast(u16, x.len) orelse return @TypeOf(c.*).refused;
+    try c.int(u16, &n);
+    try c.run(x.len, x);
 }
 
 fn basicPath(c: anytype, l: *Link) @TypeOf(c.*).Error!void {

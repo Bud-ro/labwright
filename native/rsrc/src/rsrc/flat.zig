@@ -732,4 +732,12 @@ test value {
     try std.testing.expectEqual(1, members[1].as.double);
     try std.testing.expectEqual(2, std.mem.bytesToValue(f64, members[2].as.array.numbers.items()));
     try std.testing.expectEqualSlices(u8, bytes, (try write(a, .windows_1252, &waveform, &v)).?);
+
+    const path = testType(.path);
+    const components = [_]Slice(u8){ .of("C:"), .of("\xc3\xa9") };
+    const p: Path = .{ .kind = .absolute, .components = .of(&components) };
+    const utf8 = (try write(a, .windows_1252, &path, &.{ .kind = .path, .as = .{ .path = &p } })).?;
+
+    try std.testing.expectEqualSlices(u8, "PTH2\x00\x00\x00\x0cabs \x00\x02C:\x00\x02\xc3\xa9", utf8);
+    try std.testing.expectEqualStrings("\xc3\xa9", (try read(a, a, .windows_1252, &path, utf8)).?.as.path.components.items()[1].items());
 }
