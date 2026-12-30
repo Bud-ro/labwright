@@ -2244,6 +2244,20 @@ extension type const LwCompoundArithmeticOperation(int value) {
   };
 }
 
+/// What LabVIEW found of a wire when it last checked the block diagram.
+extension type const LwWireState(int bits) {
+  bool get unknown0 => bits & 1 != 0;
+
+  /// the wire is broken other than by a loose end, as one with no source or several is: LabVIEW draws it black
+  /// and dashed, and last drew it as of no type
+  bool get broken => bits & 2 != 0;
+  bool get unknown2 => bits & 4 != 0;
+
+  /// an end of the wire meets no terminal: it joins fewer than two, or its route ends where none lies
+  bool get looseEnd => bits & 8 != 0;
+  int get unknown4 => bits >> 4 & 268435455;
+}
+
 /// What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array
 /// that of its element, and the depth of the drawing. All zero where LabVIEW records none.
 extension type const LwWireSignalKind(int bits) {
@@ -6822,7 +6836,7 @@ final class LwWireStruct extends Struct {
   external Pointer<Pointer<LwTypeStruct>> type;
   external Pointer<LwObjectStruct> label;
   external Pointer<LwObjectStruct> description;
-  @Int32()
+  @Uint32()
   external int signalState;
   @Uint16()
   external int lastSignalKind;
@@ -6845,7 +6859,8 @@ final class LwWire extends LwView {
   /// wire has none or several, as a broken wire has
   LwObject? get source => _maybe(_ptr(address + 16), (p) => LwObject._(p, _owner));
 
-  /// Computed by parse: the wire has a loose end: it joins fewer than two terminals
+  /// Computed by parse: LabVIEW draws the wire broken, black and dashed: its signal_state says it is broken or
+  /// has a loose end
   bool get broken => _u8(address + 24) != 0;
 
   /// Computed by parse: the wire that first carries the value this one carries: through each tunnel whose
@@ -6859,7 +6874,7 @@ final class LwWire extends LwView {
 
   /// the texts that describe the wire
   LwObject? get description => _maybe(_ptr(address + 56), (p) => LwObject._(p, _owner));
-  int get signalState => _i32(address + 64);
+  LwWireState get signalState => LwWireState(_u32(address + 64));
 
   /// what LabVIEW last drew the wire as
   LwWireSignalKind get lastSignalKind => LwWireSignalKind(_u16(address + 68));

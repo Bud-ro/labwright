@@ -274,6 +274,41 @@ const LibraryPaths = struct {
     }
 };
 
+const WireStates = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *WireStates, o: *const lw.tree.Object) void {
+        if (o.kind != .wire) return;
+        const w = o.as.wire;
+        const state = w.signal_state;
+        if (state.broken and (state.unknown_0 or w.last_signal_kind.code != .untyped)) s.ctx.fail("broken wire {d} sets bit 0 or was last drawn as {t}", .{ o.oid, w.last_signal_kind.code });
+        var joined: usize = 0;
+        for (w.terminals.items()) |end| {
+            if (end != null) joined += 1;
+        }
+        const loose = joined < 2 or (w.segments.len > 0 and leaves(w.segments.items()) > joined);
+        if (w.segments.len == 0 and joined >= 2) return;
+        if (loose != state.loose_end) s.ctx.fail("wire {d} of {d} terminals, whose route has {d} ends, has loose_end {}", .{ o.oid, joined, leaves(w.segments.items()), state.loose_end });
+    }
+
+    /// DRAFT: How many points of `segments` end exactly one run.
+    fn leaves(segments: anytype) usize {
+        var n: usize = 0;
+        for (segments, 0..) |g, k| {
+            for ([2]lw.tree.Point{ g.from, g.to }, 0..) |p, side| {
+                var meets: usize = 0;
+                for (segments, 0..) |h, j| {
+                    if (std.meta.eql(h.from, p) and !(j == k and side == 0)) meets += 1;
+                    if (std.meta.eql(h.to, p) and !(j == k and side == 1)) meets += 1;
+                }
+                if (meets == 0) n += 1;
+            }
+        }
+        return n;
+    }
+};
+
 const OneSource = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -689,7 +724,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },
-    .{ .name = "wires_have_one_source", .statement = "every wire that is not broken has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .vi = check(OneSource, true) }, .expect = .{ .documents = 8, .violations = 14, .reason = "12 wires of two ends that are both sinks, 9 of them in templates and examples of the JKI State Machine whose subVI terminals own parts that are no indicators, and 2 of three ends that are all tunnels of case structures, in two snippets of LabVIEW 9.0 whose pictures draw them broken" } },
+    .{ .name = "wires_have_one_source", .statement = "every wire that LabVIEW does not record as broken has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .vi = check(OneSource, true) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the two wires of Open Serial Session.vi whose two ends are both sinks, whose signal_state says neither broken nor loose_end" } },
+    .{ .name = "wire_states", .statement = "a wire whose signal_state says broken sets no bit 0 and was last drawn as of no type, and one says loose_end exactly where the wire joins fewer than two terminals or its route has more ends than the terminals it joins, where the route is walked", .check = .{ .vi = check(WireStates, true) }, .expect = .{ .documents = 1, .violations = 4, .reason = "4 wires of one VI that say loose_end but join two terminals along a route of two ends, all last drawn as of no type; what leaves them loose is not established" } },
     .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .vi = check(Indexers, true) } },
     .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a border_node_pair is named by exactly one pair", .check = .{ .vi = check(InPlacePairs, true) } },
     .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dco_agg_ref names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .vi = check(InPlaceRoles, true) } },

@@ -558,7 +558,7 @@ pub const Wire = extern struct {
     /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
     source: ?*const Object = null,
-    /// DRAFT: the wire has a loose end: it joins fewer than two terminals
+    /// DRAFT: LabVIEW draws the wire broken, black and dashed: its signal_state says it is broken or has a loose end
     broken: bool = false,
     /// DRAFT: the wire that first carries the value this one carries: through each tunnel whose
     /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
@@ -569,8 +569,7 @@ pub const Wire = extern struct {
     label: ?*const Object = null,
     /// DRAFT: the texts that describe the wire
     description: ?*const Object = null,
-    // TODO: not decoded.
-    signal_state: i32 = 0,
+    signal_state: State = .{},
     /// DRAFT: what LabVIEW last drew the wire as
     last_signal_kind: SignalKind = .{},
     /// DRAFT: the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where it gives none
@@ -585,6 +584,21 @@ pub const Wire = extern struct {
     ends: Slice(End) = .empty,
     /// DRAFT: the points where LabVIEW draws a dot on the wire, each once: those where its route forks at a turn
     junctions: Slice(Point) = .empty,
+
+    /// DRAFT: What LabVIEW found of a wire when it last checked the block diagram.
+    pub const State = packed struct(u32) {
+        // TODO: set on almost every wire that is not broken and on no wire that is; what it says is not established.
+        unknown_0: bool = false,
+        /// DRAFT: the wire is broken other than by a loose end, as one with no source or several is: LabVIEW draws it
+        /// black and dashed, and last drew it as of no type
+        broken: bool = false,
+        // TODO: not decoded.
+        unknown_2: bool = false,
+        /// DRAFT: an end of the wire meets no terminal: it joins fewer than two, or its route ends where none lies
+        loose_end: bool = false,
+        // TODO: not decoded; bits 4, 5, 8 and 12 to 14 are set on some wires.
+        unknown_4: u28 = 0,
+    };
 
     /// DRAFT: What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an
     /// array that of its element, and the depth of the drawing. All zero where LabVIEW records none.

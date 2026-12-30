@@ -1602,6 +1602,18 @@ typedef enum lw_compound_arithmetic_operation : uint8_t {
   LW_COMPOUND_ARITHMETIC_OPERATION_EXCLUSIVE_OR = 4,
 } lw_compound_arithmetic_operation;
 
+// What LabVIEW found of a wire when it last checked the block diagram.
+typedef uint32_t lw_wire_state;
+#define LW_WIRE_STATE_UNKNOWN_0 0x1u
+// the wire is broken other than by a loose end, as one with no source or several is: LabVIEW draws it black
+// and dashed, and last drew it as of no type
+#define LW_WIRE_STATE_BROKEN 0x2u
+#define LW_WIRE_STATE_UNKNOWN_2 0x4u
+// an end of the wire meets no terminal: it joins fewer than two, or its route ends where none lies
+#define LW_WIRE_STATE_LOOSE_END 0x8u
+#define LW_WIRE_STATE_UNKNOWN_4 0xfffffff0u
+#define LW_WIRE_STATE_UNKNOWN_4_SHIFT 4
+
 // What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array
 // that of its element, and the depth of the drawing. All zero where LabVIEW records none.
 typedef uint16_t lw_wire_signal_kind;
@@ -3441,7 +3453,8 @@ struct lw_wire {
   // Computed by parse: the terminal that gives the wire its value, the one end that is no sink; null where
   // the wire has none or several, as a broken wire has
   const lw_object *source;
-  // Computed by parse: the wire has a loose end: it joins fewer than two terminals
+  // Computed by parse: LabVIEW draws the wire broken, black and dashed: its signal_state says it is broken or
+  // has a loose end
   bool broken;
   // Computed by parse: the wire that first carries the value this one carries: through each tunnel whose
   // source is the one wired side opposite, which does not index; this wire where nothing passes it a value
@@ -3452,7 +3465,7 @@ struct lw_wire {
   const lw_object *label;
   // the texts that describe the wire
   const lw_object *description;
-  int32_t signal_state;
+  lw_wire_state signal_state;
   // what LabVIEW last drew the wire as
   lw_wire_signal_kind last_signal_kind;
   // Computed by parse: the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where
@@ -4157,6 +4170,7 @@ static_assert(sizeof(lw_build_array_terminal_flags) == 4, "lw_build_array_termin
 static_assert(sizeof(lw_conditional_terminal_flags) == 4, "lw_conditional_terminal_flags");
 static_assert(sizeof(lw_type_function_connector) == 2, "lw_type_function_connector");
 static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithmetic_operation");
+static_assert(sizeof(lw_wire_state) == 4, "lw_wire_state");
 static_assert(sizeof(lw_wire_signal_kind) == 2, "lw_wire_signal_kind");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");

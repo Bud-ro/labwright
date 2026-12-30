@@ -1075,6 +1075,12 @@
    {"name":"and","value":2},
    {"name":"or","value":3},
    {"name":"exclusive_or","value":4}]},
+  {"kind":"flags","name":"WireState","c_name":"lw_wire_state","backing":"u32","doc":"What LabVIEW found of a wire when it last checked the block diagram.","fields":[
+   {"name":"unknown_0","bit":0,"type":"bool"},
+   {"name":"broken","bit":1,"type":"bool","doc":"the wire is broken other than by a loose end, as one with no source or several is: LabVIEW draws it black and dashed, and last drew it as of no type"},
+   {"name":"unknown_2","bit":2,"type":"bool"},
+   {"name":"loose_end","bit":3,"type":"bool","doc":"an end of the wire meets no terminal: it joins fewer than two, or its route ends where none lies"},
+   {"name":"unknown_4","bit":4,"type":"u28"}]},
   {"kind":"flags","name":"WireSignalKind","c_name":"lw_wire_signal_kind","backing":"u16","doc":"What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array that of its element, and the depth of the drawing. All zero where LabVIEW records none.","fields":[
    {"name":"code","bit":0,"type":{"ref":"TypeCode"}},
    {"name":"depth","bit":8,"type":"u4"},
@@ -1941,12 +1947,12 @@
   {"kind":"struct","name":"Wire","c_name":"lw_wire","size":184,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"},"nullable":true}},"offset":0},
    {"name":"source","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16,"computed":true,"doc":"the terminal that gives the wire its value, the one end that is no sink; null where the wire has none or several, as a broken wire has"},
-   {"name":"broken","type":"bool","offset":24,"computed":true,"doc":"the wire has a loose end: it joins fewer than two terminals"},
+   {"name":"broken","type":"bool","offset":24,"computed":true,"doc":"LabVIEW draws the wire broken, black and dashed: its signal_state says it is broken or has a loose end"},
    {"name":"net","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"computed":true,"doc":"the wire that first carries the value this one carries: through each tunnel whose source is the one wired side opposite, which does not index; this wire where nothing passes it a value"},
    {"name":"type","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":40,"computed":true,"doc":"the type of its source, that of the part that draws the source where the source names none: of the inner side of a tunnel that indexes, the tunnel's indexer"},
    {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":48},
    {"name":"description","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":56,"doc":"the texts that describe the wire"},
-   {"name":"signal_state","type":"i32","offset":64},
+   {"name":"signal_state","type":{"ref":"WireState"},"offset":64},
    {"name":"last_signal_kind","type":{"ref":"WireSignalKind"},"offset":68,"doc":"what LabVIEW last drew the wire as"},
    {"name":"dimensions","type":"u32","offset":72,"computed":true,"doc":"the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where it gives none"},
    {"name":"compressed_wire_table","type":{"ref":"Route"},"offset":80,"doc":"the route the wire takes"},

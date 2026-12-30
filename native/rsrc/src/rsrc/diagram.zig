@@ -216,10 +216,8 @@ fn wire(o: *const Object) void {
     const w = o.as.wire;
     var source: ?*const Object = null;
     var sources: usize = 0;
-    var joined: usize = 0;
     for (w.terminals.items()) |end| {
         const t = end orelse continue;
-        joined += 1;
         t.as.terminal_holder.wire = o;
         if (t.as.terminal_holder.direction == .source) {
             sources += 1;
@@ -227,7 +225,7 @@ fn wire(o: *const Object) void {
         }
     }
     w.source = if (sources == 1) source else null;
-    w.broken = joined < 2;
+    w.broken = w.signal_state.broken or w.signal_state.loose_end;
     w.dimensions = w.last_signal_kind.dimensions() orelse 0;
     const s = w.source orelse return;
     w.type = s.type_desc_index orelse partType(s);

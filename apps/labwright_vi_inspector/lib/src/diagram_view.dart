@@ -417,6 +417,9 @@ Color bdDimDisabled(Color color) {
   );
 }
 
+const Color kBdBrokenWireColor = Color(0xFF000000);
+const int _brokenDashCycle = 8;
+
 const Map<WireStyle, List<int>> kBdWireStrokeCycles = {
   WireStyle.zigzag: [0x02, 0x06, 0x04, 0x06],
   WireStyle.chainLink: [0x04, 0x0e, 0x0a, 0x0e],
@@ -436,7 +439,7 @@ const Map<WireStyle, int> kBdWireCyclePhase = {
 };
 
 (int, int) bdWireStrokeBand(WireStyle style) => switch (style) {
-  WireStyle.solid1px || WireStyle.dotted => (0, 0),
+  WireStyle.solid1px || WireStyle.dotted || WireStyle.broken => (0, 0),
   WireStyle.solid2px ||
   WireStyle.dottedAlternating ||
   WireStyle.zigzag => (-1, 0),
@@ -2440,7 +2443,9 @@ class BdDiagramPainter extends CustomPainter {
     LwObject wire,
     SceneObject object,
   ) {
-    var color = wireColor(wire) ?? kBdWireColor;
+    var color = wire.wire!.broken
+        ? kBdBrokenWireColor
+        : wireColor(wire) ?? kBdWireColor;
     var errorBraid = false;
     if (measuredWireStyle(wire) == WireStyle.braid) {
       errorBraid =
@@ -3128,6 +3133,13 @@ class BdDiagramPainter extends CustomPainter {
       case WireStyle.hollowDouble:
         canvas.drawRect(span(-1, -1), fill);
         canvas.drawRect(span(1, 1), fill);
+      case WireStyle.broken:
+        for (var v = lo; v <= hi; v++) {
+          final (x, y) = abs(v, 0);
+          if ((x + y) % _brokenDashCycle < _brokenDashCycle ~/ 2) {
+            canvas.drawRect(px(v, 0), fill);
+          }
+        }
       case WireStyle.dotted:
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);

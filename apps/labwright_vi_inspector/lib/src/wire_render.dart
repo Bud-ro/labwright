@@ -20,6 +20,7 @@ enum WireStyle {
   braidDense,
   braidDenseWide,
   weave,
+  broken,
 }
 
 const int _scalarDepth = 1;
@@ -130,6 +131,7 @@ WireStyle? measuredWireStyle(LwObject wire) {
 }
 
 WireStyle wireStyle(LwObject wire) {
+  if (wire.wire!.broken) return WireStyle.broken;
   final kind = _kind(wire);
   final typed = kind.bits != 0;
   var style = measuredWireStyle(wire);
