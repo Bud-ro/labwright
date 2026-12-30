@@ -1007,6 +1007,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         u32 => return if (v.kind == .number) @bitCast(v.as.number) else null,
         i32 => return if (v.kind == .number) v.as.number else null,
         bool => return if (v.kind == .boolean) v.as.boolean else null,
+        f64 => return if (v.kind == .bytes and v.as.bytes.len == 8) @bitCast(std.mem.readInt(u64, v.as.bytes.items()[0..8], .big)) else null,
         model.Wire.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
         ?*const *const Type => {
             if (v.kind == .type) return v.as.type;
@@ -1256,6 +1257,7 @@ fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
         var buf: [route.max_len]u8 = undefined;
         return putLeaf(sink, id, route.encode(get(m, o).*, &buf));
     }
+    if (m.T == f64) return putLeaf(sink, id, &doubleBytes(get(m, o).*));
     if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
@@ -1309,11 +1311,18 @@ fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) erro
         var buf: [route.max_len]u8 = undefined;
         return .{ .kind = .bytes, .as = .{ .bytes = .of(try gpa.dupe(u8, route.encode(get(m, o).*, &buf))) } };
     }
+    if (m.T == f64) return .{ .kind = .bytes, .as = .{ .bytes = .of(try gpa.dupe(u8, &doubleBytes(get(m, o).*))) } };
     if (m.T != Slice(*const Object) and m.T != Slice(?*const Object)) return memberValue(m, o);
     const all = get(m, o).items();
     const items = try gpa.alloc(Item, all.len);
     for (items, all, 0..) |*item, p, at| item.* = .{ .index = @intCast(at), .value = pointed(o, m.id, p) };
     return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(all.len), .items = .of(items) }) } };
+}
+
+fn doubleBytes(x: f64) [8]u8 {
+    var b: [8]u8 = undefined;
+    std.mem.writeInt(u64, &b, @bitCast(x), .big);
+    return b;
 }
 
 /// DRAFT: The value of `v`, of `T`, a member of a struct of a record kind, a record or a run of records or

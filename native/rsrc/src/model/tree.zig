@@ -115,6 +115,7 @@ pub const Object = extern struct {
         label: *Label,
         part: *Part,
         picture_item_part: *PictureItemPart,
+        scale: *Scale,
         constant: *Constant,
         control: *Control,
         dco: *Dco,
@@ -398,6 +399,7 @@ pub const Object = extern struct {
         label,
         part,
         picture_item_part,
+        scale,
         constant,
         control,
         dco,
@@ -1258,6 +1260,31 @@ pub const PictureItem = extern struct {
     fg_color: Color = .{},
     background_color: Color = .{},
     image: GraphicImage = .{},
+};
+
+/// DRAFT: The scale of a graph, a slide or a gauge: the range of values it marks, how it marks them, and the parts
+/// that draw it.
+pub const Scale = extern struct {
+    graphic: Graphic = .{},
+    parts: Slice(*const Object) = .empty,
+    // TODO: not decoded.
+    part_role: i32 = 0,
+    /// DRAFT: the format it shows the values of its markers in, such as %.1f
+    format_style: Slice(u8) = .empty,
+    // TODO: not decoded; of the size of its bounds less the text of its markers.
+    dyn_bounds: Rect = .{},
+    /// DRAFT: the least value it marks
+    scale_d_min: f64 = 0,
+    /// DRAFT: the greatest value it marks
+    scale_d_max: f64 = 0,
+    // TODO: not decoded; often equal to scale_d_min.
+    scale_d_start: f64 = 0,
+    /// DRAFT: the step between its markers
+    scale_d_incr: f64 = 0,
+    // TODO: not decoded; the step between its minor markers.
+    scale_d_min_inc: f64 = 0,
+    // TODO: not decoded; 1 on most scales.
+    scale_d_multiplier: f64 = 0,
 };
 
 /// DRAFT: A constant of a block diagram: the control that shows its value.

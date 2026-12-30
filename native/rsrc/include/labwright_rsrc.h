@@ -240,6 +240,7 @@ typedef struct lw_part lw_part;
 typedef struct lw_label lw_label;
 typedef struct lw_slice_picture_item lw_slice_picture_item;
 typedef struct lw_picture_item_part lw_picture_item_part;
+typedef struct lw_scale lw_scale;
 typedef struct lw_constant lw_constant;
 typedef struct lw_control lw_control;
 typedef struct lw_dco lw_dco;
@@ -588,26 +589,27 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_LABEL = 19,
   LW_OBJECT_KIND_PART = 20,
   LW_OBJECT_KIND_PICTURE_ITEM_PART = 21,
-  LW_OBJECT_KIND_CONSTANT = 22,
-  LW_OBJECT_KIND_CONTROL = 23,
-  LW_OBJECT_KIND_DCO = 24,
-  LW_OBJECT_KIND_PANE = 25,
-  LW_OBJECT_KIND_ARROW = 26,
-  LW_OBJECT_KIND_TIP_STRIP = 27,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 28,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 29,
-  LW_OBJECT_KIND_BUNDLE_BY_NAME = 30,
-  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 31,
-  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 32,
-  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 33,
-  LW_OBJECT_KIND_BORDER_NODE = 34,
-  LW_OBJECT_KIND_BORDER_NODE_PAIR = 35,
-  LW_OBJECT_KIND_ROOT = 36,
-  LW_OBJECT_KIND_PANEL_ROOT = 37,
-  LW_OBJECT_KIND_CONNECTOR_PANE = 38,
-  LW_OBJECT_KIND_ANNEX = 39,
-  LW_OBJECT_KIND_TAB_PAGE = 40,
-  LW_OBJECT_KIND_CONTROL_GROUP = 41,
+  LW_OBJECT_KIND_SCALE = 22,
+  LW_OBJECT_KIND_CONSTANT = 23,
+  LW_OBJECT_KIND_CONTROL = 24,
+  LW_OBJECT_KIND_DCO = 25,
+  LW_OBJECT_KIND_PANE = 26,
+  LW_OBJECT_KIND_ARROW = 27,
+  LW_OBJECT_KIND_TIP_STRIP = 28,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 29,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 30,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 31,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 32,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 33,
+  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 34,
+  LW_OBJECT_KIND_BORDER_NODE = 35,
+  LW_OBJECT_KIND_BORDER_NODE_PAIR = 36,
+  LW_OBJECT_KIND_ROOT = 37,
+  LW_OBJECT_KIND_PANEL_ROOT = 38,
+  LW_OBJECT_KIND_CONNECTOR_PANE = 39,
+  LW_OBJECT_KIND_ANNEX = 40,
+  LW_OBJECT_KIND_TAB_PAGE = 41,
+  LW_OBJECT_KIND_CONTROL_GROUP = 42,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -2998,6 +3000,7 @@ union lw_object_as {
   lw_label *label;
   lw_part *part;
   lw_picture_item_part *picture_item_part;
+  lw_scale *scale;
   lw_constant *constant;
   lw_control *control;
   lw_dco *dco;
@@ -3851,6 +3854,26 @@ struct lw_picture_item_part {
   lw_part part;
   // its picture items, in the order of the states they show; they stand in for the images of the part
   lw_slice_picture_item images;
+};
+
+// The scale of a graph, a slide or a gauge: the range of values it marks, how it marks them, and the parts
+// that draw it.
+struct lw_scale {
+  lw_graphic graphic;
+  lw_slice_object_ptr parts;
+  int32_t part_role;
+  // the format it shows the values of its markers in, such as %.1f
+  lw_slice_u8 format_style;
+  lw_rect dyn_bounds;
+  // the least value it marks
+  double scale_d_min;
+  // the greatest value it marks
+  double scale_d_max;
+  double scale_d_start;
+  // the step between its markers
+  double scale_d_incr;
+  double scale_d_min_inc;
+  double scale_d_multiplier;
 };
 
 // A constant of a block diagram: the control that shows its value.
@@ -5516,6 +5539,19 @@ static_assert(sizeof(lw_picture_item_part) == 168, "lw_picture_item_part");
 static_assert(alignof(lw_picture_item_part) == 8, "lw_picture_item_part");
 static_assert(offsetof(lw_picture_item_part, part) == 0, "lw_picture_item_part.part");
 static_assert(offsetof(lw_picture_item_part, images) == 152, "lw_picture_item_part.images");
+static_assert(sizeof(lw_scale) == 128, "lw_scale");
+static_assert(alignof(lw_scale) == 8, "lw_scale");
+static_assert(offsetof(lw_scale, graphic) == 0, "lw_scale.graphic");
+static_assert(offsetof(lw_scale, parts) == 32, "lw_scale.parts");
+static_assert(offsetof(lw_scale, part_role) == 48, "lw_scale.part_role");
+static_assert(offsetof(lw_scale, format_style) == 56, "lw_scale.format_style");
+static_assert(offsetof(lw_scale, dyn_bounds) == 72, "lw_scale.dyn_bounds");
+static_assert(offsetof(lw_scale, scale_d_min) == 80, "lw_scale.scale_d_min");
+static_assert(offsetof(lw_scale, scale_d_max) == 88, "lw_scale.scale_d_max");
+static_assert(offsetof(lw_scale, scale_d_start) == 96, "lw_scale.scale_d_start");
+static_assert(offsetof(lw_scale, scale_d_incr) == 104, "lw_scale.scale_d_incr");
+static_assert(offsetof(lw_scale, scale_d_min_inc) == 112, "lw_scale.scale_d_min_inc");
+static_assert(offsetof(lw_scale, scale_d_multiplier) == 120, "lw_scale.scale_d_multiplier");
 static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");

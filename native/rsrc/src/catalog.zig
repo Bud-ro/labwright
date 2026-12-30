@@ -359,6 +359,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .item_list, .numeric_display, .case_selector_label } },
     .{ .kind = .picture_item_part, .classes = &.{.terminal_cluster} },
+    .{ .kind = .scale, .classes = &.{.scale} },
     .{ .kind = .constant, .classes = &.{.constant} },
     .{ .kind = .control, .classes = &control_classes },
     .{ .kind = .dco, .classes = &.{.dco} },

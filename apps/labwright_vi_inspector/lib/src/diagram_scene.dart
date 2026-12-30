@@ -133,6 +133,7 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.tunnel ||
   LwObjectKind.shiftRegister ||
   LwObjectKind.propertyItem ||
+  LwObjectKind.scale ||
   LwObjectKind.tipStrip ||
   LwObjectKind.borderNodePair ||
   LwObjectKind.panelRoot ||

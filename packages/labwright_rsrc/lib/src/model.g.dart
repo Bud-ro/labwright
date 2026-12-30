@@ -597,6 +597,7 @@ enum LwObjectKind {
   label,
   part,
   pictureItemPart,
+  scale,
   constant,
   control,
   dco,
@@ -5365,6 +5366,7 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwLabelStruct> label;
   external Pointer<LwPartStruct> part;
   external Pointer<LwPictureItemPartStruct> pictureItemPart;
+  external Pointer<LwScaleStruct> scale;
   external Pointer<LwConstantStruct> constant;
   external Pointer<LwControlStruct> control;
   external Pointer<LwDcoStruct> dco;
@@ -5459,30 +5461,30 @@ final class LwObject extends LwView {
   LwLabelFlags? get objFlagsLabel => _u8(address + 2) == 19 ? LwLabelFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwControlFlags? get objFlagsControl => _u8(address + 2) == 23 ? LwControlFlags(_u32(address + 40)) : null;
+  LwControlFlags? get objFlagsControl => _u8(address + 2) == 24 ? LwControlFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwDcoFlags? get objFlagsDco => _u8(address + 2) == 24 ? LwDcoFlags(_u32(address + 40)) : null;
+  LwDcoFlags? get objFlagsDco => _u8(address + 2) == 25 ? LwDcoFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticFlags? get objFlagsCompoundArithmetic =>
-      _u8(address + 2) == 28 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 29 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminalFlags? get objFlagsCompoundArithmeticTerminal =>
-      _u8(address + 2) == 29 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 30 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBundleByNameFlags? get objFlagsBundleByName =>
-      _u8(address + 2) == 30 ? LwBundleByNameFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 31 ? LwBundleByNameFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminalFlags? get objFlagsBuildArrayTerminal =>
-      _u8(address + 2) == 31 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 32 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminalFlags? get objFlagsConditionalTerminal =>
-      _u8(address + 2) == 32 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 33 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -5511,10 +5513,10 @@ final class LwObject extends LwView {
     11 ||
     12 ||
     13 ||
-    28 ||
-    30 ||
-    33 ||
-    34 => LwNode._(_ptr(address + 72), _owner),
+    29 ||
+    31 ||
+    34 ||
+    35 => LwNode._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -5538,7 +5540,7 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwStructure? get structure => switch (_u8(address + 2)) {
-    10 || 11 || 12 || 13 || 33 => LwStructure._(_ptr(address + 72), _owner),
+    10 || 11 || 12 || 13 || 34 => LwStructure._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -5557,7 +5559,7 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwTerminal? get terminal => switch (_u8(address + 2)) {
-    15 || 16 || 17 || 29 || 31 || 32 => LwTerminal._(_ptr(address + 72), _owner),
+    15 || 16 || 17 || 30 || 32 || 33 => LwTerminal._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -5584,70 +5586,73 @@ final class LwObject extends LwView {
       _u8(address + 2) == 21 ? LwPictureItemPart._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConstant? get constant => _u8(address + 2) == 22 ? LwConstant._(_ptr(address + 72), _owner) : null;
+  LwScale? get scale => _u8(address + 2) == 22 ? LwScale._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwControl? get control => _u8(address + 2) == 23 ? LwControl._(_ptr(address + 72), _owner) : null;
+  LwConstant? get constant => _u8(address + 2) == 23 ? LwConstant._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwDco? get dco => _u8(address + 2) == 24 ? LwDco._(_ptr(address + 72), _owner) : null;
+  LwControl? get control => _u8(address + 2) == 24 ? LwControl._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPane? get pane => _u8(address + 2) == 25 ? LwPane._(_ptr(address + 72), _owner) : null;
+  LwDco? get dco => _u8(address + 2) == 25 ? LwDco._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwArrow? get arrow => _u8(address + 2) == 26 ? LwArrow._(_ptr(address + 72), _owner) : null;
+  LwPane? get pane => _u8(address + 2) == 26 ? LwPane._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwTipStrip? get tipStrip => _u8(address + 2) == 27 ? LwTipStrip._(_ptr(address + 72), _owner) : null;
+  LwArrow? get arrow => _u8(address + 2) == 27 ? LwArrow._(_ptr(address + 72), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwTipStrip? get tipStrip => _u8(address + 2) == 28 ? LwTipStrip._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmetic? get compoundArithmetic =>
-      _u8(address + 2) == 28 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 29 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminal? get compoundArithmeticTerminal =>
-      _u8(address + 2) == 29 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 30 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBundleByName? get bundleByName => _u8(address + 2) == 30 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
+  LwBundleByName? get bundleByName => _u8(address + 2) == 31 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminal? get buildArrayTerminal =>
-      _u8(address + 2) == 31 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 32 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminal? get conditionalTerminal =>
-      _u8(address + 2) == 32 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 33 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwInPlaceElementStructure? get inPlaceElementStructure =>
-      _u8(address + 2) == 33 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 34 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBorderNode? get borderNode => _u8(address + 2) == 34 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
+  LwBorderNode? get borderNode => _u8(address + 2) == 35 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBorderNodePair? get borderNodePair =>
-      _u8(address + 2) == 35 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 36 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwRoot? get root => _u8(address + 2) == 36 ? LwRoot._(_ptr(address + 72), _owner) : null;
+  LwRoot? get root => _u8(address + 2) == 37 ? LwRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPanelRoot? get panelRoot => _u8(address + 2) == 37 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
+  LwPanelRoot? get panelRoot => _u8(address + 2) == 38 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConnectorPane? get connectorPane => _u8(address + 2) == 38 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
+  LwConnectorPane? get connectorPane => _u8(address + 2) == 39 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwAnnex? get annex => _u8(address + 2) == 39 ? LwAnnex._(_ptr(address + 72), _owner) : null;
+  LwAnnex? get annex => _u8(address + 2) == 40 ? LwAnnex._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwTabPage? get tabPage => _u8(address + 2) == 40 ? LwTabPage._(_ptr(address + 72), _owner) : null;
+  LwTabPage? get tabPage => _u8(address + 2) == 41 ? LwTabPage._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwControlGroup? get controlGroup => _u8(address + 2) == 41 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
+  LwControlGroup? get controlGroup => _u8(address + 2) == 42 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
 
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 80, 32, LwField._, _owner);
@@ -5700,6 +5705,7 @@ final class LwObject extends LwView {
     ('label', _ref('Label', label)),
     ('part', _ref('Part', part)),
     ('picture_item_part', _ref('PictureItemPart', pictureItemPart)),
+    ('scale', _ref('Scale', scale)),
     ('constant', _ref('Constant', constant)),
     ('control', _ref('Control', control)),
     ('dco', _ref('Dco', dco)),
@@ -7849,6 +7855,69 @@ final class LwPictureItemPart extends LwView {
   List<(String, Object?)> get memberValues => [('part', _ref('Part', part)), ('images', _refs('PictureItem', images))];
 }
 
+final class LwScaleStruct extends Struct {
+  external LwGraphicStruct graphic;
+  external LwSliceStruct parts;
+  @Int32()
+  external int partRole;
+  external LwSliceStruct formatStyle;
+  external LwRectStruct dynBounds;
+  @Double()
+  external double scaleDMin;
+  @Double()
+  external double scaleDMax;
+  @Double()
+  external double scaleDStart;
+  @Double()
+  external double scaleDIncr;
+  @Double()
+  external double scaleDMinInc;
+  @Double()
+  external double scaleDMultiplier;
+}
+
+/// The scale of a graph, a slide or a gauge: the range of values it marks, how it marks them, and the parts
+/// that draw it.
+final class LwScale extends LwView {
+  LwScale._(super.address, super.owner) : super._();
+
+  LwGraphic get graphic => LwGraphic._(address, _owner);
+  List<LwObject> get parts =>
+      LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  int get partRole => _i32(address + 48);
+
+  /// the format it shows the values of its markers in, such as %.1f
+  String get formatStyle => _text(address + 56);
+  LwRect get dynBounds => LwRect._(address + 72, _owner);
+
+  /// the least value it marks
+  double get scaleDMin => _f64(address + 80);
+
+  /// the greatest value it marks
+  double get scaleDMax => _f64(address + 88);
+  double get scaleDStart => _f64(address + 96);
+
+  /// the step between its markers
+  double get scaleDIncr => _f64(address + 104);
+  double get scaleDMinInc => _f64(address + 112);
+  double get scaleDMultiplier => _f64(address + 120);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('graphic', _ref('Graphic', graphic)),
+    ('parts', _refs('Object', parts)),
+    ('part_role', partRole),
+    ('format_style', formatStyle),
+    ('dyn_bounds', _ref('Rect', dynBounds)),
+    ('scale_d_min', scaleDMin),
+    ('scale_d_max', scaleDMax),
+    ('scale_d_start', scaleDStart),
+    ('scale_d_incr', scaleDIncr),
+    ('scale_d_min_inc', scaleDMinInc),
+    ('scale_d_multiplier', scaleDMultiplier),
+  ];
+}
+
 final class LwConstantStruct extends Struct {
   external Pointer<LwObjectStruct> ddoRef;
   external LwDataStruct constValue;
@@ -9048,6 +9117,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Part' => LwPart._(address, owner).memberValues,
   'Label' => LwLabel._(address, owner).memberValues,
   'PictureItemPart' => LwPictureItemPart._(address, owner).memberValues,
+  'Scale' => LwScale._(address, owner).memberValues,
   'Constant' => LwConstant._(address, owner).memberValues,
   'Control' => LwControl._(address, owner).memberValues,
   'Dco' => LwDco._(address, owner).memberValues,
@@ -9241,6 +9311,7 @@ Map<String, int> get lwStructSizes => {
   'Part': sizeOf<LwPartStruct>(),
   'Label': sizeOf<LwLabelStruct>(),
   'PictureItemPart': sizeOf<LwPictureItemPartStruct>(),
+  'Scale': sizeOf<LwScaleStruct>(),
   'Constant': sizeOf<LwConstantStruct>(),
   'Control': sizeOf<LwControlStruct>(),
   'Dco': sizeOf<LwDcoStruct>(),
