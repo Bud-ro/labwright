@@ -592,6 +592,14 @@ fn ancestor(c: anytype, v: *model.Class.Ancestor) @TypeOf(c.*).Error!void {
     try c.list(u32, model.Target, &v.members, target);
 }
 
+/// DRAFT: A target that stands alone, as a class names its parent class: its qualified name, a zero byte where the
+/// name ends at an odd length, then its path.
+pub fn paddedTarget(c: anytype, v: *model.Target) @TypeOf(c.*).Error!void {
+    try qualified(c, &v.name);
+    try c.pad(2);
+    try path(c, &v.path);
+}
+
 fn target(c: anytype, v: *model.Target) @TypeOf(c.*).Error!void {
     try qualified(c, &v.name);
     try path(c, &v.path);

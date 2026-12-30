@@ -5,10 +5,13 @@ const std = @import("std");
 
 const Bytes = @import("slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
+const CodePage = @import("versions.zig").CodePage;
+const flattened = @import("../rsrc/flattened.zig");
 const Instruction = @import("pictures.zig").Instruction;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
+const Target = @import("links.zig").Target;
 const Version = @import("versions.zig").Version;
 
 /// DRAFT: A type: its code says what it is and which member of `as` it holds; `catalog.TypeCode.shape`
@@ -350,6 +353,58 @@ pub const Variant = extern struct {
         name: Slice(u8),
         value: Variant,
     };
+};
+
+/// DRAFT: A value LabVIEW flattens outside an RSRC file, as the properties of a project file hold one, which
+/// `parse` fills and `emit` writes from: `kind` names the member of `as` it holds.
+pub const Flattened = extern struct {
+    kind: Kind,
+    /// DRAFT: the code page of its texts
+    code_page: CodePage,
+    as: extern union {
+        variant: Variant,
+        type_pool: TypePool,
+        target: Target,
+    },
+
+    pub const Kind = enum(u32) {
+        /// DRAFT: a flattened variant; a value that does not read whole, of a variant that has no attributes, is the
+        /// bytes of a value not read yet
+        variant,
+        /// DRAFT: types as the type list resource (VCTP) holds them
+        type_pool,
+        /// DRAFT: a qualified name and a path, a zero byte between them where the name ends at an odd length, as a
+        /// class names its parent class
+        target,
+    };
+
+    /// DRAFT: Types as the type list resource holds them, and the version of LabVIEW whose layout they follow.
+    pub const TypePool = extern struct {
+        /// DRAFT: null where none is known, which reads and writes them in the layout of the newest
+        version: ?*const Version,
+        types: Slice(Type),
+        top: Slice(*const Type),
+    };
+
+    /// DRAFT: Why `parse` fails: `error.NotFlattened` for bytes that hold no value of the kind asked for, or one the
+    /// library does not read whole and write back to the same bytes.
+    pub const ParseError = error{ NotFlattened, OutOfMemory };
+
+    /// DRAFT: Why `emit` fails: `error.TooLarge` when a count passes what its layout holds, `error.NotInCodePage`
+    /// when a text holds a character the code page has no code for.
+    pub const EmitError = error{ OutOfMemory, TooLarge, NotInCodePage };
+
+    /// DRAFT: Parses `bytes` as a value of `kind`, a type pool in the layout of `version`, or of the newest where it
+    /// is null. Everything it reaches is allocated in `arena`, which the caller frees whole, and nothing refers to
+    /// `bytes`; working memory is allocated with `gpa` and freed before it returns.
+    pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8, kind: Kind, version: ?Version) ParseError!Flattened {
+        return flattened.parse(gpa, arena, bytes, kind, version);
+    }
+
+    /// DRAFT: The bytes of the value, allocated with `gpa`, which the caller frees.
+    pub fn emit(f: *const Flattened, gpa: std.mem.Allocator) EmitError![]u8 {
+        return flattened.emit(gpa, f);
+    }
 };
 
 /// DRAFT: A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW

@@ -44,6 +44,7 @@ test {
     _ = @import("rsrc/diagram.zig");
     _ = @import("rsrc/fixed.zig");
     _ = @import("rsrc/flat.zig");
+    _ = @import("rsrc/flattened.zig");
     _ = @import("rsrc/geometry.zig");
     _ = @import("rsrc/paint.zig");
     _ = @import("model/versions.zig");

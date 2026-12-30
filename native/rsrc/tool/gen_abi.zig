@@ -21,7 +21,7 @@ const Category = enum { scalar, slice, pointer, array, @"enum", flags, @"struct"
 
 fn category(T: type) Category {
     return switch (@typeInfo(T)) {
-        .int, .float, .bool => .scalar,
+        .int, .float, .bool, .@"opaque" => .scalar,
         .pointer, .optional => .pointer,
         .array => .array,
         .@"enum" => .@"enum",
@@ -239,6 +239,7 @@ fn cMember(comptime name: []const u8) []const u8 {
 fn cScalar(T: type) []const u8 {
     return switch (@typeInfo(T)) {
         .bool => "bool",
+        .@"opaque" => "void",
         .float => |f| if (f.bits == 32) "float" else "double",
         .int => |i| if (T == usize) "size_t" else std.fmt.comptimePrint("{s}int{d}_t", .{ if (i.signedness == .signed) "" else "u", i.bits }),
         else => unreachable,
@@ -521,12 +522,13 @@ const Json = struct {
     }
 };
 
-/// DRAFT: Writes the description of type `T`: a scalar by its Zig name, `"text"` for UTF-8, and otherwise an
+/// DRAFT: Writes the description of type `T`: a scalar by its Zig name, `"void"` for what an untyped pointer points
+/// to, `"text"` for UTF-8, and otherwise an
 /// object: `ref` names a declared type, `pointer` (and `nullable`), `slice` and `array` (and `len`) give their
 /// element.
 fn writeType(out: *std.Io.Writer, T: type) !void {
     switch (comptime category(T)) {
-        .scalar => try out.print("\"{s}\"", .{@typeName(T)}),
+        .scalar => try out.print("\"{s}\"", .{if (T == anyopaque) "void" else @typeName(T)}),
         .slice => if (comptime T == lw.Slice(u8)) try out.writeAll("\"text\"") else {
             try out.writeAll("{\"slice\":");
             try writeType(out, Elem(T));

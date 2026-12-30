@@ -1,19 +1,21 @@
 //! DRAFT: The C interface of labwright_rsrc. `lw_parse` gives a document whose model a caller reads as
-//! the plain structs below, `lw_emit` writes it back as an RSRC file, and `lw_free` frees it. Every text
-//! of the model is UTF-8, a pointer and a length, and no text ends with a zero byte. `lw_get_catalog`
-//! gives what the library knows of the format as rows of plain structs.
+//! the plain structs below, `lw_emit` writes it back as an RSRC file, and `lw_free` frees it; `lw_parse_flattened`
+//! and `lw_emit_flattened` do the same for a value flattened outside an RSRC file. Every text of the model is
+//! UTF-8, a pointer and a length, and no text ends with a zero byte. `lw_get_catalog` gives what the library knows
+//! of the format as rows of plain structs.
 //!
 //! Neither this library nor its authors are affiliated with NI.
 
 const std = @import("std");
 
+const fixed = @import("rsrc/fixed.zig");
 const lw = @import("labwright_rsrc.zig");
 const catalog = lw.catalog;
 const Slice = lw.Slice;
 
 /// DRAFT: The version of the C interface, which `lw_abi_version` returns and a binding checks against the
 /// version it was generated for.
-pub const abi_version = 1;
+pub const abi_version = 2;
 
 /// DRAFT: Whether a function did what it was asked.
 pub const Status = enum(u32) {
@@ -30,6 +32,9 @@ pub const Status = enum(u32) {
     too_large,
     /// DRAFT: a text holds a character the document's code page has no code for
     not_in_code_page,
+    /// DRAFT: the bytes hold no value of the kind asked for, or one the library does not read whole and write back
+    /// to the same bytes
+    not_flattened,
 };
 
 /// DRAFT: The catalog's rows, each a struct with the members of the catalog's row type.
@@ -186,6 +191,7 @@ pub const tagged = [_]Tagged{
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
     .{ .holder = lw.types.Type.Refnum, .tag = "kind", .select = refnumHolds },
     .{ .holder = lw.links.Link, .tag = "kind", .select = linkHolds },
+    .{ .holder = lw.types.Flattened, .tag = "kind", .select = byName(lw.types.Flattened.Kind) },
 };
 
 fn byName(E: type) fn (comptime_int) ?[]const u8 {
@@ -229,7 +235,8 @@ fn refnumHolds(v: comptime_int) ?[]const u8 {
     };
 }
 
-const Owned = struct { doc: lw.Doc, arena: std.heap.ArenaAllocator };
+/// DRAFT: What a parse gives the caller, after the arena that holds everything it reaches.
+const Owned = struct { arena: std.heap.ArenaAllocator, value: extern union { doc: lw.Doc, flattened: lw.types.Flattened } };
 
 /// DRAFT: The version of the C interface this library implements.
 pub export fn lw_abi_version() callconv(.c) u32 {
@@ -251,7 +258,7 @@ pub export fn lw_parse(bytes: ?[*]const u8, len: usize, source: lw.Doc.Source, d
             error.OutOfMemory => .out_of_memory,
         };
     };
-    doc.* = &owned.doc;
+    doc.* = &owned.value.doc;
     return .ok;
 }
 
@@ -259,23 +266,28 @@ fn parse(arena: *std.heap.ArenaAllocator, bytes: []const u8, source: lw.Doc.Sour
     const a = arena.allocator();
     const doc = try lw.Doc.parse(std.heap.c_allocator, a, bytes, source);
     const owned = try a.create(Owned);
-    owned.* = .{ .doc = doc, .arena = arena.* };
+    owned.* = .{ .arena = arena.*, .value = .{ .doc = doc } };
     return owned;
 }
 
-/// DRAFT: Frees a document from `lw_parse` and everything it reaches. A null `doc` is ignored.
-pub export fn lw_free(doc: ?*const lw.Doc) callconv(.c) void {
-    const d = doc orelse return;
-    var arena = @as(*const Owned, @fieldParentPtr("doc", d)).arena;
+/// DRAFT: Frees a document from `lw_parse` or a value from `lw_parse_flattened` and everything it reaches. A null
+/// `owned` is ignored.
+pub export fn lw_free(owned: ?*const anyopaque) callconv(.c) void {
+    const value: *const @FieldType(Owned, "value") = @ptrCast(@alignCast(owned orelse return));
+    var arena = @as(*const Owned, @fieldParentPtr("value", value)).arena;
     arena.deinit();
 }
 
 /// DRAFT: Writes the RSRC file of a document from `lw_parse` into bytes the caller frees with
 /// `lw_bytes_free`. On failure `*bytes` is null and `*len` 0.
 pub export fn lw_emit(doc: *const lw.Doc, form: lw.Doc.Form, bytes: *?[*]u8, len: *usize) callconv(.c) Status {
+    return handOver(doc.emit(std.heap.c_allocator, form), bytes, len);
+}
+
+fn handOver(emitted: lw.Doc.EmitError![]u8, bytes: *?[*]u8, len: *usize) Status {
     bytes.* = null;
     len.* = 0;
-    const out = doc.emit(std.heap.c_allocator, form) catch |e| return switch (e) {
+    const out = emitted catch |e| return switch (e) {
         error.OutOfMemory => .out_of_memory,
         error.TooLarge => .too_large,
         error.NotInCodePage => .not_in_code_page,
@@ -285,7 +297,7 @@ pub export fn lw_emit(doc: *const lw.Doc, form: lw.Doc.Form, bytes: *?[*]u8, len
     return .ok;
 }
 
-/// DRAFT: Frees the bytes of `lw_emit`. A null `bytes` is ignored.
+/// DRAFT: Frees the bytes of `lw_emit` or `lw_emit_flattened`. A null `bytes` is ignored.
 pub export fn lw_bytes_free(bytes: ?[*]u8) callconv(.c) void {
     std.c.free(bytes);
 }
@@ -293,6 +305,40 @@ pub export fn lw_bytes_free(bytes: ?[*]u8) callconv(.c) void {
 /// DRAFT: The catalog, static data that lives as long as the library is loaded.
 pub export fn lw_get_catalog() callconv(.c) *const Catalog {
     return &the_catalog;
+}
+
+/// DRAFT: Parses `bytes`, a value of `kind` flattened outside an RSRC file, into a value the caller frees with
+/// `lw_free`; a type pool follows the layout of the LabVIEW of `version`, the word a project file's LVVersion
+/// spells in hex, or of the newest where `version` is 0. The value owns everything it reaches and keeps no
+/// reference to `bytes`, which may be null when `len` is 0. On failure `*flattened` is null.
+pub export fn lw_parse_flattened(bytes: ?[*]const u8, len: usize, kind: lw.types.Flattened.Kind, version: u32, flattened: *?*const lw.types.Flattened) callconv(.c) Status {
+    flattened.* = null;
+    var arena: std.heap.ArenaAllocator = .init(std.heap.c_allocator);
+    const owned = parseFlattened(&arena, if (len == 0) &.{} else bytes.?[0..len], kind, version) catch |e| {
+        arena.deinit();
+        return switch (e) {
+            error.NotFlattened => .not_flattened,
+            error.OutOfMemory => .out_of_memory,
+        };
+    };
+    flattened.* = &owned.value.flattened;
+    return .ok;
+}
+
+fn parseFlattened(arena: *std.heap.ArenaAllocator, bytes: []const u8, kind: lw.types.Flattened.Kind, version: u32) lw.types.Flattened.ParseError!*Owned {
+    const a = arena.allocator();
+    var word: [4]u8 = undefined;
+    std.mem.writeInt(u32, &word, version, .big);
+    const value = try lw.types.Flattened.parse(std.heap.c_allocator, a, bytes, kind, if (version == 0) null else fixed.get(lw.versions.Version, &word));
+    const owned = try a.create(Owned);
+    owned.* = .{ .arena = arena.*, .value = .{ .flattened = value } };
+    return owned;
+}
+
+/// DRAFT: Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`.
+/// On failure `*bytes` is null and `*len` 0.
+pub export fn lw_emit_flattened(flattened: *const lw.types.Flattened, bytes: *?[*]u8, len: *usize) callconv(.c) Status {
+    return handOver(flattened.emit(std.heap.c_allocator), bytes, len);
 }
 
 test lw_parse {
@@ -313,6 +359,25 @@ test lw_parse {
     try std.testing.expectEqualStrings("a.vi", doc.?.vi().?.name.items());
     try std.testing.expect(len > 0);
     try std.testing.expectEqual(Status.not_rsrc, lw_parse(null, 0, .rsrc, &none));
+    try std.testing.expectEqual(null, none);
+}
+
+test lw_parse_flattened {
+    const pool = "\x00\x00\x00\x01" ++ "\x00\x04\x00\x00" ++ "\x00\x01\x00\x00";
+    var value: ?*const lw.types.Flattened = null;
+
+    try std.testing.expectEqual(Status.ok, lw_parse_flattened(pool.ptr, pool.len, .type_pool, 0x20008000, &value));
+    defer lw_free(value);
+    var out: ?[*]u8 = null;
+    var len: usize = 0;
+    try std.testing.expectEqual(Status.ok, lw_emit_flattened(value.?, &out, &len));
+    defer lw_bytes_free(out);
+
+    var none: ?*const lw.types.Flattened = value;
+
+    try std.testing.expectEqual(20, value.?.as.type_pool.version.?.major);
+    try std.testing.expectEqualSlices(u8, pool, out.?[0..len]);
+    try std.testing.expectEqual(Status.not_flattened, lw_parse_flattened(null, 0, .variant, 0, &none));
     try std.testing.expectEqual(null, none);
 }
 

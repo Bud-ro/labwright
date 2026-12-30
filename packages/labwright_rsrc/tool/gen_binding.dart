@@ -17,7 +17,7 @@ const _flagsMembers = {'bits'};
 const _ints = {'u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32', 'i64', 'usize'};
 const _native = {
   'u8': 'Uint8', 'u16': 'Uint16', 'u32': 'Uint32', 'u64': 'Uint64', 'i8': 'Int8', 'i16': 'Int16', 'i32': 'Int32', //
-  'i64': 'Int64', 'usize': 'Size', 'f32': 'Float', 'f64': 'Double', 'bool': 'Bool',
+  'i64': 'Int64', 'usize': 'Size', 'f32': 'Float', 'f64': 'Double', 'bool': 'Bool', 'void': 'Void',
 };
 const _sizes = {
   'u8': 1,
@@ -144,7 +144,7 @@ final class _Generator {
         final element = (type! as _Json)['slice'];
         if (_typedLists[element] case final list? when _ints.contains(element)) return (list, '_${element}s($a, $o)');
         final (t, e) = _read(element, 'e', 'o');
-        final at = e == '$t._(e, o)' ? '$t._' : '(int e, LwDocument? o) => $e';
+        final at = e == '$t._(e, o)' ? '$t._' : '(int e, _Owner? o) => $e';
         return ('List<$t>', 'LwSlice<$t>._($a, ${_size(element)}, $at, $o)');
       case 'array':
         final element = (type! as _Json)['array'];
@@ -206,7 +206,7 @@ final class _Generator {
           _ffiClass(t, 'Union');
       }
     }
-    out.writeln('List<(String, Object?)> _members(String type, int address, LwDocument? owner) => switch (type) {');
+    out.writeln('List<(String, Object?)> _members(String type, int address, _Owner? owner) => switch (type) {');
     for (final t in types.values.where((t) => t['kind'] == 'struct')) {
       out.writeln("  '${t['name']}' => Lw${t['name']}._(address, owner).memberValues,");
     }

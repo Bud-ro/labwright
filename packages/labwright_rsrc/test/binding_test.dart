@@ -83,6 +83,19 @@ void main() {
     );
   });
 
+  test('a flattened value reads as views and writes back its bytes', () {
+    final bytes = Uint8List.fromList([0, 0, 0, 1, 0, 10, 0x40, 0x30, 0xff, 0xff, 0xff, 0xff, 1, 0x73, 0, 1, 0, 0]);
+    final value = LwFlattenedValue.parse(bytes, LwFlattenedKind.typePool, 0x20008000);
+    final pool = value.flattened.typePool!;
+    expect([pool.version!.major, pool.types.single.label, pool.top.single], [20, 's', pool.types.single]);
+    expect(value.emit(), bytes);
+    value.release();
+    expect(
+      () => LwFlattenedValue.parse(bytes, LwFlattenedKind.variant, 0),
+      throwsA(isA<LwException>().having((e) => e.status, 'status', LwStatus.notFlattened)),
+    );
+  });
+
   test('a view, a list or bytes read from a document keep the document alive', () {
     final (doc, undecoded, body, files, control) = _held();
     for (var i = 0; i < 1000 && control.target != null; i++) {

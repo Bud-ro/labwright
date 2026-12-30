@@ -299,6 +299,32 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
     if (c.named_variants) |top| {
         if (v.version.atLeast(8, 6)) return namedVariant(c, v, top, depth);
     }
+    try ownTypes(c, v);
+    if (v.type) |t| try heldValue(c, t, &v.value, depth);
+    try c.list(u32, Variant.Attribute, &v.attributes, attribute);
+}
+
+/// DRAFT: Reads or writes a variant that stands alone, as a project file holds one, whose value is not read: as
+/// `variant` reads it, but its value is the bytes before the word that counts its attributes, which are none.
+pub fn heldBytes(c: anytype, v: *Variant) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    try c.int(Version, &v.version);
+    try ownTypes(c, v);
+    if (C.reads) {
+        if (c.body.len - c.at < count_len) return C.refused;
+        v.value = .{ .kind = .typed, .as = .{ .typed = .empty } };
+        try c.run(c.body.len - c.at - count_len, &v.value.as.typed);
+    } else {
+        if (v.value.kind != .typed) return C.refused;
+        try c.rest(&v.value.as.typed);
+    }
+    try c.list(u32, Variant.Attribute, &v.attributes, attribute);
+}
+
+/// DRAFT: Reads or writes the types a variant holds of its own: a word that counts them, the types, then a packed
+/// count of the types its value is of, 0 or 1, and the packed place of that type among them.
+fn ownTypes(c: anytype, v: *Variant) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
     var n: u32 = if (C.reads) 0 else @intCast(v.types.len);
     try c.int(u32, &n);
     if (C.reads) {
@@ -309,14 +335,11 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
     try codec.packedWord(c, &held);
     if (held > 1) return C.refused;
     if (C.reads) v.* = .{ .version = v.version, .types = v.types, .type = null, .value = .empty, .attributes = .empty };
-    if (held == 1) {
-        var place: u32 = if (C.reads) 0 else @intCast((@intFromPtr(v.type.?) - @intFromPtr(v.types.ptr)) / @sizeOf(Type));
-        try codec.packedWord(c, &place);
-        if (place >= v.types.len) return C.refused;
-        v.type = &v.types.items()[place];
-        try heldValue(c, v.type.?, &v.value, depth);
-    }
-    try c.list(u32, Variant.Attribute, &v.attributes, attribute);
+    if (held == 0) return;
+    var place: u32 = if (C.reads) 0 else @intCast((@intFromPtr(v.type.?) - @intFromPtr(v.types.ptr)) / @sizeOf(Type));
+    try codec.packedWord(c, &place);
+    if (place >= v.types.len) return C.refused;
+    v.type = &v.types.items()[place];
 }
 
 /// DRAFT: Reads or writes the rest of a variant flattened by LabVIEW 8.6 or later in a data space, which names the
