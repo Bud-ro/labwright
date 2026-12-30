@@ -556,6 +556,21 @@ const DcoLists = struct {
     }
 };
 
+const PanelSavedSize = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *PanelSavedSize, held: Held) void {
+        const o = held.object;
+        if (o.class != .panel_root) return;
+        for (o.rest.items()) |f| {
+            if (f.id != .saved_size) continue;
+            const b = o.bounds;
+            const sized: lw.tree.Rect = .{ .top = 0, .left = 0, .bottom = b.bottom - b.top, .right = b.right - b.left };
+            if (f.value.kind != .rect or !std.meta.eql(f.value.as.rect, sized)) s.ctx.fail("panel root {d} keeps a saved_size other than its bounds moved to 0, 0", .{o.oid});
+        }
+    }
+};
+
 const IndexValues = struct {
     ctx: *Ctx,
 
@@ -826,6 +841,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
     .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },
+    .{ .name = "panel_saved_size_is_bounds", .statement = "the saved_size of every panel root is its bounds moved so that its top left corner is 0, 0", .check = .{ .vi = visitWith(PanelSavedSize) } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },
