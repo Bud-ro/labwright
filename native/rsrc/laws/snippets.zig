@@ -190,18 +190,25 @@ pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
 fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
-    if (!frames(f.pic, f.vi.block_diagram.paint.items(), f.box)) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
+    if (frames(f.pic, f.vi.block_diagram.paint.items(), f.box) == null) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
 }
 
-/// DRAFT: Whether `pic` frames `box`, the content that `paints` paint: it is `frame_width` wider and `frame_height`
-/// taller, or wider or taller still only by the text of the labels at the content's right or bottom edge, drawn
-/// past the rectangle they store, where no text lies at the left or top edge on that axis, so the content's top
-/// left stays where it is.
-pub fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) bool {
+/// DRAFT: The frame of `pic` in which it shows `box`, the content that `paints` paint: the first of `frames_drawn`
+/// by which it is as much wider and taller, or wider or taller still only by the text of the labels at the content's
+/// right or bottom edge, drawn past the rectangle they store, where no text lies at the left or top edge on that
+/// axis, so the content's top left stays where it is; null where there is none.
+pub fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) ?Frame {
+    for (frames_drawn) |fr| {
+        if (fits(pic, paints, box, fr)) return fr;
+    }
+    return null;
+}
+
+fn fits(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect, fr: Frame) bool {
     const w: i64 = @as(i64, box.right) - box.left;
     const h: i64 = @as(i64, box.bottom) - box.top;
-    const wider = @as(i64, pic.width) - w - frame_width;
-    const taller = @as(i64, pic.height) - h - frame_height;
+    const wider = @as(i64, pic.width) - w - fr.width;
+    const taller = @as(i64, pic.height) - h - fr.height;
     if (wider < 0 or taller < 0) return false;
     if (wider == 0 and taller == 0) return true;
     var right_text = false;
@@ -214,9 +221,9 @@ pub fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) bo
         bottom_text = bottom_text or p.rect.bottom == box.bottom;
     }
     if ((wider > 0 and !right_text) or (taller > 0 and !bottom_text)) return false;
-    const past: Past = .{ .pic = pic, .paints = paints, .box = box };
-    if (wider > 0 and !past.onlyText(.{ .left = frame_left + w, .right = frame_left + w + wider, .top = frame_top, .bottom = frame_top + h }, .right)) return false;
-    if (taller > 0 and !past.onlyText(.{ .left = frame_left, .right = frame_left + w, .top = frame_top + h, .bottom = frame_top + h + taller }, .bottom)) return false;
+    const past: Past = .{ .pic = pic, .paints = paints, .box = box, .frame = fr };
+    if (wider > 0 and !past.onlyText(.{ .left = fr.left + w, .right = fr.left + w + wider, .top = fr.top, .bottom = fr.top + h }, .right)) return false;
+    if (taller > 0 and !past.onlyText(.{ .left = fr.left, .right = fr.left + w, .top = fr.top + h, .bottom = fr.top + h + taller }, .bottom)) return false;
     return true;
 }
 
@@ -225,6 +232,7 @@ const Past = struct {
     pic: png.Picture,
     paints: []const lw.geometry.Paint,
     box: Rect,
+    frame: Frame,
 
     const Band = struct { left: i64, right: i64, top: i64, bottom: i64 };
     const Edge = enum { right, bottom };
@@ -237,8 +245,8 @@ const Past = struct {
             var x = band.left;
             while (x < band.right) : (x += 1) {
                 if (past.pic.at(x, y) == white) continue;
-                const h = x - frame_left + past.box.left;
-                const v = y - frame_top + past.box.top;
+                const h = x - past.frame.left + past.box.left;
+                const v = y - past.frame.top + past.box.top;
                 for (past.paints) |p| {
                     if (p.part != .text or !positive(p.rect)) continue;
                     if (switch (edge) {
@@ -252,12 +260,28 @@ const Past = struct {
     }
 };
 
-/// DRAFT: How much wider and taller the picture of a snippet is than what it shows: a border of 2 and a margin of
-/// 2 on each side, and a title bar of 24 above.
-const frame_width = 8;
-const frame_height = 32;
-pub const frame_left = 4;
-pub const frame_top = 28;
+/// DRAFT: How much wider and taller the picture of a snippet is than what it shows, and how far from its left and
+/// top what it shows lies.
+pub const Frame = struct {
+    left: i64,
+    top: i64,
+    width: i64,
+    height: i64,
+
+    /// DRAFT: What to add to a point of the heap for the pixel that shows it, where the picture shows `box`.
+    pub fn offset(fr: Frame, box: Rect) struct { h: i64, v: i64 } {
+        return .{ .h = fr.left - box.left, .v = fr.top - box.top };
+    }
+};
+
+// TODO: what decides which of the two frames a snippet is drawn in is not established; it is not the version that
+// saved its VI.
+/// DRAFT: The frames LabVIEW draws a snippet's picture in: 4 to each side, a border of 2 and a margin of 2, with a
+/// title bar of 24 above; or 5 to each side with a title bar of 19 above.
+const frames_drawn = [_]Frame{
+    .{ .left = 4, .top = 28, .width = 8, .height = 32 },
+    .{ .left = 5, .top = 24, .width = 10, .height = 29 },
+};
 const least_samples = 8;
 const agreeing_percent = 90;
 const max_shift = 4;
@@ -389,7 +413,7 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     defer f.pic.deinit(ctx.gpa);
     const box = f.box;
     const paints = f.vi.block_diagram.paint.items();
-    if (!frames(f.pic, paints, box)) return null;
+    const frame = frames(f.pic, paints, box) orelse return null;
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
     for (paints) |p| {
@@ -405,8 +429,8 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
         }
     }
     const scene: Scene = .{ .pic = f.pic, .covered = covered.items, .crossings = crossings.items };
-    const ox: i64 = frame_left - @as(i64, box.left);
-    const oy: i64 = frame_top - @as(i64, box.top);
+    const ox = frame.offset(box).h;
+    const oy = frame.offset(box).v;
     var j: Judged = .{};
     for (paints) |p| {
         const o = p.object;
@@ -479,15 +503,15 @@ fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    if (!frames(f.pic, paints, f.box)) return ctx.skip();
+    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
     for (paints) |p| {
         if (covers(p.object) and positive(p.rect)) covered.append(ctx.gpa, p.rect) catch law.oom();
     }
     const scene: Scene = .{ .pic = f.pic, .covered = covered.items };
-    const ox: i64 = frame_left - @as(i64, f.box.left);
-    const oy: i64 = frame_top - @as(i64, f.box.top);
+    const ox = frame.offset(f.box).h;
+    const oy = frame.offset(f.box).v;
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
@@ -530,9 +554,9 @@ fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    if (!frames(f.pic, paints, f.box)) return ctx.skip();
-    const ox: i64 = frame_left - @as(i64, f.box.left);
-    const oy: i64 = frame_top - @as(i64, f.box.top);
+    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
+    const ox = frame.offset(f.box).h;
+    const oy = frame.offset(f.box).v;
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .tunnel or !p.flags.wire_terminal or !visible(o)) continue;
@@ -556,9 +580,9 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
-    if (!frames(f.pic, paints, f.box)) return ctx.skip();
-    const ox: i64 = frame_left - @as(i64, f.box.left);
-    const oy: i64 = frame_top - @as(i64, f.box.top);
+    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
+    const ox = frame.offset(f.box).h;
+    const oy = frame.offset(f.box).v;
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .tunnel or o.class == .loop_tunnel or !p.flags.wire_terminal or !visible(o)) continue;
@@ -568,11 +592,11 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows, 4 to the left and 28 above, or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 226, .violations = 226, .reason = "83 snippets whose picture is smaller than that in rows or columns, 29 whose picture is 3 columns wider and 4 rows taller, most of them of LabVIEW 2021, and 114 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 17 in columns alone and 57 in both" } },
-    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 8,718 wires with a route that show in the 567 snippets that frame their content, 8,221 have 8 points to judge and 8,087 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
+    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 192, .violations = 192, .reason = "50 snippets whose picture is smaller than that in rows or columns; 29 of one collection whose pictures are 3 columns wider and 4 rows taller than in the first frame, draw the content 4 further right and 1 further down, and draw comments of ffffd7 in ffffcc; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
+    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 9,080 wires with a route that show in the 601 snippets that frame their content, 8,558 have 8 points to judge and 8,424 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
-    .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "221 tunnels are drawn with brackets, every one indexing, 60 of them without bit 24 of their obj_flags and 23 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
+    .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "231 tunnels are drawn with brackets, every one indexing, 74 of them without bit 24 of their obj_flags and 25 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
-    .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 2, .violations = 2, .reason = "of the 5 broken wires judged, all drawn with a red cross, the 3 longer hold; the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes" } },
-    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,241 ends of the 8,221 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
+    .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the 9 broken wires judged, 5 are drawn with a red cross, of which the 3 longer hold and the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
+    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,949 ends of the 8,558 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
 };
