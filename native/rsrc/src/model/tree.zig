@@ -603,6 +603,10 @@ pub const Node = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Node){.frame};
     terminals: Slice(*const Object) = .empty,
     label: ?*const Object = null,
+    // TODO: not decoded; 0 on every flat sequence.
+    short_count: i32 = 0,
+    // TODO: not decoded.
+    clump_num: i32 = 0,
     /// DRAFT: of a formula node or a script node, the color of its text
     fg_color: Color = .{},
     /// DRAFT: of a formula node or a script node, the color behind its text
@@ -619,6 +623,8 @@ pub const Node = extern struct {
 pub const SubVi = extern struct {
     pub const computed = [_]std.meta.FieldEnum(SubVi){.link};
     node: Node = .{},
+    // TODO: not decoded.
+    connector_tm: i32 = 0,
     /// DRAFT: the link of the block diagram to the VI it calls; null where no link of the kind its
     /// class calls names it alone
     link: ?*const Link = null,
@@ -628,6 +634,8 @@ pub const SubVi = extern struct {
 pub const Variable = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Variable){.link};
     node: Node = .{},
+    // TODO: not decoded; of a global variable.
+    connector_tm: i32 = 0,
     /// DRAFT: of a local variable, the control of the front panel whose value it reads or writes
     ddo_ref: ?*const Object = null,
     /// DRAFT: of a global variable, the link of the block diagram to the global VI it names

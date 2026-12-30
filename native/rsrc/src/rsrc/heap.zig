@@ -1012,7 +1012,7 @@ const copies = table: {
 /// that member, and tells whether it did: not when the member holds a field already, no value of its type stands
 /// for `v`, or emit would not write it back.
 fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!bool {
-    @setEvalBranchQuota(1 << 14);
+    @setEvalBranchQuota(1 << 16);
     switch (o.kind) {
         inline else => |k| inline for (comptime members(k), 0..) |m, i| {
             if (i == place) {
@@ -1950,7 +1950,8 @@ test fieldsOf {
     try std.testing.expectEqual(Object.Kind.primitive, primitive.kind);
     try std.testing.expectEqual(model.Rect{ .top = 10, .left = 20, .bottom = 42, .right = 52 }, primitive.bounds);
     try std.testing.expectEqual(0x44e, primitive.as.primitive.prim_res_id);
-    try std.testing.expectEqual(catalog.FieldId.short_count, primitive.rest.items()[0].id);
+    try std.testing.expectEqual(2, primitive.as.primitive.node.short_count);
+    try std.testing.expectEqual(0, primitive.rest.len);
     try std.testing.expectEqual(holder, part.owner.?);
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.term_bounds);
     try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
