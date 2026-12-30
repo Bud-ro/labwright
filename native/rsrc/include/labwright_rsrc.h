@@ -258,6 +258,7 @@ typedef struct lw_border_node lw_border_node;
 typedef struct lw_border_node_pair lw_border_node_pair;
 typedef struct lw_root lw_root;
 typedef struct lw_panel_root lw_panel_root;
+typedef struct lw_slice_connector_terminal lw_slice_connector_terminal;
 typedef struct lw_connector_pane lw_connector_pane;
 typedef struct lw_annex lw_annex;
 typedef struct lw_tab_page lw_tab_page;
@@ -279,6 +280,7 @@ typedef struct lw_segment lw_segment;
 typedef struct lw_end lw_end;
 typedef struct lw_case_range lw_case_range;
 typedef struct lw_picture_item lw_picture_item;
+typedef struct lw_connector_terminal lw_connector_terminal;
 typedef struct lw_type_refnum_event_registration_event lw_type_refnum_event_registration_event;
 typedef struct lw_class_instance_library_version lw_class_instance_library_version;
 typedef struct lw_class_instance_level lw_class_instance_level;
@@ -366,6 +368,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_CON_NUM = 68,
   LW_FIELD_ID_CONNECTOR_PANE = 69,
   LW_FIELD_ID_CONNECTOR_TM = 72,
+  LW_FIELD_ID_CON_TERMINALS = 73,
   LW_FIELD_ID_TYPE_BOUNDS = 74,
   LW_FIELD_ID_D_BOUNDS = 76,
   LW_FIELD_ID_D_IDX = 77,
@@ -4088,9 +4091,17 @@ struct lw_panel_root {
   const lw_object *key_mapping_list;
 };
 
+struct lw_slice_connector_terminal {
+  const lw_connector_terminal *ptr;
+  size_t len;
+};
+
 // The connector pane of a VI.
 struct lw_connector_pane {
   int32_t con_id;
+  // its terminals, one for each parameter of its type, each at the place that the con_num of the DCO assigned
+  // to it names
+  lw_slice_connector_terminal con_terminals;
 };
 
 // The part of a control or a pane that LabVIEW calls its annex.
@@ -4262,6 +4273,15 @@ struct lw_picture_item {
   lw_color fg_color;
   lw_color background_color;
   lw_graphic_image image;
+};
+
+// A terminal of a connector pane.
+struct lw_connector_terminal {
+  // the DCO of the control assigned to the terminal; null where none is
+  const lw_object *dco;
+  uint32_t unknown_20;
+  // the terminal's area in the 32 by 32 picture of the connector pane; LabVIEW before 9.0 stores it
+  lw_rect bounds;
 };
 
 struct lw_type_refnum_event_registration_event {
@@ -5741,9 +5761,14 @@ static_assert(offsetof(lw_panel_root, member_list) == 8, "lw_panel_root.member_l
 static_assert(offsetof(lw_panel_root, pane_hierarchy) == 24, "lw_panel_root.pane_hierarchy");
 static_assert(offsetof(lw_panel_root, connector_pane) == 32, "lw_panel_root.connector_pane");
 static_assert(offsetof(lw_panel_root, key_mapping_list) == 40, "lw_panel_root.key_mapping_list");
-static_assert(sizeof(lw_connector_pane) == 4, "lw_connector_pane");
-static_assert(alignof(lw_connector_pane) == 4, "lw_connector_pane");
+static_assert(sizeof(lw_slice_connector_terminal) == 16, "lw_slice_connector_terminal");
+static_assert(alignof(lw_slice_connector_terminal) == 8, "lw_slice_connector_terminal");
+static_assert(offsetof(lw_slice_connector_terminal, ptr) == 0, "lw_slice_connector_terminal.ptr");
+static_assert(offsetof(lw_slice_connector_terminal, len) == 8, "lw_slice_connector_terminal.len");
+static_assert(sizeof(lw_connector_pane) == 24, "lw_connector_pane");
+static_assert(alignof(lw_connector_pane) == 8, "lw_connector_pane");
 static_assert(offsetof(lw_connector_pane, con_id) == 0, "lw_connector_pane.con_id");
+static_assert(offsetof(lw_connector_pane, con_terminals) == 8, "lw_connector_pane.con_terminals");
 static_assert(sizeof(lw_annex) == 56, "lw_annex");
 static_assert(alignof(lw_annex) == 8, "lw_annex");
 static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
@@ -5858,6 +5883,11 @@ static_assert(offsetof(lw_picture_item, bounds) == 0, "lw_picture_item.bounds");
 static_assert(offsetof(lw_picture_item, fg_color) == 8, "lw_picture_item.fg_color");
 static_assert(offsetof(lw_picture_item, background_color) == 13, "lw_picture_item.background_color");
 static_assert(offsetof(lw_picture_item, image) == 20, "lw_picture_item.image");
+static_assert(sizeof(lw_connector_terminal) == 24, "lw_connector_terminal");
+static_assert(alignof(lw_connector_terminal) == 8, "lw_connector_terminal");
+static_assert(offsetof(lw_connector_terminal, dco) == 0, "lw_connector_terminal.dco");
+static_assert(offsetof(lw_connector_terminal, unknown_20) == 8, "lw_connector_terminal.unknown_20");
+static_assert(offsetof(lw_connector_terminal, bounds) == 12, "lw_connector_terminal.bounds");
 static_assert(sizeof(lw_type_refnum_event_registration_event) == 12, "lw_type_refnum_event_registration_event");
 static_assert(alignof(lw_type_refnum_event_registration_event) == 4, "lw_type_refnum_event_registration_event");
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_0) == 0, "lw_type_refnum_event_registration_event.unknown_0");

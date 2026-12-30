@@ -156,6 +156,7 @@ extension type const LwFieldId(int value) {
   static const conNum = LwFieldId(68);
   static const connectorPane = LwFieldId(69);
   static const connectorTm = LwFieldId(72);
+  static const conTerminals = LwFieldId(73);
   static const typeBounds = LwFieldId(74);
   static const dBounds = LwFieldId(76);
   static const dIdx = LwFieldId(77);
@@ -340,6 +341,7 @@ extension type const LwFieldId(int value) {
     68 => 'conNum',
     69 => 'connectorPane',
     72 => 'connectorTm',
+    73 => 'conTerminals',
     74 => 'typeBounds',
     76 => 'dBounds',
     77 => 'dIdx',
@@ -8488,6 +8490,7 @@ final class LwPanelRoot extends LwView {
 final class LwConnectorPaneStruct extends Struct {
   @Int32()
   external int conId;
+  external LwSliceStruct conTerminals;
 }
 
 /// The connector pane of a VI.
@@ -8496,8 +8499,16 @@ final class LwConnectorPane extends LwView {
 
   int get conId => _i32(address);
 
+  /// its terminals, one for each parameter of its type, each at the place that the con_num of the DCO assigned
+  /// to it names
+  List<LwConnectorTerminal> get conTerminals =>
+      LwSlice<LwConnectorTerminal>._(address + 8, 24, LwConnectorTerminal._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('con_id', conId)];
+  List<(String, Object?)> get memberValues => [
+    ('con_id', conId),
+    ('con_terminals', _refs('ConnectorTerminal', conTerminals)),
+  ];
 }
 
 final class LwAnnexStruct extends Struct {
@@ -8997,6 +9008,32 @@ final class LwPictureItem extends LwView {
   ];
 }
 
+final class LwConnectorTerminalStruct extends Struct {
+  external Pointer<LwObjectStruct> dco;
+  @Uint32()
+  external int unknown20;
+  external LwRectStruct bounds;
+}
+
+/// A terminal of a connector pane.
+final class LwConnectorTerminal extends LwView {
+  LwConnectorTerminal._(super.address, super.owner) : super._();
+
+  /// the DCO of the control assigned to the terminal; null where none is
+  LwObject? get dco => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
+  int get unknown20 => _u32(address + 8);
+
+  /// the terminal's area in the 32 by 32 picture of the connector pane; LabVIEW before 9.0 stores it
+  LwRect get bounds => LwRect._(address + 12, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('dco', _ref('Object', dco)),
+    ('unknown_20', unknown20),
+    ('bounds', _ref('Rect', bounds)),
+  ];
+}
+
 final class LwTypeRefnumEventRegistrationEventStruct extends Struct {
   @Uint16()
   external int unknown0;
@@ -9325,6 +9362,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'End' => LwEnd._(address, owner).memberValues,
   'CaseRange' => LwCaseRange._(address, owner).memberValues,
   'PictureItem' => LwPictureItem._(address, owner).memberValues,
+  'ConnectorTerminal' => LwConnectorTerminal._(address, owner).memberValues,
   'TypeRefnumEventRegistrationEvent' => LwTypeRefnumEventRegistrationEvent._(address, owner).memberValues,
   'ClassInstanceLibraryVersion' => LwClassInstanceLibraryVersion._(address, owner).memberValues,
   'ClassInstanceLevel' => LwClassInstanceLevel._(address, owner).memberValues,
@@ -9521,6 +9559,7 @@ Map<String, int> get lwStructSizes => {
   'End': sizeOf<LwEndStruct>(),
   'CaseRange': sizeOf<LwCaseRangeStruct>(),
   'PictureItem': sizeOf<LwPictureItemStruct>(),
+  'ConnectorTerminal': sizeOf<LwConnectorTerminalStruct>(),
   'TypeRefnumEventRegistrationEvent': sizeOf<LwTypeRefnumEventRegistrationEventStruct>(),
   'ClassInstanceLibraryVersion': sizeOf<LwClassInstanceLibraryVersionStruct>(),
   'ClassInstanceLevel': sizeOf<LwClassInstanceLevelStruct>(),

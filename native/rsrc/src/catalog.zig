@@ -31,6 +31,7 @@ pub const FieldId = enum(u16) {
     con_num = 0x044,
     connector_pane = 0x045,
     connector_tm = 0x048,
+    con_terminals = 0x049,
     type_bounds = 0x04a,
     d_bounds = 0x04c,
     d_idx = 0x04d,
@@ -525,7 +526,7 @@ fn unnamed(n: u10) FieldId {
 pub const order = [_]FieldId{
     .con_id,                .obj_flags,                 unnamed(0x08b),       unnamed(0x087),                 unnamed(0x07a),          unnamed(0x07c),                .wire,                    .dco_ref,
     .part_role,             .part_order,                .master_part,         .how_grow,                      unnamed(0x0f5),          .sequence_frames,              unnamed(0x10d),           unnamed(0x11c),
-    unnamed(0x0ba),         unnamed(0x0e5),             unnamed(0x0bc),       unnamed(0x049),                 .terminals,              .label,                        .bounds,                  unnamed(0x088),
+    unnamed(0x0ba),         unnamed(0x0e5),             unnamed(0x0bc),       .con_terminals,                 .terminals,              .label,                        .bounds,                  unnamed(0x088),
     .parts,                 unnamed(0x0c6),             unnamed(0x0c5),       .pane_flags,                    .min_pane_size,          .short_count,                  unnamed(0x0c2),           .clump_num,
     .signal_state,          unnamed(0x134),             unnamed(0x02c),       unnamed(0x111),                 .win_flags,              .p_bounds,                     .d_bounds,                .origin,
     .doc_bounds,            .instr_style,               .plot_color,          unnamed(0x0b8),                 unnamed(0x0e3),          unnamed(0x0fe),                unnamed(0x147),           .objects,
@@ -601,11 +602,12 @@ pub const placements = [_]Placement{
 
 /// DRAFT: A kind of record the model holds in a struct of its own: the struct declares the kind as `record`
 /// and names its members as `recordSpec(kind).ids` names the fields.
-pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image, picture_item };
+pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image, picture_item, connector_terminal };
 
-/// DRAFT: The class of the records of a kind, the ids of their fields, and the fields LabVIEW writes whatever
-/// their value. LabVIEW writes the fields of these records in ascending order of id.
-pub const RecordSpec = struct { class: u16, ids: type, always: []const u16 = &.{} };
+/// DRAFT: The class of the records of a kind, the ids of their fields, the fields LabVIEW writes whatever their
+/// value, and whether it leaves out an item of a list of them that holds no field. LabVIEW writes the fields of
+/// these records in ascending order of id.
+pub const RecordSpec = struct { class: u16, ids: type, always: []const u16 = &.{}, leaves_out_empty: bool = false };
 
 pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
     return switch (kind) {
@@ -614,6 +616,7 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
         .case_range => .{ .class = 0x3a2, .ids = CaseRangeFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022, 0x023 } },
         .graphic_image => .{ .class = 0x258, .ids = GraphicImageFieldId, .always = &.{0x01f} },
         .picture_item => .{ .class = 0x320, .ids = PictureItemFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022 } },
+        .connector_terminal => .{ .class = 0x1f4, .ids = ConnectorTerminalFieldId, .leaves_out_empty = true },
     };
 }
 
@@ -622,6 +625,7 @@ pub const FontRunFieldId = enum(u16) { start = 0x027, font_index = 0x028, color 
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 0x021, high_bound = 0x022, frame = 0x023 };
 pub const GraphicImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
 pub const PictureItemFieldId = enum(u16) { bounds = 0x01f, fg_color = 0x020, background_color = 0x021, image = 0x022 };
+pub const ConnectorTerminalFieldId = enum(u16) { dco = 0x01f, unknown_20 = 0x020, bounds = 0x022 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 

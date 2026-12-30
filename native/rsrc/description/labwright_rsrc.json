@@ -52,6 +52,7 @@
    {"name":"con_num","value":68},
    {"name":"connector_pane","value":69},
    {"name":"connector_tm","value":72},
+   {"name":"con_terminals","value":73},
    {"name":"type_bounds","value":74},
    {"name":"d_bounds","value":76},
    {"name":"d_idx","value":77},
@@ -2250,8 +2251,9 @@
    {"name":"pane_hierarchy","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"the pane that holds the others"},
    {"name":"connector_pane","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32},
    {"name":"key_mapping_list","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40}]},
-  {"kind":"struct","name":"ConnectorPane","c_name":"lw_connector_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
-   {"name":"con_id","type":"i32","offset":0}]},
+  {"kind":"struct","name":"ConnectorPane","c_name":"lw_connector_pane","size":24,"align":8,"doc":"The connector pane of a VI.","members":[
+   {"name":"con_id","type":"i32","offset":0},
+   {"name":"con_terminals","type":{"slice":{"ref":"ConnectorTerminal"}},"offset":8,"doc":"its terminals, one for each parameter of its type, each at the place that the con_num of the DCO assigned to it names"}]},
   {"kind":"struct","name":"Annex","c_name":"lw_annex","size":56,"align":8,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
    {"name":"part_role","type":{"ref":"PartRole"},"offset":0},
    {"name":"rsrc_id","type":"i32","offset":4},
@@ -2340,6 +2342,10 @@
    {"name":"fg_color","type":{"ref":"Color"},"offset":8},
    {"name":"background_color","type":{"ref":"Color"},"offset":13},
    {"name":"image","type":{"ref":"GraphicImage"},"offset":20}]},
+  {"kind":"struct","name":"ConnectorTerminal","c_name":"lw_connector_terminal","size":24,"align":8,"doc":"A terminal of a connector pane.","members":[
+   {"name":"dco","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0,"doc":"the DCO of the control assigned to the terminal; null where none is"},
+   {"name":"unknown_20","type":"u32","offset":8},
+   {"name":"bounds","type":{"ref":"Rect"},"offset":12,"doc":"the terminal's area in the 32 by 32 picture of the connector pane; LabVIEW before 9.0 stores it"}]},
   {"kind":"struct","name":"TypeRefnumEventRegistrationEvent","c_name":"lw_type_refnum_event_registration_event","size":12,"align":4,"members":[
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u32","offset":4},

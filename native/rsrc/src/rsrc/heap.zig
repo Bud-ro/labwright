@@ -231,6 +231,17 @@ const Decoder = struct {
         assert(false);
     }
 
+    fn repointReference(d: *Decoder, old: *const ?*const Object, new: *?*const Object) void {
+        var k = d.fixups.items.len;
+        while (k > 0) {
+            k -= 1;
+            if (d.fixups.items[k].slot != old) continue;
+            d.fixups.items[k].slot = new;
+            return;
+        }
+        assert(false);
+    }
+
     fn need(d: *Decoder, len: usize) Undecodable![]const u8 {
         if (d.body.len - d.at < len) return error.Undecodable;
         defer d.at += len;
@@ -596,6 +607,10 @@ fn isRecord(T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasDecl(T, "record");
 }
 
+fn isRecordRun(T: type) bool {
+    return isRun(T) and T != Slice(u8) and isRecord(@typeInfo(@FieldType(T, "ptr")).pointer.child);
+}
+
 fn isTextRun(T: type) bool {
     return T == Slice(Slice(u8));
 }
@@ -603,6 +618,7 @@ fn isTextRun(T: type) bool {
 /// DRAFT: Whether `v` holds the default of every member of `T`: no items for a run.
 fn isZero(T: type, v: *const T) bool {
     if (comptime isRun(T)) return v.len == 0;
+    if (T == ?*const Object) return v.* == null;
     if (comptime isRecord(T)) {
         inline for (@typeInfo(T).@"struct".field_names) |name| {
             if (comptime model.isComputed(T, name)) continue;
@@ -627,7 +643,7 @@ fn recordId(R: type, comptime name: []const u8) u16 {
 }
 
 comptime {
-    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage, model.PictureItem }) |R| {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage, model.PictureItem, model.ConnectorTerminal }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
             if (model.isComputed(R, name)) continue;
@@ -646,6 +662,7 @@ fn fits(T: type, v: Value) ?bool {
         Data => return if (v.kind == .data) false else null,
         model.Rect => return if (v.kind == .rect) std.meta.eql(v.as.rect, model.Rect{}) else null,
         Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
+        ?*const Object => return if (v.kind == .reference) false else null,
         else => {},
     }
     if (comptime isWord(T)) return if (v.kind == .number) v.as.number == 0 else null;
@@ -664,8 +681,12 @@ fn fits(T: type, v: Value) ?bool {
     }
     if (comptime isRun(T)) {
         const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
-        if (v.kind != .list or !whole(v.as.list)) return null;
-        for (v.as.list.items.items()) |item| _ = fits(R, item.value) orelse return null;
+        const sparse = comptime isRecord(R) and catalog.recordSpec(R.record).leaves_out_empty;
+        if (v.kind != .list or !sparse and !whole(v.as.list)) return null;
+        for (v.as.list.items.items()) |item| {
+            _ = fits(R, item.value) orelse return null;
+            if (sparse and item.value.as.record.rest.len == 0) return null;
+        }
         return v.as.list.len == 0;
     }
     @compileError("no field converts to a member of a record of " ++ @typeName(T));
@@ -716,6 +737,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
         model.Rect => return v.as.rect,
         Data => return v.as.data.*,
         Slice(u8) => return v.as.text,
+        ?*const Object => return null,
         else => {},
     }
     if (comptime isWord(T)) return @bitCast(v.as.number);
@@ -732,7 +754,8 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
     }
     const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
     const all = try d.bump.alloc(R, v.as.list.len);
-    for (all, v.as.list.items.items()) |*x, item| x.* = try take(d, R, item.value);
+    if (comptime isRecord(R)) @memset(all, .{});
+    for (v.as.list.items.items()) |item| all[item.index] = try take(d, R, item.value);
     return .of(all);
 }
 
@@ -740,6 +763,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
 /// that now hold them.
 fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
     if (T == Slice(u8)) return d.repoint(&v.as.text, @constCast(dest));
+    if (T == ?*const Object) return d.repointReference(&v.as.reference, @constCast(dest));
     if (comptime isRecord(T)) {
         for (v.as.record.rest.items()) |*f| {
             inline for (@typeInfo(T).@"struct".field_names) |name| {
@@ -756,7 +780,7 @@ fn adopt(d: *Decoder, T: type, dest: *const T, v: *const Value) void {
         var k = items.len;
         while (k > 0) {
             k -= 1;
-            adopt(d, R, &dest.items()[k], &items[k].value);
+            adopt(d, R, &dest.items()[items[k].index], &items[k].value);
         }
     }
 }
@@ -1110,7 +1134,7 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                 taken.* |= bit;
                 if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.scratch, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
                 if (m.T == Slice(u8)) try d.texts.append(d.scratch, @ptrCast(p));
-                if (comptime isRecord(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
+                if (comptime isRecord(m.T) or isRecordRun(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
                 if (comptime isTextRun(m.T) and holdsOf(m.id) == .texts) {
                     for (@constCast(p.items())) |*t| try d.texts.append(d.scratch, t);
                 }
@@ -1411,6 +1435,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         model.Rect => return .{ .kind = .rect, .as = .{ .rect = v.* } },
         Slice(u8) => return .{ .kind = .text, .as = .{ .text = v.* } },
         Data => return .{ .kind = .data, .as = .{ .data = v } },
+        ?*const Object => return .{ .kind = .reference, .as = .{ .reference = v.* } },
         else => {},
     }
     if (comptime isWord(T)) return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } };
@@ -1426,18 +1451,33 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         return .{ .kind = .record, .as = .{ .record = try create(gpa, model.Record, .{ .class = @fromBackingInt(spec.class), .rest = .of(fields.items) }) } };
     }
     const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
-    const items = try gpa.alloc(Item, v.len);
-    for (items, v.items(), 0..) |*item, *x, at| item.* = .{ .index = @intCast(at), .value = try plainValue(gpa, R, x) };
-    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(v.len), .items = .of(items) }) } };
+    var items: std.ArrayList(Item) = try .initCapacity(gpa, v.len);
+    for (v.items(), 0..) |*x, at| {
+        if (writesItem(R, x)) items.appendAssumeCapacity(.{ .index = @intCast(at), .value = try plainValue(gpa, R, x) });
+    }
+    return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(v.len), .items = .of(items.items) }) } };
 }
 
 /// DRAFT: Writes `v`, of `T`, a member of a struct of a record kind, a record or a run of records or texts, as
 /// field `id` declared `decl`.
 fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
+    putPlainAt(sink, id, T, v, decl, null);
+}
+
+/// DRAFT: Whether LabVIEW writes `v`, an item of a list of `T`: not a record of a kind whose empty items it leaves out
+/// where it holds no field.
+fn writesItem(T: type, v: *const T) bool {
+    if (comptime !isRecord(T) or !catalog.recordSpec(T.record).leaves_out_empty) return true;
+    return !isZero(T, v);
+}
+
+/// DRAFT: Writes `v` as `putPlain` does, a record with the place `index` among the items of its list where that
+/// place follows a left out item.
+fn putPlainAt(sink: anytype, id: u10, T: type, v: *const T, decl: Decl, index: ?u32) void {
     if (comptime isRecord(T)) {
         const spec = comptime catalog.recordSpec(T.record);
         putHeader(sink, id, .open, true, .none);
-        putAttributes(sink, &.{.{ .class, spec.class }}, .object);
+        if (index) |i| putAttributes(sink, &.{ .{ .class, spec.class }, .{ .index, i } }, .object) else putAttributes(sink, &.{.{ .class, spec.class }}, .object);
         inline for (@typeInfo(T).@"struct".field_names) |name| {
             if (comptime model.isComputed(T, name)) continue;
             const field: u10 = @intCast(recordId(T, name));
@@ -1450,7 +1490,12 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
         const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
         putHeader(sink, id, .open, true, .none);
         putAttributes(sink, &.{.{ .elements, @intCast(v.len) }}, .object);
-        for (v.items()) |*x| putPlain(sink, @backingInt(Tag.element), R, x, decl);
+        var next: usize = 0;
+        for (v.items(), 0..) |*x, at| {
+            if (!writesItem(R, x)) continue;
+            putPlainAt(sink, @backingInt(Tag.element), R, x, decl, if (at != next) @intCast(at) else null);
+            next = at + 1;
+        }
         return close(sink, id);
     }
     const value: Value = switch (T) {
@@ -1460,6 +1505,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
         model.Rect => .{ .kind = .rect, .as = .{ .rect = v.* } },
         Slice(u8) => .{ .kind = .text, .as = .{ .text = v.* } },
         Data => .{ .kind = .data, .as = .{ .data = v } },
+        ?*const Object => .{ .kind = .reference, .as = .{ .reference = v.* } },
         else => .{ .kind = .number, .as = .{ .number = if (comptime isWord(T)) @bitCast(v.*) else @intCast(@backingInt(v.*)) } },
     };
     encodeValue(sink, id, value, .{ .list = decl }, null);

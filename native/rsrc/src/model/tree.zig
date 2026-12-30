@@ -555,6 +555,21 @@ pub const PanelRoot = extern struct {
 pub const ConnectorPane = extern struct {
     // TODO: not decoded.
     con_id: i32 = 0,
+    /// DRAFT: its terminals, one for each parameter of its type, each at the place that the con_num of the DCO
+    /// assigned to it names
+    con_terminals: Slice(ConnectorTerminal) = .empty,
+};
+
+/// DRAFT: A terminal of a connector pane.
+pub const ConnectorTerminal = extern struct {
+    pub const record: catalog.RecordKind = .connector_terminal;
+
+    /// DRAFT: the DCO of the control assigned to the terminal; null where none is
+    dco: ?*const Object = null,
+    // TODO: not decoded; only files that LabVIEW 8.6 itself saved store it.
+    unknown_20: u32 = 0,
+    /// DRAFT: the terminal's area in the 32 by 32 picture of the connector pane; LabVIEW before 9.0 stores it
+    bounds: Rect = .{},
 };
 
 /// DRAFT: A frame of a structure, or the block diagram's own: the objects and signals it holds.

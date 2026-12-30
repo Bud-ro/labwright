@@ -96,6 +96,69 @@ fn slotsBound(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
+fn terminalsOf(vi: *const lw.Vi) ?[]const lw.tree.ConnectorTerminal {
+    const root = vi.front_panel.root orelse return null;
+    for (root.children.items()) |c| {
+        if (c.kind != .panel_root) continue;
+        const pane = c.as.panel_root.connector_pane orelse return null;
+        return pane.as.connector_pane.con_terminals.items();
+    }
+    return null;
+}
+
+fn terminalsNameDcos(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
+    defer p.deinit(ctx.gpa);
+    const terminals = terminalsOf(vi) orelse return ctx.skip();
+    for (terminals, 0..) |t, k| {
+        const d = t.dco orelse continue;
+        if (d.kind != .dco or d.as.dco.con_num != k) ctx.fail("terminal {d} names {t} {d}", .{ k, d.class, d.oid });
+    }
+    for (p.dcos.items) |d| {
+        const n = d.as.dco.con_num;
+        if (n == -1) continue;
+        if (n < 0 or n >= terminals.len or terminals[@intCast(n)].dco != d) ctx.fail("DCO {d} of con_num {d} is named by no terminal of that place", .{ d.oid, n });
+    }
+}
+
+fn terminalsPerParameter(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    const root = vi.front_panel.root orelse return ctx.skip();
+    _ = root;
+    const c = vi.types.connector_pane orelse return ctx.skip();
+    if (c.*.code != .function) return ctx.skip();
+    const terminals = terminalsOf(vi) orelse return ctx.skip();
+    const f = c.*.as.function;
+    if (terminals.len != f.parameters.len) ctx.fail("{d} terminals, {d} parameters", .{ terminals.len, f.parameters.len });
+}
+
+const pane_side = 32;
+
+fn terminalsTile(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    const terminals = terminalsOf(vi) orelse return ctx.skip();
+    const v = law.savedBy(doc) orelse return ctx.skip();
+    const zero: lw.tree.Rect = .{};
+    if (v.atLeast(9, 0)) {
+        for (terminals, 0..) |t, k| {
+            if (!std.meta.eql(t.bounds, zero)) ctx.fail("terminal {d} of a file of {d}.{d} stores bounds", .{ k, v.major, v.minor });
+        }
+        return;
+    }
+    var area: i32 = 0;
+    for (terminals, 0..) |t, k| {
+        const b = t.bounds;
+        if (b.top < 0 or b.left < 0 or b.bottom > pane_side or b.right > pane_side or b.top >= b.bottom or b.left >= b.right) {
+            ctx.fail("terminal {d} has bounds {d},{d},{d},{d}", .{ k, b.top, b.left, b.bottom, b.right });
+            continue;
+        }
+        area += (@as(i32, b.bottom) - b.top) * (@as(i32, b.right) - b.left);
+        for (terminals[0..k], 0..) |u, j| {
+            const c = u.bounds;
+            if (b.top < c.bottom and c.top < b.bottom and b.left < c.right and c.left < b.right) ctx.fail("terminals {d} and {d} overlap", .{ j, k });
+        }
+    }
+    if (area != pane_side * pane_side) ctx.fail("the terminals cover {d} pixels", .{area});
+}
+
 fn controlIndicators(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
@@ -219,6 +282,9 @@ fn controlFiles(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "pane_slots_named", .statement = "the con_num of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
     .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose con_num is its place", .check = .{ .vi = slotsBound } },
+    .{ .name = "pane_terminals_name_dcos", .statement = "each terminal of the connector pane that names an object names the DCO whose con_num is its place, and every DCO whose con_num is not -1 is named by the terminal of that place", .check = .{ .vi = terminalsNameDcos } },
+    .{ .name = "pane_terminals_per_parameter", .statement = "where the connector pane is a function type, the connector pane of the front panel holds one terminal for each of its parameters", .check = .{ .vi = terminalsPerParameter } },
+    .{ .name = "pane_terminals_tile", .statement = "in a file before LabVIEW 9.0 every terminal of the connector pane stores bounds, which tile the 32 by 32 picture of the connector pane; in a file of 9.0 or later none stores bounds", .check = .{ .vi = terminalsTile } },
     .{ .name = "controls_indicate_as_their_dcos", .statement = "the control of every DCO is of kind control, whose obj_flags hold indicator exactly where the DCO's do", .check = .{ .vi = controlIndicators } },
     .{ .name = "pane_outputs_are_indicators", .statement = "a parameter of the connector pane is an output exactly when the DCO of its slot is an indicator", .check = .{ .vi = outputsAreIndicators } },
     .{ .name = "pane_slot_types_agree", .statement = "in heaps of the whole form, the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .vi = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
