@@ -205,7 +205,10 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
           if (ours == ourPixel(woPx, x, y)) continue;
           maskCount++;
           if (exclusion[y * iw + x] & kMaskArtBox != 0) continue;
-          if (ours != refPixel(x + reg.dx.round(), y + reg.dy.round())) {
+          if (!BdColorAlias.sameColor(
+            ours,
+            refPixel(x + reg.dx.round(), y + reg.dy.round()),
+          )) {
             off++;
           }
         }

@@ -375,9 +375,9 @@ const kBdErrorHatch = ['#...', '...#', '..#.', '.#..'];
 
 class BdRenderStyle {
   const BdRenderStyle({
-    this.whileBandGray = const Color(0xFF777777),
-    this.errorCaseGreen = const Color(0xFF99FF99),
-    this.booleanGreen = const Color(0xFF006600),
+    this.whileBandGray = const Color(0xFF7F7F7F),
+    this.errorCaseGreen = const Color(0xFFB2FFB2),
+    this.booleanGreen = const Color(0xFF007F00),
     this.hatchOffset = kNoHatchOffset,
     this.errorHatchOffset = kNoHatchOffset,
     this.wireCycleOffset = kNoHatchOffset,
@@ -2994,7 +2994,7 @@ class BdDiagramPainter extends CustomPainter {
     final (bandLo, bandHi) = band;
     if (style == WireStyle.braid) {
       if (errorBraid) {
-        final olive = _solidNoAa(const Color(0xFF666600));
+        final olive = _solidNoAa(const Color(0xFF7F7F00));
         final yellow = _solidNoAa(const Color(0xFFFFFF00));
         final black = _solidNoAa(Colors.black);
         const rows = ['o###o', '###W#', 'WWWWW', 'WWWWW', 'o###o', '.ooo.'];
@@ -3214,7 +3214,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         }
       case WireStyle.braid when errorBraid:
-        final olive = _solidNoAa(const Color(0xFF666600));
+        final olive = _solidNoAa(const Color(0xFF7F7F00));
         final yellow = _solidNoAa(const Color(0xFFFFFF00));
         final black = _solidNoAa(Colors.black);
         canvas.drawRect(span(-1, -1), olive);

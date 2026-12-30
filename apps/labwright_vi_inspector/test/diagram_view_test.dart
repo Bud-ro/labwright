@@ -67,12 +67,12 @@ void main() {
 
   test('terminals keep LabVIEW datatype colors; unknown stays neutral', () {
     const rows = {
-      TypeKind.numericFloat: Color(0xFFFF6600),
+      TypeKind.numericFloat: Color(0xFFFF7F00),
       TypeKind.numericInt: Color(0xFF0000FF),
       TypeKind.enumRing: Color(0xFF0000FF),
       TypeKind.string: Color(0xFFFF00FF),
-      TypeKind.boolean: Color(0xFF006600),
-      TypeKind.path: Color(0xFF006666),
+      TypeKind.boolean: Color(0xFF007F00),
+      TypeKind.path: Color(0xFF007F7F),
       TypeKind.unknown: Color(0xFF8A8A8A),
     };
     rows.forEach((k, want) => expect(k.tint, want, reason: '$k'));

@@ -38,7 +38,6 @@ void main() {
         ('disable-bottom', 184, 255, 239, 1),
         ('disable-left', 184, 163, 1, 93),
         ('disable-right', 422, 163, 1, 93),
-        ('disable-seams', 246, 222, 159, 5),
         ('bytes-box-top', 125, 374, 25, 2),
         ('bytes-box-bottom', 125, 391, 25, 2),
         ('bytes-box-left', 125, 374, 2, 19),

@@ -154,13 +154,13 @@ WireStyle wireStyle(LwObject wire) {
 }
 
 const Color kWireUnresolved = Color(0xFF8A8A8A);
-const Color kWireErrorCluster = Color(0xFF666600);
-const Color kWireRefnum = Color(0xFF006666);
-const Color _floatColor = Color(0xFFFF6600);
+const Color kWireErrorCluster = Color(0xFF7F7F00);
+const Color kWireRefnum = Color(0xFF007F7F);
+const Color _floatColor = Color(0xFFFF7F00);
 const Color _integerColor = Color(0xFF0000FF);
 const Color _stringColor = Color(0xFFFF00FF);
-const Color _booleanColor = Color(0xFF006600);
-const Color _pathColor = Color(0xFF006666);
+const Color _booleanColor = Color(0xFF007F00);
+const Color _pathColor = Color(0xFF007F7F);
 const Color _functionColor = Color(0xFFE8C547);
 
 Color typeCodeColor(int code) => switch (typeFamily(code)) {

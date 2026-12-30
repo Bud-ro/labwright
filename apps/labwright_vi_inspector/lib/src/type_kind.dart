@@ -14,15 +14,15 @@ final Map<int, LwTypeFamily> _families = {
 LwTypeFamily typeFamily(int code) => _families[code] ?? LwTypeFamily.other;
 
 enum TypeKind {
-  numericFloat(Color(0xFFFF6600), Color(0xFFE8732A)),
+  numericFloat(Color(0xFFFF7F00), Color(0xFFE8732A)),
   numericInt(Color(0xFF0000FF), Color(0xFF1F6FE0)),
   enumRing(Color(0xFF0000FF), Color(0xFF1FA0C0), LwTypeCode.enumU8),
   string(Color(0xFFFF00FF), Color(0xFFDD00DD), LwTypeCode.string),
-  boolean(Color(0xFF006600), Color(0xFF2A8A2A), LwTypeCode.boolean),
+  boolean(Color(0xFF007F00), Color(0xFF2A8A2A), LwTypeCode.boolean),
   cluster(_gray, Color(0xFF8A6B3A), LwTypeCode.cluster),
   array(_gray, Color(0xFF4A6BB0)),
   refnum(_gray, Color(0xFF3A8A8A)),
-  path(Color(0xFF006666), Color(0xFF3FA64B), LwTypeCode.path),
+  path(Color(0xFF007F7F), Color(0xFF3FA64B), LwTypeCode.path),
   function(Color(0xFFE8C547), Color(0xFFE8C547)),
   unknown(_gray, Color(0xFF707070));
 

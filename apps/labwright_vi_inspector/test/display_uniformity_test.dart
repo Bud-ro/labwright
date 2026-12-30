@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObject;
+import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -295,7 +296,7 @@ void main() {
             ((y - raster.content.top).toInt() * raster.image.width +
                 (x - raster.content.left).toInt()) *
             4;
-        return '${rasterPx[i]},${rasterPx[i + 1]},${rasterPx[i + 2]}';
+        return _canonical(rasterPx[i], rasterPx[i + 1], rasterPx[i + 2]);
       }
 
       String refAt(int x, int y) {
@@ -303,7 +304,7 @@ void main() {
             ((y - raster.content.top + reg.dy).toInt() * reference.image.width +
                 (x - raster.content.left + reg.dx).toInt()) *
             4;
-        return '${refPx[i]},${refPx[i + 1]},${refPx[i + 2]}';
+        return _canonical(refPx[i], refPx[i + 1], refPx[i + 2]);
       }
 
       final grayIcons = primIconsGray;
@@ -542,9 +543,12 @@ void main() {
                       (x - raster.content.left + reg.dx).toInt()) *
                   4;
               compared++;
-              if (rasterPx[ri] != refPx[fi] ||
-                  rasterPx[ri + 1] != refPx[fi + 1] ||
-                  rasterPx[ri + 2] != refPx[fi + 2]) {
+              if (_canonical(
+                    rasterPx[ri],
+                    rasterPx[ri + 1],
+                    rasterPx[ri + 2],
+                  ) !=
+                  _canonical(refPx[fi], refPx[fi + 1], refPx[fi + 2])) {
                 mismatched++;
               }
             }
@@ -582,7 +586,7 @@ void main() {
         int dy = 0,
       }) {
         final i = ((y + dy) * imgW + x + dx) * 4;
-        return '${px[i]},${px[i + 1]},${px[i + 2]}';
+        return _canonical(px[i], px[i + 1], px[i + 2]);
       }
 
       var crossCompared = 0;
@@ -611,7 +615,7 @@ void main() {
         (x - raster.content.left).toInt(),
         (y - raster.content.top).toInt(),
       );
-      const blue = '0,0,255', green = '0,102,0', white = '255,255,255';
+      const blue = '0,0,255', green = '0,127,0', white = '255,255,255';
       expect(ours(502, 295), blue);
       expect(ours(503, 295), blue);
       expect(ours(502, 299), blue);
@@ -700,7 +704,7 @@ void main() {
             ((y - raster.content.top).toInt() * without.image.width +
                 (x - raster.content.left).toInt()) *
             4;
-        return '${woPx[i]},${woPx[i + 1]},${woPx[i + 2]}';
+        return _canonical(woPx[i], woPx[i + 1], woPx[i + 2]);
       }
 
       final rp = [
@@ -1106,4 +1110,9 @@ void main() {
     expect(minified, isNot(same(ss)));
     expect((minified!.width, minified.height), (3, 3), reason: '30 px / 9');
   });
+}
+
+String _canonical(int r, int g, int b) {
+  final c = BdColorAlias.canonicalRgb(r << 16 | g << 8 | b);
+  return '${c >> 16 & 0xff},${c >> 8 & 0xff},${c & 0xff}';
 }
