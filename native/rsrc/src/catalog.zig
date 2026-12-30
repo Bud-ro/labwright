@@ -73,6 +73,7 @@ pub const FieldId = enum(u16) {
     obj_flags = 0x0cb,
     omid_type_desc = 0x0ce,
     origin = 0x0d0,
+    wire = 0x0d5,
     p_bounds = 0x0d6,
     pane_flags = 0x0da,
     pane_hierarchy = 0x0db,
@@ -440,6 +441,24 @@ pub const always = [_]Always{
     .{ .field = .output_instance_number_from_p, .classes = &.{.for_loop}, .from = .{ .major = 11, .minor = 0 } },
 };
 
+/// DRAFT: A field whose value parse finds from the rest of the model, which LabVIEW writes on the objects of
+/// `classes` in files that a release from `from` and before `before` saved, where it names an object: emit writes
+/// it from the model.
+pub const Computed = struct {
+    field: FieldId,
+    classes: []const Object.Class,
+    from: Release = all.from,
+    before: Release = all.before,
+
+    /// DRAFT: The window of every release.
+    pub const all: struct { from: Release, before: Release } = .{ .from = .{ .major = 0, .minor = 0 }, .before = .{ .major = 255, .minor = 0 } };
+};
+
+pub const computed = [_]Computed{
+    .{ .field = .wire, .classes = &.{ .terminal_holder, .panel_terminal }, .before = .{ .major = 8, .minor = 6 } },
+    .{ .field = .src_dco_ref, .classes = &.{ .index_array, .initialize_array, .reshape_array } },
+};
+
 /// DRAFT: A field that a heap in the split form writes on the objects of `classes` whatever its value; where the field
 /// names a type, 0 names none.
 pub const SplitAlways = struct { field: FieldId, classes: []const Object.Class };
@@ -490,7 +509,7 @@ fn unnamed(n: u10) FieldId {
 
 /// DRAFT: The order LabVIEW writes the fields of an object in, but where `placements` moves one.
 pub const order = [_]FieldId{
-    .con_id,                .obj_flags,                 unnamed(0x08b),       unnamed(0x087),                 unnamed(0x07a),          unnamed(0x07c),                unnamed(0x0d5),           .dco_ref,
+    .con_id,                .obj_flags,                 unnamed(0x08b),       unnamed(0x087),                 unnamed(0x07a),          unnamed(0x07c),                .wire,                    .dco_ref,
     .part_role,             .part_order,                .master_part,         .how_grow,                      unnamed(0x0f5),          .sequence_frames,              unnamed(0x10d),           unnamed(0x11c),
     unnamed(0x0ba),         unnamed(0x0e5),             unnamed(0x0bc),       unnamed(0x049),                 .terminals,              .label,                        .bounds,                  unnamed(0x088),
     .parts,                 unnamed(0x0c6),             unnamed(0x0c5),       .pane_flags,                    .min_pane_size,          .short_count,                  unnamed(0x0c2),           .clump_num,

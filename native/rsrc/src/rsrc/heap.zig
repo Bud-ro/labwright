@@ -1138,8 +1138,8 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
 /// LabVIEW writes them.
 fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void {
     var buf: [ms.len]u8 = undefined;
-    var counts: [max_counts]Field = undefined;
-    var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = countsOf(o, &counts) };
+    var counts: [max_computed]Field = undefined;
+    var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, sink.version, &counts) };
     for (chosen(o, ms, sink.form, sink.version, &buf)) |i| {
         while (rest.next(ms[i].id)) |f| encodeValue(sink, @intCast(@backingInt(f.id)), f.value, .object, null);
         inline for (ms, 0..) |m, j| {
@@ -1150,7 +1150,7 @@ fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void 
 }
 
 /// DRAFT: The fields of an object that no member holds, as emit writes them: those of its rest, in order, and the
-/// counts emit computes for it, each before the first field of the rest that it precedes.
+/// fields emit computes for it, each before the first field of the rest that it precedes.
 const Rest = struct {
     class: Object.Class,
     rest: []const Field,
@@ -1170,11 +1170,33 @@ const Rest = struct {
     }
 };
 
-const max_counts = 2;
+const max_computed = 2;
 
-/// DRAFT: The fields emit computes for `o`, written to `buf`: the length of each list of `counts` of its kind that it
-/// records.
-fn countsOf(o: *const Object, buf: *[max_counts]Field) []const Field {
+/// DRAFT: The object field `c.field` of `o` names, which parse finds: of a terminal holder, the wire that ends at it;
+/// of a node, the part of its first terminal.
+fn computedObject(o: *const Object, comptime c: catalog.Computed) ?*const Object {
+    return switch (c.field) {
+        .wire => o.as.terminal_holder.wire,
+        .src_dco_ref => {
+            const first = if (o.as.node.terminals.len == 0) return null else o.as.node.terminals.items()[0];
+            return if (first.kind == .terminal_holder) first.as.terminal_holder.dco_ref else null;
+        },
+        else => @compileError("no object is computed for field " ++ @tagName(c.field)),
+    };
+}
+
+/// DRAFT: Whether LabVIEW of `version` writes field `c.field` of `o` where it names an object; a file that records no
+/// version is saved by none of the releases of a window that `c` bounds.
+fn computes(comptime c: catalog.Computed, o: *const Object, version: ?Version) bool {
+    if (std.mem.findScalar(Object.Class, c.classes, o.class) == null) return false;
+    const v = version orelse return std.meta.eql(c.from, catalog.Computed.all.from) and std.meta.eql(c.before, catalog.Computed.all.before);
+    return v.atLeast(c.from.major, c.from.minor) and !v.atLeast(c.before.major, c.before.minor);
+}
+
+/// DRAFT: The fields emit computes for `o`, written to `buf`, in the order LabVIEW writes them: the length of each
+/// list of `counts` of its kind that it records, and each field of `catalog.computed` its class and `version` write
+/// that names an object and that its rest does not hold.
+fn computedFields(o: *const Object, version: ?Version, buf: *[max_computed]Field) []const Field {
     var n: usize = 0;
     switch (o.kind) {
         inline else => |k| {
@@ -1190,31 +1212,57 @@ fn countsOf(o: *const Object, buf: *[max_counts]Field) []const Field {
             }
         },
     }
+    inline for (catalog.computed) |c| {
+        if (computes(c, o, version) and !inRest(o, c.field)) {
+            if (computedObject(o, c)) |p| {
+                buf[n] = .{ .id = c.field, .value = .{ .kind = .reference, .as = .{ .reference = p } } };
+                n += 1;
+            }
+        }
+    }
     return buf[0..n];
 }
 
-/// DRAFT: Moves out of the rest of `o` each field of `counts` of its kind that holds the length of its list, setting
-/// the member that records it.
-fn takeCounts(o: *Object) void {
-    switch (o.kind) {
-        inline else => |k| {
-            if (comptime k == .other or !@hasDecl(KindOf(k), "counts")) return;
-            const K = KindOf(k);
-            const m = @field(o.as, @tagName(k));
-            const rest: []Field = @constCast(o.rest.items());
-            var kept: usize = 0;
-            next: for (rest) |f| {
-                inline for (K.counts) |c| {
-                    if (f.id == c.field and !@field(m, c.recorded) and f.value.kind == .number and f.value.as.number == @field(m, c.list).len) {
-                        @field(m, c.recorded) = true;
-                        continue :next;
+/// DRAFT: Moves out of the rest of `o` each field that emit computes from the model as `computedFields` does and
+/// that holds what it computes, setting the member that records each count.
+fn takeComputed(o: *Object, version: ?Version) void {
+    const rest: []Field = @constCast(o.rest.items());
+    var kept: usize = 0;
+    next: for (rest) |f| {
+        switch (o.kind) {
+            inline else => |k| {
+                if (comptime k != .other and @hasDecl(KindOf(k), "counts")) {
+                    const m = @field(o.as, @tagName(k));
+                    inline for (KindOf(k).counts) |c| {
+                        if (f.id == c.field and !@field(m, c.recorded) and f.value.kind == .number and f.value.as.number == @field(m, c.list).len) {
+                            @field(m, c.recorded) = true;
+                            continue :next;
+                        }
                     }
                 }
-                rest[kept] = f;
-                kept += 1;
-            }
-            o.rest.len = kept;
-        },
+            },
+        }
+        inline for (catalog.computed) |c| {
+            if (f.id == c.field and computes(c, o, version) and f.value.kind == .reference and f.value.as.reference != null and f.value.as.reference == computedObject(o, c)) continue :next;
+        }
+        rest[kept] = f;
+        kept += 1;
+    }
+    o.rest.len = kept;
+}
+
+/// DRAFT: Gives each terminal holder of the decoded `heaps` the wire that ends at it, and moves out of the rest of
+/// every object the fields emit computes, after its texts and typed values are read.
+pub fn takeAllComputed(comptime n: usize, heaps: [n]?*const Object, entries: []const Entry, version: ?Version) void {
+    for (entries) |e| {
+        if (heaps[e.heap] == null or e.object.kind != .wire) continue;
+        for (e.object.as.wire.terminals.items()) |end| {
+            const t = end orelse continue;
+            if (t.kind == .terminal_holder) t.as.terminal_holder.wire = e.object;
+        }
+    }
+    for (entries) |e| {
+        if (heaps[e.heap] != null) takeComputed(e.object, version);
     }
 }
 
@@ -1289,8 +1337,8 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, version: ?
     switch (o.kind) {
         inline else => |k| {
             const ms = comptime members(k);
-            var counts: [max_counts]Field = undefined;
-            var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = countsOf(o, &counts) };
+            var counts: [max_computed]Field = undefined;
+            var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = computedFields(o, version, &counts) };
             try out.ensureTotalCapacity(gpa, o.rest.len + rest.counts.len + ms.len);
             var buf: [ms.len]u8 = undefined;
             for (chosen(o, ms, form, version, &buf)) |i| {
@@ -1395,21 +1443,21 @@ fn create(gpa: std.mem.Allocator, T: type, v: T) error{OutOfMemory}!*const T {
     return p;
 }
 
-/// DRAFT: Points every reference at the object it names, and makes null every heap that holds a reference
-/// to no object of a heap that is not null, until no more change.
-fn settle(comptime n: usize, heaps: *[n]?*const Object, fixups: []const Fixup, entries: []const Entry) void {
+/// DRAFT: Points every reference at the object it names where `point`, and makes null every heap that holds a
+/// reference to no object of a heap that is not null, until no more change.
+fn settle(comptime n: usize, heaps: *[n]?*const Object, fixups: []const Fixup, entries: []const Entry, comptime point: bool) void {
     var changed = true;
     while (changed) {
         changed = false;
         for (fixups) |f| {
             if (heaps[f.heap] == null) continue;
             if (f.oid == 0) {
-                f.slot.* = null;
+                if (point) f.slot.* = null;
                 continue;
             }
             if (find(entries, f.oid)) |target| {
                 if (heaps[target.heap] != null) {
-                    f.slot.* = target.object;
+                    if (point) f.slot.* = target.object;
                     continue;
                 }
             }
@@ -1428,8 +1476,7 @@ fn linkedControl(o: *const Object) ?*const Object {
     return null;
 }
 
-/// DRAFT: Gives each annex of the decoded `heaps` the local variables and the linked nodes of its control, and moves
-/// out of its rest the counts of them it records, which emit writes from those.
+/// DRAFT: Gives each annex of the decoded `heaps` the local variables and the linked nodes of its control.
 fn linkAnnexes(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, heaps: *const [n]?*const Object, entries: []const Entry) error{OutOfMemory}!void {
     var annexes: std.AutoHashMapUnmanaged(*const Object, *model.Annex) = .empty;
     defer annexes.deinit(scratch);
@@ -1453,9 +1500,6 @@ fn linkAnnexes(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.All
                 if (list.len != 0) list.* = .{ .ptr = (try arena.alloc(*const Object, list.len)).ptr, .len = 0 };
             }
         }
-    }
-    for (entries) |e| {
-        if (heaps[e.heap] != null) takeCounts(e.object);
     }
 }
 
@@ -1509,7 +1553,7 @@ pub fn Read(comptime n: usize) type {
                 h.* = null;
                 failed = true;
             }
-            if (failed) settle(n, &heaps, r.fixups, r.entries);
+            if (failed) settle(n, &heaps, r.fixups, r.entries, false);
             return heaps;
         }
     };
@@ -1551,7 +1595,7 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
     for (entries, 0..) |e, k| {
         if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run, .form = form };
     }
-    settle(n, &heaps, d.fixups.items, entries);
+    settle(n, &heaps, d.fixups.items, entries, true);
     try linkAnnexes(n, scratch, arena, &heaps, entries);
     d.bump.release();
     return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run, .form = form };

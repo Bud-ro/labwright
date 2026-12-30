@@ -93,6 +93,7 @@
    {"name":"obj_flags","value":203},
    {"name":"omid_type_desc","value":206},
    {"name":"origin","value":208},
+   {"name":"wire","value":213},
    {"name":"p_bounds","value":214},
    {"name":"pane_flags","value":218},
    {"name":"pane_hierarchy","value":219},

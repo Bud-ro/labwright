@@ -229,7 +229,6 @@ fn wire(o: *const Object) void {
     var sources: usize = 0;
     for (w.terminals.items()) |end| {
         const t = end orelse continue;
-        t.as.terminal_holder.wire = o;
         if (t.as.terminal_holder.direction == .source) {
             sources += 1;
             source = t;
@@ -563,7 +562,6 @@ test compute {
     try std.testing.expectEqual(&given, given_members.node.?);
     try std.testing.expectEqual(Role.constant, given_members.role);
     try std.testing.expectEqual(model.TerminalHolder.Direction.sink, taken_members.direction);
-    try std.testing.expectEqual(&signal, taken_members.wire.?);
     try std.testing.expectEqual(&given, wire_members.source.?);
     try std.testing.expectEqual(&signal, wire_members.net.?);
     try std.testing.expectEqual(&frame, given_members.frame.?);

@@ -517,6 +517,19 @@ const HeldColors = struct {
     }
 };
 
+const ComputedFields = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *ComputedFields, held: Held) void {
+        const o = held.object;
+        for (o.rest.items()) |f| {
+            for (lw.catalog.computed) |c| {
+                if (f.id == c.field and std.mem.findScalar(lw.tree.Object.Class, c.classes, o.class) != null) s.ctx.fail("{t} {d} keeps {t} in rest", .{ o.class, o.oid, f.id });
+            }
+        }
+    }
+};
+
 const AnnexCounts = struct {
     ctx: *Ctx,
 
@@ -888,6 +901,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 4, .violations = 13, .reason = "13 constants of four picotech VIs of LabVIEW 9.0 whose data space entry holds a value other than that of the item their ring shows, 6 of them where the ring shows its first item" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "computed_fields_found", .statement = "no object keeps in rest a field catalog.computed names for its class: LabVIEW writes it exactly where it names an object, the one parse finds, before LabVIEW 8.6 the wire that ends at a terminal holder and on an Index Array, Initialize Array or Reshape Array node the part of its first terminal", .check = .{ .vi = visitWith(ComputedFields) } },
     .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
     .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },
     .{ .name = "panel_saved_size_is_bounds", .statement = "the saved_size of every panel root is its bounds moved so that its top left corner is 0, 0", .check = .{ .vi = visitWith(PanelSavedSize) } },
@@ -913,7 +927,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .vi = fieldIdsNamed },
-        .expect = .{ .documents = 10146, .violations = 54141, .reason = "objects have fields of 429 ids, and the catalog names 169 of them" },
+        .expect = .{ .documents = 10146, .violations = 54081, .reason = "objects have fields of 429 ids, and the catalog names 170 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by std_num_min, 0x221 or std_num_inc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
     .{ .name = "member_lists", .statement = "every cluster and radio buttons holds the controls of its members as member_list, a cluster one for each member of its type, and no other object holds one but the panel root", .check = .{ .vi = visitWith(MemberLists) } },

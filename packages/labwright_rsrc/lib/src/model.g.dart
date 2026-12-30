@@ -197,6 +197,7 @@ extension type const LwFieldId(int value) {
   static const objFlags = LwFieldId(203);
   static const omidTypeDesc = LwFieldId(206);
   static const origin = LwFieldId(208);
+  static const wire = LwFieldId(213);
   static const pBounds = LwFieldId(214);
   static const paneFlags = LwFieldId(218);
   static const paneHierarchy = LwFieldId(219);
@@ -380,6 +381,7 @@ extension type const LwFieldId(int value) {
     203 => 'objFlags',
     206 => 'omidTypeDesc',
     208 => 'origin',
+    213 => 'wire',
     214 => 'pBounds',
     218 => 'paneFlags',
     219 => 'paneHierarchy',

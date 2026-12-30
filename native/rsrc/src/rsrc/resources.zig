@@ -433,6 +433,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         t.data.* = value orelse .{ .kind = .typed, .as = .{ .typed = .of(try arena.dupe(u8, bytes)) } };
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
+    heap.takeAllComputed(heaps.len, read_heaps.heaps, read_heaps.entries, version);
     const decoded = try read_heaps.check(scratch, page, heap_bodies);
     for (heapTags(heap_form), decoded) |t, h| {
         if (h != null) try taken.add(scratch, t, 0);
