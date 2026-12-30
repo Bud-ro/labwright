@@ -118,6 +118,8 @@ pub const Object = extern struct {
         panel_root: *PanelRoot,
         con_pane: *ConPane,
         annex: *Annex,
+        tab_page: *TabPage,
+        control_group: *ControlGroup,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -243,8 +245,10 @@ pub const Object = extern struct {
         tab_control = 0x00c3,
         polymorphic_vi_call = 0x00c5,
         polymorphic_vi_terminal = 0x00c6,
-        tab_pages = 0x00c7,
-        tab_page = 0x00c8,
+        /// DRAFT: a page of a tab control, which holds the objects placed on it
+        tab_page = 0x00c7,
+        /// DRAFT: the part of a tab control, one to each, that holds its parts and the type of its pages
+        tab_pages = 0x00c8,
         flat_sequence = 0x00ca,
         sequence_frame_tunnel = 0x00cb,
         express_vi_part = 0x00cc,
@@ -396,6 +400,8 @@ pub const Object = extern struct {
         panel_root,
         con_pane,
         annex,
+        tab_page,
+        control_group,
 
         /// DRAFT: Whether the struct of the kind is `S` or leads with it, as the struct of every kind of node leads with
         /// `Node`.
@@ -1241,6 +1247,18 @@ pub const Dco = extern struct {
         // TODO: not decoded.
         unknown_1: u31 = 0,
     };
+};
+
+/// DRAFT: A page of a tab control: the objects placed on it.
+pub const TabPage = extern struct {
+    objects: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: A group of controls of a front panel, which moves them as one.
+pub const ControlGroup = extern struct {
+    cosm: Cosm = .{},
+    /// DRAFT: the controls of the group
+    parts: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.

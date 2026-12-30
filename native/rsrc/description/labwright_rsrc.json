@@ -267,7 +267,9 @@
    {"name":"root","value":35},
    {"name":"panel_root","value":36},
    {"name":"con_pane","value":37},
-   {"name":"annex","value":38}]},
+   {"name":"annex","value":38},
+   {"name":"tab_page","value":39},
+   {"name":"control_group","value":40}]},
   {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","bits":8,"values":[
    {"name":"before","value":0},
    {"name":"after","value":1}]},
@@ -385,8 +387,8 @@
    {"name":"tab_control","value":195},
    {"name":"polymorphic_vi_call","value":197},
    {"name":"polymorphic_vi_terminal","value":198},
-   {"name":"tab_pages","value":199},
-   {"name":"tab_page","value":200},
+   {"name":"tab_page","value":199,"doc":"a page of a tab control, which holds the objects placed on it"},
+   {"name":"tab_pages","value":200,"doc":"the part of a tab control, one to each, that holds its parts and the type of its pages"},
    {"name":"flat_sequence","value":202},
    {"name":"sequence_frame_tunnel","value":203},
    {"name":"express_vi_part","value":204},
@@ -1643,7 +1645,7 @@
    {"name":"as","type":{"ref":"TypeAs"},"offset":32,"tag":"code"},
    {"name":"unknown","type":{"slice":"u8"},"offset":112}]},
   {"kind":"union","name":"ObjectFlags","c_name":"lw_object_flags","size":4,"align":4,"doc":"The obj_flags of an object: one word whose bits mean what the object's kind says, as no bit means one thing on the objects of every class. The member `kind` selects names the bits of its kind; an object whose kind names none selects `word`.","members":[
-   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,9,10,11,12,18,20,21,24,25,26,32,33,34,35,36,37,38],"doc":"the word as the file stores it, whatever the kind"},
+   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,9,10,11,12,18,20,21,24,25,26,32,33,34,35,36,37,38,39,40],"doc":"the word as the file stores it, whatever the kind"},
    {"name":"primitive","type":{"ref":"PrimitiveFlags"},"tags":[4]},
    {"name":"case_structure","type":{"ref":"CaseStructureFlags"},"tags":[13]},
    {"name":"terminal_holder","type":{"ref":"TerminalHolderFlags"},"tags":[14]},
@@ -1696,7 +1698,9 @@
    {"name":"root","type":{"pointer":{"ref":"Root"}},"tags":[35]},
    {"name":"panel_root","type":{"pointer":{"ref":"PanelRoot"}},"tags":[36]},
    {"name":"con_pane","type":{"pointer":{"ref":"ConPane"}},"tags":[37]},
-   {"name":"annex","type":{"pointer":{"ref":"Annex"}},"tags":[38]}]},
+   {"name":"annex","type":{"pointer":{"ref":"Annex"}},"tags":[38]},
+   {"name":"tab_page","type":{"pointer":{"ref":"TabPage"}},"tags":[39]},
+   {"name":"control_group","type":{"pointer":{"ref":"ControlGroup"}},"tags":[40]}]},
   {"kind":"struct","name":"Object","c_name":"lw_object","size":88,"align":8,"doc":"An object of a front panel or block diagram. Its oid is unique in the document. A member that `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"kind","type":{"ref":"ObjectKind"},"offset":2,"computed":true},
@@ -2161,6 +2165,11 @@
    {"name":"part_role","type":"i32","offset":0},
    {"name":"rsrc_id","type":"i32","offset":4},
    {"name":"annex_ddo_flag","type":"i32","offset":8}]},
+  {"kind":"struct","name":"TabPage","c_name":"lw_tab_page","size":16,"align":8,"doc":"A page of a tab control: the objects placed on it.","members":[
+   {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0}]},
+  {"kind":"struct","name":"ControlGroup","c_name":"lw_control_group","size":32,"align":8,"doc":"A group of controls of a front panel, which moves them as one.","members":[
+   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"doc":"the controls of the group"}]},
   {"kind":"struct","name":"IconEditLayerPicture","c_name":"lw_icon_edit_layer_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
    {"name":"form","type":{"ref":"IconEditLayerPictureForm"},"offset":0},
    {"name":"bounds","type":{"ref":"Rect"},"offset":4},

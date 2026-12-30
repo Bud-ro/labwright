@@ -331,7 +331,7 @@ pub const fields = [_]Field{
 pub const KindOf = struct { kind: Object.Kind, classes: []const Object.Class };
 
 /// DRAFT: The classes of the objects of kind control.
-pub const control_classes = [_]Object.Class{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend };
+pub const control_classes = [_]Object.Class{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend, .polymorphic_selector, .tab_pages };
 
 /// DRAFT: The kind of the objects of each class; an object of a class not named here is of kind `other`.
 pub const kinds = [_]KindOf{
@@ -372,6 +372,8 @@ pub const kinds = [_]KindOf{
     .{ .kind = .panel_root, .classes = &.{.panel_root} },
     .{ .kind = .con_pane, .classes = &.{.con_pane} },
     .{ .kind = .annex, .classes = &.{.annex} },
+    .{ .kind = .tab_page, .classes = &.{.tab_page} },
+    .{ .kind = .control_group, .classes = &.{.control_group} },
     .{ .kind = .poser_interface, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
 };
 
@@ -403,9 +405,9 @@ pub const Release = struct { major: u8, minor: u8 };
 pub const Always = struct { field: FieldId, classes: []const Object.Class, from: Release = .{ .major = 0, .minor = 0 }, before: Release = .{ .major = 255, .minor = 0 } };
 
 pub const always = [_]Always{
-    .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_pages, .control_group } },
+    .{ .field = .bounds, .classes = &.{ .panel_root, .terminal_cluster, .source_node, .tab_page, .control_group } },
     .{ .field = .bounds, .classes = &.{.annex}, .before = .{ .major = 8, .minor = 6 } },
-    .{ .field = .objects, .classes = &.{ .frame, .pane } },
+    .{ .field = .objects, .classes = &.{ .frame, .pane, .tab_page } },
     .{ .field = .signals, .classes = &.{.frame} },
     .{ .field = .terminals, .classes = &.{ .source_node, .signal, .while_loop, .disable_structure, .sequence_frame, .in_place_element_structure, .stacked_sequence } },
     .{ .field = .origin, .classes = &.{.pane}, .before = .{ .major = 8, .minor = 6 } },
@@ -424,7 +426,7 @@ pub const always = [_]Always{
     .{ .field = .mouse_wheel_support, .classes = &control_classes ++ .{.panel_root}, .from = .{ .major = 13, .minor = 0 } },
     .{ .field = .fpga_implementation, .classes = &.{.array}, .from = .{ .major = 12, .minor = 0 } },
     .{ .field = .fpga_enable_bounds_mux, .classes = &.{.array}, .from = .{ .major = 14, .minor = 0 } },
-    .{ .field = .ring_disabled_indicies, .classes = &.{.enum_ring}, .from = .{ .major = 10, .minor = 0 } },
+    .{ .field = .ring_disabled_indicies, .classes = &.{ .enum_ring, .polymorphic_selector }, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .priv_data_list, .classes = &.{ .invoke_node, .constructor_node, .invoke_terminal, .property_terminal } },
 };
 

@@ -91,6 +91,8 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
             o.class$ == LwObjectClass.cluster ||
             o.class$ == LwObjectClass.typeDefinition
         ? SceneRole.structure
+        : o.class$ == LwObjectClass.polymorphicSelector
+        ? SceneRole.unknown
         : SceneRole.terminal,
   LwObjectKind.frame => SceneRole.frame,
   LwObjectKind.label => SceneRole.part,
@@ -132,7 +134,9 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.poserInterface ||
   LwObjectKind.panelRoot ||
   LwObjectKind.conPane ||
-  LwObjectKind.annex => SceneRole.terminal,
+  LwObjectKind.annex ||
+  LwObjectKind.tabPage ||
+  LwObjectKind.controlGroup => SceneRole.terminal,
   LwObjectKind.root => SceneRole.structure,
   LwObjectKind.wire => SceneRole.wire,
   LwObjectKind.dco => SceneRole.control,
@@ -141,8 +145,6 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
         ? SceneRole.structure
         : o.class$ == LwObjectClass.listItem
         ? SceneRole.decoration
-        : o.class$ == LwObjectClass.polymorphicSelector
-        ? SceneRole.unknown
         : SceneRole.terminal,
 };
 

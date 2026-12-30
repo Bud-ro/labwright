@@ -608,6 +608,8 @@ enum LwObjectKind {
   panelRoot,
   conPane,
   annex,
+  tabPage,
+  controlGroup,
   ;
 
   int get value => index;
@@ -741,8 +743,12 @@ extension type const LwObjectClass(int value) {
   static const tabControl = LwObjectClass(195);
   static const polymorphicViCall = LwObjectClass(197);
   static const polymorphicViTerminal = LwObjectClass(198);
-  static const tabPages = LwObjectClass(199);
-  static const tabPage = LwObjectClass(200);
+
+  /// a page of a tab control, which holds the objects placed on it
+  static const tabPage = LwObjectClass(199);
+
+  /// the part of a tab control, one to each, that holds its parts and the type of its pages
+  static const tabPages = LwObjectClass(200);
   static const flatSequence = LwObjectClass(202);
   static const sequenceFrameTunnel = LwObjectClass(203);
   static const expressViPart = LwObjectClass(204);
@@ -959,8 +965,8 @@ extension type const LwObjectClass(int value) {
     195 => 'tabControl',
     197 => 'polymorphicViCall',
     198 => 'polymorphicViTerminal',
-    199 => 'tabPages',
-    200 => 'tabPage',
+    199 => 'tabPage',
+    200 => 'tabPages',
     202 => 'flatSequence',
     203 => 'sequenceFrameTunnel',
     204 => 'expressViPart',
@@ -5249,6 +5255,8 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwPanelRootStruct> panelRoot;
   external Pointer<LwConPaneStruct> conPane;
   external Pointer<LwAnnexStruct> annex;
+  external Pointer<LwTabPageStruct> tabPage;
+  external Pointer<LwControlGroupStruct> controlGroup;
 }
 
 final class LwObjectStruct extends Struct {
@@ -5498,6 +5506,12 @@ final class LwObject extends LwView {
   /// Null unless `kind` selects it.
   LwAnnex? get annex => _u8(address + 2) == 38 ? LwAnnex._(_ptr(address + 64), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwTabPage? get tabPage => _u8(address + 2) == 39 ? LwTabPage._(_ptr(address + 64), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwControlGroup? get controlGroup => _u8(address + 2) == 40 ? LwControlGroup._(_ptr(address + 64), _owner) : null;
+
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 72, 32, LwField._, _owner);
 
@@ -5565,6 +5579,8 @@ final class LwObject extends LwView {
     ('panel_root', _ref('PanelRoot', panelRoot)),
     ('con_pane', _ref('ConPane', conPane)),
     ('annex', _ref('Annex', annex)),
+    ('tab_page', _ref('TabPage', tabPage)),
+    ('control_group', _ref('ControlGroup', controlGroup)),
     ('rest', _refs('Field', rest)),
   ];
 }
@@ -8107,6 +8123,40 @@ final class LwAnnex extends LwView {
   ];
 }
 
+final class LwTabPageStruct extends Struct {
+  external LwSliceStruct objects;
+}
+
+/// A page of a tab control: the objects placed on it.
+final class LwTabPage extends LwView {
+  LwTabPage._(super.address, super.owner) : super._();
+
+  List<LwObject> get objects =>
+      LwSlice<LwObject>._(address, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('objects', _refs('Object', objects))];
+}
+
+final class LwControlGroupStruct extends Struct {
+  external LwCosmStruct cosm;
+  external LwSliceStruct parts;
+}
+
+/// A group of controls of a front panel, which moves them as one.
+final class LwControlGroup extends LwView {
+  LwControlGroup._(super.address, super.owner) : super._();
+
+  LwCosm get cosm => LwCosm._(address, _owner);
+
+  /// the controls of the group
+  List<LwObject> get parts =>
+      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('cosm', _ref('Cosm', cosm)), ('parts', _refs('Object', parts))];
+}
+
 final class LwIconEditLayerPictureStruct extends Struct {
   @Uint32()
   external int form;
@@ -8665,6 +8715,8 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'PanelRoot' => LwPanelRoot._(address, owner).memberValues,
   'ConPane' => LwConPane._(address, owner).memberValues,
   'Annex' => LwAnnex._(address, owner).memberValues,
+  'TabPage' => LwTabPage._(address, owner).memberValues,
+  'ControlGroup' => LwControlGroup._(address, owner).memberValues,
   'IconEditLayerPicture' => LwIconEditLayerPicture._(address, owner).memberValues,
   'IconEditLayer' => LwIconEditLayer._(address, owner).memberValues,
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
@@ -8849,6 +8901,8 @@ Map<String, int> get lwStructSizes => {
   'PanelRoot': sizeOf<LwPanelRootStruct>(),
   'ConPane': sizeOf<LwConPaneStruct>(),
   'Annex': sizeOf<LwAnnexStruct>(),
+  'TabPage': sizeOf<LwTabPageStruct>(),
+  'ControlGroup': sizeOf<LwControlGroupStruct>(),
   'IconEditLayerPicture': sizeOf<LwIconEditLayerPictureStruct>(),
   'IconEditLayer': sizeOf<LwIconEditLayerStruct>(),
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),

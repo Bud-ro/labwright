@@ -252,6 +252,8 @@ typedef struct lw_root lw_root;
 typedef struct lw_panel_root lw_panel_root;
 typedef struct lw_con_pane lw_con_pane;
 typedef struct lw_annex lw_annex;
+typedef struct lw_tab_page lw_tab_page;
+typedef struct lw_control_group lw_control_group;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -588,6 +590,8 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_PANEL_ROOT = 36,
   LW_OBJECT_KIND_CON_PANE = 37,
   LW_OBJECT_KIND_ANNEX = 38,
+  LW_OBJECT_KIND_TAB_PAGE = 39,
+  LW_OBJECT_KIND_CONTROL_GROUP = 40,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -710,8 +714,10 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_TAB_CONTROL = 195,
   LW_OBJECT_CLASS_POLYMORPHIC_VI_CALL = 197,
   LW_OBJECT_CLASS_POLYMORPHIC_VI_TERMINAL = 198,
-  LW_OBJECT_CLASS_TAB_PAGES = 199,
-  LW_OBJECT_CLASS_TAB_PAGE = 200,
+  // a page of a tab control, which holds the objects placed on it
+  LW_OBJECT_CLASS_TAB_PAGE = 199,
+  // the part of a tab control, one to each, that holds its parts and the type of its pages
+  LW_OBJECT_CLASS_TAB_PAGES = 200,
   LW_OBJECT_CLASS_FLAT_SEQUENCE = 202,
   LW_OBJECT_CLASS_SEQUENCE_FRAME_TUNNEL = 203,
   LW_OBJECT_CLASS_EXPRESS_VI_PART = 204,
@@ -2924,6 +2930,8 @@ union lw_object_as {
   lw_panel_root *panel_root;
   lw_con_pane *con_pane;
   lw_annex *annex;
+  lw_tab_page *tab_page;
+  lw_control_group *control_group;
 };
 
 struct lw_slice_field {
@@ -3874,6 +3882,18 @@ struct lw_annex {
   int32_t part_role;
   int32_t rsrc_id;
   int32_t annex_ddo_flag;
+};
+
+// A page of a tab control: the objects placed on it.
+struct lw_tab_page {
+  lw_slice_object_ptr objects;
+};
+
+// A group of controls of a front panel, which moves them as one.
+struct lw_control_group {
+  lw_cosm cosm;
+  // the controls of the group
+  lw_slice_object_ptr parts;
 };
 
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
@@ -5379,6 +5399,13 @@ static_assert(alignof(lw_annex) == 4, "lw_annex");
 static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
 static_assert(offsetof(lw_annex, rsrc_id) == 4, "lw_annex.rsrc_id");
 static_assert(offsetof(lw_annex, annex_ddo_flag) == 8, "lw_annex.annex_ddo_flag");
+static_assert(sizeof(lw_tab_page) == 16, "lw_tab_page");
+static_assert(alignof(lw_tab_page) == 8, "lw_tab_page");
+static_assert(offsetof(lw_tab_page, objects) == 0, "lw_tab_page.objects");
+static_assert(sizeof(lw_control_group) == 32, "lw_control_group");
+static_assert(alignof(lw_control_group) == 8, "lw_control_group");
+static_assert(offsetof(lw_control_group, cosm) == 0, "lw_control_group.cosm");
+static_assert(offsetof(lw_control_group, parts) == 16, "lw_control_group.parts");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");
