@@ -904,7 +904,8 @@ pub const TerminalHolder = extern struct {
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for
     /// an indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
-    /// indicator.
+    /// indicator, or, wired and holding neither, where the part it owns is no indicator and is not the output of a
+    /// feedback node.
     pub const Direction = enum(u8) { source, sink };
 
     pub const Role = enum(u8) {

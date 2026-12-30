@@ -178,6 +178,16 @@ fn isSink(o: *const Object) bool {
     return f.input;
 }
 
+/// DRAFT: Whether `o`, a wired terminal whose obj_flags hold neither sink nor input, takes its wire's value: where it
+/// owns its part, that part is no indicator and is not the output of a feedback node.
+fn isWiredSink(o: *const Object) bool {
+    if (o.class == .panel_terminal) return false;
+    const f = o.obj_flags.terminal_holder;
+    if (f.sink or f.input) return false;
+    const d = o.as.terminal_holder.dco_ref orelse return false;
+    return d.owner == o and d.kind.is(model.Terminal) and !d.obj_flags.terminal.indicator and d.class != .feedback_terminal0144;
+}
+
 fn terminal(o: *const Object) void {
     const h = o.as.terminal_holder;
     h.role = roleOf(o);
@@ -218,6 +228,7 @@ fn wire(o: *const Object) void {
     for (w.terminals.items()) |end| {
         const t = end orelse continue;
         t.as.terminal_holder.wire = o;
+        if (isWiredSink(t)) t.as.terminal_holder.direction = .sink;
         if (t.as.terminal_holder.direction == .source) {
             sources += 1;
             source = t;

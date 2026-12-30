@@ -1613,7 +1613,8 @@ typedef uint16_t lw_wire_signal_kind;
 
 // Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
 // indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
-// indicator.
+// indicator, or, wired and holding neither, where the part it owns is no indicator and is not the output of a
+// feedback node.
 typedef enum lw_terminal_holder_direction : uint8_t {
   LW_TERMINAL_HOLDER_DIRECTION_SOURCE = 0,
   LW_TERMINAL_HOLDER_DIRECTION_SINK = 1,
