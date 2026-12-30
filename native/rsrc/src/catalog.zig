@@ -100,6 +100,7 @@ pub const FieldId = enum(u16) {
     // TODO: named only from the texts it holds
     tip_texts = 0x118,
     struct_color = 0x119,
+    images = 0x11f,
     table_flags = 0x120,
     // TODO: named only from the shape of its values
     td_offset = 0x127,
@@ -241,8 +242,8 @@ pub const Field = struct {
         point,
         /// DRAFT: four bytes
         color,
-        /// DRAFT: a value of the object's type: an integer in the fewest bytes that hold it as two's complement,
-        /// a float in the bytes of its own width
+        /// DRAFT: a value of the object's type: an integer or the word of a fixed-point number in the fewest bytes
+        /// that hold it as two's complement, a float in the bytes of its own width
         typed_least,
         /// DRAFT: a value of the object's type, flattened, and one zero byte more when its bytes are all zero
         typed_flat,
@@ -533,7 +534,7 @@ pub const order = [_]FieldId{
     .attached_object_ref,        .attachment_ref,             unnamed(0x28c),       .graph_value_list,              unnamed(0x28e),          .default_value_matches_ctl_vi, .fpga_enable_bounds_mux,  .index_values,
     .array_selection_start,      .array_selection_end,        .default_data,        unnamed(0x292),                 unnamed(0x228),          unnamed(0x268),                unnamed(0x296),           unnamed(0x299),
     unnamed(0x29a),              unnamed(0x29b),              unnamed(0x29c),       unnamed(0x1b9),                 unnamed(0x1f2),          unnamed(0x1f3),                unnamed(0x1f4),           unnamed(0x0a6),
-    unnamed(0x082),              unnamed(0x11f),              unnamed(0x206),       unnamed(0x207),                 unnamed(0x208),          unnamed(0x20c),                unnamed(0x20d),           unnamed(0x20e),
+    unnamed(0x082),              .images,                     unnamed(0x206),       unnamed(0x207),                 unnamed(0x208),          unnamed(0x20c),                unnamed(0x20d),           unnamed(0x20e),
     unnamed(0x20f),              unnamed(0x135),              unnamed(0x083),       unnamed(0x210),                 unnamed(0x211),          unnamed(0x212),                unnamed(0x213),           unnamed(0x214),
 };
 

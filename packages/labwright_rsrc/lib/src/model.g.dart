@@ -222,6 +222,7 @@ extension type const LwFieldId(int value) {
   static const oleCompoundFile = LwFieldId(279);
   static const tipTexts = LwFieldId(280);
   static const structColor = LwFieldId(281);
+  static const images = LwFieldId(287);
   static const tableFlags = LwFieldId(288);
   static const tdOffset = LwFieldId(295);
   static const termBmps = LwFieldId(296);
@@ -404,6 +405,7 @@ extension type const LwFieldId(int value) {
     279 => 'oleCompoundFile',
     280 => 'tipTexts',
     281 => 'structColor',
+    287 => 'images',
     288 => 'tableFlags',
     295 => 'tdOffset',
     296 => 'termBmps',
@@ -542,8 +544,8 @@ enum LwFieldHolds {
   /// four bytes
   color,
 
-  /// a value of the object's type: an integer in the fewest bytes that hold it as two's complement, a float in
-  /// the bytes of its own width
+  /// a value of the object's type: an integer or the word of a fixed-point number in the fewest bytes that hold
+  /// it as two's complement, a float in the bytes of its own width
   typedLeast,
 
   /// a value of the object's type, flattened, and one zero byte more when its bytes are all zero
@@ -7677,6 +7679,7 @@ final class LwGraphicStruct extends Struct {
   @Int32()
   external int masterPart;
   external LwGraphicImageStruct imageResId;
+  external LwSliceStruct images;
 }
 
 /// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an
@@ -7690,11 +7693,15 @@ final class LwGraphic extends LwView {
   /// the image the object is drawn with
   LwGraphicImage get imageResId => LwGraphicImage._(address + 8, _owner);
 
+  /// images the object is drawn with besides
+  List<LwGraphicImage> get images => LwSlice<LwGraphicImage>._(address + 16, 8, LwGraphicImage._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('how_grow', howGrow),
     ('master_part', masterPart),
     ('image_res_id', _ref('GraphicImage', imageResId)),
+    ('images', _refs('GraphicImage', images)),
   ];
 }
 
@@ -7754,22 +7761,22 @@ final class LwPart extends LwView {
   LwPart._(super.address, super.owner) : super._();
 
   LwGraphic get graphic => LwGraphic._(address, _owner);
-  int get partRole => _i32(address + 16);
-  LwColor get fgColor => LwColor._(address + 20, _owner);
-  LwColor get backgroundColor => LwColor._(address + 25, _owner);
+  int get partRole => _i32(address + 32);
+  LwColor get fgColor => LwColor._(address + 36, _owner);
+  LwColor get backgroundColor => LwColor._(address + 41, _owner);
 
   /// the text a part shows and how it is drawn
-  LwText get textRecField => LwText._(address + 32, _owner);
+  LwText get textRecField => LwText._(address + 48, _owner);
 
   /// Computed by parse: of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names
-  LwTextRecord? get textRecord => _maybe(_ptr(address + 88), (p) => LwTextRecord._(p, _owner));
+  LwTextRecord? get textRecord => _maybe(_ptr(address + 104), (p) => LwTextRecord._(p, _owner));
 
   /// of the item list of a ring, an enumeration or a boolean, the texts of its items
-  List<String> get bufValue => LwSlice<String>._(address + 96, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get bufValue => LwSlice<String>._(address + 112, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// of the display of a number, the format it shows the number in, such as %.2f
-  String get formatStyle => _text(address + 112);
-  int get nVisItems => _i32(address + 128);
+  String get formatStyle => _text(address + 128);
+  int get nVisItems => _i32(address + 144);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7797,7 +7804,7 @@ final class LwLabel extends LwView {
   LwPart get part => LwPart._(address, _owner);
 
   /// the object a comment is attached to
-  LwObject? get attachmentRef => _maybe(_ptr(address + 136), (p) => LwObject._(p, _owner));
+  LwObject? get attachmentRef => _maybe(_ptr(address + 152), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7861,50 +7868,50 @@ final class LwControl extends LwView {
 
   LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
-      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  int get partRole => _i32(address + 32);
-  int get mouseWheelSupport => _i32(address + 36);
-  LwPoint get minButSize => LwPoint._(address + 40, _owner);
+      LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  int get partRole => _i32(address + 48);
+  int get mouseWheelSupport => _i32(address + 52);
+  LwPoint get minButSize => LwPoint._(address + 56, _owner);
 
   /// of a cluster or radio buttons, the pane that holds the controls of its members
-  LwObject? get paneHierarchy => _maybe(_ptr(address + 48), (p) => LwObject._(p, _owner));
+  LwObject? get paneHierarchy => _maybe(_ptr(address + 64), (p) => LwObject._(p, _owner));
 
   /// of an array, the control of its element; of a refnum, the control of the data it refers to
-  LwObject? get ddoRef => _maybe(_ptr(address + 56), (p) => LwObject._(p, _owner));
-  int get fpgaImplementation => _i32(address + 64);
-  bool get fpgaEnableBoundsMux => _u8(address + 68) != 0;
-  Int32List get arraySelectionStart => _i32s(address + 72, _owner);
-  Int32List get arraySelectionEnd => _i32s(address + 88, _owner);
-  Int32List get ringDisabledIndicies => _i32s(address + 104, _owner);
+  LwObject? get ddoRef => _maybe(_ptr(address + 72), (p) => LwObject._(p, _owner));
+  int get fpgaImplementation => _i32(address + 80);
+  bool get fpgaEnableBoundsMux => _u8(address + 84) != 0;
+  Int32List get arraySelectionStart => _i32s(address + 88, _owner);
+  Int32List get arraySelectionEnd => _i32s(address + 104, _owner);
+  Int32List get ringDisabledIndicies => _i32s(address + 120, _owner);
 
   /// the texts that describe the control
-  LwObject? get description => _maybe(_ptr(address + 120), (p) => LwObject._(p, _owner));
+  LwObject? get description => _maybe(_ptr(address + 136), (p) => LwObject._(p, _owner));
 
   /// of a table, a listbox or a graph legend, the color of its border
-  LwColor get borderColor => LwColor._(address + 128, _owner);
+  LwColor get borderColor => LwColor._(address + 144, _owner);
 
   /// of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the
   /// file stores none
-  LwData get stdNumMin => LwData._(address + 136, _owner);
+  LwData get stdNumMin => LwData._(address + 152, _owner);
 
   /// the greatest value it takes
-  LwData get stdNumMax => LwData._(address + 160, _owner);
+  LwData get stdNumMax => LwData._(address + 176, _owner);
 
   /// the step by which it changes its value
-  LwData get stdNumInc => LwData._(address + 184, _owner);
+  LwData get stdNumInc => LwData._(address + 200, _owner);
 
   /// of an array, the index of the element it shows first, one for each dimension of its type
-  Int32List get indexValues => _i32s(address + 208, _owner);
+  Int32List get indexValues => _i32s(address + 224, _owner);
 
   /// of a cluster or radio buttons, the controls of its members, in the order of the members
   List<LwObject> get memberList =>
-      LwSlice<LwObject>._(address + 224, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 240, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// of a ring, the value of each item, of its type
-  List<LwData> get ringValues => LwSlice<LwData>._(address + 240, 24, LwData._, _owner);
+  List<LwData> get ringValues => LwSlice<LwData>._(address + 256, 24, LwData._, _owner);
 
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role 16
-  LwObject? get label => _maybe(_ptr(address + 256), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 272), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7983,13 +7990,13 @@ final class LwPane extends LwView {
 
   LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
-      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  int get paneFlags => _u32(address + 32);
-  LwPoint get minPaneSize => LwPoint._(address + 36, _owner);
-  LwPoint get origin => LwPoint._(address + 40, _owner);
-  LwRect get docBounds => LwRect._(address + 44, _owner);
+      LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  int get paneFlags => _u32(address + 48);
+  LwPoint get minPaneSize => LwPoint._(address + 52, _owner);
+  LwPoint get origin => LwPoint._(address + 56, _owner);
+  LwRect get docBounds => LwRect._(address + 60, _owner);
   List<LwObject> get objects =>
-      LwSlice<LwObject>._(address + 56, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 72, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8015,11 +8022,11 @@ final class LwArrow extends LwView {
   LwArrow._(super.address, super.owner) : super._();
 
   LwGraphic get graphic => LwGraphic._(address, _owner);
-  LwColor get fgColor => LwColor._(address + 16, _owner);
-  LwColor get backgroundColor => LwColor._(address + 21, _owner);
+  LwColor get fgColor => LwColor._(address + 32, _owner);
+  LwColor get backgroundColor => LwColor._(address + 37, _owner);
 
   /// the object the arrow points at
-  LwObject? get attachedObjectRef => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
+  LwObject? get attachedObjectRef => _maybe(_ptr(address + 48), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8339,7 +8346,7 @@ final class LwControlGroup extends LwView {
 
   /// the controls of the group
   List<LwObject> get parts =>
-      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [

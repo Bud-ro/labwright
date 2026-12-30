@@ -1154,6 +1154,10 @@ pub const Graphic = extern struct {
     master_part: i32 = 0,
     /// DRAFT: the image the object is drawn with
     image_res_id: GraphicImage = .{},
+    // TODO: a terminal cluster holds here records of class 0x320, each bounds, two colors and an image, which stay
+    // in `rest`; which image a control draws when is not established.
+    /// DRAFT: images the object is drawn with besides
+    images: Slice(GraphicImage) = .empty,
 };
 
 /// DRAFT: The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
