@@ -3796,6 +3796,8 @@ struct lw_property_item {
   // its name, such as App.UserName
   lw_slice_u8 prop_item_name;
   int32_t prop_item_code;
+  // the type of the value the property reads or writes
+  const lw_type *const *data_type_desc;
 };
 
 // The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
@@ -5514,10 +5516,11 @@ static_assert(alignof(lw_shift_register) == 8, "lw_shift_register");
 static_assert(offsetof(lw_shift_register, terminal) == 0, "lw_shift_register.terminal");
 static_assert(offsetof(lw_shift_register, left_registers) == 120, "lw_shift_register.left_registers");
 static_assert(offsetof(lw_shift_register, right_register) == 136, "lw_shift_register.right_register");
-static_assert(sizeof(lw_property_item) == 24, "lw_property_item");
+static_assert(sizeof(lw_property_item) == 32, "lw_property_item");
 static_assert(alignof(lw_property_item) == 8, "lw_property_item");
 static_assert(offsetof(lw_property_item, prop_item_name) == 0, "lw_property_item.prop_item_name");
 static_assert(offsetof(lw_property_item, prop_item_code) == 16, "lw_property_item.prop_item_code");
+static_assert(offsetof(lw_property_item, data_type_desc) == 24, "lw_property_item.data_type_desc");
 static_assert(sizeof(lw_graphic_image) == 8, "lw_graphic_image");
 static_assert(alignof(lw_graphic_image) == 4, "lw_graphic_image");
 static_assert(offsetof(lw_graphic_image, image_res_id) == 0, "lw_graphic_image.image_res_id");

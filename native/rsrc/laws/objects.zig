@@ -586,6 +586,40 @@ const ShownItems = struct {
     }
 };
 
+fn sameShape(a0: *const lw.types.Type, b0: *const lw.types.Type) bool {
+    const a = lw.types.resolved(a0);
+    const b = lw.types.resolved(b0);
+    if (a.code != b.code) return false;
+    switch (a.code.shape()) {
+        .array => return a.as.array.dimensions.len == b.as.array.dimensions.len and sameShape(a.as.array.element, b.as.array.element),
+        .cluster => {
+            const am = a.as.cluster.members.items();
+            const bm = b.as.cluster.members.items();
+            if (am.len != bm.len) return false;
+            for (am, bm) |x, y| {
+                if (!sameShape(x, y)) return false;
+            }
+            return true;
+        },
+        else => return true,
+    }
+}
+
+const PropertyTypes = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *PropertyTypes, held: Held) void {
+        const o = held.object;
+        if (o.class != .property_terminal) return;
+        const items = o.as.terminal.property_items.items();
+        if (items.len == 0 or items[items.len - 1].kind != .property_item) return;
+        const last = items[items.len - 1].as.property_item;
+        const want = (o.type_desc_index orelse return).*;
+        const got = (last.data_type_desc orelse return).*;
+        if (!sameShape(got, want)) s.ctx.fail("the last property of terminal {d}, {s}, is of type code 0x{x:0>2}, the terminal of 0x{x:0>2}", .{ o.oid, last.prop_item_name.items(), @backingInt(lw.types.resolved(got).code), @backingInt(lw.types.resolved(want).code) });
+    }
+};
+
 const IndexValues = struct {
     ctx: *Ctx,
 
@@ -858,6 +892,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },
     .{ .name = "panel_saved_size_is_bounds", .statement = "the saved_size of every panel root is its bounds moved so that its top left corner is 0, 0", .check = .{ .vi = visitWith(PanelSavedSize) } },
     .{ .name = "shown_items_in_range", .statement = "the index of every picture item part names one of its picture items, and that of every item list one of its items", .check = .{ .vi = visitWith(ShownItems) }, .expect = .{ .documents = 15, .violations = 18, .reason = "16 item lists of Booleans that hold one item and show item 1, and the item list of an enumeration, in two files, that shows item 3 of 2" } },
+    .{ .name = "property_types_agree", .statement = "the type of every terminal of a property node is, but for labels and typedefs, the data_type_desc of the last property it reads or writes", .check = .{ .vi = visitWith(PropertyTypes) }, .expect = .{ .documents = 61, .violations = 228, .reason = "192 terminals of the property Disabled, an unsigned byte whose terminal is an enumeration of it, and 36 others whose types differ in code: 18 of Parent, a cluster beside a refnum terminal, 10 of Member Data, 4 of Application:Menu Launch:VI and 4 of Application" } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },

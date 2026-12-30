@@ -1041,6 +1041,9 @@ pub const PropertyItem = extern struct {
     prop_item_name: Slice(u8) = .empty,
     // TODO: not decoded.
     prop_item_code: i32 = 0,
+    // TODO: a document whose types are not decoded keeps data_type_desc in `rest`, as the number it stores.
+    /// DRAFT: the type of the value the property reads or writes
+    data_type_desc: ?*const *const Type = null,
 };
 
 /// DRAFT: A tunnel through a structure's border: it owns the terminals of its outer and inner sides.

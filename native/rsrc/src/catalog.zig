@@ -433,6 +433,7 @@ pub const always = [_]Always{
     .{ .field = .fpga_enable_bounds_mux, .classes = &.{.array}, .from = .{ .major = 14, .minor = 0 } },
     .{ .field = .ring_disabled_indicies, .classes = &.{ .enum_ring, .polymorphic_selector }, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .priv_data_list, .classes = &.{ .invoke_node, .constructor_node, .invoke_terminal, .property_terminal } },
+    .{ .field = .data_type_desc, .classes = &.{.property_item} },
     .{ .field = .static_parallel_instances, .classes = &.{.for_loop}, .from = .{ .major = 9, .minor = 0 } },
     .{ .field = .parallel_schedule, .classes = &.{.for_loop}, .from = .{ .major = 9, .minor = 0 } },
     .{ .field = .debugging_enabled, .classes = &.{.for_loop}, .from = .{ .major = 10, .minor = 0 } },

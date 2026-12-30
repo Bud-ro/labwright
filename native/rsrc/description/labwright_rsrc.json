@@ -2109,9 +2109,10 @@
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
    {"name":"left_registers","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":120,"doc":"of a right side, its left sides"},
    {"name":"right_register","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":136,"doc":"of a left side, its right side"}]},
-  {"kind":"struct","name":"PropertyItem","c_name":"lw_property_item","size":24,"align":8,"doc":"A property a terminal of a property node reads or writes.","members":[
+  {"kind":"struct","name":"PropertyItem","c_name":"lw_property_item","size":32,"align":8,"doc":"A property a terminal of a property node reads or writes.","members":[
    {"name":"prop_item_name","type":"text","offset":0,"doc":"its name, such as App.UserName"},
-   {"name":"prop_item_code","type":"i32","offset":16}]},
+   {"name":"prop_item_code","type":"i32","offset":16},
+   {"name":"data_type_desc","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":24,"doc":"the type of the value the property reads or writes"}]},
   {"kind":"struct","name":"GraphicImage","c_name":"lw_graphic_image","size":8,"align":4,"doc":"The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of resources.","members":[
    {"name":"image_res_id","type":"i32","offset":0},
    {"name":"image_internals_res_id","type":"i32","offset":4}]},

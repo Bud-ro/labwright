@@ -7704,6 +7704,7 @@ final class LwPropertyItemStruct extends Struct {
   external LwSliceStruct propItemName;
   @Int32()
   external int propItemCode;
+  external Pointer<Pointer<LwTypeStruct>> dataTypeDesc;
 }
 
 /// A property a terminal of a property node reads or writes.
@@ -7714,8 +7715,15 @@ final class LwPropertyItem extends LwView {
   String get propItemName => _text(address);
   int get propItemCode => _i32(address + 16);
 
+  /// the type of the value the property reads or writes
+  LwType? get dataTypeDesc => _maybe(_ptr(address + 24), (p) => LwType._(_ptr(p), _owner));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('prop_item_name', propItemName), ('prop_item_code', propItemCode)];
+  List<(String, Object?)> get memberValues => [
+    ('prop_item_name', propItemName),
+    ('prop_item_code', propItemCode),
+    ('data_type_desc', _ref('Type', dataTypeDesc)),
+  ];
 }
 
 final class LwGraphicImageStruct extends Struct {
