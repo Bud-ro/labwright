@@ -336,6 +336,7 @@ List<int> signal(
 
 const int _panelRootClass = 0x4c;
 const int _paneField = 0x0db;
+const int _savedSizeField = 0x275;
 const int _paneClass = 0x11c;
 const int _subViCallClass = 0x31;
 const int _panelRootOid = 0x7e00;
@@ -366,6 +367,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
             ]),
             ...cosmImage(),
           ]),
+          ...rectField(_savedSizeField, 0, 0, 300, 400),
         ]),
         ...rootBounds(),
       ]),
