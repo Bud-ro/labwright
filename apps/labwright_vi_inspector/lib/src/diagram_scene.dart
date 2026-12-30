@@ -342,13 +342,17 @@ final class SceneObject {
   }
 
   /// The font a label's text is drawn in: the font its first run names, a predefined font as its entry in the
-  /// document's fonts, and the first of those where it has no runs.
+  /// document's fonts, and the entry [_noRunFontEntry] of those where it has no runs.
+  static const int _noRunFontEntry = 1;
+
   LwFont? get labelFace {
     if (!isLabel) return null;
     final fonts = document.doc.vi?.fonts.items ?? const <LwFont>[];
     final runs = _textOf(model)?.runs;
     final named = runs == null || runs.isEmpty ? null : runs.first.font;
-    final predefined = named == null ? 0 : int.tryParse(named.name);
+    final predefined = named == null
+        ? _noRunFontEntry
+        : int.tryParse(named.name);
     if (predefined == null) return named;
     return predefined >= 0 && predefined < fonts.length
         ? fonts[predefined]
