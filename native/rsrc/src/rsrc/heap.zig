@@ -179,7 +179,7 @@ const Bump = struct {
 
 const Decoder = struct {
     /// DRAFT: allocates the lists the decoder works with, which `Read` hands on
-    scratch: std.mem.Allocator,
+    gpa: std.mem.Allocator,
     /// DRAFT: carves the model out of the arena
     bump: Bump,
     /// DRAFT: carves, in `scratch`, what a value is built of that a member of its object takes a copy of
@@ -331,7 +331,7 @@ const Decoder = struct {
                 if (a.are(.{ .class = true, .uid = true })) {
                     const c = try class(a.class);
                     const o = try blank(&d.bump, c, a.uid, d.object, d.held_in);
-                    try d.objects.append(d.scratch, .{ .oid = o.oid, .object = o, .heap = d.which });
+                    try d.objects.append(d.gpa, .{ .oid = o.oid, .object = o, .heap = d.which });
                     const outer = d.object;
                     d.object = o;
                     o.rest = .of(try d.scope(n.header.id, .object, o));
@@ -346,7 +346,7 @@ const Decoder = struct {
             .leaf => {
                 if (n.header.attributes) {
                     if (!a.are(.{ .uid = true }) or n.header.content != .none) return error.Undecodable;
-                    try d.pending.append(d.scratch, a.uid);
+                    try d.pending.append(d.gpa, a.uid);
                     return .{ .kind = .reference, .as = .{ .reference = null } };
                 }
                 if (d.form == .split and holder.decl(id).holds == .rect) {
@@ -380,7 +380,7 @@ const Decoder = struct {
             .bytes => {},
             .typed_least, .typed_flat => {
                 const data = try d.box().create(Data, .{ .kind = .typed, .as = .{ .typed = .of(bytes) } });
-                try d.typed.append(d.scratch, .{ .data = data, .owner = d.object.?, .form = holds });
+                try d.typed.append(d.gpa, .{ .data = data, .owner = d.object.?, .form = holds });
                 return .{ .kind = .data, .as = .{ .data = data } };
             },
             .text => return .{ .kind = .text, .as = .{ .text = .of(bytes) } },
@@ -437,7 +437,7 @@ const Decoder = struct {
             if (try d.closes(n, id)) break;
             if (o != null) d.held_in = @fromBackingInt(n.header.id);
             const v = if (o) |object| try d.field(object, n, start, &taken) orelse continue else try d.value(n, holder, n.header.id);
-            try d.fields.append(d.scratch, .{ .id = @fromBackingInt(@intCast(n.header.id)), .value = v });
+            try d.fields.append(d.gpa, .{ .id = @fromBackingInt(@intCast(n.header.id)), .value = v });
         }
         const own = try (if (o != null) &d.bump else d.box()).alloc(Field, d.fields.items.len - first);
         @memcpy(own, d.fields.items[first..]);
@@ -482,12 +482,12 @@ const Decoder = struct {
     fn fix(d: *Decoder, own: anytype, mark: usize) Undecodable!void {
         var k = mark;
         for (own) |*f| {
-            if (f.value.kind == .text) try d.texts.append(d.scratch, &f.value.as.text);
+            if (f.value.kind == .text) try d.texts.append(d.gpa, &f.value.as.text);
             if (f.value.kind == .texts) {
-                for (@constCast(f.value.as.texts.items())) |*t| try d.texts.append(d.scratch, t);
+                for (@constCast(f.value.as.texts.items())) |*t| try d.texts.append(d.gpa, t);
             }
             if (f.value.kind != .reference) continue;
-            try d.fixups.append(d.scratch, .{ .slot = &f.value.as.reference, .oid = d.pending.items[k], .heap = d.which });
+            try d.fixups.append(d.gpa, .{ .slot = &f.value.as.reference, .oid = d.pending.items[k], .heap = d.which });
             k += 1;
         }
         assert(k == d.pending.items.len);
@@ -511,7 +511,7 @@ const Decoder = struct {
             }
             if (item.index < next) return error.Undecodable;
             next = item.index + 1;
-            try d.items.append(d.scratch, item);
+            try d.items.append(d.gpa, item);
         }
         const own = try d.box().alloc(Item, d.items.items.len - first);
         @memcpy(own, d.items.items[first..]);
@@ -687,7 +687,7 @@ fn fits(d: *Decoder, T: type, v: Value) error{OutOfMemory}!?bool {
         Path => {
             if (v.kind != .bytes) return null;
             var texts: std.ArrayList(*Slice(u8)) = .empty;
-            defer texts.deinit(d.scratch);
+            defer texts.deinit(d.gpa);
             return if (try startPath(d, v.as.bytes.items(), &texts)) |p| std.meta.eql(p, Path{}) else null;
         },
         else => {},
@@ -759,8 +759,8 @@ fn recordFits(d: *Decoder, R: type, r: *const model.Record) error{OutOfMemory}!b
 /// they hold none.
 fn startPath(d: *Decoder, bytes: []const u8, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?Path {
     var fixups: std.ArrayList(codec.Fixup) = .empty;
-    defer fixups.deinit(d.scratch);
-    const p = try codec.decode(Path, links.path, d.scratch, d.bump.arena, bytes, null, texts, &fixups) orelse return null;
+    defer fixups.deinit(d.gpa);
+    const p = try codec.decode(Path, links.path, d.gpa, d.bump.arena, bytes, null, texts, &fixups) orelse return null;
     return p.*;
 }
 
@@ -1176,11 +1176,11 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
-                if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.scratch, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
-                if (m.T == Slice(u8)) try d.texts.append(d.scratch, @ptrCast(p));
+                if (m.T == ?*const Object and v.kind == .reference) try d.fixups.append(d.gpa, .{ .slot = @ptrCast(p), .oid = d.pending.pop().?, .heap = d.which });
+                if (m.T == Slice(u8)) try d.texts.append(d.gpa, @ptrCast(p));
                 if (comptime isRecord(m.T) or isRecordRun(m.T) or isTextRun(m.T) and holdsOf(m.id) != .texts) adopt(d, m.T, p, &v);
                 if (comptime isTextRun(m.T) and holdsOf(m.id) == .texts) {
-                    for (@constCast(p.items())) |*t| try d.texts.append(d.scratch, t);
+                    for (@constCast(p.items())) |*t| try d.texts.append(d.gpa, t);
                 }
                 if (m.T == Data) {
                     assert(d.typed.items[d.typed.items.len - 1].data == v.as.data);
@@ -1660,6 +1660,14 @@ pub fn Read(comptime n: usize) type {
         run: Slice(*const Type),
         form: Form,
 
+        /// DRAFT: Frees the lists `decode` allocated with `gpa`.
+        pub fn deinit(r: *const @This(), gpa: std.mem.Allocator) void {
+            gpa.free(r.fixups);
+            gpa.free(r.entries);
+            gpa.free(r.texts);
+            gpa.free(r.typed);
+        }
+
         /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
         /// reference to an object of a heap that is null.
         pub fn check(r: *const @This(), scratch: std.mem.Allocator, page: CodePage, bodies: [n]?[]const u8) error{OutOfMemory}![n]?*const Object {
@@ -1684,13 +1692,23 @@ pub fn Read(comptime n: usize) type {
 }
 
 /// DRAFT: Reads the heaps of one document from the bodies of its heap resources, allocated with `arena`, the
-/// lists of `Read` with `scratch`, which the caller frees whole, as a file `saved` as says writes them, a field that names a
-/// type naming an entry of `run`. A heap is null where its body is null, does not read, or holds a reference to
-/// no object of the document or to one of a heap that is null.
-pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, form: Form, saved: Saved, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
+/// lists of `Read` with `gpa`, which `Read.deinit` frees, and what else it works with in `scratch`, which the caller
+/// frees whole, as a file `saved` as says writes them, a field that names a type naming an entry of `run`. A heap is
+/// null where its body is null, does not read, or holds a reference to no object of the document or to one of a heap
+/// that is null.
+pub fn decode(comptime n: usize, gpa: std.mem.Allocator, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, form: Form, saved: Saved, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const Object = @splat(null);
     var ranges: [n][2]usize = @splat(.{ 0, 0 });
-    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .saved = saved, .run = run, .form = form };
+    var d: Decoder = .{ .gpa = gpa, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .saved = saved, .run = run, .form = form };
+    defer {
+        d.fields.deinit(gpa);
+        d.items.deinit(gpa);
+        d.pending.deinit(gpa);
+        d.objects.deinit(gpa);
+        d.fixups.deinit(gpa);
+        d.texts.deinit(gpa);
+        d.typed.deinit(gpa);
+    }
     for (bodies, &ranges, 0..) |body, *range, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
@@ -1722,7 +1740,13 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
     settle(n, &heaps, d.fixups.items, entries, true);
     try linkAnnexes(n, scratch, arena, &heaps, entries);
     d.bump.release();
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .saved = saved, .run = run, .form = form };
+    var read: Read(n) = .{ .heaps = heaps, .fixups = &.{}, .entries = &.{}, .order = order, .texts = &.{}, .typed = &.{}, .saved = saved, .run = run, .form = form };
+    errdefer read.deinit(gpa);
+    read.fixups = try d.fixups.toOwnedSlice(gpa);
+    read.entries = try d.objects.toOwnedSlice(gpa);
+    read.texts = try d.texts.toOwnedSlice(gpa);
+    read.typed = try d.typed.toOwnedSlice(gpa);
+    return read;
 }
 
 const Comparer = struct {
@@ -2268,7 +2292,7 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     try std.testing.expectEqual(Object.Class.key_map_list, root.class);
     const fields = root.rest.items();
@@ -2283,14 +2307,14 @@ test decode {
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
     try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.data.as.typed.items());
     try std.testing.expectEqual(-1, fields[3].value.as.number);
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, .whole, .{}, .empty)).heaps[0]);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, .whole, .{}, .empty)).heaps[0]);
     try expectSplit();
 }
 
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{example}, .whole, .{}, .empty)).heaps[0].?;
 
     const body = try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root);
 
@@ -2311,7 +2335,7 @@ fn expectSplit() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .split, .{}, .empty)).check(arena.allocator(), .windows_1252, .{split_example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{split_example}, .split, .{}, .empty)).check(arena.allocator(), .windows_1252, .{split_example}))[0].?;
 
     try std.testing.expectEqual(1, root.oid);
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 11, .right = 22 }, root.bounds);
@@ -2319,7 +2343,7 @@ fn expectSplit() !void {
     try std.testing.expectEqual(5, element.oid);
     try std.testing.expectEqual(element, element.rest.items()[0].value.as.reference.?);
     try std.testing.expectEqualSlices(u8, split_example, try encode(arena.allocator(), .windows_1252, .empty, .split, .{}, root));
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .whole, .{}, .empty)).heaps[0]);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{split_example}, .whole, .{}, .empty)).heaps[0]);
 }
 
 /// DRAFT: Builds the body of a heap resource for the tests, node by node.
@@ -2418,7 +2442,7 @@ test fieldsOf {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
     const frame = root.as.root.root.?.as.frame;
     const primitive = frame.objects.items()[0];
@@ -2464,7 +2488,7 @@ test Read {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
@@ -2492,7 +2516,7 @@ fn expectUnfitInRest() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty)).heaps[0].?;
 
     try std.testing.expectEqual(catalog.FieldId.text_rec_field, root.rest.items()[0].id);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
@@ -2519,7 +2543,7 @@ test lifts {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), arena.allocator(), .{body}, .whole, .{}, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 

@@ -364,7 +364,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     const types_form: types.Form = if (ownTypes(saved_by)) .own else .list;
     const types_from = if (types_form == .own) heap_types_body else types_body;
     const read_types = if (types_from) |b| try types.decode(scratch, arena, b, saved_by, &texts, types_form) else null;
-    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, savedAs(saved_by, stamped_10), provisional(read_types, heap_types_body, types_form));
+    var read_heaps = try heap.decode(heaps.len, gpa, scratch, arena, heap_bodies, heap_form, savedAs(saved_by, stamped_10), provisional(read_types, heap_types_body, types_form));
+    defer read_heaps.deinit(gpa);
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
     const read_selector = if (selector_body) |b| try codec.decode(Slice(Slice(u8)), layouts.pascalTexts, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
@@ -428,7 +429,9 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     const version = savedBy(kept_stamps.items);
     const saved = savedAs(version, recordsWrittenBy10(kept_stamps.items));
     if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(saved, read_heaps.saved)) {
-        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, saved, heap_types);
+        const again = try heap.decode(heaps.len, gpa, scratch, arena, heap_bodies, heap_form, saved, heap_types);
+        read_heaps.deinit(gpa);
+        read_heaps = again;
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
