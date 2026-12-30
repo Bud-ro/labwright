@@ -2171,7 +2171,10 @@ extension type const LwTunnelFlags(int bits) {
   /// the terminal the tunnel owns gives its wire a value
   bool get indicator => bits & 1 != 0;
   int get unknown1 => bits >> 1 & 524287;
-  bool get unknown20 => bits & 1048576 != 0;
+
+  /// the tunnel gives the default value of its type in a frame that leaves it unwired, which LabVIEW draws as a
+  /// dot at its center
+  bool get usesDefault => bits & 1048576 != 0;
   bool get unknown21 => bits & 2097152 != 0;
   bool get unknown22 => bits & 4194304 != 0;
   bool get unknown23 => bits & 8388608 != 0;

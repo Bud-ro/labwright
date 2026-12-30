@@ -1065,10 +1065,11 @@ pub const Tunnel = extern struct {
         indicator: bool = false,
         // TODO: not decoded.
         unknown_1: u19 = 0,
-        // TODO: not decoded; on a case or disable structure, set with unknown_21 on a tunnel the viewer draws with a
-        // dot at its center.
-        unknown_20: bool = false,
-        // TODO: not decoded.
+        /// DRAFT: the tunnel gives the default value of its type in a frame that leaves it unwired, which LabVIEW draws
+        /// as a dot at its center
+        uses_default: bool = false,
+        // TODO: not decoded; set on almost every tunnel that uses the default and on almost every tunnel of a disable
+        // structure.
         unknown_21: bool = false,
         // TODO: set only on a loop tunnel that indexes; alone where the file stores no tunnel type, else with type
         // indexing, so what it says beyond that is not established.

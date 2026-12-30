@@ -518,11 +518,37 @@ fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     }
 }
 
+fn dotted(pic: png.Picture, r: Rect, ox: i64, oy: i64) ?bool {
+    if (r.right - r.left != tunnel_side or r.bottom - r.top != tunnel_side) return null;
+    const y = @divFloor(@as(i64, r.top) + r.bottom, 2) + oy;
+    const x = @as(i64, r.left) + ox + tunnel_side / 2;
+    const middle = pic.at(x, y) orelse return null;
+    const left = pic.at(x - 1, y) orelse return null;
+    const right = pic.at(x + 1, y) orelse return null;
+    return middle != white and left == white and right == white;
+}
+
+fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    defer f.pic.deinit(ctx.gpa);
+    const paints = f.vi.block_diagram.paint.items();
+    if (!frames(f.pic, paints, f.box)) return ctx.skip();
+    const ox: i64 = frame_left - @as(i64, f.box.left);
+    const oy: i64 = frame_top - @as(i64, f.box.top);
+    for (paints) |p| {
+        const o = p.object;
+        if (o.kind != .tunnel or o.class == .loop_tunnel or !p.flags.wire_terminal or !visible(o)) continue;
+        const shown = dotted(f.pic, p.rect, ox, oy) orelse continue;
+        if (shown != o.obj_flags.tunnel.uses_default) ctx.fail("tunnel {d} with obj_flags 0x{x} is drawn {s}", .{ o.oid, o.obj_flags.word, if (shown) "with a dot" else "without one" });
+    }
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows, 4 to the left and 28 above, or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 226, .violations = 226, .reason = "83 snippets whose picture is smaller than that in rows or columns, 29 whose picture is 3 columns wider and 4 rows taller, most of them of LabVIEW 2021, and 114 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 17 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 101, .violations = 219, .reason = "of the 8,718 wires with a route that show in the 567 snippets that frame their content, 8,263 have 8 points to judge and 8,044 of them are drawn along their routes; 100 are drawn up to 4 pixels from their route and 119 are not found within 4 pixels of it" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
     .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "221 tunnels are drawn with brackets, every one indexing, 60 of them without bit 24 of their obj_flags and 23 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
+    .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 2, .violations = 2, .reason = "of the 5 broken wires judged, all drawn with a red cross, the 3 longer hold; the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 33, .violations = 43, .reason = "of the 17,325 ends of the 8,263 judged wires, 27 lie off the area of their terminal: 25 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, one on a terminal of a polymorphic VI and one on a terminal of a Python node; 16 are met by no run, 6 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
 };

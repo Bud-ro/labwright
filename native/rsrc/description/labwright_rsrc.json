@@ -1034,7 +1034,7 @@
   {"kind":"flags","name":"TunnelFlags","c_name":"lw_tunnel_flags","backing":"u32","fields":[
    {"name":"indicator","bit":0,"type":"bool","doc":"the terminal the tunnel owns gives its wire a value"},
    {"name":"unknown_1","bit":1,"type":"u19"},
-   {"name":"unknown_20","bit":20,"type":"bool"},
+   {"name":"uses_default","bit":20,"type":"bool","doc":"the tunnel gives the default value of its type in a frame that leaves it unwired, which LabVIEW draws as a dot at its center"},
    {"name":"unknown_21","bit":21,"type":"bool"},
    {"name":"unknown_22","bit":22,"type":"bool"},
    {"name":"unknown_23","bit":23,"type":"bool"},

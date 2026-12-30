@@ -1531,7 +1531,9 @@ typedef uint32_t lw_tunnel_flags;
 #define LW_TUNNEL_FLAGS_INDICATOR 0x1u
 #define LW_TUNNEL_FLAGS_UNKNOWN_1 0xffffeu
 #define LW_TUNNEL_FLAGS_UNKNOWN_1_SHIFT 1
-#define LW_TUNNEL_FLAGS_UNKNOWN_20 0x100000u
+// the tunnel gives the default value of its type in a frame that leaves it unwired, which LabVIEW draws as a
+// dot at its center
+#define LW_TUNNEL_FLAGS_USES_DEFAULT 0x100000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_21 0x200000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_22 0x400000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_23 0x800000u

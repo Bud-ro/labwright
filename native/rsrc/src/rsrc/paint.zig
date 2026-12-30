@@ -406,7 +406,7 @@ fn borders(rows: *Rows, visible: []const u32) void {
         if (t.kind == .tunnel) {
             const f = t.obj_flags.tunnel;
             if (t.as.tunnel.indexes) r.flags.hollow = true;
-            if (f.unknown_20 and f.unknown_21) r.flags.center_dot = true;
+            if (f.uses_default) r.flags.center_dot = true;
         }
         if (r.dims_differ) r.flags.hollow = true;
     }
