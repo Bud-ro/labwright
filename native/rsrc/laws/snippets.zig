@@ -175,10 +175,67 @@ fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc)
 fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
-    const wider = @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left);
-    const taller = @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top);
-    if (wider != frame_width or taller != frame_height) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ wider, taller });
+    if (!frames(f.pic, f.vi.block_diagram.paint.items(), f.box)) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
 }
+
+/// DRAFT: Whether `pic` frames `box`, the content that `paints` paint: it is `frame_width` wider and `frame_height`
+/// taller, or wider or taller still only by the text of the labels at the content's right or bottom edge, drawn
+/// past the rectangle they store, where no text lies at the left or top edge on that axis, so the content's top
+/// left stays where it is.
+fn frames(pic: png.Picture, paints: []const lw.geometry.Paint, box: Rect) bool {
+    const w: i64 = @as(i64, box.right) - box.left;
+    const h: i64 = @as(i64, box.bottom) - box.top;
+    const wider = @as(i64, pic.width) - w - frame_width;
+    const taller = @as(i64, pic.height) - h - frame_height;
+    if (wider < 0 or taller < 0) return false;
+    if (wider == 0 and taller == 0) return true;
+    var right_text = false;
+    var bottom_text = false;
+    for (paints) |p| {
+        if (p.part != .text or !positive(p.rect)) continue;
+        if (wider > 0 and p.rect.left == box.left) return false;
+        if (taller > 0 and p.rect.top == box.top) return false;
+        right_text = right_text or p.rect.right == box.right;
+        bottom_text = bottom_text or p.rect.bottom == box.bottom;
+    }
+    if ((wider > 0 and !right_text) or (taller > 0 and !bottom_text)) return false;
+    const past: Past = .{ .pic = pic, .paints = paints, .box = box };
+    if (wider > 0 and !past.onlyText(.{ .left = frame_left + w, .right = frame_left + w + wider, .top = frame_top, .bottom = frame_top + h }, .right)) return false;
+    if (taller > 0 and !past.onlyText(.{ .left = frame_left, .right = frame_left + w, .top = frame_top + h, .bottom = frame_top + h + taller }, .bottom)) return false;
+    return true;
+}
+
+/// DRAFT: The pixels of a picture past the content it frames.
+const Past = struct {
+    pic: png.Picture,
+    paints: []const lw.geometry.Paint,
+    box: Rect,
+
+    const Band = struct { left: i64, right: i64, top: i64, bottom: i64 };
+    const Edge = enum { right, bottom };
+
+    /// DRAFT: Whether every pixel of `band` that is not white lies beside the text of a label at the content's `edge`:
+    /// in its rows past the right edge, in its columns past the bottom edge.
+    fn onlyText(past: Past, band: Band, edge: Edge) bool {
+        var y = band.top;
+        while (y < band.bottom) : (y += 1) {
+            var x = band.left;
+            while (x < band.right) : (x += 1) {
+                if (past.pic.at(x, y) == white) continue;
+                const h = x - frame_left + past.box.left;
+                const v = y - frame_top + past.box.top;
+                for (past.paints) |p| {
+                    if (p.part != .text or !positive(p.rect)) continue;
+                    if (switch (edge) {
+                        .right => p.rect.right == past.box.right and v >= p.rect.top and v < p.rect.bottom,
+                        .bottom => p.rect.bottom == past.box.bottom and h >= p.rect.left and h < p.rect.right,
+                    }) break;
+                } else return false;
+            }
+        }
+        return true;
+    }
+};
 
 /// DRAFT: How much wider and taller the picture of a snippet is than what it shows: a border of 2 and a margin of
 /// 2 on each side, and a title bar of 24 above.
@@ -316,8 +373,8 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     const f = framed(ctx, bytes, parsed) orelse return null;
     defer f.pic.deinit(ctx.gpa);
     const box = f.box;
-    if (@as(i64, f.pic.width) - (@as(i64, box.right) - box.left) != frame_width or @as(i64, f.pic.height) - (@as(i64, box.bottom) - box.top) != frame_height) return null;
     const paints = f.vi.block_diagram.paint.items();
+    if (!frames(f.pic, paints, box)) return null;
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
     for (paints) |p| {
@@ -389,8 +446,8 @@ fn endsOnTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows: 4 to the left and 28 above", .check = .{ .file = framesContent }, .expect = .{ .documents = 273, .violations = 273, .reason = "273 snippets whose picture is larger or smaller than that, 85 in rows alone, 43 in columns alone and 145 in both; what of LabVIEW's rectangle the paint rows miss or add is not established" } },
-    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 97, .violations = 188, .reason = "of the 8,218 wires with a route that show in the 520 snippets that frame their content, 7,781 have 8 points to judge and 7,593 of them are drawn along their routes; 85 are drawn up to 4 pixels from their route and 103 are not found within 4 pixels of it" } },
+    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows, 4 to the left and 28 above, or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 226, .violations = 226, .reason = "83 snippets whose picture is smaller than that in rows or columns, 29 whose picture is 3 columns wider and 4 rows taller, most of them of LabVIEW 2021, and 114 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 17 in columns alone and 57 in both" } },
+    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 101, .violations = 219, .reason = "of the 8,718 wires with a route that show in the 567 snippets that frame their content, 8,263 have 8 points to judge and 8,044 of them are drawn along their routes; 100 are drawn up to 4 pixels from their route and 119 are not found within 4 pixels of it" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
-    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 32, .violations = 42, .reason = "of the 16,327 ends of the 7,781 judged wires, 26 lie off the area of their terminal: 24 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, one on a terminal of a polymorphic VI and one on a terminal of a Python node; 16 are met by no run, 6 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
+    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 33, .violations = 43, .reason = "of the 17,325 ends of the 8,263 judged wires, 27 lie off the area of their terminal: 25 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, one on a terminal of a polymorphic VI and one on a terminal of a Python node; 16 are met by no run, 6 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
 };
