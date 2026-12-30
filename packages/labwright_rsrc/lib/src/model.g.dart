@@ -2316,7 +2316,8 @@ extension type const LwWireSignalKind(int bits) {
 /// Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal
 /// is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or where
 /// the part it owns is no indicator and its obj_flags hold `input` or it owns its part, which is not the
-/// output of a feedback node.
+/// output of a feedback node, or where it holds the part another terminal of its node owns, an indicator: one
+/// part draws an input and an output, and the terminal that does not own it takes what the other gives.
 enum LwTerminalHolderDirection {
   source,
   sink,

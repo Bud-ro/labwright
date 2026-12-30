@@ -164,7 +164,7 @@ fn roleOf(o: *const Object) Role {
 
 /// DRAFT: Whether `o`, a terminal, takes its wire's value: a panel terminal of an indicator, else one whose
 /// obj_flags hold sink, or that owns no part that is an indicator and either holds input or owns its part, which is
-/// not the output of a feedback node.
+/// not the output of a feedback node, or that holds the part another terminal of its node owns, an indicator.
 fn isSink(o: *const Object) bool {
     const d = o.as.terminal_holder.dco_ref;
     if (o.class == .panel_terminal) {
@@ -173,9 +173,21 @@ fn isSink(o: *const Object) bool {
     const f = o.obj_flags.terminal_holder;
     if (f.sink) return true;
     const x = d orelse return f.input;
-    const owned = x.owner == o and x.kind.is(model.Terminal);
-    if (owned and x.obj_flags.terminal.indicator) return false;
-    return f.input or (owned and x.class != .feedback_terminal0144);
+    if (!x.kind.is(model.Terminal)) return f.input;
+    if (x.owner != o) return f.input or (pairedOwner(o, x) and x.obj_flags.terminal.indicator);
+    if (x.obj_flags.terminal.indicator) return false;
+    return f.input or x.class != .feedback_terminal0144;
+}
+
+/// DRAFT: Whether part `x` that terminal `o` holds is owned by another terminal of the node of `o`, so that the
+/// one part draws an input and an output of the node.
+fn pairedOwner(o: *const Object, x: *const Object) bool {
+    const n = o.as.terminal_holder.node orelse return false;
+    if (!n.kind.is(model.Node)) return false;
+    for (n.as.node.terminals.items()) |t| {
+        if (t != o and x.owner == t) return true;
+    }
+    return false;
 }
 
 fn terminal(o: *const Object) void {
