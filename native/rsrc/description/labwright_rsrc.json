@@ -225,7 +225,8 @@
   {"kind":"enum","name":"SnippetFrame","c_name":"lw_snippet_frame","backing":"u32","bits":32,"doc":"The frames LabVIEW draws a snippet's picture in, around the rectangle of what the block diagram paints, wires aside: the picture may be larger still only by the text of the labels at that rectangle's right or bottom edge, where no text lies at its left or top edge on that axis.","values":[
    {"name":"none","value":0,"doc":"the picture frames the block diagram in neither frame, or the document holds no block diagram"},
    {"name":"inset_4","value":1,"doc":"8 more columns and 32 more rows: 4 to each side, a border of 2 and a margin of 2, with a title bar of 24 above"},
-   {"name":"inset_5","value":2,"doc":"10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above"}]},
+   {"name":"inset_5","value":2,"doc":"10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above"},
+   {"name":"inset_8","value":3,"doc":"11 more columns and 36 more rows: 8 to the left and 3 to the right, 29 above and 7 below"}]},
   {"kind":"enum","name":"FieldHolds","c_name":"lw_field_holds","backing":"u8","bits":8,"doc":"What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or counted when longer, or else stands for true.","values":[
    {"name":"number","value":0,"doc":"a number, its bytes big-endian two's complement"},
    {"name":"boolean","value":1,"doc":"true, or false as an empty leaf"},

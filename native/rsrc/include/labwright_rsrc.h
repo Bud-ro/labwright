@@ -573,6 +573,8 @@ typedef enum lw_snippet_frame : uint32_t {
   LW_SNIPPET_FRAME_INSET_4 = 1,
   // 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
   LW_SNIPPET_FRAME_INSET_5 = 2,
+  // 11 more columns and 36 more rows: 8 to the left and 3 to the right, 29 above and 7 below
+  LW_SNIPPET_FRAME_INSET_8 = 3,
 } lw_snippet_frame;
 
 // What the leaves of a field hold. A leaf stores a run of bytes, empty, one to four long after its header, or

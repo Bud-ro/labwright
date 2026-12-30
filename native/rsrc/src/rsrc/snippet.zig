@@ -34,7 +34,7 @@ pub fn of(gpa: std.mem.Allocator, inflater: *zlib.Inflater, bytes: []const u8, p
     out.content = box;
     var pixels: Pixels = .{ .gpa = gpa, .inflater = inflater, .bytes = bytes };
     defer pixels.deinit();
-    for ([_]Snippet.Frame{ .inset_4, .inset_5 }) |f| {
+    for ([_]Snippet.Frame{ .inset_4, .inset_5, .inset_8 }) |f| {
         if (!try fits(&pixels, size, paints, box, f)) continue;
         const m = f.margins();
         out.frame = f;

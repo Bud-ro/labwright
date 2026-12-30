@@ -588,6 +588,9 @@ enum LwSnippetFrame {
 
   /// 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
   inset5,
+
+  /// 11 more columns and 36 more rows: 8 to the left and 3 to the right, 29 above and 7 below
+  inset8,
   ;
 
   int get value => index;

@@ -80,6 +80,8 @@ pub const Snippet = extern struct {
         inset_4,
         /// DRAFT: 10 more columns and 29 more rows: 5 to each side, with a title bar of 19 above
         inset_5,
+        /// DRAFT: 11 more columns and 36 more rows: 8 to the left and 3 to the right, 29 above and 7 below
+        inset_8,
 
         /// DRAFT: How far from the picture's left and top the frame shows the rectangle, and by how many columns
         /// and rows it is wider and taller than the rectangle.
@@ -88,6 +90,7 @@ pub const Snippet = extern struct {
                 .none => .{ .left = 0, .top = 0, .width = 0, .height = 0 },
                 .inset_4 => .{ .left = 4, .top = 28, .width = 8, .height = 32 },
                 .inset_5 => .{ .left = 5, .top = 24, .width = 10, .height = 29 },
+                .inset_8 => .{ .left = 8, .top = 29, .width = 11, .height = 36 },
             };
         }
     };
