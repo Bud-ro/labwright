@@ -656,6 +656,9 @@ pub const Wire = extern struct {
 pub const Node = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Node){.frame};
     terminals: Slice(*const Object) = .empty,
+    /// DRAFT: some of the terminals its terminal holders name, in their order: of a node that grows, those of the
+    /// part that grows, such as the inputs of a build array or the properties of a property node
+    dco_list: Slice(*const Object) = .empty,
     label: ?*const Object = null,
     // TODO: not decoded; 0 on every flat sequence.
     short_count: i32 = 0,

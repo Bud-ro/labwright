@@ -541,6 +541,21 @@ const AnnexCounts = struct {
     }
 };
 
+const DcoLists = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *DcoLists, held: Held) void {
+        const o = held.object;
+        if (!o.kind.is(lw.tree.Node)) return;
+        const list = o.as.node.dco_list.items();
+        var next: usize = 0;
+        for (o.as.node.terminals.items()) |h| {
+            if (next < list.len and h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == list[next]) next += 1;
+        }
+        if (next != list.len) s.ctx.fail("{t} {d}: item {d} of its dco_list is no later terminal of its terminal holders", .{ o.class, o.oid, next });
+    }
+};
+
 const IndexValues = struct {
     ctx: *Ctx,
 
@@ -810,6 +825,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
+    .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },

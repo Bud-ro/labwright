@@ -1985,76 +1985,77 @@
    {"name":"segments","type":{"slice":{"ref":"Segment"}},"offset":136,"computed":true,"doc":"the runs of the route in the coordinates of the heap, from the point where it leaves its first end; none where that point is not known or the route is not walked"},
    {"name":"ends","type":{"slice":{"ref":"End"}},"offset":152,"computed":true,"doc":"where the segments meet the ends, the first end first, then the others in the order the runs reach them; an end no run is found to meet is not listed"},
    {"name":"junctions","type":{"slice":{"ref":"Point"}},"offset":168,"computed":true,"doc":"the points where LabVIEW draws a dot on the wire, each once: those where its route forks at a turn"}]},
-  {"kind":"struct","name":"Node","c_name":"lw_node","size":96,"align":8,"doc":"A node of a block diagram: its terminals and its label.","members":[
+  {"kind":"struct","name":"Node","c_name":"lw_node","size":112,"align":8,"doc":"A node of a block diagram: its terminals and its label.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
-   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16},
-   {"name":"short_count","type":"i32","offset":24},
-   {"name":"clump_num","type":"i32","offset":28},
-   {"name":"type_bounds","type":{"ref":"Rect"},"offset":32},
-   {"name":"fg_color","type":{"ref":"Color"},"offset":40,"doc":"of a formula node or a script node, the color of its text"},
-   {"name":"background_color","type":{"ref":"Color"},"offset":45,"doc":"of a formula node or a script node, the color behind its text"},
-   {"name":"perm_dco_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":56},
-   {"name":"description","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":72,"doc":"the texts that describe the node"},
-   {"name":"frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":80,"computed":true,"doc":"the frame that holds the node"},
-   {"name":"dco_agg_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":88}]},
-  {"kind":"struct","name":"Primitive","c_name":"lw_primitive","size":104,"align":8,"doc":"A node of a built-in function.","members":[
+   {"name":"dco_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"doc":"some of the terminals its terminal holders name, in their order: of a node that grows, those of the part that grows, such as the inputs of a build array or the properties of a property node"},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32},
+   {"name":"short_count","type":"i32","offset":40},
+   {"name":"clump_num","type":"i32","offset":44},
+   {"name":"type_bounds","type":{"ref":"Rect"},"offset":48},
+   {"name":"fg_color","type":{"ref":"Color"},"offset":56,"doc":"of a formula node or a script node, the color of its text"},
+   {"name":"background_color","type":{"ref":"Color"},"offset":61,"doc":"of a formula node or a script node, the color behind its text"},
+   {"name":"perm_dco_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":72},
+   {"name":"description","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":88,"doc":"the texts that describe the node"},
+   {"name":"frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"computed":true,"doc":"the frame that holds the node"},
+   {"name":"dco_agg_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":104}]},
+  {"kind":"struct","name":"Primitive","c_name":"lw_primitive","size":120,"align":8,"doc":"A node of a built-in function.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"prim_res_id","type":"u32","offset":96,"doc":"the resource id of the function"},
-   {"name":"prim_index","type":"i32","offset":100}]},
-  {"kind":"struct","name":"SubVi","c_name":"lw_sub_vi","size":112,"align":8,"doc":"A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static reference to a VI.","members":[
+   {"name":"prim_res_id","type":"u32","offset":112,"doc":"the resource id of the function"},
+   {"name":"prim_index","type":"i32","offset":116}]},
+  {"kind":"struct","name":"SubVi","c_name":"lw_sub_vi","size":128,"align":8,"doc":"A call of a subVI: a VI, a polymorphic VI, a method of a LabVIEW class, or a strictly typed static reference to a VI.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"connector_tm","type":"i32","offset":96},
-   {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":104,"computed":true,"doc":"the link of the block diagram to the VI it calls; null where no link of the kind its class calls names it alone"}]},
-  {"kind":"struct","name":"Variable","c_name":"lw_variable","size":120,"align":8,"doc":"A local, global or shared variable.","members":[
+   {"name":"connector_tm","type":"i32","offset":112},
+   {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":120,"computed":true,"doc":"the link of the block diagram to the VI it calls; null where no link of the kind its class calls names it alone"}]},
+  {"kind":"struct","name":"Variable","c_name":"lw_variable","size":136,"align":8,"doc":"A local, global or shared variable.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"connector_tm","type":"i32","offset":96},
-   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":104,"doc":"of a local variable, the control of the front panel whose value it reads or writes"},
-   {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":112,"computed":true,"doc":"of a global variable, the link of the block diagram to the global VI it names"}]},
-  {"kind":"struct","name":"CallLibrary","c_name":"lw_call_library","size":152,"align":8,"doc":"A call of a function of a shared library.","members":[
+   {"name":"connector_tm","type":"i32","offset":112},
+   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":120,"doc":"of a local variable, the control of the front panel whose value it reads or writes"},
+   {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":128,"computed":true,"doc":"of a global variable, the link of the block diagram to the global VI it names"}]},
+  {"kind":"struct","name":"CallLibrary","c_name":"lw_call_library","size":168,"align":8,"doc":"A call of a function of a shared library.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"node_name","type":"text","offset":96,"doc":"the function"},
-   {"name":"path","type":{"slice":"u8"},"offset":112,"doc":"the library as LabVIEW flattens a path"},
-   {"name":"library","type":{"ref":"Path"},"offset":128,"computed":true,"doc":"the library the function lies in, which `path` holds; `.none` where it holds no flattened path"}]},
-  {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":120,"align":8,"members":[
+   {"name":"node_name","type":"text","offset":112,"doc":"the function"},
+   {"name":"path","type":{"slice":"u8"},"offset":128,"doc":"the library as LabVIEW flattens a path"},
+   {"name":"library","type":{"ref":"Path"},"offset":144,"computed":true,"doc":"the library the function lies in, which `path` holds; `.none` where it holds no flattened path"}]},
+  {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":136,"align":8,"members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
-   {"name":"node_name","type":"text","offset":104,"doc":"the class whose properties it reads or writes"}]},
-  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":152,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
+   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
+   {"name":"node_name","type":"text","offset":120,"doc":"the class whose properties it reads or writes"}]},
+  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":168,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
-   {"name":"node_name","type":"text","offset":104,"doc":"the class whose method it calls"},
-   {"name":"method_name","type":"text","offset":120},
-   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":136}]},
-  {"kind":"struct","name":"Structure","c_name":"lw_structure","size":184,"align":8,"doc":"A structure: a node whose frames hold diagrams of their own.","members":[
+   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
+   {"name":"node_name","type":"text","offset":120,"doc":"the class whose method it calls"},
+   {"name":"method_name","type":"text","offset":136},
+   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":152}]},
+  {"kind":"struct","name":"Structure","c_name":"lw_structure","size":200,"align":8,"doc":"A structure: a node whose frames hold diagrams of their own.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":96},
-   {"name":"d_idx","type":"i32","offset":112},
-   {"name":"selector_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":120,"doc":"the terminal that chooses the frame that runs: a case structure's selector, an event structure's event data"},
-   {"name":"selector_label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":128,"doc":"the label that names the frame shown, on a case, disable or event structure"},
-   {"name":"tunnels","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":136,"doc":"the tunnels on the structure's border"},
-   {"name":"struct_color","type":{"ref":"Color"},"offset":152,"doc":"the color of its border"},
-   {"name":"shown","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":160,"computed":true,"doc":"the frame the diagram shows, which d_idx names; null where it names none"},
-   {"name":"image_res_id","type":"i32","offset":168,"doc":"of an XNode or a timed loop node, the id of the image it is drawn with"},
-   {"name":"image","type":{"pointer":{"ref":"Image"},"nullable":true},"offset":176,"computed":true,"doc":"the image of `Doc.images` that image_res_id names; null where none is named or found"}]},
-  {"kind":"struct","name":"Loop","c_name":"lw_loop","size":240,"align":8,"doc":"A For Loop or a While Loop.","members":[
+   {"name":"frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":112},
+   {"name":"d_idx","type":"i32","offset":128},
+   {"name":"selector_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":136,"doc":"the terminal that chooses the frame that runs: a case structure's selector, an event structure's event data"},
+   {"name":"selector_label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":144,"doc":"the label that names the frame shown, on a case, disable or event structure"},
+   {"name":"tunnels","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":152,"doc":"the tunnels on the structure's border"},
+   {"name":"struct_color","type":{"ref":"Color"},"offset":168,"doc":"the color of its border"},
+   {"name":"shown","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":176,"computed":true,"doc":"the frame the diagram shows, which d_idx names; null where it names none"},
+   {"name":"image_res_id","type":"i32","offset":184,"doc":"of an XNode or a timed loop node, the id of the image it is drawn with"},
+   {"name":"image","type":{"pointer":{"ref":"Image"},"nullable":true},"offset":192,"computed":true,"doc":"the image of `Doc.images` that image_res_id names; null where none is named or found"}]},
+  {"kind":"struct","name":"Loop","c_name":"lw_loop","size":256,"align":8,"doc":"A For Loop or a While Loop.","members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"iteration","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":184,"doc":"the terminal that gives the count of iterations done"},
-   {"name":"loop_limit_dco_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":192,"doc":"of a For Loop, the terminal that takes the count of iterations to run"},
-   {"name":"condition","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":200,"doc":"the terminal that stops or continues the loop"},
-   {"name":"shift_registers","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":208,"doc":"the right sides of the loop's shift registers"},
-   {"name":"tunnel_conditions","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":224,"doc":"the terminals that decide whether a conditional tunnel takes an iteration's value"}]},
-  {"kind":"struct","name":"FlatSequence","c_name":"lw_flat_sequence","size":200,"align":8,"doc":"A flat sequence: its frames, each a sequence frame structure of one frame.","members":[
+   {"name":"iteration","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":200,"doc":"the terminal that gives the count of iterations done"},
+   {"name":"loop_limit_dco_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":208,"doc":"of a For Loop, the terminal that takes the count of iterations to run"},
+   {"name":"condition","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":216,"doc":"the terminal that stops or continues the loop"},
+   {"name":"shift_registers","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":224,"doc":"the right sides of the loop's shift registers"},
+   {"name":"tunnel_conditions","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":240,"doc":"the terminals that decide whether a conditional tunnel takes an iteration's value"}]},
+  {"kind":"struct","name":"FlatSequence","c_name":"lw_flat_sequence","size":216,"align":8,"doc":"A flat sequence: its frames, each a sequence frame structure of one frame.","members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"sequence_frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":184}]},
-  {"kind":"struct","name":"CaseStructure","c_name":"lw_case_structure","size":256,"align":8,"members":[
+   {"name":"sequence_frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":200}]},
+  {"kind":"struct","name":"CaseStructure","c_name":"lw_case_structure","size":272,"align":8,"members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"select_default_case","type":"i32","offset":184,"doc":"the frame that runs when no selector value matches"},
-   {"name":"select_sel_lab_flags","type":"i32","offset":188},
-   {"name":"select_n_right_type","type":"i32","offset":192},
-   {"name":"select_range_list","type":{"slice":{"ref":"CaseRange"}},"offset":200,"doc":"the values of the selector that choose each frame"},
-   {"name":"select_range_list_2","type":{"slice":{"ref":"CaseRange"}},"offset":216,"doc":"of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of select_range_list"},
-   {"name":"select_string_list","type":{"slice":"text"},"offset":232,"doc":"of a selector of strings, the strings that the ranges name by place"},
-   {"name":"default_frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":248,"computed":true,"doc":"the frame select_default_case names; null where it names none"}]},
+   {"name":"select_default_case","type":"i32","offset":200,"doc":"the frame that runs when no selector value matches"},
+   {"name":"select_sel_lab_flags","type":"i32","offset":204},
+   {"name":"select_n_right_type","type":"i32","offset":208},
+   {"name":"select_range_list","type":{"slice":{"ref":"CaseRange"}},"offset":216,"doc":"the values of the selector that choose each frame"},
+   {"name":"select_range_list_2","type":{"slice":{"ref":"CaseRange"}},"offset":232,"doc":"of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of select_range_list"},
+   {"name":"select_string_list","type":{"slice":"text"},"offset":248,"doc":"of a selector of strings, the strings that the ranges name by place"},
+   {"name":"default_frame","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":264,"computed":true,"doc":"the frame select_default_case names; null where it names none"}]},
   {"kind":"struct","name":"TerminalHolder","c_name":"lw_terminal_holder","size":88,"align":8,"doc":"The object a wire ends at: it holds the part that draws it, or names the object it stands for.","members":[
    {"name":"dco_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8},
@@ -2173,22 +2174,22 @@
    {"name":"attached_object_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":48,"doc":"the object the arrow points at"}]},
   {"kind":"struct","name":"TipStrip","c_name":"lw_tip_strip","size":16,"align":8,"doc":"The texts that describe the object that holds it.","members":[
    {"name":"tip_texts","type":{"slice":"text"},"offset":0}]},
-  {"kind":"struct","name":"CompoundArithmetic","c_name":"lw_compound_arithmetic","size":96,"align":8,"doc":"A Compound Arithmetic node.","members":[
+  {"kind":"struct","name":"CompoundArithmetic","c_name":"lw_compound_arithmetic","size":112,"align":8,"doc":"A Compound Arithmetic node.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true}]},
   {"kind":"struct","name":"CompoundArithmeticTerminal","c_name":"lw_compound_arithmetic_terminal","size":120,"align":8,"doc":"A terminal of a Compound Arithmetic node.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true}]},
-  {"kind":"struct","name":"BundleByName","c_name":"lw_bundle_by_name","size":96,"align":8,"doc":"A Bundle By Name or an Unbundle By Name node.","members":[
+  {"kind":"struct","name":"BundleByName","c_name":"lw_bundle_by_name","size":112,"align":8,"doc":"A Bundle By Name or an Unbundle By Name node.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true}]},
   {"kind":"struct","name":"BuildArrayTerminal","c_name":"lw_build_array_terminal","size":120,"align":8,"doc":"A terminal of a Build Array node.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true}]},
   {"kind":"struct","name":"ConditionalTerminal","c_name":"lw_conditional_terminal","size":120,"align":8,"doc":"The terminal that stops or continues a loop.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true}]},
-  {"kind":"struct","name":"InPlaceElementStructure","c_name":"lw_in_place_element_structure","size":200,"align":8,"doc":"An In Place Element structure: the pairs of nodes on its border.","members":[
+  {"kind":"struct","name":"InPlaceElementStructure","c_name":"lw_in_place_element_structure","size":216,"align":8,"doc":"An In Place Element structure: the pairs of nodes on its border.","members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"border_node_pairs","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":184,"doc":"the pairs that each join a node on the left of its border with one on the right"}]},
-  {"kind":"struct","name":"BorderNode","c_name":"lw_border_node","size":104,"align":8,"doc":"A node on the border of an In Place Element structure.","members":[
+   {"name":"border_node_pairs","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":200,"doc":"the pairs that each join a node on the left of its border with one on the right"}]},
+  {"kind":"struct","name":"BorderNode","c_name":"lw_border_node","size":120,"align":8,"doc":"A node on the border of an In Place Element structure.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"border_node_pair","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the pair that joins it to the node on the other side of the border"}]},
+   {"name":"border_node_pair","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the pair that joins it to the node on the other side of the border"}]},
   {"kind":"struct","name":"BorderNodePair","c_name":"lw_border_node_pair","size":16,"align":8,"doc":"A pair of nodes on the border of an In Place Element structure.","members":[
    {"name":"left_border_node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0,"doc":"the node on the left, by which the value the pair works on enters"},
    {"name":"right_border_node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"doc":"the node on the right, by which the value leaves"}]},
