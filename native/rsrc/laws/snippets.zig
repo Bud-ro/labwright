@@ -675,7 +675,7 @@ fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
 }
 
-/// DRAFT: The colors of the diagram grid's lines and of the points where they cross, how far around a wire's runs
+/// DRAFT: The colors of the diagram grid's lines and of its darker lines, on its column and row 0, how far around a wire's runs
 /// its band reaches, how many uncovered pixels a column or row needs to be judged, and what share of them, in
 /// percent, makes it a line.
 const grid_line = 0xe2e2e2;
