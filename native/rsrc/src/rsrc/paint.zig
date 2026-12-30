@@ -756,6 +756,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (coercionDot(end orelse continue)) |p| try out.append(gpa, p);
         }
     }
+    for (visible) |at| {
+        if (brokenCross(rows[at].object)) |p| try out.append(gpa, p);
+    }
     ranked.clearRetainingCapacity();
     for (order) |at| {
         if (phaseOf(rows, at) == .label and backed(rows, at)) try ranked.append(gpa, .{ .at = at, .key = -area(rowOf(rows[at]).rect) });
@@ -808,6 +811,56 @@ fn coercionDot(e: *const Object) ?Paint {
     return .{ .object = e, .part = .coercion_dot, .flags = flags, .rect = rect };
 }
 
+/// DRAFT: The side of the box of the cross LabVIEW draws on a broken wire.
+const cross_side = 8;
+
+/// DRAFT: The row of the cross of `w`, a shown wire, where it is broken: its box centered on the middle point of the
+/// route outside the areas of the wire's terminals, half a side to the left of it and above it.
+fn brokenCross(w: *const Object) ?Paint {
+    if (!w.as.wire.broken) return null;
+    const count = routePoint(w, std.math.maxInt(usize)).count;
+    if (count == 0) return null;
+    const at = routePoint(w, count / 2).point.?;
+    const half = cross_side / 2;
+    return .{ .object = w, .part = .broken_cross, .wire = w, .rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half } };
+}
+
+/// DRAFT: Walks the points of the route of wire `w` in the order of its segments, each segment's first point only on
+/// the first, skipping those inside the area of one of its terminals: the point at place `stop` of those it keeps,
+/// or the count of them where it keeps fewer.
+fn routePoint(w: *const Object, stop: usize) struct { count: usize, point: ?model.Point } {
+    var count: usize = 0;
+    for (w.as.wire.segments.items(), 0..) |g, k| {
+        const dh = std.math.sign(@as(i32, g.to.h) - g.from.h);
+        const dv = std.math.sign(@as(i32, g.to.v) - g.from.v);
+        var h: i32 = g.from.h;
+        var v: i32 = g.from.v;
+        if (k != 0) {
+            h += dh;
+            v += dv;
+        }
+        while (true) : ({
+            h += dh;
+            v += dv;
+        }) {
+            if (!onTerminal(w, h, v)) {
+                if (count == stop) return .{ .count = count, .point = .{ .v = @intCast(v), .h = @intCast(h) } };
+                count += 1;
+            }
+            if (h == g.to.h and v == g.to.v) break;
+        }
+    }
+    return .{ .count = count, .point = null };
+}
+
+fn onTerminal(w: *const Object, h: i32, v: i32) bool {
+    for (w.as.wire.terminals.items()) |end| {
+        const a = (end orelse continue).as.terminal_holder.area;
+        if (h >= a.left and h < a.right and v >= a.top and v < a.bottom) return true;
+    }
+    return false;
+}
+
 /// DRAFT: Whether the wire of terminal `e` carries a subarray or substring whose elements are those of the type of
 /// the part `e` holds, innermost arrays aside.
 fn takesSubset(e: *const Object) bool {
@@ -841,7 +894,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross => {},
         }
     }
 }

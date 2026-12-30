@@ -31,7 +31,7 @@ fn rowsSayWhat(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     for (heaps(vi)) |h| {
         for (h[1], 0..) |p, k| {
             const o = p.object;
-            if (o.class == .signal and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
+            if (o.class == .signal and p.part == .whole and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
             if (o.class == .signal and p.wire != o) ctx.fail("row {d} of wire {d} names another wire", .{ k, o.oid });
             if (p.wire != null and o.class != .signal and !p.flags.wire_terminal) ctx.fail("row {d} of object {d}, no wire and no wire terminal, names a wire", .{ k, o.oid });
             if (p.flags.glyph and !o.kind.is(lw.tree.Terminal)) ctx.fail("row {d} paints object {d} of class {t}, which is no terminal, as a glyph", .{ k, o.oid, o.class });
@@ -158,7 +158,7 @@ fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
-    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is the row of that wire, whose rect is empty, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
+    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is a row of that wire, whose rect is empty but for its cross, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
     .{ .name = "selector_strips_on_structures", .statement = "a strip row paints a selector label a structure holds", .check = .{ .vi = selectorStrips } },
     .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .vi = hiddenLabels } },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .vi = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "138 arrays of 100 documents, 104 of them members of cluster constants, that their label and the other objects they hold do not reach the edges of" } },

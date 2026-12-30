@@ -964,7 +964,8 @@
    {"name":"text","value":2,"doc":"a label's text, or the value of a constant"},
    {"name":"arrow","value":3,"doc":"the arrow from a label to the object it is attached to"},
    {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
-   {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"}]},
+   {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"},
+   {"name":"broken_cross","value":6,"doc":"the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7, then 1 and 6; each pixel it leaves that touches a side of one it covers is black"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
    {"name":"disabled","bit":0,"type":"bool","doc":"inside the frame a disable structure shows disabled"},
    {"name":"error_case","bit":1,"type":"bool","doc":"a case structure one of whose frames is chosen by no error"},

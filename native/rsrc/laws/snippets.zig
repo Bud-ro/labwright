@@ -423,7 +423,7 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     var crossings: std.ArrayList(Crossing) = .empty;
     defer crossings.deinit(ctx.gpa);
     for (paints) |p| {
-        if (p.object.kind != .wire or !visible(p.object)) continue;
+        if (p.part != .whole or p.object.kind != .wire or !visible(p.object)) continue;
         for (p.object.as.wire.segments.items()) |g| {
             const band: Rect = .{ .left = @min(g.from.h, g.to.h) - crossing_reach, .right = @max(g.from.h, g.to.h) + crossing_reach, .top = @min(g.from.v, g.to.v) - crossing_reach, .bottom = @max(g.from.v, g.to.v) + crossing_reach };
             crossings.append(ctx.gpa, .{ .wire = p.object, .band = band }) catch law.oom();
@@ -435,7 +435,7 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     var j: Judged = .{};
     for (paints) |p| {
         const o = p.object;
-        if (o.kind != .wire or !visible(o)) continue;
+        if (p.part != .whole or o.kind != .wire or !visible(o)) continue;
         const w = o.as.wire;
         if (w.compressed_wire_table.shape == .none) continue;
         j.shown += 1;
@@ -515,7 +515,7 @@ fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
     const oy = frame.offset(f.box).v;
     for (paints) |p| {
         const o = p.object;
-        if (o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
+        if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
         const Count = struct {
             s: Scene,
             ox: i64,
@@ -531,6 +531,43 @@ fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
         Scene.Walk(Count).run(scene, o, &c);
         if (c.points < least_samples) continue;
         if (c.black * 100 < c.points * dashed_least or c.black * 100 > c.points * dashed_most) ctx.fail("broken wire {d}: {d} of its {d} points are black", .{ o.oid, c.black, c.points });
+    }
+}
+
+/// DRAFT: The pixels of the cross LabVIEW draws on a broken wire, a row of its box each, its left column the highest
+/// bit.
+const cross_rows = [_]u8{ 0b01000010, 0b11100111, 0b01101110, 0b00011100, 0b00111000, 0b01110110, 0b11100111, 0b01000010 };
+
+/// DRAFT: Whether the box `r` of `pic` holds the cross exactly: red where it covers, other than red where it does not.
+fn crossed(pic: png.Picture, r: Rect, ox: i64, oy: i64) bool {
+    if (@as(i64, r.bottom) - r.top != cross_rows.len or @as(i64, r.right) - r.left != 8) return false;
+    for (cross_rows, 0..) |bits, y| {
+        for (0..8) |x| {
+            const covers_it = bits >> @intCast(7 - x) & 1 == 1;
+            const px = pic.at(r.left + @as(i64, @intCast(x)) + ox, r.top + @as(i64, @intCast(y)) + oy);
+            if ((px == coercion_red) != covers_it) return false;
+        }
+    }
+    return true;
+}
+
+fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    defer f.pic.deinit(ctx.gpa);
+    const paints = f.vi.block_diagram.paint.items();
+    const frame = frames(f.pic, paints, f.box) orelse return ctx.skip();
+    const ox = frame.offset(f.box).h;
+    const oy = frame.offset(f.box).v;
+    for (paints) |p| {
+        const o = p.object;
+        if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
+        const cross = for (paints) |q| {
+            if (q.part == .broken_cross and q.object == o) break q;
+        } else {
+            ctx.fail("broken wire {d} has no cross painted", .{o.oid});
+            continue;
+        };
+        if (!crossed(f.pic, cross.rect, ox, oy)) ctx.fail("broken wire {d} is drawn without the cross at {any}", .{ o.oid, cross.rect });
     }
 }
 
@@ -705,6 +742,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "231 tunnels are drawn with brackets, every one indexing, 74 of them without bit 24 of their obj_flags and 25 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the 9 broken wires judged, 5 are drawn with a red cross, of which the 3 longer hold and the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
+    .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "of the 9 broken wires, 5 are drawn with the cross; 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,949 ends of the 8,558 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 10, .violations = 16, .reason = "of the 146 coercion dots painted in 85 snippets, 12 of them on panel terminals, 130 lie on red; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 10, .violations = 19, .reason = "of the 19,619 terminals judged, 1,593 of them panel terminals, 187 are coerced, every one a sink, 28 of them panel terminals; 35 of these take a subarray or substring of their own elements and are drawn without a dot, and 134 others with one; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },

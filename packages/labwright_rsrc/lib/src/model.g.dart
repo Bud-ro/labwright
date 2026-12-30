@@ -2031,6 +2031,11 @@ enum LwPaintPart {
   /// the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
   /// the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
   coercionDot,
+
+  /// the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the
+  /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
+  /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
+  brokenCross,
   ;
 
   int get value => index;
