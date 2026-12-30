@@ -1879,7 +1879,7 @@ fn leastBytes(t: *const Type, v: Data, buf: *[max_typed]u8) ?[]const u8 {
             std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
             return buf[0..8];
         },
-        .typed, .boolean, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .object => return null,
+        .typed, .boolean, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .instance, .flattened_tag, .fixed_point, .object => return null,
     }
 }
 

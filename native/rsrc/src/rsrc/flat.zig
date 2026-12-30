@@ -18,6 +18,8 @@ const types = @import("../model/types.zig");
 const Data = types.Data;
 const Type = types.Type;
 const Variant = types.Variant;
+const Instance = types.Instance;
+const FlattenedTag = types.FlattenedTag;
 const Version = @import("../model/versions.zig").Version;
 
 const max_depth = 64;
@@ -106,8 +108,13 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
             if (v.as.cluster.len != members.len) return C.refused;
             for (members, @constCast(v.as.cluster.items())) |m, *x| try nested(c, m, x, depth + 1);
         },
+        .fixed_point => {
+            if (t.as.fixed_point.flags.bit_3) return C.refused;
+            if (C.reads) v.kind = .fixed_point;
+            try c.int(u64, &v.as.fixed_point);
+        },
         .measure_data => {
-            if (t.as.measure != .time_stamp) return C.refused;
+            if (t.as.measure != .time_stamp) return nested(c, measured(t.as.measure) orelse return C.refused, v, depth + 1);
             if (C.reads) v.kind = .timestamp;
             try c.int(i64, &v.as.timestamp.seconds);
             try c.int(u64, &v.as.timestamp.fraction);
@@ -146,6 +153,19 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
             try variant(c, @constCast(v.as.variant), depth + 1);
         },
         .refnum => {
+            if (t.as.refnum.kind == .class_instance) {
+                if (C.reads) v.* = .{ .kind = .instance, .as = .{ .instance = try c.arena.create(Instance) } };
+                return instance(c, @constCast(v.as.instance));
+            }
+            if (t.as.refnum.kind == .user_defined_tag_flattened) {
+                if (C.reads) v.* = .{ .kind = .flattened_tag, .as = .{ .flattened_tag = try c.arena.create(FlattenedTag) } };
+                const f: *FlattenedTag = @constCast(v.as.flattened_tag);
+                try c.text(u32, &f.name);
+                try c.text(u32, &f.unknown_text_0);
+                try c.text(u32, &f.unknown_text_1);
+                try c.int(u32, &f.unknown_word);
+                return c.text(u32, &f.unknown_tail);
+            }
             if (named(t.as.refnum.kind)) {
                 if (C.reads) v.kind = .text;
                 return c.text(u32, &v.as.text);
@@ -156,6 +176,66 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
         },
         else => return C.refused,
     }
+}
+
+fn static(code: catalog.TypeCode) Type {
+    return .{ .code = code, .flags = .{}, .label = .empty, .unknown = .empty, .resolved = undefined, .as = undefined };
+}
+
+fn clusterOf(comptime members: []const *const Type) Type {
+    var t = static(.cluster);
+    t.as = .{ .cluster = .{ .members = .of(members) } };
+    return t;
+}
+
+fn arrayOf(comptime dimensions: usize, comptime element: *const Type) Type {
+    var t = static(.array);
+    t.as = .{ .array = .{ .dimensions = .of(&@as([dimensions]i32, @splat(-1))), .element = element } };
+    return t;
+}
+
+fn waveformOf(comptime y: *const Type) Type {
+    return clusterOf(&.{ &stamp_type, &static(.dbl), y, &error_type, &static(.variant) });
+}
+
+const stamp_type: Type = stamp: {
+    var t = static(.measure_data);
+    t.as = .{ .measure = .time_stamp };
+    break :stamp t;
+};
+const error_type = clusterOf(&.{ &static(.boolean), &static(.i32), &string_type });
+const string_type: Type = string: {
+    var t = static(.string);
+    t.as = .{ .string = .{ .size = -1 } };
+    break :string t;
+};
+const digital_type = clusterOf(&.{ &arrayOf(1, &static(.u32)), &arrayOf(2, &static(.u8)) });
+const float64_waveform = waveformOf(&arrayOf(1, &static(.dbl)));
+
+/// DRAFT: The cluster LabVIEW flattens a value of a measure of `flavor` as: a waveform its start time, the time
+/// between its samples, its samples, an error and its attributes; digital data its transitions and its samples;
+/// dynamic data its waveforms. Null for a flavor whose form is not decoded.
+fn measured(flavor: catalog.MeasureFlavor) ?*const Type {
+    return switch (flavor) {
+        .int8_waveform => &comptime waveformOf(&arrayOf(1, &static(.i8))),
+        .int16_waveform => &comptime waveformOf(&arrayOf(1, &static(.i16))),
+        .int32_waveform => &comptime waveformOf(&arrayOf(1, &static(.i32))),
+        .int64_waveform => &comptime waveformOf(&arrayOf(1, &static(.i64))),
+        .uint8_waveform => &comptime waveformOf(&arrayOf(1, &static(.u8))),
+        .uint16_waveform => &comptime waveformOf(&arrayOf(1, &static(.u16))),
+        .uint32_waveform => &comptime waveformOf(&arrayOf(1, &static(.u32))),
+        .uint64_waveform => &comptime waveformOf(&arrayOf(1, &static(.u64))),
+        .float32_waveform => &comptime waveformOf(&arrayOf(1, &static(.sgl))),
+        .float64_waveform => &float64_waveform,
+        .float_ext_waveform => &comptime waveformOf(&arrayOf(1, &static(.ext))),
+        .complex64_waveform => &comptime waveformOf(&arrayOf(1, &static(.complex_sgl))),
+        .complex128_waveform => &comptime waveformOf(&arrayOf(1, &static(.complex_dbl))),
+        .digital_data => &digital_type,
+        .digital_waveform => &comptime waveformOf(&digital_type),
+        .dynamic_data => &comptime arrayOf(1, &float64_waveform),
+        // TODO: the flattened form of an old float64 waveform and of a complex extended waveform is not decoded.
+        .old_float64_waveform, .complex_ext_waveform, .time_stamp, _ => null,
+    };
 }
 
 /// DRAFT: The value object `o` holds of a data space entry that names it: a constant's const_value, a DCO's default_data.
@@ -233,6 +313,63 @@ fn heldValue(c: anytype, t: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Er
         if (v.kind == .bytes) return c.bytes(u32, &v.as.bytes);
     }
     try nested(c, t, v, depth + 1);
+}
+
+/// DRAFT: Reads or writes a LabVIEW object: a word count of its levels, and where there are any, the name of its
+/// class padded to a multiple of 4 bytes, the version of each level, and unless every version is 0.0.0.0 the data
+/// of each level after a word count of its bytes.
+fn instance(c: anytype, o: *Instance) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var n: u32 = if (C.reads) 0 else @intCast(o.levels.len);
+    try c.int(u32, &n);
+    if (C.reads) {
+        if (n > c.body.len - c.at) return C.refused;
+        o.* = .{ .class = .empty, .levels = .of(try c.arena.alloc(Instance.Level, n)) };
+    }
+    if (n == 0) {
+        if (!C.reads and o.class.len != 0) return C.refused;
+        return;
+    }
+    const start = codec.at(c);
+    try className(c, &o.class);
+    const over = (codec.at(c) - start) % 4;
+    const zeros: [3]u8 = @splat(0);
+    if (over != 0) try c.constant(zeros[0 .. 4 - over]);
+    var any = false;
+    for (@constCast(o.levels.items())) |*l| {
+        inline for (.{ &l.version.major, &l.version.minor, &l.version.fix, &l.version.build }) |x| try c.int(u16, x);
+        any = any or !std.meta.eql(l.version, std.mem.zeroes(Instance.LibraryVersion));
+    }
+    for (@constCast(o.levels.items())) |*l| {
+        if (any) try c.bytes(u32, &l.data) else if (C.reads) l.data = .empty else if (l.data.len != 0) return C.refused;
+    }
+}
+
+/// DRAFT: Reads or writes the qualified name of a class: a count byte, the parts as Pascal strings, then a zero
+/// byte, the count taking in itself and the parts.
+fn className(c: anytype, parts: *Slice(Slice(u8))) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (C.reads) {
+        const n = (try c.take(1))[0];
+        if (n < 2 or n - 1 > c.body.len - c.at) return C.refused;
+        const all = c.body[c.at..][0 .. n - 1];
+        var count: usize = 0;
+        var k: usize = 0;
+        while (k < all.len) : (count += 1) {
+            if (all[k] == 0) return C.refused;
+            k += 1 + all[k];
+        }
+        if (k != all.len) return C.refused;
+        parts.* = .of(try c.arena.alloc(Slice(u8), count));
+        for (@constCast(parts.items())) |*p| try c.text(u8, p);
+    } else {
+        if (parts.len == 0) return C.refused;
+        const n_at = c.out.items.len;
+        try c.out.append(c.gpa, 0);
+        for (parts.items()) |*p| try c.text(u8, p);
+        c.out.items[n_at] = std.math.cast(u8, c.out.items.len - n_at) orelse return C.refused;
+    }
+    try c.constant("\x00");
 }
 
 /// DRAFT: Reads or writes the `n` bytes of a block, whose layout the type does not give.
@@ -404,7 +541,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Dat
             for (members, all) |m, *x| x.* = try default(arena, m);
             v.as = .{ .cluster = .of(all) };
         },
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => return .empty,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => return .empty,
     }
     return v;
 }
@@ -427,7 +564,7 @@ pub fn isDefault(of: *const Type, v: Data) bool {
         .cluster => for (t.as.cluster.members.items(), v.as.cluster.items()) |m, x| {
             if (!isDefault(m, x)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => false,
     };
 }
 
@@ -439,10 +576,10 @@ fn hasDefault(of: *const Type) bool {
         .integer, .single, .double, .extended, .complex_single, .complex_double, .boolean => true,
         .array => t.code == .array,
         .text => t.code == .string,
-        .cluster => for (t.as.cluster.members.items()) |m| {
+        .cluster => t.code == .cluster and for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .instance, .flattened_tag, .fixed_point => false,
     };
 }
 
@@ -462,10 +599,11 @@ fn kindOf(t: *const Type) Data.Kind {
             .path => .path,
             .array, .repeated_block => .array,
             .cluster => .cluster,
-            .measure_data => if (t.as.measure == .time_stamp) .timestamp else .typed,
-            .refnum => if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
+            .measure_data => if (t.as.measure == .time_stamp) .timestamp else if (measured(t.as.measure)) |m| kindOf(m) else .typed,
+            .refnum => if (t.as.refnum.kind == .class_instance) .instance else if (t.as.refnum.kind == .user_defined_tag_flattened) .flattened_tag else if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
             .variant => .variant,
-            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
+            .fixed_point => .fixed_point,
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
         },
     };
 }
@@ -562,4 +700,36 @@ test variant {
     try std.testing.expectEqual(0, v.types.len);
     try std.testing.expectEqual(-2, v.value.as.integer);
     try std.testing.expectEqualSlices(u8, bytes, try codec.encodeIn(topVariant, .{ .gpa = a, .page = .windows_1252, .version = null, .named_variants = &top }, v));
+}
+
+test value {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var class = testType(.refnum);
+    class.as = .{ .refnum = .{ .kind = .class_instance, .clients = .empty, .as = undefined } };
+    const default_object = "\x00\x00\x00\x01" ++ "\x0b\x09A.lvclass\x00" ++ "\x00\x00\x00\x00\x00\x00\x00\x00";
+    const with_data = "\x00\x00\x00\x02" ++ "\x05\x03B.x\x00\x00\x00" ++ "\x00\x01\x00\x00\x00\x00\x00\x02" ++ "\x00\x01\x00\x00\x00\x00\x00\x01" ++ "\x00\x00\x00\x01\x07" ++ "\x00\x00\x00\x00";
+
+    const d = (try read(a, a, .windows_1252, &class, default_object)).?;
+    const w = (try read(a, a, .windows_1252, &class, with_data)).?;
+
+    try std.testing.expectEqualStrings("A.lvclass", d.as.instance.class.items()[0].items());
+    try std.testing.expectEqual(0, d.as.instance.levels.items()[0].data.len);
+    try std.testing.expectEqual(2, w.as.instance.levels.items()[0].version.build);
+    try std.testing.expectEqualSlices(u8, "\x07", w.as.instance.levels.items()[0].data.items());
+    try std.testing.expectEqualSlices(u8, default_object, (try write(a, .windows_1252, &class, &d)).?);
+    try std.testing.expectEqualSlices(u8, with_data, (try write(a, .windows_1252, &class, &w)).?);
+
+    var waveform = testType(.measure_data);
+    waveform.as = .{ .measure = .float64_waveform };
+    const bytes = "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x3f\xf0" ++ "\x00\x00\x00\x00\x00\x00" ++ "\x00\x00\x00\x01\x40\x00" ++ "\x00\x00\x00\x00\x00\x00" ++ "\x00\x00\x00\x00\x00\x00\x00\x00\x00" ++ "\x20\x00\x80\x00" ++ "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+
+    const v = (try read(a, a, .windows_1252, &waveform, bytes)).?;
+
+    const members = v.as.cluster.items();
+    try std.testing.expectEqual(Data.Kind.timestamp, members[0].kind);
+    try std.testing.expectEqual(1, members[1].as.double);
+    try std.testing.expectEqual(2, std.mem.bytesToValue(f64, members[2].as.array.numbers.items()));
+    try std.testing.expectEqualSlices(u8, bytes, (try write(a, .windows_1252, &waveform, &v)).?);
 }

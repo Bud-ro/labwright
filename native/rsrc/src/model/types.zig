@@ -240,8 +240,7 @@ pub const Type = extern struct {
 
     /// DRAFT: A fixed-point type: its word length and integer word length, its sign, and its range and step.
     pub const FixedPoint = extern struct {
-        // TODO: what the byte means is not known.
-        unknown_0: u8,
+        flags: FixedPoint.Flags,
         // TODO: bit 0x40 is set for a signed type; what the other bits mean is not known.
         encoding: u8,
         word_length: u16,
@@ -249,6 +248,19 @@ pub const Type = extern struct {
         minimum: FixedPoint.Value,
         maximum: FixedPoint.Value,
         delta: FixedPoint.Value,
+
+        // TODO: what the bits named bit_N mean is not known; pylabview reads bit_3 as a value of the type carrying a
+        // byte of overflow status, which no value in the corpus shows.
+        pub const Flags = packed struct(u8) {
+            bit_0: bool = false,
+            bit_1: bool = false,
+            bit_2: bool = false,
+            bit_3: bool = false,
+            bit_4: bool = false,
+            bit_5: bool = false,
+            bit_6: bool = false,
+            bit_7: bool = false,
+        };
 
         /// DRAFT: The value `mantissa` times 2 to the power of `integer_word_length` less `word_length`.
         pub const Value = extern struct {
@@ -266,8 +278,9 @@ pub const Data = extern struct {
     kind: Kind,
     as: extern union {
         // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
-        // number, a variant, a picture, a refnum of a kind whose flattened form is not decoded or a type that holds
-        // one, or of an object whose type is not known; in a data space, also of a block or a pointer.
+        // number in the fewest bytes, a variant, a picture, a refnum or a measure of a kind whose flattened form is
+        // not decoded or a type that holds one, or of an object whose type is not known; in a data space, also of a
+        // block or a pointer.
         typed: Bytes,
         boolean: bool,
         /// DRAFT: a value of an integer or enumeration type
@@ -294,11 +307,15 @@ pub const Data = extern struct {
         /// DRAFT: a value of a cluster type: the value of each member, in order
         cluster: Slice(Data),
         variant: *const Variant,
+        instance: *const Instance,
+        flattened_tag: *const FlattenedTag,
+        // TODO: how the word holds the value of a fixed-point type is not established.
+        fixed_point: u64,
         /// DRAFT: of an entry of a data space, the object that holds its value
         object: *const Object,
     },
 
-    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, object };
+    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, instance, flattened_tag, fixed_point, object };
 
     /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
     pub const empty: Data = .{ .kind = .typed, .as = .{ .typed = .empty } };
@@ -329,6 +346,34 @@ pub const Variant = extern struct {
         name: Slice(u8),
         value: Variant,
     };
+};
+
+/// DRAFT: A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW
+/// Object, and its levels, each a version and private data.
+pub const Instance = extern struct {
+    class: Slice(Slice(u8)),
+    // TODO: which class of the hierarchy each level stands for is not established.
+    levels: Slice(Level),
+
+    pub const Level = extern struct {
+        version: LibraryVersion,
+        // TODO: the private data of the class at the level, flattened; its type is held by the class, not by the
+        // document, and is not decoded. Empty, and not stored, where every level's version is 0.0.0.0.
+        data: Bytes,
+    };
+
+    /// DRAFT: The version of a LabVIEW class or library.
+    pub const LibraryVersion = extern struct { major: u16, minor: u16, fix: u16, build: u16 };
+};
+
+/// DRAFT: A value of a flattened user-defined tag refnum: the name of what it refers to, then texts and a word.
+pub const FlattenedTag = extern struct {
+    name: Slice(u8),
+    // TODO: what the texts and the word mean is not known.
+    unknown_text_0: Slice(u8),
+    unknown_text_1: Slice(u8),
+    unknown_word: u32,
+    unknown_tail: Slice(u8),
 };
 
 /// DRAFT: A time as LabVIEW counts it: whole seconds since the start of 1904 in Universal Time, and the fraction

@@ -1002,7 +1002,10 @@
    {"name":"array","value":13},
    {"name":"cluster","value":14},
    {"name":"variant","value":15},
-   {"name":"object","value":16}]},
+   {"name":"instance","value":16},
+   {"name":"flattened_tag","value":17},
+   {"name":"fixed_point","value":18},
+   {"name":"object","value":19}]},
   {"kind":"flags","name":"PrimitiveFlags","c_name":"lw_primitive_flags","backing":"u32","doc":"The obj_flags of a node of a built-in function, whose meaning depends on the function.","fields":[
    {"name":"unknown_0","bit":0,"type":"u22"},
    {"name":"convert_legacy","bit":22,"type":"bool"},
@@ -1073,6 +1076,15 @@
   {"kind":"flags","name":"TypeFunctionConnector","c_name":"lw_type_function_connector","backing":"u16","doc":"The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.","fields":[
    {"name":"turn","bit":0,"type":"u3"},
    {"name":"pattern","bit":3,"type":"u13"}]},
+  {"kind":"flags","name":"TypeFixedPointFlags","c_name":"lw_type_fixed_point_flags","backing":"u8","fields":[
+   {"name":"bit_0","bit":0,"type":"bool"},
+   {"name":"bit_1","bit":1,"type":"bool"},
+   {"name":"bit_2","bit":2,"type":"bool"},
+   {"name":"bit_3","bit":3,"type":"bool"},
+   {"name":"bit_4","bit":4,"type":"bool"},
+   {"name":"bit_5","bit":5,"type":"bool"},
+   {"name":"bit_6","bit":6,"type":"bool"},
+   {"name":"bit_7","bit":7,"type":"bool"}]},
   {"kind":"enum","name":"CompoundArithmeticOperation","c_name":"lw_compound_arithmetic_operation","backing":"u8","bits":3,"open":true,"doc":"The operation the node applies to its inputs.","values":[
    {"name":"add","value":0},
    {"name":"multiply","value":1},
@@ -1491,7 +1503,10 @@
    {"name":"array","type":{"pointer":{"ref":"DataElements"}},"tags":[13]},
    {"name":"cluster","type":{"slice":{"ref":"Data"}},"tags":[14],"doc":"a value of a cluster type: the value of each member, in order"},
    {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[15]},
-   {"name":"object","type":{"pointer":{"ref":"Object"}},"tags":[16],"doc":"of an entry of a data space, the object that holds its value"}]},
+   {"name":"instance","type":{"pointer":{"ref":"Instance"}},"tags":[16]},
+   {"name":"flattened_tag","type":{"pointer":{"ref":"FlattenedTag"}},"tags":[17]},
+   {"name":"fixed_point","type":"u64","tags":[18]},
+   {"name":"object","type":{"pointer":{"ref":"Object"}},"tags":[19],"doc":"of an entry of a data space, the object that holds its value"}]},
   {"kind":"struct","name":"Data","c_name":"lw_data","size":24,"align":8,"doc":"A value of a LabVIEW type: `kind` says which member of `as` holds it.","members":[
    {"name":"kind","type":{"ref":"DataKind"},"offset":0},
    {"name":"as","type":{"ref":"DataAs"},"offset":8,"tag":"kind"}]},
@@ -1632,7 +1647,7 @@
    {"name":"integer_word_length","type":"i32","offset":4},
    {"name":"mantissa","type":"i64","offset":8}]},
   {"kind":"struct","name":"TypeFixedPoint","c_name":"lw_type_fixed_point","size":56,"align":8,"doc":"A fixed-point type: its word length and integer word length, its sign, and its range and step.","members":[
-   {"name":"unknown_0","type":"u8","offset":0},
+   {"name":"flags","type":{"ref":"TypeFixedPointFlags"},"offset":0},
    {"name":"encoding","type":"u8","offset":1},
    {"name":"word_length","type":"u16","offset":2},
    {"name":"integer_word_length","type":"i32","offset":4},
@@ -2223,6 +2238,15 @@
    {"name":"dimensions","type":{"slice":"u32"},"offset":0},
    {"name":"numbers","type":{"slice":"u8"},"offset":16,"doc":"of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty"},
    {"name":"elements","type":{"slice":{"ref":"Data"}},"offset":32,"doc":"of an array of any other type, the elements; else empty"}]},
+  {"kind":"struct","name":"Instance","c_name":"lw_instance","size":32,"align":8,"doc":"A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW Object, and its levels, each a version and private data.","members":[
+   {"name":"class","c_name":"class_","type":{"slice":"text"},"offset":0},
+   {"name":"levels","type":{"slice":{"ref":"InstanceLevel"}},"offset":16}]},
+  {"kind":"struct","name":"FlattenedTag","c_name":"lw_flattened_tag","size":72,"align":8,"doc":"A value of a flattened user-defined tag refnum: the name of what it refers to, then texts and a word.","members":[
+   {"name":"name","type":"text","offset":0},
+   {"name":"unknown_text_0","type":"text","offset":16},
+   {"name":"unknown_text_1","type":"text","offset":32},
+   {"name":"unknown_word","type":"u32","offset":48},
+   {"name":"unknown_tail","type":"text","offset":56}]},
   {"kind":"struct","name":"ClassOwner","c_name":"lw_class_owner","size":48,"align":8,"members":[
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16},
@@ -2251,6 +2275,14 @@
    {"name":"unknown_0","type":"u16","offset":0},
    {"name":"unknown_2","type":"u32","offset":4},
    {"name":"unknown_6","type":"u16","offset":8}]},
+  {"kind":"struct","name":"InstanceLibraryVersion","c_name":"lw_instance_library_version","size":8,"align":2,"doc":"The version of a LabVIEW class or library.","members":[
+   {"name":"major","type":"u16","offset":0},
+   {"name":"minor","type":"u16","offset":2},
+   {"name":"fix","type":"u16","offset":4},
+   {"name":"build","type":"u16","offset":6}]},
+  {"kind":"struct","name":"InstanceLevel","c_name":"lw_instance_level","size":24,"align":8,"members":[
+   {"name":"version","type":{"ref":"InstanceLibraryVersion"},"offset":0},
+   {"name":"data","type":{"slice":"u8"},"offset":8}]},
   {"kind":"struct","name":"FontRun","c_name":"lw_font_run","size":24,"align":8,"members":[
    {"name":"start","type":"u32","offset":0,"doc":"the character the run begins at, counted from 0"},
    {"name":"font_index","type":"u32","offset":4,"doc":"the font, as its place among the document's fonts after the predefined ones"},

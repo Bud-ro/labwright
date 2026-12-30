@@ -2109,6 +2109,9 @@ enum LwDataKind {
   array,
   cluster,
   variant,
+  instance,
+  flattenedTag,
+  fixedPoint,
   object,
   ;
 
@@ -2241,6 +2244,17 @@ extension type const LwConditionalTerminalFlags(int bits) {
 extension type const LwTypeFunctionConnector(int bits) {
   int get turn => bits >> 0 & 7;
   int get pattern => bits >> 3 & 8191;
+}
+
+extension type const LwTypeFixedPointFlags(int bits) {
+  bool get bit0 => bits & 1 != 0;
+  bool get bit1 => bits & 2 != 0;
+  bool get bit2 => bits & 4 != 0;
+  bool get bit3 => bits & 8 != 0;
+  bool get bit4 => bits & 16 != 0;
+  bool get bit5 => bits & 32 != 0;
+  bool get bit6 => bits & 64 != 0;
+  bool get bit7 => bits & 128 != 0;
 }
 
 /// The operation the node applies to its inputs. Values not named here are kept as they are.
@@ -4119,6 +4133,10 @@ final class LwDataAsUnion extends Union {
   external Pointer<LwDataElementsStruct> array;
   external LwSliceStruct cluster;
   external Pointer<LwVariantStruct> variant;
+  external Pointer<LwInstanceStruct> instance;
+  external Pointer<LwFlattenedTagStruct> flattenedTag;
+  @Uint64()
+  external int fixedPoint;
   external Pointer<LwObjectStruct> object;
 }
 
@@ -4187,8 +4205,17 @@ final class LwData extends LwView {
   /// Null unless `kind` selects it.
   LwVariant? get variant => _u32(address) == 15 ? LwVariant._(_ptr(address + 8), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwInstance? get instance => _u32(address) == 16 ? LwInstance._(_ptr(address + 8), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwFlattenedTag? get flattenedTag => _u32(address) == 17 ? LwFlattenedTag._(_ptr(address + 8), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  int? get fixedPoint => _u32(address) == 18 ? _u64(address + 8) : null;
+
   /// Null unless `kind` selects it: of an entry of a data space, the object that holds its value
-  LwObject? get object => _u32(address) == 16 ? LwObject._(_ptr(address + 8), _owner) : null;
+  LwObject? get object => _u32(address) == 19 ? LwObject._(_ptr(address + 8), _owner) : null;
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4209,6 +4236,9 @@ final class LwData extends LwView {
     ('array', _ref('DataElements', array)),
     ('cluster', _refs('Data', cluster)),
     ('variant', _ref('Variant', variant)),
+    ('instance', _ref('Instance', instance)),
+    ('flattened_tag', _ref('FlattenedTag', flattenedTag)),
+    ('fixed_point', fixedPoint),
     ('object', _ref('Object', object)),
   ];
 }
@@ -5080,7 +5110,7 @@ final class LwTypeFixedPointValue extends LwView {
 
 final class LwTypeFixedPointStruct extends Struct {
   @Uint8()
-  external int unknown0;
+  external int flags;
   @Uint8()
   external int encoding;
   @Uint16()
@@ -5096,7 +5126,7 @@ final class LwTypeFixedPointStruct extends Struct {
 final class LwTypeFixedPoint extends LwView {
   LwTypeFixedPoint._(super.address, super.owner) : super._();
 
-  int get unknown0 => _u8(address);
+  LwTypeFixedPointFlags get flags => LwTypeFixedPointFlags(_u8(address));
   int get encoding => _u8(address + 1);
   int get wordLength => _u16(address + 2);
   int get integerWordLength => _i32(address + 4);
@@ -5106,7 +5136,7 @@ final class LwTypeFixedPoint extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('unknown_0', unknown0),
+    ('flags', flags),
     ('encoding', encoding),
     ('word_length', wordLength),
     ('integer_word_length', integerWordLength),
@@ -8428,6 +8458,52 @@ final class LwDataElements extends LwView {
   ];
 }
 
+final class LwInstanceStruct extends Struct {
+  external LwSliceStruct class$;
+  external LwSliceStruct levels;
+}
+
+/// A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW Object,
+/// and its levels, each a version and private data.
+final class LwInstance extends LwView {
+  LwInstance._(super.address, super.owner) : super._();
+
+  List<String> get class$ => LwSlice<String>._(address, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<LwInstanceLevel> get levels => LwSlice<LwInstanceLevel>._(address + 16, 24, LwInstanceLevel._, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', class$), ('levels', _refs('InstanceLevel', levels))];
+}
+
+final class LwFlattenedTagStruct extends Struct {
+  external LwSliceStruct name;
+  external LwSliceStruct unknownText0;
+  external LwSliceStruct unknownText1;
+  @Uint32()
+  external int unknownWord;
+  external LwSliceStruct unknownTail;
+}
+
+/// A value of a flattened user-defined tag refnum: the name of what it refers to, then texts and a word.
+final class LwFlattenedTag extends LwView {
+  LwFlattenedTag._(super.address, super.owner) : super._();
+
+  String get name => _text(address);
+  String get unknownText0 => _text(address + 16);
+  String get unknownText1 => _text(address + 32);
+  int get unknownWord => _u32(address + 48);
+  String get unknownTail => _text(address + 56);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('name', name),
+    ('unknown_text_0', unknownText0),
+    ('unknown_text_1', unknownText1),
+    ('unknown_word', unknownWord),
+    ('unknown_tail', unknownTail),
+  ];
+}
+
 final class LwClassOwnerStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
@@ -8588,6 +8664,45 @@ final class LwTypeRefnumEventRegistrationEvent extends LwView {
     ('unknown_2', unknown2),
     ('unknown_6', unknown6),
   ];
+}
+
+final class LwInstanceLibraryVersionStruct extends Struct {
+  @Uint16()
+  external int major;
+  @Uint16()
+  external int minor;
+  @Uint16()
+  external int fix;
+  @Uint16()
+  external int build;
+}
+
+/// The version of a LabVIEW class or library.
+final class LwInstanceLibraryVersion extends LwView {
+  LwInstanceLibraryVersion._(super.address, super.owner) : super._();
+
+  int get major => _u16(address);
+  int get minor => _u16(address + 2);
+  int get fix => _u16(address + 4);
+  int get build => _u16(address + 6);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('major', major), ('minor', minor), ('fix', fix), ('build', build)];
+}
+
+final class LwInstanceLevelStruct extends Struct {
+  external LwInstanceLibraryVersionStruct version;
+  external LwSliceStruct data;
+}
+
+final class LwInstanceLevel extends LwView {
+  LwInstanceLevel._(super.address, super.owner) : super._();
+
+  LwInstanceLibraryVersion get version => LwInstanceLibraryVersion._(address, _owner);
+  Uint8List get data => _u8s(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('version', _ref('InstanceLibraryVersion', version)), ('data', data)];
 }
 
 final class LwFontRunStruct extends Struct {
@@ -8840,12 +8955,16 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
   'TypeFunctionParameter' => LwTypeFunctionParameter._(address, owner).memberValues,
   'DataElements' => LwDataElements._(address, owner).memberValues,
+  'Instance' => LwInstance._(address, owner).memberValues,
+  'FlattenedTag' => LwFlattenedTag._(address, owner).memberValues,
   'ClassOwner' => LwClassOwner._(address, owner).memberValues,
   'ClassAncestor' => LwClassAncestor._(address, owner).memberValues,
   'Segment' => LwSegment._(address, owner).memberValues,
   'End' => LwEnd._(address, owner).memberValues,
   'CaseRange' => LwCaseRange._(address, owner).memberValues,
   'TypeRefnumEventRegistrationEvent' => LwTypeRefnumEventRegistrationEvent._(address, owner).memberValues,
+  'InstanceLibraryVersion' => LwInstanceLibraryVersion._(address, owner).memberValues,
+  'InstanceLevel' => LwInstanceLevel._(address, owner).memberValues,
   'FontRun' => LwFontRun._(address, owner).memberValues,
   'Record' => LwRecord._(address, owner).memberValues,
   'ValueList' => LwValueList._(address, owner).memberValues,
@@ -9027,12 +9146,16 @@ Map<String, int> get lwStructSizes => {
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),
   'TypeFunctionParameter': sizeOf<LwTypeFunctionParameterStruct>(),
   'DataElements': sizeOf<LwDataElementsStruct>(),
+  'Instance': sizeOf<LwInstanceStruct>(),
+  'FlattenedTag': sizeOf<LwFlattenedTagStruct>(),
   'ClassOwner': sizeOf<LwClassOwnerStruct>(),
   'ClassAncestor': sizeOf<LwClassAncestorStruct>(),
   'Segment': sizeOf<LwSegmentStruct>(),
   'End': sizeOf<LwEndStruct>(),
   'CaseRange': sizeOf<LwCaseRangeStruct>(),
   'TypeRefnumEventRegistrationEvent': sizeOf<LwTypeRefnumEventRegistrationEventStruct>(),
+  'InstanceLibraryVersion': sizeOf<LwInstanceLibraryVersionStruct>(),
+  'InstanceLevel': sizeOf<LwInstanceLevelStruct>(),
   'FontRun': sizeOf<LwFontRunStruct>(),
   'Record': sizeOf<LwRecordStruct>(),
   'ValueList': sizeOf<LwValueListStruct>(),

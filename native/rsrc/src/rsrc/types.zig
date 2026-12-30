@@ -402,7 +402,7 @@ fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
         },
         .fixed_point => {
             const x = &t.as.fixed_point;
-            try c.int(u8, &x.unknown_0);
+            try c.int(Type.FixedPoint.Flags, &x.flags);
             try c.int(u8, &x.encoding);
             try c.int(u16, &x.word_length);
             try c.int(i32, &x.integer_word_length);
