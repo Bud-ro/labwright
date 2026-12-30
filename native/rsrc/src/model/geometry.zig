@@ -129,6 +129,9 @@ pub const Paint = extern struct {
         arrow,
         /// DRAFT: the strip of a selector label, without its text
         strip,
+        /// DRAFT: the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`,
+        /// or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
+        coercion_dot,
     };
 
     pub const Flags = packed struct(u32) {
@@ -150,6 +153,10 @@ pub const Paint = extern struct {
         label: bool = false,
         /// DRAFT: a disable structure that shows a disabled frame
         shows_disabled: bool = false,
-        unused_9: u23 = 0,
+        /// DRAFT: a coercion dot on the top edge of its terminal, pointing down
+        from_top: bool = false,
+        /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
+        from_bottom: bool = false,
+        unused_11: u21 = 0,
     };
 };

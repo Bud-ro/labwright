@@ -497,7 +497,10 @@ final class _SceneBuilder {
       final flags = p.flags;
       if (flags.shellWrap) {
         (shellWraps[o.oid] ??= []).add(sceneRect(p.rect));
-      } else if (!flags.wireTerminal && !flags.glyph && o.drawRect == null) {
+      } else if (!flags.wireTerminal &&
+          !flags.glyph &&
+          p.part != LwPaintPart.coercionDot &&
+          o.drawRect == null) {
         o.drawRect = sceneRect(p.rect);
         o.flags = flags;
         drawn.add(o);

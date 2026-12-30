@@ -1433,6 +1433,9 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_ARROW = 3,
   // the strip of a selector label, without its text
   LW_PAINT_PART_STRIP = 4,
+  // the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
+  // the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
+  LW_PAINT_PART_COERCION_DOT = 5,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -1454,8 +1457,12 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_LABEL 0x80u
 // a disable structure that shows a disabled frame
 #define LW_PAINT_FLAGS_SHOWS_DISABLED 0x100u
-#define LW_PAINT_FLAGS_UNUSED_9 0xfffffe00u
-#define LW_PAINT_FLAGS_UNUSED_9_SHIFT 9
+// a coercion dot on the top edge of its terminal, pointing down
+#define LW_PAINT_FLAGS_FROM_TOP 0x200u
+// a coercion dot on the bottom edge of its terminal, pointing up
+#define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
+#define LW_PAINT_FLAGS_UNUSED_11 0xfffff800u
+#define LW_PAINT_FLAGS_UNUSED_11_SHIFT 11
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,

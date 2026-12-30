@@ -2027,6 +2027,10 @@ enum LwPaintPart {
 
   /// the strip of a selector label, without its text
   strip,
+
+  /// the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
+  /// the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
+  coercionDot,
   ;
 
   int get value => index;
@@ -2061,7 +2065,13 @@ extension type const LwPaintFlags(int bits) {
 
   /// a disable structure that shows a disabled frame
   bool get showsDisabled => bits & 256 != 0;
-  int get unused9 => bits >> 9 & 8388607;
+
+  /// a coercion dot on the top edge of its terminal, pointing down
+  bool get fromTop => bits & 512 != 0;
+
+  /// a coercion dot on the bottom edge of its terminal, pointing up
+  bool get fromBottom => bits & 1024 != 0;
+  int get unused11 => bits >> 11 & 2097151;
 }
 
 /// Values not named here are kept as they are.

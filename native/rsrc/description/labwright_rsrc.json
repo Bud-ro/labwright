@@ -963,7 +963,8 @@
    {"name":"backing","value":1,"doc":"the box behind a label's text"},
    {"name":"text","value":2,"doc":"a label's text, or the value of a constant"},
    {"name":"arrow","value":3,"doc":"the arrow from a label to the object it is attached to"},
-   {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"}]},
+   {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
+   {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
    {"name":"disabled","bit":0,"type":"bool","doc":"inside the frame a disable structure shows disabled"},
    {"name":"error_case","bit":1,"type":"bool","doc":"a case structure one of whose frames is chosen by no error"},
@@ -974,7 +975,9 @@
    {"name":"shell_wrap","bit":6,"type":"bool","doc":"one of the boxes in which an array shell wraps its elements; `rect` is the box"},
    {"name":"label","bit":7,"type":"bool","doc":"a label of a front panel, whose text the row of the whole paints"},
    {"name":"shows_disabled","bit":8,"type":"bool","doc":"a disable structure that shows a disabled frame"},
-   {"name":"unused_9","bit":9,"type":"u23"}]},
+   {"name":"from_top","bit":9,"type":"bool","doc":"a coercion dot on the top edge of its terminal, pointing down"},
+   {"name":"from_bottom","bit":10,"type":"bool","doc":"a coercion dot on the bottom edge of its terminal, pointing up"},
+   {"name":"unused_11","bit":11,"type":"u21"}]},
   {"kind":"enum","name":"FontWeight","c_name":"lw_font_weight","backing":"u16","bits":16,"open":true,"values":[
    {"name":"normal","value":0},
    {"name":"bold","value":1000},

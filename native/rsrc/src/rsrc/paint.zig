@@ -750,6 +750,11 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try out.append(gpa, p);
         }
     }
+    for (visible) |at| {
+        for (rows[at].object.as.wire.terminals.items()) |end| {
+            if (coercionDot(end orelse continue)) |p| try out.append(gpa, p);
+        }
+    }
     ranked.clearRetainingCapacity();
     for (order) |at| {
         if (phaseOf(rows, at) == .label and backed(rows, at)) try ranked.append(gpa, .{ .at = at, .key = -area(rowOf(rows[at]).rect) });
@@ -774,6 +779,43 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
 }
 
+/// DRAFT: The length of the base of a coercion dot along its terminal's edge: narrow on a terminal of the part of a
+/// node that grows, set in a pixel from the terminal's left edge, else wide.
+const CoercionBase = enum(i16) { wide = 6, narrow = 4 };
+
+/// DRAFT: The row of the coercion dot of `e`, a terminal other than a panel terminal that a shown wire meets, where
+/// it is coerced: centered on its attach, on the top or bottom edge of its area where that lies on the edge of its
+/// node's area and its left edge does not, else on its left edge.
+fn coercionDot(e: *const Object) ?Paint {
+    if (e.kind != .terminal_holder or e.class == .panel_terminal or !e.obj_flags.terminal_holder.coerced) return null;
+    const h = e.as.terminal_holder;
+    const a = h.area;
+    if (!geometry.isPositive(a)) return null;
+    const base: i16 = @backingInt(if (grows(e)) CoercionBase.narrow else CoercionBase.wide);
+    const depth = @divExact(base, 2);
+    const node = if (h.node) |n| n.area else a;
+    var flags: Flags = .{};
+    if (a.left != node.left) {
+        flags.from_top = a.top == node.top;
+        flags.from_bottom = !flags.from_top and a.bottom == node.bottom;
+    }
+    const across: Rect = .{ .top = a.top, .left = h.attach.h - depth, .bottom = a.top + depth, .right = h.attach.h - depth + base };
+    const rect: Rect = if (flags.from_top) across else if (flags.from_bottom) .{ .top = a.bottom - depth, .left = across.left, .bottom = a.bottom, .right = across.right } else blk: {
+        const left = a.left + @intFromBool(base == @backingInt(CoercionBase.narrow));
+        break :blk .{ .top = h.attach.v - depth, .left = left, .bottom = h.attach.v - depth + base, .right = left + depth };
+    };
+    return .{ .object = e, .part = .coercion_dot, .flags = flags, .rect = rect };
+}
+
+/// DRAFT: Whether `e` is a terminal of the part of its node that grows: one whose part the node's dco_list names.
+fn grows(e: *const Object) bool {
+    const h = e.as.terminal_holder;
+    const n = h.node orelse return false;
+    const p = h.dco_ref orelse return false;
+    if (!n.kind.is(model.Node)) return false;
+    return std.mem.findScalar(*const Object, n.as.node.dco_list.items(), p) != null;
+}
+
 /// DRAFT: Gives each wire terminal row the last shown wire one of whose ends lies on an object of some area, and
 /// each arrow row the object it points at.
 fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
@@ -786,7 +828,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip => {},
+            .backing, .text, .strip, .coercion_dot => {},
         }
     }
 }
