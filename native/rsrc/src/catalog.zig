@@ -1412,8 +1412,9 @@ pub fn systemColor(index: u8) ?u32 {
 }
 
 /// DRAFT: The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.
-pub const Ink = enum(u8) { none, float, integer, boolean, string, path, refnum, tag, error_cluster, numeric_cluster, cluster, variant };
+/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a
+/// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.
+pub const Ink = enum(u8) { none, float, integer, boolean, string, path, refnum, tag, error_cluster, numeric_cluster, cluster, variant, fixed_point, picture };
 
 pub const TypeColor = struct { ink: Ink, color: u32 };
 
@@ -1430,6 +1431,8 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .cluster, .color = 0xff00ff },
     .{ .ink = .variant, .color = 0x7f007f },
     .{ .ink = .tag, .color = 0x7f007f },
+    .{ .ink = .fixed_point, .color = 0x666699 },
+    .{ .ink = .picture, .color = 0x0000ff },
 };
 
 /// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node, from the major

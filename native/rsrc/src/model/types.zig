@@ -504,6 +504,10 @@ pub fn inkOf(t: *const Type) catalog.Ink {
     var r = resolved(t);
     while (r.code.shape() == .array) r = resolved(r.as.array.element);
     if (isErrorCluster(r)) return .error_cluster;
+    if (r.code == .refnum) switch (r.as.refnum.kind) {
+        .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened => return .tag,
+        else => {},
+    };
     if (r.code.family() != .cluster) return inkOfFamily(r.code.family());
     return for (r.as.cluster.members.items()) |m| {
         switch (resolved(m).code.family()) {
@@ -524,7 +528,9 @@ pub fn inkOfFamily(f: Type.Family) catalog.Ink {
         .refnum => .refnum,
         .variant => .variant,
         .tag => .tag,
-        .other, .void, .fixed_point, .picture, .array, .cluster, .function, .typedef => .none,
+        .fixed_point => .fixed_point,
+        .picture => .picture,
+        .other, .void, .array, .cluster, .function, .typedef => .none,
     };
 }
 

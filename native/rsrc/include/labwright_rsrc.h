@@ -1072,7 +1072,8 @@ typedef enum lw_icon_offset_axis : uint8_t {
 } lw_icon_offset_axis;
 
 // The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.
+// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a
+// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.
 typedef enum lw_ink : uint8_t {
   LW_INK_NONE = 0,
   LW_INK_FLOAT = 1,
@@ -1086,6 +1087,8 @@ typedef enum lw_ink : uint8_t {
   LW_INK_NUMERIC_CLUSTER = 9,
   LW_INK_CLUSTER = 10,
   LW_INK_VARIANT = 11,
+  LW_INK_FIXED_POINT = 12,
+  LW_INK_PICTURE = 13,
 } lw_ink;
 
 // The language of the LabVIEW that saved a file.
@@ -3312,8 +3315,9 @@ struct lw_paint {
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
-  // value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders` gives
-  // it; of its header, bar and items, as the part says; the default where the row takes no such color
+  // value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
+  // node, that of its border, as `catalog.node_borders` gives it; of its header, bar and items, as the part
+  // says; the default where the row takes no such color
   lw_color color;
 };
 

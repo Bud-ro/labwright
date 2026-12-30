@@ -667,7 +667,7 @@
   {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","bits":8,"doc":"One of the two axes of the heap's coordinates.","values":[
    {"name":"v","value":0},
    {"name":"h","value":1}]},
-  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.","values":[
+  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.","values":[
    {"name":"none","value":0},
    {"name":"float","value":1},
    {"name":"integer","value":2},
@@ -679,7 +679,9 @@
    {"name":"error_cluster","value":8},
    {"name":"numeric_cluster","value":9},
    {"name":"cluster","value":10},
-   {"name":"variant","value":11}]},
+   {"name":"variant","value":11},
+   {"name":"fixed_point","value":12},
+   {"name":"picture","value":13}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},
@@ -1872,7 +1874,7 @@
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
-   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders` gives it; of its header, bar and items, as the part says; the default where the row takes no such color"}]},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node, that of its border, as `catalog.node_borders` gives it; of its header, bar and items, as the part says; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},

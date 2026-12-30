@@ -1425,7 +1425,8 @@ class BdDiagramPainter extends CustomPainter {
         _paintWireObject(canvas, object);
         continue;
       }
-      if (_rgbOf(item.color) case final border?) {
+      if (_rgbOf(item.color) case final border?
+          when object.role == SceneRole.node) {
         _paintBorder(canvas, item, border);
         continue;
       }
@@ -1443,7 +1444,7 @@ class BdDiagramPainter extends CustomPainter {
             SceneRole.terminalCluster ||
             SceneRole.control ||
             SceneRole.part:
-          _paintSolid(canvas, object, stampedPrimIcons);
+          _paintSolid(canvas, object, stampedPrimIcons, _rgbOf(item.color));
       }
     }
   }
@@ -1796,6 +1797,7 @@ class BdDiagramPainter extends CustomPainter {
     Canvas canvas,
     SceneObject object,
     List<({Rect dst, int id})> stampedPrimIcons,
+    Color? painted,
   ) {
     final rect = _rectOf(object);
     if (object.cls == LwObjectClass.cluster &&
@@ -1806,7 +1808,7 @@ class BdDiagramPainter extends CustomPainter {
     }
     switch (object.role) {
       case SceneRole.terminal:
-        _paintTerminal(canvas, object, rect);
+        _paintTerminal(canvas, object, rect, painted);
       case SceneRole.node:
         _paintNode(canvas, object, rect, stampedPrimIcons);
       case SceneRole.unknown ||
@@ -1830,7 +1832,13 @@ class BdDiagramPainter extends CustomPainter {
     return value == null ? null : formatConstantValue(value, constant!.format);
   }
 
-  void _paintTerminal(Canvas canvas, SceneObject object, Rect rect) {
+  /// A terminal box, drawn in the color [painted] the paint list gives it where it gives one.
+  void _paintTerminal(
+    Canvas canvas,
+    SceneObject object,
+    Rect rect,
+    Color? painted,
+  ) {
     final isIndicator = object.indicator;
     final constValue = _constValueText(object);
     final box = rect;
@@ -1848,6 +1856,7 @@ class BdDiagramPainter extends CustomPainter {
     final kind = TypeKind.of(object);
     final artType = object.typeCode ?? kind.artCode?.value;
     if (artType != null &&
+        painted != null &&
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
@@ -1862,17 +1871,19 @@ class BdDiagramPainter extends CustomPainter {
           canvas,
           box,
           art,
+          painted,
           disabled: disabledOids.contains(object.oid),
         );
         return;
       }
     }
-    final typed = kind.known || object.foreground != null;
+    final typed = painted != null || kind.known || object.foreground != null;
     final tint = _dimFor(
       object.oid,
-      kind.known
-          ? kind.tint
-          : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill),
+      painted ??
+          (kind.known
+              ? kind.tint
+              : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill)),
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
     if (object.cls == LwObjectClass.numeric &&
@@ -3893,15 +3904,16 @@ class BdDiagramPainter extends CustomPainter {
   void _drawTerminalArt(
     Canvas canvas,
     Rect box,
-    BdTerminalArt art, {
+    BdTerminalArt art,
+    Color base, {
     bool disabled = false,
   }) {
     Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
     canvas.drawRect(box, _solidNoAa(dim(Colors.white)));
     final inks = {
-      'B': _solidNoAa(dim(art.base)),
-      'M': _solidNoAa(dim(art.mid)),
-      'L': _solidNoAa(dim(art.light)),
+      'B': _solidNoAa(dim(base)),
+      'M': _solidNoAa(dim(bdTerminalMid(base))),
+      'L': _solidNoAa(dim(bdTerminalLight(base))),
       'X': _solidNoAa(dim(const Color(0xFF000000))),
     };
     for (final e in inks.entries) {

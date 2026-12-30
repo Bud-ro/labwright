@@ -751,6 +751,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (phase == .selector) p.part = .strip;
             const reference = phase == .solid and isReferenceNode(p.object);
             if (reference) p.color = model.Color.of(catalog.nodeBorder(major)).?;
+            if (p.object.class == .panel_terminal) p.color = panelTerminalColor(p.object);
             try out.append(gpa, p);
             if (reference) try referenceRows(gpa, p.object, out);
         }
@@ -842,6 +843,14 @@ fn linkedColor(o: *const Object) ?model.Color {
     const control = linked orelse return null;
     const t = control.type_desc_index orelse return null;
     return model.Color.of(catalog.typeColor(types.inkOf(t.*)) orelse return null).?;
+}
+
+/// DRAFT: The color `catalog.type_colors` gives for the type of the control panel terminal `o` stands for; the
+/// default where it names none or the table gives none.
+fn panelTerminalColor(o: *const Object) model.Color {
+    const control = o.as.terminal_holder.dco_ref orelse return .{};
+    const t = control.type_desc_index orelse return .{};
+    return model.Color.of(catalog.typeColor(types.inkOf(t.*)) orelse return .{}).?;
 }
 
 /// DRAFT: The kind of value by which LabVIEW colors wire `w`: a tag where it was last drawn as one, else that of

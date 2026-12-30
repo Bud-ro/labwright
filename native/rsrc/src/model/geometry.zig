@@ -119,7 +119,8 @@ pub const Paint = extern struct {
     /// DRAFT: of an arrow, where the object it points at lies
     target_rect: Rect = .{},
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
-    /// the value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders`
+    /// the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
+    /// node, that of its border, as `catalog.node_borders`
     /// gives it; of its header, bar and items, as the part says; the default where the row takes no such color
     color: Color = .{},
 
