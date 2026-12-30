@@ -103,7 +103,7 @@ enum LwStatus {
   notInCodePage,
 
   /// the bytes hold no value of the kind asked for, or one the library does not read whole and write back to
-  /// the same bytes
+  /// the same bytes, a library's icon to the same inflated images
   notFlattened,
   ;
 
@@ -137,6 +137,10 @@ enum LwFlattenedKind {
   /// a qualified name and a path, a zero byte between them where the name ends at an odd length, as a class
   /// names its parent class
   target,
+
+  /// a library's icon: the word length of its images inflated, then their zlib stream, which `emit` deflates
+  /// anew rather than to the stream it was read from
+  libraryIcon,
   ;
 
   int get value => index;
@@ -3192,10 +3196,68 @@ final class LwTarget extends LwView {
   List<(String, Object?)> get memberValues => [('name', name), ('path', _ref('Path', path))];
 }
 
+final class LwIconStruct extends Struct {
+  @Int32()
+  external int id;
+  external LwSliceStruct name;
+  @Uint32()
+  external int depth;
+  @Array(1024)
+  external Array<Uint8> pixels;
+}
+
+/// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
+/// icons of many ids.
+final class LwIcon extends LwView {
+  LwIcon._(super.address, super.owner) : super._();
+
+  int get id => _i32(address);
+
+  /// empty when it has none
+  String get name => _text(address + 8);
+  LwIconDepth get depth => LwIconDepth.of(_u32(address + 24));
+
+  /// the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
+  /// `catalog.icon_palettes`
+  Uint8List get pixels => _u8n(address + 28, 1024, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
+}
+
+final class LwLibraryIconStruct extends Struct {
+  external LwIconStruct color;
+  external LwIconStruct monochrome;
+  @Array(1024)
+  external Array<Uint8> mask;
+}
+
+/// A library's icon, at depths eight and one, and the mask both share.
+final class LwLibraryIcon extends LwView {
+  LwLibraryIcon._(super.address, super.owner) : super._();
+
+  /// of depth eight
+  LwIcon get color => LwIcon._(address, _owner);
+
+  /// of depth one
+  LwIcon get monochrome => LwIcon._(address + 1056, _owner);
+
+  /// the rows top first, each left to right, 1 where the pixel shows, else 0
+  Uint8List get mask => _u8n(address + 2112, 1024, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('color', _ref('Icon', color)),
+    ('monochrome', _ref('Icon', monochrome)),
+    ('mask', mask),
+  ];
+}
+
 final class LwFlattenedAsUnion extends Union {
   external LwVariantStruct variant;
   external LwFlattenedTypePoolStruct typePool;
   external LwTargetStruct target;
+  external LwLibraryIconStruct libraryIcon;
 }
 
 final class LwFlattenedStruct extends Struct {
@@ -3225,6 +3287,9 @@ final class LwFlattened extends LwView {
   /// Null unless `kind` selects it.
   LwTarget? get target => _u32(address) == 2 ? LwTarget._(address + 8, _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwLibraryIcon? get libraryIcon => _u32(address) == 3 ? LwLibraryIcon._(address + 8, _owner) : null;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('kind', kind),
@@ -3232,36 +3297,8 @@ final class LwFlattened extends LwView {
     ('variant', _ref('Variant', variant)),
     ('type_pool', _ref('FlattenedTypePool', typePool)),
     ('target', _ref('Target', target)),
+    ('library_icon', _ref('LibraryIcon', libraryIcon)),
   ];
-}
-
-final class LwIconStruct extends Struct {
-  @Int32()
-  external int id;
-  external LwSliceStruct name;
-  @Uint32()
-  external int depth;
-  @Array(1024)
-  external Array<Uint8> pixels;
-}
-
-/// An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
-/// icons of many ids.
-final class LwIcon extends LwView {
-  LwIcon._(super.address, super.owner) : super._();
-
-  int get id => _i32(address);
-
-  /// empty when it has none
-  String get name => _text(address + 8);
-  LwIconDepth get depth => LwIconDepth.of(_u32(address + 24));
-
-  /// the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
-  /// `catalog.icon_palettes`
-  Uint8List get pixels => _u8n(address + 28, 1024, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('id', id), ('name', name), ('depth', depth), ('pixels', pixels)];
 }
 
 final class LwDocResourceStruct extends Struct {
@@ -9458,8 +9495,9 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'FlattenedTypePool' => LwFlattenedTypePool._(address, owner).memberValues,
   'Path' => LwPath._(address, owner).memberValues,
   'Target' => LwTarget._(address, owner).memberValues,
-  'Flattened' => LwFlattened._(address, owner).memberValues,
   'Icon' => LwIcon._(address, owner).memberValues,
+  'LibraryIcon' => LwLibraryIcon._(address, owner).memberValues,
+  'Flattened' => LwFlattened._(address, owner).memberValues,
   'DocResource' => LwDocResource._(address, owner).memberValues,
   'Rect' => LwRect._(address, owner).memberValues,
   'Snippet' => LwSnippet._(address, owner).memberValues,
@@ -9652,9 +9690,10 @@ Map<String, int> get lwStructSizes => {
   'FlattenedTypePool': sizeOf<LwFlattenedTypePoolStruct>(),
   'Path': sizeOf<LwPathStruct>(),
   'Target': sizeOf<LwTargetStruct>(),
+  'Icon': sizeOf<LwIconStruct>(),
+  'LibraryIcon': sizeOf<LwLibraryIconStruct>(),
   'FlattenedAs': sizeOf<LwFlattenedAsUnion>(),
   'Flattened': sizeOf<LwFlattenedStruct>(),
-  'Icon': sizeOf<LwIconStruct>(),
   'DocResource': sizeOf<LwDocResourceStruct>(),
   'Rect': sizeOf<LwRectStruct>(),
   'Snippet': sizeOf<LwSnippetStruct>(),

@@ -54,41 +54,6 @@ final class LvItemRef {
   String get text => names.map((name) => '/$name').join();
 }
 
-final class _Reader {
-  _Reader(this.bytes) : view = ByteData.sublistView(bytes);
-  final Uint8List bytes;
-  final ByteData view;
-  var at = 0;
-  void need(int n) {
-    if (n < 0 || at + n > bytes.length) throw FormatException('$n bytes wanted at $at of ${bytes.length}');
-  }
-
-  int u32() {
-    need(4);
-    return view.getUint32((at += 4) - 4);
-  }
-
-  int i16() {
-    need(2);
-    return view.getInt16((at += 2) - 2);
-  }
-
-  int i32() {
-    need(4);
-    return view.getInt32((at += 4) - 4);
-  }
-
-  Uint8List take(int n) {
-    need(n);
-    return Uint8List.sublistView(bytes, at, at += n);
-  }
-
-  Uint8List counted() => take(u32());
-  void end() {
-    if (at != bytes.length) throw FormatException('${bytes.length - at} bytes past the end at $at');
-  }
-}
-
 LwFlattenedValue _native(Uint8List bytes, LwFlattenedKind kind, [LvVersion version = const LvVersion(0)]) {
   try {
     return LwFlattenedValue.parse(bytes, kind, version.word);
@@ -277,17 +242,15 @@ final class LvImage {
     required this.bottom,
     required this.right,
   });
-  factory LvImage._read(_Reader r) => LvImage(
-    imageType: r.i32(),
-    depth: r.i32(),
-    image: r.counted(),
-    mask: r.counted(),
-    colors: [for (var i = r.u32(); i > 0; i--) r.u32()],
-    top: r.i16(),
-    left: r.i16(),
-    bottom: r.i16(),
-    right: r.i16(),
+  factory LvImage._of(LwIcon icon, Uint8List mask) => LvImage(
+    depth: icon.depth.value,
+    image: _packed(icon.pixels, icon.depth.value),
+    mask: mask,
+    colors: lwCatalog.iconPalettes.firstWhere((palette) => palette.depth == icon.depth).colors,
+    bottom: _iconSide,
+    right: _iconSide,
   );
+  static const _iconSide = 32;
   final int imageType, depth, top, left, bottom, right;
   final Uint8List image, mask;
   final List<int> colors;
@@ -333,14 +296,12 @@ final class LvImage {
 final class LvIcon {
   const LvIcon(this.color, this.monochrome);
   factory LvIcon.parse(Uint8List bytes) {
-    final r = _Reader(bytes);
-    final length = r.u32();
-    final inflated = Uint8List.fromList(_zlib.decode(r.take(bytes.length - 4)));
-    if (inflated.length != length) throw FormatException('an icon of ${inflated.length} bytes, not $length');
-    final images = _Reader(inflated);
-    final icon = LvIcon(LvImage._read(images), LvImage._read(images));
-    images.end();
-    return icon;
+    final value = _native(bytes, LwFlattenedKind.libraryIcon);
+    final icon = value.flattened.libraryIcon!;
+    final mask = _packed(icon.mask, 1);
+    final parsed = LvIcon(LvImage._of(icon.color, mask), LvImage._of(icon.monochrome, mask));
+    value.release();
+    return parsed;
   }
   final LvImage color, monochrome;
 
@@ -361,6 +322,14 @@ final class LvIcon {
   }
 
   static final _zlib = ZLibCodec();
+}
+
+Uint8List _packed(Uint8List pixels, int depth) {
+  final out = Uint8List(pixels.length * depth >> 3);
+  for (var p = 0; p < pixels.length; p++) {
+    out[p * depth >> 3] |= pixels[p] << (8 - depth - (p * depth & 7));
+  }
+  return out;
 }
 
 /// [LvWirePen.mode]'s choices, in order.

@@ -8,6 +8,7 @@ const catalog = @import("../catalog.zig");
 const CodePage = @import("versions.zig").CodePage;
 const flattened = @import("../rsrc/flattened.zig");
 const Instruction = @import("pictures.zig").Instruction;
+const LibraryIcon = @import("pictures.zig").LibraryIcon;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
@@ -365,6 +366,7 @@ pub const Flattened = extern struct {
         variant: Variant,
         type_pool: TypePool,
         target: Target,
+        library_icon: LibraryIcon,
     },
 
     pub const Kind = enum(u32) {
@@ -376,6 +378,9 @@ pub const Flattened = extern struct {
         /// DRAFT: a qualified name and a path, a zero byte between them where the name ends at an odd length, as a
         /// class names its parent class
         target,
+        /// DRAFT: a library's icon: the word length of its images inflated, then their zlib stream, which `emit`
+        /// deflates anew rather than to the stream it was read from
+        library_icon,
     };
 
     /// DRAFT: Types as the type list resource holds them.
@@ -385,7 +390,7 @@ pub const Flattened = extern struct {
     };
 
     /// DRAFT: Why `parse` fails: `error.NotFlattened` for bytes that hold no value of the kind asked for, or one the
-    /// library does not read whole and write back to the same bytes.
+    /// library does not read whole and write back to the same bytes, a library's icon to the same inflated images.
     pub const ParseError = error{ NotFlattened, OutOfMemory };
 
     /// DRAFT: Why `emit` fails: `error.TooLarge` when a count passes what its layout holds, `error.NotInCodePage`

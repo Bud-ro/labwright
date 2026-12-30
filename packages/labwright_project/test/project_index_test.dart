@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:labwright_project/labwright_project.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:test/test.dart';
 
 const _lvlib = '''﻿<?xml version='1.0' encoding='UTF-8'?>
@@ -188,10 +189,11 @@ void main() {
       bottom: 32,
       right: 32,
     );
-    final icon = LvIcon(image(8, 1024, [0, 0xff0000]), image(1, 128, [0xffffff, 0]));
+    final palette = lwCatalog.iconPalettes.firstWhere((palette) => palette.depth == LwIconDepth.eight).colors;
+    final icon = LvIcon(image(8, 1024, palette), image(1, 128, [0xffffff, 0]));
     final parsed = LvIcon.parse(icon.toBytes());
     expect(parsed.toBytes(), icon.toBytes());
-    expect(parsed.color.argb().take(2), [0xffff0000, 0xff000000]);
+    expect(parsed.color.argb().take(2), [0xffffffcc, 0xffffffff]);
     expect(parsed.monochrome.argb().take(9), [...List.filled(7, 0xffffffff), 0xff000000, 0xffffffff]);
     const pen = LvWirePen(foreground: 0x7f7f7f, background: 0, fillPattern: [1, 2, 3, 4, 5, 6, 7, 8], width: 3);
     final penBytes = pen.toBytes();

@@ -60,9 +60,10 @@ typedef struct lw_flattened_type_pool lw_flattened_type_pool;
 typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
 typedef struct lw_path lw_path;
 typedef struct lw_target lw_target;
+typedef struct lw_icon lw_icon;
+typedef struct lw_library_icon lw_library_icon;
 typedef union lw_flattened_as lw_flattened_as;
 typedef struct lw_flattened lw_flattened;
-typedef struct lw_icon lw_icon;
 typedef struct lw_doc_resource lw_doc_resource;
 typedef struct lw_rect lw_rect;
 typedef struct lw_snippet lw_snippet;
@@ -318,7 +319,7 @@ typedef enum lw_status : uint32_t {
   // a text holds a character the document's code page has no code for
   LW_STATUS_NOT_IN_CODE_PAGE = 6,
   // the bytes hold no value of the kind asked for, or one the library does not read whole and write back to
-  // the same bytes
+  // the same bytes, a library's icon to the same inflated images
   LW_STATUS_NOT_FLATTENED = 7,
 } lw_status;
 
@@ -339,6 +340,9 @@ typedef enum lw_flattened_kind : uint32_t {
   // a qualified name and a path, a zero byte between them where the name ends at an odd length, as a class
   // names its parent class
   LW_FLATTENED_KIND_TARGET = 2,
+  // a library's icon: the word length of its images inflated, then their zlib stream, which `emit` deflates
+  // anew rather than to the stream it was read from
+  LW_FLATTENED_KIND_LIBRARY_ICON = 3,
 } lw_flattened_kind;
 
 typedef enum lw_doc_kind : uint32_t {
@@ -2230,21 +2234,6 @@ struct lw_target {
   lw_path path;
 };
 
-union lw_flattened_as {
-  lw_variant variant;
-  lw_flattened_type_pool type_pool;
-  lw_target target;
-};
-
-// A value LabVIEW flattens outside an RSRC file, as the properties of a project file hold one, which `parse`
-// fills and `emit` writes from: `kind` names the member of `as` it holds.
-struct lw_flattened {
-  lw_flattened_kind kind;
-  // the code page of its texts
-  lw_code_page code_page;
-  lw_flattened_as as;
-};
-
 // An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds
 // icons of many ids.
 struct lw_icon {
@@ -2255,6 +2244,32 @@ struct lw_icon {
   // the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see
   // `catalog.icon_palettes`
   uint8_t pixels[1024];
+};
+
+// A library's icon, at depths eight and one, and the mask both share.
+struct lw_library_icon {
+  // of depth eight
+  lw_icon color;
+  // of depth one
+  lw_icon monochrome;
+  // the rows top first, each left to right, 1 where the pixel shows, else 0
+  uint8_t mask[1024];
+};
+
+union lw_flattened_as {
+  lw_variant variant;
+  lw_flattened_type_pool type_pool;
+  lw_target target;
+  lw_library_icon library_icon;
+};
+
+// A value LabVIEW flattens outside an RSRC file, as the properties of a project file hold one, which `parse`
+// fills and `emit` writes from: `kind` names the member of `as` it holds.
+struct lw_flattened {
+  lw_flattened_kind kind;
+  // the code page of its texts
+  lw_code_page code_page;
+  lw_flattened_as as;
 };
 
 // A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.
@@ -4745,19 +4760,24 @@ static_assert(sizeof(lw_target) == 40, "lw_target");
 static_assert(alignof(lw_target) == 8, "lw_target");
 static_assert(offsetof(lw_target, name) == 0, "lw_target.name");
 static_assert(offsetof(lw_target, path) == 16, "lw_target.path");
-static_assert(sizeof(lw_flattened_as) == 72, "lw_flattened_as");
-static_assert(alignof(lw_flattened_as) == 8, "lw_flattened_as");
-static_assert(sizeof(lw_flattened) == 80, "lw_flattened");
-static_assert(alignof(lw_flattened) == 8, "lw_flattened");
-static_assert(offsetof(lw_flattened, kind) == 0, "lw_flattened.kind");
-static_assert(offsetof(lw_flattened, code_page) == 4, "lw_flattened.code_page");
-static_assert(offsetof(lw_flattened, as) == 8, "lw_flattened.as");
 static_assert(sizeof(lw_icon) == 1056, "lw_icon");
 static_assert(alignof(lw_icon) == 8, "lw_icon");
 static_assert(offsetof(lw_icon, id) == 0, "lw_icon.id");
 static_assert(offsetof(lw_icon, name) == 8, "lw_icon.name");
 static_assert(offsetof(lw_icon, depth) == 24, "lw_icon.depth");
 static_assert(offsetof(lw_icon, pixels) == 28, "lw_icon.pixels");
+static_assert(sizeof(lw_library_icon) == 3136, "lw_library_icon");
+static_assert(alignof(lw_library_icon) == 8, "lw_library_icon");
+static_assert(offsetof(lw_library_icon, color) == 0, "lw_library_icon.color");
+static_assert(offsetof(lw_library_icon, monochrome) == 1056, "lw_library_icon.monochrome");
+static_assert(offsetof(lw_library_icon, mask) == 2112, "lw_library_icon.mask");
+static_assert(sizeof(lw_flattened_as) == 3136, "lw_flattened_as");
+static_assert(alignof(lw_flattened_as) == 8, "lw_flattened_as");
+static_assert(sizeof(lw_flattened) == 3144, "lw_flattened");
+static_assert(alignof(lw_flattened) == 8, "lw_flattened");
+static_assert(offsetof(lw_flattened, kind) == 0, "lw_flattened.kind");
+static_assert(offsetof(lw_flattened, code_page) == 4, "lw_flattened.code_page");
+static_assert(offsetof(lw_flattened, as) == 8, "lw_flattened.as");
 static_assert(sizeof(lw_doc_resource) == 40, "lw_doc_resource");
 static_assert(alignof(lw_doc_resource) == 8, "lw_doc_resource");
 static_assert(offsetof(lw_doc_resource, tag) == 0, "lw_doc_resource.tag");

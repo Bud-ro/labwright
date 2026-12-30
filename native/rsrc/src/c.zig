@@ -29,7 +29,7 @@ pub const Status = enum(u32) {
     /// DRAFT: a text holds a character the document's code page has no code for
     not_in_code_page,
     /// DRAFT: the bytes hold no value of the kind asked for, or one the library does not read whole and write back
-    /// to the same bytes
+    /// to the same bytes, a library's icon to the same inflated images
     not_flattened,
 };
 

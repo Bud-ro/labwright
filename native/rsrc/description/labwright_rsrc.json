@@ -13,14 +13,15 @@
    {"name":"out_of_memory","value":4},
    {"name":"too_large","value":5,"doc":"the file would pass 4 GiB"},
    {"name":"not_in_code_page","value":6,"doc":"a text holds a character the document's code page has no code for"},
-   {"name":"not_flattened","value":7,"doc":"the bytes hold no value of the kind asked for, or one the library does not read whole and write back to the same bytes"}]},
+   {"name":"not_flattened","value":7,"doc":"the bytes hold no value of the kind asked for, or one the library does not read whole and write back to the same bytes, a library's icon to the same inflated images"}]},
   {"kind":"enum","name":"DocForm","c_name":"lw_doc_form","backing":"u32","bits":32,"doc":"How `emit` writes the resources LabVIEW stores compressed.","values":[
    {"name":"inflated","value":0,"doc":"as `lw.normalized` writes them"},
    {"name":"stored","value":1,"doc":"compressed, as LabVIEW stores them"}]},
   {"kind":"enum","name":"FlattenedKind","c_name":"lw_flattened_kind","backing":"u32","bits":32,"values":[
    {"name":"variant","value":0,"doc":"a flattened variant; a value that does not read whole, of a variant that has no attributes, is the bytes of a value not read yet"},
    {"name":"type_pool","value":1,"doc":"types as the type list resource (VCTP) holds them"},
-   {"name":"target","value":2,"doc":"a qualified name and a path, a zero byte between them where the name ends at an odd length, as a class names its parent class"}]},
+   {"name":"target","value":2,"doc":"a qualified name and a path, a zero byte between them where the name ends at an odd length, as a class names its parent class"},
+   {"name":"library_icon","value":3,"doc":"a library's icon: the word length of its images inflated, then their zlib stream, which `emit` deflates anew rather than to the stream it was read from"}]},
   {"kind":"enum","name":"DocKind","c_name":"lw_doc_kind","backing":"u32","bits":32,"values":[
    {"name":"vi","value":0,"doc":".vi, .vit, .vim"},
    {"name":"control","value":1,"doc":".ctl, .ctt"},
@@ -1328,19 +1329,24 @@
   {"kind":"struct","name":"Target","c_name":"lw_target","size":40,"align":8,"doc":"A file a link names by its qualified name and its path.","members":[
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16}]},
-  {"kind":"union","name":"FlattenedAs","c_name":"lw_flattened_as","size":72,"align":8,"members":[
-   {"name":"variant","type":{"ref":"Variant"},"tags":[0]},
-   {"name":"type_pool","type":{"ref":"FlattenedTypePool"},"tags":[1]},
-   {"name":"target","type":{"ref":"Target"},"tags":[2]}]},
-  {"kind":"struct","name":"Flattened","c_name":"lw_flattened","size":80,"align":8,"doc":"A value LabVIEW flattens outside an RSRC file, as the properties of a project file hold one, which `parse` fills and `emit` writes from: `kind` names the member of `as` it holds.","members":[
-   {"name":"kind","type":{"ref":"FlattenedKind"},"offset":0},
-   {"name":"code_page","type":{"ref":"CodePage"},"offset":4,"doc":"the code page of its texts"},
-   {"name":"as","type":{"ref":"FlattenedAs"},"offset":8,"tag":"kind"}]},
   {"kind":"struct","name":"Icon","c_name":"lw_icon","size":1056,"align":8,"doc":"An icon of 32 by 32 pixels at one depth. A VI holds its icon at up to three depths; an LLB or a menu holds icons of many ids.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"name","type":"text","offset":8,"doc":"empty when it has none"},
    {"name":"depth","type":{"ref":"IconDepth"},"offset":24},
    {"name":"pixels","type":{"array":"u8","len":1024},"offset":28,"doc":"the rows top first, each left to right, every pixel the index of its color in the palette of `depth`: see `catalog.icon_palettes`"}]},
+  {"kind":"struct","name":"LibraryIcon","c_name":"lw_library_icon","size":3136,"align":8,"doc":"A library's icon, at depths eight and one, and the mask both share.","members":[
+   {"name":"color","type":{"ref":"Icon"},"offset":0,"doc":"of depth eight"},
+   {"name":"monochrome","type":{"ref":"Icon"},"offset":1056,"doc":"of depth one"},
+   {"name":"mask","type":{"array":"u8","len":1024},"offset":2112,"doc":"the rows top first, each left to right, 1 where the pixel shows, else 0"}]},
+  {"kind":"union","name":"FlattenedAs","c_name":"lw_flattened_as","size":3136,"align":8,"members":[
+   {"name":"variant","type":{"ref":"Variant"},"tags":[0]},
+   {"name":"type_pool","type":{"ref":"FlattenedTypePool"},"tags":[1]},
+   {"name":"target","type":{"ref":"Target"},"tags":[2]},
+   {"name":"library_icon","type":{"ref":"LibraryIcon"},"tags":[3]}]},
+  {"kind":"struct","name":"Flattened","c_name":"lw_flattened","size":3144,"align":8,"doc":"A value LabVIEW flattens outside an RSRC file, as the properties of a project file hold one, which `parse` fills and `emit` writes from: `kind` names the member of `as` it holds.","members":[
+   {"name":"kind","type":{"ref":"FlattenedKind"},"offset":0},
+   {"name":"code_page","type":{"ref":"CodePage"},"offset":4,"doc":"the code page of its texts"},
+   {"name":"as","type":{"ref":"FlattenedAs"},"offset":8,"tag":"kind"}]},
   {"kind":"struct","name":"DocResource","c_name":"lw_doc_resource","size":40,"align":8,"doc":"A resource the library does not decode yet, whole, its body inflated when the file stored it compressed.","members":[
    {"name":"tag","type":{"array":"u8","len":4},"offset":0},
    {"name":"id","type":"i32","offset":4},

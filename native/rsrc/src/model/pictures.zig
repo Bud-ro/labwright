@@ -21,6 +21,16 @@ pub const Icon = extern struct {
     pub const Depth = enum(u32) { one = 1, four = 4, eight = 8 };
 };
 
+/// DRAFT: A library's icon, at depths eight and one, and the mask both share.
+pub const LibraryIcon = extern struct {
+    /// DRAFT: of depth eight
+    color: Icon,
+    /// DRAFT: of depth one
+    monochrome: Icon,
+    /// DRAFT: the rows top first, each left to right, 1 where the pixel shows, else 0
+    mask: [Icon.side * Icon.side]u8,
+};
+
 /// DRAFT: A drawing instruction of a value of LabVIEW's picture type, which holds its instructions one after another:
 /// its opcode and the bytes after the word that counts them.
 pub const Instruction = extern struct {
