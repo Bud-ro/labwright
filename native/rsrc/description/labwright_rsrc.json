@@ -2014,14 +2014,16 @@
    {"name":"node_name","type":"text","offset":96,"doc":"the function"},
    {"name":"path","type":{"slice":"u8"},"offset":112,"doc":"the library as LabVIEW flattens a path"},
    {"name":"library","type":{"ref":"Path"},"offset":128,"computed":true,"doc":"the library the function lies in, which `path` holds; `.none` where it holds no flattened path"}]},
-  {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":112,"align":8,"members":[
+  {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":120,"align":8,"members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"node_name","type":"text","offset":96,"doc":"the class whose properties it reads or writes"}]},
-  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":144,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
+   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
+   {"name":"node_name","type":"text","offset":104,"doc":"the class whose properties it reads or writes"}]},
+  {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":152,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"node_name","type":"text","offset":96,"doc":"the class whose method it calls"},
-   {"name":"method_name","type":"text","offset":112},
-   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":128}]},
+   {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
+   {"name":"node_name","type":"text","offset":104,"doc":"the class whose method it calls"},
+   {"name":"method_name","type":"text","offset":120},
+   {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":136}]},
   {"kind":"struct","name":"Structure","c_name":"lw_structure","size":184,"align":8,"doc":"A structure: a node whose frames hold diagrams of their own.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"frames","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":96},
@@ -2203,10 +2205,14 @@
    {"name":"key_mapping_list","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40}]},
   {"kind":"struct","name":"ConnectorPane","c_name":"lw_connector_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
    {"name":"con_id","type":"i32","offset":0}]},
-  {"kind":"struct","name":"Annex","c_name":"lw_annex","size":12,"align":4,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
+  {"kind":"struct","name":"Annex","c_name":"lw_annex","size":56,"align":8,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
    {"name":"part_role","type":"i32","offset":0},
    {"name":"rsrc_id","type":"i32","offset":4},
-   {"name":"annex_ddo_flag","type":"i32","offset":8}]},
+   {"name":"annex_ddo_flag","type":"i32","offset":8},
+   {"name":"local_variables","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"computed":true,"doc":"the local variables that read or write its control"},
+   {"name":"linked_nodes","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":32,"computed":true,"doc":"the property and invoke nodes linked to its control"},
+   {"name":"counts_local_variables","type":"bool","offset":48,"doc":"whether the file records how many local variables it has"},
+   {"name":"counts_linked_nodes","type":"bool","offset":49,"doc":"whether the file records how many linked nodes it has"}]},
   {"kind":"struct","name":"TabPage","c_name":"lw_tab_page","size":16,"align":8,"doc":"A page of a tab control: the objects placed on it.","members":[
    {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0}]},
   {"kind":"struct","name":"ControlGroup","c_name":"lw_control_group","size":32,"align":8,"doc":"A group of controls of a front panel, which moves them as one.","members":[

@@ -517,6 +517,30 @@ const HeldColors = struct {
     }
 };
 
+const AnnexCounts = struct {
+    ctx: *Ctx,
+
+    pub fn object(s: *AnnexCounts, held: Held) void {
+        const o = held.object;
+        for (o.rest.items()) |f| {
+            if (f.id == .ref_list_length or f.id == .h_grow_node_list_length) s.ctx.fail("{t} {d} keeps {t} in rest", .{ o.class, o.oid, f.id });
+        }
+        if (o.kind != .annex) return;
+        const a = o.as.annex;
+        for (a.local_variables.items()) |v| {
+            if (v.kind != .variable or v.as.variable.ddo_ref != o.owner) s.ctx.fail("annex {d} lists object {d} as a local variable of its control", .{ o.oid, v.oid });
+        }
+        for (a.linked_nodes.items()) |n| {
+            const control = switch (n.kind) {
+                .property_node => n.as.property_node.ddo_ref,
+                .invoke_node => n.as.invoke_node.ddo_ref,
+                else => null,
+            };
+            if (control == null or control != o.owner) s.ctx.fail("annex {d} lists object {d} as a node linked to its control", .{ o.oid, n.oid });
+        }
+    }
+};
+
 const IndexValues = struct {
     ctx: *Ctx,
 
@@ -785,6 +809,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },

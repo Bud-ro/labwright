@@ -1124,15 +1124,84 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
 /// LabVIEW writes them.
 fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void {
     var buf: [ms.len]u8 = undefined;
-    const rest = o.rest.items();
-    var r: usize = 0;
+    var counts: [max_counts]Field = undefined;
+    var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = countsOf(o, &counts) };
     for (chosen(o, ms, sink.form, sink.version, &buf)) |i| {
-        while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) encodeValue(sink, @intCast(@backingInt(rest[r].id)), rest[r].value, .object, null);
+        while (rest.next(ms[i].id)) |f| encodeValue(sink, @intCast(@backingInt(f.id)), f.value, .object, null);
         inline for (ms, 0..) |m, j| {
             if (i == j) putMember(sink, o, m);
         }
     }
-    putFields(sink, rest[r..], .object);
+    while (rest.next(null)) |f| encodeValue(sink, @intCast(@backingInt(f.id)), f.value, .object, null);
+}
+
+/// DRAFT: The fields of an object that no member holds, as emit writes them: those of its rest, in order, and the
+/// counts emit computes for it, each before the first field of the rest that it precedes.
+const Rest = struct {
+    class: Object.Class,
+    rest: []const Field,
+    counts: []const Field,
+    r: usize = 0,
+    c: usize = 0,
+
+    /// DRAFT: The next field, where it precedes field `before` or `before` is null; else null.
+    fn next(s: *Rest, before: ?catalog.FieldId) ?Field {
+        const count = s.c < s.counts.len and (s.r == s.rest.len or precedes(s.class, s.counts[s.c].id, s.rest[s.r].id));
+        const f = if (count) s.counts[s.c] else if (s.r < s.rest.len) s.rest[s.r] else return null;
+        if (before) |b| {
+            if (!precedes(s.class, f.id, b)) return null;
+        }
+        if (count) s.c += 1 else s.r += 1;
+        return f;
+    }
+};
+
+const max_counts = 2;
+
+/// DRAFT: The fields emit computes for `o`, written to `buf`: the length of each list of `counts` of its kind that it
+/// records.
+fn countsOf(o: *const Object, buf: *[max_counts]Field) []const Field {
+    var n: usize = 0;
+    switch (o.kind) {
+        inline else => |k| {
+            if (comptime k != .other and @hasDecl(KindOf(k), "counts")) {
+                const K = KindOf(k);
+                const m = @field(o.as, @tagName(k));
+                inline for (K.counts) |c| {
+                    if (@field(m, c.recorded)) {
+                        buf[n] = .{ .id = c.field, .value = .{ .kind = .number, .as = .{ .number = @intCast(@field(m, c.list).len) } } };
+                        n += 1;
+                    }
+                }
+            }
+        },
+    }
+    return buf[0..n];
+}
+
+/// DRAFT: Moves out of the rest of `o` each field of `counts` of its kind that holds the length of its list, setting
+/// the member that records it.
+fn takeCounts(o: *Object) void {
+    switch (o.kind) {
+        inline else => |k| {
+            if (comptime k == .other or !@hasDecl(KindOf(k), "counts")) return;
+            const K = KindOf(k);
+            const m = @field(o.as, @tagName(k));
+            const rest: []Field = @constCast(o.rest.items());
+            var kept: usize = 0;
+            next: for (rest) |f| {
+                inline for (K.counts) |c| {
+                    if (f.id == c.field and !@field(m, c.recorded) and f.value.kind == .number and f.value.as.number == @field(m, c.list).len) {
+                        @field(m, c.recorded) = true;
+                        continue :next;
+                    }
+                }
+                rest[kept] = f;
+                kept += 1;
+            }
+            o.rest.len = kept;
+        },
+    }
 }
 
 fn pointed(o: *const Object, field: catalog.FieldId, p: ?*const Object) Value {
@@ -1205,17 +1274,17 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, version: ?
     switch (o.kind) {
         inline else => |k| {
             const ms = comptime members(k);
-            try out.ensureTotalCapacity(gpa, o.rest.len + ms.len);
+            var counts: [max_counts]Field = undefined;
+            var rest: Rest = .{ .class = o.class, .rest = o.rest.items(), .counts = countsOf(o, &counts) };
+            try out.ensureTotalCapacity(gpa, o.rest.len + rest.counts.len + ms.len);
             var buf: [ms.len]u8 = undefined;
-            const rest = o.rest.items();
-            var r: usize = 0;
             for (chosen(o, ms, form, version, &buf)) |i| {
-                while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) out.appendAssumeCapacity(rest[r]);
+                while (rest.next(ms[i].id)) |f| out.appendAssumeCapacity(f);
                 inline for (ms, 0..) |m, j| {
                     if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, m, o) });
                 }
             }
-            out.appendSliceAssumeCapacity(rest[r..]);
+            while (rest.next(null)) |f| out.appendAssumeCapacity(f);
         },
     }
     return out.items;
@@ -1328,6 +1397,46 @@ fn settle(comptime n: usize, heaps: *[n]?*const Object, fixups: []const Fixup, e
     }
 }
 
+/// DRAFT: The control of the front panel that `o`, a local variable or a property or invoke node, names; null for
+/// any other object.
+fn linkedControl(o: *const Object) ?*const Object {
+    if (o.kind == .variable) return o.as.variable.ddo_ref;
+    if (o.kind == .property_node) return o.as.property_node.ddo_ref;
+    if (o.kind == .invoke_node) return o.as.invoke_node.ddo_ref;
+    return null;
+}
+
+/// DRAFT: Gives each annex of the decoded `heaps` the local variables and the linked nodes of its control, and moves
+/// out of its rest the counts of them it records, which emit writes from those.
+fn linkAnnexes(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, heaps: *const [n]?*const Object, entries: []const Entry) error{OutOfMemory}!void {
+    var annexes: std.AutoHashMapUnmanaged(*const Object, *model.Annex) = .empty;
+    defer annexes.deinit(scratch);
+    for (entries) |e| {
+        if (e.object.kind != .annex or heaps[e.heap] == null) continue;
+        try annexes.put(scratch, e.object.owner orelse continue, e.object.as.annex);
+    }
+    if (annexes.count() == 0) return;
+    for ([_]bool{ false, true }) |fill| {
+        for (entries) |e| {
+            if (heaps[e.heap] == null) continue;
+            const a = annexes.get(linkedControl(e.object) orelse continue) orelse continue;
+            const list = if (e.object.kind == .variable) &a.local_variables else &a.linked_nodes;
+            if (fill) @constCast(list.ptr)[list.len] = e.object;
+            list.len += 1;
+        }
+        if (fill) break;
+        var it = annexes.valueIterator();
+        while (it.next()) |a| {
+            inline for (.{ &a.*.local_variables, &a.*.linked_nodes }) |list| {
+                if (list.len != 0) list.* = .{ .ptr = (try arena.alloc(*const Object, list.len)).ptr, .len = 0 };
+            }
+        }
+    }
+    for (entries) |e| {
+        if (heaps[e.heap] != null) takeCounts(e.object);
+    }
+}
+
 fn lessOid(_: void, a: Entry, b: Entry) bool {
     return a.oid < b.oid;
 }
@@ -1421,6 +1530,7 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
         if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run, .form = form };
     }
     settle(n, &heaps, d.fixups.items, entries);
+    try linkAnnexes(n, scratch, arena, &heaps, entries);
     d.bump.release();
     return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run, .form = form };
 }

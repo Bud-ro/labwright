@@ -7161,6 +7161,7 @@ final class LwCallLibrary extends LwView {
 
 final class LwPropertyNodeStruct extends Struct {
   external LwNodeStruct node;
+  external Pointer<LwObjectStruct> ddoRef;
   external LwSliceStruct nodeName;
 }
 
@@ -7169,15 +7170,23 @@ final class LwPropertyNode extends LwView {
 
   LwNode get node => LwNode._(address, _owner);
 
+  /// the control of the front panel it is linked to; null where it is linked to none
+  LwObject? get ddoRef => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
+
   /// the class whose properties it reads or writes
-  String get nodeName => _text(address + 96);
+  String get nodeName => _text(address + 104);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('node_name', nodeName)];
+  List<(String, Object?)> get memberValues => [
+    ('node', _ref('Node', node)),
+    ('ddo_ref', _ref('Object', ddoRef)),
+    ('node_name', nodeName),
+  ];
 }
 
 final class LwInvokeNodeStruct extends Struct {
   external LwNodeStruct node;
+  external Pointer<LwObjectStruct> ddoRef;
   external LwSliceStruct nodeName;
   external LwSliceStruct methodName;
   external LwSliceStruct privDataList;
@@ -7189,15 +7198,19 @@ final class LwInvokeNode extends LwView {
 
   LwNode get node => LwNode._(address, _owner);
 
+  /// the control of the front panel it is linked to; null where it is linked to none
+  LwObject? get ddoRef => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
+
   /// the class whose method it calls
-  String get nodeName => _text(address + 96);
-  String get methodName => _text(address + 112);
+  String get nodeName => _text(address + 104);
+  String get methodName => _text(address + 120);
   List<LwObject> get privDataList =>
-      LwSlice<LwObject>._(address + 128, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 136, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
+    ('ddo_ref', _ref('Object', ddoRef)),
     ('node_name', nodeName),
     ('method_name', methodName),
     ('priv_data_list', _refs('Object', privDataList)),
@@ -8256,6 +8269,12 @@ final class LwAnnexStruct extends Struct {
   external int rsrcId;
   @Int32()
   external int annexDdoFlag;
+  external LwSliceStruct localVariables;
+  external LwSliceStruct linkedNodes;
+  @Bool()
+  external bool countsLocalVariables;
+  @Bool()
+  external bool countsLinkedNodes;
 }
 
 /// The part of a control or a pane that LabVIEW calls its annex.
@@ -8266,11 +8285,29 @@ final class LwAnnex extends LwView {
   int get rsrcId => _i32(address + 4);
   int get annexDdoFlag => _i32(address + 8);
 
+  /// Computed by parse: the local variables that read or write its control
+  List<LwObject> get localVariables =>
+      LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// Computed by parse: the property and invoke nodes linked to its control
+  List<LwObject> get linkedNodes =>
+      LwSlice<LwObject>._(address + 32, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+
+  /// whether the file records how many local variables it has
+  bool get countsLocalVariables => _u8(address + 48) != 0;
+
+  /// whether the file records how many linked nodes it has
+  bool get countsLinkedNodes => _u8(address + 49) != 0;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('part_role', partRole),
     ('rsrc_id', rsrcId),
     ('annex_ddo_flag', annexDdoFlag),
+    ('local_variables', _refs('Object', localVariables)),
+    ('linked_nodes', _refs('Object', linkedNodes)),
+    ('counts_local_variables', countsLocalVariables),
+    ('counts_linked_nodes', countsLinkedNodes),
   ];
 }
 

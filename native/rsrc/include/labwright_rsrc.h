@@ -3585,6 +3585,8 @@ struct lw_call_library {
 
 struct lw_property_node {
   lw_node node;
+  // the control of the front panel it is linked to; null where it is linked to none
+  const lw_object *ddo_ref;
   // the class whose properties it reads or writes
   lw_slice_u8 node_name;
 };
@@ -3592,6 +3594,8 @@ struct lw_property_node {
 // An invoke node, or a constructor node of .NET.
 struct lw_invoke_node {
   lw_node node;
+  // the control of the front panel it is linked to; null where it is linked to none
+  const lw_object *ddo_ref;
   // the class whose method it calls
   lw_slice_u8 node_name;
   lw_slice_u8 method_name;
@@ -3976,6 +3980,14 @@ struct lw_annex {
   int32_t part_role;
   int32_t rsrc_id;
   int32_t annex_ddo_flag;
+  // Computed by parse: the local variables that read or write its control
+  lw_slice_object_ptr local_variables;
+  // Computed by parse: the property and invoke nodes linked to its control
+  lw_slice_object_ptr linked_nodes;
+  // whether the file records how many local variables it has
+  bool counts_local_variables;
+  // whether the file records how many linked nodes it has
+  bool counts_linked_nodes;
 };
 
 // A page of a tab control: the objects placed on it.
@@ -5314,16 +5326,18 @@ static_assert(offsetof(lw_call_library, node) == 0, "lw_call_library.node");
 static_assert(offsetof(lw_call_library, node_name) == 96, "lw_call_library.node_name");
 static_assert(offsetof(lw_call_library, path) == 112, "lw_call_library.path");
 static_assert(offsetof(lw_call_library, library) == 128, "lw_call_library.library");
-static_assert(sizeof(lw_property_node) == 112, "lw_property_node");
+static_assert(sizeof(lw_property_node) == 120, "lw_property_node");
 static_assert(alignof(lw_property_node) == 8, "lw_property_node");
 static_assert(offsetof(lw_property_node, node) == 0, "lw_property_node.node");
-static_assert(offsetof(lw_property_node, node_name) == 96, "lw_property_node.node_name");
-static_assert(sizeof(lw_invoke_node) == 144, "lw_invoke_node");
+static_assert(offsetof(lw_property_node, ddo_ref) == 96, "lw_property_node.ddo_ref");
+static_assert(offsetof(lw_property_node, node_name) == 104, "lw_property_node.node_name");
+static_assert(sizeof(lw_invoke_node) == 152, "lw_invoke_node");
 static_assert(alignof(lw_invoke_node) == 8, "lw_invoke_node");
 static_assert(offsetof(lw_invoke_node, node) == 0, "lw_invoke_node.node");
-static_assert(offsetof(lw_invoke_node, node_name) == 96, "lw_invoke_node.node_name");
-static_assert(offsetof(lw_invoke_node, method_name) == 112, "lw_invoke_node.method_name");
-static_assert(offsetof(lw_invoke_node, priv_data_list) == 128, "lw_invoke_node.priv_data_list");
+static_assert(offsetof(lw_invoke_node, ddo_ref) == 96, "lw_invoke_node.ddo_ref");
+static_assert(offsetof(lw_invoke_node, node_name) == 104, "lw_invoke_node.node_name");
+static_assert(offsetof(lw_invoke_node, method_name) == 120, "lw_invoke_node.method_name");
+static_assert(offsetof(lw_invoke_node, priv_data_list) == 136, "lw_invoke_node.priv_data_list");
 static_assert(sizeof(lw_structure) == 184, "lw_structure");
 static_assert(alignof(lw_structure) == 8, "lw_structure");
 static_assert(offsetof(lw_structure, node) == 0, "lw_structure.node");
@@ -5544,11 +5558,15 @@ static_assert(offsetof(lw_panel_root, key_mapping_list) == 40, "lw_panel_root.ke
 static_assert(sizeof(lw_connector_pane) == 4, "lw_connector_pane");
 static_assert(alignof(lw_connector_pane) == 4, "lw_connector_pane");
 static_assert(offsetof(lw_connector_pane, con_id) == 0, "lw_connector_pane.con_id");
-static_assert(sizeof(lw_annex) == 12, "lw_annex");
-static_assert(alignof(lw_annex) == 4, "lw_annex");
+static_assert(sizeof(lw_annex) == 56, "lw_annex");
+static_assert(alignof(lw_annex) == 8, "lw_annex");
 static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
 static_assert(offsetof(lw_annex, rsrc_id) == 4, "lw_annex.rsrc_id");
 static_assert(offsetof(lw_annex, annex_ddo_flag) == 8, "lw_annex.annex_ddo_flag");
+static_assert(offsetof(lw_annex, local_variables) == 16, "lw_annex.local_variables");
+static_assert(offsetof(lw_annex, linked_nodes) == 32, "lw_annex.linked_nodes");
+static_assert(offsetof(lw_annex, counts_local_variables) == 48, "lw_annex.counts_local_variables");
+static_assert(offsetof(lw_annex, counts_linked_nodes) == 49, "lw_annex.counts_linked_nodes");
 static_assert(sizeof(lw_tab_page) == 16, "lw_tab_page");
 static_assert(alignof(lw_tab_page) == 8, "lw_tab_page");
 static_assert(offsetof(lw_tab_page, objects) == 0, "lw_tab_page.objects");

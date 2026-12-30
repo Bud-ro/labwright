@@ -41,13 +41,25 @@ comptime {
     for (@typeInfo(@FieldType(Object, "as")).@"union".field_types) |P| checkStored(@typeInfo(P).pointer.child, &.{});
 }
 
+/// DRAFT: A field that holds the length of a list parse computes, `list`, and the member, `recorded`, that says
+/// whether the object records it; emit writes the field from the list where the member is set.
+pub const Count = struct { field: catalog.FieldId, list: []const u8, recorded: []const u8 };
+
+fn isRecorded(S: type, comptime name: []const u8) bool {
+    if (!@hasDecl(S, "counts")) return false;
+    for (S.counts) |c| {
+        if (std.mem.eql(u8, c.recorded, name)) return true;
+    }
+    return false;
+}
+
 /// DRAFT: Fails the build where a member of `S` that `S.computed` does not name holds no field: is named as no
-/// `catalog.FieldId`, is no base and is none of `others`.
+/// `catalog.FieldId`, is no base, records no count of `S.counts` and is none of `others`.
 fn checkStored(S: type, comptime others: []const []const u8) void {
     @setEvalBranchQuota(1 << 14);
     const info = @typeInfo(S).@"struct";
     for (info.field_names, info.field_types) |name, T| {
-        if (isComputed(S, name) or isBase(T) or @hasField(catalog.FieldId, name)) continue;
+        if (isComputed(S, name) or isBase(T) or isRecorded(S, name) or @hasField(catalog.FieldId, name)) continue;
         for (others) |o| {
             if (std.mem.eql(u8, o, name)) break;
         } else @compileError(@typeName(S) ++ "." ++ name ++ " is neither computed nor a stored field");
@@ -704,6 +716,8 @@ pub const CallLibrary = extern struct {
 
 pub const PropertyNode = extern struct {
     node: Node = .{},
+    /// DRAFT: the control of the front panel it is linked to; null where it is linked to none
+    ddo_ref: ?*const Object = null,
     /// DRAFT: the class whose properties it reads or writes
     node_name: Slice(u8) = .empty,
 };
@@ -711,6 +725,8 @@ pub const PropertyNode = extern struct {
 /// DRAFT: An invoke node, or a constructor node of .NET.
 pub const InvokeNode = extern struct {
     node: Node = .{},
+    /// DRAFT: the control of the front panel it is linked to; null where it is linked to none
+    ddo_ref: ?*const Object = null,
     /// DRAFT: the class whose method it calls
     node_name: Slice(u8) = .empty,
     method_name: Slice(u8) = .empty,
@@ -1153,12 +1169,26 @@ pub const GraphicImage = extern struct {
 
 /// DRAFT: The part of a control or a pane that LabVIEW calls its annex.
 pub const Annex = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Annex){ .local_variables, .linked_nodes };
+    pub const counts = [_]Count{
+        .{ .field = .ref_list_length, .list = "local_variables", .recorded = "counts_local_variables" },
+        .{ .field = .h_grow_node_list_length, .list = "linked_nodes", .recorded = "counts_linked_nodes" },
+    };
     // TODO: 66 on every annex; what it says of the part is not established.
     part_role: i32 = 0,
     // TODO: not decoded.
     rsrc_id: i32 = 0,
     // TODO: not decoded.
     annex_ddo_flag: i32 = 0,
+    /// DRAFT: the local variables that read or write its control
+    local_variables: Slice(*const Object) = .empty,
+    /// DRAFT: the property and invoke nodes linked to its control
+    linked_nodes: Slice(*const Object) = .empty,
+    // TODO: when LabVIEW records the counts is not established.
+    /// DRAFT: whether the file records how many local variables it has
+    counts_local_variables: bool = false,
+    /// DRAFT: whether the file records how many linked nodes it has
+    counts_linked_nodes: bool = false,
 };
 
 /// DRAFT: A label: the part of an object that shows a text.
