@@ -130,7 +130,8 @@ fn mirrored(r: Rect, across: Rect) Rect {
 }
 
 /// DRAFT: Of an array control `c`, the decoration that frames the element it shows: of the decorations it holds,
-/// the one that shares the bottom right corner of them all and not their top left; null for any other control.
+/// the one that shares the right edge of them all and the top of the one at their top left, which frames its
+/// indexes; null for any other control or where there is none such.
 fn elementFrame(c: *const Object) ?Rect {
     if (c.class != .array) return null;
     var all: ?Rect = null;
@@ -139,10 +140,12 @@ fn elementFrame(c: *const Object) ?Rect {
         all = if (all) |u| join(u, x.area) else x.area;
     }
     const box = all orelse return null;
+    const indexes = for (c.children.items()) |x| {
+        if (x.class == .chrome and !std.meta.eql(x.bounds, Rect{}) and x.area.left == box.left and x.area.top == box.top) break x.area;
+    } else return null;
     for (c.children.items()) |x| {
         if (x.class != .chrome or std.meta.eql(x.bounds, Rect{})) continue;
-        const a = x.area;
-        if (a.right == box.right and a.bottom == box.bottom and (a.left != box.left or a.top != box.top)) return a;
+        if (x.area.right == box.right and x.area.top == indexes.top and !std.meta.eql(x.area, indexes)) return x.area;
     }
     return null;
 }
