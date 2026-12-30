@@ -1642,12 +1642,6 @@ class BdDiagramPainter extends CustomPainter {
           final frame =
               structColor ??
               _dimFor(object.oid, _kindColor(SceneRole.structure));
-          if (structColor != null) {
-            canvas.drawRect(
-              rect,
-              Paint()..color = structColor.withValues(alpha: 0.12),
-            );
-          }
           canvas.drawRect(
             rect,
             Paint()
