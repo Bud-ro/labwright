@@ -193,11 +193,23 @@ fn agrees(part: u32, whole: u32) bool {
     return @as(u64, part) * 100 >= @as(u64, whole) * agreeing_percent;
 }
 
-fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+/// DRAFT: How the wires that show in one snippet compare with its picture.
+pub const Judged = struct {
+    shown: u32 = 0,
+    judged: u32 = 0,
+    agreeing: u32 = 0,
+    displaced: u32 = 0,
+    absent: u32 = 0,
+    unwalked: u32 = 0,
+};
+
+/// DRAFT: Compares each wire that shows in the snippet `bytes` with its picture, recording a violation for each
+/// that disagrees; null where the snippet is not one whose picture frames its content.
+pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?Judged {
+    const f = framed(ctx, bytes, parsed) orelse return null;
     defer f.pic.deinit(ctx.gpa);
     const box = f.box;
-    if (@as(i64, f.pic.width) - (@as(i64, box.right) - box.left) != frame_width or @as(i64, f.pic.height) - (@as(i64, box.bottom) - box.top) != frame_height) return ctx.skip();
+    if (@as(i64, f.pic.width) - (@as(i64, box.right) - box.left) != frame_width or @as(i64, f.pic.height) - (@as(i64, box.bottom) - box.top) != frame_height) return null;
     const paints = f.vi.block_diagram.paint.items();
     var covered: std.ArrayList(Rect) = .empty;
     defer covered.deinit(ctx.gpa);
@@ -207,18 +219,27 @@ fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     const scene: Scene = .{ .pic = f.pic, .covered = covered.items };
     const ox: i64 = frame_left - @as(i64, box.left);
     const oy: i64 = frame_top - @as(i64, box.top);
+    var j: Judged = .{};
     for (paints) |p| {
         const o = p.object;
         if (o.kind != .wire or !visible(o)) continue;
         const w = o.as.wire;
+        if (w.compressed_wire_table.shape == .none) continue;
+        j.shown += 1;
         const first = if (w.terminals.len > 0) w.terminals.items()[0] else null;
         const second = if (w.terminals.len > 1) w.terminals.items()[1] else null;
         if (w.segments.len == 0) {
-            if (w.compressed_wire_table.shape != .none) ctx.fail("wire {d}, a {t} from {s}, is not walked", .{ o.oid, w.compressed_wire_table.shape, partClass(first) });
+            j.unwalked += 1;
+            ctx.fail("wire {d}, a {t} from {s}, is not walked", .{ o.oid, w.compressed_wire_table.shape, partClass(first) });
             continue;
         }
         const t = scene.tally(o, ox, oy, scene.dominant(o, ox, oy));
-        if (t.samples < least_samples or agrees(t.near, t.samples)) continue;
+        if (t.samples < least_samples) continue;
+        j.judged += 1;
+        if (agrees(t.near, t.samples)) {
+            j.agreeing += 1;
+            continue;
+        }
         var best: struct { dx: i64 = 0, dy: i64 = 0, exact: u32 = 0 } = .{};
         var dy: i64 = -max_shift;
         while (dy <= max_shift) : (dy += 1) {
@@ -229,14 +250,21 @@ fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
             }
         }
         if (agrees(best.exact, t.samples)) {
+            j.displaced += 1;
             ctx.fail("wire {d}, a {t} from {s} to {s}, is drawn {d},{d} from its route", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), best.dx, best.dy });
         } else {
+            j.absent += 1;
             ctx.fail("wire {d}, a {t} from {s} to {s}, is not drawn along its route: {d} of {d} points", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), t.near, t.samples });
         }
     }
+    return j;
+}
+
+fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    _ = judge(ctx, bytes, parsed) orelse return ctx.skip();
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows: 4 to the left and 28 above", .check = .{ .file = framesContent }, .expect = .{ .documents = 276, .violations = 276, .reason = "276 snippets whose picture is larger or smaller than that, 88 in rows alone, 42 in columns alone and 146 in both; what of LabVIEW's rectangle the paint rows miss or add is not established" } },
-    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 108, .violations = 208, .reason = "of the 8,074 wires that show in the 517 snippets that frame their content, 7,644 have 8 points to judge and 7,439 of them are drawn along their routes; 87 are drawn up to 4 pixels from their route, 118 are not found within 4 pixels of it, and 3 are not walked" } },
+    .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows: 4 to the left and 28 above", .check = .{ .file = framesContent }, .expect = .{ .documents = 273, .violations = 273, .reason = "273 snippets whose picture is larger or smaller than that, 85 in rows alone, 43 in columns alone and 145 in both; what of LabVIEW's rectangle the paint rows miss or add is not established" } },
+    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 106, .violations = 204, .reason = "of the 8,218 wires with a route that show in the 520 snippets that frame their content, 7,777 have 8 points to judge and 7,576 of them are drawn along their routes; 86 are drawn up to 4 pixels from their route, 115 are not found within 4 pixels of it, and 3 are not walked" } },
 };
