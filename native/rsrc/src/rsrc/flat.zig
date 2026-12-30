@@ -302,9 +302,9 @@ pub fn variant(c: anytype, v: *Variant, depth: usize) @TypeOf(c.*).Error!void {
     var n: u32 = if (C.reads) 0 else @intCast(v.types.len);
     try c.int(u32, &n);
     if (C.reads) {
-        const own, c.at = try type_list.decodeOwn(c.gpa, c.arena, c.body, c.at, n, v.version, c.texts, .variant) orelse return C.refused;
+        const own, c.at = try type_list.decodeOwn(c.gpa, c.arena, c.body, c.at, n, v.version, c.texts, .list) orelse return C.refused;
         v.types = .of(own);
-    } else try type_list.encodeOwn(c.gpa, &c.out, c.page, v.version, v.types.items(), .variant);
+    } else try type_list.encodeOwn(c.gpa, &c.out, c.page, v.version, v.types.items(), .list);
     var held: u32 = if (C.reads) 0 else @intFromBool(v.type != null);
     try codec.packedWord(c, &held);
     if (held > 1) return C.refused;
@@ -759,6 +759,13 @@ test variant {
     try std.testing.expectEqual(0, v.types.len);
     try std.testing.expectEqual(-2, v.value.as.integer);
     try std.testing.expectEqualSlices(u8, bytes, try codec.encodeIn(topVariant, .{ .gpa = a, .page = .windows_1252, .version = null, .named_variants = &top }, v));
+
+    const own = "\x20\x00\x80\x00" ++ "\x00\x00\x00\x01" ++ "\x00\x09\x00\x16\x00\x01\x01a\x01" ++ "\x00\x01\x00\x00" ++ "\x00\x00" ++ "\x00\x00\x00\x00";
+
+    const e = (try codec.decodeIn(Variant, topVariant, .{ .gpa = a, .arena = a, .body = own, .version = null, .texts = &texts, .fixups = &fixups })).?;
+
+    try std.testing.expectEqual(1, e.types.items()[0].as.enumeration.property);
+    try std.testing.expectEqualSlices(u8, own, try codec.encode(topVariant, a, .windows_1252, null, e));
 }
 
 test value {

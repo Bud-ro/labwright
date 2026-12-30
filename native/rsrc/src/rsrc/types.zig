@@ -339,25 +339,25 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
 }
 
 /// DRAFT: The property byte of a number, a unit or an enumeration, which the own types of a resource of a file
-/// before LabVIEW 8.6 do not hold, nor an enumeration of a flattened variant.
-fn property(c: anytype, v: *u8, enumeration: bool) @TypeOf(c.*).Error!void {
-    if (c.form == .list or (c.form == .variant and !enumeration)) return c.int(u8, v);
+/// before LabVIEW 8.6 do not hold.
+fn property(c: anytype, v: *u8) @TypeOf(c.*).Error!void {
+    if (c.form == .list) return c.int(u8, v);
     if (@TypeOf(c) == *Reader) v.* = 0 else if (v.* != 0) return error.TooLarge;
 }
 
 fn shape(c: anytype, t: anytype) @TypeOf(c.*).Error!void {
     switch (t.code.shape()) {
         .none, .unknown => {},
-        .numeric => try property(c, &t.as.numeric.property, false),
+        .numeric => try property(c, &t.as.numeric.property),
         .unit => {
             try c.list(u16, model.Type.Unit.Term, &t.as.unit.units, unitTerm);
-            try property(c, &t.as.unit.property, false);
+            try property(c, &t.as.unit.property);
         },
         .enumeration => {
             const start = at(c);
             try c.list(u16, Slice(u8), &t.as.enumeration.items, label);
             try c.pad(start);
-            try property(c, &t.as.enumeration.property, true);
+            try property(c, &t.as.enumeration.property);
         },
         .string => try c.int(i32, &t.as.string.size),
         .poly => try c.int(u32, &t.as.poly.id),
@@ -479,10 +479,9 @@ fn writeDescriptor(w: *Writer, t: *const Type, excess: u16) Writer.Error!void {
     std.mem.writeInt(u16, w.out.items[start..][0..2], len, .big);
 }
 
-/// DRAFT: Where a list of types lies: in the type list resource of the document; in a file before LabVIEW 8.6, in a
-/// resource that holds its own, whose numbers, units and enumerations hold no property byte; or in a flattened
-/// variant, whose enumerations hold none.
-pub const Form = enum { list, own, variant };
+/// DRAFT: Where a list of types lies: in the type list resource of the document or a flattened variant; or in a file
+/// before LabVIEW 8.6, in a resource that holds its own, whose numbers, units and enumerations hold no property byte.
+pub const Form = enum { list, own };
 
 /// DRAFT: The types and top types of a VCTP body, or of the own types a DTHP body of `form` own holds, allocated
 /// with `arena`, their texts still in the document's code page; each text's place is appended to `texts` with
@@ -537,7 +536,7 @@ fn spans(bytes: []const u8, n: usize) bool {
     return true;
 }
 
-/// DRAFT: The `n` types of `form`, own or variant, that `body` holds from `start`, and where they end; null when
+/// DRAFT: The `n` types of `form` that `body` holds from `start`, and where they end; null when
 /// they do not read.
 pub fn decodeOwn(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const u8, start: usize, n: usize, version: ?Version, texts: *std.ArrayList(*Slice(u8)), form: Form) error{OutOfMemory}!?struct { []Type, usize } {
     const mark = texts.items.len;
@@ -552,7 +551,7 @@ pub fn decodeOwn(gpa: std.mem.Allocator, arena: std.mem.Allocator, body: []const
     return .{ r.pool, r.at };
 }
 
-/// DRAFT: Appends to `out` the types `types` of `form`, own or variant, their texts in `page`.
+/// DRAFT: Appends to `out` the types `types` of `form`, their texts in `page`.
 pub fn encodeOwn(gpa: std.mem.Allocator, out: *std.ArrayList(u8), page: encoding.CodePage, version: ?Version, types: []const Type, form: Form) Writer.Error!void {
     var w: Writer = .{ .gpa = gpa, .out = out, .page = page, .pool = types, .wide = wideFlags(version), .form = form };
     for (types) |*t| try writeDescriptor(&w, t, 0);

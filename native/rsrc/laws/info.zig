@@ -154,7 +154,7 @@ fn objectTagsOwn(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "menus_and_tags_decoded", .statement = "no FPTS or BDTS resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "FPTS", "BDTS" }) }, .expect = .{ .documents = 9, .violations = 10, .reason = "8 FPTS and BDTS resources whose first oid names no object of the document, and 2 whose first oid names an object of the block diagram, whose failure is not examined yet" } },
+    .{ .name = "menus_and_tags_decoded", .statement = "no FPTS or BDTS resource of a VI or a control stays undecoded", .check = .{ .vi = decodedAll(&.{ "FPTS", "BDTS" }) }, .expect = .{ .documents = 8, .violations = 9, .reason = "7 FPTS and BDTS resources whose first oid names no object of the document, and 2 whose first oid names an object of the block diagram, whose failure is not examined yet" } },
     .{ .name = "polymorphic_instances", .statement = "a VI holds polymorphic instances exactly when it is polymorphic, as many as its VIVI links", .check = .{ .vi = polymorphicInstances } },
     .{ .name = "object_tags_own", .statement = "the objects whose tags FPTS and BDTS hold are of the front panel and the block diagram", .check = .{ .vi = objectTagsOwn }, .expect = .{ .documents = 1, .violations = 1, .reason = "one FPTS of a CSM example names an object of the block diagram" } },
     .{ .name = "member_texts_decoded", .statement = "no STRG or TITL resource of an LLB stays undecoded: each is of a member, by its id and name", .check = .{ .document = memberTexts }, .expect = .{ .documents = 1, .violations = 1, .reason = "one member stores an empty window title, which the model holds as none" } },
