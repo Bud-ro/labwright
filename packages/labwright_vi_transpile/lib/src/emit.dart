@@ -654,9 +654,16 @@ class _FunctionEmitter {
       op: unit.op,
       primResId: unit.primResId,
       classCode: unit.classCode,
-      inputs: [for (final port in unit.inputPorts) terminal(port, isInput: true)],
+      inputs: [
+        for (final port in unit.inputPorts)
+          if (flow.into(port) != null) terminal(port, isInput: true),
+      ],
       outputs: outputs,
-      outputPorts: unit.outputPorts,
+      outputPorts: [
+        ...unit.outputPorts,
+        for (final port in unit.inputPorts)
+          if (flow.into(port) == null) port,
+      ],
       portDrawnTop: unit.portDrawnTop,
       portRoleFlags: unit.portRoleFlags,
       requireImport: library.imports.add,

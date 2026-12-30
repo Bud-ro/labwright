@@ -2253,10 +2253,10 @@ extension type const LwWireSignalKind(int bits) {
   bool get unknown15 => bits & 32768 != 0;
 }
 
-/// Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
-/// indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
-/// indicator, or, wired and holding neither, where the part it owns is no indicator and is not the output of
-/// a feedback node.
+/// Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal
+/// is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or where
+/// the part it owns is no indicator and its obj_flags hold `input` or it owns its part, which is not the
+/// output of a feedback node.
 enum LwTerminalHolderDirection {
   source,
   sink,
@@ -6774,6 +6774,8 @@ final class LwRoute extends LwView {
 final class LwWireStruct extends Struct {
   external LwSliceStruct terminals;
   external Pointer<LwObjectStruct> source;
+  @Bool()
+  external bool broken;
   external Pointer<LwObjectStruct> net;
   external Pointer<Pointer<LwTypeStruct>> type;
   external Pointer<LwObjectStruct> label;
@@ -6801,45 +6803,49 @@ final class LwWire extends LwView {
   /// wire has none or several, as a broken wire has
   LwObject? get source => _maybe(_ptr(address + 16), (p) => LwObject._(p, _owner));
 
+  /// Computed by parse: the wire has a loose end: it joins fewer than two terminals
+  bool get broken => _u8(address + 24) != 0;
+
   /// Computed by parse: the wire that first carries the value this one carries: through each tunnel whose
   /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
-  LwObject? get net => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
+  LwObject? get net => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the type of its source, that of the part that draws the source where the source names
   /// none: of the inner side of a tunnel that indexes, the tunnel's indexer
-  LwType? get type => _maybe(_ptr(address + 32), (p) => LwType._(_ptr(p), _owner));
-  LwObject? get label => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
+  LwType? get type => _maybe(_ptr(address + 40), (p) => LwType._(_ptr(p), _owner));
+  LwObject? get label => _maybe(_ptr(address + 48), (p) => LwObject._(p, _owner));
 
   /// the texts that describe the wire
-  LwObject? get description => _maybe(_ptr(address + 48), (p) => LwObject._(p, _owner));
-  int get signalState => _i32(address + 56);
+  LwObject? get description => _maybe(_ptr(address + 56), (p) => LwObject._(p, _owner));
+  int get signalState => _i32(address + 64);
 
   /// what LabVIEW last drew the wire as
-  LwWireSignalKind get lastSignalKind => LwWireSignalKind(_u16(address + 60));
+  LwWireSignalKind get lastSignalKind => LwWireSignalKind(_u16(address + 68));
 
   /// Computed by parse: the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where
   /// it gives none
-  int get dimensions => _u32(address + 64);
+  int get dimensions => _u32(address + 72);
 
   /// the route the wire takes
-  LwRoute get compressedWireTable => LwRoute._(address + 72, _owner);
+  LwRoute get compressedWireTable => LwRoute._(address + 80, _owner);
 
   /// Computed by parse: the runs of the route in the coordinates of the heap, from the point where it leaves
   /// its first end; none where that point is not known or the route is not walked
-  List<LwSegment> get segments => LwSlice<LwSegment>._(address + 128, 10, LwSegment._, _owner);
+  List<LwSegment> get segments => LwSlice<LwSegment>._(address + 136, 10, LwSegment._, _owner);
 
   /// Computed by parse: where the segments meet the ends, the first end first, then the others in the order the
   /// runs reach them; an end no run is found to meet is not listed
-  List<LwEnd> get ends => LwSlice<LwEnd>._(address + 144, 24, LwEnd._, _owner);
+  List<LwEnd> get ends => LwSlice<LwEnd>._(address + 152, 24, LwEnd._, _owner);
 
   /// Computed by parse: the points where LabVIEW draws a dot on the wire, each once: those where its route
   /// forks at a turn
-  List<LwPoint> get junctions => LwSlice<LwPoint>._(address + 160, 4, LwPoint._, _owner);
+  List<LwPoint> get junctions => LwSlice<LwPoint>._(address + 168, 4, LwPoint._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
     ('source', _ref('Object', source)),
+    ('broken', broken),
     ('net', _ref('Object', net)),
     ('type', _ref('Type', type)),
     ('label', _ref('Object', label)),

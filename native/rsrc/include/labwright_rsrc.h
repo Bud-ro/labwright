@@ -1612,10 +1612,10 @@ typedef uint16_t lw_wire_signal_kind;
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_14 0x4000u
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_15 0x8000u
 
-// Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
-// indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
-// indicator, or, wired and holding neither, where the part it owns is no indicator and is not the output of a
-// feedback node.
+// Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal
+// is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or where
+// the part it owns is no indicator and its obj_flags hold `input` or it owns its part, which is not the
+// output of a feedback node.
 typedef enum lw_terminal_holder_direction : uint8_t {
   LW_TERMINAL_HOLDER_DIRECTION_SOURCE = 0,
   LW_TERMINAL_HOLDER_DIRECTION_SINK = 1,
@@ -3418,6 +3418,8 @@ struct lw_wire {
   // Computed by parse: the terminal that gives the wire its value, the one end that is no sink; null where
   // the wire has none or several, as a broken wire has
   const lw_object *source;
+  // Computed by parse: the wire has a loose end: it joins fewer than two terminals
+  bool broken;
   // Computed by parse: the wire that first carries the value this one carries: through each tunnel whose
   // source is the one wired side opposite, which does not index; this wire where nothing passes it a value
   const lw_object *net;
@@ -5135,21 +5137,22 @@ static_assert(sizeof(lw_slice_point) == 16, "lw_slice_point");
 static_assert(alignof(lw_slice_point) == 8, "lw_slice_point");
 static_assert(offsetof(lw_slice_point, ptr) == 0, "lw_slice_point.ptr");
 static_assert(offsetof(lw_slice_point, len) == 8, "lw_slice_point.len");
-static_assert(sizeof(lw_wire) == 176, "lw_wire");
+static_assert(sizeof(lw_wire) == 184, "lw_wire");
 static_assert(alignof(lw_wire) == 8, "lw_wire");
 static_assert(offsetof(lw_wire, terminals) == 0, "lw_wire.terminals");
 static_assert(offsetof(lw_wire, source) == 16, "lw_wire.source");
-static_assert(offsetof(lw_wire, net) == 24, "lw_wire.net");
-static_assert(offsetof(lw_wire, type) == 32, "lw_wire.type");
-static_assert(offsetof(lw_wire, label) == 40, "lw_wire.label");
-static_assert(offsetof(lw_wire, description) == 48, "lw_wire.description");
-static_assert(offsetof(lw_wire, signal_state) == 56, "lw_wire.signal_state");
-static_assert(offsetof(lw_wire, last_signal_kind) == 60, "lw_wire.last_signal_kind");
-static_assert(offsetof(lw_wire, dimensions) == 64, "lw_wire.dimensions");
-static_assert(offsetof(lw_wire, compressed_wire_table) == 72, "lw_wire.compressed_wire_table");
-static_assert(offsetof(lw_wire, segments) == 128, "lw_wire.segments");
-static_assert(offsetof(lw_wire, ends) == 144, "lw_wire.ends");
-static_assert(offsetof(lw_wire, junctions) == 160, "lw_wire.junctions");
+static_assert(offsetof(lw_wire, broken) == 24, "lw_wire.broken");
+static_assert(offsetof(lw_wire, net) == 32, "lw_wire.net");
+static_assert(offsetof(lw_wire, type) == 40, "lw_wire.type");
+static_assert(offsetof(lw_wire, label) == 48, "lw_wire.label");
+static_assert(offsetof(lw_wire, description) == 56, "lw_wire.description");
+static_assert(offsetof(lw_wire, signal_state) == 64, "lw_wire.signal_state");
+static_assert(offsetof(lw_wire, last_signal_kind) == 68, "lw_wire.last_signal_kind");
+static_assert(offsetof(lw_wire, dimensions) == 72, "lw_wire.dimensions");
+static_assert(offsetof(lw_wire, compressed_wire_table) == 80, "lw_wire.compressed_wire_table");
+static_assert(offsetof(lw_wire, segments) == 136, "lw_wire.segments");
+static_assert(offsetof(lw_wire, ends) == 152, "lw_wire.ends");
+static_assert(offsetof(lw_wire, junctions) == 168, "lw_wire.junctions");
 static_assert(sizeof(lw_node) == 96, "lw_node");
 static_assert(alignof(lw_node) == 8, "lw_node");
 static_assert(offsetof(lw_node, terminals) == 0, "lw_node.terminals");

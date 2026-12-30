@@ -553,11 +553,13 @@ pub const Frame = extern struct {
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .dimensions, .segments, .ends, .junctions };
+    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .broken, .net, .type, .dimensions, .segments, .ends, .junctions };
     terminals: Slice(?*const Object) = .empty,
     /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
     source: ?*const Object = null,
+    /// DRAFT: the wire has a loose end: it joins fewer than two terminals
+    broken: bool = false,
     /// DRAFT: the wire that first carries the value this one carries: through each tunnel whose
     /// source is the one wired side opposite, which does not index; this wire where nothing passes it a value
     net: ?*const Object = null,
@@ -904,10 +906,10 @@ pub const TerminalHolder = extern struct {
         unknown_24: u8 = 0,
     };
 
-    /// DRAFT: Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for
-    /// an indicator; any other terminal where its obj_flags hold `sink`, or hold `input` and the part it owns is no
-    /// indicator, or, wired and holding neither, where the part it owns is no indicator and is not the output of a
-    /// feedback node.
+    /// DRAFT: Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel
+    /// terminal is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or
+    /// where the part it owns is no indicator and its obj_flags hold `input` or it owns its part, which is not the
+    /// output of a feedback node.
     pub const Direction = enum(u8) { source, sink };
 
     pub const Role = enum(u8) {

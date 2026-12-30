@@ -81,6 +81,7 @@ class LvPrimCall {
 
   final List<LvPrimTerminal> outputs;
 
+  /// The terminals that give a value, wired or not, and the inputs no wire reaches, which take their default.
   final List<int> outputPorts;
 
   final Map<int, int> portDrawnTop;

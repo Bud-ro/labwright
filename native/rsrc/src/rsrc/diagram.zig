@@ -164,7 +164,8 @@ fn roleOf(o: *const Object) Role {
 }
 
 /// DRAFT: Whether `o`, a terminal, takes its wire's value: a panel terminal of an indicator, else one whose
-/// obj_flags hold sink, or input where the part it owns is no indicator.
+/// obj_flags hold sink, or that owns no part that is an indicator and either holds input or owns its part, which is
+/// not the output of a feedback node.
 fn isSink(o: *const Object) bool {
     const d = o.as.terminal_holder.dco_ref;
     if (o.class == .panel_terminal) {
@@ -172,20 +173,10 @@ fn isSink(o: *const Object) bool {
     }
     const f = o.obj_flags.terminal_holder;
     if (f.sink) return true;
-    if (d) |x| {
-        if (x.owner == o and x.kind.is(model.Terminal) and x.obj_flags.terminal.indicator) return false;
-    }
-    return f.input;
-}
-
-/// DRAFT: Whether `o`, a wired terminal whose obj_flags hold neither sink nor input, takes its wire's value: where it
-/// owns its part, that part is no indicator and is not the output of a feedback node.
-fn isWiredSink(o: *const Object) bool {
-    if (o.class == .panel_terminal) return false;
-    const f = o.obj_flags.terminal_holder;
-    if (f.sink or f.input) return false;
-    const d = o.as.terminal_holder.dco_ref orelse return false;
-    return d.owner == o and d.kind.is(model.Terminal) and !d.obj_flags.terminal.indicator and d.class != .feedback_terminal0144;
+    const x = d orelse return f.input;
+    const owned = x.owner == o and x.kind.is(model.Terminal);
+    if (owned and x.obj_flags.terminal.indicator) return false;
+    return f.input or (owned and x.class != .feedback_terminal0144);
 }
 
 fn terminal(o: *const Object) void {
@@ -225,16 +216,18 @@ fn wire(o: *const Object) void {
     const w = o.as.wire;
     var source: ?*const Object = null;
     var sources: usize = 0;
+    var joined: usize = 0;
     for (w.terminals.items()) |end| {
         const t = end orelse continue;
+        joined += 1;
         t.as.terminal_holder.wire = o;
-        if (isWiredSink(t)) t.as.terminal_holder.direction = .sink;
         if (t.as.terminal_holder.direction == .source) {
             sources += 1;
             source = t;
         }
     }
     w.source = if (sources == 1) source else null;
+    w.broken = joined < 2;
     w.dimensions = w.last_signal_kind.dimensions() orelse 0;
     const s = w.source orelse return;
     w.type = s.type_desc_index orelse partType(s);
