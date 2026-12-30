@@ -2661,7 +2661,10 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawFlatSequenceBorder(Canvas canvas, Rect rect, SceneObject seq) {
     final black = _dimFor(seq.oid, Colors.black);
-    final gray = _dimFor(seq.oid, const Color(0xFFDDDDDD));
+    final gray = _dimFor(
+      seq.oid,
+      bdDecodedColor(seq.chrome) ?? const Color(0xFFDDDDDD),
+    );
     final blackFill = _solidNoAa(black);
     final grayFill = _solidNoAa(gray);
     final whiteFill = _solidNoAa(Colors.white);

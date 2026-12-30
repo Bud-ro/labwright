@@ -387,7 +387,7 @@ void main() {
           bilevel.fold(0, (s, m) => s + m.aliased),
           bilevel.where((m) => m.matched == m.total).length,
         ),
-        ('52 520 15 4 10', 113241442, 16281615, 16342124, 0),
+        ('52 520 15 4 10', 113483507, 16305149, 16346083, 0),
       );
     },
   );

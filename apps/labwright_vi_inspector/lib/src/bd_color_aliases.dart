@@ -25,8 +25,8 @@ enum BdColorAlias {
   /// The error case's field green: 0xB2FFB2 or 0x99FF99.
   errorCaseGreen(0xB2FFB2, {0x99FF99}),
 
-  /// The sequence structure's band and the diagram's alignment grid: 0xDDDDDD or 0xE2E2E2.
-  sequenceGray(0xDDDDDD, {0xE2E2E2}),
+  /// The sequence structure's band and the diagram's alignment grid: 0xE2E2E2 or 0xDDDDDD.
+  sequenceGray(0xE2E2E2, {0xDDDDDD}),
 
   /// A free label's yellow backing and a primitive icon's fill: 0xFFFFCC, 0xFFFFD7, or 0xFFFFCE
   /// in renders from 2011 to 2018 of several sources.
