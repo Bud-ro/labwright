@@ -145,6 +145,20 @@ void main() {
     expect(notByteArrays, kBinPropertiesNotByteArrays);
   });
 
+  test('every Bin property decodes natively, its types and its value whole, and writes back its bytes', () {
+    final notWhole = <String>{};
+    for (final (_, property) in everyProperty()) {
+      if (property.value case final LvVariant variant) {
+        final bytes = variant.toBytes();
+        final value = LwFlattenedValue.parse(bytes, LwFlattenedKind.variant, 0);
+        expect(value.emit(), bytes, reason: property.name);
+        if (value.flattened.variant!.value.kind == LwDataKind.typed) notWhole.add(property.name);
+        value.release();
+      }
+    }
+    expect(notWhole, isEmpty);
+  });
+
   test('every class file carries a private data control that parses to one typedef cluster', () {
     final without = <String>{};
     for (final MapEntry(key: path, value: library) in parsed.entries) {

@@ -172,7 +172,7 @@ void main() {
     final link = LvClassLink(const [
       'Lib.lvlib',
       'Base.lvclass',
-    ], Uint8List.fromList([0x50, 0x54, 0x48, 0x30, 0, 0, 0, 0]));
+    ], Uint8List.fromList([0x50, 0x54, 0x48, 0x30, 0, 0, 0, 0, 0, 0, 0, 0]));
     final linkBytes = link.toBytes();
     expect(linkBytes.sublist(0, 6), [0, 0, 0, 2, 9, 0x4c]);
     expect(LvClassLink.parse(linkBytes).qualifiedName, link.qualifiedName);

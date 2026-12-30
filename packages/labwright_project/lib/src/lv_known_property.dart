@@ -88,7 +88,14 @@ enum LvKnownProperty<T extends Object> {
 Uint8List _byteArray(String text) =>
     LvVariant.parseText(text).byteArray ?? (throw const FormatException('a Bin property that is not a byte array'));
 String _byteArrayText(Uint8List bytes, LvVersion version) => LvVariant.byteArray(version, bytes).toText();
-LvTypePool _typePool(String text) => LvTypePool(_byteArray(text));
+LvTypePool _typePool(String text) {
+  final variant = LvVariant.parseText(text);
+  return lvTypePoolOf(
+    variant.byteArray ?? (throw const FormatException('a Bin property that is not a byte array')),
+    variant.version,
+  );
+}
+
 String _typePoolText(LvTypePool value, LvVersion version) => _byteArrayText(value.bytes, version);
 LvRsrcFile _rsrcFile(String text) => LvRsrcFile(_byteArray(text));
 String _rsrcFileText(LvRsrcFile value, LvVersion version) => _byteArrayText(value.bytes, version);

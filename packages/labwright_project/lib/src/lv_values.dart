@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:xml/xml.dart';
 
 import 'lv_flattened_text.dart';
@@ -62,16 +63,6 @@ final class _Reader {
     if (n < 0 || at + n > bytes.length) throw FormatException('$n bytes wanted at $at of ${bytes.length}');
   }
 
-  int u8() {
-    need(1);
-    return bytes[at++];
-  }
-
-  int u16() {
-    need(2);
-    return view.getUint16((at += 2) - 2);
-  }
-
   int u32() {
     need(4);
     return view.getUint32((at += 4) - 4);
@@ -93,16 +84,16 @@ final class _Reader {
   }
 
   Uint8List counted() => take(u32());
-  int packed() {
-    final short = u16();
-    if (short & 0x8000 == 0) return short;
-    final long = (short << 16 | u16()) & 0x7fffffff;
-    if (long < 0x8000) throw FormatException('a long packed word for $long at ${at - 4}');
-    return long;
-  }
-
   void end() {
     if (at != bytes.length) throw FormatException('${bytes.length - at} bytes past the end at $at');
+  }
+}
+
+LwFlattenedValue _native(Uint8List bytes, LwFlattenedKind kind, [LvVersion version = const LvVersion(0)]) {
+  try {
+    return LwFlattenedValue.parse(bytes, kind, version.word);
+  } on LwException catch (e) {
+    throw FormatException('no flattened ${kind.name}: ${e.status.name}');
   }
 }
 
@@ -142,15 +133,20 @@ final class LvVariant {
       topTypes = const [1],
       data = (_Writer()..counted(bytes)).done();
   factory LvVariant.parse(Uint8List bytes) {
-    final r = _Reader(bytes);
-    final version = LvVersion(r.u32());
-    final types = [for (var i = r.u32(); i > 0; i--) _descriptor(r)];
-    final topTypes = [for (var i = r.packed(); i > 0; i--) r.packed()];
-    if (topTypes.any((index) => index >= types.length)) {
-      throw FormatException('a top-level type out of range: $topTypes');
-    }
-    final data = r.take(bytes.length - r.at - 4);
-    if (r.u32() != 0) throw const FormatException('a flattened variant with attributes');
+    final value = _native(bytes, LwFlattenedKind.variant);
+    final variant = value.flattened.variant!;
+    if (variant.attributes.isNotEmpty) throw const FormatException('a flattened variant with attributes');
+    final view = ByteData.sublistView(bytes);
+    var at = 8;
+    final types = [
+      for (var i = variant.types.length; i > 0; i--) Uint8List.sublistView(bytes, at, at += view.getUint16(at)),
+    ];
+    final type = variant.type;
+    final topTypes = [if (type != null) variant.types.indexOf(type)];
+    value.release();
+    final version = LvVersion(view.getUint32(0));
+    final head = LvVariant(version: version, types: types, topTypes: topTypes, data: Uint8List(0)).toBytes().length;
+    final data = Uint8List.sublistView(bytes, head - 4, bytes.length - 4);
     return LvVariant(version: version, types: types, topTypes: topTypes, data: data);
   }
   factory LvVariant.parseText(String text) => LvVariant.parse(lvFlattenedTextBytes(text));
@@ -168,8 +164,11 @@ final class LvVariant {
   final List<Uint8List> types;
   final List<int> topTypes;
 
-  /// The flattened value; read by the native RSRC library unless it is a [byteArray].
+  /// The flattened value; read by the native RSRC library.
   final Uint8List data;
+
+  /// The types and value as the native RSRC library decodes them.
+  LwVariant get decoded => _native(toBytes(), LwFlattenedKind.variant).flattened.variant!;
 
   /// The value when the variant holds a byte array; null otherwise.
   Uint8List? get byteArray {
@@ -177,9 +176,8 @@ final class LvVariant {
     for (var t = 0; t < 2; t++) {
       if (!_same(types[t], byteArrayTypes[t])) return null;
     }
-    final r = _Reader(data);
-    final array = r.counted();
-    return r.at == data.length ? array : null;
+    if (data.length < 4 || ByteData.sublistView(data).getUint32(0) != data.length - 4) return null;
+    return Uint8List.sublistView(data, 4);
   }
 
   Uint8List toBytes() {
@@ -200,12 +198,6 @@ final class LvVariant {
   }
 
   String toText() => lvFlattenedText(toBytes());
-  static Uint8List _descriptor(_Reader r) {
-    r.need(2);
-    final length = r.view.getUint16(r.at);
-    if (length < 4) throw FormatException('a type descriptor of $length bytes at ${r.at}');
-    return r.take(length);
-  }
 }
 
 bool _same(Uint8List a, Uint8List b) {
@@ -231,33 +223,27 @@ extension type LvRsrcFile._(Uint8List bytes) implements Object {
 /// descriptors, then the top-level type count and indices as packed words; the descriptors are read
 /// by the native RSRC library.
 extension type LvTypePool._(Uint8List bytes) implements Object {
-  factory LvTypePool(Uint8List bytes) {
-    final r = _Reader(bytes);
-    final count = r.u32();
-    for (var i = count; i > 0; i--) {
-      LvVariant._descriptor(r);
-    }
-    for (var i = r.packed(); i > 0; i--) {
-      if (r.packed() >= count) throw const FormatException('a top-level type out of range');
-    }
-    r.end();
-    return LvTypePool._(bytes);
-  }
+  factory LvTypePool(Uint8List bytes) => lvTypePoolOf(bytes, const LvVersion(0));
+}
+
+/// [bytes] as a type pool in the layout of the LabVIEW of [version], or of the newest where its word is 0.
+LvTypePool lvTypePoolOf(Uint8List bytes, LvVersion version) {
+  _native(bytes, LwFlattenedKind.typePool, version).release();
+  return LvTypePool._(bytes);
 }
 
 /// A class's link to its parent class: the parent's qualified name, then a path record.
 final class LvClassLink {
   const LvClassLink(this.qualifiedName, this.pathRecord);
   factory LvClassLink.parse(Uint8List bytes) {
-    final r = _Reader(bytes);
-    final names = [for (var i = r.u32(); i > 0; i--) latin1.decode(r.take(r.u8()))];
-    if (r.at.isOdd && r.u8() != 0) throw const FormatException('a nonzero pad after a qualified name');
-    final start = r.at;
-    if (latin1.decode(r.take(4)) != 'PTH0') throw FormatException('no path record at $start');
-    r
-      ..counted()
-      ..end();
-    return LvClassLink(names, Uint8List.sublistView(bytes, start));
+    final value = _native(bytes, LwFlattenedKind.target);
+    final names = value.flattened.target!.name.toList();
+    value.release();
+    var at = 4;
+    for (var i = names.length; i > 0; i--) {
+      at += 1 + bytes[at];
+    }
+    return LvClassLink(names, Uint8List.sublistView(bytes, at + (at & 1)));
   }
   final List<String> qualifiedName;
 
