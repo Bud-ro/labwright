@@ -515,8 +515,29 @@ const IndexerFlags = struct {
         const t = o.obj_flags.tunnel;
         const f = i.obj_flags.terminal;
         const f24 = f.unknown_1 >> 23 & 1 != 0;
-        if (f24 != t.indexing or f.indicator != t.indicator or f.unknown_1 & ~@as(u31, 1 << 21 | 1 << 23) != 0) s.ctx.fail("the indexer {d} of tunnel {d} has obj_flags 0x{x}, the tunnel 0x{x}", .{ i.oid, o.oid, i.obj_flags.word, o.obj_flags.word });
+        if (f24 != t.unknown_24 or f.indicator != t.indicator or f.unknown_1 & ~@as(u31, 1 << 21 | 1 << 23) != 0) s.ctx.fail("the indexer {d} of tunnel {d} has obj_flags 0x{x}, the tunnel 0x{x}", .{ i.oid, o.oid, i.obj_flags.word, o.obj_flags.word });
     }
+};
+
+const TunnelTypes = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *TunnelTypes, o: *const lw.tree.Object) void {
+        if (o.kind != .tunnel) return;
+        const t = o.as.tunnel;
+        const f = o.obj_flags.tunnel;
+        if (t.indexer == null) {
+            if (t.tunnel_type == .indexing or f.unknown_22 or f.unknown_24) s.ctx.fail("tunnel {d} of type {t} with obj_flags 0x{x} has no indexer", .{ o.oid, t.tunnel_type, o.obj_flags.word });
+            return;
+        }
+        if (f.unknown_24 and !t.indexes) s.ctx.fail("tunnel {d} sets bit 24 but does not index", .{o.oid});
+        const major = if (s.vi.version) |v| v.major else 0;
+        if (t.tunnel_type == .unstored and f.unknown_22 and major >= first_typed_major) s.ctx.fail("tunnel {d} of a file of LabVIEW {d} stores no type but sets bit 22", .{ o.oid, major });
+    }
+
+    /// DRAFT: The first major version of LabVIEW whose files store a type on every tunnel that indexes.
+    const first_typed_major = 12;
 };
 
 const InputIndicators = struct {
@@ -686,7 +707,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (part_role 16), and where it has a caption (part_role 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle By Name node (class 0x63) that unbundles has exactly one sink, and one that does not exactly one source", .check = .{ .vi = check(ByName, true) }, .expect = .{ .documents = 52, .violations = 59, .reason = "59 nodes that do not unbundle and have two sources: the output and the terminal of the cluster they take, which no wire reaches, whose obj_flags hold neither sink nor input and whose dco_ref names the part of the output, an indicator" } },
-    .{ .name = "indexers_flag_their_tunnels", .statement = "the indexer of a tunnel is a terminal whose obj_flags set no bit but 0, 22 and 24, and bits 0 and 24 exactly where the tunnel's set indicator and indexing", .check = .{ .vi = check(IndexerFlags, true) } },
+    .{ .name = "indexers_flag_their_tunnels", .statement = "the indexer of a tunnel is a terminal whose obj_flags set no bit but 0, 22 and 24, and bits 0 and 24 exactly where the tunnel's set indicator and bit 24", .check = .{ .vi = check(IndexerFlags, true) } },
+    .{ .name = "tunnels_index_by_type", .statement = "a tunnel whose type is indexing, or whose obj_flags set bit 22 or 24, has an indexer; bit 24 is set only on a tunnel that indexes; and a tunnel that indexes by bit 22 without storing a type lies only in a file of LabVIEW 11 or earlier", .check = .{ .vi = check(TunnelTypes, true) } },
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose obj_flags hold input and the obj_flags of the part it owns indicator has no wire and is a source", .check = .{ .vi = check(InputIndicators, true) } },
     .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a default_data and whose td_offset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .vi = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose default_data holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .vi = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },

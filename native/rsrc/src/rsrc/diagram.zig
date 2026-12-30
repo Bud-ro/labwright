@@ -248,8 +248,8 @@ fn partType(o: *const Object) ?*const *const Type {
 fn indexes(o: *const Object) void {
     for (o.as.structure.tunnels.items()) |t| {
         if (t.kind != .tunnel) continue;
-        const i = t.as.tunnel.indexer orelse continue;
-        t.as.tunnel.indexes = i.obj_flags.word != 0;
+        if (t.as.tunnel.indexer == null) continue;
+        t.as.tunnel.indexes = t.as.tunnel.tunnel_type == .indexing or t.obj_flags.tunnel.unknown_22;
     }
 }
 

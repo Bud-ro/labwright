@@ -940,6 +940,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         Data => return if (v.kind == .data) v.as.data.* else null,
         else => {
             if (comptime holdsOf(m.id) == .texts) return if (v.kind == .texts) v.as.texts else null;
+            if (comptime @typeInfo(m.T) == .@"enum") return if (v.kind == .number) std.enums.fromInt(m.T, v.as.number) else null;
             if (comptime !isRecord(m.T) and !isRun(m.T)) @compileError("no field converts to a member of " ++ @typeName(m.T));
             _ = fits(m.T, v) orelse return null;
             return try take(d, m.T, v);
@@ -1061,7 +1062,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
         Slice(u8) => .{ .kind = .text, .as = .{ .text = v } },
         Bytes => .{ .kind = .bytes, .as = .{ .bytes = v } },
-        else => @compileError("a list member has no single value"),
+        else => if (@typeInfo(m.T) == .@"enum") .{ .kind = .number, .as = .{ .number = @backingInt(v) } } else @compileError("a list member has no single value"),
     };
 }
 

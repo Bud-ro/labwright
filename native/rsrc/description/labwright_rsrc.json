@@ -1024,8 +1024,9 @@
    {"name":"unknown_1","bit":1,"type":"u19"},
    {"name":"unknown_20","bit":20,"type":"bool"},
    {"name":"unknown_21","bit":21,"type":"bool"},
-   {"name":"unknown_22","bit":22,"type":"u2"},
-   {"name":"indexing","bit":24,"type":"bool"},
+   {"name":"unknown_22","bit":22,"type":"bool"},
+   {"name":"unknown_23","bit":23,"type":"bool"},
+   {"name":"unknown_24","bit":24,"type":"bool"},
    {"name":"unknown_25","bit":25,"type":"u7"}]},
   {"kind":"flags","name":"ShiftRegisterFlags","c_name":"lw_shift_register_flags","backing":"u32","fields":[
    {"name":"indicator","bit":0,"type":"bool","doc":"the terminal the side owns gives its wire a value"},
@@ -1101,6 +1102,9 @@
    {"name":"feedback","value":14,"doc":"a terminal of a feedback node"},
    {"name":"in_place_value","value":15,"doc":"of a border node of class 0x150 of an In Place Element structure, a terminal of the value its dco_agg_ref names, inside or outside the structure: the cluster the left node takes elements out of and the right node puts them back into"},
    {"name":"in_place_element","value":16,"doc":"of such a border node, the terminal inside the structure of an element of the value"}]},
+  {"kind":"enum","name":"TunnelMode","c_name":"lw_tunnel_mode","backing":"i32","bits":32,"open":true,"doc":"How a loop tunnel passes values through the loop, as the pictures of snippets draw it.","values":[
+   {"name":"unstored","value":0,"doc":"the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes"},
+   {"name":"indexing","value":1,"doc":"indexes an array per iteration, drawn with brackets"}]},
   {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
@@ -2048,8 +2052,8 @@
   {"kind":"struct","name":"Tunnel","c_name":"lw_tunnel","size":168,"align":8,"doc":"A tunnel through a structure's border: it owns the terminals of its outer and inner sides.","members":[
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true},
    {"name":"indexer","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":120,"doc":"on a loop, the terminal that indexes an array per iteration"},
-   {"name":"indexes","type":"bool","offset":128,"computed":true,"doc":"of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags hold a bit"},
-   {"name":"tunnel_type","type":"i32","offset":132},
+   {"name":"indexes","type":"bool","offset":128,"computed":true,"doc":"of a loop tunnel, the tunnel indexes an array per iteration: its type is indexing, or where the file stores no type, its obj_flags hold bit 22"},
+   {"name":"tunnel_type","type":{"ref":"TunnelMode"},"offset":132},
    {"name":"default_tunnel_type","type":"i32","offset":136},
    {"name":"tunnel_link_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":144},
    {"name":"condition_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":152,"doc":"on a For Loop, the terminal that decides whether the tunnel takes an iteration's value"},

@@ -1506,9 +1506,9 @@ typedef uint32_t lw_tunnel_flags;
 #define LW_TUNNEL_FLAGS_UNKNOWN_1_SHIFT 1
 #define LW_TUNNEL_FLAGS_UNKNOWN_20 0x100000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_21 0x200000u
-#define LW_TUNNEL_FLAGS_UNKNOWN_22 0xc00000u
-#define LW_TUNNEL_FLAGS_UNKNOWN_22_SHIFT 22
-#define LW_TUNNEL_FLAGS_INDEXING 0x1000000u
+#define LW_TUNNEL_FLAGS_UNKNOWN_22 0x400000u
+#define LW_TUNNEL_FLAGS_UNKNOWN_23 0x800000u
+#define LW_TUNNEL_FLAGS_UNKNOWN_24 0x1000000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_25 0xfe000000u
 #define LW_TUNNEL_FLAGS_UNKNOWN_25_SHIFT 25
 
@@ -1654,6 +1654,14 @@ typedef enum lw_terminal_holder_role : uint8_t {
   // of such a border node, the terminal inside the structure of an element of the value
   LW_TERMINAL_HOLDER_ROLE_IN_PLACE_ELEMENT = 16,
 } lw_terminal_holder_role;
+
+// How a loop tunnel passes values through the loop, as the pictures of snippets draw it.
+typedef enum lw_tunnel_mode : int32_t {
+  // the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes
+  LW_TUNNEL_MODE_UNSTORED = 0,
+  // indexes an array per iteration, drawn with brackets
+  LW_TUNNEL_MODE_INDEXING = 1,
+} lw_tunnel_mode;
 
 typedef enum lw_value_kind : uint32_t {
   LW_VALUE_KIND_NUMBER = 0,
@@ -3671,10 +3679,10 @@ struct lw_tunnel {
   lw_terminal terminal;
   // on a loop, the terminal that indexes an array per iteration
   const lw_object *indexer;
-  // Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags
-  // hold a bit
+  // Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its type is indexing, or
+  // where the file stores no type, its obj_flags hold bit 22
   bool indexes;
-  int32_t tunnel_type;
+  lw_tunnel_mode tunnel_type;
   int32_t default_tunnel_type;
   const lw_object *tunnel_link_ref;
   // on a For Loop, the terminal that decides whether the tunnel takes an iteration's value
@@ -4152,6 +4160,7 @@ static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithm
 static_assert(sizeof(lw_wire_signal_kind) == 2, "lw_wire_signal_kind");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
+static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");

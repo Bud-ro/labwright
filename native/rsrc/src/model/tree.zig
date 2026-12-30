@@ -997,12 +997,10 @@ pub const Tunnel = extern struct {
     terminal: Terminal = .{},
     /// DRAFT: on a loop, the terminal that indexes an array per iteration
     indexer: ?*const Object = null,
-    // TODO: which bit says so is not established: an indexer sets only bits 0, 22 and 24, the tunnel indexes where it
-    // sets any, and bit 24 alone is not enough.
-    /// DRAFT: of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags hold a bit
+    /// DRAFT: of a loop tunnel, the tunnel indexes an array per iteration: its type is indexing, or where the file
+    /// stores no type, its obj_flags hold bit 22
     indexes: bool = false,
-    // TODO: not decoded.
-    tunnel_type: i32 = 0,
+    tunnel_type: Mode = .unstored,
     // TODO: not decoded.
     default_tunnel_type: i32 = 0,
     // TODO: on a case or event structure; what it links is not established.
@@ -1011,6 +1009,17 @@ pub const Tunnel = extern struct {
     condition_ref: ?*const Object = null,
     /// DRAFT: on a flat sequence, the tunnel of the next or previous frame it passes its value to
     peer_ref: ?*const Object = null,
+
+    /// DRAFT: How a loop tunnel passes values through the loop, as the pictures of snippets draw it.
+    pub const Mode = enum(i32) {
+        /// DRAFT: the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it
+        /// indexes
+        unstored = 0,
+        /// DRAFT: indexes an array per iteration, drawn with brackets
+        indexing = 1,
+        // TODO: 2 is drawn with bars across the tunnel; what it does is not established.
+        _,
+    };
 
     pub const Flags = packed struct(u32) {
         /// DRAFT: the terminal the tunnel owns gives its wire a value
@@ -1022,11 +1031,14 @@ pub const Tunnel = extern struct {
         unknown_20: bool = false,
         // TODO: not decoded.
         unknown_21: bool = false,
+        // TODO: set only on a loop tunnel that indexes; alone where the file stores no tunnel type, else with type
+        // indexing, so what it says beyond that is not established.
+        unknown_22: bool = false,
         // TODO: not decoded.
-        unknown_22: u2 = 0,
-        // TODO: named from its use: set on a loop tunnel exactly where it is set on the tunnel's indexer, and the viewer
-        // draws the tunnel hollow.
-        indexing: bool = false,
+        unknown_23: bool = false,
+        // TODO: set only on a loop tunnel that indexes, exactly where it is set on the tunnel's indexer, but not on
+        // every such tunnel.
+        unknown_24: bool = false,
         // TODO: not decoded.
         unknown_25: u7 = 0,
     };

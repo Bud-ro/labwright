@@ -2143,8 +2143,9 @@ extension type const LwTunnelFlags(int bits) {
   int get unknown1 => bits >> 1 & 524287;
   bool get unknown20 => bits & 1048576 != 0;
   bool get unknown21 => bits & 2097152 != 0;
-  int get unknown22 => bits >> 22 & 3;
-  bool get indexing => bits & 16777216 != 0;
+  bool get unknown22 => bits & 4194304 != 0;
+  bool get unknown23 => bits & 8388608 != 0;
+  bool get unknown24 => bits & 16777216 != 0;
   int get unknown25 => bits >> 25 & 127;
 }
 
@@ -2311,6 +2312,23 @@ enum LwTerminalHolderRole {
   int get value => index;
 
   static LwTerminalHolderRole of(int value) => values[value];
+}
+
+/// How a loop tunnel passes values through the loop, as the pictures of snippets draw it. Values not named
+/// here are kept as they are.
+extension type const LwTunnelMode(int value) {
+  /// the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes
+  static const unstored = LwTunnelMode(0);
+
+  /// indexes an array per iteration, drawn with brackets
+  static const indexing = LwTunnelMode(1);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    0 => 'unstored',
+    1 => 'indexing',
+    _ => null,
+  };
 }
 
 enum LwValueKind {
@@ -7463,10 +7481,10 @@ final class LwTunnel extends LwView {
   /// on a loop, the terminal that indexes an array per iteration
   LwObject? get indexer => _maybe(_ptr(address + 120), (p) => LwObject._(p, _owner));
 
-  /// Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags
-  /// hold a bit
+  /// Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its type is indexing, or
+  /// where the file stores no type, its obj_flags hold bit 22
   bool get indexes => _u8(address + 128) != 0;
-  int get tunnelType => _i32(address + 132);
+  LwTunnelMode get tunnelType => LwTunnelMode(_i32(address + 132));
   int get defaultTunnelType => _i32(address + 136);
   LwObject? get tunnelLinkRef => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
 
