@@ -363,8 +363,6 @@ const List<int> kBdBrokenCrossRows = [
 
 const Color kBdTerminalFill = Color(0xFFFFFFCC);
 
-const int kDefaultStructureRgb = 0x7F7F7F;
-
 typedef GlobalHatchOffset = ({int x, int y});
 
 const GlobalHatchOffset kNoHatchOffset = (x: 0, y: 0);
@@ -1537,9 +1535,7 @@ class BdDiagramPainter extends CustomPainter {
       }
       final rect = _rectOf(object);
       final structDisabled = disabledOids.contains(object.oid);
-      final structColor = switch (object.chrome == kDefaultStructureRgb
-          ? null
-          : bdDecodedColor(object.chrome)) {
+      final structColor = switch (bdDecodedColor(object.chrome)) {
         null => null,
         final c => _dimFor(object.oid, c),
       };
