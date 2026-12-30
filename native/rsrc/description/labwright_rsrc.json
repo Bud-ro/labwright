@@ -667,6 +667,19 @@
   {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","bits":8,"doc":"One of the two axes of the heap's coordinates.","values":[
    {"name":"v","value":0},
    {"name":"h","value":1}]},
+  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.","values":[
+   {"name":"none","value":0},
+   {"name":"float","value":1},
+   {"name":"integer","value":2},
+   {"name":"boolean","value":3},
+   {"name":"string","value":4},
+   {"name":"path","value":5},
+   {"name":"refnum","value":6},
+   {"name":"tag","value":7},
+   {"name":"error_cluster","value":8},
+   {"name":"numeric_cluster","value":9},
+   {"name":"cluster","value":10},
+   {"name":"variant","value":11}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},
@@ -1122,6 +1135,11 @@
    {"name":"unknown_1","bit":1,"type":"u15"},
    {"name":"stop_if_true","bit":16,"type":"bool","doc":"the loop stops when the value is true, where clear it continues while the value is true"},
    {"name":"unknown_17","bit":17,"type":"u15"}]},
+  {"kind":"enum","name":"ColorKind","c_name":"lw_color_kind","backing":"u8","bits":8,"values":[
+   {"name":"default","value":0,"doc":"the object or record stores no color: that of its class"},
+   {"name":"rgb","value":1},
+   {"name":"transparent","value":2,"doc":"LabVIEW's transparent color, which it stores as system color 0"},
+   {"name":"system","value":3}]},
   {"kind":"enum","name":"CompoundArithmeticOperation","c_name":"lw_compound_arithmetic_operation","backing":"u8","bits":3,"open":true,"doc":"The operation the node applies to its inputs.","values":[
    {"name":"add","value":0},
    {"name":"multiply","value":1},
@@ -1194,11 +1212,6 @@
    {"name":"reference","value":11},
    {"name":"type","value":12},
    {"name":"data","value":13}]},
-  {"kind":"enum","name":"ColorKind","c_name":"lw_color_kind","backing":"u8","bits":8,"values":[
-   {"name":"default","value":0,"doc":"the object or record stores no color: that of its class"},
-   {"name":"rgb","value":1},
-   {"name":"transparent","value":2,"doc":"LabVIEW's transparent color, which it stores as system color 0"},
-   {"name":"system","value":3}]},
   {"kind":"enum","name":"RouteShape","c_name":"lw_route_shape","backing":"u8","bits":8,"values":[
    {"name":"none","value":0,"doc":"LabVIEW stores no route for the wire"},
    {"name":"point","value":1,"doc":"one point and no run"},
@@ -1260,7 +1273,7 @@
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
    {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":280,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":296,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1278,7 +1291,8 @@
    {"name":"tag_names","type":{"slice":{"ref":"CatalogTagName"}},"offset":216,"doc":"what the resources of each tag hold, ascending by tag"},
    {"name":"produced","type":{"slice":{"ref":"CatalogProduced"}},"offset":232,"doc":"what an output terminal of a built-in function carries where the terminal names no type"},
    {"name":"icon_palettes","type":{"slice":{"ref":"CatalogIconPalette"}},"offset":248,"doc":"the colors of the pixels of an icon at each depth"},
-   {"name":"system_colors","type":{"slice":{"ref":"CatalogSystemColor"}},"offset":264,"doc":"the color LabVIEW draws for each system color whose color is established"}]},
+   {"name":"system_colors","type":{"slice":{"ref":"CatalogSystemColor"}},"offset":264,"doc":"the color LabVIEW draws for each system color whose color is established"},
+   {"name":"type_colors","type":{"slice":{"ref":"CatalogTypeColor"}},"offset":280,"doc":"the color LabVIEW draws a wire in for each kind of value it carries"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1427,6 +1441,9 @@
    {"name":"colors","type":{"slice":"u32"},"offset":8}]},
   {"kind":"struct","name":"CatalogSystemColor","c_name":"lw_catalog_system_color","size":8,"align":4,"doc":"The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.","members":[
    {"name":"index","type":"u8","offset":0},
+   {"name":"color","type":"u32","offset":4}]},
+  {"kind":"struct","name":"CatalogTypeColor","c_name":"lw_catalog_type_color","size":8,"align":4,"members":[
+   {"name":"ink","type":{"ref":"Ink"},"offset":0},
    {"name":"color","type":"u32","offset":4}]},
   {"kind":"struct","name":"Settings","c_name":"lw_settings","size":164,"align":4,"doc":"The settings of a VI or control, which VI Properties shows, and the bits LabVIEW keeps beside them.","members":[
    {"name":"version","type":{"ref":"Version"},"offset":0,"doc":"the version of LabVIEW whose layout the settings follow"},
@@ -1836,14 +1853,21 @@
    {"name":"type_desc_index","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":64},
    {"name":"as","type":{"ref":"ObjectAs"},"offset":72,"tag":"kind","doc":"the member `kind` names, the object's members of its kind; a null pointer for kind `other`"},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":80,"doc":"the fields no member holds, in the order the file stores them"}]},
-  {"kind":"struct","name":"Paint","c_name":"lw_paint","size":48,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
+  {"kind":"struct","name":"Color","c_name":"lw_color","size":5,"align":1,"doc":"A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system colors; in a member of an object or record that stores no such field, the default of its class.","members":[
+   {"name":"kind","type":{"ref":"ColorKind"},"offset":0},
+   {"name":"red","type":"u8","offset":1},
+   {"name":"green","type":"u8","offset":2},
+   {"name":"blue","type":"u8","offset":3},
+   {"name":"index","type":"u8","offset":4,"doc":"of a system color, its index"}]},
+  {"kind":"struct","name":"Paint","c_name":"lw_paint","size":56,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
    {"name":"object","type":{"pointer":{"ref":"Object"}},"offset":0},
    {"name":"part","type":{"ref":"PaintPart"},"offset":8},
    {"name":"flags","type":{"ref":"PaintFlags"},"offset":12},
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
-   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"}]},
+   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a wire, or of a wire terminal, the value its wire carries; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},
@@ -1916,12 +1940,6 @@
   {"kind":"struct","name":"Point","c_name":"lw_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
    {"name":"v","type":"i16","offset":0},
    {"name":"h","type":"i16","offset":2}]},
-  {"kind":"struct","name":"Color","c_name":"lw_color","size":5,"align":1,"doc":"A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system colors; in a member of an object or record that stores no such field, the default of its class.","members":[
-   {"name":"kind","type":{"ref":"ColorKind"},"offset":0},
-   {"name":"red","type":"u8","offset":1},
-   {"name":"green","type":"u8","offset":2},
-   {"name":"blue","type":"u8","offset":3},
-   {"name":"index","type":"u8","offset":4,"doc":"of a system color, its index"}]},
   {"kind":"union","name":"ValueAs","c_name":"lw_value_as","size":16,"align":8,"members":[
    {"name":"number","type":"i32","tags":[0]},
    {"name":"boolean","type":"bool","tags":[1]},

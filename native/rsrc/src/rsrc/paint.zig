@@ -714,6 +714,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (visible) |at| {
         var p = rowOf(rows[at]);
         p.wire = rows[at].object;
+        p.color = wireColor(rows[at].object);
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -781,6 +782,24 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.part = .text;
         try out.append(gpa, p);
     }
+}
+
+/// DRAFT: The kind of value by which LabVIEW colors wire `w`: a tag where it was last drawn as one, else that of
+/// the type of the wire that first carries its value, else of its own, else of the code it was last drawn as.
+pub fn wireInk(w: *const Object) catalog.Ink {
+    const wire = w.as.wire;
+    const drawn = wire.last_signal_kind.code.family();
+    if (drawn == .tag) return .tag;
+    const net = if (wire.net) |n| n.as.wire.type else null;
+    const ink: catalog.Ink = if (net orelse wire.type) |t| types.inkOf(t.*) else .none;
+    return if (ink == .none) types.inkOfFamily(drawn) else ink;
+}
+
+/// DRAFT: The color `catalog.type_colors` gives for the `wireInk` of `w`; the default where `w` is broken or the
+/// table gives none.
+fn wireColor(w: *const Object) model.Color {
+    if (w.as.wire.broken) return .{};
+    return model.Color.of(catalog.typeColor(wireInk(w)) orelse return .{}).?;
 }
 
 /// DRAFT: The length of the base of a coercion dot along its terminal's edge: narrow on a terminal of the part of a
@@ -882,13 +901,14 @@ fn grows(e: *const Object) bool {
     return std.mem.findScalar(*const Object, n.as.node.dco_list.items(), p) != null;
 }
 
-/// DRAFT: Gives each wire terminal row the last shown wire one of whose ends lies on an object of some area, and
-/// each arrow row the object it points at.
+/// DRAFT: Gives each wire terminal row the last shown wire one of whose ends lies on an object of some area and
+/// that wire's color, and each arrow row the object it points at.
 fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
     for (out) |*p| {
         switch (p.part) {
             .whole => if (p.flags.wire_terminal) {
                 p.wire = rows[found.find(p.object).?].wire;
+                if (p.wire) |w| p.color = wireColor(w);
             },
             .arrow => if (arrowTarget(p.object)) |t| {
                 p.target = t;

@@ -2,6 +2,7 @@
 //! give, and what a viewer paints of a heap. Every type is laid out for C.
 
 const Bytes = @import("slice.zig").Bytes;
+const Color = @import("tree.zig").Color;
 const Object = @import("tree.zig").Object;
 const Point = @import("tree.zig").Point;
 const Rect = @import("tree.zig").Rect;
@@ -117,6 +118,9 @@ pub const Paint = extern struct {
     target: ?*const Object = null,
     /// DRAFT: of an arrow, where the object it points at lies
     target_rect: Rect = .{},
+    /// DRAFT: the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a
+    /// wire, or of a wire terminal, the value its wire carries; the default where the row takes no such color
+    color: Color = .{},
 
     pub const Part = enum(u8) {
         /// DRAFT: all of the object that no other row of it paints

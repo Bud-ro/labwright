@@ -7,6 +7,8 @@ import 'package:image/image.dart' as img;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
+        LwColorKind,
+        LwInk,
         LwObjectClass,
         LwImageForm,
         LwObject,
@@ -403,6 +405,11 @@ const int _channelMask = 0xff;
 const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
+const int _rgbMask = 0xFFFFFF;
+
+final int _errorClusterRgb = lwCatalog.typeColors
+    .firstWhere((row) => row.ink == LwInk.errorCluster)
+    .color;
 
 final Map<int, String> _terminalTexts = {
   for (final row in lwCatalog.typeCodes)
@@ -1370,7 +1377,7 @@ class BdDiagramPainter extends CustomPainter {
         continue;
       }
       if (item.object.wire != null) {
-        _drawSceneWire(canvas, item.object, object, drawnSegments);
+        _drawSceneWire(canvas, item, object, drawnSegments);
         _paintWireObject(canvas, object);
         continue;
       }
@@ -1510,6 +1517,7 @@ class BdDiagramPainter extends CustomPainter {
     final object = scene.table.of(wire);
     if (wire == null || object == null) return;
     final (:color, disabled: wireDisabled, errorBraid: _) = _wireInk(
+      item,
       wire,
       object,
     );
@@ -2497,20 +2505,20 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   ({Color color, bool disabled, bool errorBraid}) _wireInk(
+    LwPaint item,
     LwObject wire,
     SceneObject object,
   ) {
-    var color = wire.wire!.broken
+    final painted = item.color;
+    var color = painted.kind == LwColorKind.rgb
+        ? Color.fromARGB(0xFF, painted.red, painted.green, painted.blue)
+        : wire.wire!.broken
         ? kBdBrokenWireColor
-        : wireColor(wire) ?? kBdWireColor;
-    var errorBraid = false;
-    if (measuredWireStyle(wire) == WireStyle.braid) {
-      errorBraid =
-          wireCarriesErrorCluster(wire) ||
-          wireColor(wire) == null ||
-          color == kWireErrorCluster;
-      if (errorBraid) color = kWireErrorCluster;
-    }
+        : kBdWireColor;
+    final errorBraid =
+        measuredWireStyle(wire) == WireStyle.braid &&
+        painted.kind == LwColorKind.rgb &&
+        color.toARGB32() & _rgbMask == _errorClusterRgb;
     final wireDisabled = object.disabled;
     if (wireDisabled) color = bdDimDisabled(color);
     return (color: color, disabled: wireDisabled, errorBraid: errorBraid);
@@ -2518,12 +2526,13 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawSceneWire(
     Canvas canvas,
-    LwObject wire,
+    LwPaint item,
     SceneObject object,
     List<_BdWireSeg> drawn,
   ) {
+    final wire = item.object;
     final style = wireStyle(wire);
-    final (:color, disabled: _, :errorBraid) = _wireInk(wire, object);
+    final (:color, disabled: _, :errorBraid) = _wireInk(item, wire, object);
     final legs = <List<Offset>>[];
     final junctions = {
       for (final point in wire.wire!.junctions) scenePoint(point) - origin,

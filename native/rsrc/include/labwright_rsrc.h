@@ -44,6 +44,7 @@ typedef struct lw_slice_catalog_tag_name lw_slice_catalog_tag_name;
 typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
 typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
 typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
+typedef struct lw_slice_catalog_type_color lw_slice_catalog_type_color;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -85,6 +86,7 @@ typedef struct lw_catalog_produced lw_catalog_produced;
 typedef struct lw_slice_u32 lw_slice_u32;
 typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
 typedef struct lw_catalog_system_color lw_catalog_system_color;
+typedef struct lw_catalog_type_color lw_catalog_type_color;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -163,6 +165,7 @@ typedef union lw_object_flags lw_object_flags;
 typedef union lw_object_as lw_object_as;
 typedef struct lw_slice_field lw_slice_field;
 typedef struct lw_object lw_object;
+typedef struct lw_color lw_color;
 typedef struct lw_paint lw_paint;
 typedef struct lw_text_record lw_text_record;
 typedef struct lw_slice_object_tags lw_slice_object_tags;
@@ -182,7 +185,6 @@ typedef struct lw_flat_class lw_flat_class;
 typedef struct lw_slice_icon_edit_layer lw_slice_icon_edit_layer;
 typedef struct lw_icon_edit lw_icon_edit;
 typedef struct lw_point lw_point;
-typedef struct lw_color lw_color;
 typedef union lw_value_as lw_value_as;
 typedef struct lw_value lw_value;
 typedef struct lw_field lw_field;
@@ -1069,6 +1071,23 @@ typedef enum lw_icon_offset_axis : uint8_t {
   LW_ICON_OFFSET_AXIS_H = 1,
 } lw_icon_offset_axis;
 
+// The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
+// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.
+typedef enum lw_ink : uint8_t {
+  LW_INK_NONE = 0,
+  LW_INK_FLOAT = 1,
+  LW_INK_INTEGER = 2,
+  LW_INK_BOOLEAN = 3,
+  LW_INK_STRING = 4,
+  LW_INK_PATH = 5,
+  LW_INK_REFNUM = 6,
+  LW_INK_TAG = 7,
+  LW_INK_ERROR_CLUSTER = 8,
+  LW_INK_NUMERIC_CLUSTER = 9,
+  LW_INK_CLUSTER = 10,
+  LW_INK_VARIANT = 11,
+} lw_ink;
+
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
   LW_REGION_US = 0,
@@ -1719,6 +1738,15 @@ typedef uint32_t lw_conditional_terminal_flags;
 #define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17 0xfffe0000u
 #define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17_SHIFT 17
 
+typedef enum lw_color_kind : uint8_t {
+  // the object or record stores no color: that of its class
+  LW_COLOR_KIND_DEFAULT = 0,
+  LW_COLOR_KIND_RGB = 1,
+  // LabVIEW's transparent color, which it stores as system color 0
+  LW_COLOR_KIND_TRANSPARENT = 2,
+  LW_COLOR_KIND_SYSTEM = 3,
+} lw_color_kind;
+
 // The operation the node applies to its inputs.
 typedef enum lw_compound_arithmetic_operation : uint8_t {
   LW_COMPOUND_ARITHMETIC_OPERATION_ADD = 0,
@@ -1843,15 +1871,6 @@ typedef enum lw_value_kind : uint32_t {
   LW_VALUE_KIND_TYPE = 12,
   LW_VALUE_KIND_DATA = 13,
 } lw_value_kind;
-
-typedef enum lw_color_kind : uint8_t {
-  // the object or record stores no color: that of its class
-  LW_COLOR_KIND_DEFAULT = 0,
-  LW_COLOR_KIND_RGB = 1,
-  // LabVIEW's transparent color, which it stores as system color 0
-  LW_COLOR_KIND_TRANSPARENT = 2,
-  LW_COLOR_KIND_SYSTEM = 3,
-} lw_color_kind;
 
 typedef enum lw_route_shape : uint8_t {
   // LabVIEW stores no route for the wire
@@ -2064,6 +2083,11 @@ struct lw_slice_catalog_system_color {
   size_t len;
 };
 
+struct lw_slice_catalog_type_color {
+  const lw_catalog_type_color *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2103,6 +2127,8 @@ struct lw_catalog {
   lw_slice_catalog_icon_palette icon_palettes;
   // the color LabVIEW draws for each system color whose color is established
   lw_slice_catalog_system_color system_colors;
+  // the color LabVIEW draws a wire in for each kind of value it carries
+  lw_slice_catalog_type_color type_colors;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2435,6 +2461,11 @@ struct lw_catalog_icon_palette {
 // The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.
 struct lw_catalog_system_color {
   uint8_t index;
+  uint32_t color;
+};
+
+struct lw_catalog_type_color {
+  lw_ink ink;
   uint32_t color;
 };
 
@@ -3242,6 +3273,17 @@ struct lw_object {
   lw_slice_field rest;
 };
 
+// A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
+// colors; in a member of an object or record that stores no such field, the default of its class.
+struct lw_color {
+  lw_color_kind kind;
+  uint8_t red;
+  uint8_t green;
+  uint8_t blue;
+  // of a system color, its index
+  uint8_t index;
+};
+
 // One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list
 // that holds it.
 struct lw_paint {
@@ -3257,6 +3299,9 @@ struct lw_paint {
   const lw_object *target;
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
+  // the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a wire,
+  // or of a wire terminal, the value its wire carries; the default where the row takes no such color
+  lw_color color;
 };
 
 // A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part
@@ -3411,17 +3456,6 @@ struct lw_icon_edit {
 struct lw_point {
   int16_t v;
   int16_t h;
-};
-
-// A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
-// colors; in a member of an object or record that stores no such field, the default of its class.
-struct lw_color {
-  lw_color_kind kind;
-  uint8_t red;
-  uint8_t green;
-  uint8_t blue;
-  // of a system color, its index
-  uint8_t index;
 };
 
 union lw_value_as {
@@ -4533,6 +4567,7 @@ static_assert(sizeof(lw_type_family) == 1, "lw_type_family");
 static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
+static_assert(sizeof(lw_ink) == 1, "lw_ink");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -4575,6 +4610,7 @@ static_assert(sizeof(lw_compound_arithmetic_terminal_flags) == 4, "lw_compound_a
 static_assert(sizeof(lw_bundle_by_name_flags) == 4, "lw_bundle_by_name_flags");
 static_assert(sizeof(lw_build_array_terminal_flags) == 4, "lw_build_array_terminal_flags");
 static_assert(sizeof(lw_conditional_terminal_flags) == 4, "lw_conditional_terminal_flags");
+static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithmetic_operation");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
 static_assert(sizeof(lw_wire_state) == 4, "lw_wire_state");
@@ -4584,7 +4620,6 @@ static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
 static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
 static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
-static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_route_shape) == 1, "lw_route_shape");
 static_assert(sizeof(lw_headings) == 1, "lw_headings");
 static_assert(sizeof(lw_text_mode) == 4, "lw_text_mode");
@@ -4675,7 +4710,11 @@ static_assert(sizeof(lw_slice_catalog_system_color) == 16, "lw_slice_catalog_sys
 static_assert(alignof(lw_slice_catalog_system_color) == 8, "lw_slice_catalog_system_color");
 static_assert(offsetof(lw_slice_catalog_system_color, ptr) == 0, "lw_slice_catalog_system_color.ptr");
 static_assert(offsetof(lw_slice_catalog_system_color, len) == 8, "lw_slice_catalog_system_color.len");
-static_assert(sizeof(lw_catalog) == 280, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_type_color) == 16, "lw_slice_catalog_type_color");
+static_assert(alignof(lw_slice_catalog_type_color) == 8, "lw_slice_catalog_type_color");
+static_assert(offsetof(lw_slice_catalog_type_color, ptr) == 0, "lw_slice_catalog_type_color.ptr");
+static_assert(offsetof(lw_slice_catalog_type_color, len) == 8, "lw_slice_catalog_type_color.len");
+static_assert(sizeof(lw_catalog) == 296, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -4695,6 +4734,7 @@ static_assert(offsetof(lw_catalog, tag_names) == 216, "lw_catalog.tag_names");
 static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
 static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palettes");
 static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_colors");
+static_assert(offsetof(lw_catalog, type_colors) == 280, "lw_catalog.type_colors");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -4886,6 +4926,10 @@ static_assert(sizeof(lw_catalog_system_color) == 8, "lw_catalog_system_color");
 static_assert(alignof(lw_catalog_system_color) == 4, "lw_catalog_system_color");
 static_assert(offsetof(lw_catalog_system_color, index) == 0, "lw_catalog_system_color.index");
 static_assert(offsetof(lw_catalog_system_color, color) == 4, "lw_catalog_system_color.color");
+static_assert(sizeof(lw_catalog_type_color) == 8, "lw_catalog_type_color");
+static_assert(alignof(lw_catalog_type_color) == 4, "lw_catalog_type_color");
+static_assert(offsetof(lw_catalog_type_color, ink) == 0, "lw_catalog_type_color.ink");
+static_assert(offsetof(lw_catalog_type_color, color) == 4, "lw_catalog_type_color.color");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");
@@ -5342,7 +5386,14 @@ static_assert(offsetof(lw_object, dsw) == 60, "lw_object.dsw");
 static_assert(offsetof(lw_object, type_desc_index) == 64, "lw_object.type_desc_index");
 static_assert(offsetof(lw_object, as) == 72, "lw_object.as");
 static_assert(offsetof(lw_object, rest) == 80, "lw_object.rest");
-static_assert(sizeof(lw_paint) == 48, "lw_paint");
+static_assert(sizeof(lw_color) == 5, "lw_color");
+static_assert(alignof(lw_color) == 1, "lw_color");
+static_assert(offsetof(lw_color, kind) == 0, "lw_color.kind");
+static_assert(offsetof(lw_color, red) == 1, "lw_color.red");
+static_assert(offsetof(lw_color, green) == 2, "lw_color.green");
+static_assert(offsetof(lw_color, blue) == 3, "lw_color.blue");
+static_assert(offsetof(lw_color, index) == 4, "lw_color.index");
+static_assert(sizeof(lw_paint) == 56, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
 static_assert(offsetof(lw_paint, part) == 8, "lw_paint.part");
@@ -5351,6 +5402,7 @@ static_assert(offsetof(lw_paint, rect) == 16, "lw_paint.rect");
 static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");
 static_assert(offsetof(lw_paint, target) == 32, "lw_paint.target");
 static_assert(offsetof(lw_paint, target_rect) == 40, "lw_paint.target_rect");
+static_assert(offsetof(lw_paint, color) == 48, "lw_paint.color");
 static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
 static_assert(alignof(lw_text_record) == 8, "lw_text_record");
 static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");
@@ -5456,13 +5508,6 @@ static_assert(sizeof(lw_point) == 4, "lw_point");
 static_assert(alignof(lw_point) == 2, "lw_point");
 static_assert(offsetof(lw_point, v) == 0, "lw_point.v");
 static_assert(offsetof(lw_point, h) == 2, "lw_point.h");
-static_assert(sizeof(lw_color) == 5, "lw_color");
-static_assert(alignof(lw_color) == 1, "lw_color");
-static_assert(offsetof(lw_color, kind) == 0, "lw_color.kind");
-static_assert(offsetof(lw_color, red) == 1, "lw_color.red");
-static_assert(offsetof(lw_color, green) == 2, "lw_color.green");
-static_assert(offsetof(lw_color, blue) == 3, "lw_color.blue");
-static_assert(offsetof(lw_color, index) == 4, "lw_color.index");
 static_assert(sizeof(lw_value_as) == 16, "lw_value_as");
 static_assert(alignof(lw_value_as) == 8, "lw_value_as");
 static_assert(sizeof(lw_value) == 24, "lw_value");

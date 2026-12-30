@@ -1,9 +1,8 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwTypeFamily, LwObject, LwWireSignalKind, LwType, LwTypeCode;
+    show LwTypeFamily, LwObject, LwWireSignalKind, LwTypeCode;
 
-import 'diagram_scene.dart';
 import 'type_kind.dart';
 
 enum WireStyle {
@@ -155,22 +154,7 @@ WireStyle wireStyle(LwObject wire) {
 
 const Color kWireUnresolved = Color(0xFF8A8A8A);
 const Color kWireErrorCluster = Color(0xFF7F7F00);
-const Color kWireRefnum = Color(0xFF007F7F);
-const Color _floatColor = Color(0xFFFF7F00);
-const Color _integerColor = Color(0xFF0000FF);
 const Color _stringColor = Color(0xFFFF00FF);
-const Color _booleanColor = Color(0xFF007F00);
-const Color _pathColor = Color(0xFF007F7F);
-const Color _functionColor = Color(0xFFE8C547);
-
-Color typeCodeColor(int code) => switch (typeFamily(code)) {
-  LwTypeFamily.float || LwTypeFamily.complex => _floatColor,
-  LwTypeFamily.integer || LwTypeFamily.enumeration => _integerColor,
-  LwTypeFamily.string => _stringColor,
-  LwTypeFamily.boolean => _booleanColor,
-  LwTypeFamily.path => _pathColor,
-  LwTypeFamily.other || LwTypeFamily.void$ || _ => kWireUnresolved,
-};
 
 Color clusterTint(List<int> members, {required bool errorCluster}) =>
     errorCluster
@@ -180,47 +164,3 @@ Color clusterTint(List<int> members, {required bool errorCluster}) =>
       )
     ? _stringColor
     : kWireUnresolved;
-
-Color _typeColor(LwType type, {bool element = true}) {
-  final r = type.resolved;
-  final e = element ? type.array?.element : null;
-  if (e != null) {
-    final members = sceneMemberCodes(e.resolved);
-    if (members.isNotEmpty) {
-      return clusterTint(members, errorCluster: e.errorCluster);
-    }
-    return typeCodeColor(e.resolved.code.value);
-  }
-  final members = sceneMemberCodes(r);
-  if (members.isNotEmpty) {
-    return clusterTint(members, errorCluster: type.errorCluster);
-  }
-  return typeCodeColor(r.code.value);
-}
-
-Color? _signalColor(LwObject wire) {
-  final kind = _kind(wire);
-  if (kind.bits == 0) return null;
-  final code = kind.code.value;
-  if (typeFamily(code) == LwTypeFamily.refnum) return kWireRefnum;
-  if (typeFamily(code) == LwTypeFamily.function) return _functionColor;
-  return typeCodeColor(code);
-}
-
-Color? wireColor(LwObject wire) {
-  final w = wire.wire!;
-  final net = w.net?.wire?.type ?? w.type;
-  for (final c in [if (net != null) _typeColor(net), _signalColor(wire)]) {
-    if (c != null && c != kWireUnresolved) return c;
-  }
-  return null;
-}
-
-bool wireCarriesErrorCluster(LwObject wire) {
-  final w = wire.wire!;
-  for (final t in [...w.terminals, ...?w.net?.wire?.terminals]) {
-    final type = t?.typeDescIndex ?? t?.terminalHolder?.dcoRef?.typeDescIndex;
-    if (type != null && type.errorCluster) return true;
-  }
-  return false;
-}

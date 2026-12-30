@@ -499,6 +499,35 @@ pub fn resolved(t: *const Type) *const Type {
     return at;
 }
 
+/// DRAFT: The kind of value by which LabVIEW colors a wire that carries `t`: see `catalog.Ink`.
+pub fn inkOf(t: *const Type) catalog.Ink {
+    var r = resolved(t);
+    while (r.code.shape() == .array) r = resolved(r.as.array.element);
+    if (isErrorCluster(r)) return .error_cluster;
+    if (r.code.family() != .cluster) return inkOfFamily(r.code.family());
+    return for (r.as.cluster.members.items()) |m| {
+        switch (resolved(m).code.family()) {
+            .float, .complex, .integer, .enumeration, .fixed_point => {},
+            else => break .cluster,
+        }
+    } else .numeric_cluster;
+}
+
+/// DRAFT: The kind of value by which LabVIEW colors a wire of a type of family `f` that is no cluster.
+pub fn inkOfFamily(f: Type.Family) catalog.Ink {
+    return switch (f) {
+        .float, .complex => .float,
+        .integer, .enumeration => .integer,
+        .boolean => .boolean,
+        .string => .string,
+        .path => .path,
+        .refnum => .refnum,
+        .variant => .variant,
+        .tag => .tag,
+        .other, .void, .fixed_point, .picture, .array, .cluster, .function, .typedef => .none,
+    };
+}
+
 /// DRAFT: Whether `t` is LabVIEW's error cluster: a cluster of a boolean, a 32-bit integer and a string, in that
 /// order, each after its typedefs.
 pub fn isErrorCluster(t: *const Type) bool {

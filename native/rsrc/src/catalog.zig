@@ -1411,6 +1411,35 @@ pub fn systemColor(index: u8) ?u32 {
     return null;
 }
 
+/// DRAFT: The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
+/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.
+pub const Ink = enum(u8) { none, float, integer, boolean, string, path, refnum, tag, error_cluster, numeric_cluster, cluster, variant };
+
+pub const TypeColor = struct { ink: Ink, color: u32 };
+
+/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws a wire of each kind of value.
+pub const type_colors = [_]TypeColor{
+    .{ .ink = .float, .color = 0xff7f00 },
+    .{ .ink = .integer, .color = 0x0000ff },
+    .{ .ink = .boolean, .color = 0x007f00 },
+    .{ .ink = .string, .color = 0xff00ff },
+    .{ .ink = .path, .color = 0x007f7f },
+    .{ .ink = .refnum, .color = 0x007f7f },
+    .{ .ink = .error_cluster, .color = 0x7f7f00 },
+    .{ .ink = .numeric_cluster, .color = 0x993300 },
+    .{ .ink = .cluster, .color = 0xff00ff },
+    .{ .ink = .variant, .color = 0x7f007f },
+    .{ .ink = .tag, .color = 0x7f007f },
+};
+
+/// DRAFT: The color `type_colors` gives for `ink`; null where it gives none.
+pub fn typeColor(ink: Ink) ?u32 {
+    for (type_colors) |t| {
+        if (t.ink == ink) return t.color;
+    }
+    return null;
+}
+
 /// DRAFT: The colors of the pixels of an icon at `depth`, each 0xRRGGBB, by the index a pixel holds.
 pub const IconPalette = struct { depth: Icon.Depth, colors: []const u32 };
 

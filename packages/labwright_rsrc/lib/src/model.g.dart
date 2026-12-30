@@ -1476,6 +1476,28 @@ enum LwIconOffsetAxis {
   static LwIconOffsetAxis of(int value) => values[value];
 }
 
+/// The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
+/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another.
+enum LwInk {
+  none,
+  float,
+  integer,
+  boolean,
+  string,
+  path,
+  refnum,
+  tag,
+  errorCluster,
+  numericCluster,
+  cluster,
+  variant,
+  ;
+
+  int get value => index;
+
+  static LwInk of(int value) => values[value];
+}
+
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
 extension type const LwRegion(int value) {
   static const us = LwRegion(0);
@@ -2410,6 +2432,21 @@ extension type const LwConditionalTerminalFlags(int bits) {
   int get unknown17 => bits >> 17 & 32767;
 }
 
+enum LwColorKind {
+  /// the object or record stores no color: that of its class
+  default$,
+  rgb,
+
+  /// LabVIEW's transparent color, which it stores as system color 0
+  transparent,
+  system,
+  ;
+
+  int get value => index;
+
+  static LwColorKind of(int value) => values[value];
+}
+
 /// The operation the node applies to its inputs. Values not named here are kept as they are.
 extension type const LwCompoundArithmeticOperation(int value) {
   static const add = LwCompoundArithmeticOperation(0);
@@ -2587,21 +2624,6 @@ enum LwValueKind {
   int get value => index;
 
   static LwValueKind of(int value) => values[value];
-}
-
-enum LwColorKind {
-  /// the object or record stores no color: that of its class
-  default$,
-  rgb,
-
-  /// LabVIEW's transparent color, which it stores as system color 0
-  transparent,
-  system,
-  ;
-
-  int get value => index;
-
-  static LwColorKind of(int value) => values[value];
 }
 
 enum LwRouteShape {
@@ -2818,6 +2840,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct produced;
   external LwSliceStruct iconPalettes;
   external LwSliceStruct systemColors;
+  external LwSliceStruct typeColors;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -2889,6 +2912,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogSystemColor> get systemColors =>
       LwSlice<LwCatalogSystemColor>._(address + 264, 8, LwCatalogSystemColor._, _owner);
 
+  /// the color LabVIEW draws a wire in for each kind of value it carries
+  List<LwCatalogTypeColor> get typeColors =>
+      LwSlice<LwCatalogTypeColor>._(address + 280, 8, LwCatalogTypeColor._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -2909,6 +2936,7 @@ final class LwCatalog extends LwView {
     ('produced', _refs('CatalogProduced', produced)),
     ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
     ('system_colors', _refs('CatalogSystemColor', systemColors)),
+    ('type_colors', _refs('CatalogTypeColor', typeColors)),
   ];
 }
 
@@ -3762,6 +3790,23 @@ final class LwCatalogSystemColor extends LwView {
   List<(String, Object?)> get memberValues => [('index', index), ('color', color)];
 }
 
+final class LwCatalogTypeColorStruct extends Struct {
+  @Uint8()
+  external int ink;
+  @Uint32()
+  external int color;
+}
+
+final class LwCatalogTypeColor extends LwView {
+  LwCatalogTypeColor._(super.address, super.owner) : super._();
+
+  LwInk get ink => LwInk.of(_u8(address));
+  int get color => _u32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('ink', ink), ('color', color)];
+}
+
 final class LwSettingsStruct extends Struct {
   external LwVersionStruct version;
   @Uint32()
@@ -3958,7 +4003,7 @@ final class LwPanel extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the front panel, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 56, LwPaint._, _owner);
 
   /// the title of the front panel's window; empty when the window shows the VI's name
   String get windowTitle => _text(address + 24);
@@ -4004,7 +4049,7 @@ final class LwDiagram extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the block diagram, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 48, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 56, LwPaint._, _owner);
 
   /// what the block diagram links to
   List<LwLink> get links => LwSlice<LwLink>._(address + 24, 64, LwLink._, _owner);
@@ -6099,6 +6144,42 @@ final class LwObject extends LwView {
   ];
 }
 
+final class LwColorStruct extends Struct {
+  @Uint8()
+  external int kind;
+  @Uint8()
+  external int red;
+  @Uint8()
+  external int green;
+  @Uint8()
+  external int blue;
+  @Uint8()
+  external int index;
+}
+
+/// A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
+/// colors; in a member of an object or record that stores no such field, the default of its class.
+final class LwColor extends LwView {
+  LwColor._(super.address, super.owner) : super._();
+
+  LwColorKind get kind => LwColorKind.of(_u8(address));
+  int get red => _u8(address + 1);
+  int get green => _u8(address + 2);
+  int get blue => _u8(address + 3);
+
+  /// of a system color, its index
+  int get index => _u8(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('kind', kind),
+    ('red', red),
+    ('green', green),
+    ('blue', blue),
+    ('index', index),
+  ];
+}
+
 final class LwPaintStruct extends Struct {
   external Pointer<LwObjectStruct> object;
   @Uint8()
@@ -6109,6 +6190,7 @@ final class LwPaintStruct extends Struct {
   external Pointer<LwObjectStruct> wire;
   external Pointer<LwObjectStruct> target;
   external LwRectStruct targetRect;
+  external LwColorStruct color;
 }
 
 /// One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list
@@ -6133,6 +6215,10 @@ final class LwPaint extends LwView {
   /// of an arrow, where the object it points at lies
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
+  /// the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a wire,
+  /// or of a wire terminal, the value its wire carries; the default where the row takes no such color
+  LwColor get color => LwColor._(address + 48, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('object', _ref('Object', object)),
@@ -6142,6 +6228,7 @@ final class LwPaint extends LwView {
     ('wire', _ref('Object', wire)),
     ('target', _ref('Object', target)),
     ('target_rect', _ref('Rect', targetRect)),
+    ('color', _ref('Color', color)),
   ];
 }
 
@@ -6530,42 +6617,6 @@ final class LwPoint extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
-}
-
-final class LwColorStruct extends Struct {
-  @Uint8()
-  external int kind;
-  @Uint8()
-  external int red;
-  @Uint8()
-  external int green;
-  @Uint8()
-  external int blue;
-  @Uint8()
-  external int index;
-}
-
-/// A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
-/// colors; in a member of an object or record that stores no such field, the default of its class.
-final class LwColor extends LwView {
-  LwColor._(super.address, super.owner) : super._();
-
-  LwColorKind get kind => LwColorKind.of(_u8(address));
-  int get red => _u8(address + 1);
-  int get green => _u8(address + 2);
-  int get blue => _u8(address + 3);
-
-  /// of a system color, its index
-  int get index => _u8(address + 4);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('kind', kind),
-    ('red', red),
-    ('green', green),
-    ('blue', blue),
-    ('index', index),
-  ];
 }
 
 final class LwValueAsUnion extends Union {
@@ -9517,6 +9568,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogProduced' => LwCatalogProduced._(address, owner).memberValues,
   'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
   'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
+  'CatalogTypeColor' => LwCatalogTypeColor._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -9563,6 +9615,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'LlbListing' => LwLlbListing._(address, owner).memberValues,
   'LlbMember' => LwLlbMember._(address, owner).memberValues,
   'Object' => LwObject._(address, owner).memberValues,
+  'Color' => LwColor._(address, owner).memberValues,
   'Paint' => LwPaint._(address, owner).memberValues,
   'TextRecord' => LwTextRecord._(address, owner).memberValues,
   'Bookmarks' => LwBookmarks._(address, owner).memberValues,
@@ -9577,7 +9630,6 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'FlatClass' => LwFlatClass._(address, owner).memberValues,
   'IconEdit' => LwIconEdit._(address, owner).memberValues,
   'Point' => LwPoint._(address, owner).memberValues,
-  'Color' => LwColor._(address, owner).memberValues,
   'Value' => LwValue._(address, owner).memberValues,
   'Field' => LwField._(address, owner).memberValues,
   'Bookmark' => LwBookmark._(address, owner).memberValues,
@@ -9713,6 +9765,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
   'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
+  'CatalogTypeColor': sizeOf<LwCatalogTypeColorStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),
@@ -9765,6 +9818,7 @@ Map<String, int> get lwStructSizes => {
   'ObjectFlags': sizeOf<LwObjectFlagsUnion>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
+  'Color': sizeOf<LwColorStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
   'TextRecord': sizeOf<LwTextRecordStruct>(),
   'Bookmarks': sizeOf<LwBookmarksStruct>(),
@@ -9779,7 +9833,6 @@ Map<String, int> get lwStructSizes => {
   'FlatClass': sizeOf<LwFlatClassStruct>(),
   'IconEdit': sizeOf<LwIconEditStruct>(),
   'Point': sizeOf<LwPointStruct>(),
-  'Color': sizeOf<LwColorStruct>(),
   'ValueAs': sizeOf<LwValueAsUnion>(),
   'Value': sizeOf<LwValueStruct>(),
   'Field': sizeOf<LwFieldStruct>(),
