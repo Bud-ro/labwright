@@ -20,6 +20,7 @@ const Type = types.Type;
 const Variant = types.Variant;
 const ClassInstance = types.ClassInstance;
 const FlattenedTag = types.FlattenedTag;
+const Instruction = @import("../model/pictures.zig").Instruction;
 const Version = @import("../model/versions.zig").Version;
 
 const max_depth = 64;
@@ -143,16 +144,7 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
         // holds is not decoded.
         .ptr => return block(c, if (c.atLeast(8, 6, 0)) 0 else handle_len, v),
         .ptr_to => return block(c, handle_len, v),
-        // TODO: a picture held as a count of bytes and the bytes, kept whole; the drawing they hold is not decoded.
-        .picture => {
-            if (!C.reads) return c.run(v.as.typed.len, &v.as.typed);
-            const start = c.at;
-            var n: u32 = undefined;
-            try c.int(u32, &n);
-            c.at = start;
-            v.* = .{ .kind = .typed, .as = .{ .typed = .empty } };
-            try c.run(@as(usize, n) + count_len, &v.as.typed);
-        },
+        .picture => return picture(c, v),
         .repeated_block => {
             const n = t.as.block_of.count;
             if (C.reads) {
@@ -191,6 +183,43 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
         },
         else => return C.refused,
     }
+}
+
+const instruction_head_len = 6;
+
+/// DRAFT: Reads or writes a value of a picture type: a word that counts the bytes of its instructions, then each
+/// instruction, its opcode and a word that counts the bytes after it.
+fn picture(c: anytype, v: *Data) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    var n: u32 = 0;
+    if (!C.reads) {
+        for (v.as.picture.items()) |i| n = std.math.add(u32, n, std.math.cast(u32, instruction_head_len + i.bytes.len) orelse return C.refused) catch return C.refused;
+    }
+    try c.int(u32, &n);
+    if (!C.reads) {
+        for (v.as.picture.items()) |*i| try instruction(c, @constCast(i));
+        return;
+    }
+    if (n > c.body.len - c.at) return C.refused;
+    const end = c.at + n;
+    var count: usize = 0;
+    var at = c.at;
+    while (at < end) : (count += 1) {
+        if (end - at < instruction_head_len) return C.refused;
+        const len = std.mem.readInt(u32, c.body[at + 2 ..][0..count_len], .big);
+        if (len > end - at - instruction_head_len) return C.refused;
+        at += instruction_head_len + len;
+    }
+    const all = try c.arena.alloc(Instruction, count);
+    for (all) |*i| try instruction(c, i);
+    v.* = .{ .kind = .picture, .as = .{ .picture = .of(all) } };
+}
+
+fn instruction(c: anytype, i: *Instruction) @TypeOf(c.*).Error!void {
+    var op: u16 = @backingInt(i.opcode);
+    try c.int(u16, &op);
+    i.opcode = @fromBackingInt(op);
+    try c.bytes(u32, &i.bytes);
 }
 
 fn static(code: catalog.TypeCode) Type {
@@ -570,7 +599,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Dat
             for (members, all) |m, *x| x.* = try default(arena, m);
             v.as = .{ .cluster = .of(all) };
         },
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => return .empty,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point, .picture => return .empty,
     }
     return v;
 }
@@ -593,7 +622,7 @@ pub fn isDefault(of: *const Type, v: Data) bool {
         .cluster => for (t.as.cluster.members.items(), v.as.cluster.items()) |m, x| {
             if (!isDefault(m, x)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point, .picture => false,
     };
 }
 
@@ -608,7 +637,7 @@ fn hasDefault(of: *const Type) bool {
         .cluster => t.code == .cluster and for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
         } else true,
-        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point => false,
+        .typed, .bytes, .object, .timestamp, .path, .refnum, .variant, .class_instance, .flattened_tag, .fixed_point, .picture => false,
     };
 }
 
@@ -632,7 +661,8 @@ fn kindOf(t: *const Type) Data.Kind {
             .refnum => if (t.as.refnum.kind == .class_instance) .class_instance else if (t.as.refnum.kind == .user_defined_tag_flattened) .flattened_tag else if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
             .variant => .variant,
             .fixed_point => .fixed_point,
-            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
+            .picture => .picture,
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
         },
     };
 }

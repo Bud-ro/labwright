@@ -2101,7 +2101,7 @@ fn leastBytes(t: *const Type, v: Data, buf: *[max_typed]u8) ?[]const u8 {
             @memcpy(buf[0..len], all[8 - len ..]);
             return buf[0..len];
         },
-        .typed, .boolean, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .class_instance, .flattened_tag, .object => return null,
+        .typed, .boolean, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .class_instance, .flattened_tag, .object, .picture => return null,
     }
 }
 

@@ -20,6 +20,23 @@ pub const Icon = extern struct {
     pub const Depth = enum(u32) { one = 1, four = 4, eight = 8 };
 };
 
+/// DRAFT: A drawing instruction of a value of LabVIEW's picture type, which holds its instructions one after another:
+/// its opcode and the bytes after the word that counts them.
+pub const Instruction = extern struct {
+    opcode: Opcode,
+    // TODO: the operands of the instructions are not decoded.
+    bytes: Bytes,
+
+    // TODO: the opcodes 0x04, 0x09, 0x0a, 0x10, 0x12, 0x1f and 0x29 are stored; what they draw is not established.
+    pub const Opcode = enum(u16) {
+        /// DRAFT: a pixel map: a word that counts its pixels' bytes, its bounds, its depth and its pixels
+        pixmap = 0x1d,
+        /// DRAFT: a pixel map and its mask
+        masked_pixmap = 0x28,
+        _,
+    };
+};
+
 /// DRAFT: A picture of a document, a whole PNG or MNG file.
 pub const Picture = extern struct {
     id: i32,

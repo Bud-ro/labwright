@@ -256,8 +256,6 @@ fn pascalsIn(bytes: []const u8) ?usize {
     return if (at == bytes.len) n else null;
 }
 
-const pixmap_opcode = 0x1d;
-const masked_opcode = 0x28;
 const instruction_len = 6;
 const pixmap_head_len = 24;
 
@@ -270,10 +268,10 @@ fn pictureForm(bytes: []const u8) info.IconEdit.Layer.Picture.Form {
     const body = std.mem.readInt(u32, bytes[2..6], .big);
     const pixels = std.mem.readInt(u32, bytes[6..10], .big);
     const room = bytes.len - instruction_len - pixmap_head_len;
-    const form: info.IconEdit.Layer.Picture.Form = switch (op) {
-        pixmap_opcode => .pixmap,
-        masked_opcode => .masked,
-        else => return .other,
+    const form: info.IconEdit.Layer.Picture.Form = switch (@as(pictures.Instruction.Opcode, @fromBackingInt(op))) {
+        .pixmap => .pixmap,
+        .masked_pixmap => .masked,
+        _ => return .other,
     };
     if (body != bytes.len - instruction_len or pixels > room or (form == .pixmap and pixels != room)) return .other;
     return form;
@@ -283,7 +281,7 @@ fn iconPicture(c: anytype, v: *info.IconEdit.Layer.Picture) @TypeOf(c.*).Error!v
     const C = @TypeOf(c.*);
     if (C.reads) v.* = .{ .form = pictureForm(c.body[c.at..]) };
     if (v.form == .other) return c.rest(&v.unknown);
-    var op: u16 = if (v.form == .pixmap) pixmap_opcode else masked_opcode;
+    var op: u16 = @backingInt(if (v.form == .pixmap) pictures.Instruction.Opcode.pixmap else .masked_pixmap);
     try c.int(u16, &op);
     var body = std.math.cast(u32, pixmap_head_len + v.pixels.len + v.mask.len) orelse return C.refused;
     try c.int(u32, &body);

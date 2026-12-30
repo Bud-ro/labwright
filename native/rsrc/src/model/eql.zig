@@ -116,7 +116,7 @@ fn sameData(a: Data, b: Data) bool {
     if (a.kind != b.kind) return false;
     switch (a.kind) {
         .object => return sameObject(a.as.object, b.as.object),
-        inline .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .class_instance, .flattened_tag, .fixed_point => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
+        inline .typed, .boolean, .integer, .single, .double, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .class_instance, .flattened_tag, .fixed_point, .picture => |k| return eql(@field(a.as, @tagName(k)), @field(b.as, @tagName(k))),
     }
 }
 

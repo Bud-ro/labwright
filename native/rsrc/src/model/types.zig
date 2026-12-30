@@ -5,6 +5,7 @@ const std = @import("std");
 
 const Bytes = @import("slice.zig").Bytes;
 const catalog = @import("../catalog.zig");
+const Instruction = @import("pictures.zig").Instruction;
 const Object = @import("tree.zig").Object;
 const Path = @import("links.zig").Path;
 const Slice = @import("slice.zig").Slice;
@@ -277,7 +278,7 @@ pub const Type = extern struct {
 pub const Data = extern struct {
     kind: Kind,
     as: extern union {
-        // TODO: the bytes of a value of the object's type that is not read yet: of a variant, a picture, a refnum
+        // TODO: the bytes of a value of the object's type that is not read yet: of a variant, a refnum
         // or a measure of a kind whose flattened form is not decoded or a type that holds one, or of an object whose
         // type is not known; in a data space, also of a block or a pointer.
         typed: Bytes,
@@ -314,9 +315,11 @@ pub const Data = extern struct {
         fixed_point: u64,
         /// DRAFT: of an entry of a data space, the object that holds its value
         object: *const Object,
+        /// DRAFT: a value of a picture type: its drawing instructions, in order
+        picture: Slice(Instruction),
     },
 
-    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, class_instance, flattened_tag, fixed_point, object };
+    pub const Kind = enum(u32) { typed, boolean, integer, single, double, extended, complex_single, complex_double, text, bytes, timestamp, path, refnum, array, cluster, variant, class_instance, flattened_tag, fixed_point, object, picture };
 
     /// DRAFT: A value of no bytes, of a field that holds a value of its object's type.
     pub const empty: Data = .{ .kind = .typed, .as = .{ .typed = .empty } };

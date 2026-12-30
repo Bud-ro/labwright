@@ -111,6 +111,7 @@ typedef struct lw_metafile lw_metafile;
 typedef struct lw_slice_symbol lw_slice_symbol;
 typedef struct lw_page_setup lw_page_setup;
 typedef struct lw_timestamp lw_timestamp;
+typedef struct lw_slice_instruction lw_slice_instruction;
 typedef union lw_data_as lw_data_as;
 typedef struct lw_data lw_data;
 typedef struct lw_slice_variant_attribute lw_slice_variant_attribute;
@@ -270,6 +271,7 @@ typedef struct lw_data_elements lw_data_elements;
 typedef struct lw_slice_class_instance_level lw_slice_class_instance_level;
 typedef struct lw_class_instance lw_class_instance;
 typedef struct lw_flattened_tag lw_flattened_tag;
+typedef struct lw_instruction lw_instruction;
 typedef struct lw_class_owner lw_class_owner;
 typedef struct lw_slice_target lw_slice_target;
 typedef struct lw_class_ancestor lw_class_ancestor;
@@ -1491,6 +1493,7 @@ typedef enum lw_data_kind : uint32_t {
   LW_DATA_KIND_FLATTENED_TAG = 17,
   LW_DATA_KIND_FIXED_POINT = 18,
   LW_DATA_KIND_OBJECT = 19,
+  LW_DATA_KIND_PICTURE = 20,
 } lw_data_kind;
 
 // The obj_flags of a node of a built-in function, whose meaning depends on the function.
@@ -1762,6 +1765,13 @@ typedef uint32_t lw_type_function_parameter_flags;
 #define LW_TYPE_FUNCTION_PARAMETER_FLAGS_BIT_15 0x8000u
 #define LW_TYPE_FUNCTION_PARAMETER_FLAGS_HIGH 0xffff0000u
 #define LW_TYPE_FUNCTION_PARAMETER_FLAGS_HIGH_SHIFT 16
+
+typedef enum lw_instruction_opcode : uint16_t {
+  // a pixel map: a word that counts its pixels' bytes, its bounds, its depth and its pixels
+  LW_INSTRUCTION_OPCODE_PIXMAP = 29,
+  // a pixel map and its mask
+  LW_INSTRUCTION_OPCODE_MASKED_PIXMAP = 40,
+} lw_instruction_opcode;
 
 typedef enum lw_color_kind : uint8_t {
   // the object or record stores no color: that of its class
@@ -2613,6 +2623,11 @@ struct lw_timestamp {
   uint64_t fraction;
 };
 
+struct lw_slice_instruction {
+  const lw_instruction *ptr;
+  size_t len;
+};
+
 union lw_data_as {
   lw_slice_u8 typed;
   bool boolean;
@@ -2647,6 +2662,8 @@ union lw_data_as {
   uint64_t fixed_point;
   // of an entry of a data space, the object that holds its value
   const lw_object *object;
+  // a value of a picture type: its drawing instructions, in order
+  lw_slice_instruction picture;
 };
 
 // A value of a LabVIEW type: `kind` says which member of `as` holds it.
@@ -4166,6 +4183,13 @@ struct lw_flattened_tag {
   lw_slice_u8 unknown_tail;
 };
 
+// A drawing instruction of a value of LabVIEW's picture type, which holds its instructions one after another:
+// its opcode and the bytes after the word that counts them.
+struct lw_instruction {
+  lw_instruction_opcode opcode;
+  lw_slice_u8 bytes;
+};
+
 struct lw_class_owner {
   lw_slice_slice_u8 name;
   lw_path path;
@@ -4369,6 +4393,7 @@ static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
 static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
+static_assert(sizeof(lw_instruction_opcode) == 2, "lw_instruction_opcode");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_route_shape) == 1, "lw_route_shape");
 static_assert(sizeof(lw_headings) == 1, "lw_headings");
@@ -4879,6 +4904,10 @@ static_assert(sizeof(lw_timestamp) == 16, "lw_timestamp");
 static_assert(alignof(lw_timestamp) == 8, "lw_timestamp");
 static_assert(offsetof(lw_timestamp, seconds) == 0, "lw_timestamp.seconds");
 static_assert(offsetof(lw_timestamp, fraction) == 8, "lw_timestamp.fraction");
+static_assert(sizeof(lw_slice_instruction) == 16, "lw_slice_instruction");
+static_assert(alignof(lw_slice_instruction) == 8, "lw_slice_instruction");
+static_assert(offsetof(lw_slice_instruction, ptr) == 0, "lw_slice_instruction.ptr");
+static_assert(offsetof(lw_slice_instruction, len) == 8, "lw_slice_instruction.len");
 static_assert(sizeof(lw_data_as) == 16, "lw_data_as");
 static_assert(alignof(lw_data_as) == 8, "lw_data_as");
 static_assert(sizeof(lw_data) == 24, "lw_data");
@@ -5766,6 +5795,10 @@ static_assert(offsetof(lw_flattened_tag, unknown_text_0) == 16, "lw_flattened_ta
 static_assert(offsetof(lw_flattened_tag, unknown_text_1) == 32, "lw_flattened_tag.unknown_text_1");
 static_assert(offsetof(lw_flattened_tag, unknown_word) == 48, "lw_flattened_tag.unknown_word");
 static_assert(offsetof(lw_flattened_tag, unknown_tail) == 56, "lw_flattened_tag.unknown_tail");
+static_assert(sizeof(lw_instruction) == 24, "lw_instruction");
+static_assert(alignof(lw_instruction) == 8, "lw_instruction");
+static_assert(offsetof(lw_instruction, opcode) == 0, "lw_instruction.opcode");
+static_assert(offsetof(lw_instruction, bytes) == 8, "lw_instruction.bytes");
 static_assert(sizeof(lw_class_owner) == 48, "lw_class_owner");
 static_assert(alignof(lw_class_owner) == 8, "lw_class_owner");
 static_assert(offsetof(lw_class_owner, name) == 0, "lw_class_owner.name");

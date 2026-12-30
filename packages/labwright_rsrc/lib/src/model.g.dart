@@ -2128,6 +2128,7 @@ enum LwDataKind {
   flattenedTag,
   fixedPoint,
   object,
+  picture,
   ;
 
   int get value => index;
@@ -2452,6 +2453,22 @@ extension type const LwTypeFunctionParameterFlags(int bits) {
   bool get bit14 => bits & 16384 != 0;
   bool get bit15 => bits & 32768 != 0;
   int get high => bits >> 16 & 65535;
+}
+
+/// Values not named here are kept as they are.
+extension type const LwInstructionOpcode(int value) {
+  /// a pixel map: a word that counts its pixels' bytes, its bounds, its depth and its pixels
+  static const pixmap = LwInstructionOpcode(29);
+
+  /// a pixel map and its mask
+  static const maskedPixmap = LwInstructionOpcode(40);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    29 => 'pixmap',
+    40 => 'maskedPixmap',
+    _ => null,
+  };
 }
 
 enum LwColorKind {
@@ -4178,6 +4195,7 @@ final class LwDataAsUnion extends Union {
   @Uint64()
   external int fixedPoint;
   external Pointer<LwObjectStruct> object;
+  external LwSliceStruct picture;
 }
 
 final class LwDataStruct extends Struct {
@@ -4258,6 +4276,10 @@ final class LwData extends LwView {
   /// Null unless `kind` selects it: of an entry of a data space, the object that holds its value
   LwObject? get object => _u32(address) == 19 ? LwObject._(_ptr(address + 8), _owner) : null;
 
+  /// Null unless `kind` selects it: a value of a picture type: its drawing instructions, in order
+  List<LwInstruction>? get picture =>
+      _u32(address) == 20 ? LwSlice<LwInstruction>._(address + 8, 24, LwInstruction._, _owner) : null;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('kind', kind),
@@ -4281,6 +4303,7 @@ final class LwData extends LwView {
     ('flattened_tag', _ref('FlattenedTag', flattenedTag)),
     ('fixed_point', fixedPoint),
     ('object', _ref('Object', object)),
+    ('picture', _refs('Instruction', picture)),
   ];
 }
 
@@ -8759,6 +8782,24 @@ final class LwFlattenedTag extends LwView {
   ];
 }
 
+final class LwInstructionStruct extends Struct {
+  @Uint16()
+  external int opcode;
+  external LwSliceStruct bytes;
+}
+
+/// A drawing instruction of a value of LabVIEW's picture type, which holds its instructions one after
+/// another: its opcode and the bytes after the word that counts them.
+final class LwInstruction extends LwView {
+  LwInstruction._(super.address, super.owner) : super._();
+
+  LwInstructionOpcode get opcode => LwInstructionOpcode(_u16(address));
+  Uint8List get bytes => _u8s(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('opcode', opcode), ('bytes', bytes)];
+}
+
 final class LwClassOwnerStruct extends Struct {
   external LwSliceStruct name;
   external LwPathStruct path;
@@ -9244,6 +9285,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'DataElements' => LwDataElements._(address, owner).memberValues,
   'ClassInstance' => LwClassInstance._(address, owner).memberValues,
   'FlattenedTag' => LwFlattenedTag._(address, owner).memberValues,
+  'Instruction' => LwInstruction._(address, owner).memberValues,
   'ClassOwner' => LwClassOwner._(address, owner).memberValues,
   'ClassAncestor' => LwClassAncestor._(address, owner).memberValues,
   'Segment' => LwSegment._(address, owner).memberValues,
@@ -9439,6 +9481,7 @@ Map<String, int> get lwStructSizes => {
   'DataElements': sizeOf<LwDataElementsStruct>(),
   'ClassInstance': sizeOf<LwClassInstanceStruct>(),
   'FlattenedTag': sizeOf<LwFlattenedTagStruct>(),
+  'Instruction': sizeOf<LwInstructionStruct>(),
   'ClassOwner': sizeOf<LwClassOwnerStruct>(),
   'ClassAncestor': sizeOf<LwClassAncestorStruct>(),
   'Segment': sizeOf<LwSegmentStruct>(),
