@@ -45,6 +45,7 @@ const version_tag: Tag = "vers".*;
 const member: Tag = "UCRF".*;
 const instance: Tag = "VINS".*;
 const heaps = [_]Tag{ "FPHb".*, "BDHb".* };
+const split_heaps = [_]Tag{ "FPHc".*, "BDHc".* };
 const type_list: Tag = "VCTP".*;
 const heap_type_run: Tag = "DTHP".*;
 /// DRAFT: A resource that names an entry of the top types by its place, counted from 1, as a half-word; in a file
@@ -252,6 +253,14 @@ pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8
     return parseFile(gpa, arena, &inflater, try rsrcFile(bytes, source), 0);
 }
 
+/// DRAFT: The tags of the front panel and the block diagram in `form`.
+fn heapTags(form: Vi.HeapForm) [heaps.len]Tag {
+    return switch (form) {
+        .whole => heaps,
+        .split => split_heaps,
+    };
+}
+
 fn is(tag: Tag, name: []const u8) bool {
     return std.mem.eql(u8, &tag, name);
 }
@@ -270,6 +279,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     var read_settings: ?Candidate(declared.Read) = null;
     var name: Slice(u8) = .empty;
     var heap_bodies: [heaps.len]?[]const u8 = @splat(null);
+    var split_bodies: [heaps.len]?[]const u8 = @splat(null);
     var types_body: ?[]const u8 = null;
     var heap_types_body: ?[]const u8 = null;
     var ref_bodies: [type_refs.len]?[]const u8 = @splat(null);
@@ -312,8 +322,10 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         if (names_doc and r.id == 0) {
             if (declared.readSettings(body)) |s| read_settings = .{ .read = s, .body = body };
         }
-        for (heaps, &heap_bodies) |t, *b| {
-            if (is(r.tag, &t) and r.id == 0 and r.name.len == 0) b.* = body;
+        for (heaps, split_heaps, &heap_bodies, &split_bodies) |t, split, *b, *s| {
+            if (r.id != 0 or r.name.len != 0) continue;
+            if (is(r.tag, &t)) b.* = body;
+            if (is(r.tag, &split)) s.* = body;
         }
         if (r.name.len == 0 and is(r.tag, &type_map)) try map_bodies.append(scratch, .{ r.id, body });
         if (r.name.len == 0 and is(r.tag, &data_space_values)) try value_bodies.append(scratch, .{ r.id, body });
@@ -339,6 +351,8 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         }
         undecoded.appendAssumeCapacity(.{ .tag = r.tag, .id = r.id, .name = .of(if (names_doc) "" else r.name), .body = .of(body) });
     }
+    const heap_form: Vi.HeapForm = if (heap_bodies[0] == null and heap_bodies[1] == null and (split_bodies[0] != null or split_bodies[1] != null)) .split else .whole;
+    if (heap_form == .split) heap_bodies = split_bodies;
     var texts: std.ArrayList(*Slice(u8)) = .empty;
     var saved_by: ?Version = null;
     for (stamps.items) |s| {
@@ -347,7 +361,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     const types_form: types.Form = if (ownTypes(saved_by)) .own else .list;
     const types_from = if (types_form == .own) heap_types_body else types_body;
     const read_types = if (types_from) |b| try types.decode(scratch, arena, b, saved_by, &texts, types_form) else null;
-    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, saved_by, provisional(read_types, heap_types_body, types_form));
+    var read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, saved_by, provisional(read_types, heap_types_body, types_form));
     var no_fixups: std.ArrayList(codec.Fixup) = .empty;
     const read_libraries = if (library_body) |b| try codec.decode(Slice(Slice(u8)), libraryNames, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
     const read_selector = if (selector_body) |b| try codec.decode(Slice(Slice(u8)), layouts.pascalTexts, scratch, arena, b, saved_by, &texts, &no_fixups) else null;
@@ -410,7 +424,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     }
     const version = savedBy(kept_stamps.items);
     if (heap_types.len != read_heaps.run.len or (heap_types.len != 0 and heap_types.ptr != read_heaps.run.ptr) or !std.meta.eql(version, read_heaps.version)) {
-        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, version, heap_types);
+        read_heaps = try heap.decode(heaps.len, scratch, arena, heap_bodies, heap_form, version, heap_types);
         for (read_heaps.texts) |t| t.* = .of((try text.toUtf8(arena, page, t.items())).?);
     }
     for (read_heaps.typed) |t| {
@@ -420,7 +434,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
     const decoded = try read_heaps.check(scratch, page, heap_bodies);
-    for (heaps, decoded) |t, h| {
+    for (heapTags(heap_form), decoded) |t, h| {
         if (h != null) try taken.add(scratch, t, 0);
     }
     if (kept_types.types.len != 0) {
@@ -433,6 +447,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
         .versions = .of(kept_stamps.items),
         .settings = kept_settings,
         .types = .{ .list = .of(kept_types.types), .top = .of(kept_types.top), .heap = heap_types },
+        .heap_form = heap_form,
         .front_panel = .{ .root = decoded[0] },
         .block_diagram = .{ .root = decoded[1] },
     };
@@ -975,8 +990,8 @@ fn emitVi(scratch: std.mem.Allocator, deflater: *zlib.Deflater, doc: *const Doc,
         list.appendAssumeCapacity(.{ .tag = selector_names, .id = 0, .name = "", .body = try codec.encode(layouts.pascalTexts, scratch, page, version, &Slice(Slice(u8)).of(selector)) });
         list.appendAssumeCapacity(.{ .tag = menu_names, .id = 0, .name = "", .body = try codec.encode(layouts.pascalTexts, scratch, page, version, &Slice(Slice(u8)).of(menu)) });
     }
-    for (heaps, [_]?*const Object{ vi.front_panel.root, vi.block_diagram.root }) |t, root| {
-        if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, version, r) });
+    for (heapTags(vi.heap_form), [_]?*const Object{ vi.front_panel.root, vi.block_diagram.root }) |t, root| {
+        if (root) |r| list.appendAssumeCapacity(.{ .tag = t, .id = 0, .name = "", .body = try heap.encode(scratch, page, vi.types.heap, vi.heap_form, version, r) });
     }
     for (vi.versions.items()) |*v| list.appendAssumeCapacity(.{ .tag = version_tag, .id = v.id, .name = "", .body = try declared.writeStamp(scratch, v, vi.region, page) });
     list.appendAssumeCapacity(.{ .tag = named_by, .id = 0, .name = name, .body = try declared.writeSettings(scratch, &vi.settings, vi.region) });

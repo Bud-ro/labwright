@@ -75,12 +75,12 @@ const Map<String, int> kCorpusInPlaceElement = {
   'ipe.blocked': 525,
   'ipe.blocked.identifiedOnly': 427,
   'ipe.blocked.undecodedAccess': 98,
-  'ipe.border.0x14f': 164,
+  'ipe.border.0x14f': 166,
   'ipe.border.0x150': 428,
   'ipe.border.0x152': 98,
   'ipe.border.0x153': 1424,
-  'ipe.structures': 915,
-  'ipe.vis': 716,
+  'ipe.structures': 916,
+  'ipe.vis': 717,
 };
 
 const Map<String, int> kSnippetPrimReviewList = {
@@ -98,13 +98,13 @@ const Map<String, int> kMd5Blockers = <String, int>{};
 const Map<String, String> kSnippetThreadedDifferences = <String, String>{};
 
 const Map<String, int> kCorpusLoweringSweep = {
-  'call': 19679,
+  'call': 19689,
   'call.calleeMissing': 6476,
   'call.noPane': 523,
-  'call.paneMatched': 11862,
+  'call.paneMatched': 11872,
   'call.paneWidthMismatch': 290,
   'call.unnamed': 27,
-  'call.via.link': 10229,
+  'call.via.link': 10239,
   'call.via.name': 2446,
   'call.via.vilib': 501,
   'decl': 12885,
@@ -118,7 +118,7 @@ const Map<String, int> kCorpusLoweringSweep = {
   'exceptions.caseSelector': 62,
   'exceptions.constantValue': 813,
   'exceptions.foreignCall': 390,
-  'exceptions.lowered': 966,
+  'exceptions.lowered': 971,
   'exceptions.primitive': 1682,
   'exceptions.structure': 1360,
   'exceptions.subViCall': 801,
@@ -127,18 +127,18 @@ const Map<String, int> kCorpusLoweringSweep = {
   'exceptions.unwiredTerminal': 146,
   'exceptions.variable': 236,
   'exceptions.wireDirection': 6,
-  'exceptions.wireType': 913,
+  'exceptions.wireType': 983,
   'foreign.noLibrary': 55,
-  'foreign.node': 907,
-  'foreign.vi': 430,
-  'idx': 3479,
+  'foreign.node': 916,
+  'foreign.vi': 433,
+  'idx': 3487,
   'idx.groupFirstIndex': 107,
   'idx.groupLastIndex': 130,
   'idx.irregular': 1,
-  'idx.rank1Index': 2266,
-  'idx.regular': 3478,
+  'idx.rank1Index': 2271,
+  'idx.regular': 3486,
   'modes.differ': 419,
-  'modes.same': 547,
+  'modes.same': 552,
   'pane.0x103.differs': 129,
   'pane.0x103.equal': 15,
   'pane.0x104.differs': 297,
@@ -146,7 +146,7 @@ const Map<String, int> kCorpusLoweringSweep = {
   'pane.0x124.differs': 43,
   'pane.0x124.equal': 171,
   'pane.0x31.differs': 76,
-  'pane.0x31.equal': 19700,
+  'pane.0x31.equal': 19828,
   'pane.0xc5.equal': 162,
   'term.calleeUntyped': 8718,
   'term.dirAgree': 44560,
@@ -158,7 +158,7 @@ const Map<String, int> kCorpusLoweringSweep = {
   'threaded.caseSelector': 62,
   'threaded.constantValue': 813,
   'threaded.foreignCall': 390,
-  'threaded.lowered': 966,
+  'threaded.lowered': 971,
   'threaded.primitive': 1682,
   'threaded.structure': 1360,
   'threaded.subViCall': 801,
@@ -167,44 +167,44 @@ const Map<String, int> kCorpusLoweringSweep = {
   'threaded.unwiredTerminal': 146,
   'threaded.variable': 236,
   'threaded.wireDirection': 6,
-  'threaded.wireType': 913,
-  'vi': 7394,
+  'threaded.wireType': 983,
+  'vi': 7469,
 };
 
 const Map<String, ({int vis, int nodes, int sole})> kCorpusPrimReviewList = {
-  'node class 0x8c': (vis: 1386, nodes: 8214, sole: 147),
-  'node class 0x34': (vis: 823, nodes: 1861, sole: 100),
-  'Close Reference (primResID 8011)': (vis: 781, nodes: 3089, sole: 15),
-  'node class 0xa9': (vis: 698, nodes: 2684, sole: 49),
-  'node class 0xd6': (vis: 415, nodes: 2657, sole: 11),
-  'To More Specific Class (primResID 8016)': (vis: 364, nodes: 859, sole: 58),
+  'node class 0x8c': (vis: 1400, nodes: 8276, sole: 148),
+  'node class 0x34': (vis: 824, nodes: 1862, sole: 100),
+  'Close Reference (primResID 8011)': (vis: 787, nodes: 3113, sole: 15),
+  'node class 0xa9': (vis: 710, nodes: 2711, sole: 53),
+  'node class 0xd6': (vis: 416, nodes: 2660, sole: 11),
+  'To More Specific Class (primResID 8016)': (vis: 375, nodes: 889, sole: 58),
   'Strip Path (primResID 1420)': (vis: 361, nodes: 846, sole: 11),
-  'node class 0xbd': (vis: 318, nodes: 628, sole: 28),
+  'node class 0xbd': (vis: 320, nodes: 631, sole: 28),
   'Variant To Data (primResID 8003)': (vis: 272, nodes: 530, sole: 24),
-  'Open VI Reference (primResID 8010)': (vis: 254, nodes: 454, sole: 5),
-  'node class 0x14a': (vis: 225, nodes: 385, sole: 0),
+  'Open VI Reference (primResID 8010)': (vis: 256, nodes: 457, sole: 5),
+  'node class 0x14a': (vis: 232, nodes: 397, sole: 3),
   'node class 0x170': (vis: 225, nodes: 385, sole: 0),
   'node class 0xeb': (vis: 206, nodes: 234, sole: 7),
   'Unregister For Events (primResID 2076)': (vis: 188, nodes: 210, sole: 0),
   'Call Chain (primResID 1999)': (vis: 166, nodes: 167, sole: 80),
   'Search and Replace String (primResID 3914)': (vis: 157, nodes: 267, sole: 18),
+  'Greater Or Equal? (primResID 1103)': (vis: 155, nodes: 216, sole: 21),
   'Get Variant Attribute (primResID 8205)': (vis: 154, nodes: 308, sole: 47),
   'Enqueue Element (primResID 9111)': (vis: 153, nodes: 319, sole: 8),
-  'Greater Or Equal? (primResID 1103)': (vis: 152, nodes: 213, sole: 18),
   'Boolean To (0,1) (primResID 1167)': (vis: 151, nodes: 555, sole: 30),
 };
 
-const ({int libraries, int entryPoints}) kCorpusForeignCalls = (libraries: 51, entryPoints: 483);
+const ({int libraries, int entryPoints}) kCorpusForeignCalls = (libraries: 52, entryPoints: 489);
 
 const int kCorpusReviewListFloor = 150;
 
-const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 238, nodes: 34359, vis: 13420);
+const ({int identities, int nodes, int vis}) kCorpusPrimTotals = (identities: 239, nodes: 34592, vis: 13523);
 
 const int kReviewListFloor = 10;
 
 const ({int identities, int nodes}) kReviewListTotals = (identities: 79, nodes: 289);
 
-const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
+const ({int vis, int sources}) kEmittedSources = (vis: 971, sources: 604);
 
 ({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign}) sweepLoweringChunk(
   (List<String>, Map<String, String>) input,

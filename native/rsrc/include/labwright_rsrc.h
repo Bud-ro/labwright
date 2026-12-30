@@ -1006,6 +1006,14 @@ typedef enum lw_region : uint16_t {
   LW_REGION_CHINESE = 33,
 } lw_region;
 
+// How the file stores the objects of its front panel and block diagram: each heap a tree of nodes.
+typedef enum lw_vi_heap_form : uint32_t {
+  // every value in its node (FPHb, BDHb)
+  LW_VI_HEAP_FORM_WHOLE = 0,
+  // the uids and the rects kept apart from the nodes, in a table after them (FPHc, BDHc)
+  LW_VI_HEAP_FORM_SPLIT = 1,
+} lw_vi_heap_form;
+
 // Settings of the VI, the broken state recorded when it was saved, and the edition that saved it.
 typedef uint32_t lw_settings_status;
 #define LW_SETTINGS_STATUS_BAD_SIGNAL 0x1u
@@ -2353,6 +2361,7 @@ struct lw_vi {
   lw_vi_types types;
   // ascending by id
   lw_slice_data_space data_spaces;
+  lw_vi_heap_form heap_form;
   lw_panel front_panel;
   lw_diagram block_diagram;
   lw_fonts fonts;
@@ -4131,6 +4140,7 @@ static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
 static_assert(sizeof(lw_region) == 2, "lw_region");
+static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_settings_status) == 4, "lw_settings_status");
 static_assert(sizeof(lw_settings_options) == 4, "lw_settings_options");
 static_assert(sizeof(lw_settings_window) == 2, "lw_settings_window");
@@ -4547,7 +4557,7 @@ static_assert(sizeof(lw_slice_doc) == 16, "lw_slice_doc");
 static_assert(alignof(lw_slice_doc) == 8, "lw_slice_doc");
 static_assert(offsetof(lw_slice_doc, ptr) == 0, "lw_slice_doc.ptr");
 static_assert(offsetof(lw_slice_doc, len) == 8, "lw_slice_doc.len");
-static_assert(sizeof(lw_vi) == 816, "lw_vi");
+static_assert(sizeof(lw_vi) == 824, "lw_vi");
 static_assert(alignof(lw_vi) == 8, "lw_vi");
 static_assert(offsetof(lw_vi, name) == 0, "lw_vi.name");
 static_assert(offsetof(lw_vi, region) == 16, "lw_vi.region");
@@ -4556,26 +4566,27 @@ static_assert(offsetof(lw_vi, version) == 40, "lw_vi.version");
 static_assert(offsetof(lw_vi, settings) == 48, "lw_vi.settings");
 static_assert(offsetof(lw_vi, types) == 216, "lw_vi.types");
 static_assert(offsetof(lw_vi, data_spaces) == 312, "lw_vi.data_spaces");
-static_assert(offsetof(lw_vi, front_panel) == 328, "lw_vi.front_panel");
-static_assert(offsetof(lw_vi, block_diagram) == 408, "lw_vi.block_diagram");
-static_assert(offsetof(lw_vi, fonts) == 512, "lw_vi.fonts");
-static_assert(offsetof(lw_vi, history) == 536, "lw_vi.history");
-static_assert(offsetof(lw_vi, description) == 560, "lw_vi.description");
-static_assert(offsetof(lw_vi, help) == 576, "lw_vi.help");
-static_assert(offsetof(lw_vi, run_time_menu) == 616, "lw_vi.run_time_menu");
-static_assert(offsetof(lw_vi, compiled_code) == 624, "lw_vi.compiled_code");
-static_assert(offsetof(lw_vi, pictures) == 640, "lw_vi.pictures");
-static_assert(offsetof(lw_vi, images) == 656, "lw_vi.images");
-static_assert(offsetof(lw_vi, metafiles) == 672, "lw_vi.metafiles");
-static_assert(offsetof(lw_vi, password_digests) == 688, "lw_vi.password_digests");
-static_assert(offsetof(lw_vi, symbols) == 704, "lw_vi.symbols");
-static_assert(offsetof(lw_vi, page_setup) == 712, "lw_vi.page_setup");
-static_assert(offsetof(lw_vi, tags) == 720, "lw_vi.tags");
-static_assert(offsetof(lw_vi, polymorphic_instances) == 736, "lw_vi.polymorphic_instances");
-static_assert(offsetof(lw_vi, libraries) == 752, "lw_vi.libraries");
-static_assert(offsetof(lw_vi, links) == 768, "lw_vi.links");
-static_assert(offsetof(lw_vi, data_space_links) == 784, "lw_vi.data_space_links");
-static_assert(offsetof(lw_vi, instances) == 800, "lw_vi.instances");
+static_assert(offsetof(lw_vi, heap_form) == 328, "lw_vi.heap_form");
+static_assert(offsetof(lw_vi, front_panel) == 336, "lw_vi.front_panel");
+static_assert(offsetof(lw_vi, block_diagram) == 416, "lw_vi.block_diagram");
+static_assert(offsetof(lw_vi, fonts) == 520, "lw_vi.fonts");
+static_assert(offsetof(lw_vi, history) == 544, "lw_vi.history");
+static_assert(offsetof(lw_vi, description) == 568, "lw_vi.description");
+static_assert(offsetof(lw_vi, help) == 584, "lw_vi.help");
+static_assert(offsetof(lw_vi, run_time_menu) == 624, "lw_vi.run_time_menu");
+static_assert(offsetof(lw_vi, compiled_code) == 632, "lw_vi.compiled_code");
+static_assert(offsetof(lw_vi, pictures) == 648, "lw_vi.pictures");
+static_assert(offsetof(lw_vi, images) == 664, "lw_vi.images");
+static_assert(offsetof(lw_vi, metafiles) == 680, "lw_vi.metafiles");
+static_assert(offsetof(lw_vi, password_digests) == 696, "lw_vi.password_digests");
+static_assert(offsetof(lw_vi, symbols) == 712, "lw_vi.symbols");
+static_assert(offsetof(lw_vi, page_setup) == 720, "lw_vi.page_setup");
+static_assert(offsetof(lw_vi, tags) == 728, "lw_vi.tags");
+static_assert(offsetof(lw_vi, polymorphic_instances) == 744, "lw_vi.polymorphic_instances");
+static_assert(offsetof(lw_vi, libraries) == 760, "lw_vi.libraries");
+static_assert(offsetof(lw_vi, links) == 776, "lw_vi.links");
+static_assert(offsetof(lw_vi, data_space_links) == 792, "lw_vi.data_space_links");
+static_assert(offsetof(lw_vi, instances) == 808, "lw_vi.instances");
 static_assert(sizeof(lw_slice_llb_member) == 16, "lw_slice_llb_member");
 static_assert(alignof(lw_slice_llb_member) == 8, "lw_slice_llb_member");
 static_assert(offsetof(lw_slice_llb_member, ptr) == 0, "lw_slice_llb_member.ptr");

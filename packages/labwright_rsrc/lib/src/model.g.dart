@@ -1386,6 +1386,20 @@ extension type const LwRegion(int value) {
   };
 }
 
+/// How the file stores the objects of its front panel and block diagram: each heap a tree of nodes.
+enum LwViHeapForm {
+  /// every value in its node (FPHb, BDHb)
+  whole,
+
+  /// the uids and the rects kept apart from the nodes, in a table after them (FPHc, BDHc)
+  split,
+  ;
+
+  int get value => index;
+
+  static LwViHeapForm of(int value) => values[value];
+}
+
 /// Settings of the VI, the broken state recorded when it was saved, and the edition that saved it.
 extension type const LwSettingsStatus(int bits) {
   bool get badSignal => bits & 1 != 0;
@@ -3523,6 +3537,8 @@ final class LwViStruct extends Struct {
   external LwSettingsStruct settings;
   external LwViTypesStruct types;
   external LwSliceStruct dataSpaces;
+  @Uint32()
+  external int heapForm;
   external LwPanelStruct frontPanel;
   external LwDiagramStruct blockDiagram;
   external LwFontsStruct fonts;
@@ -3568,61 +3584,62 @@ final class LwVi extends LwView {
 
   /// ascending by id
   List<LwDataSpace> get dataSpaces => LwSlice<LwDataSpace>._(address + 312, 72, LwDataSpace._, _owner);
-  LwPanel get frontPanel => LwPanel._(address + 328, _owner);
-  LwDiagram get blockDiagram => LwDiagram._(address + 408, _owner);
-  LwFonts get fonts => LwFonts._(address + 512, _owner);
-  LwHistory get history => LwHistory._(address + 536, _owner);
+  LwViHeapForm get heapForm => LwViHeapForm.of(_u32(address + 328));
+  LwPanel get frontPanel => LwPanel._(address + 336, _owner);
+  LwDiagram get blockDiagram => LwDiagram._(address + 416, _owner);
+  LwFonts get fonts => LwFonts._(address + 520, _owner);
+  LwHistory get history => LwHistory._(address + 544, _owner);
 
   /// the VI's description, which the Context Help window shows
-  String get description => _text(address + 560);
-  LwViHelp get help => LwViHelp._(address + 576, _owner);
+  String get description => _text(address + 568);
+  LwViHelp get help => LwViHelp._(address + 584, _owner);
 
   /// the file of the VI's own run-time menu; null when it has none
-  LwPath? get runTimeMenu => _maybe(_ptr(address + 616), (p) => LwPath._(p, _owner));
+  LwPath? get runTimeMenu => _maybe(_ptr(address + 624), (p) => LwPath._(p, _owner));
 
   /// ascending by id
-  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 624, 24, LwCode._, _owner);
+  List<LwCode> get compiledCode => LwSlice<LwCode>._(address + 632, 24, LwCode._, _owner);
 
   /// ascending by id
-  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 640, 24, LwPicture._, _owner);
+  List<LwPicture> get pictures => LwSlice<LwPicture>._(address + 648, 24, LwPicture._, _owner);
 
   /// ascending by id
-  List<LwImage> get images => LwSlice<LwImage>._(address + 656, 64, LwImage._, _owner);
+  List<LwImage> get images => LwSlice<LwImage>._(address + 664, 64, LwImage._, _owner);
 
   /// ascending by id
-  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 672, 128, LwMetafile._, _owner);
+  List<LwMetafile> get metafiles => LwSlice<LwMetafile>._(address + 680, 128, LwMetafile._, _owner);
 
   /// the digests of the password of the block diagram
   List<Uint8List> get passwordDigests =>
-      LwSlice<Uint8List>._(address + 688, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
+      LwSlice<Uint8List>._(address + 696, 16, (int e, LwDocument? o) => _u8n(e, 16, o), _owner);
 
   /// the conditional compilation symbols and their values when the VI was saved; null when the file stores no
   /// list of them
-  List<LwSymbol>? get symbols => _maybe(_ptr(address + 704), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
+  List<LwSymbol>? get symbols => _maybe(_ptr(address + 712), (p) => LwSlice<LwSymbol>._(p, 32, LwSymbol._, _owner));
 
   /// the page setup for printing the VI; null when the VI keeps none of its own
-  LwPageSetup? get pageSetup => _maybe(_ptr(address + 712), (p) => LwPageSetup._(p, _owner));
+  LwPageSetup? get pageSetup => _maybe(_ptr(address + 720), (p) => LwPageSetup._(p, _owner));
 
   /// the named values the VI keeps, in the order the file stores them
-  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 720, 96, LwNamedValue._, _owner);
+  List<LwNamedValue> get tags => LwSlice<LwNamedValue>._(address + 728, 96, LwNamedValue._, _owner);
 
   /// of a polymorphic VI, its instances in the order its selector and menu list them
   List<LwPolymorphicInstance> get polymorphicInstances =>
-      LwSlice<LwPolymorphicInstance>._(address + 736, 32, LwPolymorphicInstance._, _owner);
+      LwSlice<LwPolymorphicInstance>._(address + 744, 32, LwPolymorphicInstance._, _owner);
 
   /// the LabVIEW libraries that own the VI, outermost first
-  List<String> get libraries => LwSlice<String>._(address + 752, 16, (int e, LwDocument? o) => _text(e), _owner);
+  List<String> get libraries => LwSlice<String>._(address + 760, 16, (int e, LwDocument? o) => _text(e), _owner);
 
   /// what the VI as a whole links to
-  List<LwLink> get links => LwSlice<LwLink>._(address + 768, 64, LwLink._, _owner);
+  List<LwLink> get links => LwSlice<LwLink>._(address + 776, 64, LwLink._, _owner);
 
   /// what the data space links to, which the file stores exactly when it stores the values of the data space
   /// (DFDS)
-  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 784, 64, LwLink._, _owner);
+  List<LwLink> get dataSpaceLinks => LwSlice<LwLink>._(address + 792, 64, LwLink._, _owner);
 
   /// of an Express VI, the instance VIs it holds, in the order of the ids of their resources, which count from
   /// 1
-  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 800, 48, LwDoc._, _owner);
+  List<LwDoc> get instances => LwSlice<LwDoc>._(address + 808, 48, LwDoc._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3633,6 +3650,7 @@ final class LwVi extends LwView {
     ('settings', _ref('Settings', settings)),
     ('types', _ref('ViTypes', types)),
     ('data_spaces', _refs('DataSpace', dataSpaces)),
+    ('heap_form', heapForm),
     ('front_panel', _ref('Panel', frontPanel)),
     ('block_diagram', _ref('Diagram', blockDiagram)),
     ('fonts', _ref('Fonts', fonts)),

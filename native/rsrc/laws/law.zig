@@ -139,7 +139,7 @@ pub fn savedBy(doc: *const lw.Doc) ?lw.versions.Version {
 }
 
 pub fn fieldsOf(arena: std.mem.Allocator, doc: *const lw.Doc, o: *const lw.tree.Object) []const lw.tree.Field {
-    return internal.rsrc.heap.fieldsOf(arena, o, savedBy(doc)) catch oom();
+    return internal.rsrc.heap.fieldsOf(arena, o, doc.as.vi.heap_form, savedBy(doc)) catch oom();
 }
 
 /// DRAFT: The fields of the objects along one path of a walk down a heap: those of the object at each depth
@@ -168,6 +168,12 @@ pub fn roots(vi: *const lw.Vi) [2]?*const lw.tree.Object {
 }
 
 /// DRAFT: Whether `vi` holds its front panel or its block diagram decoded.
+/// DRAFT: Whether the heaps of `vi` name the types of their objects: its heap types are decoded and its heaps are in
+/// the whole form.
+pub fn namesTypes(vi: *const lw.Vi) bool {
+    return vi.types.heap.len != 0 and vi.heap_form == .whole;
+}
+
 pub fn anyHeap(vi: *const lw.Vi) bool {
     return vi.front_panel.root != null or vi.block_diagram.root != null;
 }

@@ -65,7 +65,10 @@ const Walker = struct {
 fn undecodedNone(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     var any = false;
     for (doc.undecoded.items()) |r| {
-        if (!std.mem.eql(u8, &r.tag, "FPHb") and !std.mem.eql(u8, &r.tag, "BDHb")) continue;
+        const heap = for ([_][]const u8{ "FPHb", "BDHb", "FPHc", "BDHc" }) |t| {
+            if (std.mem.eql(u8, &r.tag, t)) break true;
+        } else false;
+        if (!heap) continue;
         any = true;
         ctx.fail("{s} {d} is undecoded", .{ &r.tag, r.id });
     }
@@ -438,6 +441,7 @@ const Holding = struct {
     ctx: *Ctx,
     depths: *law.Depths,
     typeless: bool,
+    split: bool,
 
     fn fields(s: *Holding, all: []const lw.tree.Field, holder: ?lw.tree.Object.Class, depth: usize) void {
         for (all) |f| s.value(f.value, declared(holder, f.id), f.id, holder, depth);
@@ -456,7 +460,7 @@ const Holding = struct {
         }
         if (holds == .number) return;
         if (v.kind == kindOf(holds) and (holds != .typed_least or least(v.as.data.kind))) return;
-        if (holds == .type and v.kind == .number and s.typeless) return;
+        if (holds == .type and v.kind == .number and (s.typeless or s.split and v.as.number == 0)) return;
         if (holds == .typed_flat and v.kind != .number and v.kind != .bytes) return;
         if (v.kind == .boolean) return s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds true", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds });
         s.ctx.fail("field 0x{x} of {s} 0x{x}, declared {t}, holds {t} of {d} bytes", .{ @backingInt(id), if (holder != null) "record" else "an object", if (holder) |c| @backingInt(c) else 0, holds, v.kind, if (v.kind == .bytes) v.as.bytes.len else 4 });
@@ -467,7 +471,7 @@ fn declaredKindsHold(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (!law.anyHeap(vi)) return ctx.skip();
     var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
     defer depths.deinit();
-    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = vi.types.list.len == 0 };
+    var h: Holding = .{ .ctx = ctx, .depths = &depths, .typeless = vi.types.list.len == 0, .split = vi.heap_form == .split };
     for (law.roots(vi)) |root| {
         if (root) |r| h.fields(depths.fields(0, r), null, 0);
     }
@@ -548,7 +552,7 @@ fn typesInRun(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     var v: NamedTypes = .{ .ctx = ctx, .vi = vi };
     walk(ctx.gpa, doc, vi, &v);
     if (v.lowest) |l| {
-        if (l != 0) ctx.fail("the first heap type the heaps name is entry {d} of the run", .{l});
+        if (l != 0 and vi.heap_form == .whole) ctx.fail("the first heap type the heaps name is entry {d} of the run", .{l});
     }
 }
 
@@ -756,13 +760,13 @@ pub const laws = [_]law.Spec{
     .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its const_value, or before LabVIEW 10.0 the entry of the data space its td_offset names", .check = .{ .vi = valued(.constant) }, .expect = .{ .documents = 9, .violations = 123, .reason = "119 constants of documents whose data space values are not decoded, most of two picotech VIs of LabVIEW 8.0 whose data space holds dynamic data, and 4 refnum and variant constants whose data space entry holds no value" } },
     .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) }, .expect = .{ .documents = 29, .violations = 188, .reason = "159 DCOs of documents whose data space values are not decoded, and 29 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
-    .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and the heaps name the first of them", .check = .{ .vi = typesInRun } },
+    .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },
-    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, or 0, which names no type, in the split form, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
-    .{ .name = "heaps_decoded", .statement = "no FPHb or BDHb resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },
+    .{ .name = "heaps_decoded", .statement = "no FPHb, BDHb, FPHc or BDHc resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },
     .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .vi = childrenOwned } },
     .{ .name = "oids_unique", .statement = "no two objects of a document's heaps share an oid", .check = .{ .vi = oidsUnique } },
     .{ .name = "references_resolve", .statement = "every reference of a document's heaps that names an object names one of its heaps", .check = .{ .vi = referencesResolve } },
@@ -777,7 +781,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .vi = fieldIdsNamed },
-        .expect = .{ .documents = 10067, .violations = 63496, .reason = "objects have fields of 423 ids, and the catalog names 168 of them" },
+        .expect = .{ .documents = 10146, .violations = 64083, .reason = "objects have fields of 429 ids, and the catalog names 168 of them" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by std_num_min, 0x221 or std_num_inc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
     .{ .name = "member_lists", .statement = "every cluster and radio buttons holds the controls of its members as member_list, a cluster one for each member of its type, and no other object holds one but the panel root", .check = .{ .vi = visitWith(MemberLists) } },

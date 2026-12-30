@@ -1,7 +1,10 @@
 //! DRAFT: The heap of a front panel or block diagram resource: a big-endian word that counts the bytes
 //! after it, then one node, the root object. A node is a big-endian `Header`, the attributes it says it
 //! has (a count, then each a type byte and a value), its content, and, when it opens a scope, the nodes
-//! inside up to the node that closes it. `decode` reads the heaps of one document and `encode` writes one.
+//! inside up to the node that closes it. In the split form the nodes are followed by a table of big-endian
+//! half-words and a word that counts its bytes: in the order of the nodes, what each uid differs by from one past
+//! the last of its run, where the node stores it apart, and the top, left, height and width of each rect, which
+//! its node holds no bytes of. `decode` reads the heaps of one document and `encode` writes one.
 
 const std = @import("std");
 
@@ -22,6 +25,7 @@ const types = @import("../model/types.zig");
 const Value = model.Value;
 const eql = @import("../model/eql.zig").eql;
 const flat = @import("flat.zig");
+const Form = @import("../model/document.zig").Vi.HeapForm;
 const Route = @import("../model/geometry.zig").Route;
 const route = @import("route.zig");
 const Version = @import("../model/versions.zig").Version;
@@ -38,7 +42,13 @@ pub const Header = packed struct(u16) {
     const Content = enum(u3) { none, one, two, three, four, counted = 6, set = 7, _ };
 };
 
-const Attribute = enum(u8) { index = 0xfa, elements = 0xfb, uid = 0xfd, class = 0xfe, _ };
+/// DRAFT: The type byte of an attribute. In the split form `uid` stores no value: the table holds what its uid differs
+/// by, and `next_uid` stands for the uid one past the last.
+const Attribute = enum(u8) { next_uid = 0xf8, index = 0xfa, elements = 0xfb, uid = 0xfd, class = 0xfe, _ };
+
+/// DRAFT: Of a heap in the split form, the uids of objects, and those references name, each a run of its own: a uid is
+/// one past the last of its run, plus what the table holds for it.
+const Run = enum(u1) { object, reference };
 
 const Tag = enum(u10) { root = 0x18, element = 0x19 };
 
@@ -181,6 +191,27 @@ const Decoder = struct {
     typed: std.ArrayList(Typed) = .empty,
     /// DRAFT: the innermost object being read
     object: ?*Object = null,
+    form: Form,
+    /// DRAFT: of a heap in the split form, the half-words after its nodes
+    table: []const u8 = &.{},
+    cursor: Cursor = .{},
+
+    /// DRAFT: Where a heap in the split form is read up to in its table, and the last uid of each run.
+    const Cursor = struct { at: usize = 0, last: [2]u32 = .{ 0, 0 } };
+
+    fn half(d: *Decoder) Undecodable!i16 {
+        if (d.table.len - d.cursor.at < 2) return error.Undecodable;
+        defer d.cursor.at += 2;
+        return be(i16, d.table[d.cursor.at..][0..2]);
+    }
+
+    /// DRAFT: The next uid of `run`, by `stored` what the table holds for it, else by one past the last.
+    fn splitUid(d: *Decoder, run: Run, stored: bool) Undecodable!u32 {
+        const delta: i64 = if (stored) try d.half() else 0;
+        const uid = std.math.cast(u32, @as(i64, d.cursor.last[@backingInt(run)]) + 1 + delta) orelse return error.Undecodable;
+        d.cursor.last[@backingInt(run)] = uid;
+        return uid;
+    }
 
     fn box(d: *Decoder) *Bump {
         return if (d.transient) &d.work else &d.bump;
@@ -232,13 +263,33 @@ const Decoder = struct {
                     inline .class, .uid, .elements, .index => |t| {
                         if (@field(attributes.present, @tagName(t))) return error.Undecodable;
                         @field(attributes.present, @tagName(t)) = true;
-                        @field(attributes, @tagName(t)) = try d.attributeValue();
+                        @field(attributes, @tagName(t)) = switch (d.form) {
+                            .whole => try d.attributeValue(),
+                            .split => switch (t) {
+                                .uid => try d.splitUid(try runOf(header), true),
+                                .index => return error.Undecodable,
+                                else => try d.attributeValue(),
+                            },
+                        };
+                    },
+                    .next_uid => {
+                        if (d.form != .split or attributes.present.uid) return error.Undecodable;
+                        attributes.present.uid = true;
+                        attributes.uid = try d.splitUid(try runOf(header), false);
                     },
                     _ => return error.Undecodable,
                 }
             }
         }
         return .{ .header = header, .attributes = attributes };
+    }
+
+    fn runOf(header: Header) Undecodable!Run {
+        return switch (header.scope) {
+            .open => .object,
+            .leaf => .reference,
+            .close, _ => error.Undecodable,
+        };
     }
 
     fn class(code: u32) Undecodable!Object.Class {
@@ -269,6 +320,10 @@ const Decoder = struct {
                     if (!a.are(.{ .uid = true }) or n.header.content != .none) return error.Undecodable;
                     try d.pending.append(d.scratch, a.uid);
                     return .{ .kind = .reference, .as = .{ .reference = null } };
+                }
+                if (d.form == .split and holder.decl(id).holds == .rect) {
+                    if (n.header.content != .none) return error.Undecodable;
+                    return .{ .kind = .rect, .as = .{ .rect = try d.tableRect() } };
                 }
                 const bytes = switch (n.header.content) {
                     .set => return .{ .kind = .boolean, .as = .{ .boolean = true } },
@@ -311,6 +366,13 @@ const Decoder = struct {
         const own = try d.box().alloc(u8, bytes.len);
         @memcpy(own, bytes);
         return .{ .kind = .bytes, .as = .{ .bytes = .of(own) } };
+    }
+
+    /// DRAFT: A rect of the table, which holds its top, left, height and width.
+    fn tableRect(d: *Decoder) Undecodable!model.Rect {
+        const top = try d.half();
+        const left = try d.half();
+        return .{ .top = top, .left = left, .bottom = top +% try d.half(), .right = left +% try d.half() };
     }
 
     fn record(d: *Decoder, n: Node) Undecodable!*const model.Record {
@@ -363,6 +425,7 @@ const Decoder = struct {
         if (place == no_member) return try d.value(n, .object, n.header.id);
         d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.version);
         const marks: [5]usize = .{ d.pending.items.len, d.objects.items.len, d.fixups.items.len, d.texts.items.len, d.typed.items.len };
+        const cursor = d.cursor;
         const v = try d.value(n, .object, n.header.id);
         if (try lift(d, o, place, v, taken)) return null;
         if (!d.transient) return v;
@@ -371,6 +434,7 @@ const Decoder = struct {
         d.fixups.shrinkRetainingCapacity(marks[2]);
         d.texts.shrinkRetainingCapacity(marks[3]);
         d.typed.shrinkRetainingCapacity(marks[4]);
+        d.cursor = cursor;
         d.at = start;
         d.transient = false;
         return try d.value(try d.node(), .object, n.header.id);
@@ -426,11 +490,21 @@ const Decoder = struct {
         d.pending.clearRetainingCapacity();
         d.body = body;
         d.at = 0;
+        d.cursor = .{};
+        d.table = &.{};
         if (try d.int(u32) != body.len - length_len) return error.Undecodable;
+        if (d.form == .split) {
+            if (body.len < 2 * length_len) return error.Undecodable;
+            const len = be(u32, body[body.len - length_len ..][0..length_len]);
+            if (len % 2 != 0 or len > body.len - 2 * length_len) return error.Undecodable;
+            const end = body.len - length_len - len;
+            d.table = body[end .. body.len - length_len];
+            d.body = body[0..end];
+        }
         const n = try d.node();
         if (n.header.id != @backingInt(Tag.root) or n.header.scope != .open) return error.Undecodable;
         const root = try d.value(n, .object, n.header.id);
-        if (root.kind != .object or d.at != body.len) return error.Undecodable;
+        if (root.kind != .object or d.at != d.body.len or d.cursor.at != d.table.len) return error.Undecodable;
         return root.as.object;
     }
 };
@@ -757,9 +831,18 @@ fn inRest(o: *const Object, id: catalog.FieldId) bool {
     return false;
 }
 
-/// DRAFT: Whether emit writes member `m` of `o` for LabVIEW of `version`.
-fn writes(comptime m: Member, o: *const Object, version: ?Version) bool {
-    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id)) and !inRest(o, m.id) and !dataSpaceHeld(o.class, m.id, version);
+/// DRAFT: Whether emit writes member `m` of `o` in `form` for LabVIEW of `version`.
+fn writes(comptime m: Member, o: *const Object, form: Form, version: ?Version) bool {
+    return (!isDefault(m, o, get(m, o)) or always(o.class, m.id, version) and !replaced(o, m.id) or splitAlways(form, o.class, m.id)) and !inRest(o, m.id) and !dataSpaceHeld(o.class, m.id, version);
+}
+
+/// DRAFT: Whether a heap in `form` writes field `id` of an object of `class` whatever its value.
+fn splitAlways(form: Form, class: Object.Class, id: catalog.FieldId) bool {
+    if (form != .split) return false;
+    for (catalog.split_always) |a| {
+        if (a.field == id and std.mem.findScalar(Object.Class, a.classes, class) != null) return true;
+    }
+    return false;
 }
 
 /// DRAFT: Whether LabVIEW of `version` holds field `id` of an object of `class` in the data space.
@@ -905,7 +988,10 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
         i32 => return if (v.kind == .number) v.as.number else null,
         bool => return if (v.kind == .boolean) v.as.boolean else null,
         model.Wire.SignalKind => return if (v.kind == .number and v.as.number >= std.math.minInt(i16) and v.as.number <= std.math.maxInt(i16)) @bitCast(@as(i16, @intCast(v.as.number))) else null,
-        ?*const *const Type => return if (v.kind == .type) v.as.type else null,
+        ?*const *const Type => {
+            if (v.kind == .type) return v.as.type;
+            return if (d.form == .split and v.kind == .number and v.as.number == 0) @as(m.T, null) else null;
+        },
         ?*const Object => return switch (v.kind) {
             .object => @as(m.T, v.as.object),
             .reference => @as(m.T, null),
@@ -988,7 +1074,7 @@ fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!b
                 const x = try convert(d, m, v) orelse return false;
                 const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;
                 const default = if (v.kind == .reference) !named else isDefault(m, o, &x);
-                if (default and !always(o.class, m.id, d.version) or dataSpaceHeld(o.class, m.id, d.version)) return false;
+                if (default and !always(o.class, m.id, d.version) and !splitAlways(d.form, o.class, m.id) or dataSpaceHeld(o.class, m.id, d.version)) return false;
                 const p = slot(m, o);
                 p.* = x;
                 taken.* |= bit;
@@ -1033,7 +1119,7 @@ fn putObject(sink: anytype, o: *const Object, comptime ms: []const Member) void 
     var buf: [ms.len]u8 = undefined;
     const rest = o.rest.items();
     var r: usize = 0;
-    for (chosen(o, ms, sink.version, &buf)) |i| {
+    for (chosen(o, ms, sink.form, sink.version, &buf)) |i| {
         while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) encodeValue(sink, @intCast(@backingInt(rest[r].id)), rest[r].value, .object, null);
         inline for (ms, 0..) |m, j| {
             if (i == j) putMember(sink, o, m);
@@ -1057,7 +1143,7 @@ fn memberValue(comptime m: Member, o: *const Object) Value {
         i32 => .{ .kind = .number, .as = .{ .number = v } },
         bool => .{ .kind = .boolean, .as = .{ .boolean = v } },
         model.Wire.SignalKind => .{ .kind = .number, .as = .{ .number = @as(i16, @bitCast(v)) } },
-        ?*const *const Type => .{ .kind = .type, .as = .{ .type = v.? } },
+        ?*const *const Type => if (v) |t| .{ .kind = .type, .as = .{ .type = t } } else .{ .kind = .number, .as = .{ .number = 0 } },
         ?*const Object => pointed(o, v),
         Data => .{ .kind = .data, .as = .{ .data = get(m, o) } },
         Slice(Slice(u8)) => .{ .kind = .texts, .as = .{ .texts = v } },
@@ -1084,19 +1170,19 @@ fn putMember(sink: anytype, o: *const Object, comptime m: Member) void {
     if (m.T == Slice(*const Object) or m.T == Slice(?*const Object)) {
         const all = get(m, o).items();
         putHeader(sink, id, .open, true, .none);
-        putAttributes(sink, &.{.{ .elements, @intCast(all.len) }});
+        putAttributes(sink, &.{.{ .elements, @intCast(all.len) }}, .object);
         for (all) |p| encodeValue(sink, @backingInt(Tag.element), pointed(o, p), .object, null);
         return close(sink, id);
     }
     encodeValue(sink, id, memberValue(m, o), .object, null);
 }
 
-/// DRAFT: The members of `o` that emit writes for LabVIEW of `version`, as indices into `ms`, in the order
+/// DRAFT: The members of `o` that emit writes in `form` for LabVIEW of `version`, as indices into `ms`, in the order
 /// LabVIEW writes them.
-fn chosen(o: *const Object, comptime ms: []const Member, version: ?Version, out: *[ms.len]u8) []const u8 {
+fn chosen(o: *const Object, comptime ms: []const Member, form: Form, version: ?Version, out: *[ms.len]u8) []const u8 {
     var n: usize = 0;
     inline for (ms, 0..) |m, i| {
-        if (writes(m, o, version)) {
+        if (writes(m, o, form, version)) {
             var at = n;
             while (at > 0 and precedes(o.class, m.id, ms[out[at - 1]].id)) : (at -= 1) out[at] = out[at - 1];
             out[at] = i;
@@ -1106,8 +1192,8 @@ fn chosen(o: *const Object, comptime ms: []const Member, version: ?Version, out:
     return out[0..n];
 }
 
-/// DRAFT: The fields of `o` as emit writes them for LabVIEW of `version`, in order, allocated with `gpa`.
-pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) error{OutOfMemory}![]Field {
+/// DRAFT: The fields of `o` as emit writes them in `form` for LabVIEW of `version`, in order, allocated with `gpa`.
+pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, version: ?Version) error{OutOfMemory}![]Field {
     var out: std.ArrayList(Field) = .empty;
     switch (o.kind) {
         inline else => |k| {
@@ -1116,7 +1202,7 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, version: ?Version) err
             var buf: [ms.len]u8 = undefined;
             const rest = o.rest.items();
             var r: usize = 0;
-            for (chosen(o, ms, version, &buf)) |i| {
+            for (chosen(o, ms, form, version, &buf)) |i| {
                 while (r < rest.len and precedes(o.class, rest[r].id, ms[i].id)) : (r += 1) out.appendAssumeCapacity(rest[r]);
                 inline for (ms, 0..) |m, j| {
                     if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, m, o) });
@@ -1177,7 +1263,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
     if (comptime isRecord(T)) {
         const spec = comptime catalog.recordSpec(T.record);
         putHeader(sink, id, .open, true, .none);
-        putAttributes(sink, &.{.{ .class, spec.class }});
+        putAttributes(sink, &.{.{ .class, spec.class }}, .object);
         inline for (@typeInfo(T).@"struct".field_names) |name| {
             if (comptime model.isComputed(T, name)) continue;
             const field: u10 = @intCast(recordId(T, name));
@@ -1189,7 +1275,7 @@ fn putPlain(sink: anytype, id: u10, T: type, v: *const T, decl: Decl) void {
     if (comptime isRun(T) and T != Slice(u8)) {
         const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
         putHeader(sink, id, .open, true, .none);
-        putAttributes(sink, &.{.{ .elements, @intCast(v.len) }});
+        putAttributes(sink, &.{.{ .elements, @intCast(v.len) }}, .object);
         for (v.items()) |*x| putPlain(sink, @backingInt(Tag.element), R, x, decl);
         return close(sink, id);
     }
@@ -1266,6 +1352,7 @@ pub fn Read(comptime n: usize) type {
         /// DRAFT: the version and the heap types the heaps were read with
         version: ?Version,
         run: Slice(*const Type),
+        form: Form,
 
         /// DRAFT: The heaps, each null where it does not encode back to exactly its body in `page`, or holds a
         /// reference to an object of a heap that is null.
@@ -1274,8 +1361,12 @@ pub fn Read(comptime n: usize) type {
             var failed = false;
             for (&heaps, bodies) |*h, body| {
                 const root = h.* orelse continue;
-                var c: Comparer = .{ .gpa = scratch, .page = page, .heap_types = r.run, .version = r.version, .body = body.? };
+                var c: Comparer = .{ .gpa = scratch, .page = page, .heap_types = r.run, .version = r.version, .form = r.form, .body = body.? };
                 encodeRoot(&c, root);
+                if (r.form == .split) {
+                    c.put(c.table.items);
+                    put(&c, u32, @intCast(c.table.items.len));
+                }
                 if (c.same and c.at == body.?.len) continue;
                 h.* = null;
                 failed = true;
@@ -1290,10 +1381,10 @@ pub fn Read(comptime n: usize) type {
 /// lists of `Read` with `scratch`, which the caller frees whole, as `version` writes them, a field that names a
 /// type naming an entry of `run`. A heap is null where its body is null, does not read, or holds a reference to
 /// no object of the document or to one of a heap that is null.
-pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
+pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, bodies: [n]?[]const u8, form: Form, version: ?Version, run: Slice(*const Type)) error{OutOfMemory}!Read(n) {
     var heaps: [n]?*const Object = @splat(null);
     var ranges: [n][2]usize = @splat(.{ 0, 0 });
-    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .version = version, .run = run };
+    var d: Decoder = .{ .scratch = scratch, .bump = .{ .arena = arena }, .work = .{ .arena = scratch }, .body = &.{}, .at = 0, .version = version, .run = run, .form = form };
     for (bodies, &ranges, 0..) |body, *range, k| {
         const b = body orelse continue;
         const objects = d.objects.items.len;
@@ -1320,11 +1411,11 @@ pub fn decode(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allo
     for (&order, ranges) |*o, r| o.* = all[r[0]..r[1]];
     std.mem.sortUnstable(Entry, entries, {}, lessOid);
     for (entries, 0..) |e, k| {
-        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run };
+        if (k != 0 and e.oid == entries[k - 1].oid) return .{ .heaps = @splat(null), .fixups = &.{}, .entries = &.{}, .order = @splat(&.{}), .texts = &.{}, .typed = &.{}, .version = version, .run = run, .form = form };
     }
     settle(n, &heaps, d.fixups.items, entries);
     d.bump.release();
-    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run };
+    return .{ .heaps = heaps, .fixups = d.fixups.items, .entries = entries, .order = order, .texts = d.texts.items, .typed = d.typed.items, .version = version, .run = run, .form = form };
 }
 
 const Comparer = struct {
@@ -1333,6 +1424,9 @@ const Comparer = struct {
     heap_types: Slice(*const Type),
     version: ?Version,
     owner: ?*const Type = null,
+    form: Form,
+    table: std.ArrayList(u8) = .empty,
+    last: [2]u32 = .{ 0, 0 },
     body: []const u8,
     at: usize = length_len,
     same: bool = true,
@@ -1357,6 +1451,9 @@ const Appender = struct {
     heap_types: Slice(*const Type),
     version: ?Version,
     owner: ?*const Type = null,
+    form: Form,
+    table: std.ArrayList(u8) = .empty,
+    last: [2]u32 = .{ 0, 0 },
     out: std.ArrayList(u8) = .empty,
     failed: bool = false,
     refused: bool = false,
@@ -1373,13 +1470,18 @@ const Appender = struct {
     }
 };
 
-/// DRAFT: The body of the heap resource of the heap under `root`, its texts in `page`, as `version` writes it,
-/// allocated with `gpa`.
-pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), version: ?Version, root: *const Object) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
-    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .version = version };
+/// DRAFT: The body of the heap resource of the heap under `root` in `form`, its texts in `page`, as `version` writes
+/// it, allocated with `gpa`.
+pub fn encode(gpa: std.mem.Allocator, page: CodePage, heap_types: Slice(*const Type), form: Form, version: ?Version, root: *const Object) error{ OutOfMemory, TooLarge, NotInCodePage }![]u8 {
+    var a: Appender = .{ .gpa = gpa, .page = page, .heap_types = heap_types, .form = form, .version = version };
     errdefer a.out.deinit(gpa);
+    defer a.table.deinit(gpa);
     a.put(&@as([length_len]u8, @splat(0)));
     encodeRoot(&a, root);
+    if (form == .split) {
+        a.put(a.table.items);
+        put(&a, u32, std.math.cast(u32, a.table.items.len) orelse return error.TooLarge);
+    }
     if (a.failed) return error.OutOfMemory;
     if (a.refused) return error.NotInCodePage;
     if (a.out.items.len - length_len > std.math.maxInt(u32)) return error.TooLarge;
@@ -1402,9 +1504,30 @@ fn putHeader(sink: anytype, id: u10, scope: Header.Scope, attributes: bool, cont
     put(sink, u16, @bitCast(Header{ .id = id, .scope = scope, .attributes = attributes, .content = content }));
 }
 
-fn putAttributes(sink: anytype, attributes: []const struct { Attribute, u32 }) void {
+/// DRAFT: Appends `v` to the table of a heap in the split form.
+fn putHalf(sink: anytype, v: i16) void {
+    var b: [2]u8 = undefined;
+    std.mem.writeInt(i16, &b, v, .big);
+    sink.table.appendSlice(sink.gpa, &b) catch sink.refuse();
+}
+
+/// DRAFT: Writes the attributes of a node, a uid among them that of an object or, by `run`, of a reference.
+fn putAttributes(sink: anytype, attributes: []const struct { Attribute, u32 }, run: Run) void {
     sink.put(&.{@intCast(attributes.len)});
     for (attributes) |a| {
+        if (a[0] == .uid and sink.form == .split) {
+            const last = &sink.last[@backingInt(run)];
+            const delta = @as(i64, a[1]) - last.* - 1;
+            last.* = a[1];
+            if (delta == 0) {
+                sink.put(&.{@backingInt(Attribute.next_uid)});
+                continue;
+            }
+            sink.put(&.{@backingInt(Attribute.uid)});
+            putHalf(sink, std.math.cast(i16, delta) orelse return sink.refuse());
+            continue;
+        }
+        if (a[0] == .index and sink.form == .split) return sink.refuse();
         sink.put(&.{@backingInt(a[0])});
         if (a[1] < wide_from) {
             put(sink, u16, @intCast(a[1]));
@@ -1440,7 +1563,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
         .object => {
             const o = v.as.object;
             putHeader(sink, id, .open, true, .none);
-            putAttributes(sink, &.{ .{ .class, @backingInt(o.class) }, .{ .uid, o.oid } });
+            putAttributes(sink, &.{ .{ .class, @backingInt(o.class) }, .{ .uid, o.oid } }, .object);
             const outer = sink.owner;
             sink.owner = typeOf(o);
             switch (o.kind) {
@@ -1452,7 +1575,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
         .record => {
             const r = v.as.record;
             putHeader(sink, id, .open, true, .none);
-            if (index) |i| putAttributes(sink, &.{ .{ .class, @backingInt(r.class) }, .{ .index, i } }) else putAttributes(sink, &.{.{ .class, @backingInt(r.class) }});
+            if (index) |i| putAttributes(sink, &.{ .{ .class, @backingInt(r.class) }, .{ .index, i } }, .object) else putAttributes(sink, &.{.{ .class, @backingInt(r.class) }}, .object);
             putFields(sink, r.rest.items(), .{ .record = r.class });
             close(sink, id);
         },
@@ -1460,7 +1583,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             const l = v.as.list;
             const decl = holder.decl(id);
             putHeader(sink, id, .open, true, .none);
-            putAttributes(sink, &.{.{ .elements, l.len }});
+            putAttributes(sink, &.{.{ .elements, l.len }}, .object);
             var next: u32 = 0;
             for (l.items.items()) |item| {
                 const jumps = item.index != next;
@@ -1472,7 +1595,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
         },
         .reference => {
             putHeader(sink, id, .leaf, true, .none);
-            putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }});
+            putAttributes(sink, &.{.{ .uid, if (v.as.reference) |o| o.oid else 0 }}, .reference);
         },
         .boolean, .text => switch (holder.decl(id).holds) {
             .text => {
@@ -1498,7 +1621,10 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
                 else => sink.refuse(),
             }
         },
-        .bytes => putLeaf(sink, id, v.as.bytes.items()),
+        .bytes => {
+            if (sink.form == .split and holder.decl(id).holds == .rect) return sink.refuse();
+            putLeaf(sink, id, v.as.bytes.items());
+        },
         .texts => {
             var all: std.ArrayList(u8) = .empty;
             defer all.deinit(sink.gpa);
@@ -1511,8 +1637,14 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putLeaf(sink, id, all.items);
         },
         .rect => {
-            var b: [rect_len]u8 = undefined;
             const r = v.as.rect;
+            if (sink.form == .split) {
+                if (holder.decl(id).holds != .rect) return sink.refuse();
+                putHeader(sink, id, .leaf, false, .none);
+                for ([_]i16{ r.top, r.left, r.bottom -% r.top, r.right -% r.left }) |x| putHalf(sink, x);
+                return;
+            }
+            var b: [rect_len]u8 = undefined;
             for ([_]i16{ r.top, r.left, r.bottom, r.right }, 0..) |x, k| std.mem.writeInt(i16, b[2 * k ..][0..2], x, .big);
             putLeaf(sink, id, &b);
         },
@@ -1783,7 +1915,7 @@ test decode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, null, .empty)).check(arena.allocator(), .windows_1252, .{example}))[0].?;
 
     try std.testing.expectEqual(Object.Class.key_map_list, root.class);
     const fields = root.rest.items();
@@ -1798,17 +1930,43 @@ test decode {
     try std.testing.expect(items[1].value.as.record.rest.items()[0].value.as.boolean);
     try std.testing.expectEqualSlices(u8, "\xff\xff", fields[2].value.as.data.as.typed.items());
     try std.testing.expectEqual(-1, fields[3].value.as.number);
-    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, null, .empty)).heaps[0]);
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{example[0 .. example.len - 2]}, .whole, null, .empty)).heaps[0]);
+    try expectSplit();
 }
 
 test encode {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{example}, .whole, null, .empty)).heaps[0].?;
 
-    const body = try encode(arena.allocator(), .windows_1252, .empty, null, root);
+    const body = try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root);
 
     try std.testing.expectEqualSlices(u8, example, body);
+}
+
+const split_example = "\x00\x00\x00\x30" ++
+    "\x10\x18\x02\xfe\x01\x01\xf8" ++
+    "\x04\x2d" ++
+    "\x10\x55\x01\xfb\x00\x01" ++
+    "\x10\x19\x02\xfe\x00\x0b\xfd" ++ "\x15\xcf\x01\xfd" ++ "\x08\x19" ++
+    "\x08\x55" ++
+    "\x08\x18" ++
+    "\x00\x01\x00\x02\x00\x0a\x00\x14" ++ "\x00\x03" ++ "\x00\x04" ++
+    "\x00\x00\x00\x0c";
+
+fn expectSplit() !void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .split, null, .empty)).check(arena.allocator(), .windows_1252, .{split_example}))[0].?;
+
+    try std.testing.expectEqual(1, root.oid);
+    try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 11, .right = 22 }, root.bounds);
+    const element = root.rest.items()[0].value.as.list.items.items()[0].value.as.object;
+    try std.testing.expectEqual(5, element.oid);
+    try std.testing.expectEqual(element, element.rest.items()[0].value.as.reference.?);
+    try std.testing.expectEqualSlices(u8, split_example, try encode(arena.allocator(), .windows_1252, .empty, .split, null, root));
+    try std.testing.expectEqual(null, (try decode(1, arena.allocator(), arena.allocator(), .{split_example}, .whole, null, .empty)).heaps[0]);
 }
 
 /// DRAFT: Builds the body of a heap resource for the tests, node by node.
@@ -1907,7 +2065,7 @@ test fieldsOf {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
+    const root = (try (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty)).check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
     const frame = root.as.root.root.?.as.frame;
     const primitive = frame.objects.items()[0];
@@ -1923,9 +2081,9 @@ test fieldsOf {
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.term_bounds);
     try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
     var ids: [4]catalog.FieldId = undefined;
-    for (try fieldsOf(arena.allocator(), primitive, null), &ids) |f, *id| id.* = f.id;
+    for (try fieldsOf(arena.allocator(), primitive, .whole, null), &ids) |f, *id| id.* = f.id;
     try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .short_count, .prim_res_id }, &ids);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
 }
 
 test Read {
@@ -1953,7 +2111,7 @@ test Read {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
@@ -1965,7 +2123,7 @@ test Read {
     try std.testing.expectEqual(2, t.runs.len);
     try std.testing.expectEqual(model.FontRun{ .font_index = 2 }, t.runs.items()[0]);
     try std.testing.expectEqual(model.FontRun{ .start = 3, .color = .{ .kind = .rgb, .red = 255 } }, t.runs.items()[1]);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
 }
 
 fn expectUnfitInRest() !void {
@@ -1981,10 +2139,10 @@ fn expectUnfitInRest() !void {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty)).heaps[0].?;
+    const root = (try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty)).heaps[0].?;
 
     try std.testing.expectEqual(catalog.FieldId.text_rec_field, root.rest.items()[0].id);
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
 }
 
 test lifts {
@@ -2008,7 +2166,7 @@ test lifts {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, null, .empty);
+    const read = try decode(1, arena.allocator(), arena.allocator(), .{body}, .whole, null, .empty);
     for (read.texts) |t| t.* = .of((try text.toUtf8(arena.allocator(), .windows_1252, t.items())).?);
     const root = (try read.check(arena.allocator(), .windows_1252, .{body}))[0].?;
 
@@ -2016,6 +2174,6 @@ test lifts {
     try std.testing.expectEqual(model.CaseRange{ .low = 0, .high = 1, .low_bound = .inclusive, .high_bound = .inclusive, .frame = 1 }, c.select_range_list.items()[0]);
     try std.testing.expectEqualStrings("ab", c.select_string_list.items()[0].items());
     try std.testing.expectEqualStrings("longer", c.select_string_list.items()[1].items());
-    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, null, root));
+    try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, null, root));
     try expectUnfitInRest();
 }

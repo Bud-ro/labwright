@@ -159,6 +159,7 @@ pub const Vi = extern struct {
     types: Types = .{},
     /// DRAFT: ascending by id
     data_spaces: Slice(DataSpace) = .empty,
+    heap_form: HeapForm = .whole,
     front_panel: Panel = .{},
     block_diagram: Diagram = .{},
     fonts: info.Fonts = std.mem.zeroes(info.Fonts),
@@ -234,6 +235,14 @@ pub const Vi = extern struct {
 
     /// DRAFT: The id of the stamp of `versions` that the version that saved the file holds.
     pub const saved_by = 4;
+
+    /// DRAFT: How the file stores the objects of its front panel and block diagram: each heap a tree of nodes.
+    pub const HeapForm = enum(u32) {
+        /// DRAFT: every value in its node (FPHb, BDHb)
+        whole,
+        /// DRAFT: the uids and the rects kept apart from the nodes, in a table after them (FPHc, BDHc)
+        split,
+    };
 };
 
 /// DRAFT: The front panel of a VI: its objects under one root, and what LabVIEW keeps beside them.
