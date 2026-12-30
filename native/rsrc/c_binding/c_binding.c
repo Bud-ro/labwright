@@ -148,11 +148,11 @@ int main(int argc, char **argv) {
   EXPECT(lw_parse_flattened(pool, sizeof pool, LW_FLATTENED_KIND_TYPE_POOL, 0x20008000u, &value) == LW_STATUS_OK && value != NULL);
   if (value) {
     const lw_flattened_type_pool *types = &value->as.type_pool;
-    EXPECT(value->kind == LW_FLATTENED_KIND_TYPE_POOL && types->version && types->version->major == 20);
-    EXPECT(types->types.len == 1 && types->top.len == 1 && types->top.ptr[0] == &types->types.ptr[0]);
+    EXPECT(value->kind == LW_FLATTENED_KIND_TYPE_POOL && types->types.len == 1);
+    EXPECT(types->top.len == 1 && types->top.ptr[0] == &types->types.ptr[0]);
     uint8_t *out = NULL;
     size_t out_len = 0;
-    EXPECT(lw_emit_flattened(value, &out, &out_len) == LW_STATUS_OK && out_len == sizeof pool && memcmp(out, pool, sizeof pool) == 0);
+    EXPECT(lw_emit_flattened(value, 0x20008000u, &out, &out_len) == LW_STATUS_OK && out_len == sizeof pool && memcmp(out, pool, sizeof pool) == 0);
     lw_bytes_free(out);
   }
   lw_free(value);

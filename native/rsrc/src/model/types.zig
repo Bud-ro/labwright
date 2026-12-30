@@ -378,10 +378,8 @@ pub const Flattened = extern struct {
         target,
     };
 
-    /// DRAFT: Types as the type list resource holds them, and the version of LabVIEW whose layout they follow.
+    /// DRAFT: Types as the type list resource holds them.
     pub const TypePool = extern struct {
-        /// DRAFT: null where none is known, which reads and writes them in the layout of the newest
-        version: ?*const Version,
         types: Slice(Type),
         top: Slice(*const Type),
     };
@@ -401,9 +399,10 @@ pub const Flattened = extern struct {
         return flattened.parse(gpa, arena, bytes, kind, version);
     }
 
-    /// DRAFT: The bytes of the value, allocated with `gpa`, which the caller frees.
-    pub fn emit(f: *const Flattened, gpa: std.mem.Allocator) EmitError![]u8 {
-        return flattened.emit(gpa, f);
+    /// DRAFT: The bytes of the value, a type pool in the layout of `version`, or of the newest where it is null,
+    /// allocated with `gpa`, which the caller frees.
+    pub fn emit(f: *const Flattened, gpa: std.mem.Allocator, version: ?Version) EmitError![]u8 {
+        return flattened.emit(gpa, f, version);
     }
 };
 

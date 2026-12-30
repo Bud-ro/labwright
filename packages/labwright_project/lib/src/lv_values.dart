@@ -220,16 +220,14 @@ extension type LvRsrcFile._(Uint8List bytes) implements Object {
 }
 
 /// A type pool as an RSRC file's `VCTP` section holds one: a word count of type descriptors, the
-/// descriptors, then the top-level type count and indices as packed words; the descriptors are read
+/// descriptors, then the top-level type count and indices as half-words; the descriptors are read
 /// by the native RSRC library.
 extension type LvTypePool._(Uint8List bytes) implements Object {
-  factory LvTypePool(Uint8List bytes) => lvTypePoolOf(bytes, const LvVersion(0));
-}
-
-/// [bytes] as a type pool in the layout of the LabVIEW of [version], or of the newest where its word is 0.
-LvTypePool lvTypePoolOf(Uint8List bytes, LvVersion version) {
-  _native(bytes, LwFlattenedKind.typePool, version).release();
-  return LvTypePool._(bytes);
+  /// [bytes] as a type pool in the layout of the LabVIEW of [version], or of the newest where its word is 0.
+  factory LvTypePool(Uint8List bytes, LvVersion version) {
+    _native(bytes, LwFlattenedKind.typePool, version).release();
+    return LvTypePool._(bytes);
+  }
 }
 
 /// A class's link to its parent class: the parent's qualified name, then a path record.

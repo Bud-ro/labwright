@@ -1318,10 +1318,9 @@
    {"name":"type","type":{"pointer":{"ref":"Type"},"nullable":true},"offset":24,"doc":"null when the variant holds no value"},
    {"name":"value","type":{"ref":"Data"},"offset":32},
    {"name":"attributes","type":{"slice":{"ref":"VariantAttribute"}},"offset":56}]},
-  {"kind":"struct","name":"FlattenedTypePool","c_name":"lw_flattened_type_pool","size":40,"align":8,"doc":"Types as the type list resource holds them, and the version of LabVIEW whose layout they follow.","members":[
-   {"name":"version","type":{"pointer":{"ref":"Version"},"nullable":true},"offset":0,"doc":"null where none is known, which reads and writes them in the layout of the newest"},
-   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":8},
-   {"name":"top","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":24}]},
+  {"kind":"struct","name":"FlattenedTypePool","c_name":"lw_flattened_type_pool","size":32,"align":8,"doc":"Types as the type list resource holds them.","members":[
+   {"name":"types","type":{"slice":{"ref":"Type"}},"offset":0},
+   {"name":"top","type":{"slice":{"pointer":{"ref":"Type"}}},"offset":16}]},
   {"kind":"struct","name":"Path","c_name":"lw_path","size":24,"align":8,"doc":"A path to a file or folder, as LabVIEW stores it: its kind, the folder it is relative to and its components.","members":[
    {"name":"kind","type":{"ref":"PathKind"},"offset":0},
    {"name":"base","type":{"ref":"PathBase"},"offset":4,"doc":"of an absolute path, the folder of the LabVIEW installation it lies in, which LabVIEW stores as its first component, such as `<vilib>`; `file_system` for a path that names none"},
@@ -2437,6 +2436,6 @@
   {"name":"bytes_free","symbol":"lw_bytes_free","returns":"void","doc":"Frees the bytes of `lw_emit` or `lw_emit_flattened`. A null `bytes` is ignored.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}}]},
   {"name":"get_catalog","symbol":"lw_get_catalog","returns":{"pointer":{"ref":"Catalog"}},"doc":"The catalog, static data that lives as long as the library is loaded.","params":[]},
   {"name":"parse_flattened","symbol":"lw_parse_flattened","returns":{"ref":"Status"},"doc":"Parses `bytes`, a value of `kind` flattened outside an RSRC file, into a value the caller frees with `lw_free`; a type pool follows the layout of the LabVIEW of `version`, the word a project file's LVVersion spells in hex, or of the newest where `version` is 0. The value owns everything it reaches and keeps no reference to `bytes`, which may be null when `len` is 0. On failure `*flattened` is null.","params":[{"name":"bytes","type":{"pointer":"u8","nullable":true}},{"name":"len","type":"usize"},{"name":"kind","type":{"ref":"FlattenedKind"}},{"name":"version","type":"u32"},{"name":"flattened","type":{"pointer":{"pointer":{"ref":"Flattened"},"nullable":true}}}]},
-  {"name":"emit_flattened","symbol":"lw_emit_flattened","returns":{"ref":"Status"},"doc":"Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`. On failure `*bytes` is null and `*len` 0.","params":[{"name":"flattened","type":{"pointer":{"ref":"Flattened"}}},{"name":"bytes","type":{"pointer":{"pointer":"u8","nullable":true}}},{"name":"len","type":{"pointer":"usize"}}]}
+  {"name":"emit_flattened","symbol":"lw_emit_flattened","returns":{"ref":"Status"},"doc":"Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`; a type pool follows the layout of `version`, as `lw_parse_flattened` reads it. On failure `*bytes` is null and `*len` 0.","params":[{"name":"flattened","type":{"pointer":{"ref":"Flattened"}}},{"name":"version","type":"u32"},{"name":"bytes","type":{"pointer":{"pointer":"u8","nullable":true}}},{"name":"len","type":{"pointer":"usize"}}]}
  ]
 }

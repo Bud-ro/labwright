@@ -90,7 +90,7 @@ Uint8List _byteArray(String text) =>
 String _byteArrayText(Uint8List bytes, LvVersion version) => LvVariant.byteArray(version, bytes).toText();
 LvTypePool _typePool(String text) {
   final variant = LvVariant.parseText(text);
-  return lvTypePoolOf(
+  return LvTypePool(
     variant.byteArray ?? (throw const FormatException('a Bin property that is not a byte array')),
     variant.version,
   );

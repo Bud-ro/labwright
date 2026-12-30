@@ -127,8 +127,10 @@ final class LwFlattenedValue extends _Owner {
   /// The model of the value.
   late final LwFlattened flattened;
 
-  /// The bytes of the value. They are native memory that the garbage collector frees.
-  Uint8List emit() => _emitted('lw_emit_flattened', (bytes, len) => _lwEmitFlattened(_handle.cast(), bytes, len));
+  /// The bytes of the value, a type pool in the layout of the LabVIEW of [version], as [LwFlattenedValue.parse]
+  /// reads it. They are native memory that the garbage collector frees.
+  Uint8List emit(int version) =>
+      _emitted('lw_emit_flattened', (bytes, len) => _lwEmitFlattened(_handle.cast(), version, bytes, len));
 }
 
 /// What the library knows of the format, static data that lives as long as the process.

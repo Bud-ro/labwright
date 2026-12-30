@@ -165,9 +165,12 @@ void main() {
 
   test('a parent link, an icon, a wire pen, a class history and icon editor data read and write back', () {
     final pool = [0, 0, 0, 1, 0, 4, 0, 0, 0, 1, 0, 0];
-    expect(LvTypePool(Uint8List.fromList(pool)).bytes, pool);
-    expect(() => LvTypePool(Uint8List.fromList([...pool, 0])), throwsFormatException);
-    expect(() => LvTypePool(Uint8List.fromList([...pool.sublist(0, 10), 0, 1])), throwsFormatException);
+    expect(LvTypePool(Uint8List.fromList(pool), const LvVersion(0x20008000)).bytes, pool);
+    expect(() => LvTypePool(Uint8List.fromList([...pool, 0]), const LvVersion(0x20008000)), throwsFormatException);
+    expect(
+      () => LvTypePool(Uint8List.fromList([...pool.sublist(0, 10), 0, 1]), const LvVersion(0x20008000)),
+      throwsFormatException,
+    );
     expect(() => LvRsrcFile(Uint8List(4)), throwsFormatException);
     final link = LvClassLink(const [
       'Lib.lvlib',

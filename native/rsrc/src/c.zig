@@ -318,18 +318,25 @@ pub export fn lw_parse_flattened(bytes: ?[*]const u8, len: usize, kind: lw.types
 
 fn parseFlattened(arena: *std.heap.ArenaAllocator, bytes: []const u8, kind: lw.types.Flattened.Kind, version: u32) lw.types.Flattened.ParseError!*Owned {
     const a = arena.allocator();
-    var word: [4]u8 = undefined;
-    std.mem.writeInt(u32, &word, version, .big);
-    const value = try lw.types.Flattened.parse(std.heap.c_allocator, a, bytes, kind, if (version == 0) null else fixed.get(lw.versions.Version, &word));
+    const value = try lw.types.Flattened.parse(std.heap.c_allocator, a, bytes, kind, versionOf(version));
     const owned = try a.create(Owned);
     owned.* = .{ .arena = arena.*, .value = .{ .flattened = value } };
     return owned;
 }
 
-/// DRAFT: Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`.
-/// On failure `*bytes` is null and `*len` 0.
-pub export fn lw_emit_flattened(flattened: *const lw.types.Flattened, bytes: *?[*]u8, len: *usize) callconv(.c) Status {
-    return handOver(flattened.emit(std.heap.c_allocator), bytes, len);
+/// DRAFT: Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`;
+/// a type pool follows the layout of `version`, as `lw_parse_flattened` reads it. On failure `*bytes` is null and
+/// `*len` 0.
+pub export fn lw_emit_flattened(flattened: *const lw.types.Flattened, version: u32, bytes: *?[*]u8, len: *usize) callconv(.c) Status {
+    return handOver(flattened.emit(std.heap.c_allocator, versionOf(version)), bytes, len);
+}
+
+/// DRAFT: The version of LabVIEW whose word a project file's LVVersion spells in hex, null for 0.
+fn versionOf(word: u32) ?lw.versions.Version {
+    if (word == 0) return null;
+    var bytes: [4]u8 = undefined;
+    std.mem.writeInt(u32, &bytes, word, .big);
+    return fixed.get(lw.versions.Version, &bytes);
 }
 
 test lw_parse {
@@ -361,12 +368,12 @@ test lw_parse_flattened {
     defer lw_free(value);
     var out: ?[*]u8 = null;
     var len: usize = 0;
-    try std.testing.expectEqual(Status.ok, lw_emit_flattened(value.?, &out, &len));
+    try std.testing.expectEqual(Status.ok, lw_emit_flattened(value.?, 0x20008000, &out, &len));
     defer lw_bytes_free(out);
 
     var none: ?*const lw.types.Flattened = value;
 
-    try std.testing.expectEqual(20, value.?.as.type_pool.version.?.major);
+    try std.testing.expectEqual(1, value.?.as.type_pool.types.len);
     try std.testing.expectEqualSlices(u8, pool, out.?[0..len]);
     try std.testing.expectEqual(Status.not_flattened, lw_parse_flattened(null, 0, .variant, 0, &none));
     try std.testing.expectEqual(null, none);

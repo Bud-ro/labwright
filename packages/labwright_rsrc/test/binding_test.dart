@@ -87,8 +87,8 @@ void main() {
     final bytes = Uint8List.fromList([0, 0, 0, 1, 0, 10, 0x40, 0x30, 0xff, 0xff, 0xff, 0xff, 1, 0x73, 0, 1, 0, 0]);
     final value = LwFlattenedValue.parse(bytes, LwFlattenedKind.typePool, 0x20008000);
     final pool = value.flattened.typePool!;
-    expect([pool.version!.major, pool.types.single.label, pool.top.single], [20, 's', pool.types.single]);
-    expect(value.emit(), bytes);
+    expect([pool.types.single.label, pool.top.single], ['s', pool.types.single]);
+    expect(value.emit(0x20008000), bytes);
     value.release();
     expect(
       () => LwFlattenedValue.parse(bytes, LwFlattenedKind.variant, 0),

@@ -47,13 +47,19 @@ external int _lwParseFlattened(
   Pointer<Pointer<LwFlattenedStruct>> flattened,
 );
 
-/// Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`. On
-/// failure `*bytes` is null and `*len` 0.
-@Native<Uint32 Function(Pointer<LwFlattenedStruct>, Pointer<Pointer<Uint8>>, Pointer<Size>)>(
+/// Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`; a
+/// type pool follows the layout of `version`, as `lw_parse_flattened` reads it. On failure `*bytes` is null
+/// and `*len` 0.
+@Native<Uint32 Function(Pointer<LwFlattenedStruct>, Uint32, Pointer<Pointer<Uint8>>, Pointer<Size>)>(
   symbol: 'lw_emit_flattened',
   assetId: 'package:labwright_rsrc/labwright_rsrc',
 )
-external int _lwEmitFlattened(Pointer<LwFlattenedStruct> flattened, Pointer<Pointer<Uint8>> bytes, Pointer<Size> len);
+external int _lwEmitFlattened(
+  Pointer<LwFlattenedStruct> flattened,
+  int version,
+  Pointer<Pointer<Uint8>> bytes,
+  Pointer<Size> len,
+);
 
 final class LwSliceStruct extends Struct {
   external Pointer<Void> ptr;
@@ -3129,26 +3135,19 @@ final class LwVariant extends LwView {
 }
 
 final class LwFlattenedTypePoolStruct extends Struct {
-  external Pointer<LwVersionStruct> version;
   external LwSliceStruct types;
   external LwSliceStruct top;
 }
 
-/// Types as the type list resource holds them, and the version of LabVIEW whose layout they follow.
+/// Types as the type list resource holds them.
 final class LwFlattenedTypePool extends LwView {
   LwFlattenedTypePool._(super.address, super.owner) : super._();
 
-  /// null where none is known, which reads and writes them in the layout of the newest
-  LwVersion? get version => _maybe(_ptr(address), (p) => LwVersion._(p, _owner));
-  List<LwType> get types => LwSlice<LwType>._(address + 8, 128, LwType._, _owner);
-  List<LwType> get top => LwSlice<LwType>._(address + 24, 8, (int e, _Owner? o) => LwType._(_ptr(e), o), _owner);
+  List<LwType> get types => LwSlice<LwType>._(address, 128, LwType._, _owner);
+  List<LwType> get top => LwSlice<LwType>._(address + 16, 8, (int e, _Owner? o) => LwType._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('version', _ref('Version', version)),
-    ('types', _refs('Type', types)),
-    ('top', _refs('Type', top)),
-  ];
+  List<(String, Object?)> get memberValues => [('types', _refs('Type', types)), ('top', _refs('Type', top))];
 }
 
 final class LwPathStruct extends Struct {

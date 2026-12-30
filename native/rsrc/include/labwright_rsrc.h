@@ -2202,10 +2202,8 @@ struct lw_slice_type_ptr {
   size_t len;
 };
 
-// Types as the type list resource holds them, and the version of LabVIEW whose layout they follow.
+// Types as the type list resource holds them.
 struct lw_flattened_type_pool {
-  // null where none is known, which reads and writes them in the layout of the newest
-  const lw_version *version;
   lw_slice_type types;
   lw_slice_type_ptr top;
 };
@@ -4492,9 +4490,10 @@ const lw_catalog *lw_get_catalog(void);
 // reference to `bytes`, which may be null when `len` is 0. On failure `*flattened` is null.
 lw_status lw_parse_flattened(const uint8_t *bytes, size_t len, lw_flattened_kind kind, uint32_t version, const lw_flattened **flattened);
 
-// Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`. On
-// failure `*bytes` is null and `*len` 0.
-lw_status lw_emit_flattened(const lw_flattened *flattened, uint8_t **bytes, size_t *len);
+// Writes the bytes of a value from `lw_parse_flattened` into bytes the caller frees with `lw_bytes_free`; a
+// type pool follows the layout of `version`, as `lw_parse_flattened` reads it. On failure `*bytes` is null
+// and `*len` 0.
+lw_status lw_emit_flattened(const lw_flattened *flattened, uint32_t version, uint8_t **bytes, size_t *len);
 
 #ifdef LW_ASSERT_LAYOUT
 static_assert(sizeof(lw_doc_source) == 4, "lw_doc_source");
@@ -4729,11 +4728,10 @@ static_assert(sizeof(lw_slice_type_ptr) == 16, "lw_slice_type_ptr");
 static_assert(alignof(lw_slice_type_ptr) == 8, "lw_slice_type_ptr");
 static_assert(offsetof(lw_slice_type_ptr, ptr) == 0, "lw_slice_type_ptr.ptr");
 static_assert(offsetof(lw_slice_type_ptr, len) == 8, "lw_slice_type_ptr.len");
-static_assert(sizeof(lw_flattened_type_pool) == 40, "lw_flattened_type_pool");
+static_assert(sizeof(lw_flattened_type_pool) == 32, "lw_flattened_type_pool");
 static_assert(alignof(lw_flattened_type_pool) == 8, "lw_flattened_type_pool");
-static_assert(offsetof(lw_flattened_type_pool, version) == 0, "lw_flattened_type_pool.version");
-static_assert(offsetof(lw_flattened_type_pool, types) == 8, "lw_flattened_type_pool.types");
-static_assert(offsetof(lw_flattened_type_pool, top) == 24, "lw_flattened_type_pool.top");
+static_assert(offsetof(lw_flattened_type_pool, types) == 0, "lw_flattened_type_pool.types");
+static_assert(offsetof(lw_flattened_type_pool, top) == 16, "lw_flattened_type_pool.top");
 static_assert(sizeof(lw_slice_slice_u8) == 16, "lw_slice_slice_u8");
 static_assert(alignof(lw_slice_slice_u8) == 8, "lw_slice_slice_u8");
 static_assert(offsetof(lw_slice_slice_u8, ptr) == 0, "lw_slice_slice_u8.ptr");

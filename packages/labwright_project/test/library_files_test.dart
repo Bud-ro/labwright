@@ -151,7 +151,7 @@ void main() {
       if (property.value case final LvVariant variant) {
         final bytes = variant.toBytes();
         final value = LwFlattenedValue.parse(bytes, LwFlattenedKind.variant, 0);
-        expect(value.emit(), bytes, reason: property.name);
+        expect(value.emit(0), bytes, reason: property.name);
         if (value.flattened.variant!.value.kind == LwDataKind.typed) notWhole.add(property.name);
         value.release();
       }

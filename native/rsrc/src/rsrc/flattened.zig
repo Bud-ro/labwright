@@ -30,33 +30,32 @@ pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8
             texts.clearRetainingCapacity();
             if (try codec.decodeIn(Variant, grammar, reader)) |v| {
                 const page = try settle(arena, texts.items);
-                if (try backTo(gpa, bytes, .{ .kind = .variant, .code_page = page, .as = .{ .variant = v.* } })) |f| return f;
+                if (try backTo(gpa, bytes, version, .{ .kind = .variant, .code_page = page, .as = .{ .variant = v.* } })) |f| return f;
             }
         },
         .type_pool => if (try type_list.decode(gpa, arena, bytes, version, &texts, .list)) |read| {
             const page = try settle(arena, texts.items);
-            var kept: ?*const Version = null;
-            if (version) |v| kept = &(try arena.dupe(Version, &.{v}))[0];
-            const pool: Flattened.TypePool = .{ .version = kept, .types = .of(read.types), .top = .of(read.top) };
-            if (try backTo(gpa, bytes, .{ .kind = .type_pool, .code_page = page, .as = .{ .type_pool = pool } })) |f| return f;
+            const pool: Flattened.TypePool = .{ .types = .of(read.types), .top = .of(read.top) };
+            if (try backTo(gpa, bytes, version, .{ .kind = .type_pool, .code_page = page, .as = .{ .type_pool = pool } })) |f| return f;
         },
         .target => if (try codec.decodeIn(Target, links.paddedTarget, reader)) |t| {
             const page = try settle(arena, texts.items);
-            if (try backTo(gpa, bytes, .{ .kind = .target, .code_page = page, .as = .{ .target = t.* } })) |f| return f;
+            if (try backTo(gpa, bytes, version, .{ .kind = .target, .code_page = page, .as = .{ .target = t.* } })) |f| return f;
         },
     }
     return error.NotFlattened;
 }
 
-/// DRAFT: The bytes of `f`, allocated with `gpa`.
-pub fn emit(gpa: std.mem.Allocator, f: *const Flattened) Flattened.EmitError![]u8 {
+/// DRAFT: The bytes of `f`, a type pool in the layout of `version` or, where it is null, of the newest, allocated
+/// with `gpa`.
+pub fn emit(gpa: std.mem.Allocator, f: *const Flattened, version: ?Version) Flattened.EmitError![]u8 {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     const s = scratch.allocator();
     const writer: codec.Writer = .{ .gpa = s, .page = f.code_page, .version = null };
     return gpa.dupe(u8, try switch (f.kind) {
         .variant => if (f.as.variant.value.kind == .typed) codec.encodeIn(flat.heldBytes, writer, &f.as.variant) else codec.encodeIn(wholeVariant, writer, &f.as.variant),
-        .type_pool => type_list.encode(s, f.code_page, if (f.as.type_pool.version) |v| v.* else null, f.as.type_pool.types.items(), f.as.type_pool.top.items(), .list),
+        .type_pool => type_list.encode(s, f.code_page, version, f.as.type_pool.types.items(), f.as.type_pool.top.items(), .list),
         .target => codec.encodeIn(links.paddedTarget, writer, &f.as.target),
     });
 }
@@ -72,9 +71,9 @@ fn settle(arena: std.mem.Allocator, texts: []const *Slice(u8)) error{OutOfMemory
     return page;
 }
 
-/// DRAFT: `f` where it writes back to `bytes`, else null.
-fn backTo(gpa: std.mem.Allocator, bytes: []const u8, f: Flattened) error{OutOfMemory}!?Flattened {
-    const back = emit(gpa, &f) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
+/// DRAFT: `f` where it writes back to `bytes` in the layout of `version`, else null.
+fn backTo(gpa: std.mem.Allocator, bytes: []const u8, version: ?Version, f: Flattened) error{OutOfMemory}!?Flattened {
+    const back = emit(gpa, &f, version) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
     defer gpa.free(back);
     return if (std.mem.eql(u8, back, bytes)) f else null;
 }
@@ -96,9 +95,9 @@ test parse {
     try std.testing.expectEqual(20, v.version.major);
     try std.testing.expectEqual(&v.types.items()[1], v.type.?);
     try std.testing.expectEqualStrings("RSRC", v.value.as.array.numbers.items());
-    try std.testing.expectEqualSlices(u8, bytes, try array.emit(a));
+    try std.testing.expectEqualSlices(u8, bytes, try array.emit(a, v20));
     try std.testing.expectEqualSlices(u8, "\x00\x00\x00\x03RSRC", held.as.variant.value.as.typed.items());
-    try std.testing.expectEqualSlices(u8, short, try held.emit(a));
+    try std.testing.expectEqualSlices(u8, short, try held.emit(a, v20));
     try std.testing.expectError(error.NotFlattened, parse(std.testing.allocator, a, bytes[0..20], .variant, v20));
     try std.testing.expectError(error.NotFlattened, parse(std.testing.allocator, a, head ++ "\x00\x00\x00\x03RSRC" ++ "\x00\x00\x00\x01", .variant, v20));
 
@@ -107,9 +106,7 @@ test parse {
 
     try std.testing.expectEqualStrings("s", types.as.type_pool.types.items()[0].label.items());
     try std.testing.expectEqual(&types.as.type_pool.types.items()[0], types.as.type_pool.top.items()[0]);
-    try std.testing.expectEqualSlices(u8, pool, try types.emit(a));
-    try std.testing.expectEqual(20, types.as.type_pool.version.?.major);
-    try std.testing.expectEqual(null, (try parse(std.testing.allocator, a, pool, .type_pool, null)).as.type_pool.version);
+    try std.testing.expectEqualSlices(u8, pool, try types.emit(a, v20));
     try std.testing.expectError(error.NotFlattened, parse(std.testing.allocator, a, pool ++ "\x00", .type_pool, v20));
 
     const link = "\x00\x00\x00\x01\x0aB\xe9.lvclass\x00" ++ "PTH0\x00\x00\x00\x10\x00\x01\x00\x02\x01B\x09B.lvclass";
@@ -118,5 +115,5 @@ test parse {
     try std.testing.expectEqualStrings("B\xc3\xa9.lvclass", target.as.target.name.items()[0].items());
     try std.testing.expectEqual(.windows_1252, target.code_page);
     try std.testing.expectEqual(2, target.as.target.path.components.len);
-    try std.testing.expectEqualSlices(u8, link, try target.emit(a));
+    try std.testing.expectEqualSlices(u8, link, try target.emit(a, v20));
 }
