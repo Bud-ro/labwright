@@ -25,6 +25,7 @@ const int _grayscaleLevels = 64;
 const int _blendedPercent = 20;
 const int _wireReach = 2;
 const String _noRow = 'no row';
+final String _textRow = LwPaintPart.text.name;
 
 final class Measured {
   Measured(this.name, this.look, this.total);
@@ -34,6 +35,10 @@ final class Measured {
   final int total;
   int matched = 0;
   int aliased = 0;
+  int text = 0;
+  int textMatched = 0;
+  int get nonText => total - text;
+  int get nonTextMatched => matched - textMatched;
   final Map<String, int> misses = {};
   final Map<(String, int, int), int> pairs = {};
 }
@@ -123,6 +128,7 @@ String _rowKey(LwPaint p) => p.part == LwPaintPart.whole
     : p.part.name;
 
 /// The paint row whose rect holds each pixel, the last such row in paint order, a wire within two pixels of its runs.
+/// The rows of part text come last in paint order, so a pixel is text exactly where it lies in the rect of one.
 List<String?> _owners(
   List<LwPaint> paint,
   int width,
@@ -274,9 +280,12 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
+        final isText = owners[i] == _textRow;
+        if (isText) m.text++;
         if (BdColorAlias.sameColor(pic[i], ours[i])) m.aliased++;
         if (pic[i] == ours[i]) {
           m.matched++;
+          if (isText) m.textMatched++;
         } else {
           final key = owners[i] ?? _noRow;
           m.misses[key] = (m.misses[key] ?? 0) + 1;
@@ -325,13 +334,19 @@ void main() {
       final lines = <String>[];
       for (final m in results) {
         lines.add(
-          '${m.look.name} ${m.matched}/${m.total} ${_percent(m.matched, m.total)} ${m.name}',
+          '${m.look.name} ${m.matched}/${m.total} ${_percent(m.matched, m.total)} '
+          'non-text ${m.nonTextMatched}/${m.nonText} ${m.name}',
         );
       }
       void summarize(String label, List<Measured> of) {
         final matched = of.fold(0, (s, m) => s + m.matched),
             total = of.fold(0, (s, m) => s + m.total);
         final exact = of.where((m) => m.matched == m.total).length;
+        final text = of.fold(0, (s, m) => s + m.text),
+            textMatched = of.fold(0, (s, m) => s + m.textMatched);
+        final exactNonText = of
+            .where((m) => m.nonTextMatched == m.nonText)
+            .length;
         final aliased = of.fold(0, (s, m) => s + m.aliased);
         final causes = <String, int>{};
         for (final m in of) {
@@ -344,6 +359,10 @@ void main() {
         lines.add(
           '$label: ${of.length} snippets, $exact exact, $matched/$total ${_percent(matched, total)}, '
           '$aliased ${_percent(aliased, total)} with color aliases',
+        );
+        lines.add(
+          '  text $textMatched/$text ${_percent(textMatched, text)}, non-text ${matched - textMatched}/${total - text} '
+          '${_percent(matched - textMatched, total - text)}, $exactNonText exact on non-text',
         );
         lines.add(
           '  misses: ${ranked.map((e) => '${e.key} ${e.value}').join(', ')}',
@@ -377,17 +396,21 @@ void main() {
       );
       if (only.isNotEmpty) return;
       final bilevel = byLook[TextLook.bilevel] ?? const [];
+      int sum(List<Measured> of, int Function(Measured) f) =>
+          of.fold(0, (s, m) => s + f(m));
       expect(
         (
           [
             for (final look in TextLook.values) byLook[look]?.length ?? 0,
           ].join(' '),
-          results.fold(0, (s, m) => s + m.matched),
-          bilevel.fold(0, (s, m) => s + m.matched),
-          bilevel.fold(0, (s, m) => s + m.aliased),
-          bilevel.where((m) => m.matched == m.total).length,
+          sum(results, (m) => m.textMatched),
+          sum(results, (m) => m.nonTextMatched),
+          sum(bilevel, (m) => m.textMatched),
+          sum(bilevel, (m) => m.nonTextMatched),
+          sum(bilevel, (m) => m.aliased),
+          bilevel.where((m) => m.nonTextMatched == m.nonText).length,
         ),
-        ('52 520 15 4 10', 113483507, 16305149, 16346083, 0),
+        ('52 520 15 4 10', 5811117, 107672390, 655106, 15650043, 16346083, 0),
       );
     },
   );
