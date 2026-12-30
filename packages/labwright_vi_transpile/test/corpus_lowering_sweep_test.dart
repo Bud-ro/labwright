@@ -388,7 +388,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 966, sources: 604);
       if (object.class$.value != LvNodeClass.indexArray.code) continue;
       bump('idx');
       final roles = [
-        for (final holder in object.node!.terminals) holder.terminalHolder!.dcoRef?.objFlags.bits ?? 0,
+        for (final holder in object.node!.terminals) holder.terminalHolder!.dcoRef?.objFlagsWord ?? 0,
       ];
       bump(_indexArrayShape(roles) ? 'idx.regular' : 'idx.irregular');
       for (final role in roles) {

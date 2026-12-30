@@ -146,7 +146,7 @@ pub fn body(c: *const Object) Rect {
     heap.eachChild(c, &b, Body.label);
     for (c.rest.items()) |f| b.value(f.value, Body.label);
     const label = b.found orelse return b.box;
-    if (label.obj_flags.label_hidden or !inside(label.area, b.box)) return b.box;
+    if (label.obj_flags.label.hidden or !inside(label.area, b.box)) return b.box;
     heap.eachChild(c, &b, Body.child);
     for (c.rest.items()) |f| b.value(f.value, Body.child);
     const v = b.frame orelse b.all orelse return b.box;

@@ -257,18 +257,20 @@ fn cDecl(T: type, comptime inner: []const u8, comptime qualified: bool) []const 
     };
 }
 
-fn taggedOf(S: type) ?abi.Tagged {
+/// DRAFT: The entry of `abi.tagged` whose tag selects the member of the union that member `member` of `S` holds.
+fn taggedOf(S: type, comptime member: []const u8) ?abi.Tagged {
     for (abi.tagged) |t| {
-        if (t.holder == S) return t;
+        if (t.holder == S and std.mem.eql(u8, t.member, member)) return t;
     }
     return null;
 }
 
 /// DRAFT: The values of the tag of the union `U` that select its member `name`.
 fn tagsOf(U: type, comptime name: []const u8) []const comptime_int {
-    const p = anonymousParent(U) orelse return &.{};
-    const t = taggedOf(p.holder) orelse return &.{};
-    const e = @typeInfo(@FieldType(p.holder, t.tag)).@"enum";
+    const t = for (abi.tagged) |t| {
+        if (@FieldType(t.holder, t.member) == U) break t;
+    } else return &.{};
+    const e = @typeInfo(@FieldType(t.holder, t.tag)).@"enum";
     var out: []const comptime_int = &.{};
     for (e.field_values) |v| {
         if (t.select(v)) |m| {
@@ -617,7 +619,7 @@ fn writeJson(g: *Gen) !void {
                     }
                     try m.flag("computed", comptime tree.isComputed(T, name));
                     try m.flag("base", comptime i == 0 and category(F) == .@"struct" and tree.isBase(F));
-                    if (comptime taggedOf(T)) |t| if (comptime std.mem.eql(u8, name, "as")) try m.string("tag", t.tag);
+                    if (comptime taggedOf(T, name)) |t| try m.string("tag", t.tag);
                     try m.doc(g.docs.get(comptime docPath(T) ++ "." ++ name));
                     try out.writeAll("}");
                 }

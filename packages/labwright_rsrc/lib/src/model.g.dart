@@ -1941,25 +1941,6 @@ extension type const LwDataSpaceFlags(int bits) {
   int get high => bits >> 16 & 32767;
 }
 
-/// The flags of an object: bits 0 to 15 of its obj_flags. Bits 16 to 31 mean what the object's class says,
-/// and the struct of its kind holds them where it declares an obj_flags of its own.
-extension type const LwObjectFlags(int bits) {
-  /// a control that shows a value and takes none
-  bool get indicator => bits & 1 != 0;
-  int get unknown1 => bits >> 1 & 3;
-  bool get labelHidden => bits & 8 != 0;
-  int get unknown4 => bits >> 4 & 127;
-  bool get labelNoBacking => bits & 2048 != 0;
-  int get unknown12 => bits >> 12 & 3;
-
-  /// a terminal that takes its wire's value
-  bool get input => bits & 16384 != 0;
-
-  /// a terminal that takes its wire's value
-  bool get sink => bits & 32768 != 0;
-  int get unknown16 => bits >> 16 & 65535;
-}
-
 enum LwPaintPart {
   /// all of the object that no other row of it paints
   whole,
@@ -2100,10 +2081,148 @@ enum LwDataKind {
   static LwDataKind of(int value) => values[value];
 }
 
+/// The obj_flags of a node of a built-in function, whose meaning depends on the function.
+extension type const LwPrimitiveFlags(int bits) {
+  int get unknown0 => bits >> 0 & 4194303;
+  bool get convertLegacy => bits & 4194304 != 0;
+  int get unknown23 => bits >> 23 & 7;
+  bool get readLines => bits & 67108864 != 0;
+  int get unknown27 => bits >> 27 & 31;
+}
+
+extension type const LwCaseStructureFlags(int bits) {
+  int get unknown0 => bits >> 0 & 16777215;
+
+  /// Case Insensitive Match
+  bool get caseInsensitive => bits & 16777216 != 0;
+  int get unknown25 => bits >> 25 & 127;
+}
+
+extension type const LwTerminalHolderFlags(int bits) {
+  int get unknown0 => bits >> 0 & 16383;
+
+  /// the terminal takes its wire's value, unless the part it owns is an indicator
+  bool get input => bits & 16384 != 0;
+
+  /// the terminal takes its wire's value
+  bool get sink => bits & 32768 != 0;
+  int get unknown16 => bits >> 16 & 127;
+
+  /// the terminal hides the picture of the part it owns
+  bool get glyphHidden => bits & 8388608 != 0;
+  int get unknown24 => bits >> 24 & 255;
+}
+
+extension type const LwTerminalFlags(int bits) {
+  /// the terminal that owns the part gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 2147483647;
+}
+
+extension type const LwTunnelFlags(int bits) {
+  /// the terminal the tunnel owns gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 524287;
+  bool get unknown20 => bits & 1048576 != 0;
+  bool get unknown21 => bits & 2097152 != 0;
+  int get unknown22 => bits >> 22 & 3;
+  bool get indexing => bits & 16777216 != 0;
+  int get unknown25 => bits >> 25 & 127;
+}
+
+extension type const LwShiftRegisterFlags(int bits) {
+  /// the terminal the side owns gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 2147483647;
+}
+
+extension type const LwLabelFlags(int bits) {
+  int get unknown0 => bits >> 0 & 7;
+  bool get hidden => bits & 8 != 0;
+  int get unknown4 => bits >> 4 & 127;
+  bool get noBacking => bits & 2048 != 0;
+  int get unknown12 => bits >> 12 & 1048575;
+}
+
+extension type const LwControlFlags(int bits) {
+  /// the control shows a value and takes none
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 2147483647;
+}
+
+extension type const LwDcoFlags(int bits) {
+  /// the control shows a value and takes none
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 2147483647;
+}
+
+extension type const LwCompoundArithmeticFlags(int bits) {
+  int get unknown0 => bits >> 0 & 65535;
+  LwCompoundArithmeticOperation get operation => LwCompoundArithmeticOperation(bits >> 16 & 7);
+  int get unknown19 => bits >> 19 & 8191;
+}
+
+extension type const LwCompoundArithmeticTerminalFlags(int bits) {
+  /// the terminal that owns the part gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 32767;
+
+  /// the terminal inverts the value it passes
+  bool get invert => bits & 65536 != 0;
+  int get unknown17 => bits >> 17 & 32767;
+}
+
+extension type const LwBundleByNameFlags(int bits) {
+  int get unknown0 => bits >> 0 & 65535;
+
+  /// the node takes members out of its cluster, as Unbundle By Name does
+  bool get unbundle => bits & 65536 != 0;
+  int get unknown17 => bits >> 17 & 32767;
+}
+
+extension type const LwBuildArrayTerminalFlags(int bits) {
+  /// the terminal that owns the part gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 32767;
+
+  /// the input is joined to the array, not added to it as an element
+  bool get concatenate => bits & 65536 != 0;
+  int get unknown17 => bits >> 17 & 32767;
+}
+
+extension type const LwConditionalTerminalFlags(int bits) {
+  /// the terminal that owns the part gives its wire a value
+  bool get indicator => bits & 1 != 0;
+  int get unknown1 => bits >> 1 & 32767;
+
+  /// the loop stops when the value is true, where clear it continues while the value is true
+  bool get stopIfTrue => bits & 65536 != 0;
+  int get unknown17 => bits >> 17 & 32767;
+}
+
 /// The connector pattern 4800 + `pattern`, turned clockwise by `turn` quarter turns.
 extension type const LwTypeFunctionConnector(int bits) {
   int get turn => bits >> 0 & 7;
   int get pattern => bits >> 3 & 8191;
+}
+
+/// The operation the node applies to its inputs. Values not named here are kept as they are.
+extension type const LwCompoundArithmeticOperation(int value) {
+  static const add = LwCompoundArithmeticOperation(0);
+  static const multiply = LwCompoundArithmeticOperation(1);
+  static const and = LwCompoundArithmeticOperation(2);
+  static const or = LwCompoundArithmeticOperation(3);
+  static const exclusiveOr = LwCompoundArithmeticOperation(4);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    0 => 'add',
+    1 => 'multiply',
+    2 => 'and',
+    3 => 'or',
+    4 => 'exclusiveOr',
+    _ => null,
+  };
 }
 
 /// What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an array
@@ -2114,31 +2233,6 @@ extension type const LwWireSignalKind(int bits) {
   int get unknown12 => bits >> 12 & 3;
   bool get unknown14 => bits & 16384 != 0;
   bool get unknown15 => bits & 32768 != 0;
-}
-
-/// Bits 16 to 31 of the obj_flags of a node of a built-in function, whose meaning depends on the function.
-extension type const LwPrimitiveFlags(int bits) {
-  int get unknown16 => bits >> 0 & 63;
-  bool get convertLegacy => bits & 64 != 0;
-  int get unknown23 => bits >> 7 & 7;
-  bool get readLines => bits & 1024 != 0;
-  int get unknown27 => bits >> 11 & 31;
-}
-
-extension type const LwCaseStructureFlags(int bits) {
-  int get unknown16 => bits >> 0 & 255;
-
-  /// Case Insensitive Match
-  bool get caseInsensitive => bits & 256 != 0;
-  int get unknown25 => bits >> 9 & 127;
-}
-
-extension type const LwTerminalHolderFlags(int bits) {
-  int get unknown16 => bits >> 0 & 127;
-
-  /// the terminal hides the picture of the part it owns
-  bool get glyphHidden => bits & 128 != 0;
-  int get unknown24 => bits >> 8 & 255;
 }
 
 /// Whether a terminal gives its wire's value or takes it. A panel terminal is a sink where it stands for an
@@ -2198,44 +2292,6 @@ enum LwTerminalHolderRole {
   int get value => index;
 
   static LwTerminalHolderRole of(int value) => values[value];
-}
-
-extension type const LwTunnelFlags(int bits) {
-  int get unknown16 => bits >> 0 & 15;
-  bool get unknown20 => bits & 16 != 0;
-  bool get unknown21 => bits & 32 != 0;
-  int get unknown22 => bits >> 6 & 3;
-  bool get indexing => bits & 256 != 0;
-  int get unknown25 => bits >> 9 & 127;
-}
-
-extension type const LwCompoundArithmeticFlags(int bits) {
-  LwCompoundArithmeticOperation get operation => LwCompoundArithmeticOperation(bits >> 0 & 7);
-  int get unknown19 => bits >> 3 & 8191;
-}
-
-extension type const LwCompoundArithmeticTerminalFlags(int bits) {
-  /// the terminal inverts the value it passes
-  bool get invert => bits & 1 != 0;
-  int get unknown17 => bits >> 1 & 32767;
-}
-
-extension type const LwBundleByNameFlags(int bits) {
-  /// the node takes members out of its cluster, as Unbundle By Name does
-  bool get unbundle => bits & 1 != 0;
-  int get unknown17 => bits >> 1 & 32767;
-}
-
-extension type const LwBuildArrayTerminalFlags(int bits) {
-  /// the input is joined to the array, not added to it as an element
-  bool get concatenate => bits & 1 != 0;
-  int get unknown17 => bits >> 1 & 32767;
-}
-
-extension type const LwConditionalTerminalFlags(int bits) {
-  /// the loop stops when the value is true, where clear it continues while the value is true
-  bool get stopIfTrue => bits & 1 != 0;
-  int get unknown17 => bits >> 1 & 32767;
 }
 
 enum LwValueKind {
@@ -2328,25 +2384,6 @@ extension type const LwTextMode(int bits) {
   /// the text is drawn two pixels in from its bounds, not one
   bool get inset => bits & 8388608 != 0;
   int get unknown24 => bits >> 24 & 255;
-}
-
-/// The operation the node applies to its inputs. Values not named here are kept as they are.
-extension type const LwCompoundArithmeticOperation(int value) {
-  static const add = LwCompoundArithmeticOperation(0);
-  static const multiply = LwCompoundArithmeticOperation(1);
-  static const and = LwCompoundArithmeticOperation(2);
-  static const or = LwCompoundArithmeticOperation(3);
-  static const exclusiveOr = LwCompoundArithmeticOperation(4);
-
-  /// The name of the value, or null for a value not named here.
-  String? get name => switch (value) {
-    0 => 'add',
-    1 => 'multiply',
-    2 => 'and',
-    3 => 'or',
-    4 => 'exclusiveOr',
-    _ => null,
-  };
 }
 
 enum LwIconEditLayerPictureForm {
@@ -5128,6 +5165,39 @@ final class LwType extends LwView {
   ];
 }
 
+final class LwObjectFlagsUnion extends Union {
+  @Uint32()
+  external int word;
+  @Uint32()
+  external int primitive;
+  @Uint32()
+  external int caseStructure;
+  @Uint32()
+  external int terminalHolder;
+  @Uint32()
+  external int terminal;
+  @Uint32()
+  external int tunnel;
+  @Uint32()
+  external int shiftRegister;
+  @Uint32()
+  external int label;
+  @Uint32()
+  external int control;
+  @Uint32()
+  external int dco;
+  @Uint32()
+  external int compoundArithmetic;
+  @Uint32()
+  external int compoundArithmeticTerminal;
+  @Uint32()
+  external int bundleByName;
+  @Uint32()
+  external int buildArrayTerminal;
+  @Uint32()
+  external int conditionalTerminal;
+}
+
 final class LwObjectAsUnion extends Union {
   external Pointer<LwFrameStruct> frame;
   external Pointer<LwWireStruct> wire;
@@ -5178,8 +5248,7 @@ final class LwObjectStruct extends Struct {
   external int oid;
   external Pointer<LwObjectStruct> owner;
   external LwSliceStruct children;
-  @Uint32()
-  external int objFlags;
+  external LwObjectFlagsUnion objFlags;
   external LwRectStruct bounds;
   external LwRectStruct area;
   external Pointer<Pointer<LwTypeStruct>> typeDescIndex;
@@ -5206,7 +5275,59 @@ final class LwObject extends LwView {
   /// Computed by parse: the objects it holds as its own, in the order the file stores them
   List<LwObject> get children =>
       LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
-  LwObjectFlags get objFlags => LwObjectFlags(_u32(address + 32));
+
+  /// the word as the file stores it, whatever the kind
+  int get objFlagsWord => _u32(address + 32);
+
+  /// Null unless `kind` selects it.
+  LwPrimitiveFlags? get objFlagsPrimitive => _u8(address + 2) == 4 ? LwPrimitiveFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwCaseStructureFlags? get objFlagsCaseStructure =>
+      _u8(address + 2) == 13 ? LwCaseStructureFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwTerminalHolderFlags? get objFlagsTerminalHolder =>
+      _u8(address + 2) == 14 ? LwTerminalHolderFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwTerminalFlags? get objFlagsTerminal => _u8(address + 2) == 15 ? LwTerminalFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwTunnelFlags? get objFlagsTunnel => _u8(address + 2) == 16 ? LwTunnelFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwShiftRegisterFlags? get objFlagsShiftRegister =>
+      _u8(address + 2) == 17 ? LwShiftRegisterFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwLabelFlags? get objFlagsLabel => _u8(address + 2) == 19 ? LwLabelFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwControlFlags? get objFlagsControl => _u8(address + 2) == 22 ? LwControlFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwDcoFlags? get objFlagsDco => _u8(address + 2) == 23 ? LwDcoFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwCompoundArithmeticFlags? get objFlagsCompoundArithmetic =>
+      _u8(address + 2) == 27 ? LwCompoundArithmeticFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwCompoundArithmeticTerminalFlags? get objFlagsCompoundArithmeticTerminal =>
+      _u8(address + 2) == 28 ? LwCompoundArithmeticTerminalFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwBundleByNameFlags? get objFlagsBundleByName =>
+      _u8(address + 2) == 29 ? LwBundleByNameFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwBuildArrayTerminalFlags? get objFlagsBuildArrayTerminal =>
+      _u8(address + 2) == 30 ? LwBuildArrayTerminalFlags(_u32(address + 32)) : null;
+
+  /// Null unless `kind` selects it.
+  LwConditionalTerminalFlags? get objFlagsConditionalTerminal =>
+      _u8(address + 2) == 31 ? LwConditionalTerminalFlags(_u32(address + 32)) : null;
   LwRect get bounds => LwRect._(address + 36, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -5372,7 +5493,21 @@ final class LwObject extends LwView {
     ('oid', oid),
     ('owner', _ref('Object', owner)),
     ('children', _refs('Object', children)),
-    ('obj_flags', objFlags),
+    ('obj_flags_word', objFlagsWord),
+    ('obj_flags_primitive', objFlagsPrimitive),
+    ('obj_flags_case_structure', objFlagsCaseStructure),
+    ('obj_flags_terminal_holder', objFlagsTerminalHolder),
+    ('obj_flags_terminal', objFlagsTerminal),
+    ('obj_flags_tunnel', objFlagsTunnel),
+    ('obj_flags_shift_register', objFlagsShiftRegister),
+    ('obj_flags_label', objFlagsLabel),
+    ('obj_flags_control', objFlagsControl),
+    ('obj_flags_dco', objFlagsDco),
+    ('obj_flags_compound_arithmetic', objFlagsCompoundArithmetic),
+    ('obj_flags_compound_arithmetic_terminal', objFlagsCompoundArithmeticTerminal),
+    ('obj_flags_bundle_by_name', objFlagsBundleByName),
+    ('obj_flags_build_array_terminal', objFlagsBuildArrayTerminal),
+    ('obj_flags_conditional_terminal', objFlagsConditionalTerminal),
     ('bounds', _ref('Rect', bounds)),
     ('area', _ref('Rect', area)),
     ('type_desc_index', _ref('Type', typeDescIndex)),
@@ -6711,8 +6846,6 @@ final class LwNode extends LwView {
 
 final class LwPrimitiveStruct extends Struct {
   external LwNodeStruct node;
-  @Uint16()
-  external int objFlags;
   @Uint32()
   external int primResId;
   @Int32()
@@ -6724,16 +6857,14 @@ final class LwPrimitive extends LwView {
   LwPrimitive._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
-  LwPrimitiveFlags get objFlags => LwPrimitiveFlags(_u16(address + 64));
 
   /// the resource id of the function
-  int get primResId => _u32(address + 68);
-  int get primIndex => _i32(address + 72);
+  int get primResId => _u32(address + 64);
+  int get primIndex => _i32(address + 68);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
-    ('obj_flags', objFlags),
     ('prim_res_id', primResId),
     ('prim_index', primIndex),
   ];
@@ -6996,8 +7127,6 @@ final class LwFlatSequence extends LwView {
 
 final class LwCaseStructureStruct extends Struct {
   external LwStructureStruct structure;
-  @Uint16()
-  external int objFlags;
   @Int32()
   external int selectDefaultCase;
   external LwSliceStruct selectRangeList;
@@ -7010,10 +7139,9 @@ final class LwCaseStructure extends LwView {
   LwCaseStructure._(super.address, super.owner) : super._();
 
   LwStructure get structure => LwStructure._(address, _owner);
-  LwCaseStructureFlags get objFlags => LwCaseStructureFlags(_u16(address + 152));
 
   /// the frame that runs when no selector value matches
-  int get selectDefaultCase => _i32(address + 156);
+  int get selectDefaultCase => _i32(address + 152);
 
   /// the values of the selector that choose each frame
   List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 160, 20, LwCaseRange._, _owner);
@@ -7031,7 +7159,6 @@ final class LwCaseStructure extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure)),
-    ('obj_flags', objFlags),
     ('select_default_case', selectDefaultCase),
     ('select_range_list', _refs('CaseRange', selectRangeList)),
     ('select_range_list_2', _refs('CaseRange', selectRangeList2)),
@@ -7041,8 +7168,6 @@ final class LwCaseStructure extends LwView {
 }
 
 final class LwTerminalHolderStruct extends Struct {
-  @Uint16()
-  external int objFlags;
   external Pointer<LwObjectStruct> dcoRef;
   external Pointer<LwObjectStruct> label;
   external Pointer<LwObjectStruct> node;
@@ -7064,54 +7189,52 @@ final class LwTerminalHolderStruct extends Struct {
 final class LwTerminalHolder extends LwView {
   LwTerminalHolder._(super.address, super.owner) : super._();
 
-  LwTerminalHolderFlags get objFlags => LwTerminalHolderFlags(_u16(address));
-  LwObject? get dcoRef => _maybe(_ptr(address + 8), (p) => LwObject._(p, _owner));
-  LwObject? get label => _maybe(_ptr(address + 16), (p) => LwObject._(p, _owner));
+  LwObject? get dcoRef => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 8), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the node whose terminal it is: the node whose terminals list it, the structure on whose
   /// border it lies, or the terminal itself where it is the whole node, as a constant or a panel terminal is;
   /// null where none is found
-  LwObject? get node => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
+  LwObject? get node => _maybe(_ptr(address + 16), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the wire that ends at it; null where none does
-  LwObject? get wire => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
+  LwObject? get wire => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the frame it gives its value in or takes it from: for a terminal on a structure's
   /// border, the frame its side faces
-  LwObject? get frame => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
+  LwObject? get frame => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: of a side of a shift register, the terminal in the same frame of its right side, or of
   /// a right side that of its first left side; of a terminal of a border node of an In Place Element structure,
   /// the terminal of its role at its place on the other node of its pair
-  LwObject? get pair => _maybe(_ptr(address + 48), (p) => LwObject._(p, _owner));
+  LwObject? get pair => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a
   /// property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the
   /// first label of the type of the part that draws it and of the bases of that type, which is the member a
   /// terminal of a Bundle or Unbundle By Name node names; empty where none of these is
-  String get name => _text(address + 56);
+  String get name => _text(address + 48);
 
   /// Computed by parse: its place in the terminals of its node, or of the border object it is a side of
-  int get index => _u32(address + 72);
+  int get index => _u32(address + 64);
 
   /// Computed by parse.
-  LwTerminalHolderDirection get direction => LwTerminalHolderDirection.of(_u8(address + 76));
+  LwTerminalHolderDirection get direction => LwTerminalHolderDirection.of(_u8(address + 68));
 
   /// Computed by parse: what the terminal is, by the object it holds or names
-  LwTerminalHolderRole get role => LwTerminalHolderRole.of(_u8(address + 77));
+  LwTerminalHolderRole get role => LwTerminalHolderRole.of(_u8(address + 69));
 
   /// Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it, of a
   /// panel terminal its own, of a constant's terminal that of the control that shows the value
-  LwRect get area => LwRect._(address + 78, _owner);
+  LwRect get area => LwRect._(address + 70, _owner);
 
   /// Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
   /// part that draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a
   /// built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
-  LwPoint get attach => LwPoint._(address + 86, _owner);
+  LwPoint get attach => LwPoint._(address + 78, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('obj_flags', objFlags),
     ('dco_ref', _ref('Object', dcoRef)),
     ('label', _ref('Object', label)),
     ('node', _ref('Object', node)),
@@ -7200,9 +7323,9 @@ final class LwTerminal extends LwView {
 
 final class LwTunnelStruct extends Struct {
   external LwTerminalStruct terminal;
-  @Uint16()
-  external int objFlags;
   external Pointer<LwObjectStruct> indexer;
+  @Bool()
+  external bool indexes;
   @Int32()
   external int tunnelType;
   @Int32()
@@ -7217,12 +7340,15 @@ final class LwTunnel extends LwView {
   LwTunnel._(super.address, super.owner) : super._();
 
   LwTerminal get terminal => LwTerminal._(address, _owner);
-  LwTunnelFlags get objFlags => LwTunnelFlags(_u16(address + 104));
 
   /// on a loop, the terminal that indexes an array per iteration
-  LwObject? get indexer => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
-  int get tunnelType => _i32(address + 120);
-  int get defaultTunnelType => _i32(address + 124);
+  LwObject? get indexer => _maybe(_ptr(address + 104), (p) => LwObject._(p, _owner));
+
+  /// Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags
+  /// hold a bit
+  bool get indexes => _u8(address + 112) != 0;
+  int get tunnelType => _i32(address + 116);
+  int get defaultTunnelType => _i32(address + 120);
   LwObject? get tunnelLinkRef => _maybe(_ptr(address + 128), (p) => LwObject._(p, _owner));
 
   /// on a For Loop, the terminal that decides whether the tunnel takes an iteration's value
@@ -7234,8 +7360,8 @@ final class LwTunnel extends LwView {
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('terminal', _ref('Terminal', terminal)),
-    ('obj_flags', objFlags),
     ('indexer', _ref('Object', indexer)),
+    ('indexes', indexes),
     ('tunnel_type', tunnelType),
     ('default_tunnel_type', defaultTunnelType),
     ('tunnel_link_ref', _ref('Object', tunnelLinkRef)),
@@ -7635,8 +7761,6 @@ final class LwTipStrip extends LwView {
 
 final class LwCompoundArithmeticStruct extends Struct {
   external LwNodeStruct node;
-  @Uint16()
-  external int objFlags;
 }
 
 /// A Compound Arithmetic node.
@@ -7644,16 +7768,13 @@ final class LwCompoundArithmetic extends LwView {
   LwCompoundArithmetic._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
-  LwCompoundArithmeticFlags get objFlags => LwCompoundArithmeticFlags(_u16(address + 64));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('obj_flags', objFlags)];
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node))];
 }
 
 final class LwCompoundArithmeticTerminalStruct extends Struct {
   external LwTerminalStruct terminal;
-  @Uint16()
-  external int objFlags;
 }
 
 /// A terminal of a Compound Arithmetic node.
@@ -7661,16 +7782,13 @@ final class LwCompoundArithmeticTerminal extends LwView {
   LwCompoundArithmeticTerminal._(super.address, super.owner) : super._();
 
   LwTerminal get terminal => LwTerminal._(address, _owner);
-  LwCompoundArithmeticTerminalFlags get objFlags => LwCompoundArithmeticTerminalFlags(_u16(address + 104));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal)), ('obj_flags', objFlags)];
+  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal))];
 }
 
 final class LwBundleByNameStruct extends Struct {
   external LwNodeStruct node;
-  @Uint16()
-  external int objFlags;
 }
 
 /// A Bundle By Name or an Unbundle By Name node.
@@ -7678,16 +7796,13 @@ final class LwBundleByName extends LwView {
   LwBundleByName._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
-  LwBundleByNameFlags get objFlags => LwBundleByNameFlags(_u16(address + 64));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('obj_flags', objFlags)];
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node))];
 }
 
 final class LwBuildArrayTerminalStruct extends Struct {
   external LwTerminalStruct terminal;
-  @Uint16()
-  external int objFlags;
 }
 
 /// A terminal of a Build Array node.
@@ -7695,16 +7810,13 @@ final class LwBuildArrayTerminal extends LwView {
   LwBuildArrayTerminal._(super.address, super.owner) : super._();
 
   LwTerminal get terminal => LwTerminal._(address, _owner);
-  LwBuildArrayTerminalFlags get objFlags => LwBuildArrayTerminalFlags(_u16(address + 104));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal)), ('obj_flags', objFlags)];
+  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal))];
 }
 
 final class LwConditionalTerminalStruct extends Struct {
   external LwTerminalStruct terminal;
-  @Uint16()
-  external int objFlags;
 }
 
 /// The terminal that stops or continues a loop.
@@ -7712,10 +7824,9 @@ final class LwConditionalTerminal extends LwView {
   LwConditionalTerminal._(super.address, super.owner) : super._();
 
   LwTerminal get terminal => LwTerminal._(address, _owner);
-  LwConditionalTerminalFlags get objFlags => LwConditionalTerminalFlags(_u16(address + 104));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal)), ('obj_flags', objFlags)];
+  List<(String, Object?)> get memberValues => [('terminal', _ref('Terminal', terminal))];
 }
 
 final class LwInPlaceElementStructureStruct extends Struct {
@@ -8541,6 +8652,7 @@ Map<String, int> get lwStructSizes => {
   'TypeFixedPoint': sizeOf<LwTypeFixedPointStruct>(),
   'TypeAs': sizeOf<LwTypeAsUnion>(),
   'Type': sizeOf<LwTypeStruct>(),
+  'ObjectFlags': sizeOf<LwObjectFlagsUnion>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),

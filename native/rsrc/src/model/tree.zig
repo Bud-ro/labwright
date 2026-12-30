@@ -68,7 +68,7 @@ pub const Object = extern struct {
     owner: ?*const Object,
     /// DRAFT: the objects it holds as its own, in the order the file stores them
     children: Slice(*const Object) = .empty,
-    obj_flags: Flags = .{},
+    obj_flags: Flags = .{ .word = 0 },
     bounds: Rect = .{},
     /// DRAFT: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but
     /// those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a flat
@@ -413,25 +413,33 @@ pub const Object = extern struct {
         }
     };
 
-    /// DRAFT: The flags of an object: bits 0 to 15 of its obj_flags. Bits 16 to 31 mean what the object's class
-    /// says, and the struct of its kind holds them where it declares an obj_flags of its own.
-    pub const Flags = packed struct(u32) {
-        /// DRAFT: a control that shows a value and takes none
-        indicator: bool = false,
-        // TODO: not decoded.
-        unknown_1: u2 = 0,
-        label_hidden: bool = false,
-        // TODO: not decoded.
-        unknown_4: u7 = 0,
-        label_no_backing: bool = false,
-        // TODO: not decoded.
-        unknown_12: u2 = 0,
-        /// DRAFT: a terminal that takes its wire's value
-        input: bool = false,
-        /// DRAFT: a terminal that takes its wire's value
-        sink: bool = false,
-        // TODO: the bits of the class of an object whose kind holds no obj_flags of its own; not decoded.
-        unknown_16: u16 = 0,
+    /// DRAFT: The obj_flags of an object: one word whose bits mean what the object's kind says, as no bit means
+    /// one thing on the objects of every class. The member `kind` selects names the bits of its kind; an object
+    /// whose kind names none selects `word`.
+    pub const Flags = extern union {
+        /// DRAFT: the word as the file stores it, whatever the kind
+        word: u32,
+        primitive: Primitive.Flags,
+        case_structure: CaseStructure.Flags,
+        terminal_holder: TerminalHolder.Flags,
+        terminal: Terminal.Flags,
+        tunnel: Tunnel.Flags,
+        shift_register: ShiftRegister.Flags,
+        label: Label.Flags,
+        control: Control.Flags,
+        dco: Dco.Flags,
+        compound_arithmetic: CompoundArithmetic.Flags,
+        compound_arithmetic_terminal: CompoundArithmeticTerminal.Flags,
+        bundle_by_name: BundleByName.Flags,
+        build_array_terminal: BuildArrayTerminal.Flags,
+        conditional_terminal: ConditionalTerminal.Flags,
+
+        /// DRAFT: The member of `Flags` that names the bits of an object of `kind`.
+        pub fn member(kind: Kind) []const u8 {
+            return switch (kind) {
+                inline else => |k| if (@hasField(Flags, @tagName(k))) @tagName(k) else "word",
+            };
+        }
     };
 };
 
@@ -671,16 +679,15 @@ pub const InvokeNode = extern struct {
 /// DRAFT: A node of a built-in function.
 pub const Primitive = extern struct {
     node: Node = .{},
-    obj_flags: Flags = .{},
     /// DRAFT: the resource id of the function
     prim_res_id: u32 = 0,
     // TODO: what it counts is not established.
     prim_index: i32 = 0,
 
-    /// DRAFT: Bits 16 to 31 of the obj_flags of a node of a built-in function, whose meaning depends on the function.
-    pub const Flags = packed struct(u16) {
+    /// DRAFT: The obj_flags of a node of a built-in function, whose meaning depends on the function.
+    pub const Flags = packed struct(u32) {
         // TODO: not decoded.
-        unknown_16: u6 = 0,
+        unknown_0: u22 = 0,
         // TODO: named from its use: on Type Cast, the icon LabVIEW draws for data of LabVIEW 4.x.
         convert_legacy: bool = false,
         // TODO: not decoded.
@@ -695,9 +702,10 @@ pub const Primitive = extern struct {
 /// DRAFT: A Compound Arithmetic node.
 pub const CompoundArithmetic = extern struct {
     node: Node = .{},
-    obj_flags: Flags = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u16 = 0,
         operation: Operation = .add,
         // TODO: not decoded.
         unknown_19: u13 = 0,
@@ -711,9 +719,10 @@ pub const CompoundArithmetic = extern struct {
 /// DRAFT: A Bundle By Name or an Unbundle By Name node.
 pub const BundleByName = extern struct {
     node: Node = .{},
-    obj_flags: Flags = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u16 = 0,
         // TODO: named from its use.
         /// DRAFT: the node takes members out of its cluster, as Unbundle By Name does
         unbundle: bool = false,
@@ -792,7 +801,6 @@ pub const FlatSequence = extern struct {
 pub const CaseStructure = extern struct {
     pub const computed = [_]std.meta.FieldEnum(CaseStructure){.default_frame};
     structure: Structure = .{},
-    obj_flags: Flags = .{},
     /// DRAFT: the frame that runs when no selector value matches
     select_default_case: i32 = 0,
     /// DRAFT: the values of the selector that choose each frame
@@ -806,9 +814,9 @@ pub const CaseStructure = extern struct {
     /// DRAFT: the frame select_default_case names; null where it names none
     default_frame: ?*const Object = null,
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
         // TODO: not decoded.
-        unknown_16: u8 = 0,
+        unknown_0: u24 = 0,
         // TODO: named from its use: the badge the viewer draws.
         /// DRAFT: Case Insensitive Match
         case_insensitive: bool = false,
@@ -820,7 +828,6 @@ pub const CaseStructure = extern struct {
 /// DRAFT: The object a wire ends at: it holds the part that draws it, or names the object it stands for.
 pub const TerminalHolder = extern struct {
     pub const computed = [_]std.meta.FieldEnum(TerminalHolder){ .node, .wire, .frame, .pair, .name, .index, .direction, .role, .area, .attach };
-    obj_flags: Flags = .{},
     dco_ref: ?*const Object = null,
     label: ?*const Object = null,
     /// DRAFT: the node whose terminal it is: the node whose terminals list it, the structure on
@@ -854,7 +861,13 @@ pub const TerminalHolder = extern struct {
     /// function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
     attach: Point = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u14 = 0,
+        /// DRAFT: the terminal takes its wire's value, unless the part it owns is an indicator
+        input: bool = false,
+        /// DRAFT: the terminal takes its wire's value
+        sink: bool = false,
         // TODO: not decoded.
         unknown_16: u7 = 0,
         // TODO: named from its use.
@@ -927,6 +940,13 @@ pub const Terminal = extern struct {
     xnode_terminal_text: Slice(u8) = .empty,
     /// DRAFT: of a terminal of a property node, the properties it reads or writes
     property_items: Slice(*const Object) = .empty,
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal that owns the part gives its wire a value
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u31 = 0,
+    };
 };
 
 /// DRAFT: A property a terminal of a property node reads or writes.
@@ -939,10 +959,14 @@ pub const PropertyItem = extern struct {
 
 /// DRAFT: A tunnel through a structure's border: it owns the terminals of its outer and inner sides.
 pub const Tunnel = extern struct {
+    pub const computed = [_]std.meta.FieldEnum(Tunnel){.indexes};
     terminal: Terminal = .{},
-    obj_flags: Flags = .{},
     /// DRAFT: on a loop, the terminal that indexes an array per iteration
     indexer: ?*const Object = null,
+    // TODO: which bit says so is not established: an indexer sets only bits 0, 22 and 24, the tunnel indexes where it
+    // sets any, and bit 24 alone is not enough.
+    /// DRAFT: of a loop tunnel, the tunnel indexes an array per iteration: its indexer's obj_flags hold a bit
+    indexes: bool = false,
     // TODO: not decoded.
     tunnel_type: i32 = 0,
     // TODO: not decoded.
@@ -954,9 +978,11 @@ pub const Tunnel = extern struct {
     /// DRAFT: on a flat sequence, the tunnel of the next or previous frame it passes its value to
     peer_ref: ?*const Object = null,
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal the tunnel owns gives its wire a value
+        indicator: bool = false,
         // TODO: not decoded.
-        unknown_16: u4 = 0,
+        unknown_1: u19 = 0,
         // TODO: not decoded; on a case or disable structure, set with unknown_21 on a tunnel the viewer draws with a
         // dot at its center.
         unknown_20: bool = false,
@@ -975,9 +1001,12 @@ pub const Tunnel = extern struct {
 /// DRAFT: A terminal of a Compound Arithmetic node.
 pub const CompoundArithmeticTerminal = extern struct {
     terminal: Terminal = .{},
-    obj_flags: Flags = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal that owns the part gives its wire a value
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u15 = 0,
         // TODO: named from its use.
         /// DRAFT: the terminal inverts the value it passes
         invert: bool = false,
@@ -989,9 +1018,12 @@ pub const CompoundArithmeticTerminal = extern struct {
 /// DRAFT: A terminal of a Build Array node.
 pub const BuildArrayTerminal = extern struct {
     terminal: Terminal = .{},
-    obj_flags: Flags = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal that owns the part gives its wire a value
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u15 = 0,
         // TODO: named from its use.
         /// DRAFT: the input is joined to the array, not added to it as an element
         concatenate: bool = false,
@@ -1003,9 +1035,12 @@ pub const BuildArrayTerminal = extern struct {
 /// DRAFT: The terminal that stops or continues a loop.
 pub const ConditionalTerminal = extern struct {
     terminal: Terminal = .{},
-    obj_flags: Flags = .{},
 
-    pub const Flags = packed struct(u16) {
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal that owns the part gives its wire a value
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u15 = 0,
         // TODO: named from its use.
         /// DRAFT: the loop stops when the value is true, where clear it continues while the value is true
         stop_if_true: bool = false,
@@ -1021,6 +1056,13 @@ pub const ShiftRegister = extern struct {
     left_registers: Slice(*const Object) = .empty,
     /// DRAFT: of a left side, its right side
     right_register: ?*const Object = null,
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the terminal the side owns gives its wire a value
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u31 = 0,
+    };
 };
 
 /// DRAFT: What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or
@@ -1060,6 +1102,17 @@ pub const Label = extern struct {
     part: Part = .{},
     /// DRAFT: the object a comment is attached to
     attachment_ref: ?*const Object = null,
+
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u3 = 0,
+        hidden: bool = false,
+        // TODO: not decoded.
+        unknown_4: u7 = 0,
+        no_backing: bool = false,
+        // TODO: not decoded.
+        unknown_12: u20 = 0,
+    };
 };
 
 /// DRAFT: A part of a control, which draws some of it.
@@ -1112,6 +1165,13 @@ pub const Control = extern struct {
     ring_values: Slice(Data) = .empty,
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role 16
     label: ?*const Object = null,
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the control shows a value and takes none
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u31 = 0,
+    };
 };
 
 /// DRAFT: The object of a front panel that holds a control's data: the control that shows it, and its
@@ -1126,6 +1186,13 @@ pub const Dco = extern struct {
     // cluster that holds one, the member holds no bytes where the file stores no value.
     /// DRAFT: the value the control holds when the VI is loaded, of the object's type
     default_data: Data = .empty,
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: the control shows a value and takes none
+        indicator: bool = false,
+        // TODO: not decoded.
+        unknown_1: u31 = 0,
+    };
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.

@@ -404,7 +404,7 @@ fn borders(rows: *Rows, visible: []const u32) void {
         if (!r.flags.wire_terminal) continue;
         const t = r.object;
         if (t.kind == .tunnel) {
-            const f = t.as.tunnel.obj_flags;
+            const f = t.obj_flags.tunnel;
             if (f.indexing) r.flags.hollow = true;
             if (f.unknown_20 and f.unknown_21) r.flags.center_dot = true;
         }
@@ -526,7 +526,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
 
 /// DRAFT: Whether `h` is a terminal whose part `o` is, and which hides the picture of its part.
 fn glyphHiddenBy(h: *const Object, o: *const Object) bool {
-    return h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.as.terminal_holder.obj_flags.glyph_hidden;
+    return h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.obj_flags.terminal_holder.glyph_hidden;
 }
 
 const Phase = enum(u8) { decoration, wire, structure, selector, wire_terminal, wire_object, solid, label };
@@ -592,7 +592,7 @@ fn kept(r: Row) bool {
 
 fn backed(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
-    if (o.kind != .label or o.obj_flags.label_hidden) return false;
+    if (o.kind != .label or o.obj_flags.label.hidden) return false;
     switch (o.as.part.background_color.kind) {
         .default, .transparent => return false,
         .rgb, .system => {},
@@ -600,7 +600,7 @@ fn backed(rows: []const Row, at: u32) bool {
     const holder = o.owner orelse return false;
     return switch (holder.class) {
         .frame => true,
-        .array => !o.obj_flags.label_no_backing,
+        .array => !o.obj_flags.label.no_backing,
         else => false,
     };
 }
@@ -632,7 +632,7 @@ fn targetRect(o: *const Object) Rect {
 fn captioned(o: *const Object) bool {
     return switch (o.class) {
         .case_selector_label => true,
-        .text_label => !o.obj_flags.label_hidden,
+        .text_label => !o.obj_flags.label.hidden,
         else => !isStructure(o) and !isNode(o) and (o.class == .constant or textOf(o).len != 0),
     };
 }
@@ -815,7 +815,7 @@ fn panelDrawable(rows: []const Row, at: u32) bool {
     const b = o.area;
     if (width(b) <= 0 or width(b) >= max_extent or height(b) <= 0 or height(b) >= max_extent) return false;
     if (o.class == .root) return false;
-    if (o.class == .text_label and (o.obj_flags.label_hidden or (b.left == 0 and b.bottom == 0))) return false;
+    if (o.class == .text_label and (o.obj_flags.label.hidden or (b.left == 0 and b.bottom == 0))) return false;
     if (o.class == .chrome) return false;
     return switch (o.class) {
         .numeric_display, .control_part, .terminal_cluster, .item_list => !underControl(rows, at),

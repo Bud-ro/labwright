@@ -233,8 +233,7 @@ const Indexing = struct {
 
     pub fn object(s: *Indexing, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
-        const i = o.as.tunnel.indexer orelse return;
-        if (@as(u32, @bitCast(i.obj_flags)) == 0) return;
+        if (!o.as.tunnel.indexes) return;
         const sides = o.as.tunnel.terminal.terminals.items();
         for (sides, 0..) |a, k| {
             const wa = a.as.terminal_holder.wire orelse continue;

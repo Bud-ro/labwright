@@ -739,8 +739,8 @@ class _Builder {
       final terminal = holder.terminalHolder!;
       ownerOfPort[port] = object.oid;
       (terminal.direction == LwTerminalHolderDirection.sink ? inputs : outputs).add(port);
-      roleFlags[port] = terminal.dcoRef?.objFlags.bits ?? 0;
-      if (terminal.dcoRef?.compoundArithmeticTerminal?.objFlags.invert ?? false) invertedPorts.add(port);
+      roleFlags[port] = terminal.dcoRef?.objFlagsWord ?? 0;
+      if (terminal.dcoRef?.objFlagsCompoundArithmeticTerminal?.invert ?? false) invertedPorts.add(port);
       if (_trimmed(terminal.name) case final name?) memberName[port] = name;
       drawnTop[port] = terminal.attach.v;
     }
@@ -755,8 +755,8 @@ class _Builder {
       outputPorts: outputs,
       portRoleFlags: roleFlags,
       portDrawnTop: drawnTop,
-      compoundOperation: object.compoundArithmetic?.objFlags.operation,
-      unbundles: object.bundleByName?.objFlags.unbundle,
+      compoundOperation: object.objFlagsCompoundArithmetic?.operation,
+      unbundles: object.objFlagsBundleByName?.unbundle,
       invertedPorts: invertedPorts,
       portMemberName: memberName,
     );
@@ -847,11 +847,11 @@ class _Builder {
           role: role,
           outerPort: outer?.oid,
           innerPorts: inner,
-          autoIndexing: (border.tunnel?.indexer?.objFlags.bits ?? 0) != 0,
+          autoIndexing: border.tunnel?.indexes ?? false,
           partnerOid: partner,
           outerIsSink: outer?.terminalHolder!.direction == LwTerminalHolderDirection.sink,
           polarity: role == LvTerminalRole.conditional
-              ? ((border.conditionalTerminal?.objFlags.stopIfTrue ?? false)
+              ? ((border.objFlagsConditionalTerminal?.stopIfTrue ?? false)
                     ? LvConditionalPolarity.stopIfTrue
                     : LvConditionalPolarity.continueIfTrue)
               : null,

@@ -169,14 +169,15 @@ const the_catalog: Catalog = blk: {
     };
 };
 
-/// DRAFT: A union member `as` of `holder`, and the member of `holder` whose value says which of its
+/// DRAFT: A union member `member` of `holder`, and the member of `holder` whose value says which of its
 /// members holds: `select` names that member for each value, or none.
-pub const Tagged = struct { holder: type, tag: []const u8, select: fn (comptime_int) ?[]const u8 };
+pub const Tagged = struct { holder: type, member: []const u8 = "as", tag: []const u8, select: fn (comptime_int) ?[]const u8 };
 
 pub const tagged = [_]Tagged{
     .{ .holder = lw.Doc, .tag = "kind", .select = docHolds },
     .{ .holder = lw.Llb.Member, .tag = "kind", .select = byName(lw.Llb.Member.Kind) },
     .{ .holder = lw.tree.Object, .tag = "kind", .select = byName(lw.tree.Object.Kind) },
+    .{ .holder = lw.tree.Object, .member = "obj_flags", .tag = "kind", .select = objectFlags },
     .{ .holder = lw.tree.Value, .tag = "kind", .select = byName(lw.tree.Value.Kind) },
     .{ .holder = lw.types.Data, .tag = "kind", .select = byName(lw.types.Data.Kind) },
     .{ .holder = lw.types.Type, .tag = "code", .select = typeShape },
@@ -190,6 +191,10 @@ fn byName(E: type) fn (comptime_int) ?[]const u8 {
             return @tagName(@as(E, @fromBackingInt(@intCast(v))));
         }
     }.select;
+}
+
+fn objectFlags(v: comptime_int) ?[]const u8 {
+    return lw.tree.Object.Flags.member(@fromBackingInt(@intCast(v)));
 }
 
 fn docHolds(v: comptime_int) ?[]const u8 {

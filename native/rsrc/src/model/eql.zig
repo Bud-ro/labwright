@@ -26,6 +26,7 @@ pub fn eql(a: anytype, b: @TypeOf(a)) bool {
     if (T == Llb.Member) return sameMember(a, b);
     if (T == Link) return sameLink(a, b);
     if (T == *const Object) return a.oid == b.oid;
+    if (T == Object.Flags) return a.word == b.word;
     switch (@typeInfo(T)) {
         .int, .bool, .@"enum" => return a == b,
         .float => |f| return @as(@Int(.unsigned, f.bits), @bitCast(a)) == @as(@Int(.unsigned, f.bits), @bitCast(b)),

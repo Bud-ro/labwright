@@ -96,13 +96,26 @@ fn slotsBound(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
+fn controlIndicators(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    var p = Front.of(ctx, vi) orelse return;
+    defer p.deinit(ctx.gpa);
+    for (p.dcos.items) |d| {
+        const c = d.as.dco.ddo_ref orelse continue;
+        if (c.kind != .control) {
+            ctx.fail("the control of DCO {d} is of kind {t}", .{ d.oid, c.kind });
+            continue;
+        }
+        if (c.obj_flags.control.indicator != d.obj_flags.dco.indicator) ctx.fail("DCO {d} is an indicator {}, its control {}", .{ d.oid, d.obj_flags.dco.indicator, c.obj_flags.control.indicator });
+    }
+}
+
 fn outputsAreIndicators(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     var p = Front.of(ctx, vi) orelse return;
     defer p.deinit(ctx.gpa);
     if (p.parameters.len == 0) return ctx.skip();
     for (p.parameters, 0..) |param, k| {
         const d = p.dcoAt(k) orelse continue;
-        if (param.flags.output != d.obj_flags.indicator) ctx.fail("slot {d} is an output {}, its DCO an indicator {}", .{ k, param.flags.output, d.obj_flags.indicator });
+        if (param.flags.output != d.obj_flags.dco.indicator) ctx.fail("slot {d} is an output {}, its DCO an indicator {}", .{ k, param.flags.output, d.obj_flags.dco.indicator });
     }
 }
 
@@ -206,6 +219,7 @@ fn controlFiles(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "pane_slots_named", .statement = "the con_num of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
     .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose con_num is its place", .check = .{ .vi = slotsBound } },
+    .{ .name = "controls_indicate_as_their_dcos", .statement = "the control of every DCO is of kind control, whose obj_flags hold indicator exactly where the DCO's do", .check = .{ .vi = controlIndicators } },
     .{ .name = "pane_outputs_are_indicators", .statement = "a parameter of the connector pane is an output exactly when the DCO of its slot is an indicator", .check = .{ .vi = outputsAreIndicators } },
     .{ .name = "pane_slot_types_agree", .statement = "the DCO of a slot of the connector pane has the slot's type; in a file before LabVIEW 8.6, which holds the types of its heaps apart, a type of the same code and label", .check = .{ .vi = typesAgree }, .expect = .{ .documents = 25, .violations = 31, .reason = "31 slots and their DCOs that name two types of the same code and label, 23 refnums and 8 typedefs; whether the two describe one type is not known" } },
     .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .vi = labelsAgree } },

@@ -155,7 +155,7 @@ const Indexers = struct {
     pub fn object(s: *Indexers, o: *const lw.tree.Object) void {
         if (o.kind != .tunnel) return;
         const i = o.as.tunnel.indexer orelse return;
-        if (@as(u32, @bitCast(i.obj_flags)) == 0) return;
+        if (!o.as.tunnel.indexes) return;
         const outer = lw.types.resolved((o.type_desc_index orelse return).*);
         // TODO: a tunnel that indexes a sub-array, a set or a map, whose element the law does not judge.
         if (outer.code != .array) return;
@@ -502,9 +502,24 @@ const ByName = struct {
             if (t.as.terminal_holder.direction == .sink) sinks += 1;
         }
         const n = o.as.node.terminals.len;
-        const unbundle = o.as.bundle_by_name.obj_flags.unbundle;
+        const unbundle = o.obj_flags.bundle_by_name.unbundle;
         const ok = if (unbundle) sinks == 1 else sinks + 1 == n;
         if (!ok) s.ctx.fail("bundle by name {d} that unbundles {} has {d} sinks of {d} terminals", .{ o.oid, unbundle, sinks, n });
+    }
+};
+
+const IndexerFlags = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *IndexerFlags, o: *const lw.tree.Object) void {
+        if (o.kind != .tunnel) return;
+        const i = o.as.tunnel.indexer orelse return;
+        if (i.kind != .terminal) return s.ctx.fail("the indexer {d} of tunnel {d} is of kind {t}", .{ i.oid, o.oid, i.kind });
+        const t = o.obj_flags.tunnel;
+        const f = i.obj_flags.terminal;
+        const f24 = f.unknown_1 >> 23 & 1 != 0;
+        if (f24 != t.indexing or f.indicator != t.indicator or f.unknown_1 & ~@as(u31, 1 << 21 | 1 << 23) != 0) s.ctx.fail("the indexer {d} of tunnel {d} has obj_flags 0x{x}, the tunnel 0x{x}", .{ i.oid, o.oid, i.obj_flags.word, o.obj_flags.word });
     }
 };
 
@@ -513,9 +528,9 @@ const InputIndicators = struct {
     vi: *const lw.Vi,
 
     pub fn object(s: *InputIndicators, o: *const lw.tree.Object) void {
-        if (o.kind != .terminal_holder or !o.obj_flags.input) return;
+        if (o.kind != .terminal_holder or !o.obj_flags.terminal_holder.input) return;
         const d = o.as.terminal_holder.dco_ref orelse return;
-        if (d.owner != o or !d.obj_flags.indicator) return;
+        if (d.owner != o or !d.kind.is(lw.tree.Terminal) or !d.obj_flags.terminal.indicator) return;
         const h = o.as.terminal_holder;
         if (h.wire != null or h.direction != .source) s.ctx.fail("terminal {d} of class 0x{x}, an input of an indicator part, has a wire {} and is a {t}", .{ o.oid, @backingInt(o.class), h.wire != null, h.direction });
     }
@@ -675,6 +690,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (part_role 16), and where it has a caption (part_role 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle By Name node (class 0x63) that unbundles has exactly one sink, and one that does not exactly one source", .check = .{ .vi = check(ByName, true) }, .expect = .{ .documents = 93, .violations = 111, .reason = "91 nodes that do not unbundle and have no source or several, and 20 that unbundle and have no sink or several" } },
+    .{ .name = "indexers_flag_their_tunnels", .statement = "the indexer of a tunnel is a terminal whose obj_flags set no bit but 0, 22 and 24, and bits 0 and 24 exactly where the tunnel's set indicator and indexing", .check = .{ .vi = check(IndexerFlags, true) } },
     .{ .name = "input_indicator_terminals", .statement = "a terminal whose obj_flags hold input and the obj_flags of the part it owns indicator has no wire and is a source", .check = .{ .vi = check(InputIndicators, true) } },
     .{ .name = "pre100_unstored_constants_zero", .statement = "in a file before LabVIEW 10.0, a constant that holds a default_data and whose td_offset names an entry of the data space of id 0 of bit_11 that holds no value holds zero there", .check = .{ .vi = unstoredDefaults }, .expect = .{ .documents = 1, .violations = 1, .reason = "a variant constant whose default_data holds 20 bytes that are not all zero; whether they are the flattened empty variant is not known" } },
     .{ .name = "terminals_named", .statement = "in a document whose heap types are decoded, every terminal of a by-name terminal, a property terminal or an XNode terminal has a name", .check = .{ .vi = check(Names, true) }, .expect = .{ .documents = 90, .violations = 294, .reason = "217 terminals of By Name nodes for which neither the type of their part nor member i of the cluster of the node's first terminal has a label, and 77 property terminals whose first property has no name or that list none" } },

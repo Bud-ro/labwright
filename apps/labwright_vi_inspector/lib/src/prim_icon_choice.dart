@@ -82,7 +82,7 @@ int? scenePrimResId(SceneObject o) => o.primResId;
 
 int? sceneIconBaseKey(SceneObject o) {
   final id = o.primResId;
-  final flags = o.model.primitive?.objFlags;
+  final flags = o.model.objFlagsPrimitive;
   if (id != null) {
     final name = primitiveName(id);
     for (final option in PrimIconOption.values) {
@@ -101,8 +101,7 @@ int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
       if (c.cls == LwObjectClass.terminalHolder) c,
   ];
   var rows = 0;
-  if (node.model.compoundArithmetic case final compound?) {
-    final flags = compound.objFlags;
+  if (node.model.objFlagsCompoundArithmetic case final flags?) {
     rows =
         _compoundRowsBase |
         flags.operation.value |
@@ -114,9 +113,7 @@ int sceneClassVariantKey(DiagramScene scene, SceneObject node) {
     for (final holder in holders.skip(1)) {
       final concatenates = scene
           .childrenOf(holder)
-          .any(
-            (t) => t.model.buildArrayTerminal?.objFlags.concatenate ?? false,
-          );
+          .any((t) => t.model.objFlagsBuildArrayTerminal?.concatenate ?? false);
       rows = (rows << 1) | (concatenates ? 1 : 0);
     }
   }

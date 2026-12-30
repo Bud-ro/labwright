@@ -79,6 +79,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*con
     for (g.holders.items) |o| terminal(o);
     for (g.structures.items) |o| inPlace(o);
     for (g.holders.items) |o| geometry.terminal(o);
+    for (g.structures.items) |o| indexes(o);
     for (g.wires.items) |o| wire(o);
     for (g.wires.items) |o| try geometry.wire(arena, o);
     for (g.wires.items) |o| o.as.wire.net = net(o);
@@ -167,13 +168,14 @@ fn roleOf(o: *const Object) Role {
 fn isSink(o: *const Object) bool {
     const d = o.as.terminal_holder.dco_ref;
     if (o.class == .panel_terminal) {
-        if (d) |x| return x.obj_flags.indicator;
+        if (d) |x| return x.kind == .dco and x.obj_flags.dco.indicator;
     }
-    if (o.obj_flags.sink) return true;
+    const f = o.obj_flags.terminal_holder;
+    if (f.sink) return true;
     if (d) |x| {
-        if (x.owner == o and x.obj_flags.indicator) return false;
+        if (x.owner == o and x.kind.is(model.Terminal) and x.obj_flags.terminal.indicator) return false;
     }
-    return o.obj_flags.input;
+    return f.input;
 }
 
 fn terminal(o: *const Object) void {
@@ -233,10 +235,18 @@ fn partType(o: *const Object) ?*const *const Type {
     const d = o.as.terminal_holder.dco_ref orelse return null;
     if (d.kind == .tunnel and d.owner != o) {
         if (d.as.tunnel.indexer) |i| {
-            if (@as(u32, @bitCast(i.obj_flags)) != 0) return i.type_desc_index;
+            if (d.as.tunnel.indexes) return i.type_desc_index;
         }
     }
     return d.type_desc_index;
+}
+
+fn indexes(o: *const Object) void {
+    for (o.as.structure.tunnels.items()) |t| {
+        if (t.kind != .tunnel) continue;
+        const i = t.as.tunnel.indexer orelse continue;
+        t.as.tunnel.indexes = i.obj_flags.word != 0;
+    }
 }
 
 /// DRAFT: The wire that passes `o` its value through the tunnel its source lies on: the wire of the one side
@@ -249,11 +259,7 @@ fn upstream(o: *const Object) ?*const Object {
         .plain, .constant, .panel, .sequence_local, .shift_left, .shift_right, .iteration, .count, .loop_condition, .tunnel_condition, .selector, .feedback, .in_place_value, .in_place_element => return null,
     }
     const border = h.dco_ref.?;
-    if (border.kind == .tunnel) {
-        if (border.as.tunnel.indexer) |i| {
-            if (@as(u32, @bitCast(i.obj_flags)) != 0) return null;
-        }
-    }
+    if (border.kind == .tunnel and border.as.tunnel.indexes) return null;
     var found: ?*const Object = null;
     for (border.as.terminal.terminals.items()) |t| {
         const side = t.as.terminal_holder;
@@ -512,7 +518,7 @@ test compute {
     var given_members: model.TerminalHolder = .{ .dco_ref = &constant };
     var given: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 4, .owner = null, .as = .{ .terminal_holder = &given_members }, .rest = .empty };
     var taken_members: model.TerminalHolder = .{};
-    var taken: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 3, .owner = null, .obj_flags = .{ .sink = true }, .as = .{ .terminal_holder = &taken_members }, .rest = .empty };
+    var taken: Object = .{ .class = .terminal_holder, .kind = .terminal_holder, .oid = 3, .owner = null, .obj_flags = .{ .terminal_holder = .{ .sink = true } }, .as = .{ .terminal_holder = &taken_members }, .rest = .empty };
     const ends = [_]?*const Object{ &given, &taken };
     var wire_members: model.Wire = .{ .terminals = .of(&ends) };
     var signal: Object = .{ .class = .signal, .kind = .wire, .oid = 6, .owner = null, .as = .{ .wire = &wire_members }, .rest = .empty };

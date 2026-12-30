@@ -190,9 +190,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
           ListTile(
             dense: true,
             leading: Icon(
-              (d.dco!.ddoRef ?? d).objFlags.indicator
-                  ? Icons.output
-                  : Icons.input,
+              d.objFlagsDco?.indicator ?? false ? Icons.output : Icons.input,
               size: 16,
             ),
             title: Text(_titleOf(d.dco!.ddoRef ?? d)),
@@ -465,7 +463,7 @@ class _FpDetailsCard extends StatelessWidget {
         if (dco case final d?)
           detailLine(
             'data object',
-            '${o.objFlags.indicator ? 'indicator' : 'control'}'
+            '${d.objFlagsDco?.indicator ?? false ? 'indicator' : 'control'}'
                 '${d.dco!.conNum < 0 ? ' · not on the pane' : ' · pane terminal ${d.dco!.conNum}'}',
           ),
         if (items.isNotEmpty)

@@ -341,13 +341,20 @@ final class _Generator {
           final tags = _tags(union, u);
           if (tags.isEmpty) continue;
           final (type, read) = _read(u['type'], at, '_owner');
-          final field = _camel(u['name']! as String, _viewMembers);
+          final name = m['name'] == 'as' ? u['name']! as String : '${m['name']}_${u['name']}';
+          final field = _camel(name, _viewMembers);
+          if (m['name'] != 'as' && u['type'] is String) {
+            out.write(_doc(u['doc'] as String?));
+            out.writeln('$type get $field => $read;');
+            listed.add((name, _boxed(u['type'], field)));
+            continue;
+          }
           out.write(_doc(u['doc'] as String?, prefix: 'Null unless `${m['tag']}` selects it'));
           final select = tags.length == 1
               ? '$raw == ${tags.single} ? $read : null'
               : 'switch ($raw) { ${tags.join(' || ')} => $read, _ => null }';
           out.writeln('${type.endsWith('?') ? type : '$type?'} get $field => $select;');
-          listed.add((u['name']! as String, _boxed(u['type'], field)));
+          listed.add((name, _boxed(u['type'], field)));
         }
         continue;
       }

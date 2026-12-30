@@ -58,7 +58,7 @@ fn hiddenLabels(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (!law.anyHeap(vi)) return ctx.skip();
     for (heaps(vi)) |h| {
         for (h[1], 0..) |p, k| {
-            if (p.object.class == .text_label and p.object.obj_flags.label_hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
+            if (p.object.class == .text_label and p.object.obj_flags.label.hidden) ctx.fail("row {d} of part {t} paints label {d}, which is hidden", .{ k, p.part, p.object.oid });
         }
     }
 }
@@ -89,7 +89,7 @@ fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
         var found: ?*const lw.tree.Object = null;
         heap.eachChild(o, &found, firstLabel);
         const label = found orelse continue;
-        if (label.obj_flags.label_hidden or !holds(o.area, label.area)) continue;
+        if (label.obj_flags.label.hidden or !holds(o.area, label.area)) continue;
         const l = label.area;
         const r = p.rect;
         const hull: lw.tree.Rect = .{ .top = @min(r.top, l.top), .left = @min(r.left, l.left), .bottom = @max(r.bottom, l.bottom), .right = @max(r.right, l.right) };

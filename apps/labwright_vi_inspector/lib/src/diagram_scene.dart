@@ -286,7 +286,6 @@ final class SceneObject {
   int? get parentOid => model.owner?.oid;
   LwObjectClass get cls => model.class$;
   int get classCode => model.class$.value;
-  LwObjectFlags get objFlags => model.objFlags;
   late final SceneRole role = sceneRole(model);
   late final Rect? bounds = sceneBounded(model) ? sceneRect(model.area) : null;
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
@@ -327,7 +326,7 @@ final class SceneObject {
   bool get _textLabel => cls == LwObjectClass.textLabel;
   bool get isLabel => _textLabel || cls == LwObjectClass.caseSelectorLabel;
   LwTextMode? get _mode => _textOf(model)?.mode;
-  bool get labelHidden => _textLabel && objFlags.labelHidden;
+  bool get labelHidden => model.objFlagsLabel?.hidden ?? false;
   bool get labelCentered => _textLabel && (_mode?.centered ?? false);
   int get labelInset => _textLabel && (_mode?.inset ?? false)
       ? _wideLabelInset
@@ -373,7 +372,7 @@ final class SceneObject {
   }
 
   bool? get indicator => cls == LwObjectClass.panelTerminal
-      ? model.terminalHolder?.dcoRef?.objFlags.indicator
+      ? model.terminalHolder?.dcoRef?.objFlagsDco?.indicator
       : null;
 
   int? get primResId => model.primitive?.primResId;
