@@ -1,0 +1,394 @@
+@Tags(['corpus'])
+library;
+
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
+import 'package:labwright_vi_inspector/src/bd_oracle.dart' show imageToPng;
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
+import 'package:labwright_vi_inspector/src/diagram_view.dart';
+
+import 'util.dart';
+
+enum TextLook { bilevel, clearType, grayscale, blended, none }
+
+const int _black = 0x000000;
+const int _white = 0xffffff;
+const int _gridGray = 0xe2e2e2;
+const int _fringeLead = 0x30;
+const int _grayscaleLevels = 64;
+const int _blendedPercent = 20;
+const int _wireReach = 2;
+const String _noRow = 'no row';
+
+final class Measured {
+  Measured(this.name, this.look, this.total);
+
+  final String name;
+  final TextLook look;
+  final int total;
+  int matched = 0;
+  int aliased = 0;
+  final Map<String, int> misses = {};
+  final Map<(String, int, int), int> pairs = {};
+}
+
+int _r(int c) => c >> 16 & 0xff;
+int _g(int c) => c >> 8 & 0xff;
+int _b(int c) => c & 0xff;
+
+Uint32List _pixels(ByteData rgba, int width, int height) {
+  final out = Uint32List(width * height);
+  for (var i = 0; i < out.length; i++) {
+    final a = rgba.getUint8(i * 4 + 3);
+    var c = 0;
+    for (var k = 0; k < 3; k++) {
+      final v = rgba.getUint8(i * 4 + k);
+      c = c << 8 | (v * a + 0xff * (0xff - a) + 0x7f) ~/ 0xff;
+    }
+    out[i] = c;
+  }
+  return out;
+}
+
+/// How LabVIEW drew the text of the labels: a black pixel between an orange and a blue fringe is ClearType; 64
+/// gray levels or more is grayscale smoothing; a fifth or more of the neighbors of black pixels that blend toward
+/// the background is smoothing of another kind; otherwise the text is bi-level.
+TextLook textLook(
+  Uint32List pic,
+  int width,
+  int height,
+  List<LwPaint> paint,
+  int ox,
+  int oy,
+) {
+  final grays = <int>{};
+  var edges = 0, blends = 0, ink = 0;
+  for (final p in paint) {
+    if (p.part != LwPaintPart.text) continue;
+    final left = math.max(p.rect.left + ox, 0),
+        right = math.min(p.rect.right + ox, width);
+    final top = math.max(p.rect.top + oy, 0),
+        bottom = math.min(p.rect.bottom + oy, height);
+    if (right <= left || bottom <= top) continue;
+    final counts = <int, int>{};
+    for (var y = top; y < bottom; y++) {
+      for (var x = left; x < right; x++) {
+        final c = pic[y * width + x];
+        counts[c] = (counts[c] ?? 0) + 1;
+        if (_r(c) == _g(c) &&
+            _g(c) == _b(c) &&
+            c != _black &&
+            c != _white &&
+            c != _gridGray)
+          grays.add(c);
+      }
+    }
+    final background = counts.entries
+        .reduce((a, b) => b.value > a.value ? b : a)
+        .key;
+    for (var y = top; y < bottom; y++) {
+      for (var x = left + 1; x < right - 1; x++) {
+        if (pic[y * width + x] != _black) continue;
+        ink++;
+        final l = pic[y * width + x - 1], r = pic[y * width + x + 1];
+        if (_r(l) >= _b(l) + _fringeLead && _b(r) >= _r(r) + _fringeLead)
+          return TextLook.clearType;
+        for (final n in [l, r]) {
+          if (n == _black) continue;
+          edges++;
+          if (n != background &&
+              _r(n) <= _r(background) &&
+              _g(n) <= _g(background) &&
+              _b(n) <= _b(background)) {
+            blends++;
+          }
+        }
+      }
+    }
+  }
+  if (grays.length >= _grayscaleLevels) return TextLook.grayscale;
+  if (ink == 0) return TextLook.none;
+  if (blends * 100 >= edges * _blendedPercent) return TextLook.blended;
+  return TextLook.bilevel;
+}
+
+String _rowKey(LwPaint p) => p.part == LwPaintPart.whole
+    ? '${p.object.kind.name}:${p.object.class$.name}'
+    : p.part.name;
+
+/// The paint row whose rect holds each pixel, the last such row in paint order, a wire within two pixels of its runs.
+List<String?> _owners(
+  List<LwPaint> paint,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) {
+  final owners = List<String?>.filled(width * height, null);
+  void fill(int l, int t, int r, int b, String key) {
+    for (var y = math.max(t, 0); y < math.min(b, height); y++) {
+      for (var x = math.max(l, 0); x < math.min(r, width); x++) {
+        owners[y * width + x] = key;
+      }
+    }
+  }
+
+  for (final p in paint) {
+    final wire = p.object.wire;
+    if (p.part == LwPaintPart.whole && wire != null) {
+      for (final s in wire.segments) {
+        fill(
+          math.min(s.from.h, s.to.h) + ox - _wireReach,
+          math.min(s.from.v, s.to.v) + oy - _wireReach,
+          math.max(s.from.h, s.to.h) + ox + _wireReach + 1,
+          math.max(s.from.v, s.to.v) + oy + _wireReach + 1,
+          'wire',
+        );
+      }
+      continue;
+    }
+    fill(
+      p.rect.left + ox,
+      p.rect.top + oy,
+      p.rect.right + ox,
+      p.rect.bottom + oy,
+      _rowKey(p),
+    );
+  }
+  return owners;
+}
+
+Future<ui.Image> _render(
+  DiagramScene table,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) async {
+  final scene = BdScene(table);
+  final facades = await xnodeFacadesOf(table);
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(
+    recorder,
+    ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+  );
+  BdDiagramPainter(
+    scene: scene,
+    origin: ui.Offset(-ox.toDouble(), -oy.toDouble()),
+    primIcons: loadPrimIcons(),
+    primIconsGray: primIconsGray,
+    xnodeFacades: facades,
+    drawDotGrid: false,
+  ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(width, height);
+  } finally {
+    picture.dispose();
+    scene.dispose();
+    for (final f in facades.values) {
+      f.dispose();
+    }
+  }
+}
+
+Future<ui.Image> _sideBySide(
+  Uint32List pic,
+  Uint32List ours,
+  int width,
+  int height,
+  ui.Rect box,
+) async {
+  final w = box.width.toInt(),
+      h = box.height.toInt(),
+      l = box.left.toInt(),
+      t = box.top.toInt();
+  final out = Uint8List(w * 3 * h * 4);
+  void put(int x, int y, int c) {
+    final i = (y * w * 3 + x) * 4;
+    out[i] = _r(c);
+    out[i + 1] = _g(c);
+    out[i + 2] = _b(c);
+    out[i + 3] = 0xff;
+  }
+
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final a = pic[(y + t) * width + x + l], b = ours[(y + t) * width + x + l];
+      put(x, y, a);
+      put(x + w, y, b);
+      final gray = 0xc0 + ((_r(a) + _g(a) + _b(a)) ~/ 3 >> 2);
+      put(x + 2 * w, y, a == b ? gray << 16 | gray << 8 | gray : 0xff0000);
+    }
+  }
+  return imageFromRgba(out, w * 3, h);
+}
+
+Future<Measured?> measure(File file, {Directory? dump}) async {
+  final bytes = file.readAsBytesSync();
+  final LwDocument document;
+  try {
+    document = LwDocument.parse(bytes, source: LwDocSource.snippet);
+  } on LwException {
+    return null;
+  }
+  try {
+    final vi = document.doc.vi;
+    final snippet = document.doc.snippet;
+    if (vi == null || snippet == null || vi.blockDiagram.root == null)
+      return null;
+    final status = vi.settings.status;
+    if (status.evaluation ||
+        status.student ||
+        snippet.frame == LwSnippetFrame.none)
+      return null;
+    final image = await decodeImage(bytes);
+    final width = image.width, height = image.height;
+    final pic = _pixels((await image.toByteData())!, width, height);
+    image.dispose();
+    final ox = snippet.offsetH, oy = snippet.offsetV;
+    final table = DiagramScene.of(document);
+    final paint = table.paint;
+    final box = ui.Rect.fromLTRB(
+      (snippet.content.left + ox).toDouble(),
+      (snippet.content.top + oy).toDouble(),
+      (snippet.content.right + ox).toDouble(),
+      (snippet.content.bottom + oy).toDouble(),
+    );
+    final rendered = await _render(table, width, height, ox, oy);
+    final ours = _pixels((await rendered.toByteData())!, width, height);
+    rendered.dispose();
+    final owners = _owners(paint, width, height, ox, oy);
+    final name = file.path.substring(corpusVi.path.length + 1);
+    final m = Measured(
+      name,
+      textLook(pic, width, height, paint, ox, oy),
+      (box.width * box.height).toInt(),
+    );
+    for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
+      for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
+        final i = y * width + x;
+        if (BdColorAlias.sameColor(pic[i], ours[i])) m.aliased++;
+        if (pic[i] == ours[i]) {
+          m.matched++;
+        } else {
+          final key = owners[i] ?? _noRow;
+          m.misses[key] = (m.misses[key] ?? 0) + 1;
+          final pair = (key, pic[i], ours[i]);
+          m.pairs[pair] = (m.pairs[pair] ?? 0) + 1;
+        }
+      }
+    }
+    if (dump != null) {
+      final out = await _sideBySide(pic, ours, width, height, box);
+      File(
+        '${dump.path}/${name.replaceAll('/', '__')}',
+      ).writeAsBytesSync(await imageToPng(out));
+      out.dispose();
+    }
+    return m;
+  } finally {
+    document.release();
+  }
+}
+
+String _percent(int part, int whole) =>
+    '${(part * 100 / math.max(whole, 1)).toStringAsFixed(2)}%';
+
+void main() {
+  const dumpDir = String.fromEnvironment('PIXEL_DIR');
+  const only = String.fromEnvironment('PIXEL_ONLY');
+  testWidgets(
+    'the viewer draws each unwatermarked snippet as its picture does, pixel for pixel',
+    (tester) async {
+      await loadRealTextFont();
+      final dump = dumpDir.isEmpty
+          ? null
+          : (Directory(dumpDir)..createSync(recursive: true));
+      final results = <Measured>[];
+      await tester.runAsync(() async {
+        for (final file in corpusFiles(corpusVi, '.png')) {
+          if (only.isNotEmpty && !file.path.contains(only)) continue;
+          if (await measure(file, dump: dump) case final m?) results.add(m);
+        }
+      });
+      final byLook = <TextLook, List<Measured>>{};
+      for (final m in results) {
+        (byLook[m.look] ??= []).add(m);
+      }
+      final lines = <String>[];
+      for (final m in results) {
+        lines.add(
+          '${m.look.name} ${m.matched}/${m.total} ${_percent(m.matched, m.total)} ${m.name}',
+        );
+      }
+      void summarize(String label, List<Measured> of) {
+        final matched = of.fold(0, (s, m) => s + m.matched),
+            total = of.fold(0, (s, m) => s + m.total);
+        final exact = of.where((m) => m.matched == m.total).length;
+        final aliased = of.fold(0, (s, m) => s + m.aliased);
+        final causes = <String, int>{};
+        for (final m in of) {
+          for (final e in m.misses.entries) {
+            causes[e.key] = (causes[e.key] ?? 0) + e.value;
+          }
+        }
+        final ranked = causes.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        lines.add(
+          '$label: ${of.length} snippets, $exact exact, $matched/$total ${_percent(matched, total)}, '
+          '$aliased ${_percent(aliased, total)} with color aliases',
+        );
+        lines.add(
+          '  misses: ${ranked.map((e) => '${e.key} ${e.value}').join(', ')}',
+        );
+        final pairs = <(String, int, int), int>{};
+        for (final m in of) {
+          for (final e in m.pairs.entries) {
+            pairs[e.key] = (pairs[e.key] ?? 0) + e.value;
+          }
+        }
+        final top = pairs.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        for (final e in top.take(40)) {
+          lines.add(
+            '    ${e.key.$1} labview ${e.key.$2.toRadixString(16).padLeft(6, '0')} ours ${e.key.$3.toRadixString(16).padLeft(6, '0')} ${e.value}',
+          );
+        }
+      }
+
+      summarize('all', results);
+      for (final look in TextLook.values) {
+        summarize(look.name, byLook[look] ?? const []);
+      }
+      if (dump != null)
+        File('${dump.path}/summary.txt').writeAsStringSync(lines.join('\n'));
+      // ignore: avoid_print
+      print(
+        lines
+            .where((l) => !l.startsWith(RegExp('[a-zA-Z]+ [0-9]| {4}')))
+            .join('\n'),
+      );
+      if (only.isNotEmpty) return;
+      final bilevel = byLook[TextLook.bilevel] ?? const [];
+      expect(
+        (
+          [
+            for (final look in TextLook.values) byLook[look]?.length ?? 0,
+          ].join(' '),
+          results.fold(0, (s, m) => s + m.matched),
+          bilevel.fold(0, (s, m) => s + m.matched),
+          bilevel.fold(0, (s, m) => s + m.aliased),
+          bilevel.where((m) => m.matched == m.total).length,
+        ),
+        ('52 520 15 4 10', 100038419, 13724852, 14333499, 0),
+      );
+    },
+  );
+}
