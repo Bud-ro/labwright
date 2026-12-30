@@ -855,6 +855,16 @@ pub const Loop = extern struct {
     shift_registers: Slice(*const Object) = .empty,
     /// DRAFT: the terminals that decide whether a conditional tunnel takes an iteration's value
     tunnel_conditions: Slice(*const Object) = .empty,
+    // TODO: what 0 says, which most For Loops hold, is not established.
+    /// DRAFT: of a For Loop, the Number of Static Parallel Instances its iteration parallelism generates
+    static_parallel_instances: i32 = 0,
+    // TODO: 0 on every For Loop; which value names which schedule is not established.
+    /// DRAFT: of a For Loop, the Parallel Schedule by which its parallel instances share the iterations
+    parallel_schedule: i32 = 0,
+    // TODO: false on every For Loop; read as Is Debugging Allowed by its name alone.
+    debugging_enabled: bool = false,
+    // TODO: false on every For Loop; read as the P terminal's choice of Current Instance ID by its name alone.
+    output_instance_number_from_p: bool = false,
 };
 
 /// DRAFT: A flat sequence: its frames, each a sequence frame structure of one frame.

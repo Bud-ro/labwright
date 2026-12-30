@@ -279,10 +279,10 @@ extension type const LwFieldId(int value) {
   static const selectRangeList2 = LwFieldId(599);
   static const selectStringList = LwFieldId(600);
   static const defaultData = LwFieldId(602);
-  static const parForIndexDistribution = LwFieldId(604);
+  static const parallelSchedule = LwFieldId(604);
   static const stateData = LwFieldId(605);
   static const minButSize = LwFieldId(606);
-  static const parForNumStaticWorkers = LwFieldId(611);
+  static const staticParallelInstances = LwFieldId(611);
   static const selectSelLabFlags = LwFieldId(614);
   static const constValue = LwFieldId(620);
   static const debuggingEnabled = LwFieldId(625);
@@ -462,10 +462,10 @@ extension type const LwFieldId(int value) {
     599 => 'selectRangeList2',
     600 => 'selectStringList',
     602 => 'defaultData',
-    604 => 'parForIndexDistribution',
+    604 => 'parallelSchedule',
     605 => 'stateData',
     606 => 'minButSize',
-    611 => 'parForNumStaticWorkers',
+    611 => 'staticParallelInstances',
     614 => 'selectSelLabFlags',
     620 => 'constValue',
     625 => 'debuggingEnabled',
@@ -7334,6 +7334,14 @@ final class LwLoopStruct extends Struct {
   external Pointer<LwObjectStruct> condition;
   external LwSliceStruct shiftRegisters;
   external LwSliceStruct tunnelConditions;
+  @Int32()
+  external int staticParallelInstances;
+  @Int32()
+  external int parallelSchedule;
+  @Bool()
+  external bool debuggingEnabled;
+  @Bool()
+  external bool outputInstanceNumberFromP;
 }
 
 /// A For Loop or a While Loop.
@@ -7359,6 +7367,14 @@ final class LwLoop extends LwView {
   List<LwObject> get tunnelConditions =>
       LwSlice<LwObject>._(address + 240, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
+  /// of a For Loop, the Number of Static Parallel Instances its iteration parallelism generates
+  int get staticParallelInstances => _i32(address + 256);
+
+  /// of a For Loop, the Parallel Schedule by which its parallel instances share the iterations
+  int get parallelSchedule => _i32(address + 260);
+  bool get debuggingEnabled => _u8(address + 264) != 0;
+  bool get outputInstanceNumberFromP => _u8(address + 265) != 0;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('structure', _ref('Structure', structure)),
@@ -7367,6 +7383,10 @@ final class LwLoop extends LwView {
     ('condition', _ref('Object', condition)),
     ('shift_registers', _refs('Object', shiftRegisters)),
     ('tunnel_conditions', _refs('Object', tunnelConditions)),
+    ('static_parallel_instances', staticParallelInstances),
+    ('parallel_schedule', parallelSchedule),
+    ('debugging_enabled', debuggingEnabled),
+    ('output_instance_number_from_p', outputInstanceNumberFromP),
   ];
 }
 

@@ -486,10 +486,10 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_SELECT_RANGE_LIST_2 = 599,
   LW_FIELD_ID_SELECT_STRING_LIST = 600,
   LW_FIELD_ID_DEFAULT_DATA = 602,
-  LW_FIELD_ID_PAR_FOR_INDEX_DISTRIBUTION = 604,
+  LW_FIELD_ID_PARALLEL_SCHEDULE = 604,
   LW_FIELD_ID_STATE_DATA = 605,
   LW_FIELD_ID_MIN_BUT_SIZE = 606,
-  LW_FIELD_ID_PAR_FOR_NUM_STATIC_WORKERS = 611,
+  LW_FIELD_ID_STATIC_PARALLEL_INSTANCES = 611,
   LW_FIELD_ID_SELECT_SEL_LAB_FLAGS = 614,
   LW_FIELD_ID_CONST_VALUE = 620,
   LW_FIELD_ID_DEBUGGING_ENABLED = 625,
@@ -3664,6 +3664,12 @@ struct lw_loop {
   lw_slice_object_ptr shift_registers;
   // the terminals that decide whether a conditional tunnel takes an iteration's value
   lw_slice_object_ptr tunnel_conditions;
+  // of a For Loop, the Number of Static Parallel Instances its iteration parallelism generates
+  int32_t static_parallel_instances;
+  // of a For Loop, the Parallel Schedule by which its parallel instances share the iterations
+  int32_t parallel_schedule;
+  bool debugging_enabled;
+  bool output_instance_number_from_p;
 };
 
 // A flat sequence: its frames, each a sequence frame structure of one frame.
@@ -5430,7 +5436,7 @@ static_assert(offsetof(lw_structure, struct_color) == 168, "lw_structure.struct_
 static_assert(offsetof(lw_structure, shown) == 176, "lw_structure.shown");
 static_assert(offsetof(lw_structure, image_res_id) == 184, "lw_structure.image_res_id");
 static_assert(offsetof(lw_structure, image) == 192, "lw_structure.image");
-static_assert(sizeof(lw_loop) == 256, "lw_loop");
+static_assert(sizeof(lw_loop) == 272, "lw_loop");
 static_assert(alignof(lw_loop) == 8, "lw_loop");
 static_assert(offsetof(lw_loop, structure) == 0, "lw_loop.structure");
 static_assert(offsetof(lw_loop, iteration) == 200, "lw_loop.iteration");
@@ -5438,6 +5444,10 @@ static_assert(offsetof(lw_loop, loop_limit_dco_ref) == 208, "lw_loop.loop_limit_
 static_assert(offsetof(lw_loop, condition) == 216, "lw_loop.condition");
 static_assert(offsetof(lw_loop, shift_registers) == 224, "lw_loop.shift_registers");
 static_assert(offsetof(lw_loop, tunnel_conditions) == 240, "lw_loop.tunnel_conditions");
+static_assert(offsetof(lw_loop, static_parallel_instances) == 256, "lw_loop.static_parallel_instances");
+static_assert(offsetof(lw_loop, parallel_schedule) == 260, "lw_loop.parallel_schedule");
+static_assert(offsetof(lw_loop, debugging_enabled) == 264, "lw_loop.debugging_enabled");
+static_assert(offsetof(lw_loop, output_instance_number_from_p) == 265, "lw_loop.output_instance_number_from_p");
 static_assert(sizeof(lw_flat_sequence) == 216, "lw_flat_sequence");
 static_assert(alignof(lw_flat_sequence) == 8, "lw_flat_sequence");
 static_assert(offsetof(lw_flat_sequence, structure) == 0, "lw_flat_sequence.structure");
