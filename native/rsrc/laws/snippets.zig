@@ -40,13 +40,28 @@ fn covers(o: *const Object) bool {
     return o.kind != .wire and o.kind != .frame and !o.kind.is(lw.tree.Structure);
 }
 
+/// DRAFT: The band around a run of a wire where the picture draws another wire crossing it, with the gap LabVIEW
+/// leaves on either side.
+const Crossing = struct { wire: *const Object, band: Rect };
+
+const crossing_reach = 2;
+
 const Scene = struct {
     pic: png.Picture,
     covered: []const Rect,
+    crossings: []const Crossing = &.{},
 
     fn hidden(s: Scene, h: i64, v: i64) bool {
         for (s.covered) |r| {
             if (h >= r.left and h < r.right and v >= r.top and v < r.bottom) return true;
+        }
+        return false;
+    }
+
+    fn crossed(s: Scene, o: *const Object, h: i64, v: i64) bool {
+        for (s.crossings) |c| {
+            const r = c.band;
+            if (c.wire != o and h >= r.left and h <= r.right and v >= r.top and v <= r.bottom) return true;
         }
         return false;
     }
@@ -65,7 +80,7 @@ const Scene = struct {
                         h += sx;
                         v += sy;
                     }) {
-                        if (!s.hidden(h, v)) visit.sample(h, v, sx, sy);
+                        if (!s.hidden(h, v) and !s.crossed(o, h, v)) visit.sample(h, v, sx, sy);
                         if (h == g.to.h and v == g.to.v) break;
                     }
                 }
@@ -380,7 +395,16 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     for (paints) |p| {
         if (covers(p.object) and positive(p.rect)) covered.append(ctx.gpa, p.rect) catch law.oom();
     }
-    const scene: Scene = .{ .pic = f.pic, .covered = covered.items };
+    var crossings: std.ArrayList(Crossing) = .empty;
+    defer crossings.deinit(ctx.gpa);
+    for (paints) |p| {
+        if (p.object.kind != .wire or !visible(p.object)) continue;
+        for (p.object.as.wire.segments.items()) |g| {
+            const band: Rect = .{ .left = @min(g.from.h, g.to.h) - crossing_reach, .right = @max(g.from.h, g.to.h) + crossing_reach, .top = @min(g.from.v, g.to.v) - crossing_reach, .bottom = @max(g.from.v, g.to.v) + crossing_reach };
+            crossings.append(ctx.gpa, .{ .wire = p.object, .band = band }) catch law.oom();
+        }
+    }
+    const scene: Scene = .{ .pic = f.pic, .covered = covered.items, .crossings = crossings.items };
     const ox: i64 = frame_left - @as(i64, box.left);
     const oy: i64 = frame_top - @as(i64, box.top);
     var j: Judged = .{};
@@ -545,10 +569,10 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows, 4 to the left and 28 above, or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 226, .violations = 226, .reason = "83 snippets whose picture is smaller than that in rows or columns, 29 whose picture is 3 columns wider and 4 rows taller, most of them of LabVIEW 2021, and 114 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 17 in columns alone and 57 in both" } },
-    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 89, .violations = 203, .reason = "of the 8,718 wires with a route that show in the 567 snippets that frame their content, 8,263 have 8 points to judge and 8,060 of them are drawn along their routes; 90 are drawn up to 4 pixels from their route and 113 are not found within 4 pixels of it" } },
+    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 8,718 wires with a route that show in the 567 snippets that frame their content, 8,221 have 8 points to judge and 8,087 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
     .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "221 tunnels are drawn with brackets, every one indexing, 60 of them without bit 24 of their obj_flags and 23 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 2, .violations = 2, .reason = "of the 5 broken wires judged, all drawn with a red cross, the 3 longer hold; the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes" } },
-    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,325 ends of the 8,263 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
+    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,241 ends of the 8,221 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
 };
