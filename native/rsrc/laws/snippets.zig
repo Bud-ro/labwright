@@ -8,6 +8,7 @@ const lw = internal.lw;
 const png = internal.rsrc.png;
 const Ctx = law.Ctx;
 const Object = lw.tree.Object;
+const Point = lw.tree.Point;
 const Rect = lw.tree.Rect;
 
 fn visible(o: *const Object) bool {
@@ -201,11 +202,117 @@ pub const Judged = struct {
     displaced: u32 = 0,
     absent: u32 = 0,
     unwalked: u32 = 0,
+    /// DRAFT: of the junctions of the wires drawn along their routes, those drawn with a dot, without one, whose look
+    /// is not read, and those a node, terminal or label covers
+    junctions: std.EnumArray(Look, u32) = .initFill(0),
+    /// DRAFT: of the other points where the routes of those wires fork, at their first point or past an end
+    others: std.EnumArray(Look, u32) = .initFill(0),
+    /// DRAFT: of the ends of the judged wires, those that lie on the area of their terminal, off it, and those no run
+    /// of the wire meets
+    ends_on: u32 = 0,
+    ends_off: u32 = 0,
+    ends_unmet: u32 = 0,
 };
 
+/// DRAFT: Which of the comparisons `judge` makes records a violation.
+pub const Aspect = enum { routes, junctions, ends };
+
+/// DRAFT: How a point where three runs of a wire meet looks in the picture.
+pub const Look = enum {
+    dot,
+    plain,
+    /// DRAFT: not read: the point is not where exactly three runs meet, or something else is drawn beside it
+    unread,
+    covered,
+};
+
+/// DRAFT: How far from a point a junction's dot reaches, at most, and from how far the picture shows what lies
+/// beneath: a dot covers the pixels 2 and 3 away from the point toward the side no run leaves it on, and the
+/// pixels 4 and 5 away show what lies beneath.
+const dot_near = 2;
+const dot_far = 3;
+const beneath_near = 4;
+const beneath_far = 5;
+
+const Heading = enum(u2) { up, left, down, right };
+const steps = [4][2]i64{ .{ 0, -1 }, .{ -1, 0 }, .{ 0, 1 }, .{ 1, 0 } };
+
+/// DRAFT: How the point `p` of wire `o` looks: where three runs meet it, whether the pixels on the fourth side that a
+/// dot covers differ from those beyond, which show what lies beneath.
+fn look(s: Scene, o: *const Object, p: Point, ox: i64, oy: i64) Look {
+    if (s.hidden(p.h, p.v)) return .covered;
+    var leaves: [4]bool = @splat(false);
+    for (o.as.wire.segments.items()) |g| {
+        for ([2]Point{ g.from, g.to }, [2]Point{ g.to, g.from }) |here, there| {
+            if (!std.meta.eql(here, p) or std.meta.eql(here, there)) continue;
+            const h: Heading = if (there.v < here.v) .up else if (there.h < here.h) .left else if (there.v > here.v) .down else .right;
+            leaves[@backingInt(h)] = true;
+        }
+    }
+    if (std.mem.count(bool, &leaves, &.{true}) != 3) return .unread;
+    const free = std.mem.findScalar(bool, &leaves, false).?;
+    const step = steps[free];
+    const At = struct {
+        pic: png.Picture,
+        x: i64,
+        y: i64,
+        step: [2]i64,
+        fn at(a: @This(), away: i64, side: i64) ?u32 {
+            return a.pic.at(a.x + away * a.step[0] + side * a.step[1], a.y + away * a.step[1] + side * a.step[0]);
+        }
+    };
+    const a: At = .{ .pic = s.pic, .x = p.h + ox, .y = p.v + oy, .step = step };
+    const beneath = a.at(beneath_far, 0) orelse return .unread;
+    var differ: u32 = 0;
+    for ([_]i64{ -1, 0, 1 }) |side| {
+        if (a.at(beneath_near, side) != beneath or a.at(beneath_far, side) != beneath) return .unread;
+        for ([_]i64{ dot_near, dot_far }) |away| differ += @intFromBool(a.at(away, side) != beneath);
+    }
+    return switch (differ) {
+        0 => .plain,
+        1 => .unread,
+        else => .dot,
+    };
+}
+
+fn onArea(p: Point, a: Rect) bool {
+    return p.h >= a.left and p.h <= a.right and p.v >= a.top and p.v <= a.bottom;
+}
+
+fn ends(ctx: *Ctx, o: *const Object, j: *Judged, aspect: Aspect) void {
+    const w = o.as.wire;
+    for (w.terminals.items()) |end| {
+        const t = end orelse continue;
+        const met = for (w.ends.items()) |e| {
+            if (e.terminal == t) break e;
+        } else {
+            j.ends_unmet += 1;
+            if (aspect == .ends) ctx.fail("wire {d}: no run meets its end on {s}", .{ o.oid, partClass(t) });
+            continue;
+        };
+        const a = t.as.terminal_holder.area;
+        if (onArea(met.point, a)) {
+            j.ends_on += 1;
+            continue;
+        }
+        j.ends_off += 1;
+        if (aspect == .ends) ctx.fail("wire {d}: its end at {d},{d} lies off the area {d},{d},{d},{d} of its terminal on {s}", .{ o.oid, met.point.h, met.point.v, a.left, a.top, a.right, a.bottom, partClass(t) });
+    }
+}
+
+fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Judged) void {
+    const w = o.as.wire;
+    for (w.junctions.items()) |p| j.junctions.getPtr(look(s, o, p, ox, oy)).* += 1;
+    for (w.segments.items()) |g| {
+        if (g.to_fork == .through) j.others.getPtr(look(s, o, g.to, ox, oy)).* += 1;
+    }
+    const first = w.segments.items()[0];
+    if (first.from_fork == .start) j.others.getPtr(look(s, o, first.from, ox, oy)).* += 1;
+}
+
 /// DRAFT: Compares each wire that shows in the snippet `bytes` with its picture, recording a violation for each
-/// that disagrees; null where the snippet is not one whose picture frames its content.
-pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) ?Judged {
+/// that disagrees in `aspect`; null where the snippet is not one whose picture frames its content.
+pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, aspect: Aspect) ?Judged {
     const f = framed(ctx, bytes, parsed) orelse return null;
     defer f.pic.deinit(ctx.gpa);
     const box = f.box;
@@ -230,14 +337,16 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
         const second = if (w.terminals.len > 1) w.terminals.items()[1] else null;
         if (w.segments.len == 0) {
             j.unwalked += 1;
-            ctx.fail("wire {d}, a {t} from {s}, is not walked", .{ o.oid, w.compressed_wire_table.shape, partClass(first) });
+            if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s}, is not walked", .{ o.oid, w.compressed_wire_table.shape, partClass(first) });
             continue;
         }
         const t = scene.tally(o, ox, oy, scene.dominant(o, ox, oy));
         if (t.samples < least_samples) continue;
         j.judged += 1;
+        ends(ctx, o, &j, aspect);
         if (agrees(t.near, t.samples)) {
             j.agreeing += 1;
+            forks(scene, o, ox, oy, &j);
             continue;
         }
         var best: struct { dx: i64 = 0, dy: i64 = 0, exact: u32 = 0 } = .{};
@@ -251,20 +360,37 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
         }
         if (agrees(best.exact, t.samples)) {
             j.displaced += 1;
-            ctx.fail("wire {d}, a {t} from {s} to {s}, is drawn {d},{d} from its route", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), best.dx, best.dy });
+            if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s} to {s}, is drawn {d},{d} from its route", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), best.dx, best.dy });
         } else {
             j.absent += 1;
-            ctx.fail("wire {d}, a {t} from {s} to {s}, is not drawn along its route: {d} of {d} points", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), t.near, t.samples });
+            if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s} to {s}, is not drawn along its route: {d} of {d} points", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), t.near, t.samples });
         }
+    }
+    if (aspect == .junctions) {
+        const dots = j.junctions.get(.dot);
+        const plain = j.junctions.get(.plain);
+        if (dots > 0 and plain > 0) ctx.fail("{d} junctions are drawn with a dot and {d} without", .{ dots, plain });
+        const others = j.others.get(.dot);
+        if (others > 0) ctx.fail("{d} points where a route forks but no junction lies are drawn with a dot", .{others});
     }
     return j;
 }
 
 fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    _ = judge(ctx, bytes, parsed) orelse return ctx.skip();
+    _ = judge(ctx, bytes, parsed, .routes) orelse return ctx.skip();
+}
+
+fn junctionsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    _ = judge(ctx, bytes, parsed, .junctions) orelse return ctx.skip();
+}
+
+fn endsOnTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    _ = judge(ctx, bytes, parsed, .ends) orelse return ctx.skip();
 }
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, with 8 more columns and 32 more rows: 4 to the left and 28 above", .check = .{ .file = framesContent }, .expect = .{ .documents = 273, .violations = 273, .reason = "273 snippets whose picture is larger or smaller than that, 85 in rows alone, 43 in columns alone and 145 in both; what of LabVIEW's rectangle the paint rows miss or add is not established" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 97, .violations = 188, .reason = "of the 8,218 wires with a route that show in the 520 snippets that frame their content, 7,781 have 8 points to judge and 7,593 of them are drawn along their routes; 85 are drawn up to 4 pixels from their route and 103 are not found within 4 pixels of it" } },
+    .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
+    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 221, .violations = 823, .reason = "of the 16,327 ends of the 7,781 judged wires, 807 lie off the area of their terminal, nearly all on terminals of built-in functions, whose area is not moved with the icon as their attach is (777 of the 806 listed); 16 are met by no run, 6 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
 };

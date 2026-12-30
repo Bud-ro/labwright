@@ -456,14 +456,9 @@ List<TestWireEnd> wireEnds(lw.LwObject wire) {
   ];
 }
 
-typedef TestSegment = ({Offset from, Offset to, bool fromFork, bool toFork});
+typedef TestSegment = ({Offset from, Offset to});
 
 List<TestSegment> wireSegments(lw.LwObject wire) => [
   for (final g in wire.wire!.segments)
-    (
-      from: scenePoint(g.from),
-      to: scenePoint(g.to),
-      fromFork: g.fromFork != lw.LwSegmentFork.none,
-      toFork: g.toFork != lw.LwSegmentFork.none,
-    ),
+    (from: scenePoint(g.from), to: scenePoint(g.to)),
 ];

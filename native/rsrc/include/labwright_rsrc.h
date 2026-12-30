@@ -210,6 +210,7 @@ typedef struct lw_slice_route_turn lw_slice_route_turn;
 typedef struct lw_route lw_route;
 typedef struct lw_slice_segment lw_slice_segment;
 typedef struct lw_slice_end lw_slice_end;
+typedef struct lw_slice_point lw_slice_point;
 typedef struct lw_wire lw_wire;
 typedef struct lw_node lw_node;
 typedef struct lw_primitive lw_primitive;
@@ -3406,6 +3407,11 @@ struct lw_slice_end {
   size_t len;
 };
 
+struct lw_slice_point {
+  const lw_point *ptr;
+  size_t len;
+};
+
 // A signal, which LabVIEW draws as a wire: the terminals it joins.
 struct lw_wire {
   lw_slice_object_ptr terminals;
@@ -3435,6 +3441,9 @@ struct lw_wire {
   // Computed by parse: where the segments meet the ends, the first end first, then the others in the order
   // the runs reach them; an end no run is found to meet is not listed
   lw_slice_end ends;
+  // Computed by parse: the points where LabVIEW draws a dot on the wire, each once: those where its route
+  // forks at a turn
+  lw_slice_point junctions;
 };
 
 // A node of a block diagram: its terminals and its label.
@@ -5122,7 +5131,11 @@ static_assert(sizeof(lw_slice_end) == 16, "lw_slice_end");
 static_assert(alignof(lw_slice_end) == 8, "lw_slice_end");
 static_assert(offsetof(lw_slice_end, ptr) == 0, "lw_slice_end.ptr");
 static_assert(offsetof(lw_slice_end, len) == 8, "lw_slice_end.len");
-static_assert(sizeof(lw_wire) == 160, "lw_wire");
+static_assert(sizeof(lw_slice_point) == 16, "lw_slice_point");
+static_assert(alignof(lw_slice_point) == 8, "lw_slice_point");
+static_assert(offsetof(lw_slice_point, ptr) == 0, "lw_slice_point.ptr");
+static_assert(offsetof(lw_slice_point, len) == 8, "lw_slice_point.len");
+static_assert(sizeof(lw_wire) == 176, "lw_wire");
 static_assert(alignof(lw_wire) == 8, "lw_wire");
 static_assert(offsetof(lw_wire, terminals) == 0, "lw_wire.terminals");
 static_assert(offsetof(lw_wire, source) == 16, "lw_wire.source");
@@ -5136,6 +5149,7 @@ static_assert(offsetof(lw_wire, dimensions) == 64, "lw_wire.dimensions");
 static_assert(offsetof(lw_wire, compressed_wire_table) == 72, "lw_wire.compressed_wire_table");
 static_assert(offsetof(lw_wire, segments) == 128, "lw_wire.segments");
 static_assert(offsetof(lw_wire, ends) == 144, "lw_wire.ends");
+static_assert(offsetof(lw_wire, junctions) == 160, "lw_wire.junctions");
 static_assert(sizeof(lw_node) == 96, "lw_node");
 static_assert(alignof(lw_node) == 8, "lw_node");
 static_assert(offsetof(lw_node, terminals) == 0, "lw_node.terminals");

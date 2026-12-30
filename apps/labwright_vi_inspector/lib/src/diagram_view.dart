@@ -8,7 +8,6 @@ import 'package:image/image.dart' as img;
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwObjectClass,
-        LwSegmentFork,
         LwImageForm,
         LwObject,
         LwPaint,
@@ -2464,7 +2463,9 @@ class BdDiagramPainter extends CustomPainter {
     final style = wireStyle(wire);
     final (:color, disabled: _, :errorBraid) = _wireInk(wire, object);
     final legs = <List<Offset>>[];
-    final junctions = <Offset>{};
+    final junctions = {
+      for (final point in wire.wire!.junctions) scenePoint(point) - origin,
+    };
     for (final segment in wire.wire!.segments) {
       final from = scenePoint(segment.from) - origin;
       final to = scenePoint(segment.to) - origin;
@@ -2472,8 +2473,6 @@ class BdDiagramPainter extends CustomPainter {
         legs.add([from]);
       }
       legs.last.add(to);
-      if (segment.fromFork != LwSegmentFork.none) junctions.add(from);
-      if (segment.toFork != LwSegmentFork.none) junctions.add(to);
     }
     legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     if (junctions.isEmpty) _meetArt(wire, legs);

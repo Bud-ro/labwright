@@ -1930,7 +1930,7 @@
    {"name":"marks","type":{"slice":"u8"},"offset":8,"doc":"of a tree, the points between its runs where an end of the wire meets it: the first after as many runs as the first mark, each other one run more than its mark after the one before"},
    {"name":"turns","type":{"slice":{"ref":"RouteTurn"}},"offset":24,"doc":"what the route does at the end of each run but the last"},
    {"name":"lengths","type":{"slice":"u16"},"offset":40,"doc":"the length of each run, in pixels"}]},
-  {"kind":"struct","name":"Wire","c_name":"lw_wire","size":160,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[
+  {"kind":"struct","name":"Wire","c_name":"lw_wire","size":176,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"},"nullable":true}},"offset":0},
    {"name":"source","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16,"computed":true,"doc":"the terminal that gives the wire its value, the one end that is no sink; null where the wire has none or several, as a broken wire has"},
    {"name":"net","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"computed":true,"doc":"the wire that first carries the value this one carries: through each tunnel whose source is the one wired side opposite, which does not index; this wire where nothing passes it a value"},
@@ -1942,7 +1942,8 @@
    {"name":"dimensions","type":"u32","offset":64,"computed":true,"doc":"the array dimensions last_signal_kind gives, which a viewer draws the wire by; 0 where it gives none"},
    {"name":"compressed_wire_table","type":{"ref":"Route"},"offset":72,"doc":"the route the wire takes"},
    {"name":"segments","type":{"slice":{"ref":"Segment"}},"offset":128,"computed":true,"doc":"the runs of the route in the coordinates of the heap, from the point where it leaves its first end; none where that point is not known or the route is not walked"},
-   {"name":"ends","type":{"slice":{"ref":"End"}},"offset":144,"computed":true,"doc":"where the segments meet the ends, the first end first, then the others in the order the runs reach them; an end no run is found to meet is not listed"}]},
+   {"name":"ends","type":{"slice":{"ref":"End"}},"offset":144,"computed":true,"doc":"where the segments meet the ends, the first end first, then the others in the order the runs reach them; an end no run is found to meet is not listed"},
+   {"name":"junctions","type":{"slice":{"ref":"Point"}},"offset":160,"computed":true,"doc":"the points where LabVIEW draws a dot on the wire, each once: those where its route forks at a turn"}]},
   {"kind":"struct","name":"Node","c_name":"lw_node","size":96,"align":8,"doc":"A node of a block diagram: its terminals and its label.","members":[
    {"name":"terminals","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0},
    {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":16},

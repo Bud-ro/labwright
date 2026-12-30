@@ -253,7 +253,7 @@ fn placed(end: ?*const Object) ?Point {
     return t.as.terminal_holder.attach;
 }
 
-/// DRAFT: Works out `Wire.segments` and `Wire.ends` of wire `o`, whose terminals are placed: the route walked from
+/// DRAFT: Works out `Wire.segments`, `Wire.ends` and `Wire.junctions` of wire `o`, whose terminals are placed: the route walked from
 /// the attach of its first end.
 pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void {
     const w = o.as.wire;
@@ -277,6 +277,29 @@ pub fn wire(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void 
     };
     w.segments = .of(runs);
     w.ends = .of(try ends(arena, terminals, runs, r.shape));
+    w.junctions = .of(try junctions(arena, runs));
+}
+
+/// DRAFT: The points where `runs` fork at a turn, in the order the runs reach them; a turn that forks sets the
+/// fork of the far end of the run before it, so each such point is the far end of one run.
+fn junctions(arena: std.mem.Allocator, runs: []const Segment) error{OutOfMemory}![]Point {
+    var n: usize = 0;
+    for (runs) |run| n += @intFromBool(forksAtTurn(run.to_fork));
+    const out = try arena.alloc(Point, n);
+    n = 0;
+    for (runs) |run| {
+        if (!forksAtTurn(run.to_fork)) continue;
+        out[n] = run.to;
+        n += 1;
+    }
+    return out;
+}
+
+fn forksAtTurn(f: Fork) bool {
+    return switch (f) {
+        .cross, .down_right, .up_right, .up_down => true,
+        .none, .start, .through => false,
+    };
 }
 
 /// DRAFT: Whether a leaf of `runs` meets each end of `terminals` but the first that is placed.
@@ -544,6 +567,7 @@ test tree {
     try std.testing.expectEqual(Point{ .v = 6, .h = 4 }, segments[1].to);
     try std.testing.expectEqual(Fork.down_right, segments[2].from_fork);
     try std.testing.expectEqual(Point{ .v = 0, .h = 12 }, segments[2].to);
+    try std.testing.expectEqualSlices(Point, &.{.{ .v = 0, .h = 4 }}, try junctions(arena.allocator(), segments));
 
     const marked: Route = .{ .shape = .tree, .start = .{ .right = true }, .marks = .of("\x00"), .turns = .of(&[_]Turn{ .straight, .positive }), .lengths = .of(&[_]u16{ 4, 6, 2 }) };
 
@@ -552,6 +576,7 @@ test tree {
     try std.testing.expectEqual(Fork.through, through[0].to_fork);
     try std.testing.expectEqual(Point{ .v = 0, .h = 10 }, through[1].to);
     try std.testing.expectEqual(Point{ .v = 2, .h = 10 }, through[2].to);
+    try std.testing.expectEqual(0, (try junctions(arena.allocator(), through)).len);
 }
 
 test wire {

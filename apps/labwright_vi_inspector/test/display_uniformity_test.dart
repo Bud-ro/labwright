@@ -959,10 +959,8 @@ void main() {
 
         for (final w in wires) {
           final junctions = <({int x, int y})>{
-            for (final g in wireSegments(w)) ...[
-              if (g.fromFork) (x: g.from.dx.toInt(), y: g.from.dy.toInt()),
-              if (g.toFork) (x: g.to.dx.toInt(), y: g.to.dy.toInt()),
-            ],
+            for (final p in w.wire!.junctions.map(scenePoint))
+              (x: p.dx.toInt(), y: p.dy.toInt()),
           };
           if (junctions.isEmpty) continue;
           branchWires++;

@@ -553,7 +553,7 @@ pub const Frame = extern struct {
 
 /// DRAFT: A signal, which LabVIEW draws as a wire: the terminals it joins.
 pub const Wire = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .dimensions, .segments, .ends };
+    pub const computed = [_]std.meta.FieldEnum(Wire){ .source, .net, .type, .dimensions, .segments, .ends, .junctions };
     terminals: Slice(?*const Object) = .empty,
     /// DRAFT: the terminal that gives the wire its value, the one end that is no sink; null where the
     /// wire has none or several, as a broken wire has
@@ -581,6 +581,8 @@ pub const Wire = extern struct {
     /// DRAFT: where the segments meet the ends, the first end first, then the others in the order the runs reach
     /// them; an end no run is found to meet is not listed
     ends: Slice(End) = .empty,
+    /// DRAFT: the points where LabVIEW draws a dot on the wire, each once: those where its route forks at a turn
+    junctions: Slice(Point) = .empty,
 
     /// DRAFT: What LabVIEW last drew a wire as, which a viewer draws it by: the code of the type it carries, of an
     /// array that of its element, and the depth of the drawing. All zero where LabVIEW records none.

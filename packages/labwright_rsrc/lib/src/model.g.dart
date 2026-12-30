@@ -6787,6 +6787,7 @@ final class LwWireStruct extends Struct {
   external LwRouteStruct compressedWireTable;
   external LwSliceStruct segments;
   external LwSliceStruct ends;
+  external LwSliceStruct junctions;
 }
 
 /// A signal, which LabVIEW draws as a wire: the terminals it joins.
@@ -6831,6 +6832,10 @@ final class LwWire extends LwView {
   /// runs reach them; an end no run is found to meet is not listed
   List<LwEnd> get ends => LwSlice<LwEnd>._(address + 144, 24, LwEnd._, _owner);
 
+  /// Computed by parse: the points where LabVIEW draws a dot on the wire, each once: those where its route
+  /// forks at a turn
+  List<LwPoint> get junctions => LwSlice<LwPoint>._(address + 160, 4, LwPoint._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('terminals', _refs('Object', terminals)),
@@ -6845,6 +6850,7 @@ final class LwWire extends LwView {
     ('compressed_wire_table', _ref('Route', compressedWireTable)),
     ('segments', _refs('Segment', segments)),
     ('ends', _refs('End', ends)),
+    ('junctions', _refs('Point', junctions)),
   ];
 }
 
