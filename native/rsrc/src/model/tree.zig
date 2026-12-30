@@ -559,6 +559,8 @@ pub const Wire = extern struct {
     /// inner side of a tunnel that indexes, the tunnel's indexer
     type: ?*const *const Type = null,
     label: ?*const Object = null,
+    /// DRAFT: the texts that describe the wire
+    description: ?*const Object = null,
     // TODO: not decoded.
     signal_state: i32 = 0,
     /// DRAFT: what LabVIEW last drew the wire as
@@ -625,6 +627,10 @@ pub const Node = extern struct {
     fg_color: Color = .{},
     /// DRAFT: of a formula node or a script node, the color behind its text
     background_color: Color = .{},
+    // TODO: not decoded.
+    perm_dco_list: Slice(*const Object) = .empty,
+    /// DRAFT: the texts that describe the node
+    description: ?*const Object = null,
     /// DRAFT: the frame that holds the node
     frame: ?*const Object = null,
     // TODO: what the part a node names here is in general is not established; of a border node of class 0x150 of
@@ -680,6 +686,8 @@ pub const InvokeNode = extern struct {
     /// DRAFT: the class whose method it calls
     node_name: Slice(u8) = .empty,
     method_name: Slice(u8) = .empty,
+    // TODO: not decoded; empty on every invoke node.
+    priv_data_list: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: A node of a built-in function.
@@ -952,6 +960,8 @@ pub const Terminal = extern struct {
     xnode_terminal_text: Slice(u8) = .empty,
     /// DRAFT: of a terminal of a property node, the properties it reads or writes
     property_items: Slice(*const Object) = .empty,
+    // TODO: not decoded; of a terminal of an invoke node or a property node.
+    priv_data_list: Slice(*const Object) = .empty,
 
     pub const Flags = packed struct(u32) {
         /// DRAFT: the terminal that owns the part gives its wire a value
@@ -1176,6 +1186,14 @@ pub const Control = extern struct {
     fpga_implementation: i32 = 0,
     // TODO: not decoded; of an array.
     fpga_enable_bounds_mux: bool = false,
+    // TODO: not decoded; of an array, one for each dimension of its type.
+    array_selection_start: Slice(i32) = .empty,
+    // TODO: not decoded; of an array, one for each dimension of its type.
+    array_selection_end: Slice(i32) = .empty,
+    // TODO: not decoded; of a ring or an enumeration.
+    ring_disabled_indicies: Slice(i32) = .empty,
+    /// DRAFT: the texts that describe the control
+    description: ?*const Object = null,
     /// DRAFT: of a table, a listbox or a graph legend, the color of its border
     border_color: Color = .{},
     /// DRAFT: of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where

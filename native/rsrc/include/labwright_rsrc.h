@@ -352,10 +352,11 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_DCO_REF = 79,
   LW_FIELD_ID_DCO_AGG_REF = 80,
   LW_FIELD_ID_DCO_FILLER = 81,
+  LW_FIELD_ID_DCO_LIST = 82,
   LW_FIELD_ID_DDO_REF = 83,
   LW_FIELD_ID_MEMBER_LIST = 85,
   LW_FIELD_ID_RESERVED_FLAG = 89,
-  LW_FIELD_ID_FLAG_5A = 90,
+  LW_FIELD_ID_DESCRIPTION = 90,
   LW_FIELD_ID_FRAMES = 94,
   LW_FIELD_ID_DOC_BOUNDS = 95,
   LW_FIELD_ID_DSW = 97,
@@ -395,9 +396,11 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_PART_ROLE = 223,
   LW_FIELD_ID_PART_ORDER = 224,
   LW_FIELD_ID_PARTS = 225,
+  LW_FIELD_ID_PERM_DCO_LIST = 228,
   LW_FIELD_ID_PREFERRED_INST_INDEX = 232,
   LW_FIELD_ID_PRIM_INDEX = 233,
   LW_FIELD_ID_PRIM_RES_ID = 234,
+  LW_FIELD_ID_PRIV_DATA_LIST = 236,
   LW_FIELD_ID_RSRC_ID = 248,
   LW_FIELD_ID_ROOT = 245,
   LW_FIELD_ID_RT_POPUP_STRING = 250,
@@ -443,12 +446,15 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_TUNNEL_LINK_REF = 482,
   LW_FIELD_ID_COMPRESSED_WIRE_TABLE = 487,
   LW_FIELD_ID_RING_VALUES = 490,
+  LW_FIELD_ID_RING_DISABLED_INDICIES = 491,
   LW_FIELD_ID_SCALE_D_MIN = 501,
   LW_FIELD_ID_SCALE_D_MAX = 502,
   LW_FIELD_ID_SCALE_D_START = 503,
   LW_FIELD_ID_SCALE_D_INCR = 504,
   LW_FIELD_ID_SCALE_D_MIN_INC = 505,
   LW_FIELD_ID_SCALE_D_MULTIPLIER = 506,
+  LW_FIELD_ID_ARRAY_SELECTION_START = 534,
+  LW_FIELD_ID_ARRAY_SELECTION_END = 535,
   LW_FIELD_ID_STD_NUM_MIN = 544,
   LW_FIELD_ID_STD_NUM_MAX = 545,
   LW_FIELD_ID_STD_NUM_INC = 546,
@@ -3399,6 +3405,8 @@ struct lw_wire {
   // none: of the inner side of a tunnel that indexes, the tunnel's indexer
   const lw_type *const *type;
   const lw_object *label;
+  // the texts that describe the wire
+  const lw_object *description;
   int32_t signal_state;
   // what LabVIEW last drew the wire as
   lw_wire_signal_kind last_signal_kind;
@@ -3426,6 +3434,9 @@ struct lw_node {
   lw_color fg_color;
   // of a formula node or a script node, the color behind its text
   lw_color background_color;
+  lw_slice_object_ptr perm_dco_list;
+  // the texts that describe the node
+  const lw_object *description;
   // Computed by parse: the frame that holds the node
   const lw_object *frame;
   const lw_object *dco_agg_ref;
@@ -3483,6 +3494,7 @@ struct lw_invoke_node {
   // the class whose method it calls
   lw_slice_u8 node_name;
   lw_slice_u8 method_name;
+  lw_slice_object_ptr priv_data_list;
 };
 
 // A structure: a node whose frames hold diagrams of their own.
@@ -3610,6 +3622,7 @@ struct lw_terminal {
   lw_slice_u8 xnode_terminal_text;
   // of a terminal of a property node, the properties it reads or writes
   lw_slice_object_ptr property_items;
+  lw_slice_object_ptr priv_data_list;
 };
 
 // A tunnel through a structure's border: it owns the terminals of its outer and inner sides.
@@ -3722,6 +3735,11 @@ struct lw_control {
   const lw_object *ddo_ref;
   int32_t fpga_implementation;
   bool fpga_enable_bounds_mux;
+  lw_slice_i32 array_selection_start;
+  lw_slice_i32 array_selection_end;
+  lw_slice_i32 ring_disabled_indicies;
+  // the texts that describe the control
+  const lw_object *description;
   // of a table, a listbox or a graph legend, the color of its border
   lw_color border_color;
   // of a numeric control, a ring or a color box, the least value it takes, of its type; no bytes where the
@@ -5077,20 +5095,21 @@ static_assert(sizeof(lw_slice_end) == 16, "lw_slice_end");
 static_assert(alignof(lw_slice_end) == 8, "lw_slice_end");
 static_assert(offsetof(lw_slice_end, ptr) == 0, "lw_slice_end.ptr");
 static_assert(offsetof(lw_slice_end, len) == 8, "lw_slice_end.len");
-static_assert(sizeof(lw_wire) == 152, "lw_wire");
+static_assert(sizeof(lw_wire) == 160, "lw_wire");
 static_assert(alignof(lw_wire) == 8, "lw_wire");
 static_assert(offsetof(lw_wire, terminals) == 0, "lw_wire.terminals");
 static_assert(offsetof(lw_wire, source) == 16, "lw_wire.source");
 static_assert(offsetof(lw_wire, net) == 24, "lw_wire.net");
 static_assert(offsetof(lw_wire, type) == 32, "lw_wire.type");
 static_assert(offsetof(lw_wire, label) == 40, "lw_wire.label");
-static_assert(offsetof(lw_wire, signal_state) == 48, "lw_wire.signal_state");
-static_assert(offsetof(lw_wire, last_signal_kind) == 52, "lw_wire.last_signal_kind");
-static_assert(offsetof(lw_wire, dimensions) == 56, "lw_wire.dimensions");
-static_assert(offsetof(lw_wire, compressed_wire_table) == 64, "lw_wire.compressed_wire_table");
-static_assert(offsetof(lw_wire, segments) == 120, "lw_wire.segments");
-static_assert(offsetof(lw_wire, ends) == 136, "lw_wire.ends");
-static_assert(sizeof(lw_node) == 72, "lw_node");
+static_assert(offsetof(lw_wire, description) == 48, "lw_wire.description");
+static_assert(offsetof(lw_wire, signal_state) == 56, "lw_wire.signal_state");
+static_assert(offsetof(lw_wire, last_signal_kind) == 60, "lw_wire.last_signal_kind");
+static_assert(offsetof(lw_wire, dimensions) == 64, "lw_wire.dimensions");
+static_assert(offsetof(lw_wire, compressed_wire_table) == 72, "lw_wire.compressed_wire_table");
+static_assert(offsetof(lw_wire, segments) == 128, "lw_wire.segments");
+static_assert(offsetof(lw_wire, ends) == 144, "lw_wire.ends");
+static_assert(sizeof(lw_node) == 96, "lw_node");
 static_assert(alignof(lw_node) == 8, "lw_node");
 static_assert(offsetof(lw_node, terminals) == 0, "lw_node.terminals");
 static_assert(offsetof(lw_node, label) == 16, "lw_node.label");
@@ -5099,77 +5118,80 @@ static_assert(offsetof(lw_node, clump_num) == 28, "lw_node.clump_num");
 static_assert(offsetof(lw_node, type_bounds) == 32, "lw_node.type_bounds");
 static_assert(offsetof(lw_node, fg_color) == 40, "lw_node.fg_color");
 static_assert(offsetof(lw_node, background_color) == 45, "lw_node.background_color");
-static_assert(offsetof(lw_node, frame) == 56, "lw_node.frame");
-static_assert(offsetof(lw_node, dco_agg_ref) == 64, "lw_node.dco_agg_ref");
-static_assert(sizeof(lw_primitive) == 80, "lw_primitive");
+static_assert(offsetof(lw_node, perm_dco_list) == 56, "lw_node.perm_dco_list");
+static_assert(offsetof(lw_node, description) == 72, "lw_node.description");
+static_assert(offsetof(lw_node, frame) == 80, "lw_node.frame");
+static_assert(offsetof(lw_node, dco_agg_ref) == 88, "lw_node.dco_agg_ref");
+static_assert(sizeof(lw_primitive) == 104, "lw_primitive");
 static_assert(alignof(lw_primitive) == 8, "lw_primitive");
 static_assert(offsetof(lw_primitive, node) == 0, "lw_primitive.node");
-static_assert(offsetof(lw_primitive, prim_res_id) == 72, "lw_primitive.prim_res_id");
-static_assert(offsetof(lw_primitive, prim_index) == 76, "lw_primitive.prim_index");
-static_assert(sizeof(lw_sub_vi) == 88, "lw_sub_vi");
+static_assert(offsetof(lw_primitive, prim_res_id) == 96, "lw_primitive.prim_res_id");
+static_assert(offsetof(lw_primitive, prim_index) == 100, "lw_primitive.prim_index");
+static_assert(sizeof(lw_sub_vi) == 112, "lw_sub_vi");
 static_assert(alignof(lw_sub_vi) == 8, "lw_sub_vi");
 static_assert(offsetof(lw_sub_vi, node) == 0, "lw_sub_vi.node");
-static_assert(offsetof(lw_sub_vi, connector_tm) == 72, "lw_sub_vi.connector_tm");
-static_assert(offsetof(lw_sub_vi, link) == 80, "lw_sub_vi.link");
-static_assert(sizeof(lw_variable) == 96, "lw_variable");
+static_assert(offsetof(lw_sub_vi, connector_tm) == 96, "lw_sub_vi.connector_tm");
+static_assert(offsetof(lw_sub_vi, link) == 104, "lw_sub_vi.link");
+static_assert(sizeof(lw_variable) == 120, "lw_variable");
 static_assert(alignof(lw_variable) == 8, "lw_variable");
 static_assert(offsetof(lw_variable, node) == 0, "lw_variable.node");
-static_assert(offsetof(lw_variable, connector_tm) == 72, "lw_variable.connector_tm");
-static_assert(offsetof(lw_variable, ddo_ref) == 80, "lw_variable.ddo_ref");
-static_assert(offsetof(lw_variable, link) == 88, "lw_variable.link");
-static_assert(sizeof(lw_call_library) == 128, "lw_call_library");
+static_assert(offsetof(lw_variable, connector_tm) == 96, "lw_variable.connector_tm");
+static_assert(offsetof(lw_variable, ddo_ref) == 104, "lw_variable.ddo_ref");
+static_assert(offsetof(lw_variable, link) == 112, "lw_variable.link");
+static_assert(sizeof(lw_call_library) == 152, "lw_call_library");
 static_assert(alignof(lw_call_library) == 8, "lw_call_library");
 static_assert(offsetof(lw_call_library, node) == 0, "lw_call_library.node");
-static_assert(offsetof(lw_call_library, node_name) == 72, "lw_call_library.node_name");
-static_assert(offsetof(lw_call_library, path) == 88, "lw_call_library.path");
-static_assert(offsetof(lw_call_library, library) == 104, "lw_call_library.library");
-static_assert(sizeof(lw_property_node) == 88, "lw_property_node");
+static_assert(offsetof(lw_call_library, node_name) == 96, "lw_call_library.node_name");
+static_assert(offsetof(lw_call_library, path) == 112, "lw_call_library.path");
+static_assert(offsetof(lw_call_library, library) == 128, "lw_call_library.library");
+static_assert(sizeof(lw_property_node) == 112, "lw_property_node");
 static_assert(alignof(lw_property_node) == 8, "lw_property_node");
 static_assert(offsetof(lw_property_node, node) == 0, "lw_property_node.node");
-static_assert(offsetof(lw_property_node, node_name) == 72, "lw_property_node.node_name");
-static_assert(sizeof(lw_invoke_node) == 104, "lw_invoke_node");
+static_assert(offsetof(lw_property_node, node_name) == 96, "lw_property_node.node_name");
+static_assert(sizeof(lw_invoke_node) == 144, "lw_invoke_node");
 static_assert(alignof(lw_invoke_node) == 8, "lw_invoke_node");
 static_assert(offsetof(lw_invoke_node, node) == 0, "lw_invoke_node.node");
-static_assert(offsetof(lw_invoke_node, node_name) == 72, "lw_invoke_node.node_name");
-static_assert(offsetof(lw_invoke_node, method_name) == 88, "lw_invoke_node.method_name");
-static_assert(sizeof(lw_structure) == 160, "lw_structure");
+static_assert(offsetof(lw_invoke_node, node_name) == 96, "lw_invoke_node.node_name");
+static_assert(offsetof(lw_invoke_node, method_name) == 112, "lw_invoke_node.method_name");
+static_assert(offsetof(lw_invoke_node, priv_data_list) == 128, "lw_invoke_node.priv_data_list");
+static_assert(sizeof(lw_structure) == 184, "lw_structure");
 static_assert(alignof(lw_structure) == 8, "lw_structure");
 static_assert(offsetof(lw_structure, node) == 0, "lw_structure.node");
-static_assert(offsetof(lw_structure, frames) == 72, "lw_structure.frames");
-static_assert(offsetof(lw_structure, d_idx) == 88, "lw_structure.d_idx");
-static_assert(offsetof(lw_structure, selector_ref) == 96, "lw_structure.selector_ref");
-static_assert(offsetof(lw_structure, selector_label) == 104, "lw_structure.selector_label");
-static_assert(offsetof(lw_structure, tunnels) == 112, "lw_structure.tunnels");
-static_assert(offsetof(lw_structure, struct_color) == 128, "lw_structure.struct_color");
-static_assert(offsetof(lw_structure, shown) == 136, "lw_structure.shown");
-static_assert(offsetof(lw_structure, image_res_id) == 144, "lw_structure.image_res_id");
-static_assert(offsetof(lw_structure, image) == 152, "lw_structure.image");
-static_assert(sizeof(lw_loop) == 216, "lw_loop");
+static_assert(offsetof(lw_structure, frames) == 96, "lw_structure.frames");
+static_assert(offsetof(lw_structure, d_idx) == 112, "lw_structure.d_idx");
+static_assert(offsetof(lw_structure, selector_ref) == 120, "lw_structure.selector_ref");
+static_assert(offsetof(lw_structure, selector_label) == 128, "lw_structure.selector_label");
+static_assert(offsetof(lw_structure, tunnels) == 136, "lw_structure.tunnels");
+static_assert(offsetof(lw_structure, struct_color) == 152, "lw_structure.struct_color");
+static_assert(offsetof(lw_structure, shown) == 160, "lw_structure.shown");
+static_assert(offsetof(lw_structure, image_res_id) == 168, "lw_structure.image_res_id");
+static_assert(offsetof(lw_structure, image) == 176, "lw_structure.image");
+static_assert(sizeof(lw_loop) == 240, "lw_loop");
 static_assert(alignof(lw_loop) == 8, "lw_loop");
 static_assert(offsetof(lw_loop, structure) == 0, "lw_loop.structure");
-static_assert(offsetof(lw_loop, iteration) == 160, "lw_loop.iteration");
-static_assert(offsetof(lw_loop, loop_limit_dco_ref) == 168, "lw_loop.loop_limit_dco_ref");
-static_assert(offsetof(lw_loop, condition) == 176, "lw_loop.condition");
-static_assert(offsetof(lw_loop, shift_registers) == 184, "lw_loop.shift_registers");
-static_assert(offsetof(lw_loop, tunnel_conditions) == 200, "lw_loop.tunnel_conditions");
-static_assert(sizeof(lw_flat_sequence) == 176, "lw_flat_sequence");
+static_assert(offsetof(lw_loop, iteration) == 184, "lw_loop.iteration");
+static_assert(offsetof(lw_loop, loop_limit_dco_ref) == 192, "lw_loop.loop_limit_dco_ref");
+static_assert(offsetof(lw_loop, condition) == 200, "lw_loop.condition");
+static_assert(offsetof(lw_loop, shift_registers) == 208, "lw_loop.shift_registers");
+static_assert(offsetof(lw_loop, tunnel_conditions) == 224, "lw_loop.tunnel_conditions");
+static_assert(sizeof(lw_flat_sequence) == 200, "lw_flat_sequence");
 static_assert(alignof(lw_flat_sequence) == 8, "lw_flat_sequence");
 static_assert(offsetof(lw_flat_sequence, structure) == 0, "lw_flat_sequence.structure");
-static_assert(offsetof(lw_flat_sequence, sequence_frames) == 160, "lw_flat_sequence.sequence_frames");
+static_assert(offsetof(lw_flat_sequence, sequence_frames) == 184, "lw_flat_sequence.sequence_frames");
 static_assert(sizeof(lw_slice_case_range) == 16, "lw_slice_case_range");
 static_assert(alignof(lw_slice_case_range) == 8, "lw_slice_case_range");
 static_assert(offsetof(lw_slice_case_range, ptr) == 0, "lw_slice_case_range.ptr");
 static_assert(offsetof(lw_slice_case_range, len) == 8, "lw_slice_case_range.len");
-static_assert(sizeof(lw_case_structure) == 232, "lw_case_structure");
+static_assert(sizeof(lw_case_structure) == 256, "lw_case_structure");
 static_assert(alignof(lw_case_structure) == 8, "lw_case_structure");
 static_assert(offsetof(lw_case_structure, structure) == 0, "lw_case_structure.structure");
-static_assert(offsetof(lw_case_structure, select_default_case) == 160, "lw_case_structure.select_default_case");
-static_assert(offsetof(lw_case_structure, select_sel_lab_flags) == 164, "lw_case_structure.select_sel_lab_flags");
-static_assert(offsetof(lw_case_structure, select_n_right_type) == 168, "lw_case_structure.select_n_right_type");
-static_assert(offsetof(lw_case_structure, select_range_list) == 176, "lw_case_structure.select_range_list");
-static_assert(offsetof(lw_case_structure, select_range_list_2) == 192, "lw_case_structure.select_range_list_2");
-static_assert(offsetof(lw_case_structure, select_string_list) == 208, "lw_case_structure.select_string_list");
-static_assert(offsetof(lw_case_structure, default_frame) == 224, "lw_case_structure.default_frame");
+static_assert(offsetof(lw_case_structure, select_default_case) == 184, "lw_case_structure.select_default_case");
+static_assert(offsetof(lw_case_structure, select_sel_lab_flags) == 188, "lw_case_structure.select_sel_lab_flags");
+static_assert(offsetof(lw_case_structure, select_n_right_type) == 192, "lw_case_structure.select_n_right_type");
+static_assert(offsetof(lw_case_structure, select_range_list) == 200, "lw_case_structure.select_range_list");
+static_assert(offsetof(lw_case_structure, select_range_list_2) == 216, "lw_case_structure.select_range_list_2");
+static_assert(offsetof(lw_case_structure, select_string_list) == 232, "lw_case_structure.select_string_list");
+static_assert(offsetof(lw_case_structure, default_frame) == 248, "lw_case_structure.default_frame");
 static_assert(sizeof(lw_terminal_holder) == 88, "lw_terminal_holder");
 static_assert(alignof(lw_terminal_holder) == 8, "lw_terminal_holder");
 static_assert(offsetof(lw_terminal_holder, dco_ref) == 0, "lw_terminal_holder.dco_ref");
@@ -5184,7 +5206,7 @@ static_assert(offsetof(lw_terminal_holder, direction) == 68, "lw_terminal_holder
 static_assert(offsetof(lw_terminal_holder, role) == 69, "lw_terminal_holder.role");
 static_assert(offsetof(lw_terminal_holder, area) == 70, "lw_terminal_holder.area");
 static_assert(offsetof(lw_terminal_holder, attach) == 78, "lw_terminal_holder.attach");
-static_assert(sizeof(lw_terminal) == 104, "lw_terminal");
+static_assert(sizeof(lw_terminal) == 120, "lw_terminal");
 static_assert(alignof(lw_terminal) == 8, "lw_terminal");
 static_assert(offsetof(lw_terminal, terminals) == 0, "lw_terminal.terminals");
 static_assert(offsetof(lw_terminal, term_bounds) == 16, "lw_terminal.term_bounds");
@@ -5199,21 +5221,22 @@ static_assert(offsetof(lw_terminal, tunnel_ref) == 56, "lw_terminal.tunnel_ref")
 static_assert(offsetof(lw_terminal, i) == 64, "lw_terminal.i");
 static_assert(offsetof(lw_terminal, xnode_terminal_text) == 72, "lw_terminal.xnode_terminal_text");
 static_assert(offsetof(lw_terminal, property_items) == 88, "lw_terminal.property_items");
-static_assert(sizeof(lw_tunnel) == 152, "lw_tunnel");
+static_assert(offsetof(lw_terminal, priv_data_list) == 104, "lw_terminal.priv_data_list");
+static_assert(sizeof(lw_tunnel) == 168, "lw_tunnel");
 static_assert(alignof(lw_tunnel) == 8, "lw_tunnel");
 static_assert(offsetof(lw_tunnel, terminal) == 0, "lw_tunnel.terminal");
-static_assert(offsetof(lw_tunnel, indexer) == 104, "lw_tunnel.indexer");
-static_assert(offsetof(lw_tunnel, indexes) == 112, "lw_tunnel.indexes");
-static_assert(offsetof(lw_tunnel, tunnel_type) == 116, "lw_tunnel.tunnel_type");
-static_assert(offsetof(lw_tunnel, default_tunnel_type) == 120, "lw_tunnel.default_tunnel_type");
-static_assert(offsetof(lw_tunnel, tunnel_link_ref) == 128, "lw_tunnel.tunnel_link_ref");
-static_assert(offsetof(lw_tunnel, condition_ref) == 136, "lw_tunnel.condition_ref");
-static_assert(offsetof(lw_tunnel, peer_ref) == 144, "lw_tunnel.peer_ref");
-static_assert(sizeof(lw_shift_register) == 128, "lw_shift_register");
+static_assert(offsetof(lw_tunnel, indexer) == 120, "lw_tunnel.indexer");
+static_assert(offsetof(lw_tunnel, indexes) == 128, "lw_tunnel.indexes");
+static_assert(offsetof(lw_tunnel, tunnel_type) == 132, "lw_tunnel.tunnel_type");
+static_assert(offsetof(lw_tunnel, default_tunnel_type) == 136, "lw_tunnel.default_tunnel_type");
+static_assert(offsetof(lw_tunnel, tunnel_link_ref) == 144, "lw_tunnel.tunnel_link_ref");
+static_assert(offsetof(lw_tunnel, condition_ref) == 152, "lw_tunnel.condition_ref");
+static_assert(offsetof(lw_tunnel, peer_ref) == 160, "lw_tunnel.peer_ref");
+static_assert(sizeof(lw_shift_register) == 144, "lw_shift_register");
 static_assert(alignof(lw_shift_register) == 8, "lw_shift_register");
 static_assert(offsetof(lw_shift_register, terminal) == 0, "lw_shift_register.terminal");
-static_assert(offsetof(lw_shift_register, left_registers) == 104, "lw_shift_register.left_registers");
-static_assert(offsetof(lw_shift_register, right_register) == 120, "lw_shift_register.right_register");
+static_assert(offsetof(lw_shift_register, left_registers) == 120, "lw_shift_register.left_registers");
+static_assert(offsetof(lw_shift_register, right_register) == 136, "lw_shift_register.right_register");
 static_assert(sizeof(lw_property_item) == 24, "lw_property_item");
 static_assert(alignof(lw_property_item) == 8, "lw_property_item");
 static_assert(offsetof(lw_property_item, prop_item_name) == 0, "lw_property_item.prop_item_name");
@@ -5258,7 +5281,7 @@ static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 208, "lw_control");
+static_assert(sizeof(lw_control) == 264, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, cosm) == 0, "lw_control.cosm");
 static_assert(offsetof(lw_control, parts) == 16, "lw_control.parts");
@@ -5269,14 +5292,18 @@ static_assert(offsetof(lw_control, pane_hierarchy) == 48, "lw_control.pane_hiera
 static_assert(offsetof(lw_control, ddo_ref) == 56, "lw_control.ddo_ref");
 static_assert(offsetof(lw_control, fpga_implementation) == 64, "lw_control.fpga_implementation");
 static_assert(offsetof(lw_control, fpga_enable_bounds_mux) == 68, "lw_control.fpga_enable_bounds_mux");
-static_assert(offsetof(lw_control, border_color) == 69, "lw_control.border_color");
-static_assert(offsetof(lw_control, std_num_min) == 80, "lw_control.std_num_min");
-static_assert(offsetof(lw_control, std_num_max) == 104, "lw_control.std_num_max");
-static_assert(offsetof(lw_control, std_num_inc) == 128, "lw_control.std_num_inc");
-static_assert(offsetof(lw_control, index_values) == 152, "lw_control.index_values");
-static_assert(offsetof(lw_control, member_list) == 168, "lw_control.member_list");
-static_assert(offsetof(lw_control, ring_values) == 184, "lw_control.ring_values");
-static_assert(offsetof(lw_control, label) == 200, "lw_control.label");
+static_assert(offsetof(lw_control, array_selection_start) == 72, "lw_control.array_selection_start");
+static_assert(offsetof(lw_control, array_selection_end) == 88, "lw_control.array_selection_end");
+static_assert(offsetof(lw_control, ring_disabled_indicies) == 104, "lw_control.ring_disabled_indicies");
+static_assert(offsetof(lw_control, description) == 120, "lw_control.description");
+static_assert(offsetof(lw_control, border_color) == 128, "lw_control.border_color");
+static_assert(offsetof(lw_control, std_num_min) == 136, "lw_control.std_num_min");
+static_assert(offsetof(lw_control, std_num_max) == 160, "lw_control.std_num_max");
+static_assert(offsetof(lw_control, std_num_inc) == 184, "lw_control.std_num_inc");
+static_assert(offsetof(lw_control, index_values) == 208, "lw_control.index_values");
+static_assert(offsetof(lw_control, member_list) == 224, "lw_control.member_list");
+static_assert(offsetof(lw_control, ring_values) == 240, "lw_control.ring_values");
+static_assert(offsetof(lw_control, label) == 256, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");
@@ -5302,29 +5329,29 @@ static_assert(offsetof(lw_arrow, attached_object_ref) == 32, "lw_arrow.attached_
 static_assert(sizeof(lw_tip_strip) == 16, "lw_tip_strip");
 static_assert(alignof(lw_tip_strip) == 8, "lw_tip_strip");
 static_assert(offsetof(lw_tip_strip, tip_texts) == 0, "lw_tip_strip.tip_texts");
-static_assert(sizeof(lw_compound_arithmetic) == 72, "lw_compound_arithmetic");
+static_assert(sizeof(lw_compound_arithmetic) == 96, "lw_compound_arithmetic");
 static_assert(alignof(lw_compound_arithmetic) == 8, "lw_compound_arithmetic");
 static_assert(offsetof(lw_compound_arithmetic, node) == 0, "lw_compound_arithmetic.node");
-static_assert(sizeof(lw_compound_arithmetic_terminal) == 104, "lw_compound_arithmetic_terminal");
+static_assert(sizeof(lw_compound_arithmetic_terminal) == 120, "lw_compound_arithmetic_terminal");
 static_assert(alignof(lw_compound_arithmetic_terminal) == 8, "lw_compound_arithmetic_terminal");
 static_assert(offsetof(lw_compound_arithmetic_terminal, terminal) == 0, "lw_compound_arithmetic_terminal.terminal");
-static_assert(sizeof(lw_bundle_by_name) == 72, "lw_bundle_by_name");
+static_assert(sizeof(lw_bundle_by_name) == 96, "lw_bundle_by_name");
 static_assert(alignof(lw_bundle_by_name) == 8, "lw_bundle_by_name");
 static_assert(offsetof(lw_bundle_by_name, node) == 0, "lw_bundle_by_name.node");
-static_assert(sizeof(lw_build_array_terminal) == 104, "lw_build_array_terminal");
+static_assert(sizeof(lw_build_array_terminal) == 120, "lw_build_array_terminal");
 static_assert(alignof(lw_build_array_terminal) == 8, "lw_build_array_terminal");
 static_assert(offsetof(lw_build_array_terminal, terminal) == 0, "lw_build_array_terminal.terminal");
-static_assert(sizeof(lw_conditional_terminal) == 104, "lw_conditional_terminal");
+static_assert(sizeof(lw_conditional_terminal) == 120, "lw_conditional_terminal");
 static_assert(alignof(lw_conditional_terminal) == 8, "lw_conditional_terminal");
 static_assert(offsetof(lw_conditional_terminal, terminal) == 0, "lw_conditional_terminal.terminal");
-static_assert(sizeof(lw_in_place_element_structure) == 176, "lw_in_place_element_structure");
+static_assert(sizeof(lw_in_place_element_structure) == 200, "lw_in_place_element_structure");
 static_assert(alignof(lw_in_place_element_structure) == 8, "lw_in_place_element_structure");
 static_assert(offsetof(lw_in_place_element_structure, structure) == 0, "lw_in_place_element_structure.structure");
-static_assert(offsetof(lw_in_place_element_structure, border_node_pairs) == 160, "lw_in_place_element_structure.border_node_pairs");
-static_assert(sizeof(lw_border_node) == 80, "lw_border_node");
+static_assert(offsetof(lw_in_place_element_structure, border_node_pairs) == 184, "lw_in_place_element_structure.border_node_pairs");
+static_assert(sizeof(lw_border_node) == 104, "lw_border_node");
 static_assert(alignof(lw_border_node) == 8, "lw_border_node");
 static_assert(offsetof(lw_border_node, node) == 0, "lw_border_node.node");
-static_assert(offsetof(lw_border_node, poser_ref) == 72, "lw_border_node.poser_ref");
+static_assert(offsetof(lw_border_node, poser_ref) == 96, "lw_border_node.poser_ref");
 static_assert(sizeof(lw_poser_interface) == 16, "lw_poser_interface");
 static_assert(alignof(lw_poser_interface) == 8, "lw_poser_interface");
 static_assert(offsetof(lw_poser_interface, left_border_node) == 0, "lw_poser_interface.left_border_node");
