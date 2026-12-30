@@ -1247,6 +1247,10 @@ pub const Part = extern struct {
     buf_value: Slice(Slice(u8)) = .empty,
     /// DRAFT: of the display of a number, the format it shows the number in, such as %.2f
     format_style: Slice(u8) = .empty,
+    // TODO: what it says on the other parts that hold it, such as the text of a Boolean, is not established.
+    /// DRAFT: of an item list, the place of the item it shows among its items; of a picture item part, that of the
+    /// picture item it shows among its picture items
+    index: i32 = 0,
     // TODO: not decoded; of a case selector label.
     n_vis_items: i32 = 0,
 };

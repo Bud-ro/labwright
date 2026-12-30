@@ -7820,6 +7820,8 @@ final class LwPartStruct extends Struct {
   external LwSliceStruct bufValue;
   external LwSliceStruct formatStyle;
   @Int32()
+  external int index;
+  @Int32()
   external int nVisItems;
 }
 
@@ -7843,7 +7845,11 @@ final class LwPart extends LwView {
 
   /// of the display of a number, the format it shows the number in, such as %.2f
   String get formatStyle => _text(address + 128);
-  int get nVisItems => _i32(address + 144);
+
+  /// of an item list, the place of the item it shows among its items; of a picture item part, that of the
+  /// picture item it shows among its picture items
+  int get index => _i32(address + 144);
+  int get nVisItems => _i32(address + 148);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7855,6 +7861,7 @@ final class LwPart extends LwView {
     ('text_record', _ref('TextRecord', textRecord)),
     ('buf_value', bufValue),
     ('format_style', formatStyle),
+    ('index', index),
     ('n_vis_items', nVisItems),
   ];
 }

@@ -3852,6 +3852,9 @@ struct lw_part {
   lw_slice_slice_u8 buf_value;
   // of the display of a number, the format it shows the number in, such as %.2f
   lw_slice_u8 format_style;
+  // of an item list, the place of the item it shows among its items; of a picture item part, that of the
+  // picture item it shows among its picture items
+  int32_t index;
   int32_t n_vis_items;
 };
 
@@ -5551,7 +5554,8 @@ static_assert(offsetof(lw_part, text_rec_field) == 48, "lw_part.text_rec_field")
 static_assert(offsetof(lw_part, text_record) == 104, "lw_part.text_record");
 static_assert(offsetof(lw_part, buf_value) == 112, "lw_part.buf_value");
 static_assert(offsetof(lw_part, format_style) == 128, "lw_part.format_style");
-static_assert(offsetof(lw_part, n_vis_items) == 144, "lw_part.n_vis_items");
+static_assert(offsetof(lw_part, index) == 144, "lw_part.index");
+static_assert(offsetof(lw_part, n_vis_items) == 148, "lw_part.n_vis_items");
 static_assert(sizeof(lw_label) == 160, "lw_label");
 static_assert(alignof(lw_label) == 8, "lw_label");
 static_assert(offsetof(lw_label, part) == 0, "lw_label.part");

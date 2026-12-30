@@ -2136,7 +2136,8 @@
    {"name":"text_record","type":{"pointer":{"ref":"TextRecord"},"nullable":true},"offset":104,"computed":true,"doc":"of a file of LabVIEW 8.5 or earlier, the text record the number in `rest` names"},
    {"name":"buf_value","type":{"slice":"text"},"offset":112,"doc":"of the item list of a ring, an enumeration or a boolean, the texts of its items"},
    {"name":"format_style","type":"text","offset":128,"doc":"of the display of a number, the format it shows the number in, such as %.2f"},
-   {"name":"n_vis_items","type":"i32","offset":144}]},
+   {"name":"index","type":"i32","offset":144,"doc":"of an item list, the place of the item it shows among its items; of a picture item part, that of the picture item it shows among its picture items"},
+   {"name":"n_vis_items","type":"i32","offset":148}]},
   {"kind":"struct","name":"Label","c_name":"lw_label","size":160,"align":8,"doc":"A label: the part of an object that shows a text.","members":[
    {"name":"part","type":{"ref":"Part"},"offset":0,"base":true},
    {"name":"attachment_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":152,"doc":"the object a comment is attached to"}]},
