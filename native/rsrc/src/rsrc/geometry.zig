@@ -109,13 +109,13 @@ pub fn terminal(o: *const Object) void {
     const d = h.dco_ref orelse return;
     if (d.kind.is(model.Terminal)) {
         h.area = d.as.terminal.area;
+        if (h.node) |n| {
+            if (n.kind == .primitive and d.kind == .terminal) h.area = shift(h.area, iconOffset(n));
+        }
         if (d.class == .call_library_terminal and h.direction == .source) {
             if (h.node) |n| h.area = mirrored(h.area, n.area);
         }
         h.attach = add(add(middle(h.area), d.as.terminal.term_hot_point), hotPoint(d, h.direction));
-        if (h.node) |n| {
-            if (n.kind == .primitive and d.kind == .terminal) h.attach = add(h.attach, iconOffset(n));
-        }
     } else if (d.kind == .constant) {
         const c = d.as.constant.ddo_ref orelse return;
         h.area = elementFrame(c) orelse body(c);

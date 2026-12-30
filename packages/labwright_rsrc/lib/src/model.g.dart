@@ -7310,14 +7310,14 @@ final class LwTerminalHolder extends LwView {
   /// Computed by parse: what the terminal is, by the object it holds or names
   LwTerminalHolderRole get role => LwTerminalHolderRole.of(_u8(address + 69));
 
-  /// Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it,
-  /// reflected across the node for the output of a parameter of a shared library call; of a panel terminal its
-  /// own, of a constant's terminal that of the control that shows the value
+  /// Computed by parse: where it lies in the coordinates of its heap: the area of the part that draws it, on a
+  /// terminal of a built-in function moved by where its icon lies in the node, which `rsrc/geometry.zig`
+  /// `iconOffset` works out, and reflected across the node for the output of a parameter of a shared library
+  /// call; of a panel terminal its own, of a constant's terminal that of the control that shows the value
   LwRect get area => LwRect._(address + 70, _owner);
 
   /// Computed by parse: the point a wire meets it at: the middle of `area`, moved by the term_hot_point of the
-  /// part that draws it, 8 left on the strip by which a cluster enters a Bundle node, and on a terminal of a
-  /// built-in function by where its icon lies in the node, which `rsrc/geometry.zig` `iconOffset` works out
+  /// part that draws it and 8 left on the strip by which a cluster enters a Bundle node
   LwPoint get attach => LwPoint._(address + 78, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
