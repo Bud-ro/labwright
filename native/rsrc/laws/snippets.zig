@@ -634,6 +634,101 @@ fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
 }
 
+/// DRAFT: The colors of the diagram grid's lines and of the points where they cross, how far around a wire's runs
+/// its band reaches, how many uncovered pixels a column or row needs to be judged, and what share of them, in
+/// percent, makes it a line.
+const grid_line = 0xe2e2e2;
+const grid_cross = 0xc9c9c9;
+const grid_wire_reach = 3;
+const grid_least = 20;
+const grid_border = 10;
+const grid_percent = 50;
+
+/// DRAFT: Of the columns or rows of a snippet's content, the uncovered pixels of each and how many of them are of the
+/// grid's colors.
+const GridCounts = struct { free: []u32, gray: []u32 };
+
+fn markRect(mask: []bool, box: Rect, width: i64, left: i64, top: i64, right: i64, bottom: i64) void {
+    var y = @max(top, box.top);
+    while (y < @min(bottom, box.bottom)) : (y += 1) {
+        var x = @max(left, box.left);
+        while (x < @min(right, box.right)) : (x += 1) mask[@intCast((y - box.top) * width + x - box.left)] = true;
+    }
+}
+
+/// DRAFT: Marks in `mask`, a pixel of the content `box` each, the pixels a row of `paints` covers: those of a node,
+/// terminal or label, those of a band around a wire's runs, and those of the border band of a structure or frame,
+/// whose interior shows the grid.
+fn gridCovered(mask: []bool, box: Rect, paints: []const lw.geometry.Paint) void {
+    const w: i64 = @as(i64, box.right) - box.left;
+    for (paints) |p| {
+        const r = p.rect;
+        if (p.object.kind == .wire) {
+            for (p.object.as.wire.segments.items()) |g| markRect(mask, box, w, @as(i64, @min(g.from.h, g.to.h)) - grid_wire_reach, @as(i64, @min(g.from.v, g.to.v)) - grid_wire_reach, @as(i64, @max(g.from.h, g.to.h)) + grid_wire_reach + 1, @as(i64, @max(g.from.v, g.to.v)) + grid_wire_reach + 1);
+        } else if (p.object.kind == .frame or p.object.kind.is(lw.tree.Structure)) {
+            markRect(mask, box, w, r.left, r.top, r.right, @as(i64, r.top) + grid_border);
+            markRect(mask, box, w, r.left, @as(i64, r.bottom) - grid_border, r.right, r.bottom);
+            markRect(mask, box, w, r.left, r.top, @as(i64, r.left) + grid_border, r.bottom);
+            markRect(mask, box, w, @as(i64, r.right) - grid_border, r.top, r.right, r.bottom);
+        } else markRect(mask, box, w, r.left, r.top, r.right, r.bottom);
+    }
+}
+
+fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    defer f.pic.deinit(ctx.gpa);
+    if (f.frame == .none) return ctx.skip();
+    const spacing: i64 = f.vi.settings.diagram_grid;
+    if (spacing == 0) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    const w: usize = @intCast(@as(i64, f.box.right) - f.box.left);
+    const h: usize = @intCast(@as(i64, f.box.bottom) - f.box.top);
+    var axes: [2]GridCounts = undefined;
+    for (&axes, [2]usize{ w, h }) |*a, n| {
+        a.free = ctx.gpa.alloc(u32, n) catch law.oom();
+        a.gray = ctx.gpa.alloc(u32, n) catch law.oom();
+        @memset(a.free, 0);
+        @memset(a.gray, 0);
+    }
+    defer for (axes) |a| {
+        ctx.gpa.free(a.free);
+        ctx.gpa.free(a.gray);
+    };
+    const mask = ctx.gpa.alloc(bool, w * h) catch law.oom();
+    defer ctx.gpa.free(mask);
+    @memset(mask, false);
+    gridCovered(mask, f.box, paints);
+    for (0..h) |y| {
+        for (0..w) |x| {
+            const hh = @as(i64, @intCast(x)) + f.box.left;
+            const vv = @as(i64, @intCast(y)) + f.box.top;
+            if (mask[y * w + x]) continue;
+            const px = f.pic.at(hh + f.ox, vv + f.oy) orelse continue;
+            const gray = px == grid_line or px == grid_cross;
+            axes[0].free[x] += 1;
+            axes[1].free[y] += 1;
+            axes[0].gray[x] += @intFromBool(gray);
+            axes[1].gray[y] += @intFromBool(gray);
+        }
+    }
+    var multiples: u32 = 0;
+    var drawn: u32 = 0;
+    for (axes, [2]i64{ f.box.left, f.box.top }) |a, start| {
+        for (a.free, a.gray, 0..) |free, gray, i| {
+            if (free < grid_least or @mod(@as(i64, @intCast(i)) + start, spacing) != 0) continue;
+            multiples += 1;
+            drawn += @intFromBool(gray * 100 > free * grid_percent);
+        }
+    }
+    if (multiples == 0 or drawn * 2 < multiples) return ctx.skip();
+    for (axes, [2]i64{ f.box.left, f.box.top }, [2][]const u8{ "column", "row" }) |a, start, name| {
+        for (a.free, a.gray, 0..) |free, gray, i| {
+            const at = @as(i64, @intCast(i)) + start;
+            if (free >= grid_least and gray * 100 > free * grid_percent and @mod(at, spacing) != 0) ctx.fail("a grid line lies on {s} {d}, off the multiples of {d}", .{ name, at, spacing });
+        }
+    }
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 192, .violations = 192, .reason = "50 snippets whose picture is smaller than that in rows or columns; 29 of one collection whose pictures are 3 columns wider and 4 rows taller than in the first frame, draw the content 4 further right and 1 further down, and draw comments of ffffd7 in ffffcc; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 9,080 wires with a route that show in the 601 snippets that frame their content, 8,558 have 8 points to judge and 8,424 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
@@ -644,5 +739,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "of the 9 broken wires, 5 are drawn with the cross; 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,949 ends of the 8,558 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 10, .violations = 16, .reason = "of the 146 coercion dots painted in 85 snippets, 12 of them on panel terminals, 130 lie on red; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
+    .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines", .check = .{ .file = gridOnMultiples } },
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 10, .violations = 19, .reason = "of the 19,619 terminals judged, 1,593 of them panel terminals, 187 are coerced, every one a sink, 28 of them panel terminals; 35 of these take a subarray or substring of their own elements and are drawn without a dot, and 134 others with one; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
 };
