@@ -632,7 +632,10 @@
    {"name":"bluetooth_connection","value":31},
    {"name":"data_value_reference","value":32},
    {"name":"fifo","value":33},
-   {"name":"tdms_file","value":34}]},
+   {"name":"tdms_file","value":34},
+   {"name":"python_session","value":35},
+   {"name":"matlab_session","value":37},
+   {"name":"python_object","value":38}]},
   {"kind":"enum","name":"RefnumLayoutMember","c_name":"lw_refnum_layout_member","backing":"u8","bits":8,"values":[
    {"name":"none","value":0},
    {"name":"control","value":1},
@@ -1500,7 +1503,7 @@
    {"name":"timestamp","type":{"ref":"Timestamp"},"tags":[10]},
    {"name":"path","type":{"pointer":{"ref":"Path"}},"tags":[11]},
    {"name":"refnum","type":"u32","tags":[12],"doc":"a value of a refnum type: the word that names the object it refers to while the VI runs"},
-   {"name":"array","type":{"pointer":{"ref":"DataElements"}},"tags":[13]},
+   {"name":"array","type":{"pointer":{"ref":"DataElements"}},"tags":[13],"doc":"a value of an array type; also of a set, its elements, and of a map, its entries, each a cluster of its key and value"},
    {"name":"cluster","type":{"slice":{"ref":"Data"}},"tags":[14],"doc":"a value of a cluster type: the value of each member, in order"},
    {"name":"variant","type":{"pointer":{"ref":"Variant"}},"tags":[15]},
    {"name":"instance","type":{"pointer":{"ref":"Instance"}},"tags":[16]},
@@ -2237,7 +2240,7 @@
   {"kind":"struct","name":"DataElements","c_name":"lw_data_elements","size":48,"align":8,"doc":"A value of an array type: the size of each dimension and the elements, the last dimension varying fastest.","members":[
    {"name":"dimensions","type":{"slice":"u32"},"offset":0},
    {"name":"numbers","type":{"slice":"u8"},"offset":16,"doc":"of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty"},
-   {"name":"elements","type":{"slice":{"ref":"Data"}},"offset":32,"doc":"of an array of any other type, the elements; else empty"}]},
+   {"name":"elements","type":{"slice":{"ref":"Data"}},"offset":32,"doc":"of an array of any other type, a set or a map, the elements; else empty"}]},
   {"kind":"struct","name":"Instance","c_name":"lw_instance","size":32,"align":8,"doc":"A value of a class refnum, a LabVIEW object: the qualified name of its class, empty for LabVIEW Object, and its levels, each a version and private data.","members":[
    {"name":"class","c_name":"class_","type":{"slice":"text"},"offset":0},
    {"name":"levels","type":{"slice":{"ref":"InstanceLevel"}},"offset":16}]},

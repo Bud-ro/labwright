@@ -277,10 +277,9 @@ pub const Type = extern struct {
 pub const Data = extern struct {
     kind: Kind,
     as: extern union {
-        // TODO: the bytes of a value of the object's type that is not read yet: of an extended or fixed-point
-        // number in the fewest bytes, a variant, a picture, a refnum or a measure of a kind whose flattened form is
-        // not decoded or a type that holds one, or of an object whose type is not known; in a data space, also of a
-        // block or a pointer.
+        // TODO: the bytes of a value of the object's type that is not read yet: of a variant, a picture, a refnum
+        // or a measure of a kind whose flattened form is not decoded or a type that holds one, or of an object whose
+        // type is not known; in a data space, also of a block or a pointer.
         typed: Bytes,
         boolean: bool,
         /// DRAFT: a value of an integer or enumeration type
@@ -303,6 +302,8 @@ pub const Data = extern struct {
         path: *const Path,
         /// DRAFT: a value of a refnum type: the word that names the object it refers to while the VI runs
         refnum: u32,
+        /// DRAFT: a value of an array type; also of a set, its elements, and of a map, its entries, each a cluster
+        /// of its key and value
         array: *const Elements,
         /// DRAFT: a value of a cluster type: the value of each member, in order
         cluster: Slice(Data),
@@ -327,7 +328,7 @@ pub const Data = extern struct {
         /// DRAFT: of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in
         /// the bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
         numbers: Bytes,
-        /// DRAFT: of an array of any other type, the elements; else empty
+        /// DRAFT: of an array of any other type, a set or a map, the elements; else empty
         elements: Slice(Data),
     };
 };

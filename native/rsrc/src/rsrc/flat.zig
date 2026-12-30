@@ -102,6 +102,21 @@ fn nested(c: anytype, of: *const Type, v: *Data, depth: usize) @TypeOf(c.*).Erro
             const len = std.math.mul(usize, count, fixedLen(t.as.array.element)) catch return C.refused;
             try numbers(c, len, unit, &e.numbers);
         },
+        // TODO: the corpus holds no set or map of an element; the elements of one read as they would follow
+        // its count, a set's in order and a map's as each key and then its value, not established.
+        .set, .map => {
+            if (C.reads) {
+                const e = try c.arena.create(types.Data.Elements);
+                e.* = .{ .dimensions = .empty, .numbers = .empty, .elements = .empty };
+                v.* = .{ .kind = .array, .as = .{ .array = e } };
+            }
+            const e: *types.Data.Elements = @constCast(v.as.array);
+            if (!C.reads and e.dimensions.len != 1) return C.refused;
+            try c.many(1, u32, &e.dimensions, size);
+            const count = e.dimensions.items()[0];
+            if (t.code == .set) return elements(c, t.as.pointer, count, &e.elements, depth);
+            return entries(c, t.as.cluster.members.items(), count, &e.elements, depth);
+        },
         .cluster => {
             const members = t.as.cluster.members.items();
             if (C.reads) v.* = .{ .kind = .cluster, .as = .{ .cluster = .of(try c.arena.alloc(Data, members.len)) } };
@@ -386,8 +401,8 @@ fn named(kind: catalog.RefnumKind) bool {
 // TODO: the kinds of refnum read as one word; no law holds the list.
 fn word(kind: catalog.RefnumKind) bool {
     return switch (kind) {
-        .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file => true,
-        .imaq, .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened, .class_instance, _ => false,
+        .generic, .data_log, .auto_ref, .lv_object_control, .notifier, .queue, .user_defined, .event_registration, .dot_net, .user_event, .data_value_reference, .fifo, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file, .python_session, .python_object => true,
+        .imaq, .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened, .class_instance, .matlab_session, _ => false,
     };
 }
 
@@ -450,6 +465,20 @@ fn elements(c: anytype, element: *const Type, count: usize, all: *Slice(Data), d
         all.* = .of(try c.arena.alloc(Data, count));
     } else if (all.len != count) return C.refused;
     for (@constCast(all.items())) |*x| try nested(c, element, x, depth + 1);
+}
+
+/// DRAFT: Reads or writes `count` entries of a map, each a cluster of the values of `members`, its key and value.
+fn entries(c: anytype, members: []const *const Type, count: usize, all: *Slice(Data), depth: usize) @TypeOf(c.*).Error!void {
+    const C = @TypeOf(c.*);
+    if (C.reads) {
+        if (count > c.body.len - c.at) return C.refused;
+        all.* = .of(try c.arena.alloc(Data, count));
+        for (@constCast(all.items())) |*x| x.* = .{ .kind = .cluster, .as = .{ .cluster = .of(try c.arena.alloc(Data, members.len)) } };
+    } else if (all.len != count) return C.refused;
+    for (all.items()) |x| {
+        if (x.kind != .cluster or x.as.cluster.len != members.len) return C.refused;
+        for (members, @constCast(x.as.cluster.items())) |m, *y| try nested(c, m, y, depth + 1);
+    }
 }
 
 /// DRAFT: The fewest bytes a value of `t` takes; 1 for a type this grammar does not read.
@@ -530,7 +559,7 @@ pub fn default(arena: std.mem.Allocator, of: *const Type) error{OutOfMemory}!Dat
         .text => v.as = .{ .text = .empty },
         .array => {
             const e = try arena.create(types.Data.Elements);
-            const zeros = try arena.alloc(u32, t.as.array.dimensions.len);
+            const zeros = try arena.alloc(u32, if (t.code == .array) t.as.array.dimensions.len else 1);
             @memset(zeros, 0);
             e.* = .{ .dimensions = .of(zeros), .numbers = .empty, .elements = .empty };
             v.as = .{ .array = e };
@@ -574,7 +603,7 @@ fn hasDefault(of: *const Type) bool {
     const t = types.resolved(of);
     return switch (kindOf(t)) {
         .integer, .single, .double, .extended, .complex_single, .complex_double, .boolean => true,
-        .array => t.code == .array,
+        .array => t.code != .repeated_block,
         .text => t.code == .string,
         .cluster => t.code == .cluster and for (t.as.cluster.members.items()) |m| {
             if (!hasDefault(m)) break false;
@@ -597,13 +626,13 @@ fn kindOf(t: *const Type) Data.Kind {
             .boolean => .boolean,
             .string, .tag => .text,
             .path => .path,
-            .array, .repeated_block => .array,
+            .array, .repeated_block, .set, .map => .array,
             .cluster => .cluster,
             .measure_data => if (t.as.measure == .time_stamp) .timestamp else if (measured(t.as.measure)) |m| kindOf(m) else .typed,
             .refnum => if (t.as.refnum.kind == .class_instance) .instance else if (t.as.refnum.kind == .user_defined_tag_flattened) .flattened_tag else if (named(t.as.refnum.kind)) .text else if (word(t.as.refnum.kind)) .refnum else .typed,
             .variant => .variant,
             .fixed_point => .fixed_point,
-            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .picture, .c_string, .pascal_string, .sub_string, .array_data_pointer, .sub_array, .cluster_variant, .complex_fixed_point, .block, .type_block, .void_block, .aligned_block, .alignment_marker, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => .typed,
         },
     };
 }

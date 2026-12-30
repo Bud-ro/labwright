@@ -434,7 +434,7 @@ fn kindOf(holds: lw.catalog.Field.Holds) lw.tree.Value.Kind {
 }
 
 fn least(kind: lw.types.Data.Kind) bool {
-    return kind == .typed or kind == .integer or kind == .single or kind == .double;
+    return kind == .typed or kind == .integer or kind == .single or kind == .double or kind == .extended or kind == .fixed_point;
 }
 
 const Holding = struct {
@@ -710,10 +710,33 @@ fn underValue(ctx: *Ctx, depths: *law.Depths, depth: usize, owner: *const lw.tre
 fn typedRead(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
     if (v.kind != .data or v.as.data.kind != .typed) return;
     const len = v.as.data.as.typed.len;
-    const t = objectType(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
+    const t = internal.rsrc.heap.valueTypeOf(owner) orelse return ctx.fail("field 0x{x} of an object of no type", .{@backingInt(id)});
     const r = lw.types.resolved(t);
     if (r.code == .refnum) return ctx.fail("field 0x{x}: {d} bytes of a refnum of kind 0x{x}", .{ @backingInt(id), len, @backingInt(r.as.refnum.kind) });
     ctx.fail("field 0x{x}: {d} bytes of a value of code 0x{x:0>2}", .{ @backingInt(id), len, @backingInt(t.code) });
+}
+
+const fixed_signed_bit = 0x40;
+
+fn fixedInRange(ctx: *Ctx, owner: *const lw.tree.Object, id: lw.catalog.FieldId, v: lw.tree.Value) void {
+    if (v.kind != .data or v.as.data.kind != .fixed_point or declared(null, id) != .typed_least) return;
+    const t = internal.rsrc.heap.valueTypeOf(owner) orelse return;
+    const f = t.as.fixed_point;
+    const word: i64 = @bitCast(v.as.data.as.fixed_point);
+    const signed = f.encoding & fixed_signed_bit != 0;
+    const bits: u7 = @intCast(@min(f.word_length, 64));
+    const low: i128 = if (signed) -(@as(i128, 1) << @intCast(bits - 1)) else 0;
+    const high: i128 = if (signed) (@as(i128, 1) << @intCast(bits - 1)) - 1 else (@as(i128, 1) << @intCast(bits)) - 1;
+    if (word < low or word > high) ctx.fail("object {d}: field 0x{x} holds the word {d}, outside the {d} bits of its type", .{ owner.oid, @backingInt(id), word, f.word_length });
+}
+
+fn fixedWordsInRange(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.types.list.len == 0 or !law.anyHeap(vi)) return ctx.skip();
+    var depths: law.Depths = .{ .gpa = ctx.gpa, .doc = doc };
+    defer depths.deinit();
+    for (law.roots(vi)) |root| {
+        if (root) |r| eachUnder(ctx, &depths, 0, r, fixedInRange);
+    }
 }
 
 const seconds_1970 = 2_082_844_800;
@@ -756,15 +779,16 @@ fn typedValuesRead(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "timestamps_dated", .statement = "every time stamp a constant or a control's default holds is the zero, 1904-01-01 00:00 UTC, or a moment from 1970 to 2100", .check = .{ .vi = timestampsDated }, .expect = .{ .documents = 7, .violations = 12, .reason = "one time stamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing, two of -9582782400 s in a snippet, four of -9593251200 s, 1600-01-01 00:00 UTC, in two VIs, and the start times of five waveforms, four of 2 s in two VIs and one of 8 s in a snippet" } },
-    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type", .check = .{ .vi = typedValuesRead }, .expect = .{ .documents = 478, .violations = 1168, .reason = "values not decoded yet: arrays (626), extended floats in the fewest bytes (381), pictures (86), fixed-point numbers in the fewest bytes (27), maps (19), clusters (19), sets (3), refnums of kinds 0x23 and 0x26 (3), voids of bytes (2) and one complex extended float; and one string whose text does not convert" } },
+    .{ .name = "typed_values_read", .statement = "in a document whose types are decoded, every value of a field that holds a value of its object's type is read as a value of that type, but an array control's as a value of its element and that of a slide or gauge of several values, a cluster, as a value of its members", .check = .{ .vi = typedValuesRead }, .expect = .{ .documents = 43, .violations = 91, .reason = "values not decoded yet: 86 pictures, whose drawing is not decoded; 2 voids stored as one zero byte; one complex extended float; one array element whose variants hold a typedef the type reader does not read; and one string whose text does not convert" } },
+    .{ .name = "fixed_point_words_in_range", .statement = "every fixed-point number a field holds in the fewest bytes is its word as a signed integer, within the range of its type's word length: from -2^(n-1) to 2^(n-1)-1 for a signed type, from 0 to 2^n-1 for another", .check = .{ .vi = fixedWordsInRange } },
     .{ .name = "constants_valued", .statement = "every constant of a document whose types are decoded holds a value: its const_value, or before LabVIEW 10.0 the entry of the data space its td_offset names", .check = .{ .vi = valued(.constant) }, .expect = .{ .documents = 3, .violations = 4, .reason = "4 refnum and variant constants whose data space entry holds no value" } },
-    .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) }, .expect = .{ .documents = 13, .violations = 31, .reason = "31 DCOs of arrays and clusters whose dfd member's type differs from the DCO's in more than its label, which the reader does not take as one type" } },
+    .{ .name = "controls_valued", .statement = "every DCO of a file before LabVIEW 10.0 whose types are decoded holds a default: the value the entry of the data space its td_offset names holds of it", .check = .{ .vi = valued(.dco) } },
     .{ .name = "ring_values_match_items", .statement = "the ring_values of a ring hold one value per item of its first item list, read as integers but for a ring of type DBL, whose values are doubles; the const_value of a diagram constant that shows a ring is the value of the item the ring shows (the item list's index), or that index where the ring holds no ring_values", .check = .{ .vi = ringValues }, .expect = .{ .documents = 3, .violations = 7, .reason = "7 constants of three picotech VIs of LabVIEW 8.5 and 9.0 whose data space entry holds a value other than that of the item their ring shows" } },
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "index_values_per_dimension", .statement = "no object keeps index_values in rest, and an array of an array type that holds index values holds one for each dimension of its type", .check = .{ .vi = visitWith(IndexValues) } },
     .{ .name = "colors_held", .statement = "no object keeps background_color, border_color, content_color, fg_color or struct_color in rest: a member of its kind holds each", .check = .{ .vi = visitWith(HeldColors) } },
     .{ .name = "colors_rgb", .statement = "every background_color, border_color, content_color, fg_color and struct_color of an object and the color of every font run is a color: an RGB value under a high byte of 0, transparent, or a system color by its index in the low byte under a high byte of 1", .check = .{ .vi = visitWith(Colors) } },
-    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, or 0, which names no type, in the split form, and one that holds a value of its object's type in the fewest bytes is an integer or a float, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
+    .{ .name = "declared_kinds_hold", .statement = "every value of a field the catalog declares to hold other than numbers is of the kind it declares, but that a field that names a type is a number in a document whose types are not decoded, or 0, which names no type, in the split form, and one that holds a value of its object's type in the fewest bytes is an integer, a float or a fixed-point number, and one that holds it flattened is any value of a type", .check = .{ .vi = declaredKindsHold } },
     .{ .name = "heap_texts_utf8", .statement = "every text of a document's heaps is UTF-8", .check = .{ .vi = visitWith(TextsUtf8) } },
     .{ .name = "heaps_decoded", .statement = "no FPHb, BDHb, FPHc or BDHc resource of a VI or a control stays undecoded", .check = .{ .vi = undecodedNone } },
     .{ .name = "children_owned", .statement = "the children of every object are objects it owns, and from the roots of the heaps they reach every object the heaps hold exactly once", .check = .{ .vi = childrenOwned } },

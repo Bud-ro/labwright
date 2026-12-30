@@ -1572,7 +1572,7 @@ fn encodeValue(sink: anytype, id: u10, v: Value, holder: Holder, index: ?u32) vo
             putHeader(sink, id, .open, true, .none);
             putAttributes(sink, &.{ .{ .class, @backingInt(o.class) }, .{ .uid, o.oid } }, .object);
             const outer = sink.owner;
-            sink.owner = typeOf(o);
+            sink.owner = valueTypeOf(o);
             switch (o.kind) {
                 inline else => |k| putObject(sink, o, comptime members(k)),
             }
@@ -1720,7 +1720,8 @@ fn pascals(bump: *Bump, bytes: []const u8) error{OutOfMemory}!?[]Slice(u8) {
 /// DRAFT: A value of a field that holds a value of its object's type, before it is read against that type.
 pub const Typed = struct { data: *Data, owner: *const Object, form: catalog.Field.Holds };
 
-const max_typed = 9;
+const extended_len = 16;
+const max_typed = extended_len;
 
 /// DRAFT: Gives every member that holds a field of `catalog.type_defaulted`, and holds no value because the file
 /// stores none, the default value of its object's type, allocated in `arena`; but where the data space holds the
@@ -1751,7 +1752,7 @@ pub fn fillDataSpaceValues(arena: std.mem.Allocator, entries: []const Entry, spa
         const at: usize = @intCast(k);
         const t = e.object.type_desc_index orelse continue;
         const entry_type, const v = heldOf(space, at) orelse continue;
-        if (!sameUnlabeled(entry_type, t.*) and !sameUnlabeled(types.resolved(entry_type), types.resolved(t.*))) continue;
+        if (!alike(entry_type, t.*)) continue;
         // TODO: an entry of bit_11, which holds no value, read as giving the object the default value of its type;
         // not established.
         if (space.flags.items()[at].bit_11 and eql(v.*, Data.empty)) {
@@ -1777,17 +1778,43 @@ fn heldOf(space: *const DataSpace, at: usize) ?struct { *const Type, *Data } {
     return null;
 }
 
-/// DRAFT: Whether `a` and `b` are one type but for their labels.
-fn sameUnlabeled(a: *const Type, b: *const Type) bool {
+/// DRAFT: Whether `a` and `b` hold the same values: one type at every level but for labels and typedefs.
+fn alike(a0: *const Type, b0: *const Type) bool {
+    const a = types.resolved(a0);
+    const b = types.resolved(b0);
     if (a == b) return true;
-    var relabeled = a.*;
-    relabeled.label = b.label;
-    return eql(relabeled, b.*);
+    if (a.code != b.code or a.flags != b.flags) return false;
+    switch (a.code) {
+        .cluster => {
+            const am = a.as.cluster.members.items();
+            const bm = b.as.cluster.members.items();
+            if (am.len != bm.len or !std.mem.eql(u8, a.unknown.items(), b.unknown.items())) return false;
+            for (am, bm) |x, y| {
+                if (!alike(x, y)) return false;
+            }
+            return true;
+        },
+        .array => return std.mem.eql(i32, a.as.array.dimensions.items(), b.as.array.dimensions.items()) and alike(a.as.array.element, b.as.array.element),
+        else => {
+            var relabeled = a.*;
+            relabeled.label = b.label;
+            return eql(relabeled, b.*);
+        },
+    }
 }
 
 /// DRAFT: The type of object `o`: what its type_desc_index names, through the bases of typedefs.
 pub fn typeOf(o: *const Object) ?*const Type {
     return types.resolved((o.type_desc_index orelse return null).*);
+}
+
+/// DRAFT: The type of the values the fields of object `o` hold of its type: of an array control, its element's; of
+/// a slide or gauge of several values, a cluster, its members'; else its own.
+pub fn valueTypeOf(o: *const Object) ?*const Type {
+    const t = typeOf(o) orelse return null;
+    if (o.class == .array and t.code == .array) return types.resolved(t.as.array.element);
+    if ((o.class == .slide or o.class == .gauge) and t.code == .cluster and t.as.cluster.members.len != 0) return types.resolved(t.as.cluster.members.items()[0]);
+    return t;
 }
 
 const Width = struct { len: u4, signed: bool };
@@ -1833,7 +1860,12 @@ pub fn typedValue(gpa: std.mem.Allocator, arena: std.mem.Allocator, page: CodePa
     } else switch (n) {
         .single => if (stored.len == 4) .{ .kind = .single, .as = .{ .single = @bitCast(std.mem.readInt(u32, stored[0..4], .big)) } } else return null,
         .double => if (stored.len == 8) .{ .kind = .double, .as = .{ .double = @bitCast(std.mem.readInt(u64, stored[0..8], .big)) } } else return null,
-        else => return null,
+        .extended => if (stored.len == extended_len) .{ .kind = .extended, .as = .{ .extended = stored[0..extended_len].* } } else return null,
+        else => if (t.code == .fixed_point and stored.len != 0 and stored.len <= 8) blk: {
+            var v: i64 = if (@as(i8, @bitCast(stored[0])) < 0) -1 else 0;
+            for (stored) |x| v = v << 8 | x;
+            break :blk .{ .kind = .fixed_point, .as = .{ .fixed_point = @bitCast(v) } };
+        } else return null,
     };
     var again: [max_typed]u8 = undefined;
     const back = leastBytes(t, out, &again) orelse return null;
@@ -1879,7 +1911,21 @@ fn leastBytes(t: *const Type, v: Data, buf: *[max_typed]u8) ?[]const u8 {
             std.mem.writeInt(u64, buf[0..8], @bitCast(v.as.double), .big);
             return buf[0..8];
         },
-        .typed, .boolean, .extended, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .instance, .flattened_tag, .fixed_point, .object => return null,
+        .extended => {
+            if (t.code.number() != .extended) return null;
+            buf[0..extended_len].* = v.as.extended;
+            return buf[0..extended_len];
+        },
+        .fixed_point => {
+            if (t.code != .fixed_point) return null;
+            const x: i64 = @bitCast(v.as.fixed_point);
+            const len = fewestBytes(x);
+            var all: [8]u8 = undefined;
+            std.mem.writeInt(i64, &all, x, .big);
+            @memcpy(buf[0..len], all[8 - len ..]);
+            return buf[0..len];
+        },
+        .typed, .boolean, .complex_single, .complex_double, .text, .bytes, .timestamp, .path, .refnum, .array, .cluster, .variant, .instance, .flattened_tag, .object => return null,
     }
 }
 

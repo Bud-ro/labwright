@@ -1309,6 +1309,9 @@ extension type const LwRefnumKind(int value) {
   static const dataValueReference = LwRefnumKind(32);
   static const fifo = LwRefnumKind(33);
   static const tdmsFile = LwRefnumKind(34);
+  static const pythonSession = LwRefnumKind(35);
+  static const matlabSession = LwRefnumKind(37);
+  static const pythonObject = LwRefnumKind(38);
 
   /// The name of the value, or null for a value not named here.
   String? get name => switch (value) {
@@ -1341,6 +1344,9 @@ extension type const LwRefnumKind(int value) {
     32 => 'dataValueReference',
     33 => 'fifo',
     34 => 'tdmsFile',
+    35 => 'pythonSession',
+    37 => 'matlabSession',
+    38 => 'pythonObject',
     _ => null,
   };
 }
@@ -4196,7 +4202,8 @@ final class LwData extends LwView {
   /// the VI runs
   int? get refnum => _u32(address) == 12 ? _u32(address + 8) : null;
 
-  /// Null unless `kind` selects it.
+  /// Null unless `kind` selects it: a value of an array type; also of a set, its elements, and of a map, its
+  /// entries, each a cluster of its key and value
   LwDataElements? get array => _u32(address) == 13 ? LwDataElements._(_ptr(address + 8), _owner) : null;
 
   /// Null unless `kind` selects it: a value of a cluster type: the value of each member, in order
@@ -8447,7 +8454,7 @@ final class LwDataElements extends LwView {
   /// bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
   Uint8List get numbers => _u8s(address + 16, _owner);
 
-  /// of an array of any other type, the elements; else empty
+  /// of an array of any other type, a set or a map, the elements; else empty
   List<LwData> get elements => LwSlice<LwData>._(address + 32, 24, LwData._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

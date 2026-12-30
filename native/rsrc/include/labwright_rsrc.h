@@ -986,6 +986,9 @@ typedef enum lw_refnum_kind : uint16_t {
   LW_REFNUM_KIND_DATA_VALUE_REFERENCE = 32,
   LW_REFNUM_KIND_FIFO = 33,
   LW_REFNUM_KIND_TDMS_FILE = 34,
+  LW_REFNUM_KIND_PYTHON_SESSION = 35,
+  LW_REFNUM_KIND_MATLAB_SESSION = 37,
+  LW_REFNUM_KIND_PYTHON_OBJECT = 38,
 } lw_refnum_kind;
 
 typedef enum lw_refnum_layout_member : uint8_t {
@@ -2608,6 +2611,8 @@ union lw_data_as {
   const lw_path *path;
   // a value of a refnum type: the word that names the object it refers to while the VI runs
   uint32_t refnum;
+  // a value of an array type; also of a set, its elements, and of a map, its entries, each a cluster of its
+  // key and value
   const lw_data_elements *array;
   // a value of a cluster type: the value of each member, in order
   lw_slice_data cluster;
@@ -4030,7 +4035,7 @@ struct lw_data_elements {
   // of an array of numbers or booleans, the elements end to end as LabVIEW holds them in memory: each in the
   // bytes of its width, a complex number its real part first, in the byte order of the machine; else empty
   lw_slice_u8 numbers;
-  // of an array of any other type, the elements; else empty
+  // of an array of any other type, a set or a map, the elements; else empty
   lw_slice_data elements;
 };
 

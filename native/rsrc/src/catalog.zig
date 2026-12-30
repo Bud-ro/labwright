@@ -813,6 +813,9 @@ pub const RefnumKind = enum(u16) {
     data_value_reference = 0x20,
     fifo = 0x21,
     tdms_file = 0x22,
+    python_session = 0x23,
+    matlab_session = 0x25,
+    python_object = 0x26,
     _,
 
     /// DRAFT: Whether a refnum of the kind lists the types of its clients after its kind, and which member of
@@ -827,7 +830,7 @@ pub const RefnumKind = enum(u16) {
             .auto_ref => .{ .holds = .auto_ref },
             .visa => .{ .holds = .tag, .library = false },
             .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => .{ .holds = .tag },
-            .generic, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .imaq, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file, _ => .{},
+            .generic, .byte_stream, .device, .occurrence, .tcp_connection, .menu, .imaq, .data_socket, .udp_connection, .irda_connection, .callback, .bluetooth_connection, .tdms_file, .python_session, .matlab_session, .python_object, _ => .{},
         };
     }
 };

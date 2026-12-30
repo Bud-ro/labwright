@@ -429,7 +429,7 @@ fn parseFile(gpa: std.mem.Allocator, arena: std.mem.Allocator, inflater: *zlib.I
     }
     for (read_heaps.typed) |t| {
         const bytes = t.data.as.typed.items();
-        const value = if (heap.typeOf(t.owner)) |of| try heap.typedValue(scratch, arena, page, t.form, of, bytes) else null;
+        const value = if (heap.valueTypeOf(t.owner)) |of| try heap.typedValue(scratch, arena, page, t.form, of, bytes) else null;
         t.data.* = value orelse .{ .kind = .typed, .as = .{ .typed = .of(try arena.dupe(u8, bytes)) } };
     }
     try heap.fillTypeDefaults(arena, read_heaps.entries, version);
