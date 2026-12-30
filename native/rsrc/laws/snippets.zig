@@ -164,14 +164,9 @@ pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     const status = vi.settings.status;
     if (status.evaluation or status.student) return null;
     const box = internal.rsrc.snippet.content(vi.block_diagram.paint.items()) orelse return null;
-    var inflater: internal.rsrc.zlib.Inflater = .{};
-    defer inflater.deinit();
-    const pic = png.picture(ctx.gpa, &inflater, bytes) catch |e| switch (e) {
-        error.OutOfMemory => law.oom(),
-        error.NotPng, error.Damaged, error.Unsupported => {
-            ctx.fail("the picture does not decode: {t}", .{e});
-            return null;
-        },
+    const pic = ctx.memo.?.picture(bytes) catch |e| {
+        ctx.fail("the picture does not decode: {t}", .{e});
+        return null;
     };
     const s = doc.snippet.?;
     return .{ .pic = pic, .vi = vi, .box = box, .frame = s.frame, .ox = s.offset_h, .oy = s.offset_v };
@@ -179,7 +174,6 @@ pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
 
 fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     if (f.frame == .none) ctx.fail("the picture is {d} wider and {d} taller than the content", .{ @as(i64, f.pic.width) - (@as(i64, f.box.right) - f.box.left), @as(i64, f.pic.height) - (@as(i64, f.box.bottom) - f.box.top) });
 }
 
@@ -311,7 +305,6 @@ fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Judged) void {
 /// that disagrees in `aspect`; null where the snippet is not one whose picture frames its content.
 pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, aspect: Aspect) ?Judged {
     const f = framed(ctx, bytes, parsed) orelse return null;
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return null;
     var built: Built = .{};
@@ -402,7 +395,6 @@ fn rgbOf(c: lw.tree.Color) ?u32 {
 
 fn wireColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     var built: Built = .{};
@@ -442,7 +434,6 @@ const black = 0x000000;
 
 fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     var covered: std.ArrayList(Rect) = .empty;
@@ -493,7 +484,6 @@ fn crossed(pic: png.Picture, r: Rect, ox: i64, oy: i64) bool {
 
 fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
@@ -530,7 +520,6 @@ fn tunnelLook(pic: png.Picture, r: Rect, ox: i64, oy: i64) ?TunnelLook {
 
 fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
@@ -556,7 +545,6 @@ fn dotted(pic: png.Picture, r: Rect, ox: i64, oy: i64) ?bool {
 
 fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
@@ -620,7 +608,6 @@ fn takesSubset(o: *const Object) bool {
 
 fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
     const oy = f.oy;
@@ -663,7 +650,6 @@ fn paintedRed(pic: png.Picture, p: lw.geometry.Paint, ox: i64, oy: i64) bool {
 
 fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
@@ -717,7 +703,6 @@ fn gridCovered(mask: []bool, box: Rect, paints: []const lw.geometry.Paint) void 
 
 fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     if (f.frame == .none) return ctx.skip();
     const spacing: i64 = f.vi.settings.diagram_grid;
     if (spacing == 0) return ctx.skip();
@@ -828,7 +813,6 @@ const bar_band_bottom = 6;
 
 fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    defer f.pic.deinit(ctx.gpa);
     if (f.frame == .none) return ctx.skip();
     const ox = f.ox;
     const oy = f.oy;

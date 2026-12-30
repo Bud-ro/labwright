@@ -37,13 +37,29 @@ pub const State = struct {
     examples: std.ArrayList(Example) = .empty,
 };
 
-/// DRAFT: What the laws of one document share: its inflated emission and the parse of it, made on first use
-/// in `arena`.
+/// DRAFT: What the laws of one document share: its inflated emission and the parse of it, and of a snippet its
+/// picture decoded, made on first use in `arena`.
 pub const Memo = struct {
     arena: std.heap.ArenaAllocator,
     doc: *const lw.Doc,
     emitted: ?[]u8 = null,
     reparsed: ?lw.Doc = null,
+    decoded: ?PictureError!internal.rsrc.png.Picture = null,
+
+    pub const PictureError = error{ NotPng, Damaged, Unsupported };
+
+    /// DRAFT: The picture of the snippet `bytes`, which this document was parsed from.
+    pub fn picture(m: *Memo, bytes: []const u8) PictureError!internal.rsrc.png.Picture {
+        if (m.decoded == null) {
+            var inflater: internal.rsrc.zlib.Inflater = .{};
+            defer inflater.deinit();
+            m.decoded = internal.rsrc.png.picture(m.arena.allocator(), &inflater, bytes) catch |e| switch (e) {
+                error.OutOfMemory => oom(),
+                error.NotPng, error.Damaged, error.Unsupported => |x| x,
+            };
+        }
+        return m.decoded.?;
+    }
 
     pub fn init(gpa: std.mem.Allocator, doc: *const lw.Doc) Memo {
         return .{ .arena = .init(gpa), .doc = doc };
