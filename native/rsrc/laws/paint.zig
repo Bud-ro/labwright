@@ -112,11 +112,11 @@ fn paneMembers(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     const root = d.root orelse return ctx.skip();
     var painted: std.ArrayList(*const lw.tree.Object) = .empty;
     defer painted.deinit(ctx.gpa);
-    var walk: std.ArrayList(*const lw.tree.Object) = .empty;
-    defer walk.deinit(ctx.gpa);
-    walk.append(ctx.gpa, root) catch law.oom();
-    while (walk.pop()) |o| {
-        heap.eachChild(o, &walk, push);
+    var walk: Stack = .{ .gpa = ctx.gpa };
+    defer walk.list.deinit(ctx.gpa);
+    walk.push(root);
+    while (walk.list.pop()) |o| {
+        heap.eachChild(o, &walk, Stack.push);
         if (o.class != .pane) continue;
         for (o.as.pane.objects.items()) |m| {
             if (m.class == .chrome or std.meta.eql(m.bounds, lw.tree.Rect{}) or holds(o.area, m.area)) continue;
@@ -129,9 +129,14 @@ fn paneMembers(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
-fn push(list: *std.ArrayList(*const lw.tree.Object), o: *const lw.tree.Object) void {
-    list.append(std.heap.c_allocator, o) catch law.oom();
-}
+const Stack = struct {
+    gpa: std.mem.Allocator,
+    list: std.ArrayList(*const lw.tree.Object) = .empty,
+
+    fn push(s: *Stack, o: *const lw.tree.Object) void {
+        s.list.append(s.gpa, o) catch law.oom();
+    }
+};
 
 fn touches(a: lw.tree.Rect, b: lw.tree.Rect) bool {
     return !(a.right < b.left or a.left > b.right or a.bottom < b.top or a.top > b.bottom);
