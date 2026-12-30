@@ -228,8 +228,8 @@ typedef struct lw_terminal lw_terminal;
 typedef struct lw_tunnel lw_tunnel;
 typedef struct lw_shift_register lw_shift_register;
 typedef struct lw_property_item lw_property_item;
-typedef struct lw_cosm_image lw_cosm_image;
-typedef struct lw_cosm lw_cosm;
+typedef struct lw_graphic_image lw_graphic_image;
+typedef struct lw_graphic lw_graphic;
 typedef struct lw_slice_font_run lw_slice_font_run;
 typedef struct lw_text lw_text;
 typedef struct lw_part lw_part;
@@ -247,10 +247,10 @@ typedef struct lw_build_array_terminal lw_build_array_terminal;
 typedef struct lw_conditional_terminal lw_conditional_terminal;
 typedef struct lw_in_place_element_structure lw_in_place_element_structure;
 typedef struct lw_border_node lw_border_node;
-typedef struct lw_poser_interface lw_poser_interface;
+typedef struct lw_border_node_pair lw_border_node_pair;
 typedef struct lw_root lw_root;
 typedef struct lw_panel_root lw_panel_root;
-typedef struct lw_con_pane lw_con_pane;
+typedef struct lw_connector_pane lw_connector_pane;
 typedef struct lw_annex lw_annex;
 typedef struct lw_tab_page lw_tab_page;
 typedef struct lw_control_group lw_control_group;
@@ -346,7 +346,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_CLUMP_NUM = 58,
   LW_FIELD_ID_CON_ID = 67,
   LW_FIELD_ID_CON_NUM = 68,
-  LW_FIELD_ID_CON_PANE = 69,
+  LW_FIELD_ID_CONNECTOR_PANE = 69,
   LW_FIELD_ID_CONNECTOR_TM = 72,
   LW_FIELD_ID_TYPE_BOUNDS = 74,
   LW_FIELD_ID_D_BOUNDS = 76,
@@ -405,7 +405,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_PRIV_DATA_LIST = 236,
   LW_FIELD_ID_RSRC_ID = 248,
   LW_FIELD_ID_ROOT = 245,
-  LW_FIELD_ID_RT_POPUP_STRING = 250,
+  LW_FIELD_ID_RUN_TIME_MENU = 250,
   LW_FIELD_ID_SHORT_COUNT = 262,
   LW_FIELD_ID_SIGNALS = 264,
   LW_FIELD_ID_SRC_DCO_REF = 275,
@@ -443,7 +443,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_BORDER_NODE_PAIRS = 454,
   LW_FIELD_ID_LEFT_BORDER_NODE = 455,
   LW_FIELD_ID_RIGHT_BORDER_NODE = 456,
-  LW_FIELD_ID_POSER_REF = 463,
+  LW_FIELD_ID_BORDER_NODE_PAIR = 463,
   LW_FIELD_ID_DATA_VAL_REF_DCO_REF = 464,
   LW_FIELD_ID_TUNNEL_LINK_REF = 482,
   LW_FIELD_ID_COMPRESSED_WIRE_TABLE = 487,
@@ -585,10 +585,10 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 31,
   LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 32,
   LW_OBJECT_KIND_BORDER_NODE = 33,
-  LW_OBJECT_KIND_POSER_INTERFACE = 34,
+  LW_OBJECT_KIND_BORDER_NODE_PAIR = 34,
   LW_OBJECT_KIND_ROOT = 35,
   LW_OBJECT_KIND_PANEL_ROOT = 36,
-  LW_OBJECT_KIND_CON_PANE = 37,
+  LW_OBJECT_KIND_CONNECTOR_PANE = 37,
   LW_OBJECT_KIND_ANNEX = 38,
   LW_OBJECT_KIND_TAB_PAGE = 39,
   LW_OBJECT_KIND_CONTROL_GROUP = 40,
@@ -680,7 +680,7 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_COMPOUND_ARITHMETIC = 108,
   LW_OBJECT_CLASS_COMPOUND_ARITHMETIC_TERMINAL = 109,
   LW_OBJECT_CLASS_ROOT = 126,
-  LW_OBJECT_CLASS_CON_PANE = 127,
+  LW_OBJECT_CLASS_CONNECTOR_PANE = 127,
   LW_OBJECT_CLASS_PROPERTY_NODE = 140,
   LW_OBJECT_CLASS_PROPERTY_TERMINAL = 141,
   LW_OBJECT_CLASS_REF_ERROR_TERMINAL = 142,
@@ -2925,10 +2925,10 @@ union lw_object_as {
   lw_conditional_terminal *conditional_terminal;
   lw_in_place_element_structure *in_place_element_structure;
   lw_border_node *border_node;
-  lw_poser_interface *poser_interface;
+  lw_border_node_pair *border_node_pair;
   lw_root *root;
   lw_panel_root *panel_root;
-  lw_con_pane *con_pane;
+  lw_connector_pane *connector_pane;
   lw_annex *annex;
   lw_tab_page *tab_page;
   lw_control_group *control_group;
@@ -3668,18 +3668,18 @@ struct lw_property_item {
 
 // The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
 // resources.
-struct lw_cosm_image {
+struct lw_graphic_image {
   int32_t image_res_id;
   int32_t image_internals_res_id;
 };
 
-// What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an
+// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an
 // attachment arrow.
-struct lw_cosm {
+struct lw_graphic {
   uint32_t how_grow;
   int32_t master_part;
   // the image the object is drawn with
-  lw_cosm_image image_res_id;
+  lw_graphic_image image_res_id;
 };
 
 struct lw_slice_font_run {
@@ -3701,7 +3701,7 @@ struct lw_text {
 
 // A part of a control, which draws some of it.
 struct lw_part {
-  lw_cosm cosm;
+  lw_graphic graphic;
   int32_t part_role;
   lw_color fg_color;
   lw_color background_color;
@@ -3732,7 +3732,7 @@ struct lw_constant {
 };
 
 struct lw_control {
-  lw_cosm cosm;
+  lw_graphic graphic;
   lw_slice_object_ptr parts;
   int32_t part_role;
   int32_t mouse_wheel_support;
@@ -3780,7 +3780,7 @@ struct lw_dco {
 };
 
 struct lw_pane {
-  lw_cosm cosm;
+  lw_graphic graphic;
   lw_slice_object_ptr parts;
   uint32_t pane_flags;
   lw_point min_pane_size;
@@ -3791,7 +3791,7 @@ struct lw_pane {
 
 // The arrow from a comment to the object it is attached to.
 struct lw_arrow {
-  lw_cosm cosm;
+  lw_graphic graphic;
   lw_color fg_color;
   lw_color background_color;
   // the object the arrow points at
@@ -3831,19 +3831,19 @@ struct lw_conditional_terminal {
 // An In Place Element structure: the pairs of nodes on its border.
 struct lw_in_place_element_structure {
   lw_structure structure;
-  // the poser interfaces that each pair a node on the left of its border with one on the right
+  // the pairs that each join a node on the left of its border with one on the right
   lw_slice_object_ptr border_node_pairs;
 };
 
 // A node on the border of an In Place Element structure.
 struct lw_border_node {
   lw_node node;
-  // the poser interface that pairs it with the node on the other side of the border
-  const lw_object *poser_ref;
+  // the pair that joins it to the node on the other side of the border
+  const lw_object *border_node_pair;
 };
 
 // A pair of nodes on the border of an In Place Element structure.
-struct lw_poser_interface {
+struct lw_border_node_pair {
   // the node on the left, by which the value the pair works on enters
   const lw_object *left_border_node;
   // the node on the right, by which the value leaves
@@ -3868,12 +3868,12 @@ struct lw_panel_root {
   lw_slice_object_ptr member_list;
   // the pane that holds the others
   const lw_object *pane_hierarchy;
-  const lw_object *con_pane;
+  const lw_object *connector_pane;
   const lw_object *key_mapping_list;
 };
 
 // The connector pane of a VI.
-struct lw_con_pane {
+struct lw_connector_pane {
   int32_t con_id;
 };
 
@@ -3891,7 +3891,7 @@ struct lw_tab_page {
 
 // A group of controls of a front panel, which moves them as one.
 struct lw_control_group {
-  lw_cosm cosm;
+  lw_graphic graphic;
   // the controls of the group
   lw_slice_object_ptr parts;
 };
@@ -5261,15 +5261,15 @@ static_assert(sizeof(lw_property_item) == 24, "lw_property_item");
 static_assert(alignof(lw_property_item) == 8, "lw_property_item");
 static_assert(offsetof(lw_property_item, prop_item_name) == 0, "lw_property_item.prop_item_name");
 static_assert(offsetof(lw_property_item, prop_item_code) == 16, "lw_property_item.prop_item_code");
-static_assert(sizeof(lw_cosm_image) == 8, "lw_cosm_image");
-static_assert(alignof(lw_cosm_image) == 4, "lw_cosm_image");
-static_assert(offsetof(lw_cosm_image, image_res_id) == 0, "lw_cosm_image.image_res_id");
-static_assert(offsetof(lw_cosm_image, image_internals_res_id) == 4, "lw_cosm_image.image_internals_res_id");
-static_assert(sizeof(lw_cosm) == 16, "lw_cosm");
-static_assert(alignof(lw_cosm) == 4, "lw_cosm");
-static_assert(offsetof(lw_cosm, how_grow) == 0, "lw_cosm.how_grow");
-static_assert(offsetof(lw_cosm, master_part) == 4, "lw_cosm.master_part");
-static_assert(offsetof(lw_cosm, image_res_id) == 8, "lw_cosm.image_res_id");
+static_assert(sizeof(lw_graphic_image) == 8, "lw_graphic_image");
+static_assert(alignof(lw_graphic_image) == 4, "lw_graphic_image");
+static_assert(offsetof(lw_graphic_image, image_res_id) == 0, "lw_graphic_image.image_res_id");
+static_assert(offsetof(lw_graphic_image, image_internals_res_id) == 4, "lw_graphic_image.image_internals_res_id");
+static_assert(sizeof(lw_graphic) == 16, "lw_graphic");
+static_assert(alignof(lw_graphic) == 4, "lw_graphic");
+static_assert(offsetof(lw_graphic, how_grow) == 0, "lw_graphic.how_grow");
+static_assert(offsetof(lw_graphic, master_part) == 4, "lw_graphic.master_part");
+static_assert(offsetof(lw_graphic, image_res_id) == 8, "lw_graphic.image_res_id");
 static_assert(sizeof(lw_slice_font_run) == 16, "lw_slice_font_run");
 static_assert(alignof(lw_slice_font_run) == 8, "lw_slice_font_run");
 static_assert(offsetof(lw_slice_font_run, ptr) == 0, "lw_slice_font_run.ptr");
@@ -5284,7 +5284,7 @@ static_assert(offsetof(lw_text, background_color) == 32, "lw_text.background_col
 static_assert(offsetof(lw_text, runs) == 40, "lw_text.runs");
 static_assert(sizeof(lw_part) == 136, "lw_part");
 static_assert(alignof(lw_part) == 8, "lw_part");
-static_assert(offsetof(lw_part, cosm) == 0, "lw_part.cosm");
+static_assert(offsetof(lw_part, graphic) == 0, "lw_part.graphic");
 static_assert(offsetof(lw_part, part_role) == 16, "lw_part.part_role");
 static_assert(offsetof(lw_part, fg_color) == 20, "lw_part.fg_color");
 static_assert(offsetof(lw_part, background_color) == 25, "lw_part.background_color");
@@ -5303,7 +5303,7 @@ static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
 static_assert(sizeof(lw_control) == 264, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
-static_assert(offsetof(lw_control, cosm) == 0, "lw_control.cosm");
+static_assert(offsetof(lw_control, graphic) == 0, "lw_control.graphic");
 static_assert(offsetof(lw_control, parts) == 16, "lw_control.parts");
 static_assert(offsetof(lw_control, part_role) == 32, "lw_control.part_role");
 static_assert(offsetof(lw_control, mouse_wheel_support) == 36, "lw_control.mouse_wheel_support");
@@ -5333,7 +5333,7 @@ static_assert(offsetof(lw_dco, term_list_length) == 20, "lw_dco.term_list_length
 static_assert(offsetof(lw_dco, default_data) == 24, "lw_dco.default_data");
 static_assert(sizeof(lw_pane) == 72, "lw_pane");
 static_assert(alignof(lw_pane) == 8, "lw_pane");
-static_assert(offsetof(lw_pane, cosm) == 0, "lw_pane.cosm");
+static_assert(offsetof(lw_pane, graphic) == 0, "lw_pane.graphic");
 static_assert(offsetof(lw_pane, parts) == 16, "lw_pane.parts");
 static_assert(offsetof(lw_pane, pane_flags) == 32, "lw_pane.pane_flags");
 static_assert(offsetof(lw_pane, min_pane_size) == 36, "lw_pane.min_pane_size");
@@ -5342,7 +5342,7 @@ static_assert(offsetof(lw_pane, doc_bounds) == 44, "lw_pane.doc_bounds");
 static_assert(offsetof(lw_pane, objects) == 56, "lw_pane.objects");
 static_assert(sizeof(lw_arrow) == 40, "lw_arrow");
 static_assert(alignof(lw_arrow) == 8, "lw_arrow");
-static_assert(offsetof(lw_arrow, cosm) == 0, "lw_arrow.cosm");
+static_assert(offsetof(lw_arrow, graphic) == 0, "lw_arrow.graphic");
 static_assert(offsetof(lw_arrow, fg_color) == 16, "lw_arrow.fg_color");
 static_assert(offsetof(lw_arrow, background_color) == 21, "lw_arrow.background_color");
 static_assert(offsetof(lw_arrow, attached_object_ref) == 32, "lw_arrow.attached_object_ref");
@@ -5371,11 +5371,11 @@ static_assert(offsetof(lw_in_place_element_structure, border_node_pairs) == 184,
 static_assert(sizeof(lw_border_node) == 104, "lw_border_node");
 static_assert(alignof(lw_border_node) == 8, "lw_border_node");
 static_assert(offsetof(lw_border_node, node) == 0, "lw_border_node.node");
-static_assert(offsetof(lw_border_node, poser_ref) == 96, "lw_border_node.poser_ref");
-static_assert(sizeof(lw_poser_interface) == 16, "lw_poser_interface");
-static_assert(alignof(lw_poser_interface) == 8, "lw_poser_interface");
-static_assert(offsetof(lw_poser_interface, left_border_node) == 0, "lw_poser_interface.left_border_node");
-static_assert(offsetof(lw_poser_interface, right_border_node) == 8, "lw_poser_interface.right_border_node");
+static_assert(offsetof(lw_border_node, border_node_pair) == 96, "lw_border_node.border_node_pair");
+static_assert(sizeof(lw_border_node_pair) == 16, "lw_border_node_pair");
+static_assert(alignof(lw_border_node_pair) == 8, "lw_border_node_pair");
+static_assert(offsetof(lw_border_node_pair, left_border_node) == 0, "lw_border_node_pair.left_border_node");
+static_assert(offsetof(lw_border_node_pair, right_border_node) == 8, "lw_border_node_pair.right_border_node");
 static_assert(sizeof(lw_root) == 40, "lw_root");
 static_assert(alignof(lw_root) == 8, "lw_root");
 static_assert(offsetof(lw_root, root) == 0, "lw_root.root");
@@ -5389,11 +5389,11 @@ static_assert(alignof(lw_panel_root) == 8, "lw_panel_root");
 static_assert(offsetof(lw_panel_root, mouse_wheel_support) == 0, "lw_panel_root.mouse_wheel_support");
 static_assert(offsetof(lw_panel_root, member_list) == 8, "lw_panel_root.member_list");
 static_assert(offsetof(lw_panel_root, pane_hierarchy) == 24, "lw_panel_root.pane_hierarchy");
-static_assert(offsetof(lw_panel_root, con_pane) == 32, "lw_panel_root.con_pane");
+static_assert(offsetof(lw_panel_root, connector_pane) == 32, "lw_panel_root.connector_pane");
 static_assert(offsetof(lw_panel_root, key_mapping_list) == 40, "lw_panel_root.key_mapping_list");
-static_assert(sizeof(lw_con_pane) == 4, "lw_con_pane");
-static_assert(alignof(lw_con_pane) == 4, "lw_con_pane");
-static_assert(offsetof(lw_con_pane, con_id) == 0, "lw_con_pane.con_id");
+static_assert(sizeof(lw_connector_pane) == 4, "lw_connector_pane");
+static_assert(alignof(lw_connector_pane) == 4, "lw_connector_pane");
+static_assert(offsetof(lw_connector_pane, con_id) == 0, "lw_connector_pane.con_id");
 static_assert(sizeof(lw_annex) == 12, "lw_annex");
 static_assert(alignof(lw_annex) == 4, "lw_annex");
 static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
@@ -5404,7 +5404,7 @@ static_assert(alignof(lw_tab_page) == 8, "lw_tab_page");
 static_assert(offsetof(lw_tab_page, objects) == 0, "lw_tab_page.objects");
 static_assert(sizeof(lw_control_group) == 32, "lw_control_group");
 static_assert(alignof(lw_control_group) == 8, "lw_control_group");
-static_assert(offsetof(lw_control_group, cosm) == 0, "lw_control_group.cosm");
+static_assert(offsetof(lw_control_group, graphic) == 0, "lw_control_group.graphic");
 static_assert(offsetof(lw_control_group, parts) == 16, "lw_control_group.parts");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");

@@ -27,7 +27,7 @@ pub const FieldId = enum(u16) {
     clump_num = 0x03a,
     con_id = 0x043,
     con_num = 0x044,
-    con_pane = 0x045,
+    connector_pane = 0x045,
     connector_tm = 0x048,
     type_bounds = 0x04a,
     d_bounds = 0x04c,
@@ -87,7 +87,7 @@ pub const FieldId = enum(u16) {
     priv_data_list = 0x0ec,
     rsrc_id = 0x0f8,
     root = 0x0f5,
-    rt_popup_string = 0x0fa,
+    run_time_menu = 0x0fa,
     short_count = 0x106,
     signals = 0x108,
     src_dco_ref = 0x113,
@@ -132,7 +132,7 @@ pub const FieldId = enum(u16) {
     left_border_node = 0x1c7,
     // TODO: named from its use.
     right_border_node = 0x1c8,
-    poser_ref = 0x1cf,
+    border_node_pair = 0x1cf,
     data_val_ref_dco_ref = 0x1d0,
     tunnel_link_ref = 0x1e2,
     compressed_wire_table = 0x1e7,
@@ -370,11 +370,11 @@ pub const kinds = [_]KindOf{
     .{ .kind = .border_node, .classes = &.{ .decompose_array_node, .decompose_cluster_node, .decompose_match_node, .decompose_data_val_ref_node, .map_set_node } },
     .{ .kind = .root, .classes = &.{.root} },
     .{ .kind = .panel_root, .classes = &.{.panel_root} },
-    .{ .kind = .con_pane, .classes = &.{.con_pane} },
+    .{ .kind = .connector_pane, .classes = &.{.connector_pane} },
     .{ .kind = .annex, .classes = &.{.annex} },
     .{ .kind = .tab_page, .classes = &.{.tab_page} },
     .{ .kind = .control_group, .classes = &.{.control_group} },
-    .{ .kind = .poser_interface, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
+    .{ .kind = .border_node_pair, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
 };
 
 const max_class = 1 << 9;
@@ -468,7 +468,7 @@ pub const order = [_]FieldId{
     unnamed(0x0c6),          unnamed(0x0c5),                .pane_flags,             .min_pane_size,       .short_count,                .clump_num,                  .signal_state,        unnamed(0x134),
     unnamed(0x02c),          unnamed(0x111),                .win_flags,              .p_bounds,            .d_bounds,                   .origin,                     .doc_bounds,          .instr_style,
     .plot_color,             unnamed(0x0b8),                unnamed(0x0e3),          unnamed(0x0fe),       unnamed(0x147),              .objects,                    unnamed(0x07b),       .source_nodes,
-    .signals,                unnamed(0x155),                unnamed(0x156),          .ref_list_length,     .h_grow_node_list_length,    .rsrc_id,                    unnamed(0x0fb),       .rt_popup_string,
+    .signals,                unnamed(0x155),                unnamed(0x156),          .ref_list_length,     .h_grow_node_list_length,    .rsrc_id,                    unnamed(0x0fb),       .run_time_menu,
     unnamed(0x165),          unnamed(0x166),                unnamed(0x172),          unnamed(0x171),       unnamed(0x174),              unnamed(0x175),              unnamed(0x176),       unnamed(0x177),
     unnamed(0x173),          unnamed(0x17a),                .annex_ddo_flag,         unnamed(0x196),       unnamed(0x197),              unnamed(0x19b),              unnamed(0x1a6),       unnamed(0x075),
     .left_border_node,       .right_border_node,            unnamed(0x1d1),          unnamed(0x1d3),       unnamed(0x1d6),              .compressed_wire_table,      .last_signal_kind,    .description,
@@ -486,7 +486,7 @@ pub const order = [_]FieldId{
     unnamed(0x0d4),          unnamed(0x0a9),                unnamed(0x0d3),          .perm_dco_list,       .node_name,                  unnamed(0x077),              unnamed(0x030),       .path,
     .omid,                   .src_dco_ref,                  unnamed(0x12e),          unnamed(0x12f),       unnamed(0x130),              .rect26,                     unnamed(0x0fd),       unnamed(0x152),
     unnamed(0x153),          unnamed(0x154),                unnamed(0x0a1),          unnamed(0x058),       unnamed(0x1a0),              unnamed(0x1a1),              unnamed(0x1a2),       unnamed(0x1a3),
-    .poser_ref,              unnamed(0x1c9),                .data_val_ref_dco_ref,   unnamed(0x25b),       .par_for_index_distribution, .par_for_num_static_workers, .debugging_enabled,   .output_instance_number_from_p,
+    .border_node_pair,       unnamed(0x1c9),                .data_val_ref_dco_ref,   unnamed(0x25b),       .par_for_index_distribution, .par_for_num_static_workers, .debugging_enabled,   .output_instance_number_from_p,
     unnamed(0x278),          unnamed(0x279),                unnamed(0x223),          unnamed(0x224),       unnamed(0x225),              unnamed(0x226),              unnamed(0x227),       .condition_ref,
     .mouse_wheel_support,    unnamed(0x039),                unnamed(0x03b),          .ddo_ref,             .member_list,                unnamed(0x068),              unnamed(0x085),       .method_name,
     unnamed(0x0b5),          unnamed(0x09c),                .n_rc,                   .o_rc,                unnamed(0x0d9),              .pane_hierarchy,             unnamed(0x0e6),       .property_items,
@@ -508,7 +508,7 @@ pub const order = [_]FieldId{
     unnamed(0x23f),          unnamed(0x240),                unnamed(0x241),          .plot_image_list,     unnamed(0x243),              unnamed(0x244),              unnamed(0x245),       unnamed(0x246),
     unnamed(0x247),          unnamed(0x248),                unnamed(0x249),          unnamed(0x24a),       unnamed(0x24b),              unnamed(0x24c),              unnamed(0x24d),       unnamed(0x24e),
     unnamed(0x259),          .state_data,                   unnamed(0x16c),          unnamed(0x16d),       .min_but_size,               unnamed(0x261),              unnamed(0x19a),       unnamed(0x1aa),
-    unnamed(0x264),          .select_sel_lab_flags,         .const_value,            unnamed(0x26e),       .saved_size,                 .con_pane,                   .key_mapping_list,    unnamed(0x27c),
+    unnamed(0x264),          .select_sel_lab_flags,         .const_value,            unnamed(0x26e),       .saved_size,                 .connector_pane,             .key_mapping_list,    unnamed(0x27c),
     unnamed(0x27d),          .fpga_implementation,          unnamed(0x287),          unnamed(0x288),       .attached_object_ref,        .attachment_ref,             unnamed(0x28c),       .graph_value_list,
     unnamed(0x28e),          .default_value_matches_ctl_vi, .fpga_enable_bounds_mux, .index_values,        .array_selection_start,      .array_selection_end,        .default_data,        unnamed(0x292),
     unnamed(0x228),          unnamed(0x268),                unnamed(0x296),          unnamed(0x299),       unnamed(0x29a),              unnamed(0x29b),              unnamed(0x29c),       unnamed(0x1b9),
@@ -540,7 +540,7 @@ pub const placements = [_]Placement{
 
 /// DRAFT: A kind of record the model holds in a struct of its own: the struct declares the kind as `record`
 /// and names its members as `recordSpec(kind).ids` names the fields.
-pub const RecordKind = enum(u8) { text, font_run, case_range, cosm_image };
+pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image };
 
 /// DRAFT: The class of the records of a kind, the ids of their fields, and the fields LabVIEW writes whatever
 /// their value. LabVIEW writes the fields of these records in ascending order of id.
@@ -551,14 +551,14 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
         .text => .{ .class = 0x001, .ids = TextFieldId, .always = &.{ 0x021, 0x024 } },
         .font_run => .{ .class = 0x000, .ids = FontRunFieldId },
         .case_range => .{ .class = 0x3a2, .ids = CaseRangeFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022, 0x023 } },
-        .cosm_image => .{ .class = 0x258, .ids = CosmImageFieldId, .always = &.{0x01f} },
+        .graphic_image => .{ .class = 0x258, .ids = GraphicImageFieldId, .always = &.{0x01f} },
     };
 }
 
 pub const TextFieldId = enum(u16) { unknown_20 = 0x020, mode = 0x021, text = 0x022, bounds = 0x023, background_color = 0x024, runs = 0x025 };
 pub const FontRunFieldId = enum(u16) { start = 0x027, font_index = 0x028, color = 0x029 };
 pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 0x021, high_bound = 0x022, frame = 0x023 };
-pub const CosmImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
+pub const GraphicImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 

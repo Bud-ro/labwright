@@ -96,24 +96,24 @@ const BorderNodes = struct {
     }
 };
 
-const Posers = struct {
+const Pairs = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
 
-    pub fn object(s: *Posers, o: *const lw.tree.Object) void {
+    pub fn object(s: *Pairs, o: *const lw.tree.Object) void {
         if (o.kind == .border_node) {
-            const p = o.as.border_node.poser_ref orelse return s.ctx.fail("border node {d} names no poser interface", .{o.oid});
-            if (p.kind != .poser_interface or (p.as.poser_interface.left_border_node != o and p.as.poser_interface.right_border_node != o)) s.ctx.fail("border node {d} names object {d}, a poser interface of neither of its sides", .{ o.oid, p.oid });
+            const p = o.as.border_node.border_node_pair orelse return s.ctx.fail("border node {d} names no border node pair", .{o.oid});
+            if (p.kind != .border_node_pair or (p.as.border_node_pair.left_border_node != o and p.as.border_node_pair.right_border_node != o)) s.ctx.fail("border node {d} names object {d}, a border node pair of neither of its sides", .{ o.oid, p.oid });
         }
-        if (o.kind == .poser_interface) {
-            const pi = o.as.poser_interface;
-            const structure = o.owner orelse return s.ctx.fail("poser interface {d} has no owner", .{o.oid});
-            if (structure.kind != .in_place_element_structure) return s.ctx.fail("poser interface {d} is held by an object of class 0x{x}", .{ o.oid, @backingInt(structure.class) });
+        if (o.kind == .border_node_pair) {
+            const pi = o.as.border_node_pair;
+            const structure = o.owner orelse return s.ctx.fail("border node pair {d} has no owner", .{o.oid});
+            if (structure.kind != .in_place_element_structure) return s.ctx.fail("border node pair {d} is held by an object of class 0x{x}", .{ o.oid, @backingInt(structure.class) });
             for ([_]?*const lw.tree.Object{ pi.left_border_node, pi.right_border_node }) |n| {
-                const node = n orelse return s.ctx.fail("poser interface {d} lacks a side", .{o.oid});
-                if (node.kind != .border_node or node.owner == null or node.owner.?.owner != structure) s.ctx.fail("poser interface {d} names node {d}, no border node of its structure", .{ o.oid, node.oid });
+                const node = n orelse return s.ctx.fail("border node pair {d} lacks a side", .{o.oid});
+                if (node.kind != .border_node or node.owner == null or node.owner.?.owner != structure) s.ctx.fail("border node pair {d} names node {d}, no border node of its structure", .{ o.oid, node.oid });
             }
-            if (pi.left_border_node != null and pi.right_border_node != null and pi.left_border_node.?.class != pi.right_border_node.?.class) s.ctx.fail("the sides of poser interface {d} are of two classes", .{o.oid});
+            if (pi.left_border_node != null and pi.right_border_node != null and pi.left_border_node.?.class != pi.right_border_node.?.class) s.ctx.fail("the sides of border node pair {d} are of two classes", .{o.oid});
         }
     }
 };
@@ -198,7 +198,7 @@ const InPlacePairs = struct {
             if (left.owner != frames[0] or right.owner != frames[0] or left.class != right.class) s.ctx.fail("pair {d} names nodes {d} and {d}, of classes 0x{x} and 0x{x}, not both of its frame and of one class", .{ p.oid, left.oid, right.oid, @backingInt(left.class), @backingInt(right.class) });
         }
         for (frames[0].as.frame.objects.items()) |n| {
-            if (reference(n, .poser_ref) == null) continue;
+            if (reference(n, .border_node_pair) == null) continue;
             var named: usize = 0;
             for (pairs) |item| {
                 if (item.value.kind != .object) continue;
@@ -664,13 +664,13 @@ pub const laws = [_]law.Spec{
     .{ .name = "runs_name_fonts", .statement = "every font run names one of the document's fonts, never a predefined one: the font its index names among those after the predefined", .check = .{ .vi = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
     .{ .name = "border_nodes_in_place", .statement = "every border node is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
-    .{ .name = "posers_pair_border_nodes", .statement = "every border node names a poser interface of which it is the left or the right side, and every poser interface is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Posers, true) } },
+    .{ .name = "border_node_pairs_join_border_nodes", .statement = "every border node names a border node pair of which it is the left or the right side, and every border node pair is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Pairs, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },
     .{ .name = "wires_have_one_source", .statement = "every wire has exactly one end that is no sink, as `TerminalHolder.Direction` says", .check = .{ .vi = check(OneSource, true) }, .expect = .{ .documents = 77, .violations = 234, .reason = "227 wires of two ends and 4 of three whose ends are all sources, among them wires of files of LabVIEW 9.0 whose primitive terminals hold no sink flag, 2 wires of no ends and 1 whose one end is a sink, in snippets" } },
     .{ .name = "indexers_typed_by_element", .statement = "the indexer of every tunnel that indexes an array has the type of what one iteration takes of it: of one dimension its element, a string element's indexer possibly a substring, else an array of one dimension fewer or a sub-array", .check = .{ .vi = check(Indexers, true) } },
-    .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a poser_ref is named by exactly one pair", .check = .{ .vi = check(InPlacePairs, true) } },
+    .{ .name = "in_place_pairs_named", .statement = "every pair an In Place Element structure of one frame lists names two border nodes of its frame of one class, and every node of its frame that names a border_node_pair is named by exactly one pair", .check = .{ .vi = check(InPlacePairs, true) } },
     .{ .name = "in_place_pairs_match", .statement = "of every pair of border nodes of class 0x150 of an In Place Element structure, each node has one terminal of the value its dco_agg_ref names, which has a terminal outside the structure, and its other terminals are elements inside it alone; both have as many elements; outside the left node the value terminal is a sink and its elements are sources, outside the right node the value terminal is a source and its elements are sinks", .check = .{ .vi = check(InPlaceRoles, true) } },
     .{ .name = "call_library_paths_flattened", .statement = "the path of every call of a shared library that holds bytes holds a path whole in LabVIEW's flattened form, which names its library", .check = .{ .vi = check(LibraryPaths, true) } },
     .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heap types are decoded, a type", .check = .{ .vi = check(Nets, true) } },

@@ -49,7 +49,7 @@
    {"name":"clump_num","value":58},
    {"name":"con_id","value":67},
    {"name":"con_num","value":68},
-   {"name":"con_pane","value":69},
+   {"name":"connector_pane","value":69},
    {"name":"connector_tm","value":72},
    {"name":"type_bounds","value":74},
    {"name":"d_bounds","value":76},
@@ -108,7 +108,7 @@
    {"name":"priv_data_list","value":236},
    {"name":"rsrc_id","value":248},
    {"name":"root","value":245},
-   {"name":"rt_popup_string","value":250},
+   {"name":"run_time_menu","value":250},
    {"name":"short_count","value":262},
    {"name":"signals","value":264},
    {"name":"src_dco_ref","value":275},
@@ -146,7 +146,7 @@
    {"name":"border_node_pairs","value":454},
    {"name":"left_border_node","value":455},
    {"name":"right_border_node","value":456},
-   {"name":"poser_ref","value":463},
+   {"name":"border_node_pair","value":463},
    {"name":"data_val_ref_dco_ref","value":464},
    {"name":"tunnel_link_ref","value":482},
    {"name":"compressed_wire_table","value":487},
@@ -263,10 +263,10 @@
    {"name":"conditional_terminal","value":31},
    {"name":"in_place_element_structure","value":32},
    {"name":"border_node","value":33},
-   {"name":"poser_interface","value":34},
+   {"name":"border_node_pair","value":34},
    {"name":"root","value":35},
    {"name":"panel_root","value":36},
-   {"name":"con_pane","value":37},
+   {"name":"connector_pane","value":37},
    {"name":"annex","value":38},
    {"name":"tab_page","value":39},
    {"name":"control_group","value":40}]},
@@ -353,7 +353,7 @@
    {"name":"compound_arithmetic","value":108},
    {"name":"compound_arithmetic_terminal","value":109},
    {"name":"root","value":126},
-   {"name":"con_pane","value":127},
+   {"name":"connector_pane","value":127},
    {"name":"property_node","value":140},
    {"name":"property_terminal","value":141},
    {"name":"ref_error_terminal","value":142},
@@ -1694,10 +1694,10 @@
    {"name":"conditional_terminal","type":{"pointer":{"ref":"ConditionalTerminal"}},"tags":[31]},
    {"name":"in_place_element_structure","type":{"pointer":{"ref":"InPlaceElementStructure"}},"tags":[32]},
    {"name":"border_node","type":{"pointer":{"ref":"BorderNode"}},"tags":[33]},
-   {"name":"poser_interface","type":{"pointer":{"ref":"PoserInterface"}},"tags":[34]},
+   {"name":"border_node_pair","type":{"pointer":{"ref":"BorderNodePair"}},"tags":[34]},
    {"name":"root","type":{"pointer":{"ref":"Root"}},"tags":[35]},
    {"name":"panel_root","type":{"pointer":{"ref":"PanelRoot"}},"tags":[36]},
-   {"name":"con_pane","type":{"pointer":{"ref":"ConPane"}},"tags":[37]},
+   {"name":"connector_pane","type":{"pointer":{"ref":"ConnectorPane"}},"tags":[37]},
    {"name":"annex","type":{"pointer":{"ref":"Annex"}},"tags":[38]},
    {"name":"tab_page","type":{"pointer":{"ref":"TabPage"}},"tags":[39]},
    {"name":"control_group","type":{"pointer":{"ref":"ControlGroup"}},"tags":[40]}]},
@@ -2054,13 +2054,13 @@
   {"kind":"struct","name":"PropertyItem","c_name":"lw_property_item","size":24,"align":8,"doc":"A property a terminal of a property node reads or writes.","members":[
    {"name":"prop_item_name","type":"text","offset":0,"doc":"its name, such as App.UserName"},
    {"name":"prop_item_code","type":"i32","offset":16}]},
-  {"kind":"struct","name":"CosmImage","c_name":"lw_cosm_image","size":8,"align":4,"doc":"The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of resources.","members":[
+  {"kind":"struct","name":"GraphicImage","c_name":"lw_graphic_image","size":8,"align":4,"doc":"The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of resources.","members":[
    {"name":"image_res_id","type":"i32","offset":0},
    {"name":"image_internals_res_id","type":"i32","offset":4}]},
-  {"kind":"struct","name":"Cosm","c_name":"lw_cosm","size":16,"align":4,"doc":"What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an attachment arrow.","members":[
+  {"kind":"struct","name":"Graphic","c_name":"lw_graphic","size":16,"align":4,"doc":"What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an attachment arrow.","members":[
    {"name":"how_grow","type":"u32","offset":0},
    {"name":"master_part","type":"i32","offset":4},
-   {"name":"image_res_id","type":{"ref":"CosmImage"},"offset":8,"doc":"the image the object is drawn with"}]},
+   {"name":"image_res_id","type":{"ref":"GraphicImage"},"offset":8,"doc":"the image the object is drawn with"}]},
   {"kind":"struct","name":"Text","c_name":"lw_text","size":56,"align":8,"doc":"A text and how it is drawn.","members":[
    {"name":"unknown_20","type":"u32","offset":0},
    {"name":"mode","type":{"ref":"TextMode"},"offset":4,"doc":"how the text is laid out in its bounds"},
@@ -2069,7 +2069,7 @@
    {"name":"background_color","type":{"ref":"Color"},"offset":32},
    {"name":"runs","type":{"slice":{"ref":"FontRun"}},"offset":40,"doc":"the runs of characters drawn in one font and color, ascending by start"}]},
   {"kind":"struct","name":"Part","c_name":"lw_part","size":136,"align":8,"doc":"A part of a control, which draws some of it.","members":[
-   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"part_role","type":"i32","offset":16},
    {"name":"fg_color","type":{"ref":"Color"},"offset":20},
    {"name":"background_color","type":{"ref":"Color"},"offset":25},
@@ -2085,7 +2085,7 @@
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0},
    {"name":"const_value","type":{"ref":"Data"},"offset":8,"doc":"the value, of the constant's type; in a file of LabVIEW before 10.0, that of the entry of the data space its td_offset names, which emit writes there, and no bytes where that data space is not decoded"}]},
   {"kind":"struct","name":"Control","c_name":"lw_control","size":264,"align":8,"members":[
-   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16},
    {"name":"part_role","type":"i32","offset":32},
    {"name":"mouse_wheel_support","type":"i32","offset":36},
@@ -2113,7 +2113,7 @@
    {"name":"term_list_length","type":"i32","offset":20},
    {"name":"default_data","type":{"ref":"Data"},"offset":24,"doc":"the value the control holds when the VI is loaded, of the object's type"}]},
   {"kind":"struct","name":"Pane","c_name":"lw_pane","size":72,"align":8,"members":[
-   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16},
    {"name":"pane_flags","type":"u32","offset":32},
    {"name":"min_pane_size","type":{"ref":"Point"},"offset":36},
@@ -2121,7 +2121,7 @@
    {"name":"doc_bounds","type":{"ref":"Rect"},"offset":44},
    {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":56}]},
   {"kind":"struct","name":"Arrow","c_name":"lw_arrow","size":40,"align":8,"doc":"The arrow from a comment to the object it is attached to.","members":[
-   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"fg_color","type":{"ref":"Color"},"offset":16},
    {"name":"background_color","type":{"ref":"Color"},"offset":21},
    {"name":"attached_object_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"the object the arrow points at"}]},
@@ -2139,11 +2139,11 @@
    {"name":"terminal","type":{"ref":"Terminal"},"offset":0,"base":true}]},
   {"kind":"struct","name":"InPlaceElementStructure","c_name":"lw_in_place_element_structure","size":200,"align":8,"doc":"An In Place Element structure: the pairs of nodes on its border.","members":[
    {"name":"structure","type":{"ref":"Structure"},"offset":0,"base":true},
-   {"name":"border_node_pairs","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":184,"doc":"the poser interfaces that each pair a node on the left of its border with one on the right"}]},
+   {"name":"border_node_pairs","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":184,"doc":"the pairs that each join a node on the left of its border with one on the right"}]},
   {"kind":"struct","name":"BorderNode","c_name":"lw_border_node","size":104,"align":8,"doc":"A node on the border of an In Place Element structure.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
-   {"name":"poser_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the poser interface that pairs it with the node on the other side of the border"}]},
-  {"kind":"struct","name":"PoserInterface","c_name":"lw_poser_interface","size":16,"align":8,"doc":"A pair of nodes on the border of an In Place Element structure.","members":[
+   {"name":"border_node_pair","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":96,"doc":"the pair that joins it to the node on the other side of the border"}]},
+  {"kind":"struct","name":"BorderNodePair","c_name":"lw_border_node_pair","size":16,"align":8,"doc":"A pair of nodes on the border of an In Place Element structure.","members":[
    {"name":"left_border_node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":0,"doc":"the node on the left, by which the value the pair works on enters"},
    {"name":"right_border_node","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":8,"doc":"the node on the right, by which the value leaves"}]},
   {"kind":"struct","name":"Root","c_name":"lw_root","size":40,"align":8,"doc":"The root of a heap: the object it holds, the block diagram's frame or the front panel's panel root, and the window LabVIEW shows it in.","members":[
@@ -2157,9 +2157,9 @@
    {"name":"mouse_wheel_support","type":"i32","offset":0},
    {"name":"member_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":8,"doc":"the controls of the front panel"},
    {"name":"pane_hierarchy","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"the pane that holds the others"},
-   {"name":"con_pane","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32},
+   {"name":"connector_pane","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32},
    {"name":"key_mapping_list","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":40}]},
-  {"kind":"struct","name":"ConPane","c_name":"lw_con_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
+  {"kind":"struct","name":"ConnectorPane","c_name":"lw_connector_pane","size":4,"align":4,"doc":"The connector pane of a VI.","members":[
    {"name":"con_id","type":"i32","offset":0}]},
   {"kind":"struct","name":"Annex","c_name":"lw_annex","size":12,"align":4,"doc":"The part of a control or a pane that LabVIEW calls its annex.","members":[
    {"name":"part_role","type":"i32","offset":0},
@@ -2168,7 +2168,7 @@
   {"kind":"struct","name":"TabPage","c_name":"lw_tab_page","size":16,"align":8,"doc":"A page of a tab control: the objects placed on it.","members":[
    {"name":"objects","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":0}]},
   {"kind":"struct","name":"ControlGroup","c_name":"lw_control_group","size":32,"align":8,"doc":"A group of controls of a front panel, which moves them as one.","members":[
-   {"name":"cosm","type":{"ref":"Cosm"},"offset":0,"base":true},
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":16,"doc":"the controls of the group"}]},
   {"kind":"struct","name":"IconEditLayerPicture","c_name":"lw_icon_edit_layer_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
    {"name":"form","type":{"ref":"IconEditLayerPictureForm"},"offset":0},

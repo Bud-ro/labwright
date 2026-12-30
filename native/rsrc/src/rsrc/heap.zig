@@ -534,7 +534,7 @@ fn recordId(R: type, comptime name: []const u8) u16 {
 }
 
 comptime {
-    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.CosmImage }) |R| {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
             if (model.isComputed(R, name)) continue;

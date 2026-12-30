@@ -131,9 +131,9 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.shiftRegister ||
   LwObjectKind.propertyItem ||
   LwObjectKind.tipStrip ||
-  LwObjectKind.poserInterface ||
+  LwObjectKind.borderNodePair ||
   LwObjectKind.panelRoot ||
-  LwObjectKind.conPane ||
+  LwObjectKind.connectorPane ||
   LwObjectKind.annex ||
   LwObjectKind.tabPage ||
   LwObjectKind.controlGroup => SceneRole.terminal,

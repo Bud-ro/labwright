@@ -30,7 +30,7 @@ pub fn isComputed(S: type, comptime name: []const u8) bool {
 
 /// DRAFT: Whether `T` is the struct of the members of a more general kind, which a struct of a kind leads with.
 pub fn isBase(T: type) bool {
-    return T == Node or T == Structure or T == Terminal or T == Cosm or T == Part or links.isBase(T);
+    return T == Node or T == Structure or T == Terminal or T == Graphic or T == Part or links.isBase(T);
 }
 
 /// DRAFT: The members of `Object` that hold what the file stores outside its fields.
@@ -113,10 +113,10 @@ pub const Object = extern struct {
         conditional_terminal: *ConditionalTerminal,
         in_place_element_structure: *InPlaceElementStructure,
         border_node: *BorderNode,
-        poser_interface: *PoserInterface,
+        border_node_pair: *BorderNodePair,
         root: *Root,
         panel_root: *PanelRoot,
-        con_pane: *ConPane,
+        connector_pane: *ConnectorPane,
         annex: *Annex,
         tab_page: *TabPage,
         control_group: *ControlGroup,
@@ -210,7 +210,7 @@ pub const Object = extern struct {
         compound_arithmetic = 0x006c,
         compound_arithmetic_terminal = 0x006d,
         root = 0x007e,
-        con_pane = 0x007f,
+        connector_pane = 0x007f,
         property_node = 0x008c,
         property_terminal = 0x008d,
         ref_error_terminal = 0x008e,
@@ -395,10 +395,10 @@ pub const Object = extern struct {
         conditional_terminal,
         in_place_element_structure,
         border_node,
-        poser_interface,
+        border_node_pair,
         root,
         panel_root,
-        con_pane,
+        connector_pane,
         annex,
         tab_page,
         control_group,
@@ -527,12 +527,12 @@ pub const PanelRoot = extern struct {
     member_list: Slice(*const Object) = .empty,
     /// DRAFT: the pane that holds the others
     pane_hierarchy: ?*const Object = null,
-    con_pane: ?*const Object = null,
+    connector_pane: ?*const Object = null,
     key_mapping_list: ?*const Object = null,
 };
 
 /// DRAFT: The connector pane of a VI.
-pub const ConPane = extern struct {
+pub const ConnectorPane = extern struct {
     // TODO: not decoded.
     con_id: i32 = 0,
 };
@@ -778,19 +778,19 @@ pub const Structure = extern struct {
 /// DRAFT: An In Place Element structure: the pairs of nodes on its border.
 pub const InPlaceElementStructure = extern struct {
     structure: Structure = .{},
-    /// DRAFT: the poser interfaces that each pair a node on the left of its border with one on the right
+    /// DRAFT: the pairs that each join a node on the left of its border with one on the right
     border_node_pairs: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: A node on the border of an In Place Element structure.
 pub const BorderNode = extern struct {
     node: Node = .{},
-    /// DRAFT: the poser interface that pairs it with the node on the other side of the border
-    poser_ref: ?*const Object = null,
+    /// DRAFT: the pair that joins it to the node on the other side of the border
+    border_node_pair: ?*const Object = null,
 };
 
 /// DRAFT: A pair of nodes on the border of an In Place Element structure.
-pub const PoserInterface = extern struct {
+pub const BorderNodePair = extern struct {
     /// DRAFT: the node on the left, by which the value the pair works on enters
     left_border_node: ?*const Object = null,
     /// DRAFT: the node on the right, by which the value leaves
@@ -1093,21 +1093,21 @@ pub const ShiftRegister = extern struct {
     };
 };
 
-/// DRAFT: What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or
+/// DRAFT: What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or
 /// an attachment arrow.
-pub const Cosm = extern struct {
+pub const Graphic = extern struct {
     // TODO: not decoded.
     how_grow: u32 = 0,
     // TODO: not decoded.
     master_part: i32 = 0,
     /// DRAFT: the image the object is drawn with
-    image_res_id: CosmImage = .{},
+    image_res_id: GraphicImage = .{},
 };
 
 /// DRAFT: The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
 /// resources.
-pub const CosmImage = extern struct {
-    pub const record: catalog.RecordKind = .cosm_image;
+pub const GraphicImage = extern struct {
+    pub const record: catalog.RecordKind = .graphic_image;
 
     // TODO: not decoded; 0 or negative, the ids of LabVIEW's own images among them.
     image_res_id: i32 = 0,
@@ -1146,7 +1146,7 @@ pub const Label = extern struct {
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Part){.text_record};
-    cosm: Cosm = .{},
+    graphic: Graphic = .{},
     // TODO: what part of its owner it is; of a label, 16 on the label of the object that owns it and 82 on its
     // caption; other values are not established.
     part_role: i32 = 0,
@@ -1176,7 +1176,7 @@ pub const Constant = extern struct {
 pub const Control = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Control){.label};
 
-    cosm: Cosm = .{},
+    graphic: Graphic = .{},
     parts: Slice(*const Object) = .empty,
     // TODO: not decoded.
     part_role: i32 = 0,
@@ -1256,14 +1256,14 @@ pub const TabPage = extern struct {
 
 /// DRAFT: A group of controls of a front panel, which moves them as one.
 pub const ControlGroup = extern struct {
-    cosm: Cosm = .{},
+    graphic: Graphic = .{},
     /// DRAFT: the controls of the group
     parts: Slice(*const Object) = .empty,
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.
 pub const Arrow = extern struct {
-    cosm: Cosm = .{},
+    graphic: Graphic = .{},
     fg_color: Color = .{},
     background_color: Color = .{},
     /// DRAFT: the object the arrow points at
@@ -1278,7 +1278,7 @@ pub const TipStrip = extern struct {
 };
 
 pub const Pane = extern struct {
-    cosm: Cosm = .{},
+    graphic: Graphic = .{},
     parts: Slice(*const Object) = .empty,
     // TODO: not decoded.
     pane_flags: u32 = 0,

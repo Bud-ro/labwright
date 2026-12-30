@@ -218,7 +218,7 @@ fn sliceTag(E: type) []const u8 {
 }
 
 comptime {
-    @setEvalBranchQuota(1 << 24);
+    @setEvalBranchQuota(1 << 25);
     for (reached, 0..) |A, i| {
         for (reached[0..i]) |B| {
             if (category(A) != .slice and category(B) != .slice and std.mem.eql(u8, nameOf(A), nameOf(B))) @compileError("two types of the C interface are named " ++ nameOf(A));

@@ -47,7 +47,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .poser_interface, .root, .panel_root, .con_pane, .annex, .tab_page, .control_group => {},
+            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .constant, .dco, .pane, .arrow, .tip_strip, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group => {},
         }
     }
 };
@@ -316,10 +316,10 @@ fn nthOfRole(n: *const Object, s: *const Object, role: Role, k: usize) ?*const O
 // TODO: what the terminals of the border nodes of the other classes are is not decoded.
 fn inPlace(o: *const Object) void {
     if (o.kind != .in_place_element_structure) return;
-    for (o.as.in_place_element_structure.border_node_pairs.items()) |poser| {
-        if (poser.kind != .poser_interface) continue;
-        const left = poser.as.poser_interface.left_border_node orelse continue;
-        const right = poser.as.poser_interface.right_border_node orelse continue;
+    for (o.as.in_place_element_structure.border_node_pairs.items()) |joined| {
+        if (joined.kind != .border_node_pair) continue;
+        const left = joined.as.border_node_pair.left_border_node orelse continue;
+        const right = joined.as.border_node_pair.right_border_node orelse continue;
         if (left.class != .decompose_cluster_node or right.class != .decompose_cluster_node) continue;
         for ([_]*const Object{ left, right }) |n| {
             for (n.as.node.terminals.items()) |t| {

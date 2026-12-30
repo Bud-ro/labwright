@@ -151,7 +151,7 @@ extension type const LwFieldId(int value) {
   static const clumpNum = LwFieldId(58);
   static const conId = LwFieldId(67);
   static const conNum = LwFieldId(68);
-  static const conPane = LwFieldId(69);
+  static const connectorPane = LwFieldId(69);
   static const connectorTm = LwFieldId(72);
   static const typeBounds = LwFieldId(74);
   static const dBounds = LwFieldId(76);
@@ -210,7 +210,7 @@ extension type const LwFieldId(int value) {
   static const privDataList = LwFieldId(236);
   static const rsrcId = LwFieldId(248);
   static const root = LwFieldId(245);
-  static const rtPopupString = LwFieldId(250);
+  static const runTimeMenu = LwFieldId(250);
   static const shortCount = LwFieldId(262);
   static const signals = LwFieldId(264);
   static const srcDcoRef = LwFieldId(275);
@@ -248,7 +248,7 @@ extension type const LwFieldId(int value) {
   static const borderNodePairs = LwFieldId(454);
   static const leftBorderNode = LwFieldId(455);
   static const rightBorderNode = LwFieldId(456);
-  static const poserRef = LwFieldId(463);
+  static const borderNodePair = LwFieldId(463);
   static const dataValRefDcoRef = LwFieldId(464);
   static const tunnelLinkRef = LwFieldId(482);
   static const compressedWireTable = LwFieldId(487);
@@ -332,7 +332,7 @@ extension type const LwFieldId(int value) {
     58 => 'clumpNum',
     67 => 'conId',
     68 => 'conNum',
-    69 => 'conPane',
+    69 => 'connectorPane',
     72 => 'connectorTm',
     74 => 'typeBounds',
     76 => 'dBounds',
@@ -391,7 +391,7 @@ extension type const LwFieldId(int value) {
     236 => 'privDataList',
     248 => 'rsrcId',
     245 => 'root',
-    250 => 'rtPopupString',
+    250 => 'runTimeMenu',
     262 => 'shortCount',
     264 => 'signals',
     275 => 'srcDcoRef',
@@ -429,7 +429,7 @@ extension type const LwFieldId(int value) {
     454 => 'borderNodePairs',
     455 => 'leftBorderNode',
     456 => 'rightBorderNode',
-    463 => 'poserRef',
+    463 => 'borderNodePair',
     464 => 'dataValRefDcoRef',
     482 => 'tunnelLinkRef',
     487 => 'compressedWireTable',
@@ -603,10 +603,10 @@ enum LwObjectKind {
   conditionalTerminal,
   inPlaceElementStructure,
   borderNode,
-  poserInterface,
+  borderNodePair,
   root,
   panelRoot,
-  conPane,
+  connectorPane,
   annex,
   tabPage,
   controlGroup,
@@ -709,7 +709,7 @@ extension type const LwObjectClass(int value) {
   static const compoundArithmetic = LwObjectClass(108);
   static const compoundArithmeticTerminal = LwObjectClass(109);
   static const root = LwObjectClass(126);
-  static const conPane = LwObjectClass(127);
+  static const connectorPane = LwObjectClass(127);
   static const propertyNode = LwObjectClass(140);
   static const propertyTerminal = LwObjectClass(141);
   static const refErrorTerminal = LwObjectClass(142);
@@ -931,7 +931,7 @@ extension type const LwObjectClass(int value) {
     108 => 'compoundArithmetic',
     109 => 'compoundArithmeticTerminal',
     126 => 'root',
-    127 => 'conPane',
+    127 => 'connectorPane',
     140 => 'propertyNode',
     141 => 'propertyTerminal',
     142 => 'refErrorTerminal',
@@ -5250,10 +5250,10 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwConditionalTerminalStruct> conditionalTerminal;
   external Pointer<LwInPlaceElementStructureStruct> inPlaceElementStructure;
   external Pointer<LwBorderNodeStruct> borderNode;
-  external Pointer<LwPoserInterfaceStruct> poserInterface;
+  external Pointer<LwBorderNodePairStruct> borderNodePair;
   external Pointer<LwRootStruct> root;
   external Pointer<LwPanelRootStruct> panelRoot;
-  external Pointer<LwConPaneStruct> conPane;
+  external Pointer<LwConnectorPaneStruct> connectorPane;
   external Pointer<LwAnnexStruct> annex;
   external Pointer<LwTabPageStruct> tabPage;
   external Pointer<LwControlGroupStruct> controlGroup;
@@ -5491,8 +5491,8 @@ final class LwObject extends LwView {
   LwBorderNode? get borderNode => _u8(address + 2) == 33 ? LwBorderNode._(_ptr(address + 64), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPoserInterface? get poserInterface =>
-      _u8(address + 2) == 34 ? LwPoserInterface._(_ptr(address + 64), _owner) : null;
+  LwBorderNodePair? get borderNodePair =>
+      _u8(address + 2) == 34 ? LwBorderNodePair._(_ptr(address + 64), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwRoot? get root => _u8(address + 2) == 35 ? LwRoot._(_ptr(address + 64), _owner) : null;
@@ -5501,7 +5501,7 @@ final class LwObject extends LwView {
   LwPanelRoot? get panelRoot => _u8(address + 2) == 36 ? LwPanelRoot._(_ptr(address + 64), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConPane? get conPane => _u8(address + 2) == 37 ? LwConPane._(_ptr(address + 64), _owner) : null;
+  LwConnectorPane? get connectorPane => _u8(address + 2) == 37 ? LwConnectorPane._(_ptr(address + 64), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwAnnex? get annex => _u8(address + 2) == 38 ? LwAnnex._(_ptr(address + 64), _owner) : null;
@@ -5574,10 +5574,10 @@ final class LwObject extends LwView {
     ('conditional_terminal', _ref('ConditionalTerminal', conditionalTerminal)),
     ('in_place_element_structure', _ref('InPlaceElementStructure', inPlaceElementStructure)),
     ('border_node', _ref('BorderNode', borderNode)),
-    ('poser_interface', _ref('PoserInterface', poserInterface)),
+    ('border_node_pair', _ref('BorderNodePair', borderNodePair)),
     ('root', _ref('Root', root)),
     ('panel_root', _ref('PanelRoot', panelRoot)),
-    ('con_pane', _ref('ConPane', conPane)),
+    ('connector_pane', _ref('ConnectorPane', connectorPane)),
     ('annex', _ref('Annex', annex)),
     ('tab_page', _ref('TabPage', tabPage)),
     ('control_group', _ref('ControlGroup', controlGroup)),
@@ -7488,7 +7488,7 @@ final class LwPropertyItem extends LwView {
   List<(String, Object?)> get memberValues => [('prop_item_name', propItemName), ('prop_item_code', propItemCode)];
 }
 
-final class LwCosmImageStruct extends Struct {
+final class LwGraphicImageStruct extends Struct {
   @Int32()
   external int imageResId;
   @Int32()
@@ -7497,8 +7497,8 @@ final class LwCosmImageStruct extends Struct {
 
 /// The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of
 /// resources.
-final class LwCosmImage extends LwView {
-  LwCosmImage._(super.address, super.owner) : super._();
+final class LwGraphicImage extends LwView {
+  LwGraphicImage._(super.address, super.owner) : super._();
 
   int get imageResId => _i32(address);
   int get imageInternalsResId => _i32(address + 4);
@@ -7510,30 +7510,30 @@ final class LwCosmImage extends LwView {
   ];
 }
 
-final class LwCosmStruct extends Struct {
+final class LwGraphicStruct extends Struct {
   @Uint32()
   external int howGrow;
   @Int32()
   external int masterPart;
-  external LwCosmImageStruct imageResId;
+  external LwGraphicImageStruct imageResId;
 }
 
-/// What every graphic object of LabVIEW, a cosm, holds: a part of a control, a label, a control, a pane or an
+/// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an
 /// attachment arrow.
-final class LwCosm extends LwView {
-  LwCosm._(super.address, super.owner) : super._();
+final class LwGraphic extends LwView {
+  LwGraphic._(super.address, super.owner) : super._();
 
   int get howGrow => _u32(address);
   int get masterPart => _i32(address + 4);
 
   /// the image the object is drawn with
-  LwCosmImage get imageResId => LwCosmImage._(address + 8, _owner);
+  LwGraphicImage get imageResId => LwGraphicImage._(address + 8, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('how_grow', howGrow),
     ('master_part', masterPart),
-    ('image_res_id', _ref('CosmImage', imageResId)),
+    ('image_res_id', _ref('GraphicImage', imageResId)),
   ];
 }
 
@@ -7575,7 +7575,7 @@ final class LwText extends LwView {
 }
 
 final class LwPartStruct extends Struct {
-  external LwCosmStruct cosm;
+  external LwGraphicStruct graphic;
   @Int32()
   external int partRole;
   external LwColorStruct fgColor;
@@ -7592,7 +7592,7 @@ final class LwPartStruct extends Struct {
 final class LwPart extends LwView {
   LwPart._(super.address, super.owner) : super._();
 
-  LwCosm get cosm => LwCosm._(address, _owner);
+  LwGraphic get graphic => LwGraphic._(address, _owner);
   int get partRole => _i32(address + 16);
   LwColor get fgColor => LwColor._(address + 20, _owner);
   LwColor get backgroundColor => LwColor._(address + 25, _owner);
@@ -7612,7 +7612,7 @@ final class LwPart extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('cosm', _ref('Cosm', cosm)),
+    ('graphic', _ref('Graphic', graphic)),
     ('part_role', partRole),
     ('fg_color', _ref('Color', fgColor)),
     ('background_color', _ref('Color', backgroundColor)),
@@ -7668,7 +7668,7 @@ final class LwConstant extends LwView {
 }
 
 final class LwControlStruct extends Struct {
-  external LwCosmStruct cosm;
+  external LwGraphicStruct graphic;
   external LwSliceStruct parts;
   @Int32()
   external int partRole;
@@ -7698,7 +7698,7 @@ final class LwControlStruct extends Struct {
 final class LwControl extends LwView {
   LwControl._(super.address, super.owner) : super._();
 
-  LwCosm get cosm => LwCosm._(address, _owner);
+  LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
   int get partRole => _i32(address + 32);
@@ -7747,7 +7747,7 @@ final class LwControl extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('cosm', _ref('Cosm', cosm)),
+    ('graphic', _ref('Graphic', graphic)),
     ('parts', _refs('Object', parts)),
     ('part_role', partRole),
     ('mouse_wheel_support', mouseWheelSupport),
@@ -7807,7 +7807,7 @@ final class LwDco extends LwView {
 }
 
 final class LwPaneStruct extends Struct {
-  external LwCosmStruct cosm;
+  external LwGraphicStruct graphic;
   external LwSliceStruct parts;
   @Uint32()
   external int paneFlags;
@@ -7820,7 +7820,7 @@ final class LwPaneStruct extends Struct {
 final class LwPane extends LwView {
   LwPane._(super.address, super.owner) : super._();
 
-  LwCosm get cosm => LwCosm._(address, _owner);
+  LwGraphic get graphic => LwGraphic._(address, _owner);
   List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
   int get paneFlags => _u32(address + 32);
@@ -7832,7 +7832,7 @@ final class LwPane extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('cosm', _ref('Cosm', cosm)),
+    ('graphic', _ref('Graphic', graphic)),
     ('parts', _refs('Object', parts)),
     ('pane_flags', paneFlags),
     ('min_pane_size', _ref('Point', minPaneSize)),
@@ -7843,7 +7843,7 @@ final class LwPane extends LwView {
 }
 
 final class LwArrowStruct extends Struct {
-  external LwCosmStruct cosm;
+  external LwGraphicStruct graphic;
   external LwColorStruct fgColor;
   external LwColorStruct backgroundColor;
   external Pointer<LwObjectStruct> attachedObjectRef;
@@ -7853,7 +7853,7 @@ final class LwArrowStruct extends Struct {
 final class LwArrow extends LwView {
   LwArrow._(super.address, super.owner) : super._();
 
-  LwCosm get cosm => LwCosm._(address, _owner);
+  LwGraphic get graphic => LwGraphic._(address, _owner);
   LwColor get fgColor => LwColor._(address + 16, _owner);
   LwColor get backgroundColor => LwColor._(address + 21, _owner);
 
@@ -7862,7 +7862,7 @@ final class LwArrow extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('cosm', _ref('Cosm', cosm)),
+    ('graphic', _ref('Graphic', graphic)),
     ('fg_color', _ref('Color', fgColor)),
     ('background_color', _ref('Color', backgroundColor)),
     ('attached_object_ref', _ref('Object', attachedObjectRef)),
@@ -7964,7 +7964,7 @@ final class LwInPlaceElementStructure extends LwView {
 
   LwStructure get structure => LwStructure._(address, _owner);
 
-  /// the poser interfaces that each pair a node on the left of its border with one on the right
+  /// the pairs that each join a node on the left of its border with one on the right
   List<LwObject> get borderNodePairs =>
       LwSlice<LwObject>._(address + 184, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
@@ -7977,7 +7977,7 @@ final class LwInPlaceElementStructure extends LwView {
 
 final class LwBorderNodeStruct extends Struct {
   external LwNodeStruct node;
-  external Pointer<LwObjectStruct> poserRef;
+  external Pointer<LwObjectStruct> borderNodePair;
 }
 
 /// A node on the border of an In Place Element structure.
@@ -7986,21 +7986,24 @@ final class LwBorderNode extends LwView {
 
   LwNode get node => LwNode._(address, _owner);
 
-  /// the poser interface that pairs it with the node on the other side of the border
-  LwObject? get poserRef => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
+  /// the pair that joins it to the node on the other side of the border
+  LwObject? get borderNodePair => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('poser_ref', _ref('Object', poserRef))];
+  List<(String, Object?)> get memberValues => [
+    ('node', _ref('Node', node)),
+    ('border_node_pair', _ref('Object', borderNodePair)),
+  ];
 }
 
-final class LwPoserInterfaceStruct extends Struct {
+final class LwBorderNodePairStruct extends Struct {
   external Pointer<LwObjectStruct> leftBorderNode;
   external Pointer<LwObjectStruct> rightBorderNode;
 }
 
 /// A pair of nodes on the border of an In Place Element structure.
-final class LwPoserInterface extends LwView {
-  LwPoserInterface._(super.address, super.owner) : super._();
+final class LwBorderNodePair extends LwView {
+  LwBorderNodePair._(super.address, super.owner) : super._();
 
   /// the node on the left, by which the value the pair works on enters
   LwObject? get leftBorderNode => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
@@ -8054,7 +8057,7 @@ final class LwPanelRootStruct extends Struct {
   external int mouseWheelSupport;
   external LwSliceStruct memberList;
   external Pointer<LwObjectStruct> paneHierarchy;
-  external Pointer<LwObjectStruct> conPane;
+  external Pointer<LwObjectStruct> connectorPane;
   external Pointer<LwObjectStruct> keyMappingList;
 }
 
@@ -8070,7 +8073,7 @@ final class LwPanelRoot extends LwView {
 
   /// the pane that holds the others
   LwObject? get paneHierarchy => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
-  LwObject? get conPane => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
+  LwObject? get connectorPane => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
   LwObject? get keyMappingList => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -8078,19 +8081,19 @@ final class LwPanelRoot extends LwView {
     ('mouse_wheel_support', mouseWheelSupport),
     ('member_list', _refs('Object', memberList)),
     ('pane_hierarchy', _ref('Object', paneHierarchy)),
-    ('con_pane', _ref('Object', conPane)),
+    ('connector_pane', _ref('Object', connectorPane)),
     ('key_mapping_list', _ref('Object', keyMappingList)),
   ];
 }
 
-final class LwConPaneStruct extends Struct {
+final class LwConnectorPaneStruct extends Struct {
   @Int32()
   external int conId;
 }
 
 /// The connector pane of a VI.
-final class LwConPane extends LwView {
-  LwConPane._(super.address, super.owner) : super._();
+final class LwConnectorPane extends LwView {
+  LwConnectorPane._(super.address, super.owner) : super._();
 
   int get conId => _i32(address);
 
@@ -8139,7 +8142,7 @@ final class LwTabPage extends LwView {
 }
 
 final class LwControlGroupStruct extends Struct {
-  external LwCosmStruct cosm;
+  external LwGraphicStruct graphic;
   external LwSliceStruct parts;
 }
 
@@ -8147,14 +8150,17 @@ final class LwControlGroupStruct extends Struct {
 final class LwControlGroup extends LwView {
   LwControlGroup._(super.address, super.owner) : super._();
 
-  LwCosm get cosm => LwCosm._(address, _owner);
+  LwGraphic get graphic => LwGraphic._(address, _owner);
 
   /// the controls of the group
   List<LwObject> get parts =>
       LwSlice<LwObject>._(address + 16, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('cosm', _ref('Cosm', cosm)), ('parts', _refs('Object', parts))];
+  List<(String, Object?)> get memberValues => [
+    ('graphic', _ref('Graphic', graphic)),
+    ('parts', _refs('Object', parts)),
+  ];
 }
 
 final class LwIconEditLayerPictureStruct extends Struct {
@@ -8692,8 +8698,8 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Tunnel' => LwTunnel._(address, owner).memberValues,
   'ShiftRegister' => LwShiftRegister._(address, owner).memberValues,
   'PropertyItem' => LwPropertyItem._(address, owner).memberValues,
-  'CosmImage' => LwCosmImage._(address, owner).memberValues,
-  'Cosm' => LwCosm._(address, owner).memberValues,
+  'GraphicImage' => LwGraphicImage._(address, owner).memberValues,
+  'Graphic' => LwGraphic._(address, owner).memberValues,
   'Text' => LwText._(address, owner).memberValues,
   'Part' => LwPart._(address, owner).memberValues,
   'Label' => LwLabel._(address, owner).memberValues,
@@ -8710,10 +8716,10 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'ConditionalTerminal' => LwConditionalTerminal._(address, owner).memberValues,
   'InPlaceElementStructure' => LwInPlaceElementStructure._(address, owner).memberValues,
   'BorderNode' => LwBorderNode._(address, owner).memberValues,
-  'PoserInterface' => LwPoserInterface._(address, owner).memberValues,
+  'BorderNodePair' => LwBorderNodePair._(address, owner).memberValues,
   'Root' => LwRoot._(address, owner).memberValues,
   'PanelRoot' => LwPanelRoot._(address, owner).memberValues,
-  'ConPane' => LwConPane._(address, owner).memberValues,
+  'ConnectorPane' => LwConnectorPane._(address, owner).memberValues,
   'Annex' => LwAnnex._(address, owner).memberValues,
   'TabPage' => LwTabPage._(address, owner).memberValues,
   'ControlGroup' => LwControlGroup._(address, owner).memberValues,
@@ -8878,8 +8884,8 @@ Map<String, int> get lwStructSizes => {
   'Tunnel': sizeOf<LwTunnelStruct>(),
   'ShiftRegister': sizeOf<LwShiftRegisterStruct>(),
   'PropertyItem': sizeOf<LwPropertyItemStruct>(),
-  'CosmImage': sizeOf<LwCosmImageStruct>(),
-  'Cosm': sizeOf<LwCosmStruct>(),
+  'GraphicImage': sizeOf<LwGraphicImageStruct>(),
+  'Graphic': sizeOf<LwGraphicStruct>(),
   'Text': sizeOf<LwTextStruct>(),
   'Part': sizeOf<LwPartStruct>(),
   'Label': sizeOf<LwLabelStruct>(),
@@ -8896,10 +8902,10 @@ Map<String, int> get lwStructSizes => {
   'ConditionalTerminal': sizeOf<LwConditionalTerminalStruct>(),
   'InPlaceElementStructure': sizeOf<LwInPlaceElementStructureStruct>(),
   'BorderNode': sizeOf<LwBorderNodeStruct>(),
-  'PoserInterface': sizeOf<LwPoserInterfaceStruct>(),
+  'BorderNodePair': sizeOf<LwBorderNodePairStruct>(),
   'Root': sizeOf<LwRootStruct>(),
   'PanelRoot': sizeOf<LwPanelRootStruct>(),
-  'ConPane': sizeOf<LwConPaneStruct>(),
+  'ConnectorPane': sizeOf<LwConnectorPaneStruct>(),
   'Annex': sizeOf<LwAnnexStruct>(),
   'TabPage': sizeOf<LwTabPageStruct>(),
   'ControlGroup': sizeOf<LwControlGroupStruct>(),
