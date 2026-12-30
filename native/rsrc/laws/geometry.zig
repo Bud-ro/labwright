@@ -143,6 +143,62 @@ const Walked = struct {
     }
 };
 
+/// DRAFT: The places in the turns of route `r` of the points between its runs that its marks name.
+fn marked(r: lw.geometry.Route, buf: []usize) []usize {
+    var at: usize = 0;
+    var n: usize = 0;
+    for (r.marks.items(), 0..) |m, i| {
+        at += m + @intFromBool(i > 0);
+        if (n < buf.len) {
+            buf[n] = at;
+            n += 1;
+        }
+    }
+    return buf[0..n];
+}
+
+const max_marks = 256;
+
+const MarksMeetEnds = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *MarksMeetEnds, o: *const lw.tree.Object) void {
+        if (o.kind != .wire) return;
+        const w = o.as.wire;
+        const r = w.compressed_wire_table;
+        if (r.shape != .tree or w.segments.len == 0) return;
+        var buf: [max_marks]usize = undefined;
+        for (marked(r, &buf)) |k| {
+            if (k >= w.segments.len) {
+                s.ctx.fail("a mark of wire {d} names point {d} of {d} runs", .{ o.oid, k, w.segments.len });
+                continue;
+            }
+            const p = w.segments.items()[k].to;
+            for (w.terminals.items()) |end| {
+                const t = end orelse continue;
+                if (placed(t) and std.meta.eql(t.as.terminal_holder.attach, p)) break;
+            } else s.ctx.fail("no end of wire {d} meets the point {d} its marks name", .{ o.oid, k });
+        }
+    }
+};
+
+const StraightAtMarks = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *StraightAtMarks, o: *const lw.tree.Object) void {
+        if (o.kind != .wire) return;
+        const r = o.as.wire.compressed_wire_table;
+        if (r.shape != .tree) return;
+        var buf: [max_marks]usize = undefined;
+        const at = marked(r, &buf);
+        for (r.turns.items(), 0..) |t, k| {
+            if (t == .straight and std.mem.findScalar(usize, at, k) == null) s.ctx.fail("the tree of wire {d} goes straight at point {d}, which its marks do not name", .{ o.oid, k });
+        }
+    }
+};
+
 const AxisAligned = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -303,13 +359,15 @@ pub const laws = [_]law.Spec{
     .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the last_signal_kind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 362, .violations = 526, .reason = "526 nodes of 46 built-in functions that the catalog does not name yet" } },
-    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 82, .violations = 106, .reason = "68 paths from constants, whose first point no rule found places, 12 from Scan From String, 11 from terminals of built-in functions, 4 others, and 11 paths that turn other than positive or negative" } },
-    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 349, .violations = 792, .reason = "43 ends of trees from constants and 6 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 458 of trees that store marks, 77 of trees from terminals of built-in functions and 208 of trees from other terminals" } },
-    .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .vi = check(Walked) }, .expect = .{ .documents = 480, .violations = 1084, .reason = "1073 trees that store marks and turn by unknown_2, and 11 paths that turn other than positive or negative" } },
+    .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 77, .violations = 99, .reason = "68 paths from constants, whose first point no rule found places, 12 from Scan From String, 11 from terminals of built-in functions and 4 others, and 4 routes of two ends with marks that fork and go back, which are not walked" } },
+    .{ .name = "trees_reach_ends", .statement = "a leaf of the tree of a walked wire meets each of its ends that is placed", .check = .{ .vi = check(TreesReach) }, .expect = .{ .documents = 169, .violations = 369, .reason = "43 ends of trees from constants and 6 from feedback nodes (class 0x144), whose first point no rule found places and is not found from the other ends alone, 35 of trees that store marks, 77 of trees from terminals of built-in functions and 208 of trees from other terminals" } },
+    .{ .name = "routes_walked", .statement = "every wire with a route and a placed first end has segments", .check = .{ .vi = check(Walked) }, .expect = .{ .documents = 2, .violations = 4, .reason = "4 routes of two ends with marks that fork and go back, which decode as paths" } },
     .{ .name = "ends_on_segments", .statement = "every end of a wire lies at the start of the wire's first segment, for its first end, or at the end of the segment it names, and is one of the wire's ends", .check = .{ .vi = check(EndsOnSegments) } },
     .{ .name = "wire_depth_in_range", .statement = "every wire that records a last_signal_kind records a depth from 1 to 6", .check = .{ .vi = check(Depths) }, .expect = .{ .documents = 2, .violations = 2, .reason = "two DCAF editor VIs each carry a wire whose last_signal_kind gives depth 7" } },
     .{ .name = "indexing_splits_nets", .statement = "the wires of the sides of a tunnel whose indexer indexes are in different nets", .check = .{ .vi = check(Indexing) } },
     .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it, from the attach of their first end to that of their last", .check = .{ .vi = basicRoutes } },
+    .{ .name = "marks_meet_ends", .statement = "each point between the runs of a walked tree that its marks name, the first after as many runs as the first mark and each other one run more than its mark after the one before, is where an end of the wire meets it", .check = .{ .vi = check(MarksMeetEnds) }, .expect = .{ .documents = 8, .violations = 14, .reason = "of the 1,821 points the marks of walked trees name, 14 of 8 documents that no end is found to meet" } },
+    .{ .name = "routes_straight_at_marks", .statement = "a tree goes straight on between two runs only at a point its marks name", .check = .{ .vi = check(StraightAtMarks) } },
     .{ .name = "segments_axis_aligned", .statement = "every segment of a wire is horizontal or vertical", .check = .{ .vi = check(AxisAligned) } },
     .{ .name = "routes_read", .statement = "every compressed_wire_table of a wire is read as its route, one that encode writes back to the same bytes", .check = .{ .vi = check(RoutesRead) }, .expect = .{ .documents = 1, .violations = 2, .reason = "the 2 broken wires of a snippet whose tables hold more lengths than runs" } },
     .{ .name = "route_shapes_fit_ends", .statement = "a wire whose route is a point or a path has two ends, and one whose route is a tree three or more", .check = .{ .vi = check(RouteShapes) }, .expect = .{ .documents = 8, .violations = 15, .reason = "10 wires of one end whose route is a tree, in 6 documents, and 5 wires of two ends, in 2 documents, whose route is a tree that stores marks" } },

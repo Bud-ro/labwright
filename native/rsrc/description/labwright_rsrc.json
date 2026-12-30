@@ -1156,7 +1156,7 @@
   {"kind":"enum","name":"RouteTurn","c_name":"lw_route_turn","backing":"u8","bits":8,"doc":"What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others left for `back`, a direction that goes back the way the route came becoming left.","values":[
    {"name":"positive","value":0,"doc":"turn toward the right or down"},
    {"name":"negative","value":1,"doc":"turn toward the left or up"},
-   {"name":"unknown_2","value":2},
+   {"name":"straight","value":2,"doc":"go on in the same direction, past a point where an end meets the route"},
    {"name":"back","value":3,"doc":"return to the latest fork with a direction not yet taken, and take it"},
    {"name":"cross","value":4,"doc":"fork up, down and right"},
    {"name":"down_right","value":5,"doc":"fork down and right"},
@@ -1168,7 +1168,8 @@
    {"name":"down_right","value":2},
    {"name":"up_right","value":3},
    {"name":"up_down","value":4},
-   {"name":"start","value":5}]},
+   {"name":"start","value":5},
+   {"name":"through","value":6,"doc":"an end of the wire meets the route at the point, which its marks name, and the route goes on"}]},
   {"kind":"enum","name":"CaseRangeBound","c_name":"lw_case_range_bound","backing":"u32","bits":32,"doc":"How one end of a range is bounded.","values":[
    {"name":"single","value":0,"doc":"one value, not a range"},
    {"name":"inclusive","value":1},
@@ -1926,7 +1927,7 @@
   {"kind":"struct","name":"Route","c_name":"lw_route","size":56,"align":8,"doc":"The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn a quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is not stored.","members":[
    {"name":"shape","type":{"ref":"RouteShape"},"offset":0},
    {"name":"start","type":{"ref":"Headings"},"offset":1,"doc":"the directions the first run leaves in: one, or several where a tree forks at its first point"},
-   {"name":"marks","type":{"slice":"u8"},"offset":8},
+   {"name":"marks","type":{"slice":"u8"},"offset":8,"doc":"of a tree, the points between its runs where an end of the wire meets it: the first after as many runs as the first mark, each other one run more than its mark after the one before"},
    {"name":"turns","type":{"slice":{"ref":"RouteTurn"}},"offset":24,"doc":"what the route does at the end of each run but the last"},
    {"name":"lengths","type":{"slice":"u16"},"offset":40,"doc":"the length of each run, in pixels"}]},
   {"kind":"struct","name":"Wire","c_name":"lw_wire","size":160,"align":8,"doc":"A signal, which LabVIEW draws as a wire: the terminals it joins.","members":[

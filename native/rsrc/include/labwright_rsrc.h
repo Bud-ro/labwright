@@ -1738,7 +1738,8 @@ typedef enum lw_route_turn : uint8_t {
   LW_ROUTE_TURN_POSITIVE = 0,
   // turn toward the left or up
   LW_ROUTE_TURN_NEGATIVE = 1,
-  LW_ROUTE_TURN_UNKNOWN_2 = 2,
+  // go on in the same direction, past a point where an end meets the route
+  LW_ROUTE_TURN_STRAIGHT = 2,
   // return to the latest fork with a direction not yet taken, and take it
   LW_ROUTE_TURN_BACK = 3,
   // fork up, down and right
@@ -1760,6 +1761,8 @@ typedef enum lw_segment_fork : uint8_t {
   LW_SEGMENT_FORK_UP_RIGHT = 3,
   LW_SEGMENT_FORK_UP_DOWN = 4,
   LW_SEGMENT_FORK_START = 5,
+  // an end of the wire meets the route at the point, which its marks name, and the route goes on
+  LW_SEGMENT_FORK_THROUGH = 6,
 } lw_segment_fork;
 
 // How one end of a range is bounded.
@@ -3383,6 +3386,8 @@ struct lw_route {
   lw_route_shape shape;
   // the directions the first run leaves in: one, or several where a tree forks at its first point
   lw_headings start;
+  // of a tree, the points between its runs where an end of the wire meets it: the first after as many runs as
+  // the first mark, each other one run more than its mark after the one before
   lw_slice_u8 marks;
   // what the route does at the end of each run but the last
   lw_slice_route_turn turns;

@@ -2424,7 +2424,9 @@ enum LwRouteTurn {
 
   /// turn toward the left or up
   negative,
-  unknown2,
+
+  /// go on in the same direction, past a point where an end meets the route
+  straight,
 
   /// return to the latest fork with a direction not yet taken, and take it
   back,
@@ -2456,6 +2458,9 @@ enum LwSegmentFork {
   upRight,
   upDown,
   start,
+
+  /// an end of the wire meets the route at the point, which its marks name, and the route goes on
+  through,
   ;
 
   int get value => index;
@@ -6743,6 +6748,9 @@ final class LwRoute extends LwView {
 
   /// the directions the first run leaves in: one, or several where a tree forks at its first point
   LwHeadings get start => LwHeadings(_u8(address + 1));
+
+  /// of a tree, the points between its runs where an end of the wire meets it: the first after as many runs as
+  /// the first mark, each other one run more than its mark after the one before
   Uint8List get marks => _u8s(address + 8, _owner);
 
   /// what the route does at the end of each run but the last
