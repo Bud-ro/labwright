@@ -620,6 +620,7 @@ enum LwObjectKind {
   annex,
   tabPage,
   controlGroup,
+  listItem,
   ;
 
   int get value => index;
@@ -767,6 +768,8 @@ extension type const LwObjectClass(int value) {
   static const subPanel = LwObjectClass(207);
   static const waveformNode = LwObjectClass(208);
   static const waveformNodeTerminal = LwObjectClass(209);
+
+  /// an item of a listbox, a table or a graph legend
   static const listItem = LwObjectClass(210);
   static const eventStructure = LwObjectClass(213);
   static const eventDataNode = LwObjectClass(214);
@@ -5411,6 +5414,7 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwAnnexStruct> annex;
   external Pointer<LwTabPageStruct> tabPage;
   external Pointer<LwControlGroupStruct> controlGroup;
+  external Pointer<LwListItemStruct> listItem;
 }
 
 final class LwObjectStruct extends Struct {
@@ -5678,6 +5682,9 @@ final class LwObject extends LwView {
   /// Null unless `kind` selects it.
   LwControlGroup? get controlGroup => _u8(address + 2) == 42 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
 
+  /// Null unless `kind` selects it.
+  LwListItem? get listItem => _u8(address + 2) == 43 ? LwListItem._(_ptr(address + 72), _owner) : null;
+
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 80, 32, LwField._, _owner);
 
@@ -5750,6 +5757,7 @@ final class LwObject extends LwView {
     ('annex', _ref('Annex', annex)),
     ('tab_page', _ref('TabPage', tabPage)),
     ('control_group', _ref('ControlGroup', controlGroup)),
+    ('list_item', _ref('ListItem', listItem)),
     ('rest', _refs('Field', rest)),
   ];
 }
@@ -7759,8 +7767,8 @@ final class LwGraphicStruct extends Struct {
   external LwSliceStruct images;
 }
 
-/// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an
-/// attachment arrow.
+/// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane, an item of a
+/// list or an attachment arrow.
 final class LwGraphic extends LwView {
   LwGraphic._(super.address, super.owner) : super._();
 
@@ -8522,6 +8530,34 @@ final class LwControlGroup extends LwView {
   ];
 }
 
+final class LwListItemStruct extends Struct {
+  external LwGraphicStruct graphic;
+  @Int32()
+  external int partRole;
+  external LwSliceStruct parts;
+  external Pointer<LwObjectStruct> label;
+}
+
+/// An item of a listbox, a table or a graph legend, one of its parts: the part that draws the item and its
+/// label.
+final class LwListItem extends LwView {
+  LwListItem._(super.address, super.owner) : super._();
+
+  LwGraphic get graphic => LwGraphic._(address, _owner);
+  LwPartRole get partRole => LwPartRole(_i32(address + 32));
+  List<LwObject> get parts =>
+      LwSlice<LwObject>._(address + 40, 8, (int e, LwDocument? o) => LwObject._(_ptr(e), o), _owner);
+  LwObject? get label => _maybe(_ptr(address + 56), (p) => LwObject._(p, _owner));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('graphic', _ref('Graphic', graphic)),
+    ('part_role', partRole),
+    ('parts', _refs('Object', parts)),
+    ('label', _ref('Object', label)),
+  ];
+}
+
 final class LwIconEditLayerPictureStruct extends Struct {
   @Uint32()
   external int form;
@@ -9200,6 +9236,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'Annex' => LwAnnex._(address, owner).memberValues,
   'TabPage' => LwTabPage._(address, owner).memberValues,
   'ControlGroup' => LwControlGroup._(address, owner).memberValues,
+  'ListItem' => LwListItem._(address, owner).memberValues,
   'IconEditLayerPicture' => LwIconEditLayerPicture._(address, owner).memberValues,
   'IconEditLayer' => LwIconEditLayer._(address, owner).memberValues,
   'TypeUnitTerm' => LwTypeUnitTerm._(address, owner).memberValues,
@@ -9394,6 +9431,7 @@ Map<String, int> get lwStructSizes => {
   'Annex': sizeOf<LwAnnexStruct>(),
   'TabPage': sizeOf<LwTabPageStruct>(),
   'ControlGroup': sizeOf<LwControlGroupStruct>(),
+  'ListItem': sizeOf<LwListItemStruct>(),
   'IconEditLayerPicture': sizeOf<LwIconEditLayerPictureStruct>(),
   'IconEditLayer': sizeOf<LwIconEditLayerStruct>(),
   'TypeUnitTerm': sizeOf<LwTypeUnitTermStruct>(),

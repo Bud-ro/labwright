@@ -136,6 +136,7 @@ pub const Object = extern struct {
         annex: *Annex,
         tab_page: *TabPage,
         control_group: *ControlGroup,
+        list_item: *ListItem,
     },
     /// DRAFT: the fields no member holds, in the order the file stores them
     rest: Slice(Field),
@@ -273,7 +274,7 @@ pub const Object = extern struct {
         sub_panel = 0x00cf,
         waveform_node = 0x00d0,
         waveform_node_terminal = 0x00d1,
-        // TODO: also read as legend_item in the front panel
+        /// DRAFT: an item of a listbox, a table or a graph legend
         list_item = 0x00d2,
         event_structure = 0x00d5,
         event_data_node = 0x00d6,
@@ -420,6 +421,7 @@ pub const Object = extern struct {
         annex,
         tab_page,
         control_group,
+        list_item,
 
         /// DRAFT: Whether the struct of the kind is `S` or leads with it, as the struct of every kind of node leads with
         /// `Node`.
@@ -1167,8 +1169,8 @@ pub const ShiftRegister = extern struct {
     };
 };
 
-/// DRAFT: What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or
-/// an attachment arrow.
+/// DRAFT: What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane, an item of
+/// a list or an attachment arrow.
 pub const Graphic = extern struct {
     // TODO: not decoded.
     how_grow: u32 = 0,
@@ -1409,6 +1411,16 @@ pub const ControlGroup = extern struct {
     graphic: Graphic = .{},
     /// DRAFT: the controls of the group
     parts: Slice(*const Object) = .empty,
+};
+
+/// DRAFT: An item of a listbox, a table or a graph legend, one of its parts: the part that draws the item and its
+/// label.
+pub const ListItem = extern struct {
+    graphic: Graphic = .{},
+    // TODO: 100 on every list item; what it says of the item is not established.
+    part_role: PartRole = @fromBackingInt(@intCast(0)),
+    parts: Slice(*const Object) = .empty,
+    label: ?*const Object = null,
 };
 
 /// DRAFT: The arrow from a comment to the object it is attached to.

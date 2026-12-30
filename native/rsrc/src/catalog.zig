@@ -380,6 +380,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .annex, .classes = &.{.annex} },
     .{ .kind = .tab_page, .classes = &.{.tab_page} },
     .{ .kind = .control_group, .classes = &.{.control_group} },
+    .{ .kind = .list_item, .classes = &.{.list_item} },
     .{ .kind = .border_node_pair, .classes = &.{ .data_val_ref_poser_interface, .array_poser_interface, .cluster_poser_interface, .match_poser_interface, .in_place_part018f } },
 };
 

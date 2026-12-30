@@ -274,7 +274,8 @@
    {"name":"connector_pane","value":39},
    {"name":"annex","value":40},
    {"name":"tab_page","value":41},
-   {"name":"control_group","value":42}]},
+   {"name":"control_group","value":42},
+   {"name":"list_item","value":43}]},
   {"kind":"enum","name":"PlacementSide","c_name":"lw_placement_side","backing":"u8","bits":8,"values":[
    {"name":"before","value":0},
    {"name":"after","value":1}]},
@@ -402,7 +403,7 @@
    {"name":"sub_panel","value":207},
    {"name":"waveform_node","value":208},
    {"name":"waveform_node_terminal","value":209},
-   {"name":"list_item","value":210},
+   {"name":"list_item","value":210,"doc":"an item of a listbox, a table or a graph legend"},
    {"name":"event_structure","value":213},
    {"name":"event_data_node","value":214},
    {"name":"event_data_terminal","value":215},
@@ -1691,7 +1692,7 @@
    {"name":"as","type":{"ref":"TypeAs"},"offset":32,"tag":"code"},
    {"name":"unknown","type":{"slice":"u8"},"offset":112}]},
   {"kind":"union","name":"ObjectFlags","c_name":"lw_object_flags","size":4,"align":4,"doc":"The obj_flags of an object: one word whose bits mean what the object's kind says, as no bit means one thing on the objects of every class. The member `kind` selects names the bits of its kind; an object whose kind names none selects `word`.","members":[
-   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,9,10,11,12,18,20,21,22,23,26,27,28,34,35,36,37,38,39,40,41,42],"doc":"the word as the file stores it, whatever the kind"},
+   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,9,10,11,12,18,20,21,22,23,26,27,28,34,35,36,37,38,39,40,41,42,43],"doc":"the word as the file stores it, whatever the kind"},
    {"name":"primitive","type":{"ref":"PrimitiveFlags"},"tags":[4]},
    {"name":"case_structure","type":{"ref":"CaseStructureFlags"},"tags":[13]},
    {"name":"terminal_holder","type":{"ref":"TerminalHolderFlags"},"tags":[14]},
@@ -1748,7 +1749,8 @@
    {"name":"connector_pane","type":{"pointer":{"ref":"ConnectorPane"}},"tags":[39]},
    {"name":"annex","type":{"pointer":{"ref":"Annex"}},"tags":[40]},
    {"name":"tab_page","type":{"pointer":{"ref":"TabPage"}},"tags":[41]},
-   {"name":"control_group","type":{"pointer":{"ref":"ControlGroup"}},"tags":[42]}]},
+   {"name":"control_group","type":{"pointer":{"ref":"ControlGroup"}},"tags":[42]},
+   {"name":"list_item","type":{"pointer":{"ref":"ListItem"}},"tags":[43]}]},
   {"kind":"struct","name":"Object","c_name":"lw_object","size":96,"align":8,"doc":"An object of a front panel or block diagram. Its oid is unique in the document. A member that `computed` does not name holds what the file stores: its class and oid, the members of its kind, the field a member named as a `catalog.FieldId` holds, which emit writes where its value differs from the member's default or `catalog.always` says LabVIEW writes it whatever its value, and in `rest` every other field.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"kind","type":{"ref":"ObjectKind"},"offset":2,"computed":true},
@@ -2117,7 +2119,7 @@
   {"kind":"struct","name":"GraphicImage","c_name":"lw_graphic_image","size":8,"align":4,"doc":"The image a graphic object is drawn with, as LabVIEW's record of class Image names it: by the ids of resources.","members":[
    {"name":"image_res_id","type":"i32","offset":0},
    {"name":"image_internals_res_id","type":"i32","offset":4}]},
-  {"kind":"struct","name":"Graphic","c_name":"lw_graphic","size":32,"align":8,"doc":"What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an attachment arrow.","members":[
+  {"kind":"struct","name":"Graphic","c_name":"lw_graphic","size":32,"align":8,"doc":"What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane, an item of a list or an attachment arrow.","members":[
    {"name":"how_grow","type":"u32","offset":0},
    {"name":"master_part","type":"i32","offset":4},
    {"name":"image_res_id","type":{"ref":"GraphicImage"},"offset":8,"doc":"the image the object is drawn with"},
@@ -2251,6 +2253,11 @@
   {"kind":"struct","name":"ControlGroup","c_name":"lw_control_group","size":48,"align":8,"doc":"A group of controls of a front panel, which moves them as one.","members":[
    {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
    {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":32,"doc":"the controls of the group"}]},
+  {"kind":"struct","name":"ListItem","c_name":"lw_list_item","size":64,"align":8,"doc":"An item of a listbox, a table or a graph legend, one of its parts: the part that draws the item and its label.","members":[
+   {"name":"graphic","type":{"ref":"Graphic"},"offset":0,"base":true},
+   {"name":"part_role","type":{"ref":"PartRole"},"offset":32},
+   {"name":"parts","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":40},
+   {"name":"label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":56}]},
   {"kind":"struct","name":"IconEditLayerPicture","c_name":"lw_icon_edit_layer_picture","size":80,"align":8,"doc":"The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not decoded.","members":[
    {"name":"form","type":{"ref":"IconEditLayerPictureForm"},"offset":0},
    {"name":"bounds","type":{"ref":"Rect"},"offset":4},

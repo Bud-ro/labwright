@@ -261,6 +261,7 @@ typedef struct lw_connector_pane lw_connector_pane;
 typedef struct lw_annex lw_annex;
 typedef struct lw_tab_page lw_tab_page;
 typedef struct lw_control_group lw_control_group;
+typedef struct lw_list_item lw_list_item;
 typedef struct lw_icon_edit_layer_picture lw_icon_edit_layer_picture;
 typedef struct lw_icon_edit_layer lw_icon_edit_layer;
 typedef struct lw_type_unit_term lw_type_unit_term;
@@ -611,6 +612,7 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_ANNEX = 40,
   LW_OBJECT_KIND_TAB_PAGE = 41,
   LW_OBJECT_KIND_CONTROL_GROUP = 42,
+  LW_OBJECT_KIND_LIST_ITEM = 43,
 } lw_object_kind;
 
 typedef enum lw_placement_side : uint8_t {
@@ -745,6 +747,7 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_SUB_PANEL = 207,
   LW_OBJECT_CLASS_WAVEFORM_NODE = 208,
   LW_OBJECT_CLASS_WAVEFORM_NODE_TERMINAL = 209,
+  // an item of a listbox, a table or a graph legend
   LW_OBJECT_CLASS_LIST_ITEM = 210,
   LW_OBJECT_CLASS_EVENT_STRUCTURE = 213,
   LW_OBJECT_CLASS_EVENT_DATA_NODE = 214,
@@ -3033,6 +3036,7 @@ union lw_object_as {
   lw_annex *annex;
   lw_tab_page *tab_page;
   lw_control_group *control_group;
+  lw_list_item *list_item;
 };
 
 struct lw_slice_field {
@@ -3813,8 +3817,8 @@ struct lw_slice_graphic_image {
   size_t len;
 };
 
-// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane or an
-// attachment arrow.
+// What every graphic object of LabVIEW holds: a part of a control, a label, a control, a pane, an item of a
+// list or an attachment arrow.
 struct lw_graphic {
   uint32_t how_grow;
   int32_t master_part;
@@ -4081,6 +4085,15 @@ struct lw_control_group {
   lw_graphic graphic;
   // the controls of the group
   lw_slice_object_ptr parts;
+};
+
+// An item of a listbox, a table or a graph legend, one of its parts: the part that draws the item and its
+// label.
+struct lw_list_item {
+  lw_graphic graphic;
+  lw_part_role part_role;
+  lw_slice_object_ptr parts;
+  const lw_object *label;
 };
 
 // The picture of a layer: one drawing instruction of a pixel map, or of a pixel map and a mask, or bytes not
@@ -5698,6 +5711,12 @@ static_assert(sizeof(lw_control_group) == 48, "lw_control_group");
 static_assert(alignof(lw_control_group) == 8, "lw_control_group");
 static_assert(offsetof(lw_control_group, graphic) == 0, "lw_control_group.graphic");
 static_assert(offsetof(lw_control_group, parts) == 32, "lw_control_group.parts");
+static_assert(sizeof(lw_list_item) == 64, "lw_list_item");
+static_assert(alignof(lw_list_item) == 8, "lw_list_item");
+static_assert(offsetof(lw_list_item, graphic) == 0, "lw_list_item.graphic");
+static_assert(offsetof(lw_list_item, part_role) == 32, "lw_list_item.part_role");
+static_assert(offsetof(lw_list_item, parts) == 40, "lw_list_item.parts");
+static_assert(offsetof(lw_list_item, label) == 56, "lw_list_item.label");
 static_assert(sizeof(lw_icon_edit_layer_picture) == 80, "lw_icon_edit_layer_picture");
 static_assert(alignof(lw_icon_edit_layer_picture) == 8, "lw_icon_edit_layer_picture");
 static_assert(offsetof(lw_icon_edit_layer_picture, form) == 0, "lw_icon_edit_layer_picture.form");

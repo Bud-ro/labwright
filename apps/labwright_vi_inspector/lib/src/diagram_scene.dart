@@ -144,12 +144,9 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.root => SceneRole.structure,
   LwObjectKind.wire => SceneRole.wire,
   LwObjectKind.dco => SceneRole.control,
+  LwObjectKind.listItem => SceneRole.decoration,
   LwObjectKind.other =>
-    o.class$ == LwObjectClass.root
-        ? SceneRole.structure
-        : o.class$ == LwObjectClass.listItem
-        ? SceneRole.decoration
-        : SceneRole.terminal,
+    o.class$ == LwObjectClass.root ? SceneRole.structure : SceneRole.terminal,
 };
 
 List<int> sceneMemberCodes(LwType t) => [
