@@ -629,6 +629,18 @@ fn triangle(pic: png.Picture, x: i64, y: i64, in: [2]i64, along: [2]i64, base: i
     return true;
 }
 
+/// DRAFT: Whether the wire of terminal `o` carries a subarray or substring whose elements are those of the type of
+/// the part `o` holds, innermost arrays aside.
+fn takesSubset(o: *const Object) bool {
+    const h = o.as.terminal_holder;
+    const w = h.wire.?.as.wire;
+    const carried = lw.types.resolved((w.type orelse return false).*).code;
+    if (carried != .sub_array and carried != .sub_string) return false;
+    var t = lw.types.resolved(((h.dco_ref orelse return false).type_desc_index orelse return false).*);
+    while (t.code == .array) t = lw.types.resolved(t.as.array.element);
+    return t.code == w.last_signal_kind.code;
+}
+
 fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     defer f.pic.deinit(ctx.gpa);
@@ -642,11 +654,11 @@ fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
         oy: i64,
         pub fn object(v: *@This(), held: objects.Held) void {
             const o = held.object;
-            if (o.kind != .terminal_holder or o.class == .panel_terminal or !visible(o)) return;
+            if (o.kind != .terminal_holder or !visible(o)) return;
             const h = o.as.terminal_holder;
             if (h.wire == null or !positive(h.area)) return;
             const shown = coercionDot(v.pic, h.area, v.ox, v.oy);
-            if (shown != o.obj_flags.terminal_holder.coerced) v.ctx.fail("terminal {d} of class 0x{x}, a {t} of a part of class 0x{x}, with obj_flags 0x{x} is drawn {s}", .{ o.oid, @backingInt(o.class), h.direction, if (h.dco_ref) |d| @backingInt(d.class) else 0, o.obj_flags.word, if (shown) "with a coercion dot" else "without one" });
+            if (shown != (o.obj_flags.terminal_holder.coerced and !takesSubset(o))) v.ctx.fail("terminal {d} of class 0x{x}, a {t} of a part of class 0x{x}, with obj_flags 0x{x} is drawn {s}", .{ o.oid, @backingInt(o.class), h.direction, if (h.dco_ref) |d| @backingInt(d.class) else 0, o.obj_flags.word, if (shown) "with a coercion dot" else "without one" });
         }
     };
     var v: Visit = .{ .ctx = ctx, .pic = f.pic, .ox = ox, .oy = oy };
@@ -694,6 +706,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the 9 broken wires judged, 5 are drawn with a red cross, of which the 3 longer hold and the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 27, .violations = 33, .reason = "of the 17,949 ends of the 8,558 judged wires, 25 lie off the area of their terminal, all on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle; 8 are met by no run, 3 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
-    .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 21, .violations = 33, .reason = "of the 152 coercion dots painted in 91 snippets, 119 lie on red; 21 in 14 snippets that draw no dot at any terminal the list paints one at are drawn without, and 7 in 4 snippets that draw one at another; 5 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, and on one of a subVI on the top edge a column left" } },
-    .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal other than a panel terminal, of a frame that shows, that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 23, .violations = 37, .reason = "of the 18,026 terminals other than panel terminals judged, 159 are coerced, every one a sink, and 123 of them drawn with a coercion dot; 29 in 18 snippets whose pictures draw no coercion dot at all are drawn without; 7 in 4 snippets that draw dots elsewhere are drawn without, 2 of calls of class methods with a round dot left of their area, 2 left shift registers, a loop tunnel, a terminal of a primitive and one of a polymorphic VI; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
+    .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 10, .violations = 16, .reason = "of the 146 coercion dots painted in 85 snippets, 12 of them on panel terminals, 130 lie on red; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
+    .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 10, .violations = 19, .reason = "of the 19,619 terminals judged, 1,593 of them panel terminals, 187 are coerced, every one a sink, 28 of them panel terminals; 35 of these take a subarray or substring of their own elements and are drawn without a dot, and 134 others with one; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
 };

@@ -11,6 +11,7 @@ const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
 const Paint = @import("../model/geometry.zig").Paint;
 const Slice = @import("../model/slice.zig").Slice;
+const types = @import("../model/types.zig");
 const Flags = Paint.Flags;
 const Object = model.Object;
 const Rect = model.Rect;
@@ -783,11 +784,11 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
 /// node that grows, set in a pixel from the terminal's left edge, else wide.
 const CoercionBase = enum(i16) { wide = 6, narrow = 4 };
 
-/// DRAFT: The row of the coercion dot of `e`, a terminal other than a panel terminal that a shown wire meets, where
-/// it is coerced: centered on its attach, on the top or bottom edge of its area where that lies on the edge of its
-/// node's area and its left edge does not, else on its left edge.
+/// DRAFT: The row of the coercion dot of `e`, a terminal that a shown wire meets, where it is coerced other than
+/// from a subset of its own elements: centered on its attach, on the top or bottom edge of its area where that lies
+/// on the edge of its node's area and its left edge does not, else on its left edge.
 fn coercionDot(e: *const Object) ?Paint {
-    if (e.kind != .terminal_holder or e.class == .panel_terminal or !e.obj_flags.terminal_holder.coerced) return null;
+    if (e.kind != .terminal_holder or !e.obj_flags.terminal_holder.coerced or takesSubset(e)) return null;
     const h = e.as.terminal_holder;
     const a = h.area;
     if (!geometry.isPositive(a)) return null;
@@ -805,6 +806,18 @@ fn coercionDot(e: *const Object) ?Paint {
         break :blk .{ .top = h.attach.v - depth, .left = left, .bottom = h.attach.v - depth + base, .right = left + depth };
     };
     return .{ .object = e, .part = .coercion_dot, .flags = flags, .rect = rect };
+}
+
+/// DRAFT: Whether the wire of terminal `e` carries a subarray or substring whose elements are those of the type of
+/// the part `e` holds, innermost arrays aside.
+fn takesSubset(e: *const Object) bool {
+    const h = e.as.terminal_holder;
+    const w = (h.wire orelse return false).as.wire;
+    const carried = types.resolved((w.type orelse return false).*).code;
+    if (carried != .sub_array and carried != .sub_string) return false;
+    var t = types.resolved(((h.dco_ref orelse return false).type_desc_index orelse return false).*);
+    while (t.code == .array) t = types.resolved(t.as.array.element);
+    return t.code == w.last_signal_kind.code;
 }
 
 /// DRAFT: Whether `e` is a terminal of the part of its node that grows: one whose part the node's dco_list names.
