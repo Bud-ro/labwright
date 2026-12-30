@@ -47,15 +47,20 @@ pub const Inflater = struct {
     /// envelope whose stream inflates to exactly the length it declares.
     pub fn inflate(i: *Inflater, gpa: std.mem.Allocator, body: []const u8) error{OutOfMemory}!?[]u8 {
         const len = declared(body) orelse return null;
-        const state = i.state orelse libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
-        i.state = state;
         const out = try gpa.alloc(u8, len);
-        const stream = body[length_len..];
-        var read: usize = 0;
-        var written: usize = 0;
-        if (libdeflate_zlib_decompress_ex(state, stream.ptr, stream.len, out.ptr, out.len, &read, &written) == .success and written == len and read == stream.len) return out;
+        if (try i.stream(out, body[length_len..])) return out;
         gpa.free(out);
         return null;
+    }
+
+    /// DRAFT: Whether the zlib stream `in`, read to its end, inflates to exactly `out.len` bytes, which it
+    /// writes to `out`.
+    pub fn stream(i: *Inflater, out: []u8, in: []const u8) error{OutOfMemory}!bool {
+        const state = i.state orelse libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
+        i.state = state;
+        var read: usize = 0;
+        var written: usize = 0;
+        return libdeflate_zlib_decompress_ex(state, in.ptr, in.len, out.ptr, out.len, &read, &written) == .success and written == out.len and read == in.len;
     }
 };
 
