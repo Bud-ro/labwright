@@ -243,6 +243,7 @@ typedef struct lw_slice_picture_item lw_slice_picture_item;
 typedef struct lw_picture_item_part lw_picture_item_part;
 typedef struct lw_scale lw_scale;
 typedef struct lw_constant lw_constant;
+typedef struct lw_browse_options lw_browse_options;
 typedef struct lw_control lw_control;
 typedef struct lw_dco lw_dco;
 typedef struct lw_pane lw_pane;
@@ -472,6 +473,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_COMPRESSED_WIRE_TABLE = 487,
   LW_FIELD_ID_RING_VALUES = 490,
   LW_FIELD_ID_RING_DISABLED_INDICIES = 491,
+  LW_FIELD_ID_BROWSE_OPTIONS = 496,
   LW_FIELD_ID_SCALE_D_MIN = 501,
   LW_FIELD_ID_SCALE_D_MAX = 502,
   LW_FIELD_ID_SCALE_D_START = 503,
@@ -1837,6 +1839,21 @@ typedef uint32_t lw_text_mode;
 #define LW_TEXT_MODE_INSET 0x800000u
 #define LW_TEXT_MODE_UNKNOWN_24 0xff000000u
 #define LW_TEXT_MODE_UNKNOWN_24_SHIFT 24
+
+// What the dialog box lets the user select: files, folders or either, existing, new or either, and whether it
+// browses into LLBs.
+typedef uint32_t lw_browse_options_selection_mode;
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_0 0x1ffffu
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_0_SHIFT 0
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_SELECT_FILES 0x20000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_SELECT_FOLDERS 0x40000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_19 0xf80000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_19_SHIFT 19
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_SELECT_EXISTING 0x1000000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_SELECT_NEW 0x2000000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_USE_LLBS 0x4000000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_27 0xf8000000u
+#define LW_BROWSE_OPTIONS_SELECTION_MODE_UNKNOWN_27_SHIFT 27
 
 typedef enum lw_icon_edit_layer_picture_form : uint32_t {
   LW_ICON_EDIT_LAYER_PICTURE_FORM_PIXMAP = 0,
@@ -3960,6 +3977,21 @@ struct lw_constant {
   lw_data const_value;
 };
 
+// The Browse Options of a path control: how the file dialog box its browse button opens asks for a path.
+struct lw_browse_options {
+  // the title of the dialog box
+  lw_slice_u8 prompt;
+  // the patterns of the names it shows, such as *.png
+  lw_slice_u8 pattern;
+  lw_browse_options_selection_mode selection_mode;
+  // the folder the dialog box opens in; an absolute path of no components where none is set
+  lw_path start_path;
+  // the text it shows beside the pattern
+  lw_slice_u8 pattern_label;
+  // the text of the button that accepts the path
+  lw_slice_u8 button_text;
+};
+
 struct lw_control {
   lw_graphic graphic;
   lw_slice_object_ptr parts;
@@ -3994,6 +4026,8 @@ struct lw_control {
   lw_rect saved_size;
   // of a ring, the value of each item, of its type
   lw_slice_data ring_values;
+  // of a path, how the dialog box its browse button opens browses
+  lw_browse_options browse_options;
   // Computed by parse: the label of the control, the first of its parts that is a text label of part_role
   // label
   const lw_object *label;
@@ -4448,6 +4482,7 @@ static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_route_shape) == 1, "lw_route_shape");
 static_assert(sizeof(lw_headings) == 1, "lw_headings");
 static_assert(sizeof(lw_text_mode) == 4, "lw_text_mode");
+static_assert(sizeof(lw_browse_options_selection_mode) == 4, "lw_browse_options_selection_mode");
 static_assert(sizeof(lw_icon_edit_layer_picture_form) == 4, "lw_icon_edit_layer_picture_form");
 static_assert(sizeof(lw_route_turn) == 1, "lw_route_turn");
 static_assert(sizeof(lw_segment_fork) == 1, "lw_segment_fork");
@@ -5684,7 +5719,15 @@ static_assert(sizeof(lw_constant) == 32, "lw_constant");
 static_assert(alignof(lw_constant) == 8, "lw_constant");
 static_assert(offsetof(lw_constant, ddo_ref) == 0, "lw_constant.ddo_ref");
 static_assert(offsetof(lw_constant, const_value) == 8, "lw_constant.const_value");
-static_assert(sizeof(lw_control) == 288, "lw_control");
+static_assert(sizeof(lw_browse_options) == 96, "lw_browse_options");
+static_assert(alignof(lw_browse_options) == 8, "lw_browse_options");
+static_assert(offsetof(lw_browse_options, prompt) == 0, "lw_browse_options.prompt");
+static_assert(offsetof(lw_browse_options, pattern) == 16, "lw_browse_options.pattern");
+static_assert(offsetof(lw_browse_options, selection_mode) == 32, "lw_browse_options.selection_mode");
+static_assert(offsetof(lw_browse_options, start_path) == 40, "lw_browse_options.start_path");
+static_assert(offsetof(lw_browse_options, pattern_label) == 64, "lw_browse_options.pattern_label");
+static_assert(offsetof(lw_browse_options, button_text) == 80, "lw_browse_options.button_text");
+static_assert(sizeof(lw_control) == 384, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, graphic) == 0, "lw_control.graphic");
 static_assert(offsetof(lw_control, parts) == 32, "lw_control.parts");
@@ -5707,7 +5750,8 @@ static_assert(offsetof(lw_control, index_values) == 224, "lw_control.index_value
 static_assert(offsetof(lw_control, member_list) == 240, "lw_control.member_list");
 static_assert(offsetof(lw_control, saved_size) == 256, "lw_control.saved_size");
 static_assert(offsetof(lw_control, ring_values) == 264, "lw_control.ring_values");
-static_assert(offsetof(lw_control, label) == 280, "lw_control.label");
+static_assert(offsetof(lw_control, browse_options) == 280, "lw_control.browse_options");
+static_assert(offsetof(lw_control, label) == 376, "lw_control.label");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");

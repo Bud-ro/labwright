@@ -201,6 +201,25 @@ const Kinds = struct {
     }
 };
 
+const BrowseModes = struct {
+    ctx: *Ctx,
+    doc: *const lw.Doc,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *BrowseModes, held: objects.Held) void {
+        const o = held.object;
+        for (o.rest.items()) |f| {
+            if (f.id == .browse_options) s.ctx.fail("an object of class 0x{x} keeps browse_options in rest", .{@backingInt(o.class)});
+        }
+        if (o.class != .path) return;
+        const saved: lw.versions.Saved = .{ .version = law.savedBy(s.doc), .by_10_or_later = s.vi.written_by_10_or_later };
+        if (!internal.rsrc.heap.always(o.class, .browse_options, saved)) return;
+        const m = o.as.control.browse_options.selection_mode;
+        const unnamed = m.unknown_0 != 0 or m.unknown_19 != 0 or m.unknown_27 != 0;
+        if (unnamed or !(m.select_files or m.select_folders) or !(m.select_existing or m.select_new)) s.ctx.fail("path control {d} has the selection mode 0x{x}", .{ o.oid, @as(u32, @bitCast(m)) });
+    }
+};
+
 const Constants = struct {
     ctx: *Ctx,
     doc: *const lw.Doc,
@@ -224,5 +243,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "flag_bits_named", .statement = "every object sets only flag bits that the model names for its kind: those of the member of lw.tree.Object.Flags its kind selects", .check = .{ .vi = visitWith(FlagBits) }, .expect = .{ .documents = 10146, .violations = 829426, .reason = "a document violates it once per kind and bit where an object of the kind sets the bit and the model does not name it for the kind: 404 bits of 40 kinds, by kind the count of bits and of violations part 21 (140,417), label 21 (131,535), control 29 (107,052), pane 9 (79,456), picture_item_part 12 (72,644), terminal_holder 19 (39,489), terminal 20 (37,463), frame 14 (36,364), dco 8 (22,089), case_structure 17 (21,322), arrow 7 (18,870), node 15 (17,810), tunnel 11 (13,866), sub_vi 14 (13,020), loop 12 (11,837), primitive 15 (11,002), structure 16 (8,643), property_node 14 (6,723), bundle_by_name 5 (6,354), scale 21 (4,659), list_item 7 (3,682), shift_register 9 (3,200), panel_root 4 (3,135), invoke_node 11 (3,076), call_library 7 (2,288), in_place_element_structure 9 (2,234), wire 8 (2,044), border_node 8 (1,675), property_item 1 (1,351), compound_arithmetic_terminal 3 (1,236), build_array_terminal 4 (1,007), compound_arithmetic 2 (824), variable 6 (761), other 7 (741), control_group 8 (677), flat_sequence 3 (665), border_node_pair 1 (95), constant 3 (65), annex 2 (43) and conditional_terminal 1 (12)" } },
     .{ .name = "owners_hold", .statement = "the owner of every object is the object whose field holds it, and a root has none", .check = .{ .vi = visitWith(Owners) } },
     .{ .name = "members_name_kinds", .statement = "the terminals of a node, structure or terminal are terminal holders it owns and its label a text label it owns; the frames of a structure are frames; the signals of a frame are signals; the ends of a wire are terminal holders; the part a terminal holder owns is a terminal or a constant; the control of a constant or a DCO is a control", .check = .{ .vi = visitWith(Kinds) } },
+    .{ .name = "path_browse_modes", .statement = "every path control of a file of LabVIEW 9.0 that a LabVIEW before 10.0 saved, or of a file of 10.0 or later, holds browse_options, whose selection mode selects files, folders or either, existing paths, new ones or either, and sets no other bit; no object keeps browse_options in rest", .check = .{ .vi = visitWith(BrowseModes) } },
     .{ .name = "constants_unbounded", .statement = "a constant of a block diagram has no bounds, and the control that shows its value has, alone of the objects it holds", .check = .{ .vi = visitWith(Constants) } },
 };

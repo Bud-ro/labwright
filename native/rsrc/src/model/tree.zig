@@ -1400,6 +1400,8 @@ pub const Control = extern struct {
     saved_size: Rect = .{},
     /// DRAFT: of a ring, the value of each item, of its type
     ring_values: Slice(Data) = .empty,
+    /// DRAFT: of a path, how the dialog box its browse button opens browses
+    browse_options: BrowseOptions = .{},
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role label
     label: ?*const Object = null,
 
@@ -1408,6 +1410,38 @@ pub const Control = extern struct {
         indicator: bool = false,
         // TODO: not decoded.
         unknown_1: u31 = 0,
+    };
+};
+
+/// DRAFT: The Browse Options of a path control: how the file dialog box its browse button opens asks for a path.
+pub const BrowseOptions = extern struct {
+    pub const record: catalog.RecordKind = .browse_options;
+    /// DRAFT: the title of the dialog box
+    prompt: Slice(u8) = .empty,
+    /// DRAFT: the patterns of the names it shows, such as *.png
+    pattern: Slice(u8) = .empty,
+    selection_mode: SelectionMode = .{},
+    /// DRAFT: the folder the dialog box opens in; an absolute path of no components where none is set
+    start_path: Path = .{},
+    /// DRAFT: the text it shows beside the pattern
+    pattern_label: Slice(u8) = .empty,
+    /// DRAFT: the text of the button that accepts the path
+    button_text: Slice(u8) = .empty,
+
+    /// DRAFT: What the dialog box lets the user select: files, folders or either, existing, new or either, and
+    /// whether it browses into LLBs.
+    pub const SelectionMode = packed struct(u32) {
+        // TODO: not decoded; clear in every file.
+        unknown_0: u17 = 0,
+        select_files: bool = false,
+        select_folders: bool = false,
+        // TODO: not decoded; clear in every file.
+        unknown_19: u5 = 0,
+        select_existing: bool = false,
+        select_new: bool = false,
+        use_llbs: bool = false,
+        // TODO: not decoded; clear in every file.
+        unknown_27: u5 = 0,
     };
 };
 

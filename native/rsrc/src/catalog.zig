@@ -143,6 +143,7 @@ pub const FieldId = enum(u16) {
     compressed_wire_table = 0x1e7,
     ring_values = 0x1ea,
     ring_disabled_indicies = 0x1eb,
+    browse_options = 0x1f0,
     scale_d_min = 0x1f5,
     scale_d_max = 0x1f6,
     scale_d_start = 0x1f7,
@@ -434,6 +435,8 @@ pub const always = [_]Always{
     .{ .field = .tunnels, .classes = &.{ .case_structure, .disable_structure, .event_structure, .for_loop, .while_loop, .in_place_element_structure, .sequence_frame, .stacked_sequence, .timed_loop, .timed_loop_node, .xnode } },
     .{ .field = .shift_registers, .classes = &.{ .for_loop, .while_loop } },
     .{ .field = .member_list, .classes = &.{ .cluster, .radio_buttons, .panel_root } },
+    .{ .field = .browse_options, .classes = &.{.path}, .from = .{ .major = 9, .minor = 0 }, .before = .{ .major = 10, .minor = 0 }, .writer = .before_10 },
+    .{ .field = .browse_options, .classes = &.{.path}, .from = .{ .major = 10, .minor = 0 } },
     .{ .field = .tunnel_conditions, .classes = &.{ .for_loop, .while_loop }, .from = .{ .major = 12, .minor = 0 } },
     .{ .field = .image_res_id, .classes = &.{ .chrome, .text_label, .item_list, .case_selector_label, .numeric_display, .pane, .attachment_arrow } },
     .{ .field = .doc_bounds, .classes = &.{.pane} },
@@ -562,7 +565,7 @@ pub const order = [_]FieldId{
     unnamed(0x14d),         .xnode_terminal_text,       .image_res_id,        .fg_color,                      .background_color,       .first_node_idx,               unnamed(0x0ff),           unnamed(0x100),
     unnamed(0x0fc),         .text_rec_field,            .format_style,        .index,                         .buf_value,              .n_vis_items,                  unnamed(0x15d),           unnamed(0x199),
     unnamed(0x1e6),         unnamed(0x042),             unnamed(0x13f),       unnamed(0x1ca),                 unnamed(0x1cb),          unnamed(0x06c),                unnamed(0x1cc),           unnamed(0x1cd),
-    unnamed(0x1ce),         unnamed(0x1f0),             .scale_d_min,         .scale_d_max,                   .scale_d_start,          .scale_d_incr,                 .scale_d_min_inc,         .scale_d_multiplier,
+    unnamed(0x1ce),         .browse_options,            .scale_d_min,         .scale_d_max,                   .scale_d_start,          .scale_d_incr,                 .scale_d_min_inc,         .scale_d_multiplier,
     unnamed(0x1fb),         unnamed(0x1fc),             unnamed(0x1fd),       unnamed(0x1fe),                 unnamed(0x1ff),          unnamed(0x200),                unnamed(0x201),           unnamed(0x202),
     unnamed(0x203),         unnamed(0x204),             unnamed(0x205),       unnamed(0x209),                 unnamed(0x20a),          unnamed(0x218),                unnamed(0x219),           unnamed(0x21b),
     unnamed(0x21c),         unnamed(0x21d),             unnamed(0x21e),       unnamed(0x21f),                 .std_num_min,            .std_num_max,                  .std_num_inc,             unnamed(0x023),
@@ -603,7 +606,7 @@ pub const placements = [_]Placement{
 
 /// DRAFT: A kind of record the model holds in a struct of its own: the struct declares the kind as `record`
 /// and names its members as `recordSpec(kind).ids` names the fields.
-pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image, picture_item, connector_terminal };
+pub const RecordKind = enum(u8) { text, font_run, case_range, graphic_image, picture_item, connector_terminal, browse_options };
 
 /// DRAFT: The class of the records of a kind, the ids of their fields, the fields LabVIEW writes whatever their
 /// value, and whether it leaves out an item of a list of them that holds no field. LabVIEW writes the fields of
@@ -618,6 +621,7 @@ pub fn recordSpec(comptime kind: RecordKind) RecordSpec {
         .graphic_image => .{ .class = 0x258, .ids = GraphicImageFieldId, .always = &.{0x01f} },
         .picture_item => .{ .class = 0x320, .ids = PictureItemFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022 } },
         .connector_terminal => .{ .class = 0x1f4, .ids = ConnectorTerminalFieldId, .leaves_out_empty = true },
+        .browse_options => .{ .class = 0x38a, .ids = BrowseOptionsFieldId, .always = &.{ 0x01f, 0x020, 0x021, 0x022, 0x023, 0x024 } },
     };
 }
 
@@ -627,6 +631,7 @@ pub const CaseRangeFieldId = enum(u16) { low = 0x01f, high = 0x020, low_bound = 
 pub const GraphicImageFieldId = enum(u16) { image_res_id = 0x01f, image_internals_res_id = 0x020 };
 pub const PictureItemFieldId = enum(u16) { bounds = 0x01f, fg_color = 0x020, background_color = 0x021, image = 0x022 };
 pub const ConnectorTerminalFieldId = enum(u16) { dco = 0x01f, unknown_20 = 0x020, bounds = 0x022 };
+pub const BrowseOptionsFieldId = enum(u16) { prompt = 0x01f, pattern = 0x020, selection_mode = 0x021, start_path = 0x022, pattern_label = 0x023, button_text = 0x024 };
 
 pub const RecordField = struct { class: Object.Class, id: FieldId, holds: Field.Holds = .number, width: Field.Width = .fewest };
 
@@ -649,7 +654,11 @@ pub const record_fields = [_]RecordField{
     record(0x320, 0x021, .color, .fewest),
     record(0x389, 0x028, .number, .four),
     record(0x389, 0x06f, .number, .four),
+    record(0x38a, 0x01f, .text, .fewest),
     record(0x38a, 0x020, .text, .fewest),
+    record(0x38a, 0x022, .bytes, .fewest),
+    record(0x38a, 0x023, .text, .fewest),
+    record(0x38a, 0x024, .text, .fewest),
     record(0x38c, 0x01f, .rect, .fewest),
     record(0x38c, 0x020, .number, .four),
     record(0x38d, 0x020, .text, .fewest),

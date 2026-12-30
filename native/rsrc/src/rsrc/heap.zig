@@ -10,6 +10,8 @@ const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
 const catalog = @import("../catalog.zig");
+const codec = @import("codec.zig");
+const links = @import("links.zig");
 const model = @import("../model/tree.zig");
 const text = @import("text.zig");
 const CodePage = text.CodePage;
@@ -26,6 +28,7 @@ const Value = model.Value;
 const eql = @import("../model/eql.zig").eql;
 const flat = @import("flat.zig");
 const Form = @import("../model/document.zig").Vi.HeapForm;
+const Path = @import("../model/links.zig").Path;
 const Route = @import("../model/geometry.zig").Route;
 const route = @import("route.zig");
 const Saved = @import("../model/versions.zig").Saved;
@@ -643,7 +646,7 @@ fn recordId(R: type, comptime name: []const u8) u16 {
 }
 
 comptime {
-    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage, model.PictureItem, model.ConnectorTerminal }) |R| {
+    for ([_]type{ model.Text, model.FontRun, model.CaseRange, model.GraphicImage, model.PictureItem, model.ConnectorTerminal, model.BrowseOptions }) |R| {
         var last: i32 = -1;
         for (@typeInfo(R).@"struct".field_names) |name| {
             if (model.isComputed(R, name)) continue;
@@ -655,7 +658,7 @@ comptime {
 
 /// DRAFT: Whether `v`, a value read, stands for a value of `T`, a member of a struct of a record kind, and
 /// whether that value is the member's default.
-fn fits(T: type, v: Value) ?bool {
+fn fits(d: *Decoder, T: type, v: Value) error{OutOfMemory}!?bool {
     switch (T) {
         u32, i32 => return if (v.kind == .number) v.as.number == 0 else null,
         model.Color => return if (v.kind == .color) false else null,
@@ -663,6 +666,12 @@ fn fits(T: type, v: Value) ?bool {
         model.Rect => return if (v.kind == .rect) std.meta.eql(v.as.rect, model.Rect{}) else null,
         Slice(u8) => return if (v.kind == .text) v.as.text.len == 0 else null,
         ?*const Object => return if (v.kind == .reference) false else null,
+        Path => {
+            if (v.kind != .bytes) return null;
+            var texts: std.ArrayList(*Slice(u8)) = .empty;
+            defer texts.deinit(d.scratch);
+            return if (try startPath(d, v.as.bytes.items(), &texts)) |p| std.meta.eql(p, Path{}) else null;
+        },
         else => {},
     }
     if (comptime isWord(T)) return if (v.kind == .number) v.as.number == 0 else null;
@@ -671,7 +680,7 @@ fn fits(T: type, v: Value) ?bool {
         _ = std.enums.fromInt(T, v.as.number) orelse return null;
         return v.as.number == 0;
     }
-    if (comptime isRecord(T)) return if (v.kind == .record and recordFits(T, v.as.record)) false else null;
+    if (comptime isRecord(T)) return if (v.kind == .record and try recordFits(d, T, v.as.record)) false else null;
     if (comptime isTextRun(T)) {
         if (v.kind != .list or !whole(v.as.list)) return null;
         for (v.as.list.items.items()) |item| {
@@ -684,7 +693,7 @@ fn fits(T: type, v: Value) ?bool {
         const sparse = comptime isRecord(R) and catalog.recordSpec(R.record).leaves_out_empty;
         if (v.kind != .list or !sparse and !whole(v.as.list)) return null;
         for (v.as.list.items.items()) |item| {
-            _ = fits(R, item.value) orelse return null;
+            _ = try fits(d, R, item.value) orelse return null;
             if (sparse and item.value.as.record.rest.len == 0) return null;
         }
         return v.as.list.len == 0;
@@ -704,7 +713,7 @@ fn whole(l: *const model.Value.List) bool {
 /// DRAFT: Whether `r` is a record of kind `R.record` whose fields its members hold: of its class, each field
 /// once, in ascending order of id, those LabVIEW writes whatever their value present, and the others not at
 /// their defaults.
-fn recordFits(R: type, r: *const model.Record) bool {
+fn recordFits(d: *Decoder, R: type, r: *const model.Record) error{OutOfMemory}!bool {
     const spec = comptime catalog.recordSpec(R.record);
     if (@backingInt(r.class) != spec.class) return false;
     var last: i32 = -1;
@@ -716,7 +725,7 @@ fn recordFits(R: type, r: *const model.Record) bool {
         const known = inline for (@typeInfo(R).@"struct".field_names) |name| {
             if (comptime model.isComputed(R, name)) continue;
             if (recordId(R, name) == id) {
-                const default = fits(@FieldType(R, name), f.value) orelse return false;
+                const default = try fits(d, @FieldType(R, name), f.value) orelse return false;
                 if (recordAlways(spec, id)) {
                     always_seen += 1;
                 } else if (default) return false;
@@ -726,6 +735,22 @@ fn recordFits(R: type, r: *const model.Record) bool {
         if (!known) return false;
     }
     return always_seen == spec.always.len;
+}
+
+/// DRAFT: The path `bytes` hold whole in LabVIEW's flattened form, its components appended to `texts`; null where
+/// they hold none.
+fn startPath(d: *Decoder, bytes: []const u8, texts: *std.ArrayList(*Slice(u8))) error{OutOfMemory}!?Path {
+    var fixups: std.ArrayList(codec.Fixup) = .empty;
+    defer fixups.deinit(d.scratch);
+    const p = try codec.decode(Path, links.path, d.scratch, d.bump.arena, bytes, null, texts, &fixups) orelse return null;
+    return p.*;
+}
+
+/// DRAFT: The bytes of `p` in LabVIEW's flattened form, its components in `page`; null where it has none there.
+fn pathBytes(gpa: std.mem.Allocator, page: CodePage, p: *const Path) error{OutOfMemory}!?[]u8 {
+    var w: codec.Writer = .{ .gpa = gpa, .page = page, .version = null };
+    links.path(&w, @constCast(p)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
+    return w.out.items;
 }
 
 /// DRAFT: The value of `T` that `v` stands for, which `fits` accepts, its runs allocated in the arena.
@@ -738,6 +763,7 @@ fn take(d: *Decoder, T: type, v: Value) Undecodable!T {
         Data => return v.as.data.*,
         Slice(u8) => return v.as.text,
         ?*const Object => return null,
+        Path => return (try startPath(d, v.as.bytes.items(), &d.texts)).?,
         else => {},
     }
     if (comptime isWord(T)) return @bitCast(v.as.number);
@@ -1083,7 +1109,7 @@ fn convert(d: *Decoder, comptime m: Member, v: Value) Undecodable!?m.T {
             if (comptime @typeInfo(m.T) == .@"enum") return if (v.kind == .number) std.enums.fromInt(m.T, v.as.number) else null;
             if (comptime isWord(m.T)) return if (v.kind == .number) @bitCast(v.as.number) else null;
             if (comptime !isRecord(m.T) and !isRun(m.T)) @compileError("no field converts to a member of " ++ @typeName(m.T));
-            _ = fits(m.T, v) orelse return null;
+            _ = try fits(d, m.T, v) orelse return null;
             return try take(d, m.T, v);
         },
     }
@@ -1384,7 +1410,7 @@ fn chosen(o: *const Object, comptime ms: []const Member, form: Form, saved: Save
 }
 
 /// DRAFT: The fields of `o` as emit writes them in `form` in a file `saved` as says, in order, allocated with `gpa`.
-pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, saved: Saved) error{OutOfMemory}![]Field {
+pub fn fieldsOf(gpa: std.mem.Allocator, page: CodePage, o: *const Object, form: Form, saved: Saved) error{OutOfMemory}![]Field {
     var out: std.ArrayList(Field) = .empty;
     switch (o.kind) {
         inline else => |k| {
@@ -1396,7 +1422,7 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, saved: Sav
             for (chosen(o, ms, form, saved, &buf)) |i| {
                 while (rest.next(ms[i].id)) |f| out.appendAssumeCapacity(f);
                 inline for (ms, 0..) |m, j| {
-                    if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, m, o) });
+                    if (i == j) out.appendAssumeCapacity(.{ .id = m.id, .value = try fieldValue(gpa, page, m, o) });
                 }
             }
             while (rest.next(null)) |f| out.appendAssumeCapacity(f);
@@ -1405,8 +1431,8 @@ pub fn fieldsOf(gpa: std.mem.Allocator, o: *const Object, form: Form, saved: Sav
     return out.items;
 }
 
-fn fieldValue(gpa: std.mem.Allocator, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
-    if (comptime plain(m)) return plainValue(gpa, m.T, get(m, o));
+fn fieldValue(gpa: std.mem.Allocator, page: CodePage, comptime m: Member, o: *const Object) error{OutOfMemory}!Value {
+    if (comptime plain(m)) return plainValue(gpa, page, m.T, get(m, o));
     if (m.T == Route) {
         var buf: [route.max_len]u8 = undefined;
         return .{ .kind = .bytes, .as = .{ .bytes = .of(try gpa.dupe(u8, route.encode(get(m, o).*, &buf))) } };
@@ -1427,7 +1453,7 @@ fn doubleBytes(x: f64) [8]u8 {
 
 /// DRAFT: The value of `v`, of `T`, a member of a struct of a record kind, a record or a run of records or
 /// texts, as a value read; its parts allocated with `gpa`.
-fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!Value {
+fn plainValue(gpa: std.mem.Allocator, page: CodePage, T: type, v: *const T) error{OutOfMemory}!Value {
     switch (T) {
         u32 => return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } },
         i32 => return .{ .kind = .number, .as = .{ .number = v.* } },
@@ -1436,6 +1462,7 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         Slice(u8) => return .{ .kind = .text, .as = .{ .text = v.* } },
         Data => return .{ .kind = .data, .as = .{ .data = v } },
         ?*const Object => return .{ .kind = .reference, .as = .{ .reference = v.* } },
+        Path => return .{ .kind = .bytes, .as = .{ .bytes = .of(try pathBytes(gpa, page, v) orelse &.{}) } },
         else => {},
     }
     if (comptime isWord(T)) return .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } };
@@ -1446,14 +1473,14 @@ fn plainValue(gpa: std.mem.Allocator, T: type, v: *const T) error{OutOfMemory}!V
         inline for (@typeInfo(T).@"struct".field_names) |name| {
             if (comptime model.isComputed(T, name)) continue;
             const id = recordId(T, name);
-            if (!isZero(@FieldType(T, name), &@field(v, name)) or recordAlways(spec, id)) try fields.append(gpa, .{ .id = @fromBackingInt(@intCast(id)), .value = try plainValue(gpa, @FieldType(T, name), &@field(v, name)) });
+            if (!isZero(@FieldType(T, name), &@field(v, name)) or recordAlways(spec, id)) try fields.append(gpa, .{ .id = @fromBackingInt(@intCast(id)), .value = try plainValue(gpa, page, @FieldType(T, name), &@field(v, name)) });
         }
         return .{ .kind = .record, .as = .{ .record = try create(gpa, model.Record, .{ .class = @fromBackingInt(spec.class), .rest = .of(fields.items) }) } };
     }
     const R = @typeInfo(@FieldType(T, "ptr")).pointer.child;
     var items: std.ArrayList(Item) = try .initCapacity(gpa, v.len);
     for (v.items(), 0..) |*x, at| {
-        if (writesItem(R, x)) items.appendAssumeCapacity(.{ .index = @intCast(at), .value = try plainValue(gpa, R, x) });
+        if (writesItem(R, x)) items.appendAssumeCapacity(.{ .index = @intCast(at), .value = try plainValue(gpa, page, R, x) });
     }
     return .{ .kind = .list, .as = .{ .list = try create(gpa, model.Value.List, .{ .len = @intCast(v.len), .items = .of(items.items) }) } };
 }
@@ -1497,6 +1524,11 @@ fn putPlainAt(sink: anytype, id: u10, T: type, v: *const T, decl: Decl, index: ?
             next = at + 1;
         }
         return close(sink, id);
+    }
+    if (T == Path) {
+        const bytes = pathBytes(sink.gpa, sink.page, v) catch null orelse return sink.refuse();
+        defer sink.gpa.free(bytes);
+        return putLeaf(sink, id, bytes);
     }
     const value: Value = switch (T) {
         u32 => .{ .kind = .number, .as = .{ .number = @bitCast(v.*) } },
@@ -2384,7 +2416,7 @@ test fieldsOf {
     try std.testing.expectEqual(model.Rect{ .top = 1, .left = 2, .bottom = 3, .right = 4 }, part.as.terminal.term_bounds);
     try std.testing.expectEqual(holder, wire.terminals.items()[0].?);
     var ids: [4]catalog.FieldId = undefined;
-    for (try fieldsOf(arena.allocator(), primitive, .whole, .{}), &ids) |f, *id| id.* = f.id;
+    for (try fieldsOf(arena.allocator(), .windows_1252, primitive, .whole, .{}), &ids) |f, *id| id.* = f.id;
     try std.testing.expectEqualSlices(catalog.FieldId, &.{ .terminals, .bounds, .short_count, .prim_res_id }, &ids);
     try std.testing.expectEqualSlices(u8, body, try encode(arena.allocator(), .windows_1252, .empty, .whole, .{}, root));
 }

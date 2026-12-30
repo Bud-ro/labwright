@@ -260,6 +260,7 @@ extension type const LwFieldId(int value) {
   static const compressedWireTable = LwFieldId(487);
   static const ringValues = LwFieldId(490);
   static const ringDisabledIndicies = LwFieldId(491);
+  static const browseOptions = LwFieldId(496);
   static const scaleDMin = LwFieldId(501);
   static const scaleDMax = LwFieldId(502);
   static const scaleDStart = LwFieldId(503);
@@ -445,6 +446,7 @@ extension type const LwFieldId(int value) {
     487 => 'compressedWireTable',
     490 => 'ringValues',
     491 => 'ringDisabledIndicies',
+    496 => 'browseOptions',
     501 => 'scaleDMin',
     502 => 'scaleDMax',
     503 => 'scaleDStart',
@@ -2555,6 +2557,19 @@ extension type const LwTextMode(int bits) {
   /// the text is drawn two pixels in from its bounds, not one
   bool get inset => bits & 8388608 != 0;
   int get unknown24 => bits >> 24 & 255;
+}
+
+/// What the dialog box lets the user select: files, folders or either, existing, new or either, and whether
+/// it browses into LLBs.
+extension type const LwBrowseOptionsSelectionMode(int bits) {
+  int get unknown0 => bits >> 0 & 131071;
+  bool get selectFiles => bits & 131072 != 0;
+  bool get selectFolders => bits & 262144 != 0;
+  int get unknown19 => bits >> 19 & 31;
+  bool get selectExisting => bits & 16777216 != 0;
+  bool get selectNew => bits & 33554432 != 0;
+  bool get useLlbs => bits & 67108864 != 0;
+  int get unknown27 => bits >> 27 & 31;
 }
 
 enum LwIconEditLayerPictureForm {
@@ -8079,6 +8094,47 @@ final class LwConstant extends LwView {
   ];
 }
 
+final class LwBrowseOptionsStruct extends Struct {
+  external LwSliceStruct prompt;
+  external LwSliceStruct pattern;
+  @Uint32()
+  external int selectionMode;
+  external LwPathStruct startPath;
+  external LwSliceStruct patternLabel;
+  external LwSliceStruct buttonText;
+}
+
+/// The Browse Options of a path control: how the file dialog box its browse button opens asks for a path.
+final class LwBrowseOptions extends LwView {
+  LwBrowseOptions._(super.address, super.owner) : super._();
+
+  /// the title of the dialog box
+  String get prompt => _text(address);
+
+  /// the patterns of the names it shows, such as *.png
+  String get pattern => _text(address + 16);
+  LwBrowseOptionsSelectionMode get selectionMode => LwBrowseOptionsSelectionMode(_u32(address + 32));
+
+  /// the folder the dialog box opens in; an absolute path of no components where none is set
+  LwPath get startPath => LwPath._(address + 40, _owner);
+
+  /// the text it shows beside the pattern
+  String get patternLabel => _text(address + 64);
+
+  /// the text of the button that accepts the path
+  String get buttonText => _text(address + 80);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('prompt', prompt),
+    ('pattern', pattern),
+    ('selection_mode', selectionMode),
+    ('start_path', _ref('Path', startPath)),
+    ('pattern_label', patternLabel),
+    ('button_text', buttonText),
+  ];
+}
+
 final class LwControlStruct extends Struct {
   external LwGraphicStruct graphic;
   external LwSliceStruct parts;
@@ -8105,6 +8161,7 @@ final class LwControlStruct extends Struct {
   external LwSliceStruct memberList;
   external LwRectStruct savedSize;
   external LwSliceStruct ringValues;
+  external LwBrowseOptionsStruct browseOptions;
   external Pointer<LwObjectStruct> label;
 }
 
@@ -8158,9 +8215,12 @@ final class LwControl extends LwView {
   /// of a ring, the value of each item, of its type
   List<LwData> get ringValues => LwSlice<LwData>._(address + 264, 24, LwData._, _owner);
 
+  /// of a path, how the dialog box its browse button opens browses
+  LwBrowseOptions get browseOptions => LwBrowseOptions._(address + 280, _owner);
+
   /// Computed by parse: the label of the control, the first of its parts that is a text label of part_role
   /// label
-  LwObject? get label => _maybe(_ptr(address + 280), (p) => LwObject._(p, _owner));
+  LwObject? get label => _maybe(_ptr(address + 376), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8185,6 +8245,7 @@ final class LwControl extends LwView {
     ('member_list', _refs('Object', memberList)),
     ('saved_size', _ref('Rect', savedSize)),
     ('ring_values', _refs('Data', ringValues)),
+    ('browse_options', _ref('BrowseOptions', browseOptions)),
     ('label', _ref('Object', label)),
   ];
 }
@@ -9345,6 +9406,7 @@ List<(String, Object?)> _members(String type, int address, LwDocument? owner) =>
   'PictureItemPart' => LwPictureItemPart._(address, owner).memberValues,
   'Scale' => LwScale._(address, owner).memberValues,
   'Constant' => LwConstant._(address, owner).memberValues,
+  'BrowseOptions' => LwBrowseOptions._(address, owner).memberValues,
   'Control' => LwControl._(address, owner).memberValues,
   'Dco' => LwDco._(address, owner).memberValues,
   'Pane' => LwPane._(address, owner).memberValues,
@@ -9542,6 +9604,7 @@ Map<String, int> get lwStructSizes => {
   'PictureItemPart': sizeOf<LwPictureItemPartStruct>(),
   'Scale': sizeOf<LwScaleStruct>(),
   'Constant': sizeOf<LwConstantStruct>(),
+  'BrowseOptions': sizeOf<LwBrowseOptionsStruct>(),
   'Control': sizeOf<LwControlStruct>(),
   'Dco': sizeOf<LwDcoStruct>(),
   'Pane': sizeOf<LwPaneStruct>(),
