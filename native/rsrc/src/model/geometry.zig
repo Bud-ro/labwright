@@ -118,8 +118,9 @@ pub const Paint = extern struct {
     target: ?*const Object = null,
     /// DRAFT: of an arrow, where the object it points at lies
     target_rect: Rect = .{},
-    /// DRAFT: the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a
-    /// wire, or of a wire terminal, the value its wire carries; the default where the row takes no such color
+    /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
+    /// the value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders`
+    /// gives it; of its header, bar and items, as the part says; the default where the row takes no such color
     color: Color = .{},
 
     pub const Part = enum(u8) {
@@ -140,6 +141,15 @@ pub const Paint = extern struct {
         /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
         /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
         broken_cross,
+        /// DRAFT: the strip of a property or invoke node above its rows, inside its border, filled in `color`
+        header,
+        /// DRAFT: of a property or invoke node linked to a control, the part of its strip between the boxes 12
+        /// pixels wide at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
+        bar,
+        /// DRAFT: the row of a terminal of a property or invoke node that names a property, a method or a
+        /// parameter, inside the node's border: its top row the black line that parts it from what lies above,
+        /// the rest filled in `color`
+        item,
     };
 
     pub const Flags = packed struct(u32) {

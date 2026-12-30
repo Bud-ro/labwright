@@ -1540,6 +1540,15 @@ typedef enum lw_paint_part : uint8_t {
   // columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
   // then 1 and 6; each pixel it leaves that touches a side of one it covers is black
   LW_PAINT_PART_BROKEN_CROSS = 6,
+  // the strip of a property or invoke node above its rows, inside its border, filled in `color`
+  LW_PAINT_PART_HEADER = 7,
+  // of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide
+  // at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
+  LW_PAINT_PART_BAR = 8,
+  // the row of a terminal of a property or invoke node that names a property, a method or a parameter, inside
+  // the node's border: its top row the black line that parts it from what lies above, the rest filled in
+  // `color`
+  LW_PAINT_PART_ITEM = 9,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -1646,8 +1655,11 @@ typedef uint32_t lw_terminal_holder_flags;
 typedef uint32_t lw_terminal_flags;
 // the terminal that owns the part gives its wire a value
 #define LW_TERMINAL_FLAGS_INDICATOR 0x1u
-#define LW_TERMINAL_FLAGS_UNKNOWN_1 0xfffffffeu
+#define LW_TERMINAL_FLAGS_UNKNOWN_1 0x3fffeu
 #define LW_TERMINAL_FLAGS_UNKNOWN_1_SHIFT 1
+#define LW_TERMINAL_FLAGS_SHADED 0x40000u
+#define LW_TERMINAL_FLAGS_UNKNOWN_19 0xfff80000u
+#define LW_TERMINAL_FLAGS_UNKNOWN_19_SHIFT 19
 
 typedef uint32_t lw_tunnel_flags;
 // the terminal the tunnel owns gives its wire a value
@@ -3299,8 +3311,9 @@ struct lw_paint {
   const lw_object *target;
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
-  // the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a wire,
-  // or of a wire terminal, the value its wire carries; the default where the row takes no such color
+  // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
+  // value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders` gives
+  // it; of its header, bar and items, as the part says; the default where the row takes no such color
   lw_color color;
 };
 

@@ -140,13 +140,13 @@ pub const Layout = struct {
     }
 
     /// DRAFT: What a viewer paints of the heap whose layout this is, whose terminals and wires are placed, in the
-    /// order to paint it, allocated with `arena`.
-    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator) error{OutOfMemory}!Slice(Paint) {
+    /// order to paint it, allocated with `arena`, as the LabVIEW of major version `major` draws it.
+    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, major: u8) error{OutOfMemory}!Slice(Paint) {
         try l.rows.sorted.resize(gpa, l.rows.all.items.len);
         for (l.rows.sorted.items, l.rows.all.items, 0..) |*x, r, k| x.* = .{ .address = @intFromPtr(r.object), .at = @intCast(k) };
         std.mem.sortUnstable(Rows.Key, l.rows.sorted.items, {}, lessAddress);
         var out: std.ArrayList(Paint) = .empty;
-        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out);
+        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out, major);
         return .of(out.items);
     }
 };
@@ -672,7 +672,7 @@ fn largestHolder(rows: []const Row, at: u32, b: Rect) i64 {
     return best;
 }
 
-fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
     const all = rows.all.items;
     hide(all);
     mark(all);
@@ -697,12 +697,12 @@ fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, ou
     defer gpa.free(order);
     var list: std.ArrayList(Paint) = .empty;
     defer list.deinit(gpa);
-    try layOut(gpa, all, visible.items, order, &list);
+    try layOut(gpa, all, visible.items, order, &list, major);
     annotate(all, rows, list.items);
     out.* = .fromOwnedSlice(try arena.dupe(Paint, list.items));
 }
 
-fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
     var glyph_rows: std.ArrayList(u32) = .empty;
     defer glyph_rows.deinit(gpa);
     for (rows, 0..) |r, k| {
@@ -749,7 +749,10 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         for (ranked.items) |x| {
             var p = rowOf(rows[x.at]);
             if (phase == .selector) p.part = .strip;
+            const reference = phase == .solid and isReferenceNode(p.object);
+            if (reference) p.color = model.Color.of(catalog.nodeBorder(major)).?;
             try out.append(gpa, p);
+            if (reference) try referenceRows(gpa, p.object, out);
         }
     }
     for (visible) |at| {
@@ -782,6 +785,63 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.part = .text;
         try out.append(gpa, p);
     }
+}
+
+/// DRAFT: The colors in which LabVIEW fills the parts of a property or invoke node: its header, the rows of its
+/// terminals, and those of the terminals whose part is `shaded`.
+const NodeFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeeeee };
+
+/// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border.
+const linked_end = 12;
+
+fn isReferenceNode(o: *const Object) bool {
+    return o.class == .property_node or o.class == .invoke_node;
+}
+
+/// DRAFT: The part of a terminal of a property or invoke node whose row the node draws: one that names a property,
+/// a method or a parameter.
+fn itemPart(h: *const Object) ?*const Object {
+    if (h.kind != .terminal_holder) return null;
+    const d = h.as.terminal_holder.dco_ref orelse return null;
+    return if (d.class == .property_terminal or d.class == .invoke_terminal) d else null;
+}
+
+/// DRAFT: The rows of the header, the bar of a node linked to a control, and the items of `o`, a property or invoke
+/// node: the strip above the topmost item, and the area of each item, each inside the border.
+fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    if (!geometry.isPositive(inside)) return;
+    var first = inside.bottom;
+    for (o.as.node.terminals.items()) |h| {
+        if (itemPart(h) == null or !geometry.isPositive(h.as.terminal_holder.area)) continue;
+        first = @min(first, @max(h.as.terminal_holder.area.top, inside.top));
+    }
+    const strip: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
+    if (geometry.isPositive(strip)) {
+        try out.append(gpa, .{ .object = o, .part = .header, .rect = strip, .color = model.Color.of(@backingInt(NodeFill.header)).? });
+        const bar: Rect = .{ .top = strip.top, .left = strip.left + linked_end, .bottom = strip.bottom, .right = strip.right - linked_end };
+        if (linkedColor(o)) |c| {
+            if (geometry.isPositive(bar)) try out.append(gpa, .{ .object = o, .part = .bar, .rect = bar, .color = c });
+        }
+    }
+    for (o.as.node.terminals.items()) |h| {
+        const d = itemPart(h) orelse continue;
+        const t = h.as.terminal_holder.area;
+        const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
+        if (!geometry.isPositive(r)) continue;
+        const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
+        try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
+    }
+}
+
+/// DRAFT: Of a property or invoke node linked to a control, the color `catalog.type_colors` gives for the type of
+/// the control; null where it is linked to none or the table gives none.
+fn linkedColor(o: *const Object) ?model.Color {
+    const linked = if (o.kind == .property_node) o.as.property_node.ddo_ref else if (o.kind == .invoke_node) o.as.invoke_node.ddo_ref else null;
+    const control = linked orelse return null;
+    const t = control.type_desc_index orelse return null;
+    return model.Color.of(catalog.typeColor(types.inkOf(t.*)) orelse return null).?;
 }
 
 /// DRAFT: The kind of value by which LabVIEW colors wire `w`: a tag where it was last drawn as one, else that of
@@ -914,7 +974,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item => {},
         }
     }
 }
@@ -1006,7 +1066,7 @@ test Layout {
     var l = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = false });
     defer l.deinit(std.testing.allocator);
 
-    const rows = (try l.paint(std.testing.allocator, arena.allocator())).items();
+    const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0)).items();
     try std.testing.expectEqual(3, rows.len);
     try std.testing.expectEqual(&t.loop, rows[0].object);
     try std.testing.expectEqual(&t.node, rows[1].object);

@@ -522,6 +522,9 @@ final class _SceneBuilder {
       } else if (!flags.wireTerminal &&
           !flags.glyph &&
           p.part != LwPaintPart.coercionDot &&
+          p.part != LwPaintPart.header &&
+          p.part != LwPaintPart.bar &&
+          p.part != LwPaintPart.item &&
           o.drawRect == null) {
         o.drawRect = sceneRect(p.rect);
         o.flags = flags;

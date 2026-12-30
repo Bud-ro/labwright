@@ -1063,7 +1063,11 @@ pub const Terminal = extern struct {
         /// DRAFT: the terminal that owns the part gives its wire a value
         indicator: bool = false,
         // TODO: not decoded.
-        unknown_1: u31 = 0,
+        unknown_1: u17 = 0,
+        // TODO: named from its use: on a terminal of an invoke node, LabVIEW draws its row gray.
+        shaded: bool = false,
+        // TODO: not decoded.
+        unknown_19: u13 = 0,
     };
 };
 

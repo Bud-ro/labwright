@@ -595,8 +595,9 @@ const IndexerFlags = struct {
         if (i.kind != .terminal) return s.ctx.fail("the indexer {d} of tunnel {d} is of kind {t}", .{ i.oid, o.oid, i.kind });
         const t = o.obj_flags.tunnel;
         const f = i.obj_flags.terminal;
-        const f24 = f.unknown_1 >> 23 & 1 != 0;
-        if (f24 != t.unknown_24 or f.indicator != t.indicator or f.unknown_1 & ~@as(u31, 1 << 21 | 1 << 23) != 0) s.ctx.fail("the indexer {d} of tunnel {d} has obj_flags 0x{x}, the tunnel 0x{x}", .{ i.oid, o.oid, i.obj_flags.word, o.obj_flags.word });
+        const w = i.obj_flags.word;
+        const f24 = w >> 24 & 1 != 0;
+        if (f24 != t.unknown_24 or f.indicator != t.indicator or w & ~@as(u32, 1 | 1 << 22 | 1 << 24) != 0) s.ctx.fail("the indexer {d} of tunnel {d} has obj_flags 0x{x}, the tunnel 0x{x}", .{ i.oid, o.oid, i.obj_flags.word, o.obj_flags.word });
     }
 };
 

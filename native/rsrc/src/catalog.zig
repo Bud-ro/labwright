@@ -1432,6 +1432,25 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .tag, .color = 0x7f007f },
 };
 
+/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node, from the major
+/// version `since` of the LabVIEW that draws it on.
+pub const NodeBorder = struct { since: u8, color: u32 };
+
+/// DRAFT: Black before LabVIEW 2016, whose major version is 16, and a dark olive gray from it on.
+pub const node_borders = [_]NodeBorder{
+    .{ .since = 0, .color = 0x000000 },
+    .{ .since = 16, .color = 0x4c4c3d },
+};
+
+/// DRAFT: The color `node_borders` gives for the major version `major`.
+pub fn nodeBorder(major: u8) u32 {
+    var color = node_borders[0].color;
+    for (node_borders) |b| {
+        if (major >= b.since) color = b.color;
+    }
+    return color;
+}
+
 /// DRAFT: The color `type_colors` gives for `ink`; null where it gives none.
 pub fn typeColor(ink: Ink) ?u32 {
     for (type_colors) |t| {

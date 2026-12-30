@@ -770,7 +770,109 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
 }
 
+/// DRAFT: The color most pixels of `r` have in `pic`, from among the first 16 colors found.
+fn mostOf(pic: png.Picture, left: i64, top: i64, right: i64, bottom: i64) ?u32 {
+    var colors: [16]struct { c: u32, n: u32 } = @splat(.{ .c = 0, .n = 0 });
+    var y = top;
+    while (y < bottom) : (y += 1) {
+        var x = left;
+        while (x < right) : (x += 1) {
+            const px = pic.at(x, y) orelse continue;
+            for (&colors) |*k| {
+                if (k.c == px or k.n == 0) {
+                    k.c = px;
+                    k.n += 1;
+                    break;
+                }
+            }
+        }
+    }
+    var best: ?u32 = null;
+    var n: u32 = 0;
+    for (colors) |k| {
+        if (k.n > n) {
+            best = k.c;
+            n = k.n;
+        }
+    }
+    return best;
+}
+
+/// DRAFT: Whether at least `agreeing_percent` of the pixels of the outer ring of `r` are `color`.
+fn ringIs(pic: png.Picture, r: Rect, ox: i64, oy: i64, color: u32) bool {
+    var n: u32 = 0;
+    var of: u32 = 0;
+    var x: i64 = r.left;
+    while (x < r.right) : (x += 1) {
+        for ([2]i64{ r.top, @as(i64, r.bottom) - 1 }) |y| {
+            of += 1;
+            n += @intFromBool(pic.at(x + ox, y + oy) == color);
+        }
+    }
+    var y: i64 = @as(i64, r.top) + 1;
+    while (y < @as(i64, r.bottom) - 1) : (y += 1) {
+        for ([2]i64{ r.left, @as(i64, r.right) - 1 }) |xx| {
+            of += 1;
+            n += @intFromBool(pic.at(xx + ox, y + oy) == color);
+        }
+    }
+    return agrees(n, of);
+}
+
+/// DRAFT: The width of the box at either end of the strip of a node linked to a control.
+const linked_end = 12;
+
+/// DRAFT: The rows of the band of a `bar`, from its top row.
+const bar_band_top = 1;
+const bar_band_bottom = 6;
+
+fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    defer f.pic.deinit(ctx.gpa);
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        const color = rgbOf(p.color) orelse continue;
+        const r = p.rect;
+        const l: i64 = @as(i64, r.left) + ox;
+        const t: i64 = @as(i64, r.top) + oy;
+        const rr: i64 = @as(i64, r.right) + ox;
+        const b: i64 = @as(i64, r.bottom) + oy;
+        switch (p.part) {
+            .whole => {
+                if (p.object.class != .property_node and p.object.class != .invoke_node) continue;
+                judged += 1;
+                if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
+            },
+            .header => {
+                judged += 1;
+                const linked = for (f.vi.block_diagram.paint.items()) |q| {
+                    if (q.part == .bar and q.object == p.object) break true;
+                } else false;
+                const drawn = mostOf(f.pic, l, t, if (linked) l + linked_end else rr, b);
+                if (drawn != color) ctx.fail("the header of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, r, drawn orelse 0, color });
+            },
+            .bar => {
+                judged += 1;
+                const band = mostOf(f.pic, l, t + bar_band_top, rr, t + bar_band_bottom);
+                if (band != color) ctx.fail("the bar of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, r, band orelse 0, color });
+            },
+            .item => {
+                judged += 1;
+                const line = mostOf(f.pic, l, t, rr, t + 1);
+                const fill = mostOf(f.pic, l, t + 1, rr, b);
+                if (line != black or fill != color) ctx.fail("the item of terminal {d} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, line orelse 0, fill orelse 0, color });
+            },
+            else => {},
+        }
+    }
+    if (judged == 0) ctx.skip();
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property and invoke node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 44, .violations = 114, .reason = "71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1 and 1 0000ff; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 192, .violations = 192, .reason = "50 snippets whose picture is smaller than that in rows or columns; 29 of one collection whose pictures are 3 columns wider and 4 rows taller than in the first frame, draw the content 4 further right and 1 further down, and draw comments of ffffd7 in ffffcc; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 57, .violations = 134, .reason = "of the 9,080 wires with a route that show in the 601 snippets that frame their content, 8,558 have 8 points to judge and 8,424 of them are drawn along their routes; 74 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 60 are not found within 4 pixels of it" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },

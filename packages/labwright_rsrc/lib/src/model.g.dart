@@ -2205,6 +2205,18 @@ enum LwPaintPart {
   /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
   /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
   brokenCross,
+
+  /// the strip of a property or invoke node above its rows, inside its border, filled in `color`
+  header,
+
+  /// of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide
+  /// at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
+  bar,
+
+  /// the row of a terminal of a property or invoke node that names a property, a method or a parameter, inside
+  /// the node's border: its top row the black line that parts it from what lies above, the rest filled in
+  /// `color`
+  item,
   ;
 
   int get value => index;
@@ -2344,7 +2356,9 @@ extension type const LwTerminalHolderFlags(int bits) {
 extension type const LwTerminalFlags(int bits) {
   /// the terminal that owns the part gives its wire a value
   bool get indicator => bits & 1 != 0;
-  int get unknown1 => bits >> 1 & 2147483647;
+  int get unknown1 => bits >> 1 & 131071;
+  bool get shaded => bits & 262144 != 0;
+  int get unknown19 => bits >> 19 & 8191;
 }
 
 extension type const LwTunnelFlags(int bits) {
@@ -6215,8 +6229,9 @@ final class LwPaint extends LwView {
   /// of an arrow, where the object it points at lies
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
-  /// the color the row paints in, as `catalog.type_colors` gives it for the kind of value it shows: of a wire,
-  /// or of a wire terminal, the value its wire carries; the default where the row takes no such color
+  /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
+  /// value its wire carries; of a property or invoke node, that of its border, as `catalog.node_borders` gives
+  /// it; of its header, bar and items, as the part says; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

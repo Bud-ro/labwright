@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
+        LwColor,
         LwColorKind,
         LwInk,
         LwObjectClass,
@@ -1405,6 +1406,9 @@ class BdDiagramPainter extends CustomPainter {
         case LwPaintPart.brokenCross:
           _paintBrokenCross(canvas, item);
           continue;
+        case LwPaintPart.header || LwPaintPart.bar || LwPaintPart.item:
+          _paintReferencePart(canvas, item);
+          continue;
         case LwPaintPart.whole:
       }
       if (flags.shellWrap) continue;
@@ -1419,6 +1423,10 @@ class BdDiagramPainter extends CustomPainter {
       if (item.object.wire != null) {
         _drawSceneWire(canvas, item, object, drawnSegments);
         _paintWireObject(canvas, object);
+        continue;
+      }
+      if (_rgbOf(item.color) case final border?) {
+        _paintBorder(canvas, item, border);
         continue;
       }
       switch (object.role) {
@@ -1707,6 +1715,56 @@ class BdDiagramPainter extends CustomPainter {
           );
           return;
       }
+    }
+  }
+
+  Rect _paintRect(LwPaint item) => Rect.fromLTRB(
+    item.rect.left.toDouble(),
+    item.rect.top.toDouble(),
+    item.rect.right.toDouble(),
+    item.rect.bottom.toDouble(),
+  ).shift(-origin);
+
+  Color? _rgbOf(LwColor c) => c.kind == LwColorKind.rgb
+      ? Color.fromARGB(0xFF, c.red, c.green, c.blue)
+      : null;
+
+  void _paintBorder(Canvas canvas, LwPaint item, Color color) {
+    final rect = _paintRect(item);
+    final ink = _solidNoAa(_dimFor(item.object.oid, color));
+    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ink);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
+      ink,
+    );
+    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, 1, rect.height), ink);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
+      ink,
+    );
+  }
+
+  /// The header, bar or item row of a property or invoke node, as [LwPaintPart] describes each.
+  void _paintReferencePart(Canvas canvas, LwPaint item) {
+    final color = _rgbOf(item.color);
+    if (color == null) return;
+    final rect = _paintRect(item);
+    final oid = item.object.oid;
+    switch (item.part) {
+      case LwPaintPart.bar:
+        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, Colors.white)));
+        canvas.drawRect(
+          Rect.fromLTRB(rect.left, rect.top + 1, rect.right, rect.top + 6),
+          _solidNoAa(_dimFor(oid, color)),
+        );
+      case LwPaintPart.item:
+        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, color)));
+        canvas.drawRect(
+          Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
+          _solidNoAa(_dimFor(oid, Colors.black)),
+        );
+      default:
+        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, color)));
     }
   }
 
