@@ -14,12 +14,15 @@ Widget heapPlaceholder(String text) => Center(
   ),
 );
 
-/// The object count, the fit button and the shelf toggle above a heap canvas.
+/// The object count, the fit button, the grid toggle where [onToggleGrid] is given, and the shelf toggle above a
+/// heap canvas.
 Widget heapViewToolbar({
   required int objectCount,
   required VoidCallback onFit,
   required bool shelfOpen,
   required VoidCallback onToggleShelf,
+  bool gridShown = false,
+  VoidCallback? onToggleGrid,
 }) => Wrap(
   spacing: 12,
   runSpacing: 4,
@@ -34,6 +37,12 @@ Widget heapViewToolbar({
       onPressed: onFit,
       icon: const Icon(Icons.fit_screen),
     ),
+    if (onToggleGrid != null)
+      IconButton(
+        tooltip: gridShown ? 'Hide alignment grid' : 'Show alignment grid',
+        onPressed: onToggleGrid,
+        icon: Icon(gridShown ? Icons.grid_on : Icons.grid_off),
+      ),
     IconButton(
       tooltip: shelfOpen ? 'Hide details panel' : 'Show details panel',
       onPressed: onToggleShelf,

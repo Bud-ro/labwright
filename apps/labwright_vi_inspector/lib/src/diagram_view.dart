@@ -83,6 +83,8 @@ class _ViDiagramViewState extends State<ViDiagramView> {
 
   bool _shelfOpen = true;
 
+  bool _gridShown = false;
+
   late final Map<int, ViIcon> _subViIcons = switch (_scene) {
     final scene? => subViIconsByOid(scene.table, widget.subViIcons),
     null => const {},
@@ -143,6 +145,8 @@ class _ViDiagramViewState extends State<ViDiagramView> {
           onFit: _fit,
           shelfOpen: _shelfOpen,
           onToggleShelf: () => setState(() => _shelfOpen = !_shelfOpen),
+          gridShown: _gridShown,
+          onToggleGrid: () => setState(() => _gridShown = !_gridShown),
         ),
         const SizedBox(height: 4),
         Expanded(
@@ -229,6 +233,16 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           primIconsGray: primIconsGray,
                           iconFilterQuality: FilterQuality.low,
                           canvasScale: _anchorScale,
+                          drawDotGrid: !_gridShown,
+                          gridSpacing: _gridShown
+                              ? widget
+                                    .table
+                                    ?.document
+                                    ?.doc
+                                    .vi
+                                    ?.settings
+                                    .diagramGrid
+                              : null,
                         ),
                         foregroundPainter: _OverlayPainter(
                           origin: content.topLeft,
@@ -336,6 +350,10 @@ Color _objectColor(SceneObject object) =>
 const Color kBdCanvas = Color(0xFFFFFFFF);
 
 const Color kBdGridDot = Color(0x0C000000);
+
+const Color kBdGridLine = Color(0xFFE2E2E2);
+
+const Color kBdGridAxis = Color(0xFFC9C9C9);
 
 const Color kBdSubViNodeFill = Color(0xFFECECEC);
 
@@ -1157,6 +1175,7 @@ class BdDiagramPainter extends CustomPainter {
     this.iconFilterQuality = FilterQuality.none,
     this.canvasScale = 1,
     this.drawDotGrid = true,
+    this.gridSpacing,
     this.style = const BdRenderStyle(),
   });
 
@@ -1327,6 +1346,10 @@ class BdDiagramPainter extends CustomPainter {
 
   final bool drawDotGrid;
 
+  /// The spacing of the block diagram's alignment grid, drawn under everything else where given: lines on its
+  /// multiples from the heap's origin, darker on its column and row 0.
+  final int? gridSpacing;
+
   Rect _rectOf(SceneObject object) => object.rect.shift(-origin);
 
   @override
@@ -1336,6 +1359,9 @@ class BdDiagramPainter extends CustomPainter {
     size = Size(size.width / canvasScale, size.height / canvasScale);
     canvas.drawRect(Offset.zero & size, Paint()..color = kBdCanvas);
     if (drawDotGrid) _drawDotGrid(canvas, size);
+    if (gridSpacing case final spacing? when spacing > 0) {
+      _drawAlignmentGrid(canvas, size, spacing);
+    }
 
     final arrayShellOids = {
       for (final o in objects)
@@ -3993,6 +4019,22 @@ class BdDiagramPainter extends CustomPainter {
     _stampBitmap(canvas, ink, _selectorRightPager, r + 11, t + 5);
   }
 
+  void _drawAlignmentGrid(Canvas canvas, Size size, int spacing) {
+    final line = _solidNoAa(kBdGridLine);
+    final left = (origin.dx / spacing).ceil() * spacing - origin.dx;
+    final top = (origin.dy / spacing).ceil() * spacing - origin.dy;
+    for (var x = left; x < size.width; x += spacing) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), line);
+    }
+    for (var y = top; y < size.height; y += spacing) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
+    }
+    final axis = _solidNoAa(kBdGridAxis);
+    canvas
+      ..drawRect(Rect.fromLTWH(-origin.dx, 0, 1, size.height), axis)
+      ..drawRect(Rect.fromLTWH(0, -origin.dy, size.width, 1), axis);
+  }
+
   void _drawDotGrid(Canvas canvas, Size size) {
     const stepPx = 12.0;
     const maxDots = 20000;
@@ -4017,6 +4059,7 @@ class BdDiagramPainter extends CustomPainter {
       old.iconFilterQuality != iconFilterQuality ||
       old.canvasScale != canvasScale ||
       old.drawDotGrid != drawDotGrid ||
+      old.gridSpacing != gridSpacing ||
       old.origin != origin;
 }
 

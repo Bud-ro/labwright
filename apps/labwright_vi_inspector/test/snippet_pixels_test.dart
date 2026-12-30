@@ -28,6 +28,8 @@ enum TextLayout { agrees, width, height, origin, missing, extra }
 const int _black = 0x000000;
 const int _white = 0xffffff;
 const int _gridGray = 0xe2e2e2;
+const int _gridAxis = 0xc9c9c9;
+const int _gridLeast = 4;
 const int _fringeLead = 0x30;
 const int _grayscaleLevels = 64;
 const int _blendedPercent = 20;
@@ -51,6 +53,7 @@ final class Measured {
   int get nonTextMatched => matched - textMatched;
   final Map<String, int> misses = {};
   final Map<TextLayout, int> layouts = {};
+  bool grid = false;
   int subVis = 0;
   int subViIcons = 0;
   int subViIconsExact = 0;
@@ -186,6 +189,46 @@ TextLayout _layoutOf(ui.Rect? labview, ui.Rect? ours) {
   return TextLayout.agrees;
 }
 
+/// Whether the picture shows the diagram's grid of [spacing]: of the points of the content where lines on its
+/// multiples cross and no row other than a wire paints, at least [_gridLeast], at least half are of the grid's grays.
+bool showsGrid(
+  Uint32List pic,
+  int width,
+  List<LwPaint> paint,
+  ui.Rect box,
+  int ox,
+  int oy,
+  int spacing,
+) {
+  if (spacing <= 0) return false;
+  var points = 0, crossings = 0;
+  for (
+    var v = ((box.top - oy) / spacing).ceil() * spacing;
+    v + oy < box.bottom;
+    v += spacing
+  ) {
+    for (
+      var h = ((box.left - ox) / spacing).ceil() * spacing;
+      h + ox < box.right;
+      h += spacing
+    ) {
+      final covered = paint.any(
+        (p) =>
+            p.object.wire == null &&
+            h >= p.rect.left &&
+            h < p.rect.right &&
+            v >= p.rect.top &&
+            v < p.rect.bottom,
+      );
+      if (covered) continue;
+      points++;
+      final c = pic[(v + oy) * width + h + ox];
+      if (c == _gridGray || c == _gridAxis) crossings++;
+    }
+  }
+  return points >= _gridLeast && crossings * 2 >= points;
+}
+
 String _rowKey(LwPaint p) => p.part == LwPaintPart.whole
     ? '${p.object.kind.name}:${p.object.class$.name}'
     : p.part.name;
@@ -240,6 +283,7 @@ Future<ui.Image> _render(
   int ox,
   int oy,
   Map<int, ViIcon> subViIcons,
+  int? gridSpacing,
 ) async {
   final scene = BdScene(table);
   final facades = await xnodeFacadesOf(table);
@@ -256,6 +300,7 @@ Future<ui.Image> _render(
     xnodeFacades: facades,
     subViIcons: subViIcons,
     drawDotGrid: false,
+    gridSpacing: gridSpacing,
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
   try {
@@ -341,7 +386,24 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       table,
       resolveSubViIcons(file.path, subViWantedNamesOf(table), levelsUp: 0),
     );
-    final rendered = await _render(table, width, height, ox, oy, subViIcons);
+    final grid = showsGrid(
+      pic,
+      width,
+      paint,
+      box,
+      ox,
+      oy,
+      vi.settings.diagramGrid,
+    );
+    final rendered = await _render(
+      table,
+      width,
+      height,
+      ox,
+      oy,
+      subViIcons,
+      grid ? vi.settings.diagramGrid : null,
+    );
     final ours = _pixels((await rendered.toByteData())!, width, height);
     rendered.dispose();
     final owners = _owners(paint, width, height, ox, oy);
@@ -350,7 +412,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       name,
       textLook(pic, width, height, paint, ox, oy),
       (box.width * box.height).toInt(),
-    );
+    )..grid = grid;
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
@@ -493,6 +555,10 @@ void main() {
           '${[for (final l in TextLayout.values.skip(1)) '${l.name} ${layouts[l] ?? 0}'].join(', ')}',
         );
         lines.add(
+          '  grid shown in ${of.where((m) => m.grid).length}: '
+          '${of.where((m) => m.grid).fold(0, (s, m) => s + m.matched)}/${of.where((m) => m.grid).fold(0, (s, m) => s + m.total)}',
+        );
+        lines.add(
           '  sub VI calls: ${of.fold(0, (s, m) => s + m.subVis)}, '
           '${of.fold(0, (s, m) => s + m.subViIcons)} with an icon from the project, '
           '${of.fold(0, (s, m) => s + m.subViIconsExact)} of them exact',
@@ -550,13 +616,13 @@ void main() {
         ),
         (
           '52 520 15 4 10',
-          5804939,
-          107811735,
-          656127,
-          15657638,
-          3073,
-          272,
-          16354583,
+          5829685,
+          109051400,
+          667949,
+          16286937,
+          3264,
+          380,
+          16995967,
           0,
         ),
       );
