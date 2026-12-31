@@ -2204,11 +2204,26 @@ pub const Pattern = struct {
     /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
     /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
     /// the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the
-    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method };
+    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of
+    /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output };
 };
 
 pub const patterns = [_]Pattern{
+    .{ .role = .by_name_input, .width = 10, .letters = "      g   " ++
+        "      gg  " ++
+        "ggggggggg " ++
+        "gggggggggg" ++
+        "ggggggggg " ++
+        "      gg  " ++
+        "      g   " },
+    .{ .role = .by_name_output, .width = 15, .letters = "           g   " ++
+        " ggggg     gg  " ++
+        "g gggggggggggg " ++
+        "g ggggggggggggg" ++
+        "g gggggggggggg " ++
+        " ggggg     gg  " ++
+        "           g   " },
     .{ .role = .film_band, .width = 1, .letters = "#gggggggg#" },
     .{ .role = .film_holes, .width = 12, .letters = "######      " ++
         "#....#      " ++

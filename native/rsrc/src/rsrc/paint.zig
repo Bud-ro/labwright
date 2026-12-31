@@ -793,6 +793,10 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             }
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
+            if (p.object.class == .bundle_by_name) {
+                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
+                p.flags.rows = true;
+            }
             if (functionIcon(p.object, major)) |icon| {
                 p.part = .function_icon;
                 p.icon = icon.row;
@@ -804,6 +808,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
+            if (p.object.class == .bundle_by_name) try byNameRows(gpa, p.object, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
@@ -835,6 +840,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 if (k != .call_library) try rowTexts(gpa, rows[at].object, k, out);
             }
         }
+        if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
         if (rows[at].constant != none and rows[at].object.kind == .control) {
             if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
         }
@@ -1154,6 +1160,73 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, out: *std.Arra
             }
         }
         if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = r, .color = color });
+    }
+}
+
+/// DRAFT: The pale yellow of the cell of the cluster of a Bundle or Unbundle By Name node.
+const by_name_cell = 0xffffcc;
+const by_name_white = 0xffffff;
+
+/// DRAFT: The area of the terminal of a Bundle or Unbundle By Name node that `h` holds, where its part is a By Name
+/// terminal: that of its part, else its own.
+fn byNameArea(h: *const Object) ?Rect {
+    if (h.kind != .terminal_holder) return null;
+    const d = h.as.terminal_holder.dco_ref orelse return null;
+    if (d.class != .by_name_terminal) return null;
+    const a = d.as.terminal.area;
+    return if (geometry.isPositive(a)) a else h.as.terminal_holder.area;
+}
+
+fn lessTop(_: void, a: Rect, b: Rect) bool {
+    return a.top < b.top;
+}
+
+/// DRAFT: The rows that draw `o`, a Bundle or Unbundle By Name node, inside its border: its area filled white, a
+/// black line below each of its rows that the next row meets, and the cell of its cluster, a terminal as tall as the
+/// node, filled pale yellow between black lines with the arrow of its input at the node's left, or of its output
+/// from the right of its highest row.
+fn byNameRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    try fill(gpa, out, o, inset(a, 1), by_name_white);
+    var rows: std.ArrayList(Rect) = .empty;
+    defer rows.deinit(gpa);
+    var cells: std.ArrayList(Rect) = .empty;
+    defer cells.deinit(gpa);
+    for (o.as.node.terminals.items()) |h| {
+        const t = byNameArea(h) orelse continue;
+        try (if (height(t) >= height(a)) &cells else &rows).append(gpa, t);
+    }
+    std.mem.sortUnstable(Rect, rows.items, {}, lessTop);
+    for (rows.items[0..rows.items.len -| 1], rows.items[@min(1, rows.items.len)..]) |r, next| {
+        if (r.bottom == next.top) try fill(gpa, out, o, .{ .top = r.bottom, .left = r.left + 1, .bottom = r.bottom + 1, .right = r.right - 1 }, 0);
+    }
+    const middle = a.top + @divTrunc(height(a), 2);
+    const black = model.Color.of(0).?;
+    for (cells.items) |c| {
+        const top = a.top + 1;
+        const bottom = a.bottom - 1;
+        if (c.left - a.left < a.right - c.right) {
+            try fill(gpa, out, o, .{ .top = top, .left = a.left + 1, .bottom = bottom, .right = c.right }, by_name_cell);
+            try fill(gpa, out, o, .{ .top = top, .left = c.right, .bottom = bottom, .right = c.right + 1 }, 0);
+            try placed(gpa, out, o, .by_name_input, a.left + 1, middle - 3, black);
+        } else {
+            const left = if (rows.items.len != 0) rows.items[0].right else c.left;
+            try fill(gpa, out, o, .{ .top = top, .left = left, .bottom = bottom, .right = c.right - 1 }, by_name_cell);
+            try fill(gpa, out, o, .{ .top = top, .left = left - 1, .bottom = bottom, .right = left }, 0);
+            try fill(gpa, out, o, .{ .top = top, .left = c.left - 1, .bottom = bottom, .right = c.left }, 0);
+            try placed(gpa, out, o, .by_name_output, left, middle - 3, black);
+        }
+    }
+}
+
+/// DRAFT: The texts of `o`, a Bundle or Unbundle By Name node: the name of the member each of its rows names, across
+/// the row inside its sides, in the color of the member's type, else black.
+fn byNameTexts(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    for (o.as.node.terminals.items()) |h| {
+        const t = byNameArea(h) orelse continue;
+        if (height(t) >= height(o.area)) continue;
+        const d = h.as.terminal_holder.dco_ref.?;
+        try out.append(gpa, .{ .object = d, .part = .text, .rect = .{ .top = t.top, .left = t.left + 1, .bottom = t.bottom, .right = t.right - 1 }, .color = model.Color.of(controlColor(d, .terminal) orelse 0).? });
     }
 }
 

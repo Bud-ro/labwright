@@ -1600,7 +1600,9 @@ enum LwGlyphNodeArrow {
 /// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
 /// the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
 /// of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
-/// of a terminal of its reference or its error cluster, and the picture of the node's kind.
+/// of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of
+/// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at
+/// its right.
 enum LwPatternRole {
   filmBand,
   filmHoles,
@@ -1612,6 +1614,8 @@ enum LwPatternRole {
   stripError,
   stripProperty,
   stripMethod,
+  byNameInput,
+  byNameOutput,
   ;
 
   int get value => index;

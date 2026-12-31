@@ -717,7 +717,7 @@
    {"name":"none","value":0},
    {"name":"left","value":1},
    {"name":"right","value":2}]},
-  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind.","values":[
+  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right.","values":[
    {"name":"film_band","value":0},
    {"name":"film_holes","value":1},
    {"name":"film_hole_end","value":2},
@@ -727,7 +727,9 @@
    {"name":"strip_reference","value":6},
    {"name":"strip_error","value":7},
    {"name":"strip_property","value":8},
-   {"name":"strip_method","value":9}]},
+   {"name":"strip_method","value":9},
+   {"name":"by_name_input","value":10},
+   {"name":"by_name_output","value":11}]},
   {"kind":"enum","name":"WireLook","c_name":"lw_wire_look","backing":"u8","bits":8,"doc":"How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.","values":[
    {"name":"thin","value":0,"doc":"a line 1 pixel wide, of a number or refnum"},
    {"name":"thick","value":1,"doc":"a line 2 pixels wide, of an array of one dimension of numbers or refnums"},

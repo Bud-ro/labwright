@@ -1267,7 +1267,7 @@ class BdDiagramPainter extends CustomPainter {
           canvas.restore();
           return;
         }
-        if (_rowTextOf(item.object) case final text?) {
+        if (_rowTextOf(object) case final text?) {
           _paintRowText(canvas, item, text);
         } else {
           _paintCaption(canvas, object);
@@ -1813,11 +1813,13 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  /// The text a text row of a node drawn as rows paints: the class its strip names, or the name of a row's terminal.
-  String? _rowTextOf(LwObject o) =>
-      o.terminalHolder?.name ??
-      o.propertyNode?.nodeName ??
-      o.invokeNode?.nodeName;
+  /// The text a text row of a node drawn as rows paints: the class its strip names, the name of a row's terminal, or
+  /// the name of the member of the cluster a By Name terminal names.
+  String? _rowTextOf(SceneObject o) =>
+      o.model.terminalHolder?.name ??
+      o.model.propertyNode?.nodeName ??
+      o.model.invokeNode?.nodeName ??
+      (o.cls == LwObjectClass.byNameTerminal ? o.typeName ?? '' : null);
 
   void _paintRowText(Canvas canvas, LwPaint item, String text) {
     final cell = _paintRect(item);
@@ -2103,10 +2105,6 @@ class BdDiagramPainter extends CustomPainter {
       );
       return;
     }
-    if (object.cls == LwObjectClass.bundleByName) {
-      _paintGrowableNode(canvas, object, rect);
-      return;
-    }
     final icon = subViIcons[object.oid];
     if (icon != null) {
       paintLegacyIcon(canvas, icon, rect);
@@ -2195,158 +2193,6 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     stampedIcons.add((dst: dst, row: item.icon));
-  }
-
-  void _paintGrowableNode(Canvas canvas, SceneObject object, Rect rect) {
-    canvas.drawRect(
-      rect,
-      Paint()..color = _dimFor(object.oid, const Color(0xFF444444)),
-    );
-    canvas.drawRect(
-      rect.deflate(1),
-      Paint()..color = _dimFor(object.oid, Colors.white),
-    );
-    final rows = <Rect>[];
-    final rowTerms = <(SceneObject, Rect)>[];
-    final cells = <Rect>[];
-    final node = object.bounds!;
-    final nodeH = node.height;
-    final nodeW = node.width;
-    for (final dco in scene.table.childrenOf(object)) {
-      if (dco.cls != LwObjectClass.terminalHolder) continue;
-      for (final t in scene.table.childrenOf(dco)) {
-        final tb = (t.terminalRect ?? dco.terminalRect)?.shift(-node.topLeft);
-        if (t.cls != LwObjectClass.byNameTerminal || tb == null) {
-          continue;
-        }
-        if (tb.height >= nodeH) {
-          cells.add(tb);
-        } else {
-          rows.add(tb);
-          rowTerms.add((t, tb));
-        }
-      }
-    }
-    final black = Paint()
-      ..color = _dimFor(object.oid, Colors.black)
-      ..isAntiAlias = false;
-    final cream = Paint()
-      ..color = _dimFor(object.oid, const Color(0xFFFFFFCC))
-      ..isAntiAlias = false;
-    rows.sort((a, b) => a.top.compareTo(b.top));
-    for (var i = 0; i + 1 < rows.length; i++) {
-      if (rows[i].bottom != rows[i + 1].top) continue;
-      canvas.drawRect(
-        Rect.fromLTWH(
-          rect.left + rows[i].left + 1,
-          rect.top + rows[i].bottom,
-          (rows[i].right - rows[i].left - 2).toDouble(),
-          1,
-        ),
-        black,
-      );
-    }
-    for (final cell in cells) {
-      final leftSide = cell.left < nodeW - cell.right;
-      if (leftSide) {
-        canvas.drawRect(
-          Rect.fromLTRB(
-            rect.left + 1,
-            rect.top + 1,
-            rect.left + cell.right,
-            rect.bottom - 1,
-          ),
-          cream,
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(
-            rect.left + cell.right,
-            rect.top + 1,
-            1,
-            rect.height - 2,
-          ),
-          black,
-        );
-        final cy = rect.top + (nodeH ~/ 2);
-        canvas.drawRect(Rect.fromLTWH(rect.left + 1, cy - 1.0, 6, 3), black);
-        for (var i = 0; i < 4; i++) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              rect.left + 7 + i,
-              cy - 3.0 + i,
-              1,
-              (7 - 2 * i).toDouble(),
-            ),
-            black,
-          );
-        }
-      } else {
-        final rowsRight = rows.isEmpty ? cell.left : rows.first.right;
-        final top = rect.top + 1;
-        final h = rect.height - 2;
-        canvas.drawRect(
-          Rect.fromLTRB(
-            rect.left + rowsRight,
-            top,
-            rect.left + cell.right - 1,
-            top + h,
-          ),
-          cream,
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(rect.left + rowsRight - 1, top, 1, h),
-          black,
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(rect.left + cell.left - 1, top, 1, h),
-          black,
-        );
-        const arrowRows = [
-          '...........#...',
-          '.#####.....##..',
-          '#.############.',
-          '#.#############',
-          '#.############.',
-          '.#####.....##..',
-          '...........#...',
-        ];
-        final cy = rect.top + (nodeH ~/ 2);
-        final x0 = rect.left + rowsRight;
-        for (var r = 0; r < arrowRows.length; r++) {
-          final y = cy - 3 + r;
-          final mask = arrowRows[r];
-          for (var c = 0; c < mask.length; c++) {
-            if (mask.codeUnitAt(c) != 0x23) continue;
-            canvas.drawRect(
-              Rect.fromLTWH(x0 + c.toDouble(), y.toDouble(), 1, 1),
-              black,
-            );
-          }
-        }
-      }
-    }
-    for (final (term, tb) in rowTerms) {
-      final name = term.typeName?.trim();
-      if (name == null || name.isEmpty) continue;
-      final elementCode = TypeKind.of(term) == TypeKind.array
-          ? term.elementTypeCode
-          : null;
-      final rowColor = elementCode != null
-          ? TypeKind.ofCode(elementCode).tint
-          : TypeKind.of(term).tint;
-      final cell = Rect.fromLTRB(
-        rect.left + tb.left + 1,
-        rect.top + tb.top,
-        rect.left + tb.right - 1,
-        rect.top + tb.bottom,
-      );
-      final run = _layoutText(
-        name,
-        color: _dimFor(object.oid, rowColor),
-        maxLines: 1,
-      );
-      _paintText(canvas, run, bdCenteredTextAnchor(cell, run.size), clip: cell);
-    }
   }
 
   /// The arrow from a label to the object it is attached to. Its tip is the pixel where the
