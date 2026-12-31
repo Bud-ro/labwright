@@ -1673,8 +1673,12 @@ typedef uint32_t lw_terminal_holder_flags;
 typedef uint32_t lw_terminal_flags;
 // the terminal that owns the part gives its wire a value
 #define LW_TERMINAL_FLAGS_INDICATOR 0x1u
-#define LW_TERMINAL_FLAGS_UNKNOWN_1 0x3fffeu
+#define LW_TERMINAL_FLAGS_UNKNOWN_1 0x6u
 #define LW_TERMINAL_FLAGS_UNKNOWN_1_SHIFT 1
+// a constructor node draws no row of its own for the part, which lies in its header
+#define LW_TERMINAL_FLAGS_IN_HEADER 0x8u
+#define LW_TERMINAL_FLAGS_UNKNOWN_4 0x3fff0u
+#define LW_TERMINAL_FLAGS_UNKNOWN_4_SHIFT 4
 #define LW_TERMINAL_FLAGS_SHADED 0x40000u
 #define LW_TERMINAL_FLAGS_UNKNOWN_19 0xfff80000u
 #define LW_TERMINAL_FLAGS_UNKNOWN_19_SHIFT 19

@@ -1067,7 +1067,12 @@ pub const Terminal = extern struct {
         /// DRAFT: the terminal that owns the part gives its wire a value
         indicator: bool = false,
         // TODO: not decoded.
-        unknown_1: u17 = 0,
+        unknown_1: u2 = 0,
+        // TODO: named from how it is drawn: set too on the error and reference terminals of nodes.
+        /// DRAFT: a constructor node draws no row of its own for the part, which lies in its header
+        in_header: bool = false,
+        // TODO: not decoded.
+        unknown_4: u14 = 0,
         // TODO: named from its use: on a terminal of an invoke node, LabVIEW draws its row gray.
         shaded: bool = false,
         // TODO: not decoded.

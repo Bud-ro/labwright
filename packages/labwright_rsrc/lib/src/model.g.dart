@@ -2380,7 +2380,11 @@ extension type const LwTerminalHolderFlags(int bits) {
 extension type const LwTerminalFlags(int bits) {
   /// the terminal that owns the part gives its wire a value
   bool get indicator => bits & 1 != 0;
-  int get unknown1 => bits >> 1 & 131071;
+  int get unknown1 => bits >> 1 & 3;
+
+  /// a constructor node draws no row of its own for the part, which lies in its header
+  bool get inHeader => bits & 8 != 0;
+  int get unknown4 => bits >> 4 & 16383;
   bool get shaded => bits & 262144 != 0;
   int get unknown19 => bits >> 19 & 8191;
 }

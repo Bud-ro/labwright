@@ -801,15 +801,17 @@ const NodeFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeee
 const linked_end = 12;
 
 fn isReferenceNode(o: *const Object) bool {
-    return o.class == .property_node or o.class == .invoke_node;
+    return o.class == .property_node or o.class == .invoke_node or o.class == .constructor_node;
 }
 
 /// DRAFT: The part of a terminal of a property or invoke node whose row the node draws: one that names a property,
-/// a method or a parameter.
+/// a method or a parameter, other than one `in_header` of a constructor node.
 fn itemPart(h: *const Object) ?*const Object {
     if (h.kind != .terminal_holder) return null;
     const d = h.as.terminal_holder.dco_ref orelse return null;
-    return if (d.class == .property_terminal or d.class == .invoke_terminal) d else null;
+    if (d.class != .property_terminal and d.class != .invoke_terminal) return null;
+    const n = h.as.terminal_holder.node orelse return d;
+    return if (n.class == .constructor_node and d.obj_flags.terminal.in_header) null else d;
 }
 
 /// DRAFT: The rows of the header, the bar of a node linked to a control, and the items of `o`, a property or invoke
