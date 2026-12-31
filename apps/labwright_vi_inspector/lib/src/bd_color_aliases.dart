@@ -1,52 +1,57 @@
 /// Colors that LabVIEW renders have drawn differently across versions and platforms while
 /// meaning the same thing. The inspector paints each alias's [canonical] color; the
-/// comparison tooling treats every member of an alias as that one color, so a render and a
-/// reference agree on a pixel exactly or not at all, never within a tolerance.
+/// comparison tooling treats every member of an alias, and the canonical color under the
+/// 8-bit and the 5-bit quantization, as that one color, so a render and a reference agree on
+/// a pixel exactly or not at all, never within a tolerance.
 enum BdColorAlias {
   /// Floating-point wires and terminals: 0xFF7F00, 0xFF6600 in a few renders, 0xFF7B00 in the 2011 and 2015 renders
   /// of two sources.
-  floatOrange(0xFF7F00, {0xFF6600, 0xFF7B00}),
+  floatOrange(0xFF7F00, {}),
 
   /// Boolean wires and terminals: 0x007F00, 0x006600 in a few renders, 0x007B00 in the 2011
   /// and 2015 renders of two sources.
-  booleanGreen(0x007F00, {0x006600, 0x007B00}),
+  booleanGreen(0x007F00, {}),
 
   /// Error cluster wires and the olive of error terminals: 0x7F7F00 or 0x666600.
-  errorOlive(0x7F7F00, {0x666600}),
+  errorOlive(0x7F7F00, {}),
 
   /// Variant wires and terminals: 0x660066 or 0x7F007F.
   variantPurple(0x660066, {0x7F007F}),
 
   /// Refnum wires and terminals: 0x007F7F or 0x006666, 0x007B7B in the 2011 and 2015 renders of two sources.
-  refnumTeal(0x007F7F, {0x006666, 0x007B7B}),
+  refnumTeal(0x007F7F, {}),
 
   /// The while loop's band gray: 0x7F7F7F or 0x777777, 0x7B7B7B in the 2011 and 2015 renders of two sources.
-  whileBandGray(0x7F7F7F, {0x777777, 0x7B7B7B}),
+  whileBandGray(0x7F7F7F, {}),
 
   /// The error case's field green: 0xB2FFB2 or 0x99FF99.
-  errorCaseGreen(0xB2FFB2, {0x99FF99}),
+  errorCaseGreen(0xB2FFB2, {}),
 
   /// The sequence structure's band and the diagram's alignment grid: 0xE2E2E2 or 0xDDDDDD.
-  sequenceGray(0xE2E2E2, {0xDDDDDD}),
+  sequenceGray(0xE2E2E2, {}),
 
   /// A free label's yellow backing and a primitive icon's fill: 0xFFFFCC, 0xFFFFD7, or 0xFFFFCE
   /// in renders from 2011 to 2018 of several sources.
-  labelBacking(0xFFFFCC, {0xFFFFD7, 0xFFFFCE}),
+  labelBacking(0xFFFFCC, {0xFFFFD7}),
+
+  eventField(0xFFFFE5, {}),
+  eventStripe(0xD8D8C2, {}),
+  sequenceFrameGray(0xB3B3B3, {}),
 
   /// The lighter tones of a terminal's picture, 3 and 7 tenths of the way from its type's color to white: on the
   /// colors of the 0x7F set, or on the 0x66 set at the steps of 0x33 that some renders draw.
-  integerMid(0x4C4CFF, {0x3333FF}),
-  integerLight(0xB2B2FF, {0x9999FF}),
-  stringMid(0xFF4CFF, {0xFF33FF}),
-  stringLight(0xFFB2FF, {0xFF99FF}),
-  booleanMid(0x4CA54C, {0x339933}),
-  booleanLight(0xB2D8B2, {0x99CC99}),
-  refnumMid(0x4CA5A5, {0x339999}),
-  refnumLight(0xB2D8D8, {0x99CCCC}),
-  errorMid(0xA5A54C, {0x999933}),
-  errorLight(0xD8D8B2, {0xCCCC99}),
-  variantMid(0xA54CA5, {0x993399}),
-  variantLight(0xD8B2D8, {0xCC99CC}),
+  integerMid(0x4C4CFF, {}),
+  integerLight(0xB2B2FF, {}),
+  stringMid(0xFF4CFF, {}),
+  stringLight(0xFFB2FF, {}),
+  booleanMid(0x4CA54C, {}),
+  booleanLight(0xB2D8B2, {}),
+  refnumMid(0x4CA5A5, {}),
+  refnumLight(0xB2D8D8, {}),
+  errorMid(0xA5A54C, {}),
+  errorLight(0xD8D8B2, {}),
+  variantMid(0xA54CA5, {}),
+  variantLight(0xD8B2D8, {}),
 
   /// The ink of a node's frame and icon: black through 2015, 0x4C4C3D from 2016 to 2020 and
   /// from 2024 on, 0x444444 in the 2021 renders of one source and 0x474747 in other 2021
@@ -61,10 +66,22 @@ enum BdColorAlias {
   /// The other colors references draw it with, as 0xRRGGBB.
   final Set<int> variants;
 
+  static final Set<int> _canonicals = {for (final a in values) a.canonical};
+
   static final Map<int, int> _canonicalByVariant = {
-    for (final alias in values)
+    for (final alias in values) ...{
+      for (final q in [
+        quantized8(alias.canonical),
+        quantized555(alias.canonical),
+      ])
+        if (!_canonicals.contains(q)) q: alias.canonical,
       for (final variant in alias.variants) variant: alias.canonical,
+    },
   };
+
+  static bool _quantizes(int canonical, int rgb) =>
+      _canonicals.contains(canonical) &&
+      (quantized8(canonical) == rgb || quantized555(canonical) == rgb);
 
   /// [rgb] (0xRRGGBB) with any alias variant replaced by its canonical color.
   static int canonicalRgb(int rgb) => _canonicalByVariant[rgb] ?? rgb;
@@ -73,8 +90,34 @@ enum BdColorAlias {
   static bool sameColor(int a, int b) =>
       a == b ||
       canonicalRgb(a) == canonicalRgb(b) ||
+      _quantizes(a, b) ||
+      _quantizes(b, a) ||
       tinted(a) == b ||
       tinted(b) == a;
+
+  static int quantized8(int rgb) {
+    final r = rgb >> 16 & 0xff, g = rgb >> 8 & 0xff, b = rgb & 0xff;
+    if (r == g && g == b) {
+      final v = (r / _grayStep).round() * _grayStep;
+      return v << 16 | v << 8 | v;
+    }
+    int step(int v) => (v / _cubeStep).round() * _cubeStep;
+    return step(r) << 16 | step(g) << 8 | step(b);
+  }
+
+  static int quantized555(int rgb) {
+    int channel(int shift) {
+      final v = (rgb >> shift & 0xff) >> _droppedBits;
+      return (v << _droppedBits | v >> (_keptBits - _droppedBits)) << shift;
+    }
+
+    return channel(16) | channel(8) | channel(0);
+  }
+
+  static const _grayStep = 0x11;
+  static const _cubeStep = 0x33;
+  static const _keptBits = 5;
+  static const _droppedBits = 3;
 
   static int tinted(int rgb) {
     int channel(int shift, int lift) =>
