@@ -2380,7 +2380,8 @@ enum LwPaintPart {
   /// inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
   /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a
   /// constant, each row of the down arrow in its arrow part; of a node that grows, its area inside its border,
-  /// then after its pieces each side of its border
+  /// then after its pieces each side of its border; of a wire, before it, each run of its margin in the
+  /// background beneath it
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
@@ -6950,7 +6951,7 @@ final class LwPaint extends LwView {
   /// of an object under a constant, the box of the control beside its label; of a wire, empty
   LwRect get rect => LwRect._(address + 16, _owner);
 
-  /// of a wire terminal, the wire whose color it takes
+  /// of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire
   LwObject? get wire => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
 
   /// of an arrow, the object it points at

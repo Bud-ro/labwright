@@ -158,7 +158,7 @@ fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 
 pub const laws = [_]law.Spec{
     .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
-    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is a row of that wire, whose rect is empty but for its cross, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
+    .{ .name = "paint_rows_say_what", .statement = "a row names a wire exactly when it is a row of that wire, whose whole row's rect is empty, or of a wire terminal; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
     .{ .name = "selector_strips_on_structures", .statement = "a strip row paints a selector label a structure holds", .check = .{ .vi = selectorStrips } },
     .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .vi = hiddenLabels } },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .vi = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "arrays, many of them members of cluster constants, whose label and the other objects they hold do not reach their edges" } },

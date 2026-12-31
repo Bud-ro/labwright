@@ -864,14 +864,6 @@ Future<ui.Image> imageFromRgba(Uint8List rgba, int width, int height) {
 
 const _kCornerAaRung2 = Color(0xFFAAAAAA);
 
-typedef _BdWireSeg = ({
-  bool horizontal,
-  int lo,
-  int hi,
-  int bandLo,
-  int bandHi,
-});
-
 class BdScene {
   BdScene(this.table, {Set<int>? wireOids}) : _wireOids = wireOids;
 
@@ -1241,10 +1233,9 @@ class BdDiagramPainter extends CustomPainter {
       for (final o in objects)
         if (o.cls == LwObjectClass.numeric && o.parentOid != null) o.parentOid!,
     };
-    final drawnSegments = <_BdWireSeg>[];
     final stampedIcons = <({Rect dst, int row})>[];
     for (final item in scene.paint) {
-      _paintItem(canvas, item, arrayShellOids, drawnSegments, stampedIcons);
+      _paintItem(canvas, item, arrayShellOids, stampedIcons);
     }
   }
 
@@ -1252,7 +1243,6 @@ class BdDiagramPainter extends CustomPainter {
     Canvas canvas,
     LwPaint item,
     Set<int> arrayShellOids,
-    List<_BdWireSeg> drawnSegments,
     List<({Rect dst, int row})> stampedIcons, {
     (LwColor, Color)? recolor,
   }) {
@@ -1307,13 +1297,7 @@ class BdDiagramPainter extends CustomPainter {
         _paintRowArrow(canvas, item);
         return;
       case LwPaintPart.element:
-        _paintElementCell(
-          canvas,
-          item,
-          arrayShellOids,
-          drawnSegments,
-          stampedIcons,
-        );
+        _paintElementCell(canvas, item, arrayShellOids, stampedIcons);
         return;
       case LwPaintPart.icon:
         if (subViIcons[object.oid] case final icon?) {
@@ -1425,7 +1409,7 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     if (item.object.wire != null) {
-      _drawSceneWire(canvas, item, object, drawnSegments);
+      _drawSceneWire(canvas, item, object);
       return;
     }
     final painted = object.structure == null ? ink(item.color) : null;
@@ -1523,7 +1507,6 @@ class BdDiagramPainter extends CustomPainter {
     Canvas canvas,
     LwPaint cell,
     Set<int> arrayShellOids,
-    List<_BdWireSeg> drawnSegments,
     List<({Rect dst, int row})> stampedIcons,
   ) {
     final element = scene.table.of(cell.object)!;
@@ -1555,7 +1538,6 @@ class BdDiagramPainter extends CustomPainter {
         canvas,
         p,
         arrayShellOids,
-        drawnSegments,
         stampedIcons,
         recolor: own == null || color == null ? null : (own, color),
       );
@@ -2635,12 +2617,7 @@ class BdDiagramPainter extends CustomPainter {
     return (color: color, disabled: wireDisabled);
   }
 
-  void _drawSceneWire(
-    Canvas canvas,
-    LwPaint item,
-    SceneObject object,
-    List<_BdWireSeg> drawn,
-  ) {
+  void _drawSceneWire(Canvas canvas, LwPaint item, SceneObject object) {
     final wire = item.object;
     final style = LwWireLook.of(item.icon);
     final (:color, disabled: _) = _wireInk(item, wire, object);
@@ -2659,7 +2636,7 @@ class BdDiagramPainter extends CustomPainter {
     legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     if (junctions.isEmpty) _meetArt(wire, legs);
     final fill = _solidNoAa(color);
-    _strokeWireLegs(canvas, fill, style, legs, junctions.toList(), drawn);
+    _strokeWireLegs(canvas, fill, style, legs, junctions.toList());
     for (final junction in junctions) {
       _drawWireJunctionDot(
         canvas,
@@ -2677,10 +2654,8 @@ class BdDiagramPainter extends CustomPainter {
     LwWireLook style,
     List<List<Offset>> legs,
     List<Offset> junctions,
-    List<_BdWireSeg> drawn,
   ) {
     final (bandLo, bandHi) = bdWireStrokeBand(style);
-    final mine = <_BdWireSeg>[];
     for (final leg in legs) {
       for (var segmentIndex = 1; segmentIndex < leg.length; segmentIndex++) {
         final start = leg[segmentIndex - 1], end = leg[segmentIndex];
@@ -2744,36 +2719,9 @@ class BdDiagramPainter extends CustomPainter {
             }
           }
         }
-        final gaps = <(int, int)>[];
-        for (final earlier in drawn) {
-          if (earlier.horizontal == horizontal) continue;
-          if (earlier.bandLo > runLo &&
-              earlier.bandHi < runHi &&
-              cross + bandLo > earlier.lo &&
-              cross + bandHi < earlier.hi) {
-            gaps.add((earlier.bandLo - 1, earlier.bandHi + 1));
-          }
-        }
-        _strokeSegment(
-          canvas,
-          fill,
-          style,
-          horizontal,
-          runLo,
-          runHi,
-          cross,
-          gaps,
-        );
-        mine.add((
-          horizontal: horizontal,
-          lo: runLo,
-          hi: runHi,
-          bandLo: cross + bandLo,
-          bandHi: cross + bandHi,
-        ));
+        _strokeRun(canvas, fill, style, horizontal, runLo, runHi, cross);
       }
     }
-    drawn.addAll(mine);
   }
 
   void _drawArrayConstantShell(
@@ -3127,27 +3075,6 @@ class BdDiagramPainter extends CustomPainter {
         if (hole) continue;
         canvas.drawRect(Rect.fromLTWH(left + i, cy + dy, 1, 1), fill);
       }
-    }
-  }
-
-  void _strokeSegment(
-    Canvas canvas,
-    Paint fill,
-    LwWireLook style,
-    bool horizontal,
-    int lo,
-    int hi,
-    int cross,
-    List<(int, int)> gaps,
-  ) {
-    gaps.sort((x, y) => x.$1.compareTo(y.$1));
-    var v = lo;
-    for (final (gLo, gHi) in [...gaps, (hi + 1, hi + 1)]) {
-      final end = math.min(hi, gLo - 1);
-      if (v <= end) {
-        _strokeRun(canvas, fill, style, horizontal, v, end, cross);
-      }
-      if (gHi + 1 > v) v = gHi + 1;
     }
   }
 

@@ -117,7 +117,7 @@ pub const Paint = extern struct {
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
     /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
     rect: Rect = .{},
-    /// DRAFT: of a wire terminal, the wire whose color it takes
+    /// DRAFT: of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire
     wire: ?*const Object = null,
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,
@@ -154,7 +154,8 @@ pub const Paint = extern struct {
         /// inside its border, in the order to paint them; of an in-place element structure, each side of the rings it
         /// draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
         /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a constant, each
-        /// row of the down arrow in its arrow part; of a node that grows, its area inside its border, then after its pieces each side of its border
+        /// row of the down arrow in its arrow part; of a node that grows, its area inside its border, then after its pieces each side of its border; of a wire,
+        /// before it, each run of its margin in the background beneath it
         fill,
         /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
         /// terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels

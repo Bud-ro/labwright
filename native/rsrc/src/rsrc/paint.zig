@@ -11,6 +11,7 @@ const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
 const Paint = @import("../model/geometry.zig").Paint;
 const png = @import("png.zig");
+const Segment = @import("../model/geometry.zig").Segment;
 const Slice = @import("../model/slice.zig").Slice;
 const types = @import("../model/types.zig");
 const Flags = Paint.Flags;
@@ -724,11 +725,15 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (phaseOf(rows, at) == .decoration) try out.append(gpa, rowOf(rows[at]));
     }
-    for (visible) |at| {
+    var wires = visible.len;
+    while (wires > 0) {
+        wires -= 1;
+        const at = visible[wires];
         var p = rowOf(rows[at]);
         p.wire = rows[at].object;
         p.color = wireColor(rows[at].object);
         p.icon = @backingInt(wireLook(rows[at].object));
+        try wireMargin(gpa, out, p.object, catalog.wire_bands[p.icon]);
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -1777,6 +1782,51 @@ fn byDimensions(dims: ?u32, looks: []const catalog.WireLook) catalog.WireLook {
     const d = dims orelse return .thin;
     if (d < looks.len) return looks[d];
     return if (d >= 1) .thick else .thin;
+}
+
+/// DRAFT: The white of a block diagram where no frame holding a wire gives a background of its own.
+const diagram_white = 0xffffff;
+
+/// DRAFT: The fills over which LabVIEW draws wire `w` of `band`, each of its runs a pixel wider than the band on
+/// either side and, at an end where another run meets it, as far past the end as the band reaches beyond it and a
+/// pixel more, in the background of the frame that holds the wire, the diagram's white where it has none.
+fn wireMargin(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, band: catalog.WireBand) error{OutOfMemory}!void {
+    const color = marginColor(w);
+    const segments = w.as.wire.segments.items();
+    for (segments) |g| {
+        const horizontal = g.from.v == g.to.v;
+        const forward = if (horizontal) g.from.h <= g.to.h else g.from.v <= g.to.v;
+        const lo = if (forward) g.from else g.to;
+        const hi = if (forward) g.to else g.from;
+        const start = @as(i32, if (horizontal) lo.h else lo.v) - (if (joined(segments, lo)) 1 - @as(i32, band.top) else 0);
+        const end = @as(i32, if (horizontal) hi.h else hi.v) + 1 + (if (joined(segments, hi)) @as(i32, band.bottom) + 1 else 0);
+        const cross: i32 = if (horizontal) g.from.v else g.from.h;
+        const near = cross + band.top - 1;
+        const far = cross + band.bottom + 2;
+        const r: Rect = if (horizontal) .{ .top = @intCast(near), .left = @intCast(start), .bottom = @intCast(far), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(near), .bottom = @intCast(end), .right = @intCast(far) };
+        if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .wire = w, .rect = r, .color = model.Color.of(color).? });
+    }
+}
+
+/// DRAFT: Whether two runs of `segments` or more have an end at `p`.
+fn joined(segments: []const Segment, p: model.Point) bool {
+    var ends: u32 = 0;
+    for (segments) |g| {
+        if (std.meta.eql(g.from, p)) ends += 1;
+        if (std.meta.eql(g.to, p)) ends += 1;
+    }
+    return ends >= 2;
+}
+
+/// DRAFT: The background of the frame that holds wire `w`, the diagram's white where it has none or stores none.
+fn marginColor(w: *const Object) u32 {
+    var at = w.owner;
+    while (at) |x| : (at = x.owner) {
+        if (x.kind != .frame) continue;
+        const c = x.as.frame.background_color;
+        return if (c.kind == .rgb) c.stored().? else diagram_white;
+    }
+    return diagram_white;
 }
 
 /// DRAFT: The color `catalog.type_colors` gives for the `wireInk` of `w`; the default where `w` is broken or the
