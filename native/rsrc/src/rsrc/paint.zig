@@ -723,6 +723,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.color = if (rows[at].constant != none) typeColor(colored(p.object)) else frameBackground(p.object);
         try out.append(gpa, p);
         if (rows[at].object.class == .array) try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
+        if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
             if (g.glyph_of != at) continue;
@@ -896,6 +897,24 @@ fn itemPart(h: *const Object) ?*const Object {
     if (d.class != .property_terminal and d.class != .invoke_terminal) return null;
     const n = h.as.terminal_holder.node orelse return d;
     return if (n.class == .constructor_node and d.obj_flags.terminal.in_header) null else d;
+}
+
+/// DRAFT: The rings LabVIEW draws inward from the edges of an in-place element structure: a line, a band of pale
+/// yellow 3 pixels wide, and a line.
+const in_place_rings = [_]struct { width: i16, color: u32 }{ .{ .width = 1, .color = 0x000000 }, .{ .width = 3, .color = 0xffffcc }, .{ .width = 1, .color = 0x000000 } };
+
+/// DRAFT: The fills of the rings of `o`, an in-place element structure at `r`, each ring as its top, bottom, left
+/// and right sides.
+fn inPlaceBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect) error{OutOfMemory}!void {
+    var a = r;
+    for (in_place_rings) |ring| {
+        const w = ring.width;
+        try fill(gpa, out, o, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, ring.color);
+        try fill(gpa, out, o, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, ring.color);
+        try fill(gpa, out, o, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, ring.color);
+        try fill(gpa, out, o, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, ring.color);
+        a = .{ .left = a.left + w, .top = a.top + w, .right = a.right - w, .bottom = a.bottom - w };
+    }
 }
 
 fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: u32) error{OutOfMemory}!void {
