@@ -3273,16 +3273,18 @@ class BdDiagramPainter extends CustomPainter {
         }
       }
     } else {
-      for (final major in [false, true]) {
-        final ink = _solidNoAa(major ? gridAxis : gridLine);
-        for (var x = left; x < origin.dx + size.width; x += spacing) {
-          if (isMajor(x) != major) continue;
-          canvas.drawRect(Rect.fromLTWH(x - origin.dx, 0, 1, size.height), ink);
-        }
-        for (var y = top; y < origin.dy + size.height; y += spacing) {
-          if (isMajor(y) != major) continue;
-          canvas.drawRect(Rect.fromLTWH(0, y - origin.dy, size.width, 1), ink);
-        }
+      final line = _solidNoAa(gridLine), axis = _solidNoAa(gridAxis);
+      for (var x = left; x < origin.dx + size.width; x += spacing) {
+        canvas.drawRect(
+          Rect.fromLTWH(x - origin.dx, 0, 1, size.height),
+          isMajor(x) ? axis : line,
+        );
+      }
+      for (var y = top; y < origin.dy + size.height; y += spacing) {
+        canvas.drawRect(
+          Rect.fromLTWH(0, y - origin.dy, size.width, 1),
+          isMajor(y) ? axis : line,
+        );
       }
     }
     canvas.restore();
