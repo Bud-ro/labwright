@@ -1028,7 +1028,7 @@
   {"kind":"enum","name":"PaintPart","c_name":"lw_paint_part","backing":"u8","bits":8,"values":[
    {"name":"whole","value":0,"doc":"all of the object that no other row of it paints"},
    {"name":"backing","value":1,"doc":"the box behind a label's text"},
-   {"name":"text","value":2,"doc":"a label's text, or the value of a constant"},
+   {"name":"text","value":2,"doc":"a label's text, or the value of a constant; of a node drawn as rows, the class its strip names, in the strip, or the name of the terminal of a row, across the row, in `color`"},
    {"name":"arrow","value":3,"doc":"the arrow from a label to the object it is attached to"},
    {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
    {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"},
@@ -1879,7 +1879,7 @@
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
-   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color; of a row arrow, black; the default where the row takes no such color"}]},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},

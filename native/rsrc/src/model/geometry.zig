@@ -121,7 +121,7 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it; of a node drawn as rows, that
     /// of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color; of a row arrow, black; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black; the default
     /// where the row takes no such color
     color: Color = .{},
 
@@ -130,7 +130,8 @@ pub const Paint = extern struct {
         whole,
         /// DRAFT: the box behind a label's text
         backing,
-        /// DRAFT: a label's text, or the value of a constant
+        /// DRAFT: a label's text, or the value of a constant; of a node drawn as rows, the class its strip names, in
+        /// the strip, or the name of the terminal of a row, across the row, in `color`
         text,
         /// DRAFT: the arrow from a label to the object it is attached to
         arrow,

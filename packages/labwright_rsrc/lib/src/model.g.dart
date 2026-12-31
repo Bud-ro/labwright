@@ -2194,7 +2194,8 @@ enum LwPaintPart {
   /// the box behind a label's text
   backing,
 
-  /// a label's text, or the value of a constant
+  /// a label's text, or the value of a constant; of a node drawn as rows, the class its strip names, in the
+  /// strip, or the name of the terminal of a row, across the row, in `color`
   text,
 
   /// the arrow from a label to the object it is attached to
@@ -6249,8 +6250,8 @@ final class LwPaint extends LwView {
   /// value its wire carries, and of a panel terminal for the type of its control, and of an object under a
   /// constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
   /// a structure, the background of the frame it shows, which fills its interior, and of a formula or script
-  /// node, the background_color behind its text; of a fill, its color; of a row arrow, black; the default where
-  /// the row takes no such color
+  /// node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows,
+  /// that of the text; of a row arrow, black; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

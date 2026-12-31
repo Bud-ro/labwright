@@ -1404,7 +1404,11 @@ class BdDiagramPainter extends CustomPainter {
           _paintLabelBacking(canvas, object);
           continue;
         case LwPaintPart.text:
-          _paintCaption(canvas, object);
+          if (_rowTextOf(item.object) case final text?) {
+            _paintRowText(canvas, item, text);
+          } else {
+            _paintCaption(canvas, object);
+          }
           continue;
         case LwPaintPart.arrow:
           _paintAttachmentArrow(canvas, item);
@@ -1744,6 +1748,22 @@ class BdDiagramPainter extends CustomPainter {
       rect.deflate(kBdTextNodeEdge),
       _solidNoAa(_dimFor(oid, background ?? Colors.white)),
     );
+  }
+
+  /// The text a text row of a node drawn as rows paints: the class its strip names, or the name of a row's terminal.
+  String? _rowTextOf(LwObject o) =>
+      o.terminalHolder?.name ??
+      o.propertyNode?.nodeName ??
+      o.invokeNode?.nodeName;
+
+  void _paintRowText(Canvas canvas, LwPaint item, String text) {
+    final cell = _paintRect(item);
+    final run = _layoutText(
+      text,
+      color: _dimFor(item.object.oid, _rgbOf(item.color) ?? Colors.black),
+      maxLines: 1,
+    );
+    _paintText(canvas, run, bdCenteredTextAnchor(cell, run.size), clip: cell);
   }
 
   /// The arrow of a row of a node, as [LwPaintPart.rowArrow] describes it.

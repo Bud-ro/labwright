@@ -785,6 +785,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         try out.append(gpa, p);
     }
     for (order) |at| {
+        if (phaseOf(rows, at) == .solid) {
+            if (RowNode.of(rows[at].object)) |k| try rowTexts(gpa, rows[at].object, k, out);
+        }
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
         p.part = .text;
@@ -818,6 +821,21 @@ const RowNode = enum {
             .event_data => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
             .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
         };
+    }
+
+    /// DRAFT: The top of the highest row of `o`, a node of the kind, and the bottom of the lowest, each cut to
+    /// `inside`; the bottom and the top of `inside` where it shows none.
+    fn span(k: RowNode, o: *const Object, inside: Rect) struct { first: i16, last: i16 } {
+        var first = inside.bottom;
+        var last = inside.top;
+        for (o.as.node.terminals.items()) |h| {
+            if (!k.shows(h)) continue;
+            const t = h.as.terminal_holder.area;
+            if (!geometry.isPositive(t)) continue;
+            first = @min(first, @max(t.top, inside.top));
+            last = @max(last, @min(t.bottom, inside.bottom));
+        }
+        return .{ .first = first, .last = last };
     }
 
     /// DRAFT: Whether terminal `h` of a node of the kind is shown as a row: one whose part names a property, a
@@ -864,15 +882,9 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
     const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
     if (!geometry.isPositive(inside)) return;
     const look = k.look(major);
-    var first = inside.bottom;
-    var last = inside.top;
-    for (o.as.node.terminals.items()) |h| {
-        if (!k.shows(h)) continue;
-        const t = h.as.terminal_holder.area;
-        if (!geometry.isPositive(t)) continue;
-        first = @min(first, @max(t.top, inside.top));
-        last = @max(last, @min(t.bottom, inside.bottom));
-    }
+    const span = k.span(o, inside);
+    const first = span.first;
+    const last = span.last;
     const above: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
     try fill(gpa, out, o, above, look.strip);
     if (last > inside.top) try fill(gpa, out, o, .{ .top = last, .left = inside.left, .bottom = inside.bottom, .right = inside.right }, look.strip);
@@ -899,6 +911,44 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
         try fill(gpa, out, o, .{ .top = a.top, .left = a.left, .bottom = a.bottom, .right = a.left + 1 }, 0);
         try fill(gpa, out, o, .{ .top = inside.top, .left = a.left + handle_width, .bottom = inside.bottom, .right = a.left + handle_width + 1 }, 0);
+    }
+}
+
+/// DRAFT: The width of the icon of its class a property or invoke node draws in its strip beside the box at its left.
+const class_icon = 12;
+
+/// DRAFT: The texts of `o`, a node of kind `k`: the class a property or invoke node linked to no control names, in
+/// black in the strip above its rows between the icon of its class and the box at its right, and the name of each row's terminal across the row, in the color of the type
+/// of the first of the row's terminals whose part has one, else black.
+fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    if (!geometry.isPositive(inside)) return;
+    const black = model.Color.of(0).?;
+    const class: []const u8 = if (o.kind == .property_node) o.as.property_node.node_name.items() else if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else "";
+    const above: Rect = .{ .top = inside.top, .left = inside.left + linked_end + class_icon, .bottom = k.span(o, inside).first, .right = inside.right - linked_end };
+    if (class.len != 0 and linkedColor(o) == null and geometry.isPositive(above)) try out.append(gpa, .{ .object = o, .part = .text, .rect = above, .color = black });
+    const terminals = o.as.node.terminals.items();
+    for (terminals, 0..) |h, at| {
+        if (!k.shows(h)) continue;
+        const t = h.as.terminal_holder.area;
+        const r: Rect = .{ .top = @max(t.top, inside.top), .left = inside.left, .bottom = @min(t.bottom, inside.bottom), .right = inside.right };
+        if (!geometry.isPositive(r)) continue;
+        const shared = for (terminals[0..at]) |e| {
+            if (k.shows(e) and @max(e.as.terminal_holder.area.top, inside.top) == r.top) break true;
+        } else false;
+        if (shared) continue;
+        var color = black;
+        var name = h.as.terminal_holder.name.items();
+        for (terminals[at..]) |e| {
+            if (!k.shows(e) or @max(e.as.terminal_holder.area.top, inside.top) != r.top) continue;
+            if (name.len == 0) name = e.as.terminal_holder.name.items();
+            if (controlColor(e.as.terminal_holder.dco_ref)) |c| {
+                color = model.Color.of(c).?;
+                break;
+            }
+        }
+        if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = r, .color = color });
     }
 }
 

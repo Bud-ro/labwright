@@ -53,6 +53,7 @@ final class Measured {
   int get nonTextMatched => matched - textMatched;
   final Map<String, int> misses = {};
   final Map<TextLayout, int> layouts = {};
+  final Map<TextLayout, int> rowLayouts = {};
   bool grid = false;
   int subVis = 0;
   int subViIcons = 0;
@@ -455,8 +456,13 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       }
     }
     for (final p in paint) {
+      final row = p.object.kind != LwObjectKind.label;
       if (p.part != LwPaintPart.text ||
-          p.object.class$ != LwObjectClass.textLabel) {
+          (row
+              ? p.object.terminalHolder == null &&
+                    p.object.propertyNode == null &&
+                    p.object.invokeNode == null
+              : p.object.class$ != LwObjectClass.textLabel)) {
         continue;
       }
       final l = math.max(p.rect.left + ox, box.left.toInt()),
@@ -469,6 +475,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         _inkBox(ours, width, l, t, r, b),
       );
       m.layouts[layout] = (m.layouts[layout] ?? 0) + 1;
+      if (row) m.rowLayouts[layout] = (m.rowLayouts[layout] ?? 0) + 1;
     }
     if (dump != null) {
       final out = await _sideBySide(pic, ours, width, height, box);
@@ -554,6 +561,16 @@ void main() {
           '  text layout: ${layouts[TextLayout.agrees] ?? 0}/$labels labels agree; '
           '${[for (final l in TextLayout.values.skip(1)) '${l.name} ${layouts[l] ?? 0}'].join(', ')}',
         );
+        final rows = <TextLayout, int>{};
+        for (final m in of) {
+          for (final e in m.rowLayouts.entries) {
+            rows[e.key] = (rows[e.key] ?? 0) + e.value;
+          }
+        }
+        lines.add(
+          '  of them rows of nodes: ${rows[TextLayout.agrees] ?? 0}/${rows.values.fold(0, (s, n) => s + n)} agree; '
+          '${[for (final l in TextLayout.values.skip(1)) '${l.name} ${rows[l] ?? 0}'].join(', ')}',
+        );
         lines.add(
           '  grid shown in ${of.where((m) => m.grid).length}: '
           '${of.where((m) => m.grid).fold(0, (s, m) => s + m.matched)}/${of.where((m) => m.grid).fold(0, (s, m) => s + m.total)}',
@@ -615,14 +632,14 @@ void main() {
           bilevel.where((m) => m.nonTextMatched == m.nonText).length,
         ),
         (
-          '52 549 15 4 10',
-          6214998,
-          125679854,
-          669603,
-          16580718,
-          3704,
-          380,
-          17283677,
+          '52 554 15 3 6',
+          7470815,
+          124324117,
+          802520,
+          16430162,
+          4748,
+          464,
+          17265638,
           1,
         ),
       );
