@@ -826,6 +826,13 @@ fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
         const b: i64 = @as(i64, r.bottom) + oy;
         switch (p.part) {
             .whole => {
+                if (p.object.class == .event_data_node) {
+                    judged += 1;
+                    const top = mostOf(f.pic, l + 1, t, rr, t + 1);
+                    const right = mostOf(f.pic, rr - 1, t, rr, b);
+                    if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
+                    continue;
+                }
                 if (p.object.class != .property_node and p.object.class != .invoke_node and p.object.class != .constructor_node) continue;
                 judged += 1;
                 if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
@@ -845,9 +852,9 @@ fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
             },
             .item => {
                 judged += 1;
-                const line = mostOf(f.pic, l, t, rr, t + 1);
-                const fill = mostOf(f.pic, l, t + 1, rr, b);
-                if (line != black or fill != color) ctx.fail("the item of terminal {d} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, line orelse 0, fill orelse 0, color });
+                const line = if (p.flags.unlined) black else mostOf(f.pic, l, t, rr, t + 1);
+                const fill = mostOf(f.pic, l, if (p.flags.unlined) t else t + 1, rr, b);
+                if (line != black or fill != color) ctx.fail("the item of terminal {d} of {t} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, p.object.as.terminal_holder.node.?.class, r, line orelse 0, fill orelse 0, color });
             },
             else => {},
         }
@@ -855,8 +862,16 @@ fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
     if (judged == 0) ctx.skip();
 }
 
-fn isReference(o: *const Object) bool {
-    return o.class == .property_node or o.class == .invoke_node or o.class == .constructor_node;
+/// DRAFT: Whether `o` is a node whose label is drawn inside it or one of whose terminals is a node row.
+fn expandedNode(o: *const Object) bool {
+    if (!o.kind.is(lw.tree.Node)) return false;
+    if (o.as.node.label) |l| {
+        if (l.kind == .label and l.obj_flags.label.in_node and !l.obj_flags.label.hidden) return true;
+    }
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind == .terminal_holder and h.obj_flags.terminal_holder.node_row) return true;
+    }
+    return false;
 }
 
 fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -874,16 +889,12 @@ fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*c
         const b: i64 = @as(i64, r.bottom) + oy;
         switch (p.part) {
             .whole => {
-                if (!p.object.kind.is(lw.tree.Node) or isReference(p.object)) continue;
-                const strips = for (f.vi.block_diagram.paint.items()) |q| {
-                    if (q.part == .header and q.object == p.object) break true;
-                } else false;
-                if (!strips) continue;
+                if (!expandedNode(p.object)) continue;
                 judged += 1;
                 if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of expanded node {d} at {any} is not drawn {x:0>6}", .{ p.object.oid, r, color });
             },
             .header => {
-                if (isReference(p.object)) continue;
+                if (!expandedNode(p.object)) continue;
                 judged += 1;
                 const drawn = mostOf(f.pic, l, t, rr, b);
                 if (drawn != color) ctx.fail("a strip of expanded node {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, drawn orelse 0, color });
@@ -1037,7 +1048,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
-    .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke and constructor node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 52, .violations = 160, .reason = "2 borders of constructor nodes of one snippet are drawn 444444; 45 in the 8 snippets of the third frame that hold such nodes: 23 borders drawn otherwise than 4c4c3d, 19 items filled dddddd and 3 headers drawn cccc99; 71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
+    .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke and constructor node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black, and of an event data node its top row and right column mostly in the color of its whole row, and each strip of its handle and the rest of each item row likewise; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 57, .violations = 168, .reason = "2 borders of constructor nodes of one snippet are drawn 444444; of event data nodes, 2 in 2 snippets of one collection have borders drawn 444444 and handles drawn cccccc, the right column of one is drawn ffffff, the item of a terminal 36 rows tall spanning two rows is drawn otherwise, and 2 items lie under a structure drawn over them; 45 in the 8 snippets of the third frame that hold such nodes: 23 borders drawn otherwise than 4c4c3d, 19 items filled dddddd and 3 headers drawn cccc99; 71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
     .{ .name = "snippet_expanded_nodes_drawn", .statement = "in a snippet whose picture frames its content, each expanded node is drawn as the paint list paints it: its border all in the color of its whole row; the strips above and below its node rows mostly in their color; each node row with its top row, and of the lowest its bottom row, mostly in its color, the rest mostly white", .check = .{ .file = expandedNodesDrawn } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the 838 structures and 5 formula and script nodes judged, 836 are drawn in their color, 2 structures a0ffec and fff3b8 and the rest ffffff; of the 7 painted ffffff, 4 are drawn ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, black where the arrow covers and not black around it, unless its terminal is coerced; and no row of a property or invoke node painted without an arrow is drawn with one at either end, of the size of the arrows of either kind of node", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 28, .violations = 58, .reason = "of the 642 row arrows painted, 584 are drawn; 27 in snippets of LabVIEW 2024 and later are drawn 4c4c3d in other shapes, 7 rows tall on property nodes and 5 on invoke nodes; 31 in snippets of LabVIEW 2014, 2017 and 2021, 23 of them of the ni-kb collection, are drawn otherwise; and no row painted without an arrow is drawn with one" } },

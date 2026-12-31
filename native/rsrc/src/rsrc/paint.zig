@@ -752,13 +752,14 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             var p = rowOf(rows[x.at]);
             if (phase == .selector) p.part = .strip;
             const reference = phase == .solid and isReferenceNode(p.object);
-            if (reference) p.color = model.Color.of(catalog.nodeBorder(major)).?;
+            if (reference or p.object.class == .event_data_node) p.color = model.Color.of(catalog.nodeBorder(major)).?;
             const expanded = phase == .solid and isExpanded(p.object);
             if (expanded) p.color = model.Color.of(@backingInt(ExpandedNode.border)).?;
             if (p.object.class == .panel_terminal) p.color = panelTerminalColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (reference) try referenceRows(gpa, p.object, out);
+            if (p.object.class == .event_data_node) try eventDataRows(gpa, p.object, out);
             if (expanded) try expandedRows(gpa, p.object, out);
         }
     }
@@ -842,6 +843,40 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
         try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
         try rowArrow(gpa, h, r, if (o.class == .property_node) .property else .invoke, out);
+    }
+}
+
+/// DRAFT: The colors of the handle at the left of an event data node, and its columns from the node's left edge: a
+/// black line on that edge and on the edge of its rows, between them its fill, and its grip down the middle but for
+/// the top and bottom rows inside the border.
+const EventHandle = enum(u32) { fill = 0xccccb7, grip = 0x666666 };
+const handle_rows = 8;
+const grip_left = 3;
+const grip_right = 6;
+
+/// DRAFT: The rows of `o`, an event data node: a row for each terminal whose part names a member of its event data,
+/// from its terminal's left edge to the node's right border, and its handle.
+fn eventDataRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    if (!geometry.isPositive(inside) or a.right - a.left <= handle_rows + 1) return;
+    for (o.as.node.terminals.items()) |h| {
+        const d = h.as.terminal_holder.dco_ref orelse continue;
+        if (d.class != .by_name_terminal) continue;
+        const t = h.as.terminal_holder.area;
+        const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = inside.right };
+        if (!geometry.isPositive(r)) continue;
+        try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(NodeFill.item)).?, .flags = .{ .unlined = t.top < inside.top } });
+    }
+    const black = model.Color.of(0).?;
+    const rows = [_]struct { rect: Rect, color: model.Color }{
+        .{ .rect = .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_rows }, .color = model.Color.of(@backingInt(EventHandle.fill)).? },
+        .{ .rect = .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, .color = model.Color.of(@backingInt(EventHandle.grip)).? },
+        .{ .rect = .{ .top = a.top, .left = a.left, .bottom = a.bottom, .right = a.left + 1 }, .color = black },
+        .{ .rect = .{ .top = inside.top, .left = a.left + handle_rows, .bottom = inside.bottom, .right = a.left + handle_rows + 1 }, .color = black },
+    };
+    for (rows) |x| {
+        if (geometry.isPositive(x.rect)) try out.append(gpa, .{ .object = o, .part = .header, .rect = x.rect, .color = x.color });
     }
 }
 

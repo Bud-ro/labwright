@@ -1802,10 +1802,12 @@ class BdDiagramPainter extends CustomPainter {
         );
       case LwPaintPart.item:
         canvas.drawRect(rect, _solidNoAa(_dimFor(oid, color)));
-        canvas.drawRect(
-          Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
-          _solidNoAa(_dimFor(oid, Colors.black)),
-        );
+        if (!item.flags.unlined) {
+          canvas.drawRect(
+            Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
+            _solidNoAa(_dimFor(oid, Colors.black)),
+          );
+        }
       case LwPaintPart.nodeRow:
         final ink = _solidNoAa(_dimFor(oid, color));
         canvas.drawRect(rect, _solidNoAa(_dimFor(oid, Colors.white)));

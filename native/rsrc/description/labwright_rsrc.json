@@ -1033,9 +1033,9 @@
    {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
    {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"},
    {"name":"broken_cross","value":6,"doc":"the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7, then 1 and 6; each pixel it leaves that touches a side of one it covers is black"},
-   {"name":"header","value":7,"doc":"the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an expanded node, that above its node rows and that below them"},
+   {"name":"header","value":7,"doc":"the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an expanded node, that above its node rows and that below them; of an event data node, each of the strips its handle is drawn in"},
    {"name":"bar","value":8,"doc":"of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type"},
-   {"name":"item","value":9,"doc":"the row of a terminal of a property or invoke node that names a property, a method or a parameter, inside the node's border: its top row the black line that parts it from what lies above, the rest filled in `color`"},
+   {"name":"item","value":9,"doc":"the row of a terminal of a property or invoke node that names a property, a method or a parameter, or of a terminal of an event data node, inside the node's border: its top row the black line that parts it from what lies above, unless the flags say `unlined`, the rest filled in `color`"},
    {"name":"node_row","value":10,"doc":"the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the line in `color` that parts it from what lies above, the rest white; where the flags say `last`, its bottom row a line in `color` too"},
    {"name":"row_arrow","value":11,"doc":"the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
@@ -1051,7 +1051,8 @@
    {"name":"from_top","bit":9,"type":"bool","doc":"a coercion dot on the top edge of its terminal, pointing down"},
    {"name":"from_bottom","bit":10,"type":"bool","doc":"a coercion dot on the bottom edge of its terminal, pointing up"},
    {"name":"last","bit":11,"type":"bool","doc":"the lowest node row of its node"},
-   {"name":"unused_12","bit":12,"type":"u20"}]},
+   {"name":"unlined","bit":12,"type":"bool","doc":"an item whose terminal's row begins on its node's border, drawn without its line"},
+   {"name":"unused_13","bit":13,"type":"u19"}]},
   {"kind":"enum","name":"FontWeight","c_name":"lw_font_weight","backing":"u16","bits":16,"open":true,"values":[
    {"name":"normal","value":0},
    {"name":"bold","value":1000},
@@ -1883,7 +1884,7 @@
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
-   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node, that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of its header, bar, items and node rows, as the part says; of a row arrow, black; the default where the row takes no such color"}]},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node, and of an event data node, that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of its header, bar, items and node rows, as the part says; of a row arrow, black; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},

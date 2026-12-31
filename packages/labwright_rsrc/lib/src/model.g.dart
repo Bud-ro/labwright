@@ -2213,16 +2213,17 @@ enum LwPaintPart {
   brokenCross,
 
   /// the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an
-  /// expanded node, that above its node rows and that below them
+  /// expanded node, that above its node rows and that below them; of an event data node, each of the strips its
+  /// handle is drawn in
   header,
 
   /// of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide
   /// at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
   bar,
 
-  /// the row of a terminal of a property or invoke node that names a property, a method or a parameter, inside
-  /// the node's border: its top row the black line that parts it from what lies above, the rest filled in
-  /// `color`
+  /// the row of a terminal of a property or invoke node that names a property, a method or a parameter, or of a
+  /// terminal of an event data node, inside the node's border: its top row the black line that parts it from
+  /// what lies above, unless the flags say `unlined`, the rest filled in `color`
   item,
 
   /// the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the
@@ -2277,7 +2278,10 @@ extension type const LwPaintFlags(int bits) {
 
   /// the lowest node row of its node
   bool get last => bits & 2048 != 0;
-  int get unused12 => bits >> 12 & 1048575;
+
+  /// an item whose terminal's row begins on its node's border, drawn without its line
+  bool get unlined => bits & 4096 != 0;
+  int get unused13 => bits >> 13 & 524287;
 }
 
 /// Values not named here are kept as they are.
@@ -6263,10 +6267,10 @@ final class LwPaint extends LwView {
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   /// value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node,
-  /// that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of a
-  /// structure, the background of the frame it shows, which fills its interior, and of a formula or script
-  /// node, the background_color behind its text; of its header, bar, items and node rows, as the part says; of
-  /// a row arrow, black; the default where the row takes no such color
+  /// and of an event data node, that of its border, as `catalog.node_borders` gives it, and of an expanded
+  /// node, that of its border; of a structure, the background of the frame it shows, which fills its interior,
+  /// and of a formula or script node, the background_color behind its text; of its header, bar, items and node
+  /// rows, as the part says; of a row arrow, black; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
