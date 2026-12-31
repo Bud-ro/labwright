@@ -17,7 +17,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaintFlags,
         LwPaintPart,
         LwTerminalHolderRole,
-        LwTypeCode,
         lwCatalog;
 import 'package:material_ui/material_ui.dart';
 
@@ -1864,18 +1863,18 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final kind = TypeKind.of(object);
-    final artType = object.typeCode ?? kind.artCode?.value;
+    final resolved = object.type?.resolved;
+    final artType = resolved?.code.value ?? kind.artCode?.value;
     if (artType != null &&
         painted != null &&
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
-      final elementKind = LwTypeCode(artType) == LwTypeCode.array
-          ? object.elementTypeCode
-          : null;
-      final art = elementKind != null
-          ? bdArrayTerminalArtFor(elementKind, indicator: isIndicator == true)
-          : bdTerminalArtFor(artType, indicator: isIndicator == true);
+      final art = bdTerminalArtFor(
+        artType,
+        element: resolved?.array?.element.resolved.code.value,
+        indicator: isIndicator == true,
+      );
       if (art != null) {
         _drawTerminalArt(
           canvas,

@@ -45,6 +45,7 @@ typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
 typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
 typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
 typedef struct lw_slice_catalog_type_color lw_slice_catalog_type_color;
+typedef struct lw_slice_catalog_terminal_picture lw_slice_catalog_terminal_picture;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -87,6 +88,7 @@ typedef struct lw_slice_u32 lw_slice_u32;
 typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
 typedef struct lw_catalog_system_color lw_catalog_system_color;
 typedef struct lw_catalog_type_color lw_catalog_type_color;
+typedef struct lw_catalog_terminal_picture lw_catalog_terminal_picture;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -2125,6 +2127,11 @@ struct lw_slice_catalog_type_color {
   size_t len;
 };
 
+struct lw_slice_catalog_terminal_picture {
+  const lw_catalog_terminal_picture *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2166,6 +2173,8 @@ struct lw_catalog {
   lw_slice_catalog_system_color system_colors;
   // the color LabVIEW draws a wire in for each kind of value it carries
   lw_slice_catalog_type_color type_colors;
+  // the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
+  lw_slice_catalog_terminal_picture terminal_pictures;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2504,6 +2513,17 @@ struct lw_catalog_system_color {
 struct lw_catalog_type_color {
   lw_ink ink;
   uint32_t color;
+};
+
+// The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code
+// of its control, of the elements where that is an array, `void` where it is not, and whether the control is
+// an indicator: 16 rows of 32 letters, `B` in the color of the terminal, `M` and `L` in that color taken
+// `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to white, `X` black and `.` white.
+struct lw_catalog_terminal_picture {
+  lw_type_code code;
+  lw_type_code element;
+  bool indicator;
+  lw_slice_u8 rows;
 };
 
 struct lw_slice_stamp {
@@ -4760,7 +4780,11 @@ static_assert(sizeof(lw_slice_catalog_type_color) == 16, "lw_slice_catalog_type_
 static_assert(alignof(lw_slice_catalog_type_color) == 8, "lw_slice_catalog_type_color");
 static_assert(offsetof(lw_slice_catalog_type_color, ptr) == 0, "lw_slice_catalog_type_color.ptr");
 static_assert(offsetof(lw_slice_catalog_type_color, len) == 8, "lw_slice_catalog_type_color.len");
-static_assert(sizeof(lw_catalog) == 296, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_terminal_picture) == 16, "lw_slice_catalog_terminal_picture");
+static_assert(alignof(lw_slice_catalog_terminal_picture) == 8, "lw_slice_catalog_terminal_picture");
+static_assert(offsetof(lw_slice_catalog_terminal_picture, ptr) == 0, "lw_slice_catalog_terminal_picture.ptr");
+static_assert(offsetof(lw_slice_catalog_terminal_picture, len) == 8, "lw_slice_catalog_terminal_picture.len");
+static_assert(sizeof(lw_catalog) == 312, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -4781,6 +4805,7 @@ static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
 static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palettes");
 static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_colors");
 static_assert(offsetof(lw_catalog, type_colors) == 280, "lw_catalog.type_colors");
+static_assert(offsetof(lw_catalog, terminal_pictures) == 296, "lw_catalog.terminal_pictures");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -4976,6 +5001,12 @@ static_assert(sizeof(lw_catalog_type_color) == 8, "lw_catalog_type_color");
 static_assert(alignof(lw_catalog_type_color) == 4, "lw_catalog_type_color");
 static_assert(offsetof(lw_catalog_type_color, ink) == 0, "lw_catalog_type_color.ink");
 static_assert(offsetof(lw_catalog_type_color, color) == 4, "lw_catalog_type_color.color");
+static_assert(sizeof(lw_catalog_terminal_picture) == 24, "lw_catalog_terminal_picture");
+static_assert(alignof(lw_catalog_terminal_picture) == 8, "lw_catalog_terminal_picture");
+static_assert(offsetof(lw_catalog_terminal_picture, code) == 0, "lw_catalog_terminal_picture.code");
+static_assert(offsetof(lw_catalog_terminal_picture, element) == 1, "lw_catalog_terminal_picture.element");
+static_assert(offsetof(lw_catalog_terminal_picture, indicator) == 2, "lw_catalog_terminal_picture.indicator");
+static_assert(offsetof(lw_catalog_terminal_picture, rows) == 8, "lw_catalog_terminal_picture.rows");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

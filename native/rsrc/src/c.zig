@@ -74,6 +74,8 @@ pub const Catalog = extern struct {
     system_colors: Slice(Row(catalog.SystemColor)),
     /// DRAFT: the color LabVIEW draws a wire in for each kind of value it carries
     type_colors: Slice(Row(catalog.TypeColor)),
+    /// DRAFT: the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
+    terminal_pictures: Slice(Row(catalog.TerminalPicture)),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -101,7 +103,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -173,6 +175,7 @@ const the_catalog: Catalog = blk: {
         .icon_palettes = rows(catalog.IconPalette, &catalog.icon_palettes),
         .system_colors = rows(catalog.SystemColor, &catalog.system_colors),
         .type_colors = rows(catalog.TypeColor, &catalog.type_colors),
+        .terminal_pictures = rows(catalog.TerminalPicture, &catalog.terminal_pictures),
     };
 };
 

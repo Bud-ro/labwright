@@ -605,11 +605,18 @@ void main() {
       }
       final lines = <String>[];
       for (final m in results) {
+        final rows = <String, int>{};
+        for (final e in m.maskedMisses.entries) {
+          rows[e.key.$1] = (rows[e.key.$1] ?? 0) + e.value;
+        }
+        final top = rows.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
         lines.add(
           '${m.look.name} ${m.matched}/${m.total} ${_percent(m.matched, m.total)} '
           'aliased ${m.aliased}/${m.total} ${_percent(m.aliased, m.total)} '
           'masked ${m.maskedMatched}/${m.masked} ${_percent(m.maskedMatched, m.masked)} '
-          'non-text ${m.nonTextMatched}/${m.nonText} ${m.name}',
+          'non-text ${m.nonTextMatched}/${m.nonText} '
+          'top ${top.take(3).map((e) => '${e.key.replaceAll(' ', '_')}=${e.value}').join(',')} ${m.name}',
         );
       }
       void summarize(String label, List<Measured> of) {
@@ -713,7 +720,7 @@ void main() {
             '    masked pair labview ${hex(e.key.$1)} ours ${hex(e.key.$2)} ${e.value}',
           );
         }
-        for (final e in byCount(byBoth).take(60)) {
+        for (final e in byCount(byBoth).take(200)) {
           lines.add(
             '    masked ${e.key.$1} labview ${hex(e.key.$2)} ours ${hex(e.key.$3)} ${e.value}',
           );
@@ -776,13 +783,13 @@ void main() {
         ),
         (
           '52 554 15 3 6',
-          132209698,
+          132277572,
           4748,
-          '49879/125712',
-          417,
-          '48186/96098',
-          114,
-          6,
+          '50032/125712',
+          403,
+          '48339/96098',
+          104,
+          8,
           '5212/5289',
         ),
       );

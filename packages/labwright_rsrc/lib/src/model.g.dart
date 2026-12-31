@@ -2891,6 +2891,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct iconPalettes;
   external LwSliceStruct systemColors;
   external LwSliceStruct typeColors;
+  external LwSliceStruct terminalPictures;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -2966,6 +2967,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogTypeColor> get typeColors =>
       LwSlice<LwCatalogTypeColor>._(address + 280, 8, LwCatalogTypeColor._, _owner);
 
+  /// the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
+  List<LwCatalogTerminalPicture> get terminalPictures =>
+      LwSlice<LwCatalogTerminalPicture>._(address + 296, 24, LwCatalogTerminalPicture._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -2987,6 +2992,7 @@ final class LwCatalog extends LwView {
     ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
     ('system_colors', _refs('CatalogSystemColor', systemColors)),
     ('type_colors', _refs('CatalogTypeColor', typeColors)),
+    ('terminal_pictures', _refs('CatalogTerminalPicture', terminalPictures)),
   ];
 }
 
@@ -3855,6 +3861,37 @@ final class LwCatalogTypeColor extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('ink', ink), ('color', color)];
+}
+
+final class LwCatalogTerminalPictureStruct extends Struct {
+  @Uint8()
+  external int code;
+  @Uint8()
+  external int element;
+  @Bool()
+  external bool indicator;
+  external LwSliceStruct rows;
+}
+
+/// The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code
+/// of its control, of the elements where that is an array, `void` where it is not, and whether the control is
+/// an indicator: 16 rows of 32 letters, `B` in the color of the terminal, `M` and `L` in that color taken
+/// `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to white, `X` black and `.` white.
+final class LwCatalogTerminalPicture extends LwView {
+  LwCatalogTerminalPicture._(super.address, super.owner) : super._();
+
+  LwTypeCode get code => LwTypeCode(_u8(address));
+  LwTypeCode get element => LwTypeCode(_u8(address + 1));
+  bool get indicator => _u8(address + 2) != 0;
+  String get rows => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('code', code),
+    ('element', element),
+    ('indicator', indicator),
+    ('rows', rows),
+  ];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -9630,6 +9667,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
   'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
   'CatalogTypeColor' => LwCatalogTypeColor._(address, owner).memberValues,
+  'CatalogTerminalPicture' => LwCatalogTerminalPicture._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -9827,6 +9865,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
   'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
   'CatalogTypeColor': sizeOf<LwCatalogTypeColorStruct>(),
+  'CatalogTerminalPicture': sizeOf<LwCatalogTerminalPictureStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),
