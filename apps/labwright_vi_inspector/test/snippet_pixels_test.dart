@@ -246,9 +246,11 @@ bool showsGrid(
   return points >= _gridLeast && crossings * 2 >= points;
 }
 
-String _rowKey(LwPaint p) => p.part == LwPaintPart.whole
-    ? '${p.object.kind.name}:${p.object.class$.name}'
-    : p.part.name;
+String _rowKey(LwPaint p) => switch (p.part) {
+  LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
+  LwPaintPart.functionIcon => '${p.part.name}:${p.object.class$.name}',
+  _ => p.part.name,
+};
 
 /// The paint row whose rect holds each pixel, the last such row in paint order, a wire within two pixels of its runs.
 /// The rows of part text come last in paint order, so a pixel is text exactly where it lies in the rect of one.
