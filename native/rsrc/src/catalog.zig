@@ -1254,16 +1254,11 @@ pub const icon_offsets = [_]IconOffset{
     .{ .id = 23059, .axis = .v, .at = 5 },
 };
 
-/// DRAFT: The picture LabVIEW draws for the nodes of a built-in function, or of a node that grows, that have the
-/// facts of the row: the class of the node; of a built-in function its prim_res_id; of a node that grows the count
-/// of its terminal holders, of which those whose terminal concatenates in `concatenate`, a bit for each by its
-/// place among them, and the size of the picture its area; the bits of its obj_flags that `obj_flags_mask` holds
-/// equal to `obj_flags`; and a file of `from_major` or later. A PNG file, transparent outside the picture.
+/// DRAFT: The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the
+/// prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a file
+/// of `from_major` or later. A PNG file, transparent outside the picture.
 pub const FunctionIcon = struct {
-    class: Object.Class,
-    function: u32 = 0,
-    terminals: u8 = 0,
-    concatenate: u32 = 0,
+    function: u32,
     obj_flags: u32 = 0,
     obj_flags_mask: u32 = 0,
     from_major: u8 = 0,
@@ -1273,327 +1268,269 @@ pub const FunctionIcon = struct {
 /// DRAFT: Of the rows whose facts a node has, LabVIEW draws that of the most bits in `obj_flags_mask`, then of the
 /// greatest `from_major`.
 pub const function_icons = [_]FunctionIcon{
-    .{ .class = .primitive, .function = 1045, .png = .of(@embedFile("icons/1045.png")) },
-    .{ .class = .primitive, .function = 1046, .png = .of(@embedFile("icons/1046.png")) },
-    .{ .class = .primitive, .function = 1049, .png = .of(@embedFile("icons/1049.png")) },
-    .{ .class = .primitive, .function = 1050, .png = .of(@embedFile("icons/1050.png")) },
-    .{ .class = .primitive, .function = 1051, .png = .of(@embedFile("icons/1051.png")) },
-    .{ .class = .primitive, .function = 1052, .png = .of(@embedFile("icons/1052.png")) },
-    .{ .class = .primitive, .function = 1053, .png = .of(@embedFile("icons/1053.png")) },
-    .{ .class = .primitive, .function = 1054, .png = .of(@embedFile("icons/1054.png")) },
-    .{ .class = .primitive, .function = 1055, .png = .of(@embedFile("icons/1055.png")) },
-    .{ .class = .primitive, .function = 1056, .png = .of(@embedFile("icons/1056.png")) },
-    .{ .class = .primitive, .function = 1057, .png = .of(@embedFile("icons/1057.png")) },
-    .{ .class = .primitive, .function = 1058, .png = .of(@embedFile("icons/1058.png")) },
-    .{ .class = .primitive, .function = 1059, .png = .of(@embedFile("icons/1059.png")) },
-    .{ .class = .primitive, .function = 1060, .png = .of(@embedFile("icons/1060.png")) },
-    .{ .class = .primitive, .function = 1061, .png = .of(@embedFile("icons/1061.png")) },
-    .{ .class = .primitive, .function = 1062, .png = .of(@embedFile("icons/1062.png")) },
-    .{ .class = .primitive, .function = 1063, .png = .of(@embedFile("icons/1063.png")) },
-    .{ .class = .primitive, .function = 1064, .png = .of(@embedFile("icons/1064.png")) },
-    .{ .class = .primitive, .function = 1069, .png = .of(@embedFile("icons/1069.png")) },
-    .{ .class = .primitive, .function = 1070, .png = .of(@embedFile("icons/1070.png")) },
-    .{ .class = .primitive, .function = 1074, .png = .of(@embedFile("icons/1074.png")) },
-    .{ .class = .primitive, .function = 1075, .png = .of(@embedFile("icons/1075.png")) },
-    .{ .class = .primitive, .function = 1076, .png = .of(@embedFile("icons/1076.png")) },
-    .{ .class = .primitive, .function = 1077, .png = .of(@embedFile("icons/1077.png")) },
-    .{ .class = .primitive, .function = 1078, .png = .of(@embedFile("icons/1078.png")) },
-    .{ .class = .primitive, .function = 1080, .png = .of(@embedFile("icons/1080.png")) },
-    .{ .class = .primitive, .function = 1081, .png = .of(@embedFile("icons/1081.png")) },
-    .{ .class = .primitive, .function = 1082, .png = .of(@embedFile("icons/1082.png")) },
-    .{ .class = .primitive, .function = 1083, .png = .of(@embedFile("icons/1083.png")) },
-    .{ .class = .primitive, .function = 1086, .png = .of(@embedFile("icons/1086.png")) },
-    .{ .class = .primitive, .function = 1102, .png = .of(@embedFile("icons/1102.png")) },
-    .{ .class = .primitive, .function = 1103, .png = .of(@embedFile("icons/1103.png")) },
-    .{ .class = .primitive, .function = 1104, .png = .of(@embedFile("icons/1104.png")) },
-    .{ .class = .primitive, .function = 1105, .png = .of(@embedFile("icons/1105.png")) },
-    .{ .class = .primitive, .function = 1108, .png = .of(@embedFile("icons/1108.png")) },
-    .{ .class = .primitive, .function = 1110, .png = .of(@embedFile("icons/1110.png")) },
-    .{ .class = .primitive, .function = 1111, .png = .of(@embedFile("icons/1111.png")) },
-    .{ .class = .primitive, .function = 1112, .png = .of(@embedFile("icons/1112.png")) },
-    .{ .class = .primitive, .function = 1113, .png = .of(@embedFile("icons/1113.png")) },
-    .{ .class = .primitive, .function = 1114, .png = .of(@embedFile("icons/1114.png")) },
-    .{ .class = .primitive, .function = 1115, .png = .of(@embedFile("icons/1115.png")) },
-    .{ .class = .primitive, .function = 1116, .png = .of(@embedFile("icons/1116.png")) },
-    .{ .class = .primitive, .function = 1117, .png = .of(@embedFile("icons/1117.png")) },
-    .{ .class = .primitive, .function = 1118, .png = .of(@embedFile("icons/1118.png")) },
-    .{ .class = .primitive, .function = 1120, .png = .of(@embedFile("icons/1120.png")) },
-    .{ .class = .primitive, .function = 1124, .png = .of(@embedFile("icons/1124.png")) },
-    .{ .class = .primitive, .function = 1127, .png = .of(@embedFile("icons/1127.png")) },
-    .{ .class = .primitive, .function = 1128, .png = .of(@embedFile("icons/1128.png")) },
-    .{ .class = .primitive, .function = 1140, .png = .of(@embedFile("icons/1140.png")) },
-    .{ .class = .primitive, .function = 1141, .png = .of(@embedFile("icons/1141.png")) },
-    .{ .class = .primitive, .function = 1142, .png = .of(@embedFile("icons/1142.png")) },
-    .{ .class = .primitive, .function = 1143, .png = .of(@embedFile("icons/1143.png")) },
-    .{ .class = .primitive, .function = 1144, .png = .of(@embedFile("icons/1144.png")) },
-    .{ .class = .primitive, .function = 1145, .png = .of(@embedFile("icons/1145.png")) },
-    .{ .class = .primitive, .function = 1146, .png = .of(@embedFile("icons/1146.png")) },
-    .{ .class = .primitive, .function = 1147, .png = .of(@embedFile("icons/1147.png")) },
-    .{ .class = .primitive, .function = 1150, .png = .of(@embedFile("icons/1150.png")) },
-    .{ .class = .primitive, .function = 1151, .png = .of(@embedFile("icons/1151.png")) },
-    .{ .class = .primitive, .function = 1155, .png = .of(@embedFile("icons/1155.png")) },
-    .{ .class = .primitive, .function = 1156, .png = .of(@embedFile("icons/1156.png")) },
-    .{ .class = .primitive, .function = 1162, .png = .of(@embedFile("icons/1162.png")) },
-    .{ .class = .primitive, .function = 1163, .png = .of(@embedFile("icons/1163.png")) },
-    .{ .class = .primitive, .function = 1164, .png = .of(@embedFile("icons/1164.png")) },
-    .{ .class = .primitive, .function = 1165, .png = .of(@embedFile("icons/1165.png")) },
-    .{ .class = .primitive, .function = 1166, .png = .of(@embedFile("icons/1166.png")) },
-    .{ .class = .primitive, .function = 1166, .obj_flags = 0x00400000, .obj_flags_mask = 0x00400000, .png = .of(@embedFile("icons/1166_convert_legacy.png")) },
-    .{ .class = .primitive, .function = 1167, .png = .of(@embedFile("icons/1167.png")) },
-    .{ .class = .primitive, .function = 1168, .png = .of(@embedFile("icons/1168.png")) },
-    .{ .class = .primitive, .function = 1169, .png = .of(@embedFile("icons/1169.png")) },
-    .{ .class = .primitive, .function = 1170, .png = .of(@embedFile("icons/1170.png")) },
-    .{ .class = .primitive, .function = 1171, .png = .of(@embedFile("icons/1171.png")) },
-    .{ .class = .primitive, .function = 1180, .png = .of(@embedFile("icons/1180.png")) },
-    .{ .class = .primitive, .function = 1181, .png = .of(@embedFile("icons/1181.png")) },
-    .{ .class = .primitive, .function = 1184, .png = .of(@embedFile("icons/1184.png")) },
-    .{ .class = .primitive, .function = 1185, .png = .of(@embedFile("icons/1185.png")) },
-    .{ .class = .primitive, .function = 1187, .png = .of(@embedFile("icons/1187.png")) },
-    .{ .class = .primitive, .function = 1188, .png = .of(@embedFile("icons/1188.png")) },
-    .{ .class = .primitive, .function = 1189, .png = .of(@embedFile("icons/1189.png")) },
-    .{ .class = .primitive, .function = 1200, .png = .of(@embedFile("icons/1200.png")) },
-    .{ .class = .primitive, .function = 1201, .png = .of(@embedFile("icons/1201.png")) },
-    .{ .class = .primitive, .function = 1209, .png = .of(@embedFile("icons/1209.png")) },
-    .{ .class = .primitive, .function = 1210, .png = .of(@embedFile("icons/1210.png")) },
-    .{ .class = .primitive, .function = 1212, .png = .of(@embedFile("icons/1212.png")) },
-    .{ .class = .primitive, .function = 1213, .png = .of(@embedFile("icons/1213.png")) },
-    .{ .class = .primitive, .function = 1300, .png = .of(@embedFile("icons/1300.png")) },
-    .{ .class = .primitive, .function = 1302, .png = .of(@embedFile("icons/1302.png")) },
-    .{ .class = .primitive, .function = 1303, .png = .of(@embedFile("icons/1303.png")) },
-    .{ .class = .primitive, .function = 1308, .png = .of(@embedFile("icons/1308.png")) },
-    .{ .class = .primitive, .function = 1309, .png = .of(@embedFile("icons/1309.png")) },
-    .{ .class = .primitive, .function = 1327, .png = .of(@embedFile("icons/1327.png")) },
-    .{ .class = .primitive, .function = 1328, .png = .of(@embedFile("icons/1328.png")) },
-    .{ .class = .primitive, .function = 1340, .png = .of(@embedFile("icons/1340.png")) },
-    .{ .class = .primitive, .function = 1341, .png = .of(@embedFile("icons/1341.png")) },
-    .{ .class = .primitive, .function = 1350, .png = .of(@embedFile("icons/1350.png")) },
-    .{ .class = .primitive, .function = 1352, .png = .of(@embedFile("icons/1352.png")) },
-    .{ .class = .primitive, .function = 1355, .png = .of(@embedFile("icons/1355.png")) },
-    .{ .class = .primitive, .function = 1419, .png = .of(@embedFile("icons/1419.png")) },
-    .{ .class = .primitive, .function = 1420, .png = .of(@embedFile("icons/1420.png")) },
-    .{ .class = .primitive, .function = 1421, .png = .of(@embedFile("icons/1421.png")) },
-    .{ .class = .primitive, .function = 1422, .png = .of(@embedFile("icons/1422.png")) },
-    .{ .class = .primitive, .function = 1423, .png = .of(@embedFile("icons/1423.png")) },
-    .{ .class = .primitive, .function = 1425, .png = .of(@embedFile("icons/1425.png")) },
-    .{ .class = .primitive, .function = 1426, .png = .of(@embedFile("icons/1426.png")) },
-    .{ .class = .primitive, .function = 1435, .png = .of(@embedFile("icons/1435.png")) },
-    .{ .class = .primitive, .function = 1502, .png = .of(@embedFile("icons/1502.png")) },
-    .{ .class = .primitive, .function = 1503, .png = .of(@embedFile("icons/1503.png")) },
-    .{ .class = .primitive, .function = 1506, .png = .of(@embedFile("icons/1506.png")) },
-    .{ .class = .primitive, .function = 1510, .png = .of(@embedFile("icons/1510.png")) },
-    .{ .class = .primitive, .function = 1511, .png = .of(@embedFile("icons/1511.png")) },
-    .{ .class = .primitive, .function = 1512, .png = .of(@embedFile("icons/1512.png")) },
-    .{ .class = .primitive, .function = 1516, .png = .of(@embedFile("icons/1516.png")) },
-    .{ .class = .primitive, .function = 1533, .png = .of(@embedFile("icons/1533.png")) },
-    .{ .class = .primitive, .function = 1534, .png = .of(@embedFile("icons/1534.png")) },
-    .{ .class = .primitive, .function = 1535, .png = .of(@embedFile("icons/1535.png")) },
-    .{ .class = .primitive, .function = 1535, .from_major = 18, .png = .of(@embedFile("icons/1535_from18.png")) },
-    .{ .class = .primitive, .function = 1537, .png = .of(@embedFile("icons/1537.png")) },
-    .{ .class = .primitive, .function = 1538, .png = .of(@embedFile("icons/1538.png")) },
-    .{ .class = .primitive, .function = 1539, .png = .of(@embedFile("icons/1539.png")) },
-    .{ .class = .primitive, .function = 1540, .png = .of(@embedFile("icons/1540.png")) },
-    .{ .class = .primitive, .function = 1600, .png = .of(@embedFile("icons/1600.png")) },
-    .{ .class = .primitive, .function = 1606, .png = .of(@embedFile("icons/1606.png")) },
-    .{ .class = .primitive, .function = 1607, .png = .of(@embedFile("icons/1607.png")) },
-    .{ .class = .primitive, .function = 1608, .png = .of(@embedFile("icons/1608.png")) },
-    .{ .class = .primitive, .function = 1609, .png = .of(@embedFile("icons/1609.png")) },
-    .{ .class = .primitive, .function = 1610, .png = .of(@embedFile("icons/1610.png")) },
-    .{ .class = .primitive, .function = 1701, .png = .of(@embedFile("icons/1701.png")) },
-    .{ .class = .primitive, .function = 1710, .png = .of(@embedFile("icons/1710.png")) },
-    .{ .class = .primitive, .function = 1711, .png = .of(@embedFile("icons/1711.png")) },
-    .{ .class = .primitive, .function = 1712, .png = .of(@embedFile("icons/1712.png")) },
-    .{ .class = .primitive, .function = 1713, .png = .of(@embedFile("icons/1713.png")) },
-    .{ .class = .primitive, .function = 1714, .png = .of(@embedFile("icons/1714.png")) },
-    .{ .class = .primitive, .function = 1715, .png = .of(@embedFile("icons/1715.png")) },
-    .{ .class = .primitive, .function = 1716, .png = .of(@embedFile("icons/1716.png")) },
-    .{ .class = .primitive, .function = 1717, .png = .of(@embedFile("icons/1717.png")) },
-    .{ .class = .primitive, .function = 1723, .png = .of(@embedFile("icons/1723.png")) },
-    .{ .class = .primitive, .function = 1724, .png = .of(@embedFile("icons/1724.png")) },
-    .{ .class = .primitive, .function = 1725, .png = .of(@embedFile("icons/1725.png")) },
-    .{ .class = .primitive, .function = 1726, .png = .of(@embedFile("icons/1726.png")) },
-    .{ .class = .primitive, .function = 1809, .png = .of(@embedFile("icons/1809.png")) },
-    .{ .class = .primitive, .function = 1814, .png = .of(@embedFile("icons/1814.png")) },
-    .{ .class = .primitive, .function = 1815, .png = .of(@embedFile("icons/1815.png")) },
-    .{ .class = .primitive, .function = 1900, .png = .of(@embedFile("icons/1900.png")) },
-    .{ .class = .primitive, .function = 1901, .png = .of(@embedFile("icons/1901.png")) },
-    .{ .class = .primitive, .function = 1902, .png = .of(@embedFile("icons/1902.png")) },
-    .{ .class = .primitive, .function = 1903, .png = .of(@embedFile("icons/1903.png")) },
-    .{ .class = .primitive, .function = 1904, .png = .of(@embedFile("icons/1904.png")) },
-    .{ .class = .primitive, .function = 1905, .png = .of(@embedFile("icons/1905.png")) },
-    .{ .class = .primitive, .function = 1906, .png = .of(@embedFile("icons/1906.png")) },
-    .{ .class = .primitive, .function = 1907, .png = .of(@embedFile("icons/1907.png")) },
-    .{ .class = .primitive, .function = 1908, .png = .of(@embedFile("icons/1908.png")) },
-    .{ .class = .primitive, .function = 1909, .png = .of(@embedFile("icons/1909.png")) },
-    .{ .class = .primitive, .function = 1910, .png = .of(@embedFile("icons/1910.png")) },
-    .{ .class = .primitive, .function = 1911, .png = .of(@embedFile("icons/1911.png")) },
-    .{ .class = .primitive, .function = 1922, .png = .of(@embedFile("icons/1922.png")) },
-    .{ .class = .primitive, .function = 1925, .png = .of(@embedFile("icons/1925.png")) },
-    .{ .class = .primitive, .function = 1926, .png = .of(@embedFile("icons/1926.png")) },
-    .{ .class = .primitive, .function = 1927, .png = .of(@embedFile("icons/1927.png")) },
-    .{ .class = .primitive, .function = 1940, .png = .of(@embedFile("icons/1940.png")) },
-    .{ .class = .primitive, .function = 1941, .png = .of(@embedFile("icons/1941.png")) },
-    .{ .class = .primitive, .function = 1942, .png = .of(@embedFile("icons/1942.png")) },
-    .{ .class = .primitive, .function = 1999, .png = .of(@embedFile("icons/1999.png")) },
-    .{ .class = .primitive, .function = 2010, .png = .of(@embedFile("icons/2010.png")) },
-    .{ .class = .primitive, .function = 2011, .png = .of(@embedFile("icons/2011.png")) },
-    .{ .class = .primitive, .function = 2012, .png = .of(@embedFile("icons/2012.png")) },
-    .{ .class = .primitive, .function = 2013, .png = .of(@embedFile("icons/2013.png")) },
-    .{ .class = .primitive, .function = 2014, .png = .of(@embedFile("icons/2014.png")) },
-    .{ .class = .primitive, .function = 2016, .png = .of(@embedFile("icons/2016.png")) },
-    .{ .class = .primitive, .function = 2073, .png = .of(@embedFile("icons/2073.png")) },
-    .{ .class = .primitive, .function = 2074, .png = .of(@embedFile("icons/2074.png")) },
-    .{ .class = .primitive, .function = 2075, .png = .of(@embedFile("icons/2075.png")) },
-    .{ .class = .primitive, .function = 2076, .png = .of(@embedFile("icons/2076.png")) },
-    .{ .class = .primitive, .function = 2302, .png = .of(@embedFile("icons/2302.png")) },
-    .{ .class = .primitive, .function = 2308, .png = .of(@embedFile("icons/2308.png")) },
-    .{ .class = .primitive, .function = 2401, .png = .of(@embedFile("icons/2401.png")) },
-    .{ .class = .primitive, .function = 2402, .png = .of(@embedFile("icons/2402.png")) },
-    .{ .class = .primitive, .function = 2408, .png = .of(@embedFile("icons/2408.png")) },
-    .{ .class = .primitive, .function = 2409, .png = .of(@embedFile("icons/2409.png")) },
-    .{ .class = .primitive, .function = 2416, .png = .of(@embedFile("icons/2416.png")) },
-    .{ .class = .primitive, .function = 2451, .png = .of(@embedFile("icons/2451.png")) },
-    .{ .class = .primitive, .function = 2452, .png = .of(@embedFile("icons/2452.png")) },
-    .{ .class = .primitive, .function = 2456, .png = .of(@embedFile("icons/2456.png")) },
-    .{ .class = .primitive, .function = 2457, .png = .of(@embedFile("icons/2457.png")) },
-    .{ .class = .primitive, .function = 2458, .png = .of(@embedFile("icons/2458.png")) },
-    .{ .class = .primitive, .function = 3913, .png = .of(@embedFile("icons/3913.png")) },
-    .{ .class = .primitive, .function = 3914, .png = .of(@embedFile("icons/3914.png")) },
-    .{ .class = .primitive, .function = 3915, .png = .of(@embedFile("icons/3915.png")) },
-    .{ .class = .primitive, .function = 5560, .png = .of(@embedFile("icons/5560.png")) },
-    .{ .class = .primitive, .function = 5561, .png = .of(@embedFile("icons/5561.png")) },
-    .{ .class = .primitive, .function = 5566, .png = .of(@embedFile("icons/5566.png")) },
-    .{ .class = .primitive, .function = 5567, .png = .of(@embedFile("icons/5567.png")) },
-    .{ .class = .primitive, .function = 8000, .png = .of(@embedFile("icons/8000.png")) },
-    .{ .class = .primitive, .function = 8003, .png = .of(@embedFile("icons/8003.png")) },
-    .{ .class = .primitive, .function = 8010, .png = .of(@embedFile("icons/8010.png")) },
-    .{ .class = .primitive, .function = 8011, .png = .of(@embedFile("icons/8011.png")) },
-    .{ .class = .primitive, .function = 8012, .png = .of(@embedFile("icons/8012.png")) },
-    .{ .class = .primitive, .function = 8013, .png = .of(@embedFile("icons/8013.png")) },
-    .{ .class = .primitive, .function = 8015, .png = .of(@embedFile("icons/8015.png")) },
-    .{ .class = .primitive, .function = 8016, .png = .of(@embedFile("icons/8016.png")) },
-    .{ .class = .primitive, .function = 8017, .png = .of(@embedFile("icons/8017.png")) },
-    .{ .class = .primitive, .function = 8018, .png = .of(@embedFile("icons/8018.png")) },
-    .{ .class = .primitive, .function = 8050, .png = .of(@embedFile("icons/8050.png")) },
-    .{ .class = .primitive, .function = 8051, .png = .of(@embedFile("icons/8051.png")) },
-    .{ .class = .primitive, .function = 8052, .png = .of(@embedFile("icons/8052.png")) },
-    .{ .class = .primitive, .function = 8053, .png = .of(@embedFile("icons/8053.png")) },
-    .{ .class = .primitive, .function = 8055, .png = .of(@embedFile("icons/8055.png")) },
-    .{ .class = .primitive, .function = 8056, .png = .of(@embedFile("icons/8056.png")) },
-    .{ .class = .primitive, .function = 8062, .png = .of(@embedFile("icons/8062.png")) },
-    .{ .class = .primitive, .function = 8063, .png = .of(@embedFile("icons/8063.png")) },
-    .{ .class = .primitive, .function = 8065, .png = .of(@embedFile("icons/8065.png")) },
-    .{ .class = .primitive, .function = 8068, .png = .of(@embedFile("icons/8068.png")) },
-    .{ .class = .primitive, .function = 8070, .png = .of(@embedFile("icons/8070.png")) },
-    .{ .class = .primitive, .function = 8070, .from_major = 13, .png = .of(@embedFile("icons/8070_from13.png")) },
-    .{ .class = .primitive, .function = 8070, .obj_flags = 0x04000000, .obj_flags_mask = 0x04000000, .png = .of(@embedFile("icons/8070_read_lines.png")) },
-    .{ .class = .primitive, .function = 8073, .png = .of(@embedFile("icons/8073.png")) },
-    .{ .class = .primitive, .function = 8074, .png = .of(@embedFile("icons/8074.png")) },
-    .{ .class = .primitive, .function = 8076, .png = .of(@embedFile("icons/8076.png")) },
-    .{ .class = .primitive, .function = 8078, .png = .of(@embedFile("icons/8078.png")) },
-    .{ .class = .primitive, .function = 8080, .png = .of(@embedFile("icons/8080.png")) },
-    .{ .class = .primitive, .function = 8082, .png = .of(@embedFile("icons/8082.png")) },
-    .{ .class = .primitive, .function = 8083, .png = .of(@embedFile("icons/8083.png")) },
-    .{ .class = .primitive, .function = 8100, .png = .of(@embedFile("icons/8100.png")) },
-    .{ .class = .primitive, .function = 8101, .png = .of(@embedFile("icons/8101.png")) },
-    .{ .class = .primitive, .function = 8201, .png = .of(@embedFile("icons/8201.png")) },
-    .{ .class = .primitive, .function = 8202, .png = .of(@embedFile("icons/8202.png")) },
-    .{ .class = .primitive, .function = 8203, .png = .of(@embedFile("icons/8203.png")) },
-    .{ .class = .primitive, .function = 8204, .png = .of(@embedFile("icons/8204.png")) },
-    .{ .class = .primitive, .function = 8205, .png = .of(@embedFile("icons/8205.png")) },
-    .{ .class = .primitive, .function = 8206, .png = .of(@embedFile("icons/8206.png")) },
-    .{ .class = .primitive, .function = 8401, .png = .of(@embedFile("icons/8401.png")) },
-    .{ .class = .primitive, .function = 8402, .png = .of(@embedFile("icons/8402.png")) },
-    .{ .class = .primitive, .function = 8507, .png = .of(@embedFile("icons/8507.png")) },
-    .{ .class = .primitive, .function = 8509, .png = .of(@embedFile("icons/8509.png")) },
-    .{ .class = .primitive, .function = 9000, .png = .of(@embedFile("icons/9000.png")) },
-    .{ .class = .primitive, .function = 9003, .png = .of(@embedFile("icons/9003.png")) },
-    .{ .class = .primitive, .function = 9004, .png = .of(@embedFile("icons/9004.png")) },
-    .{ .class = .primitive, .function = 9005, .png = .of(@embedFile("icons/9005.png")) },
-    .{ .class = .primitive, .function = 9006, .png = .of(@embedFile("icons/9006.png")) },
-    .{ .class = .primitive, .function = 9101, .png = .of(@embedFile("icons/9101.png")) },
-    .{ .class = .primitive, .function = 9102, .png = .of(@embedFile("icons/9102.png")) },
-    .{ .class = .primitive, .function = 9103, .png = .of(@embedFile("icons/9103.png")) },
-    .{ .class = .primitive, .function = 9104, .png = .of(@embedFile("icons/9104.png")) },
-    .{ .class = .primitive, .function = 9105, .png = .of(@embedFile("icons/9105.png")) },
-    .{ .class = .primitive, .function = 9108, .png = .of(@embedFile("icons/9108.png")) },
-    .{ .class = .primitive, .function = 9109, .png = .of(@embedFile("icons/9109.png")) },
-    .{ .class = .primitive, .function = 9110, .png = .of(@embedFile("icons/9110.png")) },
-    .{ .class = .primitive, .function = 9111, .png = .of(@embedFile("icons/9111.png")) },
-    .{ .class = .primitive, .function = 9113, .png = .of(@embedFile("icons/9113.png")) },
-    .{ .class = .primitive, .function = 9114, .png = .of(@embedFile("icons/9114.png")) },
-    .{ .class = .primitive, .function = 9129, .png = .of(@embedFile("icons/9129.png")) },
-    .{ .class = .primitive, .function = 9130, .png = .of(@embedFile("icons/9130.png")) },
-    .{ .class = .primitive, .function = 23059, .png = .of(@embedFile("icons/23059.png")) },
-    .{ .class = .primitive, .function = 23063, .png = .of(@embedFile("icons/23063.png")) },
-    .{ .class = .primitive, .function = 23783, .png = .of(@embedFile("icons/23783.png")) },
-    .{ .class = .primitive, .function = 24000, .png = .of(@embedFile("icons/24000.png")) },
-    .{ .class = .primitive, .function = 24001, .png = .of(@embedFile("icons/24001.png")) },
-    .{ .class = .primitive, .function = 24002, .png = .of(@embedFile("icons/24002.png")) },
-    .{ .class = .primitive, .function = 24130, .png = .of(@embedFile("icons/24130.png")) },
-    .{ .class = .primitive, .function = 24201, .png = .of(@embedFile("icons/24201.png")) },
-    .{ .class = .primitive, .function = 24202, .png = .of(@embedFile("icons/24202.png")) },
-    .{ .class = .primitive, .function = 24206, .png = .of(@embedFile("icons/24206.png")) },
-    .{ .class = .primitive, .function = 24207, .png = .of(@embedFile("icons/24207.png")) },
-    .{ .class = .primitive, .function = 24208, .png = .of(@embedFile("icons/24208.png")) },
-    .{ .class = .primitive, .function = 24209, .png = .of(@embedFile("icons/24209.png")) },
-    .{ .class = .build_array, .terminals = 2, .png = .of(@embedFile("icons/build_array_t2.png")) },
-    .{ .class = .build_array, .terminals = 3, .png = .of(@embedFile("icons/build_array_t3.png")) },
-    .{ .class = .build_array, .terminals = 3, .concatenate = 0b10, .png = .of(@embedFile("icons/build_array_t3_concatenate_1.png")) },
-    .{ .class = .build_array, .terminals = 3, .concatenate = 0b100, .png = .of(@embedFile("icons/build_array_t3_concatenate_2.png")) },
-    .{ .class = .build_array, .terminals = 3, .concatenate = 0b110, .png = .of(@embedFile("icons/build_array_t3_concatenate_1_2.png")) },
-    .{ .class = .build_array, .terminals = 4, .png = .of(@embedFile("icons/build_array_t4.png")) },
-    .{ .class = .build_array, .terminals = 4, .concatenate = 0b100, .png = .of(@embedFile("icons/build_array_t4_concatenate_2.png")) },
-    .{ .class = .build_array, .terminals = 4, .concatenate = 0b1000, .png = .of(@embedFile("icons/build_array_t4_concatenate_3.png")) },
-    .{ .class = .build_array, .terminals = 4, .concatenate = 0b1010, .png = .of(@embedFile("icons/build_array_t4_concatenate_1_3.png")) },
-    .{ .class = .build_array, .terminals = 4, .concatenate = 0b1110, .png = .of(@embedFile("icons/build_array_t4_concatenate_1_2_3.png")) },
-    .{ .class = .build_array, .terminals = 5, .png = .of(@embedFile("icons/build_array_t5.png")) },
-    .{ .class = .build_array, .terminals = 5, .concatenate = 0b11010, .png = .of(@embedFile("icons/build_array_t5_concatenate_1_3_4.png")) },
-    .{ .class = .build_array, .terminals = 6, .png = .of(@embedFile("icons/build_array_t6.png")) },
-    .{ .class = .build_array, .terminals = 6, .concatenate = 0b10, .png = .of(@embedFile("icons/build_array_t6_concatenate_1.png")) },
-    .{ .class = .build_array, .terminals = 7, .png = .of(@embedFile("icons/build_array_t7.png")) },
-    .{ .class = .build_array, .terminals = 9, .png = .of(@embedFile("icons/build_array_t9.png")) },
-    .{ .class = .bundle, .terminals = 3, .png = .of(@embedFile("icons/bundle_t3.png")) },
-    .{ .class = .bundle, .terminals = 4, .png = .of(@embedFile("icons/bundle_t4.png")) },
-    .{ .class = .bundle, .terminals = 5, .png = .of(@embedFile("icons/bundle_t5.png")) },
-    .{ .class = .bundle, .terminals = 6, .png = .of(@embedFile("icons/bundle_t6.png")) },
-    .{ .class = .bundle, .terminals = 7, .png = .of(@embedFile("icons/bundle_t7.png")) },
-    .{ .class = .bundle, .terminals = 8, .png = .of(@embedFile("icons/bundle_t8.png")) },
-    .{ .class = .bundle, .terminals = 9, .png = .of(@embedFile("icons/bundle_t9.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 3, .obj_flags = 0x00010000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t3_multiply.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 3, .obj_flags = 0x00080000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t3_add.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 3, .obj_flags = 0x000a0000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t3_and.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 3, .obj_flags = 0x000b0000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t3_or.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 4, .obj_flags = 0x000a0000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t4_and.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 4, .obj_flags = 0x000b0000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t4_or.png")) },
-    .{ .class = .compound_arithmetic, .terminals = 5, .obj_flags = 0x00080000, .obj_flags_mask = 0xffff0000, .png = .of(@embedFile("icons/compound_arithmetic_t5_add.png")) },
-    .{ .class = .concatenate_strings, .terminals = 2, .png = .of(@embedFile("icons/concatenate_strings_t2.png")) },
-    .{ .class = .concatenate_strings, .terminals = 3, .png = .of(@embedFile("icons/concatenate_strings_t3.png")) },
-    .{ .class = .concatenate_strings, .terminals = 4, .png = .of(@embedFile("icons/concatenate_strings_t4.png")) },
-    .{ .class = .concatenate_strings, .terminals = 5, .png = .of(@embedFile("icons/concatenate_strings_t5.png")) },
-    .{ .class = .concatenate_strings, .terminals = 6, .png = .of(@embedFile("icons/concatenate_strings_t6.png")) },
-    .{ .class = .concatenate_strings, .terminals = 7, .png = .of(@embedFile("icons/concatenate_strings_t7.png")) },
-    .{ .class = .concatenate_strings, .terminals = 8, .png = .of(@embedFile("icons/concatenate_strings_t8.png")) },
-    .{ .class = .concatenate_strings, .terminals = 9, .png = .of(@embedFile("icons/concatenate_strings_t9.png")) },
-    .{ .class = .concatenate_strings, .terminals = 10, .png = .of(@embedFile("icons/concatenate_strings_t10.png")) },
-    .{ .class = .format_into_string, .terminals = 6, .png = .of(@embedFile("icons/format_into_string_t6.png")) },
-    .{ .class = .format_into_string, .terminals = 7, .png = .of(@embedFile("icons/format_into_string_t7.png")) },
-    .{ .class = .format_into_string, .terminals = 8, .png = .of(@embedFile("icons/format_into_string_t8.png")) },
-    .{ .class = .format_into_string, .terminals = 9, .png = .of(@embedFile("icons/format_into_string_t9.png")) },
-    .{ .class = .format_into_string, .terminals = 11, .png = .of(@embedFile("icons/format_into_string_t11.png")) },
-    .{ .class = .index_array, .terminals = 3, .png = .of(@embedFile("icons/index_array_t3.png")) },
-    .{ .class = .index_array, .terminals = 4, .png = .of(@embedFile("icons/index_array_t4.png")) },
-    .{ .class = .index_array, .terminals = 5, .png = .of(@embedFile("icons/index_array_t5.png")) },
-    .{ .class = .index_array, .terminals = 7, .png = .of(@embedFile("icons/index_array_t7.png")) },
-    .{ .class = .index_array, .terminals = 9, .png = .of(@embedFile("icons/index_array_t9.png")) },
-    .{ .class = .index_array, .terminals = 10, .png = .of(@embedFile("icons/index_array_t10.png")) },
-    .{ .class = .index_array, .terminals = 11, .png = .of(@embedFile("icons/index_array_t11.png")) },
-    .{ .class = .index_array, .terminals = 19, .png = .of(@embedFile("icons/index_array_t19.png")) },
-    .{ .class = .merge_errors, .terminals = 2, .png = .of(@embedFile("icons/merge_errors_t2.png")) },
-    .{ .class = .merge_errors, .terminals = 3, .png = .of(@embedFile("icons/merge_errors_t3.png")) },
-    .{ .class = .merge_errors, .terminals = 4, .png = .of(@embedFile("icons/merge_errors_t4.png")) },
-    .{ .class = .merge_errors, .terminals = 5, .png = .of(@embedFile("icons/merge_errors_t5.png")) },
-    .{ .class = .replace_array_subset, .terminals = 4, .png = .of(@embedFile("icons/replace_array_subset_t4.png")) },
-    .{ .class = .replace_array_subset, .terminals = 5, .png = .of(@embedFile("icons/replace_array_subset_t5.png")) },
+    .{ .function = 1045, .png = .of(@embedFile("icons/1045.png")) },
+    .{ .function = 1046, .png = .of(@embedFile("icons/1046.png")) },
+    .{ .function = 1049, .png = .of(@embedFile("icons/1049.png")) },
+    .{ .function = 1050, .png = .of(@embedFile("icons/1050.png")) },
+    .{ .function = 1051, .png = .of(@embedFile("icons/1051.png")) },
+    .{ .function = 1052, .png = .of(@embedFile("icons/1052.png")) },
+    .{ .function = 1053, .png = .of(@embedFile("icons/1053.png")) },
+    .{ .function = 1054, .png = .of(@embedFile("icons/1054.png")) },
+    .{ .function = 1055, .png = .of(@embedFile("icons/1055.png")) },
+    .{ .function = 1056, .png = .of(@embedFile("icons/1056.png")) },
+    .{ .function = 1057, .png = .of(@embedFile("icons/1057.png")) },
+    .{ .function = 1058, .png = .of(@embedFile("icons/1058.png")) },
+    .{ .function = 1059, .png = .of(@embedFile("icons/1059.png")) },
+    .{ .function = 1060, .png = .of(@embedFile("icons/1060.png")) },
+    .{ .function = 1061, .png = .of(@embedFile("icons/1061.png")) },
+    .{ .function = 1062, .png = .of(@embedFile("icons/1062.png")) },
+    .{ .function = 1063, .png = .of(@embedFile("icons/1063.png")) },
+    .{ .function = 1064, .png = .of(@embedFile("icons/1064.png")) },
+    .{ .function = 1069, .png = .of(@embedFile("icons/1069.png")) },
+    .{ .function = 1070, .png = .of(@embedFile("icons/1070.png")) },
+    .{ .function = 1074, .png = .of(@embedFile("icons/1074.png")) },
+    .{ .function = 1075, .png = .of(@embedFile("icons/1075.png")) },
+    .{ .function = 1076, .png = .of(@embedFile("icons/1076.png")) },
+    .{ .function = 1077, .png = .of(@embedFile("icons/1077.png")) },
+    .{ .function = 1078, .png = .of(@embedFile("icons/1078.png")) },
+    .{ .function = 1080, .png = .of(@embedFile("icons/1080.png")) },
+    .{ .function = 1081, .png = .of(@embedFile("icons/1081.png")) },
+    .{ .function = 1082, .png = .of(@embedFile("icons/1082.png")) },
+    .{ .function = 1083, .png = .of(@embedFile("icons/1083.png")) },
+    .{ .function = 1086, .png = .of(@embedFile("icons/1086.png")) },
+    .{ .function = 1102, .png = .of(@embedFile("icons/1102.png")) },
+    .{ .function = 1103, .png = .of(@embedFile("icons/1103.png")) },
+    .{ .function = 1104, .png = .of(@embedFile("icons/1104.png")) },
+    .{ .function = 1105, .png = .of(@embedFile("icons/1105.png")) },
+    .{ .function = 1108, .png = .of(@embedFile("icons/1108.png")) },
+    .{ .function = 1110, .png = .of(@embedFile("icons/1110.png")) },
+    .{ .function = 1111, .png = .of(@embedFile("icons/1111.png")) },
+    .{ .function = 1112, .png = .of(@embedFile("icons/1112.png")) },
+    .{ .function = 1113, .png = .of(@embedFile("icons/1113.png")) },
+    .{ .function = 1114, .png = .of(@embedFile("icons/1114.png")) },
+    .{ .function = 1115, .png = .of(@embedFile("icons/1115.png")) },
+    .{ .function = 1116, .png = .of(@embedFile("icons/1116.png")) },
+    .{ .function = 1117, .png = .of(@embedFile("icons/1117.png")) },
+    .{ .function = 1118, .png = .of(@embedFile("icons/1118.png")) },
+    .{ .function = 1120, .png = .of(@embedFile("icons/1120.png")) },
+    .{ .function = 1124, .png = .of(@embedFile("icons/1124.png")) },
+    .{ .function = 1127, .png = .of(@embedFile("icons/1127.png")) },
+    .{ .function = 1128, .png = .of(@embedFile("icons/1128.png")) },
+    .{ .function = 1140, .png = .of(@embedFile("icons/1140.png")) },
+    .{ .function = 1141, .png = .of(@embedFile("icons/1141.png")) },
+    .{ .function = 1142, .png = .of(@embedFile("icons/1142.png")) },
+    .{ .function = 1143, .png = .of(@embedFile("icons/1143.png")) },
+    .{ .function = 1144, .png = .of(@embedFile("icons/1144.png")) },
+    .{ .function = 1145, .png = .of(@embedFile("icons/1145.png")) },
+    .{ .function = 1146, .png = .of(@embedFile("icons/1146.png")) },
+    .{ .function = 1147, .png = .of(@embedFile("icons/1147.png")) },
+    .{ .function = 1150, .png = .of(@embedFile("icons/1150.png")) },
+    .{ .function = 1151, .png = .of(@embedFile("icons/1151.png")) },
+    .{ .function = 1155, .png = .of(@embedFile("icons/1155.png")) },
+    .{ .function = 1156, .png = .of(@embedFile("icons/1156.png")) },
+    .{ .function = 1162, .png = .of(@embedFile("icons/1162.png")) },
+    .{ .function = 1163, .png = .of(@embedFile("icons/1163.png")) },
+    .{ .function = 1164, .png = .of(@embedFile("icons/1164.png")) },
+    .{ .function = 1165, .png = .of(@embedFile("icons/1165.png")) },
+    .{ .function = 1166, .png = .of(@embedFile("icons/1166.png")) },
+    .{ .function = 1166, .obj_flags = 0x00400000, .obj_flags_mask = 0x00400000, .png = .of(@embedFile("icons/1166_convert_legacy.png")) },
+    .{ .function = 1167, .png = .of(@embedFile("icons/1167.png")) },
+    .{ .function = 1168, .png = .of(@embedFile("icons/1168.png")) },
+    .{ .function = 1169, .png = .of(@embedFile("icons/1169.png")) },
+    .{ .function = 1170, .png = .of(@embedFile("icons/1170.png")) },
+    .{ .function = 1171, .png = .of(@embedFile("icons/1171.png")) },
+    .{ .function = 1180, .png = .of(@embedFile("icons/1180.png")) },
+    .{ .function = 1181, .png = .of(@embedFile("icons/1181.png")) },
+    .{ .function = 1184, .png = .of(@embedFile("icons/1184.png")) },
+    .{ .function = 1185, .png = .of(@embedFile("icons/1185.png")) },
+    .{ .function = 1187, .png = .of(@embedFile("icons/1187.png")) },
+    .{ .function = 1188, .png = .of(@embedFile("icons/1188.png")) },
+    .{ .function = 1189, .png = .of(@embedFile("icons/1189.png")) },
+    .{ .function = 1200, .png = .of(@embedFile("icons/1200.png")) },
+    .{ .function = 1201, .png = .of(@embedFile("icons/1201.png")) },
+    .{ .function = 1209, .png = .of(@embedFile("icons/1209.png")) },
+    .{ .function = 1210, .png = .of(@embedFile("icons/1210.png")) },
+    .{ .function = 1212, .png = .of(@embedFile("icons/1212.png")) },
+    .{ .function = 1213, .png = .of(@embedFile("icons/1213.png")) },
+    .{ .function = 1300, .png = .of(@embedFile("icons/1300.png")) },
+    .{ .function = 1302, .png = .of(@embedFile("icons/1302.png")) },
+    .{ .function = 1303, .png = .of(@embedFile("icons/1303.png")) },
+    .{ .function = 1308, .png = .of(@embedFile("icons/1308.png")) },
+    .{ .function = 1309, .png = .of(@embedFile("icons/1309.png")) },
+    .{ .function = 1327, .png = .of(@embedFile("icons/1327.png")) },
+    .{ .function = 1328, .png = .of(@embedFile("icons/1328.png")) },
+    .{ .function = 1340, .png = .of(@embedFile("icons/1340.png")) },
+    .{ .function = 1341, .png = .of(@embedFile("icons/1341.png")) },
+    .{ .function = 1350, .png = .of(@embedFile("icons/1350.png")) },
+    .{ .function = 1352, .png = .of(@embedFile("icons/1352.png")) },
+    .{ .function = 1355, .png = .of(@embedFile("icons/1355.png")) },
+    .{ .function = 1419, .png = .of(@embedFile("icons/1419.png")) },
+    .{ .function = 1420, .png = .of(@embedFile("icons/1420.png")) },
+    .{ .function = 1421, .png = .of(@embedFile("icons/1421.png")) },
+    .{ .function = 1422, .png = .of(@embedFile("icons/1422.png")) },
+    .{ .function = 1423, .png = .of(@embedFile("icons/1423.png")) },
+    .{ .function = 1425, .png = .of(@embedFile("icons/1425.png")) },
+    .{ .function = 1426, .png = .of(@embedFile("icons/1426.png")) },
+    .{ .function = 1435, .png = .of(@embedFile("icons/1435.png")) },
+    .{ .function = 1502, .png = .of(@embedFile("icons/1502.png")) },
+    .{ .function = 1503, .png = .of(@embedFile("icons/1503.png")) },
+    .{ .function = 1506, .png = .of(@embedFile("icons/1506.png")) },
+    .{ .function = 1510, .png = .of(@embedFile("icons/1510.png")) },
+    .{ .function = 1511, .png = .of(@embedFile("icons/1511.png")) },
+    .{ .function = 1512, .png = .of(@embedFile("icons/1512.png")) },
+    .{ .function = 1516, .png = .of(@embedFile("icons/1516.png")) },
+    .{ .function = 1533, .png = .of(@embedFile("icons/1533.png")) },
+    .{ .function = 1534, .png = .of(@embedFile("icons/1534.png")) },
+    .{ .function = 1535, .png = .of(@embedFile("icons/1535.png")) },
+    .{ .function = 1535, .from_major = 18, .png = .of(@embedFile("icons/1535_from18.png")) },
+    .{ .function = 1537, .png = .of(@embedFile("icons/1537.png")) },
+    .{ .function = 1538, .png = .of(@embedFile("icons/1538.png")) },
+    .{ .function = 1539, .png = .of(@embedFile("icons/1539.png")) },
+    .{ .function = 1540, .png = .of(@embedFile("icons/1540.png")) },
+    .{ .function = 1600, .png = .of(@embedFile("icons/1600.png")) },
+    .{ .function = 1606, .png = .of(@embedFile("icons/1606.png")) },
+    .{ .function = 1607, .png = .of(@embedFile("icons/1607.png")) },
+    .{ .function = 1608, .png = .of(@embedFile("icons/1608.png")) },
+    .{ .function = 1609, .png = .of(@embedFile("icons/1609.png")) },
+    .{ .function = 1610, .png = .of(@embedFile("icons/1610.png")) },
+    .{ .function = 1701, .png = .of(@embedFile("icons/1701.png")) },
+    .{ .function = 1710, .png = .of(@embedFile("icons/1710.png")) },
+    .{ .function = 1711, .png = .of(@embedFile("icons/1711.png")) },
+    .{ .function = 1712, .png = .of(@embedFile("icons/1712.png")) },
+    .{ .function = 1713, .png = .of(@embedFile("icons/1713.png")) },
+    .{ .function = 1714, .png = .of(@embedFile("icons/1714.png")) },
+    .{ .function = 1715, .png = .of(@embedFile("icons/1715.png")) },
+    .{ .function = 1716, .png = .of(@embedFile("icons/1716.png")) },
+    .{ .function = 1717, .png = .of(@embedFile("icons/1717.png")) },
+    .{ .function = 1723, .png = .of(@embedFile("icons/1723.png")) },
+    .{ .function = 1724, .png = .of(@embedFile("icons/1724.png")) },
+    .{ .function = 1725, .png = .of(@embedFile("icons/1725.png")) },
+    .{ .function = 1726, .png = .of(@embedFile("icons/1726.png")) },
+    .{ .function = 1809, .png = .of(@embedFile("icons/1809.png")) },
+    .{ .function = 1814, .png = .of(@embedFile("icons/1814.png")) },
+    .{ .function = 1815, .png = .of(@embedFile("icons/1815.png")) },
+    .{ .function = 1900, .png = .of(@embedFile("icons/1900.png")) },
+    .{ .function = 1901, .png = .of(@embedFile("icons/1901.png")) },
+    .{ .function = 1902, .png = .of(@embedFile("icons/1902.png")) },
+    .{ .function = 1903, .png = .of(@embedFile("icons/1903.png")) },
+    .{ .function = 1904, .png = .of(@embedFile("icons/1904.png")) },
+    .{ .function = 1905, .png = .of(@embedFile("icons/1905.png")) },
+    .{ .function = 1906, .png = .of(@embedFile("icons/1906.png")) },
+    .{ .function = 1907, .png = .of(@embedFile("icons/1907.png")) },
+    .{ .function = 1908, .png = .of(@embedFile("icons/1908.png")) },
+    .{ .function = 1909, .png = .of(@embedFile("icons/1909.png")) },
+    .{ .function = 1910, .png = .of(@embedFile("icons/1910.png")) },
+    .{ .function = 1911, .png = .of(@embedFile("icons/1911.png")) },
+    .{ .function = 1922, .png = .of(@embedFile("icons/1922.png")) },
+    .{ .function = 1925, .png = .of(@embedFile("icons/1925.png")) },
+    .{ .function = 1926, .png = .of(@embedFile("icons/1926.png")) },
+    .{ .function = 1927, .png = .of(@embedFile("icons/1927.png")) },
+    .{ .function = 1940, .png = .of(@embedFile("icons/1940.png")) },
+    .{ .function = 1941, .png = .of(@embedFile("icons/1941.png")) },
+    .{ .function = 1942, .png = .of(@embedFile("icons/1942.png")) },
+    .{ .function = 1999, .png = .of(@embedFile("icons/1999.png")) },
+    .{ .function = 2010, .png = .of(@embedFile("icons/2010.png")) },
+    .{ .function = 2011, .png = .of(@embedFile("icons/2011.png")) },
+    .{ .function = 2012, .png = .of(@embedFile("icons/2012.png")) },
+    .{ .function = 2013, .png = .of(@embedFile("icons/2013.png")) },
+    .{ .function = 2014, .png = .of(@embedFile("icons/2014.png")) },
+    .{ .function = 2016, .png = .of(@embedFile("icons/2016.png")) },
+    .{ .function = 2073, .png = .of(@embedFile("icons/2073.png")) },
+    .{ .function = 2074, .png = .of(@embedFile("icons/2074.png")) },
+    .{ .function = 2075, .png = .of(@embedFile("icons/2075.png")) },
+    .{ .function = 2076, .png = .of(@embedFile("icons/2076.png")) },
+    .{ .function = 2302, .png = .of(@embedFile("icons/2302.png")) },
+    .{ .function = 2308, .png = .of(@embedFile("icons/2308.png")) },
+    .{ .function = 2401, .png = .of(@embedFile("icons/2401.png")) },
+    .{ .function = 2402, .png = .of(@embedFile("icons/2402.png")) },
+    .{ .function = 2408, .png = .of(@embedFile("icons/2408.png")) },
+    .{ .function = 2409, .png = .of(@embedFile("icons/2409.png")) },
+    .{ .function = 2416, .png = .of(@embedFile("icons/2416.png")) },
+    .{ .function = 2451, .png = .of(@embedFile("icons/2451.png")) },
+    .{ .function = 2452, .png = .of(@embedFile("icons/2452.png")) },
+    .{ .function = 2456, .png = .of(@embedFile("icons/2456.png")) },
+    .{ .function = 2457, .png = .of(@embedFile("icons/2457.png")) },
+    .{ .function = 2458, .png = .of(@embedFile("icons/2458.png")) },
+    .{ .function = 3913, .png = .of(@embedFile("icons/3913.png")) },
+    .{ .function = 3914, .png = .of(@embedFile("icons/3914.png")) },
+    .{ .function = 3915, .png = .of(@embedFile("icons/3915.png")) },
+    .{ .function = 5560, .png = .of(@embedFile("icons/5560.png")) },
+    .{ .function = 5561, .png = .of(@embedFile("icons/5561.png")) },
+    .{ .function = 5566, .png = .of(@embedFile("icons/5566.png")) },
+    .{ .function = 5567, .png = .of(@embedFile("icons/5567.png")) },
+    .{ .function = 8000, .png = .of(@embedFile("icons/8000.png")) },
+    .{ .function = 8003, .png = .of(@embedFile("icons/8003.png")) },
+    .{ .function = 8010, .png = .of(@embedFile("icons/8010.png")) },
+    .{ .function = 8011, .png = .of(@embedFile("icons/8011.png")) },
+    .{ .function = 8012, .png = .of(@embedFile("icons/8012.png")) },
+    .{ .function = 8013, .png = .of(@embedFile("icons/8013.png")) },
+    .{ .function = 8015, .png = .of(@embedFile("icons/8015.png")) },
+    .{ .function = 8016, .png = .of(@embedFile("icons/8016.png")) },
+    .{ .function = 8017, .png = .of(@embedFile("icons/8017.png")) },
+    .{ .function = 8018, .png = .of(@embedFile("icons/8018.png")) },
+    .{ .function = 8050, .png = .of(@embedFile("icons/8050.png")) },
+    .{ .function = 8051, .png = .of(@embedFile("icons/8051.png")) },
+    .{ .function = 8052, .png = .of(@embedFile("icons/8052.png")) },
+    .{ .function = 8053, .png = .of(@embedFile("icons/8053.png")) },
+    .{ .function = 8055, .png = .of(@embedFile("icons/8055.png")) },
+    .{ .function = 8056, .png = .of(@embedFile("icons/8056.png")) },
+    .{ .function = 8062, .png = .of(@embedFile("icons/8062.png")) },
+    .{ .function = 8063, .png = .of(@embedFile("icons/8063.png")) },
+    .{ .function = 8065, .png = .of(@embedFile("icons/8065.png")) },
+    .{ .function = 8068, .png = .of(@embedFile("icons/8068.png")) },
+    .{ .function = 8070, .png = .of(@embedFile("icons/8070.png")) },
+    .{ .function = 8070, .from_major = 13, .png = .of(@embedFile("icons/8070_from13.png")) },
+    .{ .function = 8070, .obj_flags = 0x04000000, .obj_flags_mask = 0x04000000, .png = .of(@embedFile("icons/8070_read_lines.png")) },
+    .{ .function = 8073, .png = .of(@embedFile("icons/8073.png")) },
+    .{ .function = 8074, .png = .of(@embedFile("icons/8074.png")) },
+    .{ .function = 8076, .png = .of(@embedFile("icons/8076.png")) },
+    .{ .function = 8078, .png = .of(@embedFile("icons/8078.png")) },
+    .{ .function = 8080, .png = .of(@embedFile("icons/8080.png")) },
+    .{ .function = 8082, .png = .of(@embedFile("icons/8082.png")) },
+    .{ .function = 8083, .png = .of(@embedFile("icons/8083.png")) },
+    .{ .function = 8100, .png = .of(@embedFile("icons/8100.png")) },
+    .{ .function = 8101, .png = .of(@embedFile("icons/8101.png")) },
+    .{ .function = 8201, .png = .of(@embedFile("icons/8201.png")) },
+    .{ .function = 8202, .png = .of(@embedFile("icons/8202.png")) },
+    .{ .function = 8203, .png = .of(@embedFile("icons/8203.png")) },
+    .{ .function = 8204, .png = .of(@embedFile("icons/8204.png")) },
+    .{ .function = 8205, .png = .of(@embedFile("icons/8205.png")) },
+    .{ .function = 8206, .png = .of(@embedFile("icons/8206.png")) },
+    .{ .function = 8401, .png = .of(@embedFile("icons/8401.png")) },
+    .{ .function = 8402, .png = .of(@embedFile("icons/8402.png")) },
+    .{ .function = 8507, .png = .of(@embedFile("icons/8507.png")) },
+    .{ .function = 8509, .png = .of(@embedFile("icons/8509.png")) },
+    .{ .function = 9000, .png = .of(@embedFile("icons/9000.png")) },
+    .{ .function = 9003, .png = .of(@embedFile("icons/9003.png")) },
+    .{ .function = 9004, .png = .of(@embedFile("icons/9004.png")) },
+    .{ .function = 9005, .png = .of(@embedFile("icons/9005.png")) },
+    .{ .function = 9006, .png = .of(@embedFile("icons/9006.png")) },
+    .{ .function = 9101, .png = .of(@embedFile("icons/9101.png")) },
+    .{ .function = 9102, .png = .of(@embedFile("icons/9102.png")) },
+    .{ .function = 9103, .png = .of(@embedFile("icons/9103.png")) },
+    .{ .function = 9104, .png = .of(@embedFile("icons/9104.png")) },
+    .{ .function = 9105, .png = .of(@embedFile("icons/9105.png")) },
+    .{ .function = 9108, .png = .of(@embedFile("icons/9108.png")) },
+    .{ .function = 9109, .png = .of(@embedFile("icons/9109.png")) },
+    .{ .function = 9110, .png = .of(@embedFile("icons/9110.png")) },
+    .{ .function = 9111, .png = .of(@embedFile("icons/9111.png")) },
+    .{ .function = 9113, .png = .of(@embedFile("icons/9113.png")) },
+    .{ .function = 9114, .png = .of(@embedFile("icons/9114.png")) },
+    .{ .function = 9129, .png = .of(@embedFile("icons/9129.png")) },
+    .{ .function = 9130, .png = .of(@embedFile("icons/9130.png")) },
+    .{ .function = 23059, .png = .of(@embedFile("icons/23059.png")) },
+    .{ .function = 23063, .png = .of(@embedFile("icons/23063.png")) },
+    .{ .function = 23783, .png = .of(@embedFile("icons/23783.png")) },
+    .{ .function = 24000, .png = .of(@embedFile("icons/24000.png")) },
+    .{ .function = 24001, .png = .of(@embedFile("icons/24001.png")) },
+    .{ .function = 24002, .png = .of(@embedFile("icons/24002.png")) },
+    .{ .function = 24130, .png = .of(@embedFile("icons/24130.png")) },
+    .{ .function = 24201, .png = .of(@embedFile("icons/24201.png")) },
+    .{ .function = 24202, .png = .of(@embedFile("icons/24202.png")) },
+    .{ .function = 24206, .png = .of(@embedFile("icons/24206.png")) },
+    .{ .function = 24207, .png = .of(@embedFile("icons/24207.png")) },
+    .{ .function = 24208, .png = .of(@embedFile("icons/24208.png")) },
+    .{ .function = 24209, .png = .of(@embedFile("icons/24209.png")) },
 };
 
 test function_icons {
@@ -1612,6 +1549,505 @@ test function_icons {
             b.png = .empty;
             try std.testing.expect(!std.meta.eql(a, b));
         }
+    }
+}
+
+/// DRAFT: A class of node that grows whose picture LabVIEW composes of the pieces `grow_pieces` holds for it, and
+/// the count of its terminal holders, first in its list, that its pieces do not draw as rows.
+pub const GrowNode = struct { class: Object.Class, fixed_terminals: u8 };
+
+pub const grow_nodes = [_]GrowNode{
+    .{ .class = .build_array, .fixed_terminals = 1 },
+    .{ .class = .bundle, .fixed_terminals = 2 },
+    .{ .class = .compound_arithmetic, .fixed_terminals = 1 },
+    .{ .class = .concatenate_strings, .fixed_terminals = 1 },
+    .{ .class = .format_into_string, .fixed_terminals = 5 },
+    .{ .class = .index_array, .fixed_terminals = 2 },
+    .{ .class = .merge_errors, .fixed_terminals = 1 },
+    .{ .class = .replace_array_subset, .fixed_terminals = 2 },
+};
+
+/// DRAFT: The `grow_nodes` row of `class`; null where it has none.
+pub fn growNode(class: Object.Class) ?GrowNode {
+    for (grow_nodes) |g| {
+        if (g.class == class) return g;
+    }
+    return null;
+}
+
+/// DRAFT: The height of the row of each terminal of a node that grows, in pixels: the rows of its picture are the
+/// sink terminal holders after its fixed ones whose area is this tall.
+pub const grow_row_height = 8;
+
+/// DRAFT: A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in
+/// the color `icon_fills` gives for its class inside a black border, in a file of the greatest `from_major` of the
+/// class's pieces that is not past the file's: `width` columns of letters, ` ` leaving the pixel, `#` black, `.`
+/// white and `g` `grow_gray`, `left` pixels from the node's left. Where `at` is `row` it is drawn for each row of
+/// the node, `top` pixels below the top of the row's terminal holder, whose part has the bits of its obj_flags that
+/// `part_flags_mask` holds equal to `part_flags`, whose place among the rows is one of `rows`, and whose type, or
+/// with `of` the type of the output listed last before it, is of `dims`; where `glyph`, the piece is the picture
+/// `type_glyphs` gives for that type, in the color `type_colors` gives for it. A piece is drawn only on a node the
+/// bits of whose obj_flags that `node_flags_mask` holds are equal to `node_flags`.
+pub const GrowPiece = struct {
+    class: Object.Class,
+    from_major: u8 = 0,
+    at: At,
+    rows: Rows = .all,
+    part_flags: u32 = 0,
+    part_flags_mask: u32 = 0,
+    node_flags: u32 = 0,
+    node_flags_mask: u32 = 0,
+    dims: Dims = .any,
+    of: Of = .row,
+    glyph: bool = false,
+    left: u8,
+    top: i16 = 0,
+    width: u8 = 0,
+    picture: []const u8 = "",
+
+    /// DRAFT: Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the
+    /// place that centers the piece in the node's height, a pixel nearer its bottom where that leaves an odd count.
+    pub const At = enum(u8) { top, row, middle };
+
+    /// DRAFT: The places among a node's rows: its one row, or of more its first, a row between, or its last.
+    pub const Rows = packed struct(u8) {
+        only: bool = false,
+        first: bool = false,
+        middle: bool = false,
+        last: bool = false,
+        _: u4 = 0,
+
+        pub const all: Rows = .{ .only = true, .first = true, .middle = true, .last = true };
+    };
+
+    /// DRAFT: Whatever the dimensions of the type; none, as of a scalar; one or more; or one.
+    pub const Dims = enum(u8) { any, scalar, array, one };
+
+    /// DRAFT: Whose type `dims` judges: the row's terminal, or the output listed last before it.
+    pub const Of = enum(u8) { row, output };
+};
+
+/// DRAFT: The color of the letter `g` of the pictures of `grow_pieces`.
+pub const grow_gray = 0x666666;
+
+/// DRAFT: In the order to draw them: of each class those at its top, then those of each row in the order of its
+/// terminal holders, then those at its middle.
+pub const grow_pieces = [_]GrowPiece{
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 13, .picture = "#####        " ++
+        "#   #      # " ++
+        "#   # # # ###" ++
+        "#   #      # " ++
+        "#####        " },
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 2, .top = 2, .width = 14, .picture = "#########     " ++
+        "#   #   #   # " ++
+        "# # # # ## ###" ++
+        "#   #   #   # " ++
+        "#########     " },
+    .{ .class = .build_array, .at = .row, .rows = .{ .only = true }, .left = 20, .top = 2, .width = 9, .picture = "#########" ++
+        "#       #" ++
+        "#   #   #" ++
+        "#       #" ++
+        "#########" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .first = true }, .left = 17, .top = 2, .width = 12, .picture = " # #########" ++
+        "#  #   #   #" ++
+        "#  #   #   #" ++
+        "#  #   #   #" ++
+        "#  #########" ++
+        "#  #   #   #" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .picture = "#  #       #" ++
+        "#  #   #   #" ++
+        "#  #########" ++
+        "#  #   #   #" ++
+        "#  #       #" ++
+        "#  #   #   #" ++
+        "#  #########" ++
+        "#  #   #   #" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .picture = "#  #       #" ++
+        "#  #   #   #" ++
+        "#  #########" ++
+        "#  #   #   #" ++
+        "#  #   #   #" ++
+        "#  #   #   #" ++
+        " # #########" },
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .only = true, .first = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+        "#######   #   #" ++
+        "#     #   ##  #" ++
+        "#     # ##### #" ++
+        "#     #   ##  #" ++
+        "#######   #   #" ++
+        "              #" },
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .middle = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+        "#######   #   #" ++
+        "# # # #   ##  #" ++
+        "## # ## ##### #" ++
+        "# # # #   ##  #" ++
+        "#######   #   #" ++
+        "              #" },
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .last = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+        "#######   #   #" ++
+        "##  # #   ##  #" ++
+        "#  #  # ##### #" ++
+        "# #  ##   ##  #" ++
+        "#######   #   #" ++
+        "              #" },
+    .{ .class = .concatenate_strings, .at = .row, .left = 16, .width = 1, .picture = "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" },
+    .{ .class = .concatenate_strings, .at = .middle, .left = 18, .width = 11, .picture = "###########" ++
+        "#  ## ##  #" ++
+        "#  # ##  # " ++
+        "#  ## # #  " ++
+        "#  # ###  #" ++
+        "###########" },
+    .{ .class = .compound_arithmetic, .at = .row, .left = 0, .width = 13, .picture = "            #" ++
+        "            #" ++
+        "            #" ++
+        "            #" ++
+        "            #" ++
+        "            #" ++
+        "            #" ++
+        "            #" ++
+        "#############" },
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00000000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "  #  " ++
+        "  #  " ++
+        "#####" ++
+        "  #  " ++
+        "  #  " },
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00010000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "#   #" ++
+        " # # " ++
+        "  #  " ++
+        " # # " ++
+        "#   #" },
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00020000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "  #  " ++
+        " ### " ++
+        " # # " ++
+        "## ##" ++
+        "#   #" ++
+        "#   #" },
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00030000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "#   #" ++
+        "#   #" ++
+        "## ##" ++
+        " # # " ++
+        " ### " ++
+        "  #  " },
+    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 13, .picture = "## ##     #  " ++
+        " # ##     ## " ++
+        "## ##  ######" ++
+        "#  ##     ## " ++
+        "          #  " ++
+        "#  ##        " },
+    .{ .class = .merge_errors, .at = .row, .left = 20, .top = -1, .width = 1, .picture = "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" },
+    .{ .class = .merge_errors, .at = .middle, .left = 23, .width = 5, .picture = "## ##" ++
+        " # ##" ++
+        "## ##" ++
+        "#  ##" ++
+        "     " ++
+        "#  ##" },
+    .{ .class = .merge_errors, .from_major = 20, .at = .row, .left = 3, .top = 1, .width = 5, .picture = "### #" ++
+        "  # #" ++
+        " ## #" ++
+        " #  #" ++
+        "     " ++
+        " #  #" },
+    .{ .class = .merge_errors, .from_major = 20, .at = .middle, .left = 16, .width = 12, .picture = "   #   ### #" ++
+        "   ##    # #" ++
+        "######  ## #" ++
+        "   ##   #  #" ++
+        "   #        " ++
+        "        #  #" },
+    .{ .class = .bundle, .at = .row, .left = 0, .width = 16, .picture = "################" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "################" },
+    .{ .class = .bundle, .at = .row, .left = 23, .width = 1, .picture = "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" ++
+        "#" },
+    .{ .class = .bundle, .at = .row, .glyph = true, .left = 1, .top = 1 },
+    .{ .class = .bundle, .at = .middle, .left = 15, .width = 17, .picture = "#       #   #   #" ++
+        "#  ######   ##  #" ++
+        "### ########### #" ++
+        "### #############" ++
+        "### ########### #" ++
+        "#  ######   ##  #" ++
+        "#       #   #   #" },
+    .{ .class = .format_into_string, .at = .top, .left = 2, .top = 2, .width = 28, .picture = "###       ##   #    ########" ++
+        "# #      #  # #     ## # # #" ++
+        "##   #   #  # #     # # # ##" ++
+        "# #####   ## #      ## # # #" ++
+        "##   #       # ##   # # # ##" ++
+        "# #         # #  #  ## # # #" ++
+        "##          # #  #  # # # ##" ++
+        "###        #   ##   ########" ++
+        "                            " ++
+        "                            " ++
+        "                            " ++
+        " #               ###      # " ++
+        " #                ##      # " ++
+        " #                 #      # " ++
+        "                #           " ++
+        " #                        # " ++
+        "              #             " },
+    .{ .class = .format_into_string, .at = .row, .left = 0, .width = 16, .picture = "################" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "################" },
+    .{ .class = .format_into_string, .at = .row, .glyph = true, .left = 1, .top = 1 },
+    .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .picture = "#########  " ++
+        "#   #   #  " ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "#   #   # #" ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "#   #   # #" ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "  #   #   #" ++
+        "  #########" },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+        "       ###" ++
+        "####    # " ++
+        "#### # ## " ++
+        "####      " },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+        "       ###" ++
+        "####    # " ++
+        "#  # # ## " ++
+        "####      " },
+    .{ .class = .index_array, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .left = 1, .top = 1, .width = 15, .picture = "ggggggggggggggg" },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00600000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 2, .width = 5, .picture = "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 6, .width = 5, .picture = "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00200000, .dims = .one, .of = .output, .left = 16, .top = 2, .width = 13, .picture = "  #########  " ++
+        "  #   #   #  " ++
+        "  #   #   ###" ++
+        "  #   #   # #" ++
+        "  ######### #" ++
+        "  #   #   # #" ++
+        "  #   #   ###" ++
+        "  #   #   # #" ++
+        "  ######### #" ++
+        "    #   #   #" ++
+        "    #########" ++
+        "             " ++
+        "#   #        " ++
+        "#            " },
+    .{ .class = .replace_array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .picture = "#########        #########  " ++
+        "#   #   #        #   #   #  " ++
+        "#   #   ###      #   #   ###" ++
+        "#   #   # #      #   #   # #" ++
+        "######### #      ######### #" ++
+        "#   #   # #      ## ##   # #" ++
+        "#   #   ###      # # #   ###" ++
+        "#   #   # #   #  ## ##   # #" ++
+        "######### # #### ######### #" ++
+        "#   #   # #   #  #   #   # #" ++
+        "#   #   ###      #   #   ###" ++
+        "#   #   # #      #   #   # #" ++
+        "######### #      ######### #" ++
+        "  #   #   #        #   #   #" ++
+        "  #########        #########" },
+    .{ .class = .replace_array_subset, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00240000, .left = 1, .top = 1, .width = 15, .picture = "ggggggggggggggg" },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+        "       ###" ++
+        "####    # " ++
+        "#### # ## " ++
+        "####      " },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+        "       ###" ++
+        "####    # " ++
+        "#  # # ## " ++
+        "####      " },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .scalar, .left = 4, .top = 1, .width = 5, .picture = "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .array, .left = 3, .top = 1, .width = 9, .picture = "#########" ++
+        "#   #   #" ++
+        "#   #   #" ++
+        "#   #   #" ++
+        "#########" },
+};
+
+/// DRAFT: The picture LabVIEW draws in the row of an input of a node that grows for a value of type code `code`
+/// that `type_colors` colors as `ink`, or of an array of `dims` dimensions whatever its element: `glyph_width`
+/// columns and `glyph_height` rows of letters, `B` in the color of the type and ` ` leaving the pixel.
+pub const TypeGlyph = struct { code: TypeCode, ink: Ink, dims: u8 = 0, picture: []const u8 };
+
+pub const glyph_width = 14;
+pub const glyph_height = 7;
+
+const enum_glyph = "              " ++
+    "     B  B     " ++
+    "    BB  BB    " ++
+    "   BBB  BBB   " ++
+    "    BB  BB    " ++
+    "     B  B     " ++
+    "              ";
+
+pub const type_glyphs = [_]TypeGlyph{
+    .{ .code = .i16, .ink = .integer, .picture = "              " ++
+        "  BBB  B B    " ++
+        "   B   B B    " ++
+        "   B   B BBB  " ++
+        "   B   B B B  " ++
+        "  BBB  B BBB  " ++
+        "              " },
+    .{ .code = .i32, .ink = .integer, .picture = "              " ++
+        "  BBB  BB BB  " ++
+        "   B    B  B  " ++
+        "   B   BB BB  " ++
+        "   B    B B   " ++
+        "  BBB  BB BB  " ++
+        "              " },
+    .{ .code = .u8, .ink = .integer, .picture = "              " ++
+        "   B  B BBB   " ++
+        "   B  B B B   " ++
+        "   B  B BBB   " ++
+        "   B  B B B   " ++
+        "    BB  BBB   " ++
+        "              " },
+    .{ .code = .u16, .ink = .integer, .picture = "              " ++
+        "  B  B B B    " ++
+        "  B  B B B    " ++
+        "  B  B B BBB  " ++
+        "  B  B B B B  " ++
+        "   BB  B BBB  " ++
+        "              " },
+    .{ .code = .dbl, .ink = .float, .picture = "              " ++
+        " BBB  BBB  B  " ++
+        " B  B B  B B  " ++
+        " B  B BBB  B  " ++
+        " B  B B  B B  " ++
+        " BBB  BBB  BBB" ++
+        "              " },
+    .{ .code = .ext, .ink = .float, .picture = "              " ++
+        " BBBB B B BBB " ++
+        " B    B B  B  " ++
+        " BBB   B   B  " ++
+        " B    B B  B  " ++
+        " BBBB B B  B  " ++
+        "              " },
+    .{ .code = .enum_u8, .ink = .integer, .picture = enum_glyph },
+    .{ .code = .enum_u16, .ink = .integer, .picture = enum_glyph },
+    .{ .code = .enum_u32, .ink = .integer, .picture = enum_glyph },
+    .{ .code = .boolean, .ink = .boolean, .picture = "              " ++
+        " BBBBB  BBBB  " ++
+        "   B    B     " ++
+        "   B    BBB   " ++
+        "   B    B     " ++
+        "   B    B     " ++
+        "              " },
+    .{ .code = .string, .ink = .string, .picture = "              " ++
+        " BB  B        " ++
+        "   B BBB   BB " ++
+        " BBB B  B B   " ++
+        "B  B B  B B   " ++
+        " BBB BBB   BB " ++
+        "              " },
+    .{ .code = .path, .ink = .path, .picture = "              " ++
+        "   BBB        " ++
+        "   B B        " ++
+        "   BBBBBBBB   " ++
+        "        B B   " ++
+        "        BBB   " ++
+        "              " },
+    .{ .code = .cluster, .ink = .numeric_cluster, .picture = "              " ++
+        " BBBBB BBB BBB" ++
+        " B   B B B    " ++
+        " BBBBB B B BBB" ++
+        "       B B B B" ++
+        "  BBB  BBB BBB" ++
+        "              " },
+    .{ .code = .cluster, .ink = .cluster, .picture = "              " ++
+        "BBBBB BBB  BB " ++
+        "B   B      BB " ++
+        "BBBBB         " ++
+        "     BBBB  BBB" ++
+        " BB  BBBB  B B" ++
+        " BB  BBBB  BBB" },
+    .{ .code = .variant, .ink = .variant, .picture = "              " ++
+        "    BBBBB     " ++
+        "    B   B     " ++
+        "   BB   BB    " ++
+        "    B   B     " ++
+        "    BBBBB     " ++
+        "              " },
+    .{ .code = .refnum, .ink = .refnum, .picture = "              " ++
+        "    BBB       " ++
+        "    B BB      " ++
+        "    B BBB     " ++
+        "    B   B     " ++
+        "    BBBBB     " ++
+        "              " },
+    .{ .code = .array, .ink = .none, .dims = 1, .picture = "              " ++
+        "              " ++
+        "   BBB  BBB   " ++
+        "   B      B   " ++
+        "   B      B   " ++
+        "   BBB  BBB   " ++
+        "              " },
+    .{ .code = .array, .ink = .none, .dims = 2, .picture = "              " ++
+        "              " ++
+        "   BBB  BBB   " ++
+        "   BB    BB   " ++
+        "   BB    BB   " ++
+        "   BBB  BBB   " ++
+        "              " },
+};
+
+test grow_pieces {
+    const std = @import("std");
+    for (grow_pieces) |p| {
+        try std.testing.expect(growNode(p.class) != null);
+        if (p.glyph) continue;
+        try std.testing.expect(p.width > 0 and p.picture.len % p.width == 0);
+        for (p.picture) |c| try std.testing.expect(std.mem.findScalar(u8, " #.g", c) != null);
+    }
+    for (type_glyphs) |g| {
+        try std.testing.expectEqual(glyph_width * glyph_height, g.picture.len);
+        for (g.picture) |c| try std.testing.expect(c == ' ' or c == 'B');
     }
 }
 
@@ -1850,7 +2286,7 @@ pub const IconFill = struct { color: u32, classes: []const Object.Class };
 /// strings and clusters and for local variables.
 pub const icon_fills = [_]IconFill{
     .{ .color = 0xffffff, .classes = &.{ .variable, .shared_variable, .event_refnum_node, .call_by_reference, .decompose_cluster_node, .expression_node, .convert_unit } },
-    .{ .color = 0xffffcc, .classes = &.{ .local_variable, .array_subset, .build_array, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
+    .{ .color = 0xffffcc, .classes = &.{ .local_variable, .array_subset, .build_array, .bundle, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
 };
 
 /// DRAFT: The color `icon_fills` gives for `class`; null where it gives none.

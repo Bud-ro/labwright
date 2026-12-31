@@ -782,6 +782,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.rect = icon.rect;
             }
             try out.append(gpa, p);
+            if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
@@ -1170,27 +1171,17 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, m
     try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.nodeBorder(major) else 0).? });
 }
 
-/// DRAFT: The row of `catalog.function_icons` LabVIEW draws for node `o` in a file of `major`, and the rect it draws
-/// it in: of a built-in function, along each axis `catalog.icon_offsets` gives for it from the node's top or left,
-/// else centered in its area, a pixel nearer its bottom right where that leaves an odd count of pixels; of a node
-/// that grows, its area. Null where no row has its facts.
+/// DRAFT: The row of `catalog.function_icons` LabVIEW draws for node `o`, of a built-in function, in a file of
+/// `major`, and the rect it draws it in: along each axis `catalog.icon_offsets` gives for it from the node's top or
+/// left, else centered in its area, a pixel nearer its bottom right where that leaves an odd count of pixels. Null
+/// where no row has its facts.
 fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
-    const function = if (o.kind == .primitive) o.as.primitive.prim_res_id else 0;
-    var holders: u8 = 0;
-    var concatenate: u32 = 0;
-    for (o.children.items()) |h| {
-        if (h.class != .terminal_holder) continue;
-        if (holders > 0 and holders < @bitSizeOf(u32) and concatenates(h)) concatenate |= @as(u32, 1) << @intCast(holders);
-        holders +|= 1;
-    }
+    if (o.kind != .primitive) return null;
+    const function = o.as.primitive.prim_res_id;
     var found: ?usize = null;
     for (catalog.function_icons, 0..) |icon, k| {
-        if (icon.class != o.class or icon.function != function or icon.from_major > major) continue;
+        if (icon.function != function or icon.from_major > major) continue;
         if (o.obj_flags.word & icon.obj_flags_mask != icon.obj_flags) continue;
-        if (function == 0) {
-            const size = png.size(icon.png.items()) orelse continue;
-            if (icon.terminals != holders or icon.concatenate != concatenate or size.width != width(o.area) or size.height != height(o.area)) continue;
-        }
         if (found) |f| {
             const held = @popCount(catalog.function_icons[f].obj_flags_mask);
             if (@popCount(icon.obj_flags_mask) < held or (@popCount(icon.obj_flags_mask) == held and icon.from_major < catalog.function_icons[f].from_major)) continue;
@@ -1202,23 +1193,115 @@ fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
     const a = o.area;
     var left = a.left + @divFloor(width(a) - @as(i32, @intCast(size.width)) + 1, 2);
     var top = a.top + @divFloor(height(a) - @as(i32, @intCast(size.height)) + 1, 2);
-    if (function != 0) {
-        for (catalog.icon_offsets) |off| {
-            if (off.id != function) continue;
-            switch (off.axis) {
-                .h => left = a.left + off.at,
-                .v => top = a.top + off.at,
-            }
+    for (catalog.icon_offsets) |off| {
+        if (off.id != function) continue;
+        switch (off.axis) {
+            .h => left = a.left + off.at,
+            .v => top = a.top + off.at,
         }
     }
     return .{ .row = @intCast(k), .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + @as(i32, @intCast(size.width))), .bottom = @intCast(top + @as(i32, @intCast(size.height))) } };
 }
 
-fn concatenates(h: *const Object) bool {
-    for (h.children.items()) |t| {
-        if (t.kind == .build_array_terminal and t.obj_flags.build_array_terminal.concatenate) return true;
+/// DRAFT: The rows that draw `p`, the whole row of a node of a class `catalog.grow_nodes` lists as `g`, in a file of
+/// `major`: its area inside its border filled in the color of `p`, then each piece of `catalog.grow_pieces` it
+/// draws, in their order.
+fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const o = p.object;
+    const a = o.area;
+    try out.append(gpa, .{ .object = o, .part = .fill, .flags = p.flags, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = p.color });
+    var since: u8 = 0;
+    for (catalog.grow_pieces) |x| {
+        if (x.class == o.class and x.from_major <= major) since = @max(since, x.from_major);
     }
-    return false;
+    const holders = o.as.node.terminals.items();
+    var count: u32 = 0;
+    for (holders, 0..) |h, k| {
+        if (k >= g.fixed_terminals and isGrowRow(h)) count += 1;
+    }
+    for ([_]catalog.GrowPiece.At{ .top, .row, .middle }) |at| {
+        if (at != .row) {
+            for (catalog.grow_pieces, 0..) |x, k| {
+                if (x.at != at or !drawsOn(x, o, since)) continue;
+                const top = if (at == .top) a.top + x.top else a.top + @divFloor(height(a) - @as(i32, @intCast(x.picture.len / x.width)) + 1, 2);
+                try piece(gpa, p, k, a.left + x.left, top, out);
+            }
+            continue;
+        }
+        var output: ?*const Object = null;
+        for (holders, 0..) |h, at_holder| {
+            if (h.kind != .terminal_holder) continue;
+            if (h.as.terminal_holder.direction == .source) {
+                output = h;
+                continue;
+            }
+            if (at_holder < g.fixed_terminals or !isGrowRow(h)) continue;
+            var place: u32 = 0;
+            for (holders[@min(g.fixed_terminals, holders.len)..]) |e| {
+                if (isGrowRow(e) and e.as.terminal_holder.area.top < h.as.terminal_holder.area.top) place += 1;
+            }
+            const rows: catalog.GrowPiece.Rows = if (count == 1) .{ .only = true } else if (place == 0) .{ .first = true } else if (place + 1 == count) .{ .last = true } else .{ .middle = true };
+            const held = h.as.terminal_holder.dco_ref orelse continue;
+            for (catalog.grow_pieces, 0..) |x, k| {
+                if (x.at != .row or !drawsOn(x, o, since)) continue;
+                if (@as(u8, @bitCast(x.rows)) & @as(u8, @bitCast(rows)) == 0) continue;
+                if (held.obj_flags.word & x.part_flags_mask != x.part_flags) continue;
+                const judged = if (x.of == .row) held else (output orelse continue).as.terminal_holder.dco_ref orelse continue;
+                const dims = dimensionsOf(judged);
+                switch (x.dims) {
+                    .any => {},
+                    .scalar => if (dims != 0) continue,
+                    .array => if (dims == 0) continue,
+                    .one => if (dims != 1) continue,
+                }
+                const top = h.as.terminal_holder.area.top + x.top;
+                if (x.glyph) {
+                    try typeGlyph(gpa, p, held, a.left + x.left, top, out);
+                } else try piece(gpa, p, k, a.left + x.left, top, out);
+            }
+        }
+    }
+}
+
+/// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
+fn isGrowRow(h: *const Object) bool {
+    if (h.kind != .terminal_holder) return false;
+    const th = h.as.terminal_holder;
+    return th.direction == .sink and height(th.area) == catalog.grow_row_height;
+}
+
+fn drawsOn(x: catalog.GrowPiece, o: *const Object, since: u8) bool {
+    return x.class == o.class and x.from_major == since and o.obj_flags.word & x.node_flags_mask == x.node_flags;
+}
+
+fn piece(gpa: std.mem.Allocator, p: Paint, k: usize, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const x = catalog.grow_pieces[k];
+    const rows: i32 = @intCast(x.picture.len / x.width);
+    try out.append(gpa, .{ .object = p.object, .part = .piece, .icon = @intCast(k), .flags = .{ .disabled = p.flags.disabled }, .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + x.width), .bottom = @intCast(top + rows) } });
+}
+
+/// DRAFT: The row of the picture `catalog.type_glyphs` gives for the type of `control` at `left` and `top`, in the
+/// color `catalog.type_colors` gives for it; none where either gives none.
+fn typeGlyph(gpa: std.mem.Allocator, p: Paint, control: *const Object, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const t = control.type_desc_index orelse return;
+    const ink = types.inkOf(t.*);
+    const color = catalog.typeColor(ink) orelse return;
+    const dims = dimensionsOf(control);
+    const code = types.resolved(t.*).code;
+    const k = for (catalog.type_glyphs, 0..) |x, k| {
+        if (if (dims != 0) x.code == .array and x.dims == dims else x.code == code and x.ink == ink) break k;
+    } else return;
+    try out.append(gpa, .{ .object = p.object, .part = .type_glyph, .icon = @intCast(k), .flags = .{ .disabled = p.flags.disabled }, .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + catalog.glyph_width), .bottom = @intCast(top + catalog.glyph_height) }, .color = model.Color.of(color).? });
+}
+
+/// DRAFT: The count of the dimensions of the type of `control`, through arrays of arrays; 0 where it is no array or
+/// has no type.
+fn dimensionsOf(control: *const Object) u32 {
+    const t = control.type_desc_index orelse return 0;
+    var r = types.resolved(t.*);
+    var dims: u32 = 0;
+    while (r.code.shape() == .array) : (r = types.resolved(r.as.array.element)) dims += @intCast(r.as.array.dimensions.len);
+    return dims;
 }
 
 /// DRAFT: Where `o`, a call of an Express VI, draws its icon: the icon_bounds of its express part, from the top left
@@ -1513,7 +1596,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph => {},
         }
     }
 }
@@ -1606,10 +1689,17 @@ test Layout {
     defer l.deinit(std.testing.allocator);
 
     const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0)).items();
-    try std.testing.expectEqual(3, rows.len);
+    try std.testing.expectEqual(5, rows.len);
     try std.testing.expectEqual(&t.loop, rows[0].object);
     try std.testing.expectEqual(&t.node, rows[1].object);
     try std.testing.expectEqual(t.node.area, rows[1].rect);
-    try std.testing.expectEqual(&t.label, rows[2].object);
-    try std.testing.expectEqual(Paint.Part.text, rows[2].part);
+    try std.testing.expectEqual(Paint.Part.fill, rows[2].part);
+    try std.testing.expectEqual(Rect{ .top = 111, .left = 221, .bottom = 141, .right = 251 }, rows[2].rect);
+    try std.testing.expectEqual(Paint.Part.piece, rows[3].part);
+    const middle = catalog.grow_pieces[rows[3].icon];
+    try std.testing.expectEqual(catalog.GrowPiece.At.middle, middle.at);
+    try std.testing.expectEqual(Object.Class.bundle, middle.class);
+    try std.testing.expectEqual(Rect{ .top = 123, .left = 235, .bottom = 130, .right = 252 }, rows[3].rect);
+    try std.testing.expectEqual(&t.label, rows[4].object);
+    try std.testing.expectEqual(Paint.Part.text, rows[4].part);
 }

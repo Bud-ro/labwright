@@ -76,8 +76,16 @@ pub const Catalog = extern struct {
     type_colors: Slice(Row(catalog.TypeColor)),
     /// DRAFT: the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
     terminal_pictures: Slice(Row(catalog.TerminalPicture)),
-    /// DRAFT: the pictures LabVIEW draws for built-in functions and nodes that grow, by the facts of their nodes
+    /// DRAFT: the pictures LabVIEW draws for built-in functions, by the facts of their nodes
     function_icons: Slice(Row(catalog.FunctionIcon)),
+    /// DRAFT: the pieces of the pictures LabVIEW composes for nodes that grow
+    grow_pieces: Slice(Row(catalog.GrowPiece)),
+    /// DRAFT: the color of the letter `g` of the pictures of the pieces
+    grow_gray: u32,
+    /// DRAFT: the pictures LabVIEW draws in the rows of the inputs of nodes that grow, by their types
+    type_glyphs: Slice(Row(catalog.TypeGlyph)),
+    /// DRAFT: the count of the columns of the letters of each picture of `type_glyphs`
+    glyph_width: u32,
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -105,7 +113,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -118,7 +126,7 @@ pub fn Row(T: type) type {
 fn Crossing(F: type) type {
     return switch (@typeInfo(F)) {
         .pointer => |p| Slice(Crossing(p.child)),
-        .@"struct" => if (F == lw.Bytes) F else Row(F),
+        .@"struct" => |st| if (F == lw.Bytes or st.layout == .@"packed") F else Row(F),
         else => F,
     };
 }
@@ -132,7 +140,7 @@ fn rowOf(T: type, comptime v: T) Row(T) {
 fn crossed(F: type, comptime v: F) Crossing(F) {
     return switch (@typeInfo(F)) {
         .pointer => |p| rows(p.child, v),
-        .@"struct" => if (F == lw.Bytes) v else rowOf(F, v),
+        .@"struct" => |st| if (F == lw.Bytes or st.layout == .@"packed") v else rowOf(F, v),
         else => v,
     };
 }
@@ -179,6 +187,10 @@ const the_catalog: Catalog = blk: {
         .type_colors = rows(catalog.TypeColor, &catalog.type_colors),
         .terminal_pictures = rows(catalog.TerminalPicture, &catalog.terminal_pictures),
         .function_icons = rows(catalog.FunctionIcon, &catalog.function_icons),
+        .grow_pieces = rows(catalog.GrowPiece, &catalog.grow_pieces),
+        .grow_gray = catalog.grow_gray,
+        .type_glyphs = rows(catalog.TypeGlyph, &catalog.type_glyphs),
+        .glyph_width = catalog.glyph_width,
     };
 };
 

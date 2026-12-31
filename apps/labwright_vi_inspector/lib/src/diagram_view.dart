@@ -632,6 +632,15 @@ class FunctionIconArt {
   }();
 }
 
+final Map<String, List<String>> _letterRowsOf = {};
+
+/// The rows of [picture], letters [width] to a row, as the catalog's pictures of letters hold them.
+List<String> _letterRows(String picture, int width) =>
+    _letterRowsOf[picture] ??= [
+      for (var i = 0; i < picture.length; i += width)
+        picture.substring(i, i + width),
+    ];
+
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
 FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
@@ -1302,6 +1311,39 @@ class BdDiagramPainter extends CustomPainter {
         return;
       case LwPaintPart.functionIcon:
         _paintFunctionIcon(canvas, item, object, stampedIcons);
+        return;
+      case LwPaintPart.piece:
+        final piece = lwCatalog.growPieces[item.icon];
+        final gray = Color(0xFF000000 | lwCatalog.growGray);
+        for (final (letter, color) in [
+          ('#', Colors.black),
+          ('.', Colors.white),
+          ('g', gray),
+        ]) {
+          _stampBitmap(
+            canvas,
+            _solidNoAa(_dimFor(item.object.oid, color)),
+            _letterRows(piece.picture, piece.width),
+            _paintRect(item).left,
+            _paintRect(item).top,
+            on: letter,
+          );
+        }
+        return;
+      case LwPaintPart.typeGlyph:
+        if (ink(item.color) case final color?) {
+          _stampBitmap(
+            canvas,
+            _solidNoAa(_dimFor(item.object.oid, color)),
+            _letterRows(
+              lwCatalog.typeGlyphs[item.icon].picture,
+              lwCatalog.glyphWidth,
+            ),
+            _paintRect(item).left,
+            _paintRect(item).top,
+            on: 'B',
+          );
+        }
         return;
       case LwPaintPart.whole:
     }

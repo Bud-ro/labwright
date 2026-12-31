@@ -246,7 +246,12 @@ bool showsGrid(
   return points >= _gridLeast && crossings * 2 >= points;
 }
 
+final Set<LwObjectClass> _grown = {
+  for (final p in lwCatalog.growPieces) p.class$,
+};
+
 String _rowKey(LwPaint p) => switch (p.part) {
+  _ when _grown.contains(p.object.class$) => 'grown:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon => '${p.part.name}:${p.object.class$.name}',
   _ => p.part.name,
@@ -895,13 +900,13 @@ void main() {
         ),
         (
           '54 586 15 2 5',
-          136910458,
+          136915507,
           4985,
           '17970/28428',
           360,
           '17238/27357',
           51,
-          25,
+          28,
           '5463/5540',
         ),
       );

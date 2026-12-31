@@ -108,7 +108,8 @@ pub const End = extern struct {
 pub const Paint = extern struct {
     object: *const Object,
     part: Part = .whole,
-    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws
+    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
+    /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -123,7 +124,7 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
     /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
 
@@ -151,7 +152,7 @@ pub const Paint = extern struct {
         /// inside its border, in the order to paint them; of an in-place element structure, each side of the rings it
         /// draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
         /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a constant, each
-        /// row of the down arrow in its arrow part
+        /// row of the down arrow in its arrow part; of a node that grows, its area inside its border
         fill,
         /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
         /// terminal's wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
@@ -166,9 +167,14 @@ pub const Paint = extern struct {
         /// DRAFT: the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls,
         /// `rect`, which its express part stores
         icon,
-        /// DRAFT: a node of a built-in function, or of a node that grows, drawn as the picture `icon` at its size at
-        /// the top left of `rect`, in place of its whole row
+        /// DRAFT: a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in
+        /// place of its whole row
         function_icon,
+        /// DRAFT: a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`
+        piece,
+        /// DRAFT: the picture of the type of the terminal of a row of a node that grows, the letters of `icon` drawn
+        /// from the top left of `rect` in `color`
+        type_glyph,
     };
 
     pub const Flags = packed struct(u32) {

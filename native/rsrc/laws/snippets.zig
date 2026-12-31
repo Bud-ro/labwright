@@ -838,6 +838,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
             .fill => {
+                if (lw.catalog.growNode(p.object.class) != null) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
@@ -1038,7 +1039,7 @@ fn iconFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     for (f.vi.block_diagram.paint.items()) |p| {
-        if (p.part != .whole or p.flags.rows or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null) continue;
+        if (p.part != .whole or p.flags.rows or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null or lw.catalog.growNode(p.object.class) != null) continue;
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + 1, .left = r.left + 1, .bottom = r.bottom - 1, .right = r.right - 1 }, f.ox, f.oy, &.{}) orelse continue;
@@ -1101,9 +1102,21 @@ const IconPicture = struct {
     over_white: png.Picture,
     over_black: png.Picture,
 
+    fn width(i: IconPicture) i64 {
+        return i.over_white.width;
+    }
+
+    fn height(i: IconPicture) i64 {
+        return i.over_white.height;
+    }
+
     fn shows(i: IconPicture, x: i64, y: i64) bool {
         const w = i.over_white.at(x, y) orelse return false;
         return w == i.over_black.at(x, y).?;
+    }
+
+    fn color(i: IconPicture, x: i64, y: i64) u32 {
+        return i.over_white.at(x, y).?;
     }
 
     /// DRAFT: Whether the pixel at `x`, `y` is opaque and lies at the picture's edge or beside a transparent pixel.
@@ -1111,6 +1124,104 @@ const IconPicture = struct {
         return i.shows(x, y) and !(i.shows(x - 1, y) and i.shows(x + 1, y) and i.shows(x, y - 1) and i.shows(x, y + 1));
     }
 };
+
+/// DRAFT: The picture the rows of a node that grows compose: its whole row a black border, then its fill, pieces
+/// and type glyphs; opaque throughout, its outline its edge.
+const GrownPicture = struct {
+    pixels: []u32,
+    w: i64,
+    h: i64,
+
+    fn of(gpa: std.mem.Allocator, rows: []const lw.geometry.Paint) GrownPicture {
+        const a = rows[0].object.area;
+        const g: GrownPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
+        @memset(g.pixels, black);
+        for (rows[1..]) |r| {
+            const picture: []const u8, const columns: usize = switch (r.part) {
+                .fill => {
+                    g.box(r.rect, a, r.color.stored() orelse black);
+                    continue;
+                },
+                .piece => .{ lw.catalog.grow_pieces[r.icon].picture, lw.catalog.grow_pieces[r.icon].width },
+                .type_glyph => .{ lw.catalog.type_glyphs[r.icon].picture, lw.catalog.glyph_width },
+                else => continue,
+            };
+            for (picture, 0..) |c, n| {
+                const ink: u32 = switch (c) {
+                    '#' => black,
+                    '.' => white,
+                    'g' => lw.catalog.grow_gray,
+                    'B' => r.color.stored() orelse black,
+                    else => continue,
+                };
+                const x = r.rect.left - a.left + @as(i64, @intCast(n % columns));
+                const y = r.rect.top - a.top + @as(i64, @intCast(n / columns));
+                if (x >= 0 and y >= 0 and x < g.w and y < g.h) g.pixels[@intCast(y * g.w + x)] = ink;
+            }
+        }
+        return g;
+    }
+
+    fn box(g: GrownPicture, r: Rect, a: Rect, ink: u32) void {
+        var y: i64 = @max(r.top, a.top);
+        while (y < @min(r.bottom, a.bottom)) : (y += 1) {
+            var x: i64 = @max(r.left, a.left);
+            while (x < @min(r.right, a.right)) : (x += 1) g.pixels[@intCast((y - a.top) * g.w + x - a.left)] = ink;
+        }
+    }
+
+    fn width(g: GrownPicture) i64 {
+        return g.w;
+    }
+
+    fn height(g: GrownPicture) i64 {
+        return g.h;
+    }
+
+    fn shows(_: GrownPicture, _: i64, _: i64) bool {
+        return true;
+    }
+
+    fn color(g: GrownPicture, x: i64, y: i64) u32 {
+        return g.pixels[@intCast(y * g.w + x)];
+    }
+
+    fn outline(g: GrownPicture, x: i64, y: i64) bool {
+        return x == 0 or y == 0 or x == g.w - 1 or y == g.h - 1;
+    }
+};
+
+/// DRAFT: Where a picture is drawn otherwise than at the top left `left`, `top` of the heap: of its opaque pixels
+/// that no row of `later` covers, those not drawn in the one color that each color of the picture, its outline
+/// apart from the rest, is drawn in where it first is; and the first of them.
+fn misdrawn(f: Framed, later: []const lw.geometry.Paint, left: i64, top: i64, picture: anytype) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
+    var inks: [max_icon_colors]struct { color: u32, outline: bool, drawn: u32 } = undefined;
+    var held: usize = 0;
+    var out: @typeInfo(@TypeOf(misdrawn)).@"fn".return_type.? = .{};
+    var y: i64 = 0;
+    while (y < picture.height()) : (y += 1) {
+        var x: i64 = 0;
+        while (x < picture.width()) : (x += 1) {
+            if (!picture.shows(x, y)) continue;
+            const color = picture.color(x, y);
+            const outline = picture.outline(x, y);
+            if (coveredBy(later, left + x, top + y)) continue;
+            const drawn = f.pic.at(left + x + f.ox, top + y + f.oy) orelse continue;
+            const ink = for (inks[0..held]) |i| {
+                if (i.color == color and i.outline == outline) break i.drawn;
+            } else ink: {
+                if (held == inks.len) break :ink color;
+                inks[held] = .{ .color = color, .outline = outline, .drawn = drawn };
+                held += 1;
+                break :ink drawn;
+            };
+            if (drawn == ink) continue;
+            if (out.wrong == 0) out = .{ .x = x, .y = y, .drawn = drawn, .color = color };
+            out.wrong += 1;
+        }
+    }
+    return out;
+}
 
 fn functionIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
@@ -1125,33 +1236,25 @@ fn functionIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         defer icon.over_white.deinit(ctx.gpa);
         defer icon.over_black.deinit(ctx.gpa);
         ctx.judged += 1;
-        var inks: [max_icon_colors]struct { color: u32, outline: bool, drawn: u32 } = undefined;
-        var held: usize = 0;
-        var wrong: u32 = 0;
-        var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } = .{};
-        var y: i64 = 0;
-        while (y < icon.over_white.height) : (y += 1) {
-            var x: i64 = 0;
-            while (x < icon.over_white.width) : (x += 1) {
-                if (!icon.shows(x, y)) continue;
-                const color = icon.over_white.at(x, y).?;
-                const outline = icon.outline(x, y);
-                if (coveredBy(paints[k + 1 ..], p.rect.left + x, p.rect.top + y)) continue;
-                const drawn = f.pic.at(p.rect.left + x + f.ox, p.rect.top + y + f.oy) orelse continue;
-                const ink = for (inks[0..held]) |i| {
-                    if (i.color == color and i.outline == outline) break i.drawn;
-                } else ink: {
-                    if (held == inks.len) break :ink color;
-                    inks[held] = .{ .color = color, .outline = outline, .drawn = drawn };
-                    held += 1;
-                    break :ink drawn;
-                };
-                if (drawn == ink) continue;
-                if (wrong == 0) first = .{ .x = x, .y = y, .drawn = drawn, .color = color };
-                wrong += 1;
-            }
-        }
-        if (wrong > 0) ctx.fail("the icon of {t} {d} of function {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, lw.catalog.function_icons[p.icon].function, p.rect, wrong, first.drawn, first.x, first.y, first.color });
+        const m = misdrawn(f, paints[k + 1 ..], p.rect.left, p.rect.top, icon);
+        if (m.wrong > 0) ctx.fail("the icon of {t} {d} of function {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, lw.catalog.function_icons[p.icon].function, p.rect, m.wrong, m.drawn, m.x, m.y, m.color });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
+fn grownIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |p, k| {
+        if (p.part != .whole or p.flags.disabled or lw.catalog.growNode(p.object.class) == null) continue;
+        var end = k + 1;
+        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .fill or paints[end].part == .piece or paints[end].part == .type_glyph)) end += 1;
+        const picture: GrownPicture = .of(ctx.gpa, paints[k..end]);
+        defer ctx.gpa.free(picture.pixels);
+        ctx.judged += 1;
+        const m = misdrawn(f, paints[end..], p.object.area.left, p.object.area.top, picture);
+        if (m.wrong > 0) ctx.fail("{t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, p.object.area, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
 }
@@ -1165,9 +1268,10 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, the value of each further cell of an array under a constant in that rect of its element moved to the cell, and the item a polymorphic selector chooses in the rect of its item list: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 1, .violations = 1, .reason = "the numeric display of a constant is drawn all white; the cause is not established" } },
     .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall for whose type, element type and direction `catalog.terminal_pictures` gives a picture is drawn as that picture in the color the paint list paints it in: every pixel of its letters `B`, `X` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 164, .violations = 361, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; and pixels a wire or a coercion dot covers" } },
-    .{ .name = "snippet_function_icons", .statement = "in a snippet whose picture frames its content, each node outside a disabled frame that the paint list paints as a function icon is drawn as the picture `catalog.function_icons` holds at the row it names, at the top left of its rect, each color of the picture in one color throughout, which is that color but where LabVIEW draws the icon in the colors of another version or set: every opaque pixel of the picture that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = functionIcons }, .expect = .{ .documents = 201, .violations = 460, .reason = "renders that smooth the edges of icons or draw parts of them in the colors of another version, and nodes that grow whose rows show the types of their inputs or state not decoded" } },
+    .{ .name = "snippet_function_icons", .statement = "in a snippet whose picture frames its content, each node outside a disabled frame that the paint list paints as a function icon is drawn as the picture `catalog.function_icons` holds at the row it names, at the top left of its rect, each color of the picture in one color throughout, which is that color but where LabVIEW draws the icon in the colors of another version or set: every opaque pixel of the picture that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = functionIcons }, .expect = .{ .documents = 144, .violations = 345, .reason = "renders that smooth the edges of icons or draw parts of them in the colors of another version" } },
+    .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, a black border, then its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 30, .violations = 37, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; rows of waveforms, for whose type the table gives no color; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
-    .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 2, .violations = 2, .reason = "icons filled white for a cause not established" } },
+    .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 2, .violations = 2, .reason = "icons filled white for a cause not established" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 65, .violations = 136, .reason = "snippets of the third frame and some others draw in the colors of another set; waveforms and arrays of them, for whose types the table gives no color; and terminals whose top row something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for its type or, where an array holds it, for the array's, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 59, .violations = 112, .reason = "constants drawn in the colors of another set; constants with a white top row; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node and each call of a shared library is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it, and of an in-place element structure, a polymorphic selector, and a ring or I/O name under a constant, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 75, .violations = 244, .reason = "borders, lines and strips drawn in the colors of other versions or sets, or in colors no stored field is found to give; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures, polymorphic selectors and the arrows of rings drawn in colors of other versions or for causes not established" } },
