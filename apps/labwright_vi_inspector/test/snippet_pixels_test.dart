@@ -206,9 +206,20 @@ TextLayout _layoutOf(ui.Rect? labview, ui.Rect? ours) {
   return TextLayout.agrees;
 }
 
-/// Whether the picture shows the diagram's grid of [spacing]: of the points of the content where lines on its
-/// multiples cross and no row other than a wire paints, at least [_gridLeast], at least half are of the grid's grays.
-bool showsGrid(
+/// The kinds of object whose area shows the grid inside it.
+const Set<LwObjectKind> _seesThrough = {
+  LwObjectKind.frame,
+  LwObjectKind.loop,
+  LwObjectKind.caseStructure,
+  LwObjectKind.flatSequence,
+  LwObjectKind.inPlaceElementStructure,
+};
+
+/// Whether the picture shows the diagram's grid of [spacing], and whether as marks: of the points of the content where
+/// lines on its multiples cross and no row other than a wire or a structure paints, at least [_gridLeast], at least
+/// half are of the grid's grays with white in the middle of the cell beyond them; it shows marks where most of those
+/// have white two pixels along the line beyond them.
+({bool shown, bool marks}) gridOf(
   Uint32List pic,
   int width,
   List<LwPaint> paint,
@@ -217,8 +228,11 @@ bool showsGrid(
   int oy,
   int spacing,
 ) {
-  if (spacing <= 0) return false;
-  var points = 0, crossings = 0;
+  if (spacing <= 0) return (shown: false, marks: false);
+  var points = 0, crossings = 0, marked = 0;
+  int at(int h, int v) => h + ox < box.right && v + oy < box.bottom
+      ? pic[(v + oy) * width + h + ox]
+      : _white;
   for (
     var v = ((box.top - oy) / spacing).ceil() * spacing;
     v + oy < box.bottom;
@@ -232,6 +246,7 @@ bool showsGrid(
       final covered = paint.any(
         (p) =>
             p.object.wire == null &&
+            !_seesThrough.contains(p.object.kind) &&
             h >= p.rect.left &&
             h < p.rect.right &&
             v >= p.rect.top &&
@@ -239,11 +254,17 @@ bool showsGrid(
       );
       if (covered) continue;
       points++;
-      final c = pic[(v + oy) * width + h + ox];
-      if (c == _gridGray || c == _gridAxis) crossings++;
+      final c = at(h, v);
+      final half = spacing ~/ 2;
+      if ((c != _gridGray && c != _gridAxis) ||
+          at(h + half, v + half) != _white)
+        continue;
+      crossings++;
+      if (at(h + 2, v) == _white) marked++;
     }
   }
-  return points >= _gridLeast && crossings * 2 >= points;
+  final shown = points >= _gridLeast && crossings * 2 >= points;
+  return (shown: shown, marks: shown && marked * 2 > crossings);
 }
 
 final Set<LwObjectClass> _grown = {
@@ -446,6 +467,7 @@ Future<ui.Image> _render(
   int oy,
   Map<int, ViIcon> subViIcons,
   int? gridSpacing, {
+  bool gridMarks = false,
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final scene = BdScene(table);
@@ -462,6 +484,7 @@ Future<ui.Image> _render(
     subViIcons: subViIcons,
     drawDotGrid: false,
     gridSpacing: gridSpacing,
+    gridMarks: gridMarks,
     style: style,
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
@@ -548,7 +571,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       table,
       resolveSubViIcons(file.path, subViWantedNamesOf(table), levelsUp: 0),
     );
-    final grid = showsGrid(
+    final grid = gridOf(
       pic,
       width,
       paint,
@@ -564,7 +587,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       ox,
       oy,
       subViIcons,
-      grid ? vi.settings.diagramGrid : null,
+      grid.shown ? vi.settings.diagramGrid : null,
+      gridMarks: grid.marks,
     );
     final ours = _pixels((await rendered.toByteData())!, width, height);
     final style = _phaseOf(table, rendered, pic, width, height, ox, oy);
@@ -578,7 +602,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         ox,
         oy,
         subViIcons,
-        grid ? vi.settings.diagramGrid : null,
+        grid.shown ? vi.settings.diagramGrid : null,
+        gridMarks: grid.marks,
         style: style,
       );
       phasedOurs = _pixels((await again.toByteData())!, width, height);
@@ -593,7 +618,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             textLook(pic, width, height, paint, ox, oy),
             (box.width * box.height).toInt(),
           )
-          ..grid = grid
+          ..grid = grid.shown
           ..phase = style;
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
@@ -905,12 +930,12 @@ void main() {
         ),
         (
           '54 586 15 2 5',
-          137167711,
-          5063,
+          137218412,
+          5073,
           '17970/28428',
-          329,
+          326,
           '17238/27357',
-          22,
+          19,
           37,
           '5555/5624',
         ),

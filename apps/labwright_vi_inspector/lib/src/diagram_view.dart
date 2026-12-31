@@ -1036,6 +1036,7 @@ class BdDiagramPainter extends CustomPainter {
     this.canvasScale = 1,
     this.drawDotGrid = true,
     this.gridSpacing,
+    this.gridMarks = false,
     this.style = const BdRenderStyle(),
   });
 
@@ -1208,6 +1209,10 @@ class BdDiagramPainter extends CustomPainter {
   /// The spacing of the block diagram's alignment grid, drawn under everything else where given: lines on its
   /// multiples from the heap's origin, darker on its column and row 0.
   final int? gridSpacing;
+
+  /// Whether the alignment grid is drawn as a mark at each point where its lines cross, LabVIEW's other grid style,
+  /// rather than as lines.
+  final bool gridMarks;
 
   Rect _rectOf(SceneObject object) => object.rect.shift(-origin);
 
@@ -4082,6 +4087,19 @@ class BdDiagramPainter extends CustomPainter {
             at % (spacing * kBdGridMajorEvery) == 0);
     final left = (origin.dx / spacing).ceil() * spacing;
     final top = (origin.dy / spacing).ceil() * spacing;
+    if (gridMarks) {
+      for (var x = left; x < origin.dx + size.width; x += spacing) {
+        for (var y = top; y < origin.dy + size.height; y += spacing) {
+          final ink = _solidNoAa(
+            isMajor(x) || isMajor(y) ? kBdGridMajor : kBdGridLine,
+          );
+          final at = Offset(x - origin.dx, y - origin.dy);
+          canvas.drawRect(Rect.fromLTWH(at.dx - 1, at.dy, 3, 1), ink);
+          canvas.drawRect(Rect.fromLTWH(at.dx, at.dy - 1, 1, 3), ink);
+        }
+      }
+      return;
+    }
     for (final major in [false, true]) {
       final ink = _solidNoAa(major ? kBdGridMajor : kBdGridLine);
       for (var x = left; x < origin.dx + size.width; x += spacing) {
@@ -4118,6 +4136,7 @@ class BdDiagramPainter extends CustomPainter {
       old.canvasScale != canvasScale ||
       old.drawDotGrid != drawDotGrid ||
       old.gridSpacing != gridSpacing ||
+      old.gridMarks != gridMarks ||
       old.origin != origin;
 }
 
