@@ -2196,9 +2196,9 @@ enum LwPaintPart {
   /// the box behind a label's text
   backing,
 
-  /// a label's text, or the value of a constant, in the item list or else the numeric display of its control;
-  /// of a node drawn as rows, the class its strip names, in the strip, or the name of the terminal of a row,
-  /// across the row, in `color`
+  /// a label's text, or the value of a constant, in the item list or else the numeric display of its control,
+  /// or the item of a polymorphic selector; of a node drawn as rows, the class its strip names, in the strip,
+  /// or the name of the terminal of a row, across the row, in `color`
   text,
 
   /// the arrow from a label to the object it is attached to

@@ -809,6 +809,8 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (rows[at].constant != none and rows[at].object.kind == .control) {
             if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
         }
+        const o = rows[at].object;
+        if (o.class == .item_list and o.owner != null and o.owner.?.class == .polymorphic_selector) try out.append(gpa, .{ .object = o, .part = .text, .rect = o.area });
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
         p.part = .text;

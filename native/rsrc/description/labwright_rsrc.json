@@ -1029,7 +1029,7 @@
   {"kind":"enum","name":"PaintPart","c_name":"lw_paint_part","backing":"u8","bits":8,"values":[
    {"name":"whole","value":0,"doc":"all of the object that no other row of it paints"},
    {"name":"backing","value":1,"doc":"the box behind a label's text"},
-   {"name":"text","value":2,"doc":"a label's text, or the value of a constant, in the item list or else the numeric display of its control; of a node drawn as rows, the class its strip names, in the strip, or the name of the terminal of a row, across the row, in `color`"},
+   {"name":"text","value":2,"doc":"a label's text, or the value of a constant, in the item list or else the numeric display of its control, or the item of a polymorphic selector; of a node drawn as rows, the class its strip names, in the strip, or the name of the terminal of a row, across the row, in `color`"},
    {"name":"arrow","value":3,"doc":"the arrow from a label to the object it is attached to"},
    {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
    {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"},
