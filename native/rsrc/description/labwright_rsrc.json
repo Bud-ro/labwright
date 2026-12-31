@@ -717,7 +717,7 @@
    {"name":"none","value":0},
    {"name":"left","value":1},
    {"name":"right","value":2}]},
-  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector label; the stripes of the band of an event structure.","values":[
+  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small.","values":[
    {"name":"film_band","value":0},
    {"name":"film_holes","value":1},
    {"name":"film_hole_end","value":2},
@@ -741,7 +741,8 @@
    {"name":"selector_left","value":20},
    {"name":"selector_down","value":21},
    {"name":"selector_right","value":22},
-   {"name":"event_stripes","value":23}]},
+   {"name":"event_stripes","value":23},
+   {"name":"cluster","value":24}]},
   {"kind":"enum","name":"WireLook","c_name":"lw_wire_look","backing":"u8","bits":8,"doc":"How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.","values":[
    {"name":"thin","value":0,"doc":"a line 1 pixel wide, of a number or refnum"},
    {"name":"thick","value":1,"doc":"a line 2 pixels wide, of an array of one dimension of numbers or refnums"},

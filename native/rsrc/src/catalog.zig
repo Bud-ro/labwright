@@ -2216,8 +2216,8 @@ pub const Pattern = struct {
     /// the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a
     /// disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
     /// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
-    /// label; the stripes of the band of an event structure.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes };
+    /// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2367,6 +2367,11 @@ pub const patterns = [_]Pattern{
         "###   " ++
         "#     " },
     .{ .role = .event_stripes, .width = 18, .slant = true, .letters = "      gggggggg    " },
+    .{ .role = .cluster, .width = 13, .letters = "ggggg ggg ggg" ++
+        "g   g g g    " ++
+        "ggggg g g ggg" ++
+        "      g g g g" ++
+        " ggg  ggg ggg" },
 };
 
 /// DRAFT: The row of `patterns` that plays `role`.

@@ -752,7 +752,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try elementCells(gpa, out, p.object, rows[at].flags.disabled);
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
-        if (rows[at].object.class == .cluster and rows[at].constant != none and (width(p.rect) > shell_width or height(p.rect) > shell_height)) try clusterShell(gpa, out, p.object, p.rect, p.color);
+        if (rows[at].object.class == .cluster and rows[at].constant != none) try clusterShell(gpa, out, p.object, p.rect, p.color);
         try border(gpa, out, p.object, rows[at].flags);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
@@ -1066,13 +1066,22 @@ fn inPlaceBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
 }
 
 /// DRAFT: The lines LabVIEW draws around the elements of a cluster under a constant in the cluster's color: at its
-/// edges, and `cluster_inner_line` pixels in from them.
+/// edges, and `cluster_inner_line` pixels in from them; of a cluster no wider than `shell_width` and no taller than
+/// `shell_height`, white between the lines and inside them, and where a constant holds it the picture of a cluster
+/// `cluster_glyph_left` and `cluster_glyph_top` in from its top left.
 const cluster_inner_line = 2;
+const cluster_glyph_left = 5;
+const cluster_glyph_top = 6;
 
 fn clusterShell(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: model.Color) error{OutOfMemory}!void {
     const c = color.stored() orelse return;
+    const small = width(r) <= shell_width and height(r) <= shell_height;
     try ring(gpa, out, o, r, 1, c);
+    if (small) try ring(gpa, out, o, inset(r, 1), 1, pure_white);
     try ring(gpa, out, o, inset(r, cluster_inner_line), 1, c);
+    if (!small) return;
+    try fill(gpa, out, o, inset(r, cluster_inner_line + 1), pure_white);
+    if (o.owner != null and o.owner.?.class == .constant) try placed(gpa, out, o, .cluster, r.left + cluster_glyph_left, r.top + cluster_glyph_top, color);
 }
 
 /// DRAFT: The fills of a ring `w` pixels wide inward from the edges of `a` in `color`: its top, bottom, left and right

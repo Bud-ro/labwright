@@ -1610,13 +1610,6 @@ class BdDiagramPainter extends CustomPainter {
     Color? painted, {
     required Set<int> arrayShellOids,
   }) {
-    if (object.cls == LwObjectClass.cluster) {
-      final rect = _rectOf(object);
-      if (rect.width <= 40 && rect.height <= 24) {
-        _drawSmallClusterBox(canvas, object, rect, painted);
-        return;
-      }
-    }
     if (object.cls == LwObjectClass.array &&
         arrayShellOids.contains(object.oid)) {
       _drawArrayConstantShell(canvas, object, painted);
@@ -1722,12 +1715,6 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintSolid(Canvas canvas, SceneObject object, Color? painted) {
     final rect = _rectOf(object);
-    if (object.cls == LwObjectClass.cluster &&
-        rect.width <= 40 &&
-        rect.height <= 24) {
-      _drawSmallClusterBox(canvas, object, rect, painted);
-      return;
-    }
     switch (object.role) {
       case SceneRole.terminal:
         _paintTerminal(canvas, object, rect, painted);
@@ -3280,39 +3267,6 @@ class BdDiagramPainter extends CustomPainter {
           }
           path.close();
           canvas.drawPath(path, Paint()..color = dim(const Color(0xFFCC0000)));
-      }
-    }
-  }
-
-  void _drawSmallClusterBox(
-    Canvas canvas,
-    SceneObject object,
-    Rect rect,
-    Color? painted,
-  ) {
-    final tint = _dimFor(object.oid, painted ?? Colors.black);
-    canvas.drawRect(rect, _solidNoAa(tint));
-    canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
-    canvas.drawRect(rect.deflate(2), _solidNoAa(tint));
-    canvas.drawRect(rect.deflate(3), _solidNoAa(Colors.white));
-    if (scene.table.parentOf(object)?.cls != LwObjectClass.constant) {
-      return;
-    }
-    const glyphRows = [
-      '#####.###.###',
-      '#...#.#.#....',
-      '#####.#.#.###',
-      '......#.#.#.#',
-      '.###..###.###',
-    ];
-    final ink = _solidNoAa(tint);
-    for (var r = 0; r < glyphRows.length; r++) {
-      for (var c = 0; c < glyphRows[r].length; c++) {
-        if (glyphRows[r].codeUnitAt(c) != 0x23) continue;
-        canvas.drawRect(
-          Rect.fromLTWH(rect.left + 5 + c, rect.top + 6 + r, 1, 1),
-          ink,
-        );
       }
     }
   }
