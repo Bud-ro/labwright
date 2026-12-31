@@ -740,6 +740,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try elementCells(gpa, out, p.object, rows[at].flags.disabled);
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
+        if (rows[at].object.class == .cluster and rows[at].constant != none and (width(p.rect) > shell_width or height(p.rect) > shell_height)) try clusterShell(gpa, out, p.object, p.rect, p.color);
         if (rows[at].object.class == .flat_sequence or rows[at].object.class == .stacked_sequence) try film(gpa, out, p.object, rows[at].flags.disabled);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
@@ -1032,18 +1033,32 @@ fn itemPart(h: *const Object) ?*const Object {
 /// yellow 3 pixels wide, and a line.
 const in_place_rings = [_]struct { width: i16, color: u32 }{ .{ .width = 1, .color = 0x000000 }, .{ .width = 3, .color = 0xffffcc }, .{ .width = 1, .color = 0x000000 } };
 
-/// DRAFT: The fills of the rings of `o`, an in-place element structure at `r`, each ring as its top, bottom, left
-/// and right sides.
+/// DRAFT: The fills of the rings of `o`, an in-place element structure at `r`.
 fn inPlaceBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect) error{OutOfMemory}!void {
     var a = r;
-    for (in_place_rings) |ring| {
-        const w = ring.width;
-        try fill(gpa, out, o, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, ring.color);
-        try fill(gpa, out, o, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, ring.color);
-        try fill(gpa, out, o, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, ring.color);
-        try fill(gpa, out, o, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, ring.color);
-        a = .{ .left = a.left + w, .top = a.top + w, .right = a.right - w, .bottom = a.bottom - w };
+    for (in_place_rings) |x| {
+        try ring(gpa, out, o, a, x.width, x.color);
+        a = inset(a, x.width);
     }
+}
+
+/// DRAFT: The lines LabVIEW draws around the elements of a cluster under a constant in the cluster's color: at its
+/// edges, and `cluster_inner_line` pixels in from them.
+const cluster_inner_line = 2;
+
+fn clusterShell(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: model.Color) error{OutOfMemory}!void {
+    const c = color.stored() orelse return;
+    try ring(gpa, out, o, r, 1, c);
+    try ring(gpa, out, o, inset(r, cluster_inner_line), 1, c);
+}
+
+/// DRAFT: The fills of a ring `w` pixels wide inward from the edges of `a` in `color`: its top, bottom, left and right
+/// sides.
+fn ring(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, a: Rect, w: i16, color: u32) error{OutOfMemory}!void {
+    try fill(gpa, out, o, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, color);
+    try fill(gpa, out, o, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, color);
+    try fill(gpa, out, o, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, color);
+    try fill(gpa, out, o, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, color);
 }
 
 fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: u32) error{OutOfMemory}!void {
