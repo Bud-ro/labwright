@@ -752,7 +752,10 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             var p = rowOf(rows[x.at]);
             if (phase == .selector) p.part = .strip;
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
-            if (row_node) |k| p.color = model.Color.of(k.look(p.object, major).border).?;
+            if (row_node) |k| {
+                p.color = model.Color.of(k.look(p.object, major).border).?;
+                p.flags.rows = true;
+            } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
             if (rows[x.at].constant != none) p.color = typeColor(colored(p.object));
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;

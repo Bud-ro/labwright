@@ -827,11 +827,6 @@ fn ringIs(pic: png.Picture, r: Rect, ox: i64, oy: i64, color: u32) bool {
     return agrees(n, of);
 }
 
-/// DRAFT: Whether `o`, whose whole row the paint list paints in a color, is a node drawn as rows inside a border.
-fn rowNode(o: *const Object) bool {
-    return o.kind.is(lw.tree.Node) and !o.kind.is(lw.tree.Structure) and o.class != .formula_node and o.class != .matlab_script_node;
-}
-
 fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -842,7 +837,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         const r = p.rect;
         switch (p.part) {
             .whole => {
-                if (!rowNode(p.object)) continue;
+                if (!p.flags.rows) continue;
                 judged += 1;
                 if (p.object.class != .event_data_node) {
                     if (!ringIs(f.pic, r, f.ox, f.oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
@@ -994,6 +989,21 @@ fn constantColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
     if (judged == 0) ctx.skip();
 }
 
+fn iconFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .whole or p.flags.rows or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null) continue;
+        const color = rgbOf(p.color) orelse continue;
+        const r = p.rect;
+        const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + 1, .left = r.left + 1, .bottom = r.bottom - 1, .right = r.right - 1 }, f.ox, f.oy, &.{}) orelse continue;
+        judged += 1;
+        if (drawn != color) ctx.fail("the icon of {t} {d} at {any} is painted {x:0>6} but drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color, drawn });
+    }
+    if (judged == 0) ctx.skip();
+}
+
 fn typeCode(o: *const Object) lw.catalog.TypeCode {
     const d = o.as.terminal_holder.dco_ref orelse return .void;
     const t = d.type_desc_index orelse return .void;
@@ -1001,6 +1011,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 }
 
 pub const laws = [_]law.Spec{
+    .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 3, .violations = 6, .reason = "4 icons of one snippet are filled ffffce, a color of another set, and an insert into array and a register for events, each of its own snippet, are filled white" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for its type or, where an array holds it, for the array's, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 101, .violations = 182, .reason = "96 in 64 snippets are drawn in their color taken 6 tenths of the way to white, a tint whose cause is not yet established; 28 in 11 snippets in the colors that hold 0x66 where the painted ones hold 0x7f; 27 with a white top row; 7 object refnums in c60063; 14 in colors of other sets, 4192f6, ff7b00, 007b00 and 0d770d; and 10 in other colors, 5 of them 9999ff" } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node and each call of a shared library is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it mostly in its color, of the pixels of its rect no later fill or row arrow of the node covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 66, .violations = 205, .reason = "35 borders of property, invoke and constructor nodes are not drawn in the color of their version, 25 of them painted 4c4c3d and 10 black; of event data nodes, 2 have borders drawn 444444 and handles drawn cccccc, and the right column of one is drawn ffffff; 71 lines of rows are drawn 4c4c3d, the color of the border, 5 are drawn 999999 or 1c1c23 and 2 white; 19 rows are filled dddddd, 18 of them shaded; strips are drawn otherwise than ffffcc, 9 ccffff and 5 d1bb80, colors no stored field is found to give, 5 993300 on nodes linked to graphs, for whose type the table gives no color, 6 ffffce, ffffeb or f5f5d1, and 3 cccc99; 2 fills are drawn f5f5fc; and 2 bars are drawn ff7b00 and 1c1cfc; of calls of shared libraries, in 11 snippets, 12 borders are not drawn in the color of their version, 8 rows are drawn cccccc and 3 inputs of the return value white, 6 lines are drawn white, 4 rows ffaf00, 2 rows 7f7f7f and one strip white" } },

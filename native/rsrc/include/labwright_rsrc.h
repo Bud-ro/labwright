@@ -1583,8 +1583,10 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
 // a row arrow of the shape LabVIEW 2024 and later draws
 #define LW_PAINT_FLAGS_ROUNDED 0x800u
-#define LW_PAINT_FLAGS_UNUSED_12 0xfffff000u
-#define LW_PAINT_FLAGS_UNUSED_12_SHIFT 12
+// a node drawn as rows inside a border, in `color`
+#define LW_PAINT_FLAGS_ROWS 0x1000u
+#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
+#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -3336,11 +3338,12 @@ struct lw_paint {
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   // value its wire carries, and of a panel terminal for the type of its control, and of an object under a
-  // constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
-  // a structure, the background of the frame it shows, which fills its interior, and of a formula or script
-  // node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as
-  // rows, that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border;
-  // the default where the row takes no such color
+  // constant for its type or that of the array that holds it; of a node drawn as rows, that of its border,
+  // and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the
+  // frame it shows, which fills its interior, and of a formula or script node, the background_color behind
+  // its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row
+  // arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no
+  // such color
   lw_color color;
 };
 

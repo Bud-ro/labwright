@@ -2268,7 +2268,10 @@ extension type const LwPaintFlags(int bits) {
 
   /// a row arrow of the shape LabVIEW 2024 and later draws
   bool get rounded => bits & 2048 != 0;
-  int get unused12 => bits >> 12 & 1048575;
+
+  /// a node drawn as rows inside a border, in `color`
+  bool get rows => bits & 4096 != 0;
+  int get unused13 => bits >> 13 & 524287;
 }
 
 /// Values not named here are kept as they are.
@@ -6264,11 +6267,11 @@ final class LwPaint extends LwView {
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   /// value its wire carries, and of a panel terminal for the type of its control, and of an object under a
-  /// constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
-  /// a structure, the background of the frame it shows, which fills its interior, and of a formula or script
-  /// node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows,
-  /// that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border; the
-  /// default where the row takes no such color
+  /// constant for its type or that of the array that holds it; of a node drawn as rows, that of its border, and
+  /// of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame
+  /// it shows, which fills its interior, and of a formula or script node, the background_color behind its text;
+  /// of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or
+  /// where it is `rounded` the color of its node's border; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

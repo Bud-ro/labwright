@@ -120,7 +120,7 @@ pub const Paint = extern struct {
     target_rect: Rect = .{},
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it; of a node drawn as rows, that
-    /// of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula
+    /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
     /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
@@ -180,6 +180,8 @@ pub const Paint = extern struct {
         from_bottom: bool = false,
         /// DRAFT: a row arrow of the shape LabVIEW 2024 and later draws
         rounded: bool = false,
-        unused_12: u20 = 0,
+        /// DRAFT: a node drawn as rows inside a border, in `color`
+        rows: bool = false,
+        unused_13: u19 = 0,
     };
 };

@@ -1454,7 +1454,7 @@ class BdDiagramPainter extends CustomPainter {
         _paintTextNode(canvas, item, painted);
         continue;
       }
-      if (painted case final border? when object.role == SceneRole.node) {
+      if (painted case final border? when flags.rows) {
         _paintBorder(canvas, item, border);
         continue;
       }
@@ -1816,7 +1816,7 @@ class BdDiagramPainter extends CustomPainter {
       case SceneRole.terminal:
         _paintTerminal(canvas, object, rect, painted);
       case SceneRole.node:
-        _paintNode(canvas, object, rect, stampedPrimIcons);
+        _paintNode(canvas, object, rect, stampedPrimIcons, painted);
       case SceneRole.unknown ||
           SceneRole.structure ||
           SceneRole.frame ||
@@ -2057,6 +2057,7 @@ class BdDiagramPainter extends CustomPainter {
     SceneObject object,
     Rect rect,
     List<({Rect dst, int id})> stampedPrimIcons,
+    Color? painted,
   ) {
     final isSubVi = object.isSubVi;
     final facade = xnodeFacades[object.oid];
@@ -2153,7 +2154,7 @@ class BdDiagramPainter extends CustomPainter {
     } else {
       final fill = _dimFor(
         object.oid,
-        isSubVi ? kBdSubViNodeFill : kBdPrimitiveNodeFill,
+        painted ?? (isSubVi ? kBdSubViNodeFill : kBdPrimitiveNodeFill),
       );
       canvas.drawRect(rect, Paint()..color = fill);
     }

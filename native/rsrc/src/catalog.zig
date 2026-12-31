@@ -1458,6 +1458,26 @@ pub fn nodeBorder(major: u8) u32 {
     return color;
 }
 
+/// DRAFT: The color, 0xRRGGBB, in which LabVIEW fills the icon of a node of each class behind its picture.
+pub const IconFill = struct { color: u32, classes: []const Object.Class };
+
+/// DRAFT: White for global and shared variables and a few nodes, pale yellow for the built-in functions of arrays,
+/// strings and clusters and for local variables.
+pub const icon_fills = [_]IconFill{
+    .{ .color = 0xffffff, .classes = &.{ .variable, .shared_variable, .event_refnum_node, .call_by_reference, .decompose_cluster_node, .expression_node, .convert_unit } },
+    .{ .color = 0xffffcc, .classes = &.{ .local_variable, .array_subset, .build_array, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
+};
+
+/// DRAFT: The color `icon_fills` gives for `class`; null where it gives none.
+pub fn iconFill(class: Object.Class) ?u32 {
+    for (icon_fills) |f| {
+        for (f.classes) |c| {
+            if (c == class) return f.color;
+        }
+    }
+    return null;
+}
+
 /// DRAFT: The color `type_colors` gives for `ink`; null where it gives none.
 pub fn typeColor(ink: Ink) ?u32 {
     for (type_colors) |t| {
