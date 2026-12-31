@@ -354,7 +354,11 @@ const Color kBdGridDot = Color(0x0C000000);
 
 const Color kBdGridLine = Color(0xFFE2E2E2);
 
-const Color kBdGridAxis = Color(0xFFC9C9C9);
+const Color kBdGridMajor = Color(0xFFC9C9C9);
+
+const int kBdGridMajorEvery = 5;
+
+const int kBdGridMajorMost = 10;
 
 const Color kBdSubViNodeFill = Color(0xFFECECEC);
 
@@ -4145,19 +4149,23 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   void _drawAlignmentGrid(Canvas canvas, Size size, int spacing) {
-    final line = _solidNoAa(kBdGridLine);
-    final left = (origin.dx / spacing).ceil() * spacing - origin.dx;
-    final top = (origin.dy / spacing).ceil() * spacing - origin.dy;
-    for (var x = left; x < size.width; x += spacing) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), line);
+    bool isMajor(int at) =>
+        at == 0 ||
+        (spacing <= kBdGridMajorMost &&
+            at % (spacing * kBdGridMajorEvery) == 0);
+    final left = (origin.dx / spacing).ceil() * spacing;
+    final top = (origin.dy / spacing).ceil() * spacing;
+    for (final major in [false, true]) {
+      final ink = _solidNoAa(major ? kBdGridMajor : kBdGridLine);
+      for (var x = left; x < origin.dx + size.width; x += spacing) {
+        if (isMajor(x) != major) continue;
+        canvas.drawRect(Rect.fromLTWH(x - origin.dx, 0, 1, size.height), ink);
+      }
+      for (var y = top; y < origin.dy + size.height; y += spacing) {
+        if (isMajor(y) != major) continue;
+        canvas.drawRect(Rect.fromLTWH(0, y - origin.dy, size.width, 1), ink);
+      }
     }
-    for (var y = top; y < size.height; y += spacing) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
-    }
-    final axis = _solidNoAa(kBdGridAxis);
-    canvas
-      ..drawRect(Rect.fromLTWH(-origin.dx, 0, 1, size.height), axis)
-      ..drawRect(Rect.fromLTWH(0, -origin.dy, size.width, 1), axis);
   }
 
   void _drawDotGrid(Canvas canvas, Size size) {

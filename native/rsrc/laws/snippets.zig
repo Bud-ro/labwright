@@ -661,19 +661,21 @@ fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
 }
 
-/// DRAFT: The colors of the diagram grid's lines and of its darker lines, on its column and row 0, how far around a wire's runs
-/// its band reaches, how many uncovered pixels a column or row needs to be judged, and what share of them, in
-/// percent, makes it a line.
+/// DRAFT: The colors of the diagram grid's lines and of its darker lines, every how many lines a darker one lies
+/// where the grid's spacing is at most `grid_major_most`, line 0 being darker at any spacing, how far around a wire's runs its band reaches, how many uncovered pixels a column or row needs to be judged, and
+/// what share of them, in percent, makes it a line.
 const grid_line = 0xe2e2e2;
 const grid_cross = 0xc9c9c9;
+const grid_major = 5;
+const grid_major_most = 10;
 const grid_wire_reach = 3;
 const grid_least = 20;
 const grid_border = 10;
 const grid_percent = 50;
 
-/// DRAFT: Of the columns or rows of a snippet's content, the uncovered pixels of each and how many of them are of the
-/// grid's colors.
-const GridCounts = struct { free: []u32, gray: []u32 };
+/// DRAFT: Of the columns or rows of a snippet's content, the uncovered pixels of each, how many of them are of the
+/// grid's colors and how many of its darker color.
+const GridCounts = struct { free: []u32, gray: []u32, dark: []u32 };
 
 fn markRect(mask: []bool, box: Rect, width: i64, left: i64, top: i64, right: i64, bottom: i64) void {
     var y = @max(top, box.top);
@@ -713,12 +715,15 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     for (&axes, [2]usize{ w, h }) |*a, n| {
         a.free = ctx.gpa.alloc(u32, n) catch law.oom();
         a.gray = ctx.gpa.alloc(u32, n) catch law.oom();
+        a.dark = ctx.gpa.alloc(u32, n) catch law.oom();
         @memset(a.free, 0);
         @memset(a.gray, 0);
+        @memset(a.dark, 0);
     }
     defer for (axes) |a| {
         ctx.gpa.free(a.free);
         ctx.gpa.free(a.gray);
+        ctx.gpa.free(a.dark);
     };
     const mask = ctx.gpa.alloc(bool, w * h) catch law.oom();
     defer ctx.gpa.free(mask);
@@ -735,6 +740,8 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
             axes[1].free[y] += 1;
             axes[0].gray[x] += @intFromBool(gray);
             axes[1].gray[y] += @intFromBool(gray);
+            axes[0].dark[x] += @intFromBool(px == grid_cross);
+            axes[1].dark[y] += @intFromBool(px == grid_cross);
         }
     }
     var multiples: u32 = 0;
@@ -748,9 +755,12 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
     if (multiples == 0 or drawn * 2 < multiples) return ctx.skip();
     for (axes, [2]i64{ f.box.left, f.box.top }, [2][]const u8{ "column", "row" }) |a, start, name| {
-        for (a.free, a.gray, 0..) |free, gray, i| {
+        for (a.free, a.gray, a.dark, 0..) |free, gray, dark, i| {
             const at = @as(i64, @intCast(i)) + start;
-            if (free >= grid_least and gray * 100 > free * grid_percent and @mod(at, spacing) != 0) ctx.fail("a grid line lies on {s} {d}, off the multiples of {d}", .{ name, at, spacing });
+            if (free < grid_least or gray * 100 <= free * grid_percent) continue;
+            if (@mod(at, spacing) != 0) ctx.fail("a grid line lies on {s} {d}, off the multiples of {d}", .{ name, at, spacing });
+            const major = at == 0 or (spacing <= grid_major_most and @mod(at, spacing * grid_major) == 0);
+            if ((dark * 2 > gray) != major) ctx.fail("the grid line on {s} {d} of a grid of {d} is drawn {s}", .{ name, at, spacing, if (dark * 2 > gray) "darker" else "lighter" });
         }
     }
 }
@@ -1026,7 +1036,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "of the 9 broken wires, 5 are drawn with the cross; 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 34, .violations = 44, .reason = "of the 20,726 ends of the 9,876 judged wires, 37 lie off the area of their terminal: 25 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, and 12 in 8 snippets of the third frame on terminals of By Name nodes; 7 are met by no run, 2 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 11, .violations = 19, .reason = "of the 151 coercion dots painted in 87 snippets, 12 of them on panel terminals, 132 lie on red; 3 in one snippet of the third frame lie off it; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
-    .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines", .check = .{ .file = gridOnMultiples } },
+    .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
     .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 71, .violations = 743, .reason = "of the 9,562 wires judged in 621 snippets, 8,819 are drawn in their painted color; of the 743 others, 376 in 26 snippets of the third frame, drawn in the colors that hold 0x66 where the painted ones hold 0x7f, are drawn 006666, 660066, 006600 or ff6600, or as error clusters in 000000 and ffff00, and 18 of them in other colors; 142 in 2 snippets are drawn in ff7b00, 007b00 and 007b7b, 52 in 4 snippets in 4192f6, 0d770d, f017f0 and f59433, 80 typed refnums at depth 4 or more in 14 snippets in other colors, most of them ff00ff, ff7f00 or 007f00, 47 refnums at depth 3 of LabVIEW classes in 9 snippets in colors of their own, and 46 others" } },
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 13, .violations = 26, .reason = "of the 23,714 terminals judged, 1,725 of them panel terminals, 200 are coerced, every one a sink, 29 of them panel terminals; 7 in 3 snippets of the third frame are drawn without a dot; 35 of these take a subarray or substring of their own elements and are drawn without a dot, and 134 others with one; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
 };
