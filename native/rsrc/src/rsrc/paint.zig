@@ -734,6 +734,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.color = wireColor(rows[at].object);
         p.icon = @backingInt(wireLook(rows[at].object));
         try wireMargin(gpa, out, p.object, catalog.wire_bands[p.icon]);
+        if (catalog.wire_bands[p.icon].look == .waveform) try waveformLines(gpa, out, p.object, catalog.wire_bands[p.icon]);
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -1813,7 +1814,8 @@ pub fn wireInk(w: *const Object) catalog.Ink {
 }
 
 /// DRAFT: How LabVIEW draws wire `w`, by what it last drew it as: a number, a boolean, a string or path, and a
-/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster as its own braid, a
+/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster and a waveform as
+/// braids of their own, a
 /// picture as a thick line, a refnum and a tag by its depth, a map at depth 3 as a weave, and another value as a number.
 pub fn wireLook(w: *const Object) catalog.WireLook {
     const wire = w.as.wire;
@@ -1835,7 +1837,7 @@ pub fn wireLook(w: *const Object) catalog.WireLook {
         .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
         else => switch (k.code) {
             .cluster_variant => byDimensions(dims, &.{ .braid, .braid_dense_wide }),
-            .measure_data => byDimensions(dims, &.{ .braid, .braid_wide }),
+            .measure_data => if (dims == 0 and wireInk(w) == .waveform) .waveform else byDimensions(dims, &.{ .braid, .braid_wide }),
             // TODO: the pattern inside the braid of a set is not yet transcribed.
             .set => if (k.depth == 3) .braid else .thin,
             .map => if (k.depth == 3) .weave else .thin,
@@ -1865,20 +1867,33 @@ const diagram_white = 0xffffff;
 /// pixel more, in the background of the frame that holds the wire, the diagram's white where it has none.
 fn wireMargin(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, band: catalog.WireBand) error{OutOfMemory}!void {
     const color = marginColor(w);
-    const segments = w.as.wire.segments.items();
-    for (segments) |g| {
-        const horizontal = g.from.v == g.to.v;
-        const forward = if (horizontal) g.from.h <= g.to.h else g.from.v <= g.to.v;
-        const lo = if (forward) g.from else g.to;
-        const hi = if (forward) g.to else g.from;
-        const start = @as(i32, if (horizontal) lo.h else lo.v) - (if (joined(segments, lo)) 1 - @as(i32, band.top) else 0);
-        const end = @as(i32, if (horizontal) hi.h else hi.v) + 1 + (if (joined(segments, hi)) @as(i32, band.bottom) + 1 else 0);
-        const cross: i32 = if (horizontal) g.from.v else g.from.h;
-        const near = cross + band.top - 1;
-        const far = cross + band.bottom + 2;
-        const r: Rect = if (horizontal) .{ .top = @intCast(near), .left = @intCast(start), .bottom = @intCast(far), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(near), .bottom = @intCast(end), .right = @intCast(far) };
-        if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .wire = w, .rect = r, .color = model.Color.of(color).? });
+    for (w.as.wire.segments.items()) |g| try runFill(gpa, out, w, g, band.top - 1, band.bottom + 1, band.bottom + 1, 1 - band.top, color);
+}
+
+/// DRAFT: The two lines of a waveform's wire of `band`, its first and last rows, along each run and past an end
+/// where another run meets it as far as the band reaches beyond it, in the color of a terminal of a waveform.
+fn waveformLines(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, band: catalog.WireBand) error{OutOfMemory}!void {
+    const color = catalog.typeColor(.waveform, .terminal).?;
+    for (w.as.wire.segments.items()) |g| {
+        for ([_]i16{ band.top, band.bottom }) |row| try runFill(gpa, out, w, g, row, row, band.bottom, -band.top, color);
     }
+}
+
+/// DRAFT: A fill of wire `w` along run `g` over the rows `near` to `far` across it, past each end of the run that
+/// another run meets by `past_hi` toward the greater coordinate and `past_lo` toward the lesser.
+fn runFill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, g: Segment, near: i32, far: i32, past_hi: i32, past_lo: i32, color: u32) error{OutOfMemory}!void {
+    const segments = w.as.wire.segments.items();
+    const horizontal = g.from.v == g.to.v;
+    const forward = if (horizontal) g.from.h <= g.to.h else g.from.v <= g.to.v;
+    const lo = if (forward) g.from else g.to;
+    const hi = if (forward) g.to else g.from;
+    const start = @as(i32, if (horizontal) lo.h else lo.v) - (if (joined(segments, lo)) past_lo else 0);
+    const end = @as(i32, if (horizontal) hi.h else hi.v) + 1 + (if (joined(segments, hi)) past_hi else 0);
+    const cross: i32 = if (horizontal) g.from.v else g.from.h;
+    const a = cross + near;
+    const b = cross + far + 1;
+    const r: Rect = if (horizontal) .{ .top = @intCast(a), .left = @intCast(start), .bottom = @intCast(b), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(a), .bottom = @intCast(end), .right = @intCast(b) };
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .wire = w, .rect = r, .color = model.Color.of(color).? });
 }
 
 /// DRAFT: Whether two runs of `segments` or more have an end at `p`.

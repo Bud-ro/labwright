@@ -3017,9 +3017,11 @@ class BdDiagramPainter extends CustomPainter {
             bdErrorStripe(x, y, this.style.errorBraidOffset.x) ? black : yellow,
           );
         }
-      case LwWireLook.braid:
-        canvas.drawRect(span(-1, -1), fill);
-        canvas.drawRect(span(1, 1), fill);
+      case LwWireLook.braid || LwWireLook.waveform:
+        if (style == LwWireLook.braid) {
+          canvas.drawRect(span(-1, -1), fill);
+          canvas.drawRect(span(1, 1), fill);
+        }
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);
           final ink = horizontal

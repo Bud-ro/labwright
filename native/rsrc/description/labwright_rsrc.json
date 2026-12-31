@@ -745,7 +745,8 @@
    {"name":"braid_dense_wide","value":11},
    {"name":"weave","value":12,"doc":"the pattern LabVIEW draws for a map"},
    {"name":"error_braid","value":13,"doc":"two olive lines with a row striped black and yellow between them, of the error cluster"},
-   {"name":"dashed","value":14,"doc":"dashes of black, of a broken wire"}]},
+   {"name":"waveform","value":14,"doc":"the middle row of a braid, of a waveform, whose two lines are fills of the color of its terminals"},
+   {"name":"dashed","value":15,"doc":"dashes of black, of a broken wire"}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},

@@ -1659,6 +1659,9 @@ enum LwWireLook {
   /// two olive lines with a row striped black and yellow between them, of the error cluster
   errorBraid,
 
+  /// the middle row of a braid, of a waveform, whose two lines are fills of the color of its terminals
+  waveform,
+
   /// dashes of black, of a broken wire
   dashed,
   ;
