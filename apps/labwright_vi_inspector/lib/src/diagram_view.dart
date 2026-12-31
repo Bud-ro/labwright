@@ -835,13 +835,28 @@ Future<ui.Image> decodeImage(Uint8List bytes) {
   return completer.future;
 }
 
+/// The depth of a raster image whose pixels are four bytes, a zero byte then red, green and blue.
+const _xrgbDepth = 32;
+
 Future<Map<int, ui.Image>> xnodeFacadesOf(DiagramScene scene) async {
   final out = <int, ui.Image>{};
   for (final xnode in scene.objects) {
     final b = xnode.bounds;
     final image = xnode.image;
-    if (b == null || image == null || image.form != LwImageForm.png) continue;
+    if (b == null || image == null) continue;
     if (image.width != b.width || image.height != b.height) continue;
+    if (image.form == LwImageForm.raster) {
+      if (image.depth != _xrgbDepth) continue;
+      final px = Uint8List(image.width * image.height * 4);
+      for (var i = 0; i < px.length; i += 4) {
+        px[i] = image.data[i + 1];
+        px[i + 1] = image.data[i + 2];
+        px[i + 2] = image.data[i + 3];
+        px[i + 3] = 0xff;
+      }
+      out[xnode.oid] = await imageFromRgba(px, image.width, image.height);
+      continue;
+    }
     final decoded = img.decodePng(image.data);
     if (decoded == null) continue;
     final px = Uint8List.fromList(

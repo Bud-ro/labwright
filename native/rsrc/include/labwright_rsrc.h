@@ -3352,7 +3352,8 @@ struct lw_image {
   uint16_t unknown_44;
   uint16_t unknown_46;
   lw_image_form form;
-  // the PNG file, or the pixels of a raster, rows top first
+  // the PNG file, or the pixels of a raster, rows top first; of depth 32, four bytes a pixel: a zero byte,
+  // then its red, green and blue
   lw_slice_u8 data;
   lw_slice_u8 unknown;
 };

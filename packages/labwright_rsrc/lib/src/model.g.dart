@@ -5688,7 +5688,8 @@ final class LwImage extends LwView {
   int get unknown46 => _u16(address + 22);
   LwImageForm get form => LwImageForm.of(_u32(address + 24));
 
-  /// the PNG file, or the pixels of a raster, rows top first
+  /// the PNG file, or the pixels of a raster, rows top first; of depth 32, four bytes a pixel: a zero byte,
+  /// then its red, green and blue
   Uint8List get data => _u8s(address + 32, _owner);
   Uint8List get unknown => _u8s(address + 48, _owner);
 

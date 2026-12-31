@@ -116,10 +116,12 @@ pub const Image = extern struct {
     // TODO: not decoded; stored where `unknown_44` is 0xff: 0 or 0x8000 before a PNG file, else 0.
     unknown_46: u16,
     form: Form,
-    /// DRAFT: the PNG file, or the pixels of a raster, rows top first
+    /// DRAFT: the PNG file, or the pixels of a raster, rows top first; of depth 32, four bytes a pixel: a zero
+    /// byte, then its red, green and blue
     data: Bytes,
-    // TODO: the bytes the image stores after its data: 6 or 7 after most PNG files, more after some, and after
-    // the pixels of a raster of depth 8 2048 bytes that may be its palette; not decoded.
+    // TODO: the bytes the image stores after its data: 6 or 7 after most PNG files, more after some; after the
+    // pixels of a raster of depth 8 2048 bytes that may be its palette; and after those of a raster of depth 32 a bit
+    // a pixel, rows padded to a half-word, that may be its mask, every bit set where seen; not decoded.
     unknown: Bytes,
 
     pub const Form = enum(u32) { png, raster };

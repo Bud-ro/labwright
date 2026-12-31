@@ -872,6 +872,37 @@ fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     if (ctx.judged == 0) ctx.skip();
 }
 
+const raster_xrgb_depth = 32;
+
+fn xnodeRasters(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |p, k| {
+        if (p.part != .whole or p.object.class != .xnode or p.flags.disabled) continue;
+        const im = p.object.as.structure.image orelse continue;
+        const a = p.object.area;
+        if (im.form != .raster or im.depth != raster_xrgb_depth or a.right - a.left != im.width or a.bottom - a.top != im.height) continue;
+        ctx.judged += 1;
+        const pixels = im.data.items();
+        var wrong: u32 = 0;
+        var seen: u32 = 0;
+        var y: i64 = 0;
+        while (y < im.height) : (y += 1) {
+            var x: i64 = 0;
+            while (x < im.width) : (x += 1) {
+                if (coveredBy(paints[k + 1 ..], a.left + x, a.top + y)) continue;
+                const drawn = f.pic.at(a.left + x + f.ox, a.top + y + f.oy) orelse continue;
+                const at: usize = @intCast((y * im.width + x) * 4);
+                seen += 1;
+                if (drawn != std.mem.readInt(u32, pixels[at..][0..4], .big)) wrong += 1;
+            }
+        }
+        if (wrong * 10 > seen) ctx.fail("XNode {d} at {any} is drawn otherwise than its raster at {d} of {d} pixels", .{ p.object.oid, a, wrong, seen });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 /// DRAFT: Whether `pic` holds exactly a row arrow `w` wide and `h` tall at `left`, `top`, of the shape `rounded` says:
 /// `color` where it covers and not `color` on the pixels around it.
 fn arrowAt(pic: png.Picture, left: i64, top: i64, w: i64, h: i64, rounded: bool, color: u32) bool {
@@ -1603,6 +1634,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 2, .violations = 2, .reason = "icons filled white for a cause not established" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 36, .violations = 99, .reason = "snippets of the third frame and some others draw in the colors of another set; and terminals whose top row something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for a constant of its type, or for a terminal of the array's where it is an array or an array holds it, of the array's constant where it is that array's element, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 60, .violations = 114, .reason = "constants drawn in the colors of another set; constants with a white top row; a waveform constant of another style; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
+    .{ .name = "snippet_xnode_rasters", .statement = "in a snippet whose picture frames its content, each XNode outside a disabled frame drawn with an image that is a raster of depth 32 the size of its bounds is drawn as the raster, each pixel four bytes, a zero byte then its red, green and blue: at least 90 percent of the pixels no later row of the paint list covers", .check = .{ .file = xnodeRasters } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure, a polymorphic selector, and a ring or I/O name under a constant, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 89, .violations = 325, .reason = "borders, lines and strips drawn in the colors of other versions or sets, or in colors no stored field is found to give; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures, polymorphic selectors and the arrows of rings drawn in colors of other versions or for causes not established" } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "structures painted white that are drawn in colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, of its shape, in its color where the arrow covers and not in it around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, of the size of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 16, .violations = 33, .reason = "arrows of a few versions drawn otherwise, the cause not established; the arrow of a variable node less tall than most, drawn a pixel lower, and one covered by a broken wire's cross" } },

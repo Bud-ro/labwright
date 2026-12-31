@@ -1821,7 +1821,7 @@
    {"name":"unknown_44","type":"u16","offset":20},
    {"name":"unknown_46","type":"u16","offset":22},
    {"name":"form","type":{"ref":"ImageForm"},"offset":24},
-   {"name":"data","type":{"slice":"u8"},"offset":32,"doc":"the PNG file, or the pixels of a raster, rows top first"},
+   {"name":"data","type":{"slice":"u8"},"offset":32,"doc":"the PNG file, or the pixels of a raster, rows top first; of depth 32, four bytes a pixel: a zero byte, then its red, green and blue"},
    {"name":"unknown","type":{"slice":"u8"},"offset":48}]},
   {"kind":"struct","name":"MetafileRect","c_name":"lw_metafile_rect","size":16,"align":4,"members":[
    {"name":"left","type":"i32","offset":0},
