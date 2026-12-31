@@ -358,7 +358,8 @@ pub const kinds = [_]KindOf{
     .{ .kind = .frame, .classes = &.{ .frame, .math_script_frame } },
     .{ .kind = .wire, .classes = &.{.signal} },
     .{ .kind = .sub_vi, .classes = &.{ .sub_vi_call, .polymorphic_vi_call, .class_method_call, .class_method_call0124, .strict_static_vi_reference } },
-    .{ .kind = .variable, .classes = &.{ .variable, .local_variable, .shared_variable } },
+    .{ .kind = .variable, .classes = &.{ .variable, .shared_variable } },
+    .{ .kind = .vi_server_reference, .classes = &.{.vi_server_reference} },
     .{ .kind = .call_library, .classes = &.{.call_library} },
     .{ .kind = .property_node, .classes = &.{.property_node} },
     .{ .kind = .invoke_node, .classes = &.{ .invoke_node, .constructor_node } },
@@ -371,7 +372,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .terminal_holder, .classes = &.{ .terminal_holder, .panel_terminal } },
     .{ .kind = .tunnel, .classes = &.{ .loop_tunnel, .case_tunnel, .disable_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .in_place_border_terminal } },
     .{ .kind = .shift_register, .classes = &.{ .left_shift_register, .right_shift_register, .feedback_initializer_terminal, .feedback_terminal0144, .feedback_terminal0146 } },
-    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .local_variable_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .decompose_dco, .decompose_cluster_dco, .decompose_array_node_dco, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
+    .{ .kind = .terminal, .classes = &.{ .expression_node_terminal, .tunnel_indexer, .iteration_terminal, .count_terminal, .sequence_local, .case_selector_terminal, .primitive_terminal, .sub_vi_terminal, .bundle_terminal, .unbundle_terminal, .index_bundle_cluster_array_terminal, .concatenate_strings_terminal, .decimate_array_terminal, .terminal0043, .index_array_terminal, .array_subset_terminal, .formula_node_terminal, .by_name_terminal, .variable_terminal, .call_library_terminal, .property_terminal, .ref_error_terminal, .scan_from_string_terminal, .format_into_string_terminal, .invoke_terminal, .matlab_script_terminal, .vi_server_reference_terminal, .replace_array_subset_terminal, .insert_into_array_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal, .waveform_node_terminal, .event_data_terminal, .event_timeout_terminal, .register_for_events_terminal, .event_refnum_terminal, .timed_loop_terminal, .xnode_terminal, .initialize_array_terminal, .reshape_array_terminal, .math_script_terminal, .shared_variable_terminal, .primitive_cluster_terminal, .decompose_dco, .decompose_cluster_dco, .decompose_array_node_dco, .parallel_instances_terminal, .variable_connection_terminal, .merge_errors_terminal, .for_loop_conditional_terminal, .python_terminal, .terminal018c, .map_set_terminal, .matlab_terminal, .terminal018a, .feedback_initializer_part } },
     .{ .kind = .property_item, .classes = &.{.property_item} },
     .{ .kind = .label, .classes = &.{.text_label} },
     .{ .kind = .part, .classes = &.{ .chrome, .control_part, .item_list, .numeric_display, .case_selector_label } },
@@ -504,7 +505,7 @@ pub const split_always = [_]SplitAlways{
         .bundle_terminal,             .build_array_terminal,     .concatenate_strings_terminal, .index_array_terminal,       .icon_constant,                .boolean,                       .numeric,
         .string,                      .array,                    .cluster,                      .refnum,                     .enum_ring,                    .path,                          .picture,
         .by_name_terminal,            .type_definition,          .variable_terminal,            .call_library_terminal,      .compound_arithmetic_terminal, .property_terminal,             .ref_error_terminal,
-        .format_into_string_terminal, .invoke_terminal,          .local_variable_terminal,      .delete_from_array_terminal, .polymorphic_vi_terminal,      .sequence_frame_tunnel,         .event_data_terminal,
+        .format_into_string_terminal, .invoke_terminal,          .vi_server_reference_terminal, .delete_from_array_terminal, .polymorphic_vi_terminal,      .sequence_frame_tunnel,         .event_data_terminal,
         .event_timeout_terminal,      .object_refnum,            .initialize_array_terminal,    .reshape_array_terminal,     .feedback_terminal0144,        .feedback_initializer_terminal, .feedback_terminal0146,
         .primitive_cluster_terminal,  .in_place_border_terminal, .decompose_dco,
     } },
@@ -614,7 +615,7 @@ pub const placements = [_]Placement{
     .{ .classes = &.{.panel_terminal}, .field = .label, .side = .after, .of = unnamed(0x088) },
     .{ .classes = &.{.list_item}, .field = .label, .side = .after, .of = unnamed(0x0c5) },
     .{ .classes = &.{.property_terminal}, .field = .priv_data_list, .side = .before, .of = .property_items },
-    .{ .classes = &.{.local_variable}, .field = .ddo_ref, .side = .before, .of = .omid },
+    .{ .classes = &.{.vi_server_reference}, .field = .ddo_ref, .side = .before, .of = .omid },
     .{ .classes = &.{.xcontrol}, .field = unnamed(0x179), .side = .before, .of = unnamed(0x116) },
     .{ .classes = &.{.property_item}, .field = .td_offset, .side = .before, .of = .type_desc_index },
 };
@@ -2194,17 +2195,16 @@ pub const control_icons = [_]ControlIcon{
     .{ .class = .string, .indicator = true, .png = .of(@embedFile("icons/string_indicator.png")) },
 };
 
-/// DRAFT: How LabVIEW draws a node of a local or global variable of `class` whose terminal is a source, which reads
-/// the variable, or with `writes` a sink, that links to the VI of its global variable where `linked` says: inside its
-/// border, `border` pixels thick in the color of a terminal of its type, filled in the color `icon_fills` gives for
-/// its class, the picture `glyph`, a PNG file, `glyph_left` pixels in from its left; its name from the glyph to
-/// `name_right` pixels in from its right; and an arrow pointing right `variable_arrow_width` by
-/// `variable_arrow_height` in the color of its border, `arrow_inset` pixels in from the side `arrow` names. Each
-/// picture is centered in its height, a pixel nearer its top where that leaves an odd count.
-pub const VariableNode = struct {
+/// DRAFT: How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
+/// which `global` and `writes` tell apart, or a VI Server Reference. Inside a border `border` pixels thick in the
+/// color of a terminal of its type, filled in its `icon_fills` color, it draws `glyph`, a PNG file, `glyph_left`
+/// pixels in, its name from the glyph to `name_right` pixels from its right, and where `arrow` says, `arrow_inset`
+/// pixels in, an arrow pointing right `glyph_arrow_width` by `glyph_arrow_height` in its border color, each centered
+/// in its height, a pixel nearer its top where that leaves an odd count.
+pub const GlyphNode = struct {
     class: Object.Class,
     writes: bool,
-    linked: bool,
+    global: bool,
     border: u8,
     glyph: Bytes,
     glyph_left: u8,
@@ -2216,20 +2216,48 @@ pub const VariableNode = struct {
     pub const Arrow = enum(u8) { none, left, right };
 };
 
-pub const variable_arrow_width = 4;
-pub const variable_arrow_height = 7;
+pub const glyph_arrow_width = 4;
+pub const glyph_arrow_height = 7;
 
+const reference_glyph: Bytes = .of(@embedFile("icons/vi_server_reference.png"));
 const local_glyph: Bytes = .of(@embedFile("icons/local_variable.png"));
 const global_glyph: Bytes = .of(@embedFile("icons/global_variable.png"));
-const linked_global_glyph: Bytes = .of(@embedFile("icons/linked_global_variable.png"));
 
-pub const variable_nodes = [_]VariableNode{
-    .{ .class = .local_variable, .writes = false, .linked = false, .border = 2, .glyph = local_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
-    .{ .class = .variable, .writes = false, .linked = false, .border = 2, .glyph = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
-    .{ .class = .variable, .writes = false, .linked = true, .border = 2, .glyph = linked_global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
-    .{ .class = .variable, .writes = true, .linked = false, .border = 1, .glyph = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
-    .{ .class = .variable, .writes = true, .linked = true, .border = 1, .glyph = linked_global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+pub const glyph_nodes = [_]GlyphNode{
+    .{ .class = .vi_server_reference, .writes = false, .global = false, .border = 2, .glyph = reference_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
+    .{ .class = .variable, .writes = false, .global = false, .border = 2, .glyph = local_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = false, .global = true, .border = 2, .glyph = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = true, .global = false, .border = 1, .glyph = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+    .{ .class = .variable, .writes = true, .global = true, .border = 1, .glyph = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
 };
+
+/// DRAFT: The name LabVIEW gives the VI Server class it numbers `id`, which a VI Server Reference to a control of the
+/// class shows.
+pub const ViServerClass = struct { id: u16, name: []const u8 };
+
+pub const vi_server_classes = [_]ViServerClass{
+    .{ .id = 0x08, .name = "Boolean" },
+    .{ .id = 0x0c, .name = "ListBox" },
+    .{ .id = 0x0e, .name = "Array" },
+    .{ .id = 0x12, .name = "Digital" },
+    .{ .id = 0x1b, .name = "String" },
+    .{ .id = 0x1e, .name = "Cluster" },
+    .{ .id = 0x20, .name = "Knob" },
+    .{ .id = 0x23, .name = "Enum" },
+    .{ .id = 0x41, .name = "SubPanel" },
+    .{ .id = 0x42, .name = "TreeControl" },
+    .{ .id = 0x47, .name = "ImageControl" },
+    .{ .id = 0x53, .name = "XYGraph" },
+    .{ .id = 0x5c, .name = "MixedSignalGraph" },
+};
+
+/// DRAFT: The name `catalog.vi_server_classes` gives the VI Server class `id`; null where it gives none.
+pub fn viServerClass(id: u16) ?[]const u8 {
+    for (vi_server_classes) |c| {
+        if (c.id == id) return c.name;
+    }
+    return null;
+}
 
 /// DRAFT: A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
 /// black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
@@ -2608,10 +2636,10 @@ pub fn colorSince(table: []const NodeBorder, major: u8) u32 {
 pub const IconFill = struct { color: u32, classes: []const Object.Class };
 
 /// DRAFT: White for global and shared variables and a few nodes, pale yellow for the built-in functions of arrays,
-/// strings and clusters and for local variables.
+/// strings and clusters and for VI Server References.
 pub const icon_fills = [_]IconFill{
     .{ .color = 0xffffff, .classes = &.{ .variable, .shared_variable, .event_refnum_node, .call_by_reference, .decompose_cluster_node, .expression_node, .convert_unit } },
-    .{ .color = 0xffffcc, .classes = &.{ .local_variable, .array_subset, .build_array, .bundle, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
+    .{ .color = 0xffffcc, .classes = &.{ .vi_server_reference, .array_subset, .build_array, .bundle, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
 };
 
 /// DRAFT: The color `icon_fills` gives for `class`; null where it gives none.

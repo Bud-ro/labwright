@@ -293,7 +293,7 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
     if (@TypeOf(c) == *Reader) {
         r.clients = .empty;
         r.as = switch (layout.holds) {
-            .control => .{ .control = .{ .flags = 0, .item = 0, .item_code = 0, .parts = .empty } },
+            .control => .{ .control = .{ .vi_server_class = 0, .item = 0, .item_code = 0, .parts = .empty } },
             .tag => .{ .tag = .{ .name = .empty, .values = .empty, .library = .empty, .version = undefined } },
             .none => std.mem.zeroes(@TypeOf(r.as)),
             .class, .event_registration, .dot_net, .auto_ref => undefined,
@@ -304,7 +304,7 @@ fn refnum(c: anytype, r: anytype) @TypeOf(c.*).Error!void {
         .none => {},
         .control => {
             const k = &r.as.control;
-            try c.int(u16, &k.flags);
+            try c.int(u16, &k.vi_server_class);
             try c.int(u16, &k.item);
             if (k.item == 0) return;
             try c.int(u32, &k.item_code);

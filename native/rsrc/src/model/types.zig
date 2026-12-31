@@ -170,8 +170,9 @@ pub const Type = extern struct {
         },
 
         pub const Control = extern struct {
-            // TODO: what the half-word means is not known.
-            flags: u16,
+            /// DRAFT: LabVIEW's number for the VI Server class of what the refnum refers to, which
+            /// `catalog.vi_server_classes` names
+            vi_server_class: u16,
             // TODO: what the half-word means is not known.
             item: u16,
             // TODO: four characters that name the item, held when `item` is not 0.

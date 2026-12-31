@@ -51,7 +51,7 @@ typedef struct lw_slice_catalog_grow_piece lw_slice_catalog_grow_piece;
 typedef struct lw_slice_catalog_type_glyph lw_slice_catalog_type_glyph;
 typedef struct lw_slice_catalog_icon_terminal lw_slice_catalog_icon_terminal;
 typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
-typedef struct lw_slice_catalog_variable_node lw_slice_catalog_variable_node;
+typedef struct lw_slice_catalog_glyph_node lw_slice_catalog_glyph_node;
 typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
@@ -101,7 +101,7 @@ typedef struct lw_catalog_grow_piece lw_catalog_grow_piece;
 typedef struct lw_catalog_type_glyph lw_catalog_type_glyph;
 typedef struct lw_catalog_icon_terminal lw_catalog_icon_terminal;
 typedef struct lw_catalog_control_icon lw_catalog_control_icon;
-typedef struct lw_catalog_variable_node lw_catalog_variable_node;
+typedef struct lw_catalog_glyph_node lw_catalog_glyph_node;
 typedef struct lw_catalog_pattern lw_catalog_pattern;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
@@ -250,6 +250,7 @@ typedef struct lw_node lw_node;
 typedef struct lw_primitive lw_primitive;
 typedef struct lw_sub_vi lw_sub_vi;
 typedef struct lw_variable lw_variable;
+typedef struct lw_vi_server_reference lw_vi_server_reference;
 typedef struct lw_call_library lw_call_library;
 typedef struct lw_property_node lw_property_node;
 typedef struct lw_invoke_node lw_invoke_node;
@@ -648,44 +649,45 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_PRIMITIVE = 4,
   LW_OBJECT_KIND_SUB_VI = 5,
   LW_OBJECT_KIND_VARIABLE = 6,
-  LW_OBJECT_KIND_CALL_LIBRARY = 7,
-  LW_OBJECT_KIND_PROPERTY_NODE = 8,
-  LW_OBJECT_KIND_INVOKE_NODE = 9,
-  LW_OBJECT_KIND_STRUCTURE = 10,
-  LW_OBJECT_KIND_LOOP = 11,
-  LW_OBJECT_KIND_FLAT_SEQUENCE = 12,
-  LW_OBJECT_KIND_CASE_STRUCTURE = 13,
-  LW_OBJECT_KIND_TERMINAL_HOLDER = 14,
-  LW_OBJECT_KIND_TERMINAL = 15,
-  LW_OBJECT_KIND_TUNNEL = 16,
-  LW_OBJECT_KIND_SHIFT_REGISTER = 17,
-  LW_OBJECT_KIND_PROPERTY_ITEM = 18,
-  LW_OBJECT_KIND_LABEL = 19,
-  LW_OBJECT_KIND_PART = 20,
-  LW_OBJECT_KIND_PICTURE_ITEM_PART = 21,
-  LW_OBJECT_KIND_SCALE = 22,
-  LW_OBJECT_KIND_CONSTANT = 23,
-  LW_OBJECT_KIND_CONTROL = 24,
-  LW_OBJECT_KIND_DCO = 25,
-  LW_OBJECT_KIND_PANE = 26,
-  LW_OBJECT_KIND_ARROW = 27,
-  LW_OBJECT_KIND_TIP_STRIP = 28,
-  LW_OBJECT_KIND_EXPRESS_VI_PART = 29,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 30,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 31,
-  LW_OBJECT_KIND_BUNDLE_BY_NAME = 32,
-  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 33,
-  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 34,
-  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 35,
-  LW_OBJECT_KIND_BORDER_NODE = 36,
-  LW_OBJECT_KIND_BORDER_NODE_PAIR = 37,
-  LW_OBJECT_KIND_ROOT = 38,
-  LW_OBJECT_KIND_PANEL_ROOT = 39,
-  LW_OBJECT_KIND_CONNECTOR_PANE = 40,
-  LW_OBJECT_KIND_ANNEX = 41,
-  LW_OBJECT_KIND_TAB_PAGE = 42,
-  LW_OBJECT_KIND_CONTROL_GROUP = 43,
-  LW_OBJECT_KIND_LIST_ITEM = 44,
+  LW_OBJECT_KIND_VI_SERVER_REFERENCE = 7,
+  LW_OBJECT_KIND_CALL_LIBRARY = 8,
+  LW_OBJECT_KIND_PROPERTY_NODE = 9,
+  LW_OBJECT_KIND_INVOKE_NODE = 10,
+  LW_OBJECT_KIND_STRUCTURE = 11,
+  LW_OBJECT_KIND_LOOP = 12,
+  LW_OBJECT_KIND_FLAT_SEQUENCE = 13,
+  LW_OBJECT_KIND_CASE_STRUCTURE = 14,
+  LW_OBJECT_KIND_TERMINAL_HOLDER = 15,
+  LW_OBJECT_KIND_TERMINAL = 16,
+  LW_OBJECT_KIND_TUNNEL = 17,
+  LW_OBJECT_KIND_SHIFT_REGISTER = 18,
+  LW_OBJECT_KIND_PROPERTY_ITEM = 19,
+  LW_OBJECT_KIND_LABEL = 20,
+  LW_OBJECT_KIND_PART = 21,
+  LW_OBJECT_KIND_PICTURE_ITEM_PART = 22,
+  LW_OBJECT_KIND_SCALE = 23,
+  LW_OBJECT_KIND_CONSTANT = 24,
+  LW_OBJECT_KIND_CONTROL = 25,
+  LW_OBJECT_KIND_DCO = 26,
+  LW_OBJECT_KIND_PANE = 27,
+  LW_OBJECT_KIND_ARROW = 28,
+  LW_OBJECT_KIND_TIP_STRIP = 29,
+  LW_OBJECT_KIND_EXPRESS_VI_PART = 30,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 31,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 32,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 33,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 34,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 35,
+  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 36,
+  LW_OBJECT_KIND_BORDER_NODE = 37,
+  LW_OBJECT_KIND_BORDER_NODE_PAIR = 38,
+  LW_OBJECT_KIND_ROOT = 39,
+  LW_OBJECT_KIND_PANEL_ROOT = 40,
+  LW_OBJECT_KIND_CONNECTOR_PANE = 41,
+  LW_OBJECT_KIND_ANNEX = 42,
+  LW_OBJECT_KIND_TAB_PAGE = 43,
+  LW_OBJECT_KIND_CONTROL_GROUP = 44,
+  LW_OBJECT_KIND_LIST_ITEM = 45,
 } lw_object_kind;
 
 // The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.
@@ -802,8 +804,8 @@ typedef enum lw_object_class : uint16_t {
   LW_OBJECT_CLASS_MATLAB_SCRIPT_TERMINAL = 179,
   LW_OBJECT_CLASS_MATLAB_SCRIPT_NODE = 180,
   LW_OBJECT_CLASS_COMBO_BOX = 181,
-  LW_OBJECT_CLASS_LOCAL_VARIABLE = 182,
-  LW_OBJECT_CLASS_LOCAL_VARIABLE_TERMINAL = 183,
+  LW_OBJECT_CLASS_VI_SERVER_REFERENCE = 182,
+  LW_OBJECT_CLASS_VI_SERVER_REFERENCE_TERMINAL = 183,
   LW_OBJECT_CLASS_WAVEFORM = 184,
   LW_OBJECT_CLASS_REPLACE_ARRAY_SUBSET = 185,
   LW_OBJECT_CLASS_REPLACE_ARRAY_SUBSET_TERMINAL = 186,
@@ -1157,11 +1159,11 @@ typedef enum lw_grow_piece_of : uint8_t {
 } lw_grow_piece_of;
 
 // The side of the node its arrow lies at, or none where it draws no arrow.
-typedef enum lw_variable_node_arrow : uint8_t {
-  LW_VARIABLE_NODE_ARROW_NONE = 0,
-  LW_VARIABLE_NODE_ARROW_LEFT = 1,
-  LW_VARIABLE_NODE_ARROW_RIGHT = 2,
-} lw_variable_node_arrow;
+typedef enum lw_glyph_node_arrow : uint8_t {
+  LW_GLYPH_NODE_ARROW_NONE = 0,
+  LW_GLYPH_NODE_ARROW_LEFT = 1,
+  LW_GLYPH_NODE_ARROW_RIGHT = 2,
+} lw_glyph_node_arrow;
 
 // What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
 // the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
@@ -1643,8 +1645,8 @@ typedef enum lw_paint_part : uint8_t {
   // inside its border, then after its pieces each side of its border
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-  // terminal's wire meets, or a local or global variable node beside its name, in `rect`, in `color`: row k
-  // of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
+  // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
+  // k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
   // the flags say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w -
   // 1
   LW_PAINT_PART_ROW_ARROW = 8,
@@ -1670,9 +1672,9 @@ typedef enum lw_paint_part : uint8_t {
   // the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at
   // the top left of `rect`
   LW_PAINT_PART_CONTROL_ICON = 15,
-  // the picture of the kind of a local or global variable node, the glyph of `icon` of
-  // `catalog.variable_nodes` at the top left of `rect`
-  LW_PAINT_PART_VARIABLE_GLYPH = 16,
+  // the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon` of
+  // `catalog.glyph_nodes` at the top left of `rect`
+  LW_PAINT_PART_NODE_GLYPH = 16,
   // the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
   LW_PAINT_PART_PATTERN = 17,
 } lw_paint_part;
@@ -2277,8 +2279,8 @@ struct lw_slice_catalog_control_icon {
   size_t len;
 };
 
-struct lw_slice_catalog_variable_node {
-  const lw_catalog_variable_node *ptr;
+struct lw_slice_catalog_glyph_node {
+  const lw_catalog_glyph_node *ptr;
   size_t len;
 };
 
@@ -2346,8 +2348,9 @@ struct lw_catalog {
   uint32_t icon_terminal_side;
   // the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
   lw_slice_catalog_control_icon control_icons;
-  // how LabVIEW draws the nodes of local and global variables that read or write them
-  lw_slice_catalog_variable_node variable_nodes;
+  // how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
+  // Server References
+  lw_slice_catalog_glyph_node glyph_nodes;
   // the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
   lw_slice_catalog_pattern patterns;
 };
@@ -2771,23 +2774,21 @@ struct lw_catalog_control_icon {
   lw_slice_u8 png;
 };
 
-// How LabVIEW draws a node of a local or global variable of `class` whose terminal is a source, which reads
-// the variable, or with `writes` a sink, that links to the VI of its global variable where `linked` says:
-// inside its border, `border` pixels thick in the color of a terminal of its type, filled in the color
-// `icon_fills` gives for its class, the picture `glyph`, a PNG file, `glyph_left` pixels in from its left;
-// its name from the glyph to `name_right` pixels in from its right; and an arrow pointing right
-// `variable_arrow_width` by `variable_arrow_height` in the color of its border, `arrow_inset` pixels in from
-// the side `arrow` names. Each picture is centered in its height, a pixel nearer its top where that leaves an
-// odd count.
-struct lw_catalog_variable_node {
+// How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
+// which `global` and `writes` tell apart, or a VI Server Reference. Inside a border `border` pixels thick in
+// the color of a terminal of its type, filled in its `icon_fills` color, it draws `glyph`, a PNG file,
+// `glyph_left` pixels in, its name from the glyph to `name_right` pixels from its right, and where `arrow`
+// says, `arrow_inset` pixels in, an arrow pointing right `glyph_arrow_width` by `glyph_arrow_height` in its
+// border color, each centered in its height, a pixel nearer its top where that leaves an odd count.
+struct lw_catalog_glyph_node {
   lw_object_class class_;
   bool writes;
-  bool linked;
+  bool global;
   uint8_t border;
   lw_slice_u8 glyph;
   uint8_t glyph_left;
   uint8_t name_right;
-  lw_variable_node_arrow arrow;
+  lw_glyph_node_arrow arrow;
   uint8_t arrow_inset;
 };
 
@@ -3129,7 +3130,9 @@ struct lw_type_function {
 };
 
 struct lw_type_refnum_control {
-  uint16_t flags;
+  // LabVIEW's number for the VI Server class of what the refnum refers to, which `catalog.vi_server_classes`
+  // names
+  uint16_t vi_server_class;
   uint16_t item;
   uint32_t item_code;
   // the parts of the item's name, held when `item` is not 0
@@ -3530,6 +3533,7 @@ union lw_object_as {
   lw_primitive *primitive;
   lw_sub_vi *sub_vi;
   lw_variable *variable;
+  lw_vi_server_reference *vi_server_reference;
   lw_call_library *call_library;
   lw_property_node *property_node;
   lw_invoke_node *invoke_node;
@@ -3622,8 +3626,8 @@ struct lw_paint {
   lw_paint_part part;
   // of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-  // `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that
-  // of `catalog.variable_nodes`; of a pattern, that of `catalog.patterns`
+  // `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
+  // `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`
   uint16_t icon;
   lw_paint_flags flags;
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -4193,14 +4197,22 @@ struct lw_sub_vi {
   const lw_link *link;
 };
 
-// A local, global or shared variable.
+// A local, global or shared variable. A global variable links to the global VI that holds it; a local
+// variable, which reads or writes a control of the VI's own front panel, links to none.
 struct lw_variable {
   lw_node node;
   int32_t connector_tm;
-  // of a local variable, the control of the front panel whose value it reads or writes
-  const lw_object *ddo_ref;
-  // Computed by parse: of a global variable, the link of the block diagram to the global VI it names
+  // Computed by parse: of a global or shared variable, the link of the block diagram to what holds it; null
+  // for a local variable
   const lw_link *link;
+};
+
+// A VI Server Reference: a reference to the VI itself, to its application, or to a control or pane of its
+// front panel, given by its one terminal.
+struct lw_vi_server_reference {
+  lw_node node;
+  // the control or pane it refers to; null where it refers to the VI or the application
+  const lw_object *ddo_ref;
 };
 
 // A call of a function of a shared library.
@@ -4702,12 +4714,12 @@ struct lw_annex {
   lw_part_role part_role;
   int32_t rsrc_id;
   int32_t annex_ddo_flag;
-  // Computed by parse: the local variables that read or write its control
-  lw_slice_object_ptr local_variables;
+  // Computed by parse: the VI Server references that refer to its control
+  lw_slice_object_ptr references;
   // Computed by parse: the property and invoke nodes linked to its control
   lw_slice_object_ptr linked_nodes;
-  // whether the file records how many local variables it has
-  bool counts_local_variables;
+  // whether the file records how many references it has
+  bool counts_references;
   // whether the file records how many linked nodes it has
   bool counts_linked_nodes;
 };
@@ -4927,7 +4939,7 @@ static_assert(sizeof(lw_grow_piece_at) == 1, "lw_grow_piece_at");
 static_assert(sizeof(lw_grow_piece_rows) == 1, "lw_grow_piece_rows");
 static_assert(sizeof(lw_grow_piece_dims) == 1, "lw_grow_piece_dims");
 static_assert(sizeof(lw_grow_piece_of) == 1, "lw_grow_piece_of");
-static_assert(sizeof(lw_variable_node_arrow) == 1, "lw_variable_node_arrow");
+static_assert(sizeof(lw_glyph_node_arrow) == 1, "lw_glyph_node_arrow");
 static_assert(sizeof(lw_pattern_role) == 1, "lw_pattern_role");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
@@ -5100,10 +5112,10 @@ static_assert(sizeof(lw_slice_catalog_control_icon) == 16, "lw_slice_catalog_con
 static_assert(alignof(lw_slice_catalog_control_icon) == 8, "lw_slice_catalog_control_icon");
 static_assert(offsetof(lw_slice_catalog_control_icon, ptr) == 0, "lw_slice_catalog_control_icon.ptr");
 static_assert(offsetof(lw_slice_catalog_control_icon, len) == 8, "lw_slice_catalog_control_icon.len");
-static_assert(sizeof(lw_slice_catalog_variable_node) == 16, "lw_slice_catalog_variable_node");
-static_assert(alignof(lw_slice_catalog_variable_node) == 8, "lw_slice_catalog_variable_node");
-static_assert(offsetof(lw_slice_catalog_variable_node, ptr) == 0, "lw_slice_catalog_variable_node.ptr");
-static_assert(offsetof(lw_slice_catalog_variable_node, len) == 8, "lw_slice_catalog_variable_node.len");
+static_assert(sizeof(lw_slice_catalog_glyph_node) == 16, "lw_slice_catalog_glyph_node");
+static_assert(alignof(lw_slice_catalog_glyph_node) == 8, "lw_slice_catalog_glyph_node");
+static_assert(offsetof(lw_slice_catalog_glyph_node, ptr) == 0, "lw_slice_catalog_glyph_node.ptr");
+static_assert(offsetof(lw_slice_catalog_glyph_node, len) == 8, "lw_slice_catalog_glyph_node.len");
 static_assert(sizeof(lw_slice_catalog_pattern) == 16, "lw_slice_catalog_pattern");
 static_assert(alignof(lw_slice_catalog_pattern) == 8, "lw_slice_catalog_pattern");
 static_assert(offsetof(lw_slice_catalog_pattern, ptr) == 0, "lw_slice_catalog_pattern.ptr");
@@ -5138,7 +5150,7 @@ static_assert(offsetof(lw_catalog, glyph_width) == 368, "lw_catalog.glyph_width"
 static_assert(offsetof(lw_catalog, icon_terminals) == 376, "lw_catalog.icon_terminals");
 static_assert(offsetof(lw_catalog, icon_terminal_side) == 392, "lw_catalog.icon_terminal_side");
 static_assert(offsetof(lw_catalog, control_icons) == 400, "lw_catalog.control_icons");
-static_assert(offsetof(lw_catalog, variable_nodes) == 416, "lw_catalog.variable_nodes");
+static_assert(offsetof(lw_catalog, glyph_nodes) == 416, "lw_catalog.glyph_nodes");
 static_assert(offsetof(lw_catalog, patterns) == 432, "lw_catalog.patterns");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
@@ -5382,17 +5394,17 @@ static_assert(alignof(lw_catalog_control_icon) == 8, "lw_catalog_control_icon");
 static_assert(offsetof(lw_catalog_control_icon, class_) == 0, "lw_catalog_control_icon.class");
 static_assert(offsetof(lw_catalog_control_icon, indicator) == 2, "lw_catalog_control_icon.indicator");
 static_assert(offsetof(lw_catalog_control_icon, png) == 8, "lw_catalog_control_icon.png");
-static_assert(sizeof(lw_catalog_variable_node) == 32, "lw_catalog_variable_node");
-static_assert(alignof(lw_catalog_variable_node) == 8, "lw_catalog_variable_node");
-static_assert(offsetof(lw_catalog_variable_node, class_) == 0, "lw_catalog_variable_node.class");
-static_assert(offsetof(lw_catalog_variable_node, writes) == 2, "lw_catalog_variable_node.writes");
-static_assert(offsetof(lw_catalog_variable_node, linked) == 3, "lw_catalog_variable_node.linked");
-static_assert(offsetof(lw_catalog_variable_node, border) == 4, "lw_catalog_variable_node.border");
-static_assert(offsetof(lw_catalog_variable_node, glyph) == 8, "lw_catalog_variable_node.glyph");
-static_assert(offsetof(lw_catalog_variable_node, glyph_left) == 24, "lw_catalog_variable_node.glyph_left");
-static_assert(offsetof(lw_catalog_variable_node, name_right) == 25, "lw_catalog_variable_node.name_right");
-static_assert(offsetof(lw_catalog_variable_node, arrow) == 26, "lw_catalog_variable_node.arrow");
-static_assert(offsetof(lw_catalog_variable_node, arrow_inset) == 27, "lw_catalog_variable_node.arrow_inset");
+static_assert(sizeof(lw_catalog_glyph_node) == 32, "lw_catalog_glyph_node");
+static_assert(alignof(lw_catalog_glyph_node) == 8, "lw_catalog_glyph_node");
+static_assert(offsetof(lw_catalog_glyph_node, class_) == 0, "lw_catalog_glyph_node.class");
+static_assert(offsetof(lw_catalog_glyph_node, writes) == 2, "lw_catalog_glyph_node.writes");
+static_assert(offsetof(lw_catalog_glyph_node, global) == 3, "lw_catalog_glyph_node.global");
+static_assert(offsetof(lw_catalog_glyph_node, border) == 4, "lw_catalog_glyph_node.border");
+static_assert(offsetof(lw_catalog_glyph_node, glyph) == 8, "lw_catalog_glyph_node.glyph");
+static_assert(offsetof(lw_catalog_glyph_node, glyph_left) == 24, "lw_catalog_glyph_node.glyph_left");
+static_assert(offsetof(lw_catalog_glyph_node, name_right) == 25, "lw_catalog_glyph_node.name_right");
+static_assert(offsetof(lw_catalog_glyph_node, arrow) == 26, "lw_catalog_glyph_node.arrow");
+static_assert(offsetof(lw_catalog_glyph_node, arrow_inset) == 27, "lw_catalog_glyph_node.arrow_inset");
 static_assert(sizeof(lw_catalog_pattern) == 24, "lw_catalog_pattern");
 static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
 static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");
@@ -5617,7 +5629,7 @@ static_assert(offsetof(lw_type_function, connector) == 18, "lw_type_function.con
 static_assert(offsetof(lw_type_function, unknown_list) == 24, "lw_type_function.unknown_list");
 static_assert(sizeof(lw_type_refnum_control) == 24, "lw_type_refnum_control");
 static_assert(alignof(lw_type_refnum_control) == 8, "lw_type_refnum_control");
-static_assert(offsetof(lw_type_refnum_control, flags) == 0, "lw_type_refnum_control.flags");
+static_assert(offsetof(lw_type_refnum_control, vi_server_class) == 0, "lw_type_refnum_control.vi_server_class");
 static_assert(offsetof(lw_type_refnum_control, item) == 2, "lw_type_refnum_control.item");
 static_assert(offsetof(lw_type_refnum_control, item_code) == 4, "lw_type_refnum_control.item_code");
 static_assert(offsetof(lw_type_refnum_control, parts) == 8, "lw_type_refnum_control.parts");
@@ -6222,12 +6234,15 @@ static_assert(alignof(lw_sub_vi) == 8, "lw_sub_vi");
 static_assert(offsetof(lw_sub_vi, node) == 0, "lw_sub_vi.node");
 static_assert(offsetof(lw_sub_vi, connector_tm) == 112, "lw_sub_vi.connector_tm");
 static_assert(offsetof(lw_sub_vi, link) == 120, "lw_sub_vi.link");
-static_assert(sizeof(lw_variable) == 136, "lw_variable");
+static_assert(sizeof(lw_variable) == 128, "lw_variable");
 static_assert(alignof(lw_variable) == 8, "lw_variable");
 static_assert(offsetof(lw_variable, node) == 0, "lw_variable.node");
 static_assert(offsetof(lw_variable, connector_tm) == 112, "lw_variable.connector_tm");
-static_assert(offsetof(lw_variable, ddo_ref) == 120, "lw_variable.ddo_ref");
-static_assert(offsetof(lw_variable, link) == 128, "lw_variable.link");
+static_assert(offsetof(lw_variable, link) == 120, "lw_variable.link");
+static_assert(sizeof(lw_vi_server_reference) == 120, "lw_vi_server_reference");
+static_assert(alignof(lw_vi_server_reference) == 8, "lw_vi_server_reference");
+static_assert(offsetof(lw_vi_server_reference, node) == 0, "lw_vi_server_reference.node");
+static_assert(offsetof(lw_vi_server_reference, ddo_ref) == 112, "lw_vi_server_reference.ddo_ref");
 static_assert(sizeof(lw_call_library) == 176, "lw_call_library");
 static_assert(alignof(lw_call_library) == 8, "lw_call_library");
 static_assert(offsetof(lw_call_library, node) == 0, "lw_call_library.node");
@@ -6524,9 +6539,9 @@ static_assert(alignof(lw_annex) == 8, "lw_annex");
 static_assert(offsetof(lw_annex, part_role) == 0, "lw_annex.part_role");
 static_assert(offsetof(lw_annex, rsrc_id) == 4, "lw_annex.rsrc_id");
 static_assert(offsetof(lw_annex, annex_ddo_flag) == 8, "lw_annex.annex_ddo_flag");
-static_assert(offsetof(lw_annex, local_variables) == 16, "lw_annex.local_variables");
+static_assert(offsetof(lw_annex, references) == 16, "lw_annex.references");
 static_assert(offsetof(lw_annex, linked_nodes) == 32, "lw_annex.linked_nodes");
-static_assert(offsetof(lw_annex, counts_local_variables) == 48, "lw_annex.counts_local_variables");
+static_assert(offsetof(lw_annex, counts_references) == 48, "lw_annex.counts_references");
 static_assert(offsetof(lw_annex, counts_linked_nodes) == 49, "lw_annex.counts_linked_nodes");
 static_assert(sizeof(lw_tab_page) == 16, "lw_tab_page");
 static_assert(alignof(lw_tab_page) == 8, "lw_tab_page");

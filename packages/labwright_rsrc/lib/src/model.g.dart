@@ -678,6 +678,7 @@ enum LwObjectKind {
   primitive,
   subVi,
   variable,
+  viServerReference,
   callLibrary,
   propertyNode,
   invokeNode,
@@ -850,8 +851,8 @@ extension type const LwObjectClass(int value) {
   static const matlabScriptTerminal = LwObjectClass(179);
   static const matlabScriptNode = LwObjectClass(180);
   static const comboBox = LwObjectClass(181);
-  static const localVariable = LwObjectClass(182);
-  static const localVariableTerminal = LwObjectClass(183);
+  static const viServerReference = LwObjectClass(182);
+  static const viServerReferenceTerminal = LwObjectClass(183);
   static const waveform = LwObjectClass(184);
   static const replaceArraySubset = LwObjectClass(185);
   static const replaceArraySubsetTerminal = LwObjectClass(186);
@@ -1074,8 +1075,8 @@ extension type const LwObjectClass(int value) {
     179 => 'matlabScriptTerminal',
     180 => 'matlabScriptNode',
     181 => 'comboBox',
-    182 => 'localVariable',
-    183 => 'localVariableTerminal',
+    182 => 'viServerReference',
+    183 => 'viServerReferenceTerminal',
     184 => 'waveform',
     185 => 'replaceArraySubset',
     186 => 'replaceArraySubsetTerminal',
@@ -1574,7 +1575,7 @@ enum LwGrowPieceOf {
 }
 
 /// The side of the node its arrow lies at, or none where it draws no arrow.
-enum LwVariableNodeArrow {
+enum LwGlyphNodeArrow {
   none,
   left,
   right,
@@ -1582,7 +1583,7 @@ enum LwVariableNodeArrow {
 
   int get value => index;
 
-  static LwVariableNodeArrow of(int value) => values[value];
+  static LwGlyphNodeArrow of(int value) => values[value];
 }
 
 /// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
@@ -2327,9 +2328,9 @@ enum LwPaintPart {
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
-  /// wire meets, or a local or global variable node beside its name, in `rect`, in `color`: row k of its h rows
-  /// from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where the flags say
-  /// `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w - 1
+  /// wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row k of its h
+  /// rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where the flags
+  /// say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w - 1
   rowArrow,
 
   /// a further cell in which an array under a constant shows an element, `rect`: the rows of its element
@@ -2361,9 +2362,9 @@ enum LwPaintPart {
   /// top left of `rect`
   controlIcon,
 
-  /// the picture of the kind of a local or global variable node, the glyph of `icon` of
-  /// `catalog.variable_nodes` at the top left of `rect`
-  variableGlyph,
+  /// the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon` of
+  /// `catalog.glyph_nodes` at the top left of `rect`
+  nodeGlyph,
 
   /// the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
   pattern,
@@ -3049,7 +3050,7 @@ final class LwCatalogStruct extends Struct {
   @Uint32()
   external int iconTerminalSide;
   external LwSliceStruct controlIcons;
-  external LwSliceStruct variableNodes;
+  external LwSliceStruct glyphNodes;
   external LwSliceStruct patterns;
 }
 
@@ -3158,9 +3159,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogControlIcon> get controlIcons =>
       LwSlice<LwCatalogControlIcon>._(address + 400, 24, LwCatalogControlIcon._, _owner);
 
-  /// how LabVIEW draws the nodes of local and global variables that read or write them
-  List<LwCatalogVariableNode> get variableNodes =>
-      LwSlice<LwCatalogVariableNode>._(address + 416, 32, LwCatalogVariableNode._, _owner);
+  /// how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
+  /// Server References
+  List<LwCatalogGlyphNode> get glyphNodes =>
+      LwSlice<LwCatalogGlyphNode>._(address + 416, 32, LwCatalogGlyphNode._, _owner);
 
   /// the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
   List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 432, 24, LwCatalogPattern._, _owner);
@@ -3195,7 +3197,7 @@ final class LwCatalog extends LwView {
     ('icon_terminals', _refs('CatalogIconTerminal', iconTerminals)),
     ('icon_terminal_side', iconTerminalSide),
     ('control_icons', _refs('CatalogControlIcon', controlIcons)),
-    ('variable_nodes', _refs('CatalogVariableNode', variableNodes)),
+    ('glyph_nodes', _refs('CatalogGlyphNode', glyphNodes)),
     ('patterns', _refs('CatalogPattern', patterns)),
   ];
 }
@@ -4292,13 +4294,13 @@ final class LwCatalogControlIcon extends LwView {
   List<(String, Object?)> get memberValues => [('class', class$), ('indicator', indicator), ('png', png)];
 }
 
-final class LwCatalogVariableNodeStruct extends Struct {
+final class LwCatalogGlyphNodeStruct extends Struct {
   @Uint16()
   external int class$;
   @Bool()
   external bool writes;
   @Bool()
-  external bool linked;
+  external bool global;
   @Uint8()
   external int border;
   external LwSliceStruct glyph;
@@ -4312,32 +4314,30 @@ final class LwCatalogVariableNodeStruct extends Struct {
   external int arrowInset;
 }
 
-/// How LabVIEW draws a node of a local or global variable of `class` whose terminal is a source, which reads
-/// the variable, or with `writes` a sink, that links to the VI of its global variable where `linked` says:
-/// inside its border, `border` pixels thick in the color of a terminal of its type, filled in the color
-/// `icon_fills` gives for its class, the picture `glyph`, a PNG file, `glyph_left` pixels in from its left;
-/// its name from the glyph to `name_right` pixels in from its right; and an arrow pointing right
-/// `variable_arrow_width` by `variable_arrow_height` in the color of its border, `arrow_inset` pixels in from
-/// the side `arrow` names. Each picture is centered in its height, a pixel nearer its top where that leaves
-/// an odd count.
-final class LwCatalogVariableNode extends LwView {
-  LwCatalogVariableNode._(super.address, super.owner) : super._();
+/// How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
+/// which `global` and `writes` tell apart, or a VI Server Reference. Inside a border `border` pixels thick in
+/// the color of a terminal of its type, filled in its `icon_fills` color, it draws `glyph`, a PNG file,
+/// `glyph_left` pixels in, its name from the glyph to `name_right` pixels from its right, and where `arrow`
+/// says, `arrow_inset` pixels in, an arrow pointing right `glyph_arrow_width` by `glyph_arrow_height` in its
+/// border color, each centered in its height, a pixel nearer its top where that leaves an odd count.
+final class LwCatalogGlyphNode extends LwView {
+  LwCatalogGlyphNode._(super.address, super.owner) : super._();
 
   LwObjectClass get class$ => LwObjectClass(_u16(address));
   bool get writes => _u8(address + 2) != 0;
-  bool get linked => _u8(address + 3) != 0;
+  bool get global => _u8(address + 3) != 0;
   int get border => _u8(address + 4);
   Uint8List get glyph => _u8s(address + 8, _owner);
   int get glyphLeft => _u8(address + 24);
   int get nameRight => _u8(address + 25);
-  LwVariableNodeArrow get arrow => LwVariableNodeArrow.of(_u8(address + 26));
+  LwGlyphNodeArrow get arrow => LwGlyphNodeArrow.of(_u8(address + 26));
   int get arrowInset => _u8(address + 27);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('class', class$),
     ('writes', writes),
-    ('linked', linked),
+    ('global', global),
     ('border', border),
     ('glyph', glyph),
     ('glyph_left', glyphLeft),
@@ -5040,7 +5040,7 @@ final class LwTypeFunction extends LwView {
 
 final class LwTypeRefnumControlStruct extends Struct {
   @Uint16()
-  external int flags;
+  external int viServerClass;
   @Uint16()
   external int item;
   @Uint32()
@@ -5051,7 +5051,9 @@ final class LwTypeRefnumControlStruct extends Struct {
 final class LwTypeRefnumControl extends LwView {
   LwTypeRefnumControl._(super.address, super.owner) : super._();
 
-  int get flags => _u16(address);
+  /// LabVIEW's number for the VI Server class of what the refnum refers to, which `catalog.vi_server_classes`
+  /// names
+  int get viServerClass => _u16(address);
   int get item => _u16(address + 2);
   int get itemCode => _u32(address + 4);
 
@@ -5060,7 +5062,7 @@ final class LwTypeRefnumControl extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('flags', flags),
+    ('vi_server_class', viServerClass),
     ('item', item),
     ('item_code', itemCode),
     ('parts', parts),
@@ -6321,6 +6323,7 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwPrimitiveStruct> primitive;
   external Pointer<LwSubViStruct> subVi;
   external Pointer<LwVariableStruct> variable;
+  external Pointer<LwViServerReferenceStruct> viServerReference;
   external Pointer<LwCallLibraryStruct> callLibrary;
   external Pointer<LwPropertyNodeStruct> propertyNode;
   external Pointer<LwInvokeNodeStruct> invokeNode;
@@ -6413,50 +6416,50 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwCaseStructureFlags? get objFlagsCaseStructure =>
-      _u8(address + 2) == 13 ? LwCaseStructureFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 14 ? LwCaseStructureFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwTerminalHolderFlags? get objFlagsTerminalHolder =>
-      _u8(address + 2) == 14 ? LwTerminalHolderFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 15 ? LwTerminalHolderFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwTerminalFlags? get objFlagsTerminal => _u8(address + 2) == 15 ? LwTerminalFlags(_u32(address + 40)) : null;
+  LwTerminalFlags? get objFlagsTerminal => _u8(address + 2) == 16 ? LwTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwTunnelFlags? get objFlagsTunnel => _u8(address + 2) == 16 ? LwTunnelFlags(_u32(address + 40)) : null;
+  LwTunnelFlags? get objFlagsTunnel => _u8(address + 2) == 17 ? LwTunnelFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwShiftRegisterFlags? get objFlagsShiftRegister =>
-      _u8(address + 2) == 17 ? LwShiftRegisterFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 18 ? LwShiftRegisterFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwLabelFlags? get objFlagsLabel => _u8(address + 2) == 19 ? LwLabelFlags(_u32(address + 40)) : null;
+  LwLabelFlags? get objFlagsLabel => _u8(address + 2) == 20 ? LwLabelFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwControlFlags? get objFlagsControl => _u8(address + 2) == 24 ? LwControlFlags(_u32(address + 40)) : null;
+  LwControlFlags? get objFlagsControl => _u8(address + 2) == 25 ? LwControlFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
-  LwDcoFlags? get objFlagsDco => _u8(address + 2) == 25 ? LwDcoFlags(_u32(address + 40)) : null;
+  LwDcoFlags? get objFlagsDco => _u8(address + 2) == 26 ? LwDcoFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticFlags? get objFlagsCompoundArithmetic =>
-      _u8(address + 2) == 30 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 31 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminalFlags? get objFlagsCompoundArithmeticTerminal =>
-      _u8(address + 2) == 31 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 32 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBundleByNameFlags? get objFlagsBundleByName =>
-      _u8(address + 2) == 32 ? LwBundleByNameFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 33 ? LwBundleByNameFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminalFlags? get objFlagsBuildArrayTerminal =>
-      _u8(address + 2) == 33 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 34 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminalFlags? get objFlagsConditionalTerminal =>
-      _u8(address + 2) == 34 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 35 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -6485,10 +6488,11 @@ final class LwObject extends LwView {
     11 ||
     12 ||
     13 ||
-    30 ||
-    32 ||
-    35 ||
-    36 => LwNode._(_ptr(address + 72), _owner),
+    14 ||
+    31 ||
+    33 ||
+    36 ||
+    37 => LwNode._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -6502,135 +6506,139 @@ final class LwObject extends LwView {
   LwVariable? get variable => _u8(address + 2) == 6 ? LwVariable._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwCallLibrary? get callLibrary => _u8(address + 2) == 7 ? LwCallLibrary._(_ptr(address + 72), _owner) : null;
+  LwViServerReference? get viServerReference =>
+      _u8(address + 2) == 7 ? LwViServerReference._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPropertyNode? get propertyNode => _u8(address + 2) == 8 ? LwPropertyNode._(_ptr(address + 72), _owner) : null;
+  LwCallLibrary? get callLibrary => _u8(address + 2) == 8 ? LwCallLibrary._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwInvokeNode? get invokeNode => _u8(address + 2) == 9 ? LwInvokeNode._(_ptr(address + 72), _owner) : null;
+  LwPropertyNode? get propertyNode => _u8(address + 2) == 9 ? LwPropertyNode._(_ptr(address + 72), _owner) : null;
+
+  /// Null unless `kind` selects it.
+  LwInvokeNode? get invokeNode => _u8(address + 2) == 10 ? LwInvokeNode._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwStructure? get structure => switch (_u8(address + 2)) {
-    10 || 11 || 12 || 13 || 35 => LwStructure._(_ptr(address + 72), _owner),
+    11 || 12 || 13 || 14 || 36 => LwStructure._(_ptr(address + 72), _owner),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
-  LwLoop? get loop => _u8(address + 2) == 11 ? LwLoop._(_ptr(address + 72), _owner) : null;
+  LwLoop? get loop => _u8(address + 2) == 12 ? LwLoop._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwFlatSequence? get flatSequence => _u8(address + 2) == 12 ? LwFlatSequence._(_ptr(address + 72), _owner) : null;
+  LwFlatSequence? get flatSequence => _u8(address + 2) == 13 ? LwFlatSequence._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwCaseStructure? get caseStructure => _u8(address + 2) == 13 ? LwCaseStructure._(_ptr(address + 72), _owner) : null;
+  LwCaseStructure? get caseStructure => _u8(address + 2) == 14 ? LwCaseStructure._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwTerminalHolder? get terminalHolder =>
-      _u8(address + 2) == 14 ? LwTerminalHolder._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 15 ? LwTerminalHolder._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwTerminal? get terminal => switch (_u8(address + 2)) {
-    15 || 16 || 17 || 31 || 33 || 34 => LwTerminal._(_ptr(address + 72), _owner),
+    16 || 17 || 18 || 32 || 34 || 35 => LwTerminal._(_ptr(address + 72), _owner),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
-  LwTunnel? get tunnel => _u8(address + 2) == 16 ? LwTunnel._(_ptr(address + 72), _owner) : null;
+  LwTunnel? get tunnel => _u8(address + 2) == 17 ? LwTunnel._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwShiftRegister? get shiftRegister => _u8(address + 2) == 17 ? LwShiftRegister._(_ptr(address + 72), _owner) : null;
+  LwShiftRegister? get shiftRegister => _u8(address + 2) == 18 ? LwShiftRegister._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPropertyItem? get propertyItem => _u8(address + 2) == 18 ? LwPropertyItem._(_ptr(address + 72), _owner) : null;
+  LwPropertyItem? get propertyItem => _u8(address + 2) == 19 ? LwPropertyItem._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwLabel? get label => _u8(address + 2) == 19 ? LwLabel._(_ptr(address + 72), _owner) : null;
+  LwLabel? get label => _u8(address + 2) == 20 ? LwLabel._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwPart? get part => switch (_u8(address + 2)) {
-    19 || 20 || 21 => LwPart._(_ptr(address + 72), _owner),
+    20 || 21 || 22 => LwPart._(_ptr(address + 72), _owner),
     _ => null,
   };
 
   /// Null unless `kind` selects it.
   LwPictureItemPart? get pictureItemPart =>
-      _u8(address + 2) == 21 ? LwPictureItemPart._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 22 ? LwPictureItemPart._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwScale? get scale => _u8(address + 2) == 22 ? LwScale._(_ptr(address + 72), _owner) : null;
+  LwScale? get scale => _u8(address + 2) == 23 ? LwScale._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConstant? get constant => _u8(address + 2) == 23 ? LwConstant._(_ptr(address + 72), _owner) : null;
+  LwConstant? get constant => _u8(address + 2) == 24 ? LwConstant._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwControl? get control => _u8(address + 2) == 24 ? LwControl._(_ptr(address + 72), _owner) : null;
+  LwControl? get control => _u8(address + 2) == 25 ? LwControl._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwDco? get dco => _u8(address + 2) == 25 ? LwDco._(_ptr(address + 72), _owner) : null;
+  LwDco? get dco => _u8(address + 2) == 26 ? LwDco._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPane? get pane => _u8(address + 2) == 26 ? LwPane._(_ptr(address + 72), _owner) : null;
+  LwPane? get pane => _u8(address + 2) == 27 ? LwPane._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwArrow? get arrow => _u8(address + 2) == 27 ? LwArrow._(_ptr(address + 72), _owner) : null;
+  LwArrow? get arrow => _u8(address + 2) == 28 ? LwArrow._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwTipStrip? get tipStrip => _u8(address + 2) == 28 ? LwTipStrip._(_ptr(address + 72), _owner) : null;
+  LwTipStrip? get tipStrip => _u8(address + 2) == 29 ? LwTipStrip._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwExpressViPart? get expressViPart => _u8(address + 2) == 29 ? LwExpressViPart._(_ptr(address + 72), _owner) : null;
+  LwExpressViPart? get expressViPart => _u8(address + 2) == 30 ? LwExpressViPart._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmetic? get compoundArithmetic =>
-      _u8(address + 2) == 30 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 31 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminal? get compoundArithmeticTerminal =>
-      _u8(address + 2) == 31 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 32 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBundleByName? get bundleByName => _u8(address + 2) == 32 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
+  LwBundleByName? get bundleByName => _u8(address + 2) == 33 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminal? get buildArrayTerminal =>
-      _u8(address + 2) == 33 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 34 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminal? get conditionalTerminal =>
-      _u8(address + 2) == 34 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 35 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwInPlaceElementStructure? get inPlaceElementStructure =>
-      _u8(address + 2) == 35 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 36 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBorderNode? get borderNode => _u8(address + 2) == 36 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
+  LwBorderNode? get borderNode => _u8(address + 2) == 37 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBorderNodePair? get borderNodePair =>
-      _u8(address + 2) == 37 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 38 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwRoot? get root => _u8(address + 2) == 38 ? LwRoot._(_ptr(address + 72), _owner) : null;
+  LwRoot? get root => _u8(address + 2) == 39 ? LwRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPanelRoot? get panelRoot => _u8(address + 2) == 39 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
+  LwPanelRoot? get panelRoot => _u8(address + 2) == 40 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConnectorPane? get connectorPane => _u8(address + 2) == 40 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
+  LwConnectorPane? get connectorPane => _u8(address + 2) == 41 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwAnnex? get annex => _u8(address + 2) == 41 ? LwAnnex._(_ptr(address + 72), _owner) : null;
+  LwAnnex? get annex => _u8(address + 2) == 42 ? LwAnnex._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwTabPage? get tabPage => _u8(address + 2) == 42 ? LwTabPage._(_ptr(address + 72), _owner) : null;
+  LwTabPage? get tabPage => _u8(address + 2) == 43 ? LwTabPage._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwControlGroup? get controlGroup => _u8(address + 2) == 43 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
+  LwControlGroup? get controlGroup => _u8(address + 2) == 44 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwListItem? get listItem => _u8(address + 2) == 44 ? LwListItem._(_ptr(address + 72), _owner) : null;
+  LwListItem? get listItem => _u8(address + 2) == 45 ? LwListItem._(_ptr(address + 72), _owner) : null;
 
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 80, 32, LwField._, _owner);
@@ -6668,6 +6676,7 @@ final class LwObject extends LwView {
     ('primitive', _ref('Primitive', primitive)),
     ('sub_vi', _ref('SubVi', subVi)),
     ('variable', _ref('Variable', variable)),
+    ('vi_server_reference', _ref('ViServerReference', viServerReference)),
     ('call_library', _ref('CallLibrary', callLibrary)),
     ('property_node', _ref('PropertyNode', propertyNode)),
     ('invoke_node', _ref('InvokeNode', invokeNode)),
@@ -6771,8 +6780,8 @@ final class LwPaint extends LwView {
 
   /// of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that of
-  /// `catalog.variable_nodes`; of a pattern, that of `catalog.patterns`
+  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
+  /// `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -8268,30 +8277,46 @@ final class LwVariableStruct extends Struct {
   external LwNodeStruct node;
   @Int32()
   external int connectorTm;
-  external Pointer<LwObjectStruct> ddoRef;
   external Pointer<LwLinkStruct> link;
 }
 
-/// A local, global or shared variable.
+/// A local, global or shared variable. A global variable links to the global VI that holds it; a local
+/// variable, which reads or writes a control of the VI's own front panel, links to none.
 final class LwVariable extends LwView {
   LwVariable._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
   int get connectorTm => _i32(address + 112);
 
-  /// of a local variable, the control of the front panel whose value it reads or writes
-  LwObject? get ddoRef => _maybe(_ptr(address + 120), (p) => LwObject._(p, _owner));
-
-  /// Computed by parse: of a global variable, the link of the block diagram to the global VI it names
-  LwLink? get link => _maybe(_ptr(address + 128), (p) => LwLink._(p, _owner));
+  /// Computed by parse: of a global or shared variable, the link of the block diagram to what holds it; null
+  /// for a local variable
+  LwLink? get link => _maybe(_ptr(address + 120), (p) => LwLink._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
     ('connector_tm', connectorTm),
-    ('ddo_ref', _ref('Object', ddoRef)),
     ('link', _ref('Link', link)),
   ];
+}
+
+final class LwViServerReferenceStruct extends Struct {
+  external LwNodeStruct node;
+  external Pointer<LwObjectStruct> ddoRef;
+}
+
+/// A VI Server Reference: a reference to the VI itself, to its application, or to a control or pane of its
+/// front panel, given by its one terminal.
+final class LwViServerReference extends LwView {
+  LwViServerReference._(super.address, super.owner) : super._();
+
+  LwNode get node => LwNode._(address, _owner);
+
+  /// the control or pane it refers to; null where it refers to the VI or the application
+  LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('ddo_ref', _ref('Object', ddoRef))];
 }
 
 final class LwCallLibraryStruct extends Struct {
@@ -9649,10 +9674,10 @@ final class LwAnnexStruct extends Struct {
   external int rsrcId;
   @Int32()
   external int annexDdoFlag;
-  external LwSliceStruct localVariables;
+  external LwSliceStruct references;
   external LwSliceStruct linkedNodes;
   @Bool()
-  external bool countsLocalVariables;
+  external bool countsReferences;
   @Bool()
   external bool countsLinkedNodes;
 }
@@ -9665,16 +9690,16 @@ final class LwAnnex extends LwView {
   int get rsrcId => _i32(address + 4);
   int get annexDdoFlag => _i32(address + 8);
 
-  /// Computed by parse: the local variables that read or write its control
-  List<LwObject> get localVariables =>
+  /// Computed by parse: the VI Server references that refer to its control
+  List<LwObject> get references =>
       LwSlice<LwObject>._(address + 16, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// Computed by parse: the property and invoke nodes linked to its control
   List<LwObject> get linkedNodes =>
       LwSlice<LwObject>._(address + 32, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
-  /// whether the file records how many local variables it has
-  bool get countsLocalVariables => _u8(address + 48) != 0;
+  /// whether the file records how many references it has
+  bool get countsReferences => _u8(address + 48) != 0;
 
   /// whether the file records how many linked nodes it has
   bool get countsLinkedNodes => _u8(address + 49) != 0;
@@ -9684,9 +9709,9 @@ final class LwAnnex extends LwView {
     ('part_role', partRole),
     ('rsrc_id', rsrcId),
     ('annex_ddo_flag', annexDdoFlag),
-    ('local_variables', _refs('Object', localVariables)),
+    ('references', _refs('Object', references)),
     ('linked_nodes', _refs('Object', linkedNodes)),
-    ('counts_local_variables', countsLocalVariables),
+    ('counts_references', countsReferences),
     ('counts_linked_nodes', countsLinkedNodes),
   ];
 }
@@ -10186,7 +10211,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogTypeGlyph' => LwCatalogTypeGlyph._(address, owner).memberValues,
   'CatalogIconTerminal' => LwCatalogIconTerminal._(address, owner).memberValues,
   'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
-  'CatalogVariableNode' => LwCatalogVariableNode._(address, owner).memberValues,
+  'CatalogGlyphNode' => LwCatalogGlyphNode._(address, owner).memberValues,
   'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
@@ -10290,6 +10315,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Primitive' => LwPrimitive._(address, owner).memberValues,
   'SubVi' => LwSubVi._(address, owner).memberValues,
   'Variable' => LwVariable._(address, owner).memberValues,
+  'ViServerReference' => LwViServerReference._(address, owner).memberValues,
   'CallLibrary' => LwCallLibrary._(address, owner).memberValues,
   'PropertyNode' => LwPropertyNode._(address, owner).memberValues,
   'InvokeNode' => LwInvokeNode._(address, owner).memberValues,
@@ -10392,7 +10418,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogTypeGlyph': sizeOf<LwCatalogTypeGlyphStruct>(),
   'CatalogIconTerminal': sizeOf<LwCatalogIconTerminalStruct>(),
   'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
-  'CatalogVariableNode': sizeOf<LwCatalogVariableNodeStruct>(),
+  'CatalogGlyphNode': sizeOf<LwCatalogGlyphNodeStruct>(),
   'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
@@ -10503,6 +10529,7 @@ Map<String, int> get lwStructSizes => {
   'Primitive': sizeOf<LwPrimitiveStruct>(),
   'SubVi': sizeOf<LwSubViStruct>(),
   'Variable': sizeOf<LwVariableStruct>(),
+  'ViServerReference': sizeOf<LwViServerReferenceStruct>(),
   'CallLibrary': sizeOf<LwCallLibraryStruct>(),
   'PropertyNode': sizeOf<LwPropertyNodeStruct>(),
   'InvokeNode': sizeOf<LwInvokeNodeStruct>(),

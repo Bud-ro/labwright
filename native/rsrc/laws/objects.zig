@@ -540,8 +540,8 @@ const AnnexCounts = struct {
         }
         if (o.kind != .annex) return;
         const a = o.as.annex;
-        for (a.local_variables.items()) |v| {
-            if (v.kind != .variable or v.as.variable.ddo_ref != o.owner) s.ctx.fail("annex {d} lists object {d} as a local variable of its control", .{ o.oid, v.oid });
+        for (a.references.items()) |v| {
+            if (v.kind != .vi_server_reference or v.as.vi_server_reference.ddo_ref != o.owner) s.ctx.fail("annex {d} lists object {d} as a reference to its control", .{ o.oid, v.oid });
         }
         for (a.linked_nodes.items()) |n| {
             const control = switch (n.kind) {
@@ -899,7 +899,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "heap_type_names_in_run", .statement = "every field that names a type names an entry of the heap types, and heaps in the whole form name the first of them", .check = .{ .vi = typesInRun } },
     .{ .name = "invoke_lists_empty", .statement = "every invoke node and constructor node holds no property_items and no priv_data_list, which LabVIEW writes on each of them as empty lists", .check = .{ .vi = visitWith(InvokeLists) } },
     .{ .name = "computed_fields_found", .statement = "no object keeps in rest a field catalog.computed names for its class: LabVIEW writes it exactly where it has a value, the one parse finds: before LabVIEW 8.6 the wire that ends at a terminal holder, on an Index Array, Initialize Array or Reshape Array node the part of its first terminal, and in a file LabVIEW 10.0 or later wrote the saved_size of a panel root, its bounds moved so that its top left corner is 0, 0", .check = .{ .vi = visitWith(ComputedFields) } },
-    .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the local variables that name its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
+    .{ .name = "annex_counts_computed", .statement = "no object keeps ref_list_length or h_grow_node_list_length in rest: an annex that records them records the count of the VI Server references to its control and the count of the property and invoke nodes linked to it", .check = .{ .vi = visitWith(AnnexCounts) } },
     .{ .name = "dco_lists_in_order", .statement = "the dco_list of every node names terminals that its terminal holders name, each once, in the order of its terminal holders", .check = .{ .vi = visitWith(DcoLists) } },
     .{ .name = "shown_items_in_range", .statement = "the index of every picture item part names one of its picture items, and that of every item list one of its items", .check = .{ .vi = visitWith(ShownItems) }, .expect = .{ .documents = 15, .violations = 18, .reason = "item lists of Booleans that hold one item and show item 1, and an item list of an enumeration that shows an item past its last" } },
     .{ .name = "property_types_agree", .statement = "the type of every terminal of a property node is, but for labels and typedefs, the data_type_desc of the last property it reads or writes", .check = .{ .vi = visitWith(PropertyTypes) }, .expect = .{ .documents = 61, .violations = 228, .reason = "terminals of the property Disabled, an unsigned byte whose terminal is an enumeration of it, and terminals of a few other properties whose types differ in code" } },

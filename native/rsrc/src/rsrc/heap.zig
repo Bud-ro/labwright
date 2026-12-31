@@ -1591,16 +1591,16 @@ fn settle(comptime n: usize, heaps: *[n]?*const Object, fixups: []const Fixup, e
     }
 }
 
-/// DRAFT: The control of the front panel that `o`, a local variable or a property or invoke node, names; null for
-/// any other object.
+/// DRAFT: The control of the front panel that `o`, a VI Server Reference or a property or invoke node, names; null
+/// for any other object.
 fn linkedControl(o: *const Object) ?*const Object {
-    if (o.kind == .variable) return o.as.variable.ddo_ref;
+    if (o.kind == .vi_server_reference) return o.as.vi_server_reference.ddo_ref;
     if (o.kind == .property_node) return o.as.property_node.ddo_ref;
     if (o.kind == .invoke_node) return o.as.invoke_node.ddo_ref;
     return null;
 }
 
-/// DRAFT: Gives each annex of the decoded `heaps` the local variables and the linked nodes of its control.
+/// DRAFT: Gives each annex of the decoded `heaps` the VI Server references and the linked nodes of its control.
 fn linkAnnexes(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.Allocator, heaps: *const [n]?*const Object, entries: []const Entry) error{OutOfMemory}!void {
     var annexes: std.AutoHashMapUnmanaged(*const Object, *model.Annex) = .empty;
     defer annexes.deinit(scratch);
@@ -1613,14 +1613,14 @@ fn linkAnnexes(comptime n: usize, scratch: std.mem.Allocator, arena: std.mem.All
         for (entries) |e| {
             if (heaps[e.heap] == null) continue;
             const a = annexes.get(linkedControl(e.object) orelse continue) orelse continue;
-            const list = if (e.object.kind == .variable) &a.local_variables else &a.linked_nodes;
+            const list = if (e.object.kind == .vi_server_reference) &a.references else &a.linked_nodes;
             if (fill) @constCast(list.ptr)[list.len] = e.object;
             list.len += 1;
         }
         if (fill) break;
         var it = annexes.valueIterator();
         while (it.next()) |a| {
-            inline for (.{ &a.*.local_variables, &a.*.linked_nodes }) |list| {
+            inline for (.{ &a.*.references, &a.*.linked_nodes }) |list| {
                 if (list.len != 0) list.* = .{ .ptr = (try arena.alloc(*const Object, list.len)).ptr, .len = 0 };
             }
         }

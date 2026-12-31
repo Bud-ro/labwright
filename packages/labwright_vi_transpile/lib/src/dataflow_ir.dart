@@ -86,6 +86,8 @@ enum LvRefusalKind {
 
   variable,
 
+  viServerReference,
+
   noDiagram,
 }
 
@@ -575,6 +577,12 @@ class _Builder {
           _unlowerable ??= LvRefusal(
             LvRefusalKind.variable,
             'the diagram reads or writes a local or global variable',
+            oid: object.oid,
+          );
+        case LwObjectKind.viServerReference:
+          _unlowerable ??= LvRefusal(
+            LvRefusalKind.viServerReference,
+            'the diagram takes a VI Server reference',
             oid: object.oid,
           );
         case _:

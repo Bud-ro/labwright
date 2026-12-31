@@ -100,6 +100,7 @@ pub const Object = extern struct {
         primitive: *Primitive,
         sub_vi: *SubVi,
         variable: *Variable,
+        vi_server_reference: *ViServerReference,
         call_library: *CallLibrary,
         property_node: *PropertyNode,
         invoke_node: *InvokeNode,
@@ -248,8 +249,8 @@ pub const Object = extern struct {
         matlab_script_terminal = 0x00b3,
         matlab_script_node = 0x00b4,
         combo_box = 0x00b5,
-        local_variable = 0x00b6,
-        local_variable_terminal = 0x00b7,
+        vi_server_reference = 0x00b6,
+        vi_server_reference_terminal = 0x00b7,
         waveform = 0x00b8,
         replace_array_subset = 0x00b9,
         replace_array_subset_terminal = 0x00ba,
@@ -386,6 +387,7 @@ pub const Object = extern struct {
         primitive,
         sub_vi,
         variable,
+        vi_server_reference,
         call_library,
         property_node,
         invoke_node,
@@ -716,16 +718,23 @@ pub const SubVi = extern struct {
     link: ?*const Link = null,
 };
 
-/// DRAFT: A local, global or shared variable.
+/// DRAFT: A local, global or shared variable. A global variable links to the global VI that holds it; a local
+/// variable, which reads or writes a control of the VI's own front panel, links to none.
 pub const Variable = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Variable){.link};
     node: Node = .{},
     // TODO: not decoded; of a global variable.
     connector_tm: i32 = 0,
-    /// DRAFT: of a local variable, the control of the front panel whose value it reads or writes
-    ddo_ref: ?*const Object = null,
-    /// DRAFT: of a global variable, the link of the block diagram to the global VI it names
+    /// DRAFT: of a global or shared variable, the link of the block diagram to what holds it; null for a local variable
     link: ?*const Link = null,
+};
+
+/// DRAFT: A VI Server Reference: a reference to the VI itself, to its application, or to a control or pane of its
+/// front panel, given by its one terminal.
+pub const ViServerReference = extern struct {
+    node: Node = .{},
+    /// DRAFT: the control or pane it refers to; null where it refers to the VI or the application
+    ddo_ref: ?*const Object = null,
 };
 
 /// DRAFT: A call of a function of a shared library.
@@ -1247,9 +1256,9 @@ pub const GraphicImage = extern struct {
 
 /// DRAFT: The part of a control or a pane that LabVIEW calls its annex.
 pub const Annex = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Annex){ .local_variables, .linked_nodes };
+    pub const computed = [_]std.meta.FieldEnum(Annex){ .references, .linked_nodes };
     pub const counts = [_]Count{
-        .{ .field = .ref_list_length, .list = "local_variables", .recorded = "counts_local_variables" },
+        .{ .field = .ref_list_length, .list = "references", .recorded = "counts_references" },
         .{ .field = .h_grow_node_list_length, .list = "linked_nodes", .recorded = "counts_linked_nodes" },
     };
     // TODO: 66 on every annex; what it says of the part is not established.
@@ -1258,13 +1267,13 @@ pub const Annex = extern struct {
     rsrc_id: i32 = 0,
     // TODO: not decoded.
     annex_ddo_flag: i32 = 0,
-    /// DRAFT: the local variables that read or write its control
-    local_variables: Slice(*const Object) = .empty,
+    /// DRAFT: the VI Server references that refer to its control
+    references: Slice(*const Object) = .empty,
     /// DRAFT: the property and invoke nodes linked to its control
     linked_nodes: Slice(*const Object) = .empty,
     // TODO: when LabVIEW records the counts is not established.
-    /// DRAFT: whether the file records how many local variables it has
-    counts_local_variables: bool = false,
+    /// DRAFT: whether the file records how many references it has
+    counts_references: bool = false,
     /// DRAFT: whether the file records how many linked nodes it has
     counts_linked_nodes: bool = false,
 };

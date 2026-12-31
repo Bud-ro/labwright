@@ -92,8 +92,9 @@ pub const Catalog = extern struct {
     icon_terminal_side: u32,
     /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
     control_icons: Slice(Row(catalog.ControlIcon)),
-    /// DRAFT: how LabVIEW draws the nodes of local and global variables that read or write them
-    variable_nodes: Slice(Row(catalog.VariableNode)),
+    /// DRAFT: how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
+    /// Server References
+    glyph_nodes: Slice(Row(catalog.GlyphNode)),
     /// DRAFT: the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
     patterns: Slice(Row(catalog.Pattern)),
 
@@ -123,7 +124,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon, catalog.VariableNode, catalog.Pattern };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -204,7 +205,7 @@ const the_catalog: Catalog = blk: {
         .icon_terminals = rows(catalog.IconTerminal, &catalog.icon_terminals),
         .icon_terminal_side = catalog.icon_terminal_side,
         .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
-        .variable_nodes = rows(catalog.VariableNode, &catalog.variable_nodes),
+        .glyph_nodes = rows(catalog.GlyphNode, &catalog.glyph_nodes),
         .patterns = rows(catalog.Pattern, &catalog.patterns),
     };
 };

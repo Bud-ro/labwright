@@ -130,7 +130,7 @@ fn textOf(o: *const lw.tree.Object) []const u8 {
     return switch (o.kind) {
         .label => internal.rsrc.diagram.labelText(o.as.part).items(),
         .part, .picture_item_part => o.as.part.text_rec_field.text.items(),
-        .other, .frame, .wire, .node, .primitive, .sub_vi, .variable, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .scale, .constant, .control, .dco, .pane, .arrow, .tip_strip, .express_vi_part, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .in_place_element_structure, .border_node, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group, .list_item => "",
+        .other, .frame, .wire, .node, .primitive, .sub_vi, .variable, .vi_server_reference, .call_library, .property_node, .invoke_node, .structure, .loop, .flat_sequence, .case_structure, .terminal_holder, .terminal, .tunnel, .shift_register, .property_item, .scale, .constant, .control, .dco, .pane, .arrow, .tip_strip, .express_vi_part, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .in_place_element_structure, .border_node, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group, .list_item => "",
     };
 }
 

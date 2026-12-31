@@ -6,6 +6,7 @@
 const std = @import("std");
 
 const assert = @import("../assert.zig").assert;
+const catalog = @import("../catalog.zig");
 const codec = @import("codec.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
@@ -46,7 +47,7 @@ const Gathered = struct {
             .wire => try g.wires.append(gpa, o),
             .control => try g.controls.append(gpa, o),
             .label, .part, .picture_item_part => try g.texts.append(gpa, o),
-            .other, .frame, .node, .primitive, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .scale, .constant, .dco, .pane, .arrow, .tip_strip, .express_vi_part, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group, .list_item => {},
+            .other, .frame, .node, .primitive, .vi_server_reference, .property_node, .invoke_node, .terminal, .tunnel, .shift_register, .property_item, .scale, .constant, .dco, .pane, .arrow, .tip_strip, .express_vi_part, .compound_arithmetic, .compound_arithmetic_terminal, .bundle_by_name, .build_array_terminal, .conditional_terminal, .border_node, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group, .list_item => {},
         }
     }
 };
@@ -197,6 +198,9 @@ fn terminal(o: *const Object) void {
     if (h.dco_ref) |d| {
         if (d.kind.is(model.Terminal)) h.name = typeLabel(d);
         if (d.class == .xnode_terminal) h.name = d.as.terminal.xnode_terminal_text;
+        if (h.node) |n| {
+            if (n.kind == .vi_server_reference and n.as.vi_server_reference.ddo_ref != null) h.name = viServerClassName(d);
+        }
         if (d.class == .property_terminal and d.as.terminal.property_items.len != 0) {
             const item = d.as.terminal.property_items.items()[0];
             if (item.kind == .property_item) h.name = item.as.property_item.prop_item_name;
@@ -376,6 +380,14 @@ fn first(all: []const *const Object) ?*const Object {
 
 /// DRAFT: The first label of the type of `o` and the bases of that type where it is a typedef; empty where
 /// none has one.
+/// DRAFT: The name of the VI Server class of the control refnum that `o` holds, which `catalog.vi_server_classes`
+/// gives; empty where it gives none.
+fn viServerClassName(o: *const Object) Slice(u8) {
+    const t = heap.typeOf(o) orelse return .empty;
+    if (t.code != .refnum or t.as.refnum.kind.layout().holds != .control) return .empty;
+    return .of(catalog.viServerClass(t.as.refnum.as.control.vi_server_class) orelse return .empty);
+}
+
 fn typeLabel(o: *const Object) Slice(u8) {
     var t = (o.type_desc_index orelse return .empty).*;
     while (t.label.len == 0 and t.code.shape() == .typedef) t = t.as.typedef.base;

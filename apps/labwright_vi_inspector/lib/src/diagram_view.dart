@@ -644,7 +644,7 @@ List<String> _letterRows(String picture, int width) =>
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
 final Map<int, FunctionIconArt> _controlIconArt = {};
-final Map<int, FunctionIconArt> _variableGlyphArt = {};
+final Map<int, FunctionIconArt> _nodeGlyphArt = {};
 
 FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
     FunctionIconArt.of(lwCatalog.functionIcons[row].png);
@@ -1383,13 +1383,13 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.pattern:
         _paintPattern(canvas, item);
         return;
-      case LwPaintPart.variableGlyph:
+      case LwPaintPart.nodeGlyph:
         _paintPicture(
           canvas,
           item,
           object,
-          _variableGlyphArt[item.icon] ??= FunctionIconArt.of(
-            lwCatalog.variableNodes[item.icon].glyph,
+          _nodeGlyphArt[item.icon] ??= FunctionIconArt.of(
+            lwCatalog.glyphNodes[item.icon].glyph,
           ),
         );
         return;

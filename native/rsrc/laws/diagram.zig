@@ -74,7 +74,7 @@ const VariableTerminals = struct {
     vi: *const lw.Vi,
 
     pub fn object(s: *VariableTerminals, o: *const lw.tree.Object) void {
-        if (o.class != .local_variable and o.class != .variable) return;
+        if (o.class != .variable) return;
         const terminals = o.as.node.terminals.items();
         if (terminals.len != 1) return s.ctx.fail("variable node {d} has {d} terminals", .{ o.oid, terminals.len });
         const t = terminals[0];
@@ -85,6 +85,39 @@ const VariableTerminals = struct {
             const x = e orelse continue;
             if (x != t and x.kind == .terminal_holder and h.direction == .source and x.as.terminal_holder.direction != .sink) s.ctx.fail("terminal {d} of the wire variable node {d} reads into is a source", .{ x.oid, o.oid });
         }
+    }
+};
+
+const VariableScopes = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *VariableScopes, o: *const lw.tree.Object) void {
+        if (o.class != .variable) return;
+        const link = o.as.variable.link orelse return;
+        if (link.kind != .iuvi) s.ctx.fail("variable node {d} links to a {t}", .{ o.oid, link.kind });
+    }
+};
+
+const ViServerReferences = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    const application = 1;
+    const this_vi = 2;
+
+    pub fn object(s: *ViServerReferences, o: *const lw.tree.Object) void {
+        if (o.kind != .vi_server_reference) return;
+        const terminals = o.as.node.terminals.items();
+        if (terminals.len != 1) return s.ctx.fail("VI Server Reference {d} has {d} terminals", .{ o.oid, terminals.len });
+        const h = terminals[0].as.terminal_holder;
+        if (h.direction != .source) s.ctx.fail("the terminal of VI Server Reference {d} is a sink", .{o.oid});
+        const part = h.dco_ref orelse return s.ctx.fail("the terminal of VI Server Reference {d} holds no part", .{o.oid});
+        const t = heap.typeOf(part) orelse return;
+        if (t.code != .refnum or t.as.refnum.kind != .lv_object_control) return s.ctx.fail("the terminal of VI Server Reference {d} is a {t}", .{ o.oid, t.code });
+        const class = t.as.refnum.as.control.vi_server_class;
+        const refers = o.as.vi_server_reference.ddo_ref != null;
+        if (refers == (class == application or class == this_vi)) s.ctx.fail("VI Server Reference {d} of class {d} refers to {s}", .{ o.oid, class, if (refers) "a control" else "none" });
     }
 };
 
@@ -817,6 +850,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "border_nodes_in_place", .statement = "every border node is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
     .{ .name = "border_node_pairs_join_border_nodes", .statement = "every border node names a border node pair of which it is the left or the right side, and every border node pair is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Pairs, true) } },
     .{ .name = "variable_terminals_directed", .statement = "every local or global variable node has one terminal; where a wire meets it, the terminal is the wire's source exactly where it is a source, the node reading its variable into every other end of the wire, each a sink, and where it is a sink the node writes the variable", .check = .{ .vi = check(VariableTerminals, true) } },
+    .{ .name = "variables_global_by_link", .statement = "a variable node that links to anything links to the VI that holds its variable as a VI it uses: a global variable, drawn with a globe; one that links to nothing is a local variable, drawn with a house", .check = .{ .vi = check(VariableScopes, true) } },
+    .{ .name = "vi_server_references_typed", .statement = "every VI Server Reference has one terminal, a source whose part is a control refnum; the reference refers to a control or pane of its front panel exactly when the VI Server class of the refnum is neither that of the VI nor that of the application", .check = .{ .vi = check(ViServerReferences, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "references in the facade VI of an XControl, of a class that is neither, that refer to no control; what they refer to is not established" } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

@@ -117,6 +117,7 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.borderNode ||
   LwObjectKind.subVi ||
   LwObjectKind.variable ||
+  LwObjectKind.viServerReference ||
   LwObjectKind.callLibrary ||
   LwObjectKind.propertyNode ||
   LwObjectKind.invokeNode => SceneRole.node,
