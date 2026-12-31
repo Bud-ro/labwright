@@ -416,10 +416,10 @@ fn borders(rows: *Rows, visible: []const u32) void {
 fn scaffolding(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     switch (o.class) {
-        .chrome, .pane, .polymorphic_selector => return true,
+        .chrome, .pane => return true,
         .annex => if (!bounded(o)) return true,
         .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
-        .numeric_display, .control_part, .terminal_cluster, .item_list => if (rows[at].under_control_terminal) return true,
+        .numeric_display, .control_part, .terminal_cluster, .item_list => if (rows[at].under_control_terminal or (o.owner != null and o.owner.?.class == .polymorphic_selector)) return true,
         else => {},
     }
     var p = rows[at].parent;
@@ -777,6 +777,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
+            if (p.object.class == .polymorphic_selector) try selectorFills(gpa, p.object, out);
         }
     }
     for (visible) |at| {
@@ -813,11 +814,46 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
         }
         const o = rows[at].object;
-        if (o.class == .item_list and o.owner != null and o.owner.?.class == .polymorphic_selector) try out.append(gpa, .{ .object = o, .part = .text, .rect = o.area });
+        if (o.class == .polymorphic_selector) {
+            for (o.as.control.parts.items()) |l| {
+                if (l.class == .item_list) try out.append(gpa, .{ .object = l, .part = .text, .rect = l.area });
+            }
+        }
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
         p.part = .text;
         try out.append(gpa, p);
+    }
+}
+
+/// DRAFT: The width of the top row of the down arrow a polymorphic selector draws at the middle of its arrow part,
+/// rounded up and to the left: row k from the top 2k pixels narrower, down to a row 1 pixel wide.
+const selector_arrow_width = 7;
+
+/// DRAFT: The fills of polymorphic selector `o`: each decoration from the last, in its fg_color with its inside in its
+/// background_color, and its down arrow in the fg_color of the first.
+fn selectorFills(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const parts = o.as.control.parts.items();
+    var ink: ?model.Color = null;
+    var k = parts.len;
+    while (k > 0) {
+        k -= 1;
+        const c = parts[k];
+        if (c.class != .chrome or !bounded(c)) continue;
+        const a = c.area;
+        ink = c.as.part.fg_color;
+        try out.append(gpa, .{ .object = o, .part = .fill, .rect = a, .color = c.as.part.fg_color });
+        try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = c.as.part.background_color });
+    }
+    for (parts) |c| {
+        if (c.class != .control_part or !bounded(c)) continue;
+        const a = c.area;
+        var w: i16 = selector_arrow_width;
+        var at: model.Point = .{ .v = @intCast(a.top + @divTrunc(height(a) - @divTrunc(w + 1, 2), 2)), .h = @intCast(a.left + @divTrunc(width(a) - w, 2)) };
+        while (w > 0) : (w -= 2) {
+            try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = at.v, .left = at.h, .bottom = at.v + 1, .right = at.h + w }, .color = ink orelse .{} });
+            at = .{ .v = at.v + 1, .h = at.h + 1 };
+        }
     }
 }
 
