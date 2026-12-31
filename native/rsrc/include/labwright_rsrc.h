@@ -468,6 +468,7 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_TERM_HOT_POINT = 298,
   LW_FIELD_ID_TERMINALS = 299,
   LW_FIELD_ID_TEXT_REC_FIELD = 301,
+  LW_FIELD_ID_THREAD = 302,
   LW_FIELD_ID_TYPE_DESC_INDEX = 314,
   LW_FIELD_ID_WIN_FLAGS = 324,
   LW_FIELD_ID_OBJECTS = 334,
@@ -1547,8 +1548,8 @@ typedef enum lw_paint_part : uint8_t {
   // then 1 and 6; each pixel it leaves that touches a side of one it covers is black
   LW_PAINT_PART_BROKEN_CROSS = 6,
   // `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event
-  // data or expanded node, each strip, row, line, bar and handle it draws inside its border, in the order to
-  // paint them
+  // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
+  // inside its border, in the order to paint them
   LW_PAINT_PART_FILL = 7,
   // the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
@@ -1820,6 +1821,11 @@ typedef uint16_t lw_wire_signal_kind;
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_12_SHIFT 12
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_14 0x4000u
 #define LW_WIRE_SIGNAL_KIND_UNKNOWN_15 0x8000u
+
+typedef enum lw_call_library_thread : int32_t {
+  LW_CALL_LIBRARY_THREAD_UI = 0,
+  LW_CALL_LIBRARY_THREAD_ANY = 1,
+} lw_call_library_thread;
 
 // Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal
 // is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or where
@@ -3897,6 +3903,8 @@ struct lw_call_library {
   // Computed by parse: the library the function lies in, which `path` holds; `.none` where it holds no
   // flattened path
   lw_path library;
+  // the thread LabVIEW calls the function in
+  lw_call_library_thread thread;
 };
 
 struct lw_property_node {
@@ -4645,6 +4653,7 @@ static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithm
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");
 static_assert(sizeof(lw_wire_state) == 4, "lw_wire_state");
 static_assert(sizeof(lw_wire_signal_kind) == 2, "lw_wire_signal_kind");
+static_assert(sizeof(lw_call_library_thread) == 4, "lw_call_library_thread");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
 static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
@@ -5789,12 +5798,13 @@ static_assert(offsetof(lw_variable, node) == 0, "lw_variable.node");
 static_assert(offsetof(lw_variable, connector_tm) == 112, "lw_variable.connector_tm");
 static_assert(offsetof(lw_variable, ddo_ref) == 120, "lw_variable.ddo_ref");
 static_assert(offsetof(lw_variable, link) == 128, "lw_variable.link");
-static_assert(sizeof(lw_call_library) == 168, "lw_call_library");
+static_assert(sizeof(lw_call_library) == 176, "lw_call_library");
 static_assert(alignof(lw_call_library) == 8, "lw_call_library");
 static_assert(offsetof(lw_call_library, node) == 0, "lw_call_library.node");
 static_assert(offsetof(lw_call_library, node_name) == 112, "lw_call_library.node_name");
 static_assert(offsetof(lw_call_library, path) == 128, "lw_call_library.path");
 static_assert(offsetof(lw_call_library, library) == 144, "lw_call_library.library");
+static_assert(offsetof(lw_call_library, thread) == 168, "lw_call_library.thread");
 static_assert(sizeof(lw_property_node) == 136, "lw_property_node");
 static_assert(alignof(lw_property_node) == 8, "lw_property_node");
 static_assert(offsetof(lw_property_node, node) == 0, "lw_property_node.node");

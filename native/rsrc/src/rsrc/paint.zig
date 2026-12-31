@@ -752,7 +752,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             var p = rowOf(rows[x.at]);
             if (phase == .selector) p.part = .strip;
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
-            if (row_node) |k| p.color = model.Color.of(k.look(major).border).?;
+            if (row_node) |k| p.color = model.Color.of(k.look(p.object, major).border).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
             if (rows[x.at].constant != none) p.color = typeColor(colored(p.object));
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
@@ -786,7 +786,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
     for (order) |at| {
         if (phaseOf(rows, at) == .solid) {
-            if (RowNode.of(rows[at].object)) |k| try rowTexts(gpa, rows[at].object, k, out);
+            if (RowNode.of(rows[at].object)) |k| {
+                if (k != .call_library) try rowTexts(gpa, rows[at].object, k, out);
+            }
         }
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
@@ -796,18 +798,21 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
 }
 
 /// DRAFT: The kinds of node LabVIEW draws as rows inside a border: property, invoke and constructor nodes, event
-/// data nodes, and nodes drawn expanded, whose terminals are shown as rows beneath their icon.
+/// data nodes, nodes drawn expanded, whose terminals are shown as rows beneath their icon, and calls of shared
+/// libraries.
 const RowNode = enum {
     property,
     invoke,
     event_data,
     expanded,
+    call_library,
 
     fn of(o: *const Object) ?RowNode {
         return switch (o.class) {
             .property_node => .property,
             .invoke_node, .constructor_node => .invoke,
             .event_data_node => .event_data,
+            .call_library => .call_library,
             else => if (isExpanded(o)) .expanded else null,
         };
     }
@@ -815,11 +820,26 @@ const RowNode = enum {
     /// DRAFT: The colors of a node of the kind: its border; the strips above and below its rows; the line atop
     /// each row and the rest of the row; whether the lowest row is closed by a line too; the arrow its rows draw;
     /// and whether a handle lies at its left.
-    fn look(k: RowNode, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
+    fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
         return switch (k) {
             .property, .invoke => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.header), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
             .event_data => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
             .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
+            .call_library => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
+                .ui => .ui,
+                .any => .any,
+            })), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = false },
+        };
+    }
+
+    /// DRAFT: The color the row of terminal `h` of a node of the kind is filled in other than the kind's: that of a
+    /// terminal whose part is `shaded`, and of the input of the return value of a call of a shared library, its
+    /// highest row; null for any other.
+    fn rowFill(k: RowNode, h: *const Object, highest: bool) ?u32 {
+        return switch (k) {
+            .property, .invoke => if (itemPart(h)) |d| (if (d.obj_flags.terminal.shaded) @backingInt(RowFill.shaded) else null) else null,
+            .call_library => if (highest and h.as.terminal_holder.direction == .sink) @backingInt(CallFill.return_input) else null,
+            .event_data, .expanded => null,
         };
     }
 
@@ -840,19 +860,24 @@ const RowNode = enum {
 
     /// DRAFT: Whether terminal `h` of a node of the kind is shown as a row: one whose part names a property, a
     /// method or a parameter, other than one `in_header` of a constructor node; one whose part names a member of
-    /// the event data; or a node row.
+    /// the event data; a node row; or one whose part is a parameter of a call of a shared library.
     fn shows(k: RowNode, h: *const Object) bool {
         if (h.kind != .terminal_holder) return false;
         return switch (k) {
             .property, .invoke => itemPart(h) != null,
             .event_data => if (h.as.terminal_holder.dco_ref) |d| d.class == .by_name_terminal else false,
             .expanded => h.obj_flags.terminal_holder.node_row,
+            .call_library => if (h.as.terminal_holder.dco_ref) |d| d.class == .call_library_terminal else false,
         };
     }
 };
 
 /// DRAFT: The colors LabVIEW fills the parts of a node of rows in: the strips of a property or invoke node, a row,
 /// a row whose part is `shaded`, and the strips and lines of an expanded node.
+/// DRAFT: The colors LabVIEW fills the parts of a call of a function of a shared library in: its strip, by the thread
+/// it calls the function in, and the input of the return value, which takes no wire.
+const CallFill = enum(u32) { ui = 0xffaf00, any = 0xffffcc, return_input = 0xcccccc };
+
 const RowFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeeeee, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
 
 /// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border, and
@@ -881,7 +906,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
     const a = o.area;
     const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
     if (!geometry.isPositive(inside)) return;
-    const look = k.look(major);
+    const look = k.look(o, major);
     const span = k.span(o, inside);
     const first = span.first;
     const last = span.last;
@@ -900,8 +925,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         const t = h.as.terminal_holder.area;
         const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
         if (!geometry.isPositive(r)) continue;
-        const shaded = if (itemPart(h)) |d| d.obj_flags.terminal.shaded else false;
-        try fill(gpa, out, h, r, if (shaded) @backingInt(RowFill.shaded) else look.fill);
+        try fill(gpa, out, h, r, k.rowFill(h, r.top == first) orelse look.fill);
         if (t.top >= inside.top) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
         if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, out);

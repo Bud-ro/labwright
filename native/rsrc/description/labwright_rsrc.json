@@ -133,6 +133,7 @@
    {"name":"term_hot_point","value":298},
    {"name":"terminals","value":299},
    {"name":"text_rec_field","value":301},
+   {"name":"thread","value":302},
    {"name":"type_desc_index","value":314},
    {"name":"win_flags","value":324},
    {"name":"objects","value":334},
@@ -1033,7 +1034,7 @@
    {"name":"strip","value":4,"doc":"the strip of a selector label, without its text"},
    {"name":"coercion_dot","value":5,"doc":"the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends"},
    {"name":"broken_cross","value":6,"doc":"the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7, then 1 and 6; each pixel it leaves that touches a side of one it covers is black"},
-   {"name":"fill","value":7,"doc":"`rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event data or expanded node, each strip, row, line, bar and handle it draws inside its border, in the order to paint them"},
+   {"name":"fill","value":7,"doc":"`rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws inside its border, in the order to paint them"},
    {"name":"row_arrow","value":8,"doc":"the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
    {"name":"disabled","bit":0,"type":"bool","doc":"inside the frame a disable structure shows disabled"},
@@ -1181,6 +1182,9 @@
    {"name":"unknown_12","bit":12,"type":"u2"},
    {"name":"unknown_14","bit":14,"type":"bool"},
    {"name":"unknown_15","bit":15,"type":"bool"}]},
+  {"kind":"enum","name":"CallLibraryThread","c_name":"lw_call_library_thread","backing":"i32","bits":32,"values":[
+   {"name":"ui","value":0},
+   {"name":"any","value":1}]},
   {"kind":"enum","name":"TerminalHolderDirection","c_name":"lw_terminal_holder_direction","backing":"u8","bits":8,"doc":"Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal is a sink where it stands for an indicator; any other terminal where its obj_flags hold `sink`, or where the part it owns is no indicator and its obj_flags hold `input` or it owns its part, which is not the output of a feedback node, or where it holds the part another terminal of its node owns, an indicator: one part draws an input and an output, and the terminal that does not own it takes what the other gives.","values":[
    {"name":"source","value":0},
    {"name":"sink","value":1}]},
@@ -2147,11 +2151,12 @@
    {"name":"connector_tm","type":"i32","offset":112},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":120,"doc":"of a local variable, the control of the front panel whose value it reads or writes"},
    {"name":"link","type":{"pointer":{"ref":"Link"},"nullable":true},"offset":128,"computed":true,"doc":"of a global variable, the link of the block diagram to the global VI it names"}]},
-  {"kind":"struct","name":"CallLibrary","c_name":"lw_call_library","size":168,"align":8,"doc":"A call of a function of a shared library.","members":[
+  {"kind":"struct","name":"CallLibrary","c_name":"lw_call_library","size":176,"align":8,"doc":"A call of a function of a shared library.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"node_name","type":"text","offset":112,"doc":"the function"},
    {"name":"path","type":{"slice":"u8"},"offset":128,"doc":"the library as LabVIEW flattens a path"},
-   {"name":"library","type":{"ref":"Path"},"offset":144,"computed":true,"doc":"the library the function lies in, which `path` holds; `.none` where it holds no flattened path"}]},
+   {"name":"library","type":{"ref":"Path"},"offset":144,"computed":true,"doc":"the library the function lies in, which `path` holds; `.none` where it holds no flattened path"},
+   {"name":"thread","type":{"ref":"CallLibraryThread"},"offset":168,"doc":"the thread LabVIEW calls the function in"}]},
   {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":136,"align":8,"members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},

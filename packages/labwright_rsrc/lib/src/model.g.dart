@@ -282,6 +282,7 @@ extension type const LwFieldId(int value) {
   static const termHotPoint = LwFieldId(298);
   static const terminals = LwFieldId(299);
   static const textRecField = LwFieldId(301);
+  static const thread = LwFieldId(302);
   static const typeDescIndex = LwFieldId(314);
   static const winFlags = LwFieldId(324);
   static const objects = LwFieldId(334);
@@ -468,6 +469,7 @@ extension type const LwFieldId(int value) {
     298 => 'termHotPoint',
     299 => 'terminals',
     301 => 'textRecField',
+    302 => 'thread',
     314 => 'typeDescIndex',
     324 => 'winFlags',
     334 => 'objects',
@@ -2214,8 +2216,8 @@ enum LwPaintPart {
   brokenCross,
 
   /// `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event
-  /// data or expanded node, each strip, row, line, bar and handle it draws inside its border, in the order to
-  /// paint them
+  /// data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws inside
+  /// its border, in the order to paint them
   fill,
 
   /// the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
@@ -2534,6 +2536,16 @@ extension type const LwWireSignalKind(int bits) {
   int get unknown12 => bits >> 12 & 3;
   bool get unknown14 => bits & 16384 != 0;
   bool get unknown15 => bits & 32768 != 0;
+}
+
+enum LwCallLibraryThread {
+  ui,
+  any,
+  ;
+
+  int get value => index;
+
+  static LwCallLibraryThread of(int value) => values[value];
 }
 
 /// Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel terminal
@@ -7749,6 +7761,8 @@ final class LwCallLibraryStruct extends Struct {
   external LwSliceStruct nodeName;
   external LwSliceStruct path;
   external LwPathStruct library;
+  @Int32()
+  external int thread;
 }
 
 /// A call of a function of a shared library.
@@ -7767,12 +7781,16 @@ final class LwCallLibrary extends LwView {
   /// flattened path
   LwPath get library => LwPath._(address + 144, _owner);
 
+  /// the thread LabVIEW calls the function in
+  LwCallLibraryThread get thread => LwCallLibraryThread.of(_i32(address + 168));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('node', _ref('Node', node)),
     ('node_name', nodeName),
     ('path', path),
     ('library', _ref('Path', library)),
+    ('thread', thread),
   ];
 }
 

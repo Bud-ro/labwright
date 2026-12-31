@@ -145,8 +145,8 @@ pub const Paint = extern struct {
         /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
         broken_cross,
         /// DRAFT: `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor,
-        /// event data or expanded node, each strip, row, line, bar and handle it draws inside its border, in the order
-        /// to paint them
+        /// event data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
+        /// inside its border, in the order to paint them
         fill,
         /// DRAFT: the black arrow pointing right that a row of a property, invoke or expanded node draws at the end
         /// its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide

@@ -736,6 +736,12 @@ pub const CallLibrary = extern struct {
     path: Bytes = .empty,
     /// DRAFT: the library the function lies in, which `path` holds; `.none` where it holds no flattened path
     library: Path = .{},
+    // TODO: named from how it is drawn: LabVIEW draws a call that stores `.any` light yellow and one that stores
+    // none orange, the colors it gives a call in any thread and one in its user interface thread.
+    /// DRAFT: the thread LabVIEW calls the function in
+    thread: Thread = .ui,
+
+    pub const Thread = enum(i32) { ui = 0, any = 1 };
 };
 
 pub const PropertyNode = extern struct {
