@@ -39,19 +39,20 @@ enum BdColorAlias {
   sequenceFrameGray(0xB3B3B3, {}),
 
   /// The lighter tones of a terminal's picture, 3 and 7 tenths of the way from its type's color to white: on the
-  /// colors of the 0x7F set, or on the 0x66 set at the steps of 0x33 that some renders draw.
-  integerMid(0x4C4CFF, {}),
-  integerLight(0xB2B2FF, {}),
-  stringMid(0xFF4CFF, {}),
-  stringLight(0xFFB2FF, {}),
-  booleanMid(0x4CA54C, {}),
-  booleanLight(0xB2D8B2, {}),
-  refnumMid(0x4CA5A5, {}),
-  refnumLight(0xB2D8D8, {}),
-  errorMid(0xA5A54C, {}),
-  errorLight(0xD8D8B2, {}),
-  variantMid(0xA54CA5, {}),
-  variantLight(0xD8B2D8, {}),
+  /// colors of the 0x7F set, or on the 0x66 set at the steps of 0x33 that some renders draw; or 2 and 8 tenths of
+  /// the way on the 0x7F set, as other renders draw them.
+  integerMid(0x4C4CFF, {0x3232FF}),
+  integerLight(0xB2B2FF, {0xCBCBFF}),
+  stringMid(0xFF4CFF, {0xFF32FF}),
+  stringLight(0xFFB2FF, {0xFFCBFF}),
+  booleanMid(0x4CA54C, {0x329832}),
+  booleanLight(0xB2D8B2, {0xCBE5CB}),
+  refnumMid(0x4CA5A5, {0x329898}),
+  refnumLight(0xB2D8D8, {0xCBE5E5}),
+  errorMid(0xA5A54C, {0x989832}),
+  errorLight(0xD8D8B2, {0xE5E5CB}),
+  variantMid(0xA54CA5, {0x983298}),
+  variantLight(0xD8B2D8, {0xE5CBE5}),
 
   /// The ink of a node's frame and icon: black through 2015, 0x4C4C3D from 2016 to 2020 and
   /// from 2024 on, 0x444444 in the 2021 renders of one source and 0x474747 in other 2021
