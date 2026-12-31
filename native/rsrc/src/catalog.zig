@@ -1928,6 +1928,14 @@ const enum_glyph = "              " ++
     "     B  B     " ++
     "              ";
 
+const cluster_glyph = "              " ++
+    "BBBBB BBB  BB " ++
+    "B   B      BB " ++
+    "BBBBB         " ++
+    "     BBBB  BBB" ++
+    " BB  BBBB  B B" ++
+    " BB  BBBB  BBB";
+
 pub const type_glyphs = [_]TypeGlyph{
     .{ .code = .i16, .ink = .integer, .picture = "              " ++
         "  BBB  B B    " ++
@@ -1950,6 +1958,20 @@ pub const type_glyphs = [_]TypeGlyph{
         "   B  B B B   " ++
         "    BB  BBB   " ++
         "              " },
+    .{ .code = .u32, .ink = .integer, .picture = "              " ++
+        "  B  B BB BB  " ++
+        "  B  B  B  B  " ++
+        "  B  B BB BB  " ++
+        "  B  B  B B   " ++
+        "   BB  BB BB  " ++
+        "              " },
+    .{ .code = .u64, .ink = .integer, .picture = "              " ++
+        " B  B B   B B " ++
+        " B  B B   B B " ++
+        " B  B BBB BBB " ++
+        " B  B B B   B " ++
+        "  BB  BBB   B " ++
+        "              " },
     .{ .code = .u16, .ink = .integer, .picture = "              " ++
         "  B  B B B    " ++
         "  B  B B B    " ++
@@ -1963,6 +1985,13 @@ pub const type_glyphs = [_]TypeGlyph{
         " B  B BBB  B  " ++
         " B  B B  B B  " ++
         " BBB  BBB  BBB" ++
+        "              " },
+    .{ .code = .sgl, .ink = .float, .picture = "              " ++
+        "  BB   BB  B  " ++
+        " B    B    B  " ++
+        "  BB  B BB B  " ++
+        "    B B  B B  " ++
+        " BBB   BB  BBB" ++
         "              " },
     .{ .code = .ext, .ink = .float, .picture = "              " ++
         " BBBB B B BBB " ++
@@ -2002,13 +2031,15 @@ pub const type_glyphs = [_]TypeGlyph{
         "       B B B B" ++
         "  BBB  BBB BBB" ++
         "              " },
-    .{ .code = .cluster, .ink = .cluster, .picture = "              " ++
-        "BBBBB BBB  BB " ++
-        "B   B      BB " ++
-        "BBBBB         " ++
-        "     BBBB  BBB" ++
-        " BB  BBBB  B B" ++
-        " BB  BBBB  BBB" },
+    .{ .code = .cluster, .ink = .cluster, .picture = cluster_glyph },
+    .{ .code = .cluster, .ink = .error_cluster, .picture = cluster_glyph },
+    .{ .code = .tag, .ink = .tag, .picture = "              " ++
+        " BBB   B  B   " ++
+        "  B    B B B  " ++
+        "  B   B  B B  " ++
+        "  B  B   B B  " ++
+        " BBB B    B   " ++
+        "              " },
     .{ .code = .variant, .ink = .variant, .picture = "              " ++
         "    BBBBB     " ++
         "    B   B     " ++
@@ -2050,6 +2081,124 @@ test grow_pieces {
     for (type_glyphs) |g| {
         try std.testing.expectEqual(glyph_width * glyph_height, g.picture.len);
         for (g.picture) |c| try std.testing.expect(c == ' ' or c == 'B');
+    }
+}
+
+/// DRAFT: The side of the square of a panel terminal shown as the icon of its control, in pixels.
+pub const icon_terminal_side = 38;
+
+/// DRAFT: The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over
+/// the picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows of
+/// `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the picture.
+/// Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at `icon_glyph_left` and
+/// `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control out at its right.
+pub const IconTerminal = struct { indicator: bool, frame: []const u8 };
+
+pub const icon_terminals = [_]IconTerminal{
+    .{ .indicator = false, .frame = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB..................................BB" ++
+        "BB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              #.BB" ++
+        "BB.B                              .#BB" ++
+        "BB.B                              ..#B" ++
+        "BB.B                              .#BB" ++
+        "BB.B                              #.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B       BBBBBBBBBBBBBBBB       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.BBBBBBBBB..............BBBBBBBBB.BB" ++
+        "BB..................................BB" ++
+        "BBBBBBBBBBBB..............BBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = true, .frame = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B....................................B" ++
+        "B....................................B" ++
+        "B..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B.#B                              B..B" ++
+        "B.##                              B..B" ++
+        "B.#.#                             B..B" ++
+        "B.#..#                            B..B" ++
+        "B.#...#                           B..B" ++
+        "B.#..#                            B..B" ++
+        "B.#.#                             B..B" ++
+        "B.##                              B..B" ++
+        "B.#B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B       BBBBBBBBBBBBBBBB       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..BBBBBBBBB..............BBBBBBBBB..B" ++
+        "B....................................B" ++
+        "B....................................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+};
+
+pub const control_icon_at = 4;
+pub const icon_glyph_left = 12;
+pub const icon_glyph_top = 30;
+
+/// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
+/// front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.
+pub const ControlIcon = struct { class: Object.Class, indicator: bool, png: Bytes };
+
+pub const control_icons = [_]ControlIcon{
+    .{ .class = .array, .indicator = false, .png = .of(@embedFile("icons/array_control.png")) },
+    .{ .class = .array, .indicator = true, .png = .of(@embedFile("icons/array_indicator.png")) },
+    .{ .class = .cluster, .indicator = false, .png = .of(@embedFile("icons/cluster_control.png")) },
+    .{ .class = .cluster, .indicator = true, .png = .of(@embedFile("icons/cluster_indicator.png")) },
+    .{ .class = .image, .indicator = true, .png = .of(@embedFile("icons/image_indicator.png")) },
+    .{ .class = .numeric, .indicator = false, .png = .of(@embedFile("icons/numeric_control.png")) },
+    .{ .class = .numeric, .indicator = true, .png = .of(@embedFile("icons/numeric_indicator.png")) },
+    .{ .class = .path, .indicator = false, .png = .of(@embedFile("icons/path_control.png")) },
+    .{ .class = .string, .indicator = false, .png = .of(@embedFile("icons/string_control.png")) },
+    .{ .class = .string, .indicator = true, .png = .of(@embedFile("icons/string_indicator.png")) },
+};
+
+test icon_terminals {
+    const std = @import("std");
+    for (icon_terminals) |t| {
+        try std.testing.expectEqual(icon_terminal_side * icon_terminal_side, t.frame.len);
+        for (t.frame) |c| try std.testing.expect(std.mem.findScalar(u8, "B.# ", c) != null);
     }
 }
 

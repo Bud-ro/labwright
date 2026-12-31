@@ -2308,9 +2308,17 @@ enum LwPaintPart {
   /// a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`
   piece,
 
-  /// the picture of the type of the terminal of a row of a node that grows, the letters of `icon` drawn from
-  /// the top left of `rect` in `color`
+  /// the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown as the
+  /// icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
   typeGlyph,
+
+  /// the frame of a panel terminal shown as the icon of its control, the letters of `icon` of
+  /// `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`
+  terminalIcon,
+
+  /// the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at the
+  /// top left of `rect`
+  controlIcon,
   ;
 
   int get value => index;
@@ -2989,6 +2997,10 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct typeGlyphs;
   @Uint32()
   external int glyphWidth;
+  external LwSliceStruct iconTerminals;
+  @Uint32()
+  external int iconTerminalSide;
+  external LwSliceStruct controlIcons;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3086,6 +3098,16 @@ final class LwCatalog extends LwView {
   /// the count of the columns of the letters of each picture of `type_glyphs`
   int get glyphWidth => _u32(address + 368);
 
+  /// the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side` to
+  /// a row
+  List<LwCatalogIconTerminal> get iconTerminals =>
+      LwSlice<LwCatalogIconTerminal>._(address + 376, 24, LwCatalogIconTerminal._, _owner);
+  int get iconTerminalSide => _u32(address + 392);
+
+  /// the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
+  List<LwCatalogControlIcon> get controlIcons =>
+      LwSlice<LwCatalogControlIcon>._(address + 400, 24, LwCatalogControlIcon._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3113,6 +3135,9 @@ final class LwCatalog extends LwView {
     ('grow_gray', growGray),
     ('type_glyphs', _refs('CatalogTypeGlyph', typeGlyphs)),
     ('glyph_width', glyphWidth),
+    ('icon_terminals', _refs('CatalogIconTerminal', iconTerminals)),
+    ('icon_terminal_side', iconTerminalSide),
+    ('control_icons', _refs('CatalogControlIcon', controlIcons)),
   ];
 }
 
@@ -4152,6 +4177,49 @@ final class LwCatalogTypeGlyph extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('code', code), ('ink', ink), ('dims', dims), ('picture', picture)];
+}
+
+final class LwCatalogIconTerminalStruct extends Struct {
+  @Bool()
+  external bool indicator;
+  external LwSliceStruct frame;
+}
+
+/// The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over
+/// the picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows
+/// of `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the
+/// picture. Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at
+/// `icon_glyph_left` and `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control
+/// out at its right.
+final class LwCatalogIconTerminal extends LwView {
+  LwCatalogIconTerminal._(super.address, super.owner) : super._();
+
+  bool get indicator => _u8(address) != 0;
+  String get frame => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('indicator', indicator), ('frame', frame)];
+}
+
+final class LwCatalogControlIconStruct extends Struct {
+  @Uint16()
+  external int class$;
+  @Bool()
+  external bool indicator;
+  external LwSliceStruct png;
+}
+
+/// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
+/// front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.
+final class LwCatalogControlIcon extends LwView {
+  LwCatalogControlIcon._(super.address, super.owner) : super._();
+
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
+  bool get indicator => _u8(address + 2) != 0;
+  Uint8List get png => _u8s(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('class', class$), ('indicator', indicator), ('png', png)];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -6556,7 +6624,8 @@ final class LwPaint extends LwView {
   LwPaintPart get part => LwPaintPart.of(_u8(address + 8));
 
   /// of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
-  /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`
+  /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
+  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -6581,8 +6650,9 @@ final class LwPaint extends LwView {
   /// `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   /// fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
   /// color, and of the text of a node drawn as rows, that of the text; of a type glyph, that
-  /// `catalog.type_colors` gives for the type; of a row arrow, black, or where it is `rounded` the color of its
-  /// node's border; the default where the row takes no such color
+  /// `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
+  /// black, or where it is `rounded` the color of its node's border; the default where the row takes no such
+  /// color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -9966,6 +10036,8 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogFunctionIcon' => LwCatalogFunctionIcon._(address, owner).memberValues,
   'CatalogGrowPiece' => LwCatalogGrowPiece._(address, owner).memberValues,
   'CatalogTypeGlyph' => LwCatalogTypeGlyph._(address, owner).memberValues,
+  'CatalogIconTerminal' => LwCatalogIconTerminal._(address, owner).memberValues,
+  'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -10168,6 +10240,8 @@ Map<String, int> get lwStructSizes => {
   'CatalogFunctionIcon': sizeOf<LwCatalogFunctionIconStruct>(),
   'CatalogGrowPiece': sizeOf<LwCatalogGrowPieceStruct>(),
   'CatalogTypeGlyph': sizeOf<LwCatalogTypeGlyphStruct>(),
+  'CatalogIconTerminal': sizeOf<LwCatalogIconTerminalStruct>(),
+  'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

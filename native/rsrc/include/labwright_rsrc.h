@@ -49,6 +49,8 @@ typedef struct lw_slice_catalog_terminal_picture lw_slice_catalog_terminal_pictu
 typedef struct lw_slice_catalog_function_icon lw_slice_catalog_function_icon;
 typedef struct lw_slice_catalog_grow_piece lw_slice_catalog_grow_piece;
 typedef struct lw_slice_catalog_type_glyph lw_slice_catalog_type_glyph;
+typedef struct lw_slice_catalog_icon_terminal lw_slice_catalog_icon_terminal;
+typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -95,6 +97,8 @@ typedef struct lw_catalog_terminal_picture lw_catalog_terminal_picture;
 typedef struct lw_catalog_function_icon lw_catalog_function_icon;
 typedef struct lw_catalog_grow_piece lw_catalog_grow_piece;
 typedef struct lw_catalog_type_glyph lw_catalog_type_glyph;
+typedef struct lw_catalog_icon_terminal lw_catalog_icon_terminal;
+typedef struct lw_catalog_control_icon lw_catalog_control_icon;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -1622,9 +1626,15 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_FUNCTION_ICON = 11,
   // a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`
   LW_PAINT_PART_PIECE = 12,
-  // the picture of the type of the terminal of a row of a node that grows, the letters of `icon` drawn from
-  // the top left of `rect` in `color`
+  // the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown as
+  // the icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
   LW_PAINT_PART_TYPE_GLYPH = 13,
+  // the frame of a panel terminal shown as the icon of its control, the letters of `icon` of
+  // `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`
+  LW_PAINT_PART_TERMINAL_ICON = 14,
+  // the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at
+  // the top left of `rect`
+  LW_PAINT_PART_CONTROL_ICON = 15,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -2217,6 +2227,16 @@ struct lw_slice_catalog_type_glyph {
   size_t len;
 };
 
+struct lw_slice_catalog_icon_terminal {
+  const lw_catalog_icon_terminal *ptr;
+  size_t len;
+};
+
+struct lw_slice_catalog_control_icon {
+  const lw_catalog_control_icon *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2270,6 +2290,12 @@ struct lw_catalog {
   lw_slice_catalog_type_glyph type_glyphs;
   // the count of the columns of the letters of each picture of `type_glyphs`
   uint32_t glyph_width;
+  // the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side`
+  // to a row
+  lw_slice_catalog_icon_terminal icon_terminals;
+  uint32_t icon_terminal_side;
+  // the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
+  lw_slice_catalog_control_icon control_icons;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2667,6 +2693,25 @@ struct lw_catalog_type_glyph {
   lw_ink ink;
   uint8_t dims;
   lw_slice_u8 picture;
+};
+
+// The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over the
+// picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows of
+// `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the
+// picture. Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at
+// `icon_glyph_left` and `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control
+// out at its right.
+struct lw_catalog_icon_terminal {
+  bool indicator;
+  lw_slice_u8 frame;
+};
+
+// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
+// front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.
+struct lw_catalog_control_icon {
+  lw_object_class class_;
+  bool indicator;
+  lw_slice_u8 png;
 };
 
 struct lw_slice_stamp {
@@ -3491,7 +3536,8 @@ struct lw_paint {
   const lw_object *object;
   lw_paint_part part;
   // of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
-  // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`
+  // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
+  // `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`
   uint16_t icon;
   lw_paint_flags flags;
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -3511,8 +3557,9 @@ struct lw_paint {
   // `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
   // color, and of the text of a node drawn as rows, that of the text; of a type glyph, that
-  // `catalog.type_colors` gives for the type; of a row arrow, black, or where it is `rounded` the color of
-  // its node's border; the default where the row takes no such color
+  // `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
+  // black, or where it is `rounded` the color of its node's border; the default where the row takes no such
+  // color
   lw_color color;
 };
 
@@ -4956,7 +5003,15 @@ static_assert(sizeof(lw_slice_catalog_type_glyph) == 16, "lw_slice_catalog_type_
 static_assert(alignof(lw_slice_catalog_type_glyph) == 8, "lw_slice_catalog_type_glyph");
 static_assert(offsetof(lw_slice_catalog_type_glyph, ptr) == 0, "lw_slice_catalog_type_glyph.ptr");
 static_assert(offsetof(lw_slice_catalog_type_glyph, len) == 8, "lw_slice_catalog_type_glyph.len");
-static_assert(sizeof(lw_catalog) == 376, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_icon_terminal) == 16, "lw_slice_catalog_icon_terminal");
+static_assert(alignof(lw_slice_catalog_icon_terminal) == 8, "lw_slice_catalog_icon_terminal");
+static_assert(offsetof(lw_slice_catalog_icon_terminal, ptr) == 0, "lw_slice_catalog_icon_terminal.ptr");
+static_assert(offsetof(lw_slice_catalog_icon_terminal, len) == 8, "lw_slice_catalog_icon_terminal.len");
+static_assert(sizeof(lw_slice_catalog_control_icon) == 16, "lw_slice_catalog_control_icon");
+static_assert(alignof(lw_slice_catalog_control_icon) == 8, "lw_slice_catalog_control_icon");
+static_assert(offsetof(lw_slice_catalog_control_icon, ptr) == 0, "lw_slice_catalog_control_icon.ptr");
+static_assert(offsetof(lw_slice_catalog_control_icon, len) == 8, "lw_slice_catalog_control_icon.len");
+static_assert(sizeof(lw_catalog) == 416, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -4983,6 +5038,9 @@ static_assert(offsetof(lw_catalog, grow_pieces) == 328, "lw_catalog.grow_pieces"
 static_assert(offsetof(lw_catalog, grow_gray) == 344, "lw_catalog.grow_gray");
 static_assert(offsetof(lw_catalog, type_glyphs) == 352, "lw_catalog.type_glyphs");
 static_assert(offsetof(lw_catalog, glyph_width) == 368, "lw_catalog.glyph_width");
+static_assert(offsetof(lw_catalog, icon_terminals) == 376, "lw_catalog.icon_terminals");
+static_assert(offsetof(lw_catalog, icon_terminal_side) == 392, "lw_catalog.icon_terminal_side");
+static_assert(offsetof(lw_catalog, control_icons) == 400, "lw_catalog.control_icons");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5214,6 +5272,15 @@ static_assert(offsetof(lw_catalog_type_glyph, code) == 0, "lw_catalog_type_glyph
 static_assert(offsetof(lw_catalog_type_glyph, ink) == 1, "lw_catalog_type_glyph.ink");
 static_assert(offsetof(lw_catalog_type_glyph, dims) == 2, "lw_catalog_type_glyph.dims");
 static_assert(offsetof(lw_catalog_type_glyph, picture) == 8, "lw_catalog_type_glyph.picture");
+static_assert(sizeof(lw_catalog_icon_terminal) == 24, "lw_catalog_icon_terminal");
+static_assert(alignof(lw_catalog_icon_terminal) == 8, "lw_catalog_icon_terminal");
+static_assert(offsetof(lw_catalog_icon_terminal, indicator) == 0, "lw_catalog_icon_terminal.indicator");
+static_assert(offsetof(lw_catalog_icon_terminal, frame) == 8, "lw_catalog_icon_terminal.frame");
+static_assert(sizeof(lw_catalog_control_icon) == 24, "lw_catalog_control_icon");
+static_assert(alignof(lw_catalog_control_icon) == 8, "lw_catalog_control_icon");
+static_assert(offsetof(lw_catalog_control_icon, class_) == 0, "lw_catalog_control_icon.class");
+static_assert(offsetof(lw_catalog_control_icon, indicator) == 2, "lw_catalog_control_icon.indicator");
+static_assert(offsetof(lw_catalog_control_icon, png) == 8, "lw_catalog_control_icon.png");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

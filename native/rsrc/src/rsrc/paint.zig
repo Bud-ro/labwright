@@ -783,6 +783,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             }
             try out.append(gpa, p);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
+            if (p.object.class == .panel_terminal and p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
@@ -1256,11 +1257,39 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
                 }
                 const top = h.as.terminal_holder.area.top + x.top;
                 if (x.glyph) {
-                    try typeGlyph(gpa, p, held, a.left + x.left, top, out);
+                    try typeGlyph(gpa, p, held, false, a.left + x.left, top, out);
                 } else try piece(gpa, p, k, a.left + x.left, top, out);
             }
         }
     }
+}
+
+/// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as the icon of its control, over it:
+/// the picture `catalog.control_icons` holds for its control, the letters of `catalog.icon_terminals` for its
+/// direction in the color of `p`, and the picture of the type of its value or of the elements of its array; none
+/// for a control of a type definition or an XControl, which LabVIEW draws otherwise.
+fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const o = p.object;
+    const a = o.area;
+    if (width(a) != catalog.icon_terminal_side or height(a) != catalog.icon_terminal_side) return;
+    const control = o.as.terminal_holder.dco_ref orelse return;
+    if (control.kind != .dco) return;
+    const shown = control.as.dco.ddo_ref orelse return;
+    if (shown.class == .type_definition or shown.class == .xcontrol) return;
+    const indicator = o.as.terminal_holder.direction == .sink;
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    for (catalog.control_icons, 0..) |x, k| {
+        if (x.class != shown.class or x.indicator != indicator) continue;
+        const size = png.size(x.png.items()).?;
+        const left = a.left + catalog.control_icon_at;
+        const top = a.top + catalog.control_icon_at;
+        try out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
+        break;
+    }
+    for (catalog.icon_terminals, 0..) |x, k| {
+        if (x.indicator == indicator) try out.append(gpa, .{ .object = o, .part = .terminal_icon, .icon = @intCast(k), .flags = flags, .rect = a, .color = p.color });
+    }
+    try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
 }
 
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
@@ -1280,14 +1309,19 @@ fn piece(gpa: std.mem.Allocator, p: Paint, k: usize, left: i32, top: i32, out: *
     try out.append(gpa, .{ .object = p.object, .part = .piece, .icon = @intCast(k), .flags = .{ .disabled = p.flags.disabled }, .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + x.width), .bottom = @intCast(top + rows) } });
 }
 
-/// DRAFT: The row of the picture `catalog.type_glyphs` gives for the type of `control` at `left` and `top`, in the
-/// color `catalog.type_colors` gives for it; none where either gives none.
-fn typeGlyph(gpa: std.mem.Allocator, p: Paint, control: *const Object, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+/// DRAFT: The row of the picture `catalog.type_glyphs` gives for the type of `control`, or with `elements` for the
+/// type of the elements of an array, at `left` and `top`, in the color `catalog.type_colors` gives for it; none
+/// where either gives none.
+fn typeGlyph(gpa: std.mem.Allocator, p: Paint, control: *const Object, elements: bool, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const t = control.type_desc_index orelse return;
     const ink = types.inkOf(t.*);
     const color = catalog.typeColor(ink) orelse return;
-    const dims = dimensionsOf(control);
-    const code = types.resolved(t.*).code;
+    var r = types.resolved(t.*);
+    if (elements) {
+        while (r.code.shape() == .array) r = types.resolved(r.as.array.element);
+    }
+    const dims = if (elements) 0 else dimensionsOf(control);
+    const code = r.code;
     const k = for (catalog.type_glyphs, 0..) |x, k| {
         if (if (dims != 0) x.code == .array and x.dims == dims else x.code == code and x.ink == ink) break k;
     } else return;
@@ -1596,7 +1630,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon => {},
         }
     }
 }

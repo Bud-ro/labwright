@@ -643,6 +643,8 @@ List<String> _letterRows(String picture, int width) =>
 
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
+final Map<int, FunctionIconArt> _controlIconArt = {};
+
 FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
     FunctionIconArt.of(lwCatalog.functionIcons[row].png);
 
@@ -1344,6 +1346,40 @@ class BdDiagramPainter extends CustomPainter {
             on: 'B',
           );
         }
+        return;
+      case LwPaintPart.terminalIcon:
+        final side = lwCatalog.iconTerminalSide;
+        final frame = _letterRows(
+          lwCatalog.iconTerminals[item.icon].frame,
+          side,
+        );
+        for (final (letter, color) in [
+          ('B', ink(item.color)),
+          ('.', Colors.white),
+          ('#', Colors.black),
+        ]) {
+          if (color == null) continue;
+          _stampBitmap(
+            canvas,
+            _solidNoAa(_dimFor(item.object.oid, color)),
+            frame,
+            _paintRect(item).left,
+            _paintRect(item).top,
+            on: letter,
+          );
+        }
+        return;
+      case LwPaintPart.controlIcon:
+        final art = _controlIconArt[item.icon] ??= FunctionIconArt.of(
+          lwCatalog.controlIcons[item.icon].png,
+        );
+        final image = disabledOids.contains(object.oid) ? art.gray : art.image;
+        canvas.drawImageRect(
+          image,
+          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+          _paintRect(item),
+          Paint()..filterQuality = FilterQuality.none,
+        );
         return;
       case LwPaintPart.whole:
     }

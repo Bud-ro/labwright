@@ -86,6 +86,12 @@ pub const Catalog = extern struct {
     type_glyphs: Slice(Row(catalog.TypeGlyph)),
     /// DRAFT: the count of the columns of the letters of each picture of `type_glyphs`
     glyph_width: u32,
+    /// DRAFT: the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side`
+    /// to a row
+    icon_terminals: Slice(Row(catalog.IconTerminal)),
+    icon_terminal_side: u32,
+    /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
+    control_icons: Slice(Row(catalog.ControlIcon)),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -113,7 +119,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -191,6 +197,9 @@ const the_catalog: Catalog = blk: {
         .grow_gray = catalog.grow_gray,
         .type_glyphs = rows(catalog.TypeGlyph, &catalog.type_glyphs),
         .glyph_width = catalog.glyph_width,
+        .icon_terminals = rows(catalog.IconTerminal, &catalog.icon_terminals),
+        .icon_terminal_side = catalog.icon_terminal_side,
+        .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
     };
 };
 

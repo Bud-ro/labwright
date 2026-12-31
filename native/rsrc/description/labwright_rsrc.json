@@ -1061,7 +1061,9 @@
    {"name":"icon","value":10,"doc":"the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`, which its express part stores"},
    {"name":"function_icon","value":11,"doc":"a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place of its whole row"},
    {"name":"piece","value":12,"doc":"a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`"},
-   {"name":"type_glyph","value":13,"doc":"the picture of the type of the terminal of a row of a node that grows, the letters of `icon` drawn from the top left of `rect` in `color`"}]},
+   {"name":"type_glyph","value":13,"doc":"the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown as the icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`"},
+   {"name":"terminal_icon","value":14,"doc":"the frame of a panel terminal shown as the icon of its control, the letters of `icon` of `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`"},
+   {"name":"control_icon","value":15,"doc":"the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at the top left of `rect`"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
    {"name":"disabled","bit":0,"type":"bool","doc":"inside the frame a disable structure shows disabled"},
    {"name":"error_case","bit":1,"type":"bool","doc":"a case structure one of whose frames is chosen by no error"},
@@ -1318,7 +1320,7 @@
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
    {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":376,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":416,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1343,7 +1345,10 @@
    {"name":"grow_pieces","type":{"slice":{"ref":"CatalogGrowPiece"}},"offset":328,"doc":"the pieces of the pictures LabVIEW composes for nodes that grow"},
    {"name":"grow_gray","type":"u32","offset":344,"doc":"the color of the letter `g` of the pictures of the pieces"},
    {"name":"type_glyphs","type":{"slice":{"ref":"CatalogTypeGlyph"}},"offset":352,"doc":"the pictures LabVIEW draws in the rows of the inputs of nodes that grow, by their types"},
-   {"name":"glyph_width","type":"u32","offset":368,"doc":"the count of the columns of the letters of each picture of `type_glyphs`"}]},
+   {"name":"glyph_width","type":"u32","offset":368,"doc":"the count of the columns of the letters of each picture of `type_glyphs`"},
+   {"name":"icon_terminals","type":{"slice":{"ref":"CatalogIconTerminal"}},"offset":376,"doc":"the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side` to a row"},
+   {"name":"icon_terminal_side","type":"u32","offset":392},
+   {"name":"control_icons","type":{"slice":{"ref":"CatalogControlIcon"}},"offset":400,"doc":"the pictures LabVIEW draws inside panel terminals shown as the icons of their controls"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1528,6 +1533,13 @@
    {"name":"ink","type":{"ref":"Ink"},"offset":1},
    {"name":"dims","type":"u8","offset":2},
    {"name":"picture","type":"text","offset":8}]},
+  {"kind":"struct","name":"CatalogIconTerminal","c_name":"lw_catalog_icon_terminal","size":24,"align":8,"doc":"The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over the picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows of `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the picture. Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at `icon_glyph_left` and `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control out at its right.","members":[
+   {"name":"indicator","type":"bool","offset":0},
+   {"name":"frame","type":"text","offset":8}]},
+  {"kind":"struct","name":"CatalogControlIcon","c_name":"lw_catalog_control_icon","size":24,"align":8,"doc":"The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.","members":[
+   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
+   {"name":"indicator","type":"bool","offset":2},
+   {"name":"png","type":{"slice":"u8"},"offset":8}]},
   {"kind":"struct","name":"Settings","c_name":"lw_settings","size":164,"align":4,"doc":"The settings of a VI or control, which VI Properties shows, and the bits LabVIEW keeps beside them.","members":[
    {"name":"version","type":{"ref":"Version"},"offset":0,"doc":"the version of LabVIEW whose layout the settings follow"},
    {"name":"status","type":{"ref":"SettingsStatus"},"offset":8},
@@ -1946,13 +1958,13 @@
   {"kind":"struct","name":"Paint","c_name":"lw_paint","size":56,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
    {"name":"object","type":{"pointer":{"ref":"Object"}},"offset":0},
    {"name":"part","type":{"ref":"PaintPart"},"offset":8},
-   {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`"},
+   {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`"},
    {"name":"flags","type":{"ref":"PaintFlags"},"offset":12},
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
-   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a row arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no such color"}]},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},

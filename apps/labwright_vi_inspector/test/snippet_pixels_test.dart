@@ -252,6 +252,9 @@ final Set<LwObjectClass> _grown = {
 
 String _rowKey(LwPaint p) => switch (p.part) {
   _ when _grown.contains(p.object.class$) => 'grown:${p.object.class$.name}',
+  LwPaintPart.terminalIcon ||
+  LwPaintPart.controlIcon ||
+  LwPaintPart.typeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon => '${p.part.name}:${p.object.class$.name}',
   _ => p.part.name,
@@ -900,14 +903,14 @@ void main() {
         ),
         (
           '54 586 15 2 5',
-          136915507,
+          137045595,
           4985,
           '17970/28428',
-          360,
+          339,
           '17238/27357',
-          51,
-          28,
-          '5463/5540',
+          32,
+          31,
+          '5465/5540',
         ),
       );
     },

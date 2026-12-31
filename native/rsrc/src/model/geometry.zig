@@ -109,7 +109,8 @@ pub const Paint = extern struct {
     object: *const Object,
     part: Part = .whole,
     /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
-    /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`
+    /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
+    /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -124,7 +125,7 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
     /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
 
@@ -172,9 +173,15 @@ pub const Paint = extern struct {
         function_icon,
         /// DRAFT: a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`
         piece,
-        /// DRAFT: the picture of the type of the terminal of a row of a node that grows, the letters of `icon` drawn
-        /// from the top left of `rect` in `color`
+        /// DRAFT: the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown
+        /// as the icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
         type_glyph,
+        /// DRAFT: the frame of a panel terminal shown as the icon of its control, the letters of `icon` of
+        /// `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`
+        terminal_icon,
+        /// DRAFT: the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons`
+        /// at the top left of `rect`
+        control_icon,
     };
 
     pub const Flags = packed struct(u32) {
