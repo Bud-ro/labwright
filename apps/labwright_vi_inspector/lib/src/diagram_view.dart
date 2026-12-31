@@ -1442,7 +1442,6 @@ class BdDiagramPainter extends CustomPainter {
       }
       if (item.object.wire != null) {
         _drawSceneWire(canvas, item, object, drawnSegments);
-        _paintWireObject(canvas, object);
         continue;
       }
       final painted = object.structure == null ? _rgbOf(item.color) : null;
@@ -1459,7 +1458,7 @@ class BdDiagramPainter extends CustomPainter {
         case SceneRole.decoration:
           _paintDecoration(canvas, object);
         case SceneRole.wire:
-          _paintWireObject(canvas, object);
+          break;
         case SceneRole.structure:
           _paintStructure(
             canvas,
@@ -1479,26 +1478,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  bool _isBackdrop(SceneObject deco) {
-    final bounds = deco.rect;
-    for (final other in objects) {
-      if (other.role != SceneRole.node &&
-          other.role != SceneRole.structure &&
-          other.role != SceneRole.terminal) {
-        continue;
-      }
-      if (identical(other, deco)) continue;
-      final b = other.rect;
-      if (b.left >= bounds.left &&
-          b.top >= bounds.top &&
-          b.right <= bounds.right &&
-          b.bottom <= bounds.bottom) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   void _paintDecoration(Canvas canvas, SceneObject object) {
     if (object.cls == LwObjectClass.attachmentArrow) {
       return;
@@ -1508,18 +1487,6 @@ class BdDiagramPainter extends CustomPainter {
         bdDecodedColor(object.background) ?? bdDecodedColor(object.content);
     if (decoded != null) {
       canvas.drawRect(rect, Paint()..color = _dimFor(object.oid, decoded));
-    } else if (!_isBackdrop(object)) {
-      canvas.drawRect(
-        rect,
-        Paint()..color = _dimFor(object.oid, const Color(0xFFF4F4F4)),
-      );
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..color = _dimFor(object.oid, Colors.black.withValues(alpha: 0.45))
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8,
-      );
     }
   }
 
@@ -1728,23 +1695,6 @@ class BdDiagramPainter extends CustomPainter {
             );
           }
         default:
-          final frame =
-              structColor ??
-              _dimFor(object.oid, _kindColor(SceneRole.structure));
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = frame
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.0,
-          );
-          canvas.drawRect(
-            rect.deflate(3),
-            Paint()
-              ..color = frame.withValues(alpha: 0.55)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.0,
-          );
           return;
       }
     }
@@ -1810,19 +1760,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  void _paintWireObject(Canvas canvas, SceneObject object) {
-    final rect = _rectOf(object);
-    if (rect.width == 0 && rect.height == 0) return;
-    canvas.drawLine(
-      rect.topLeft,
-      rect.bottomRight,
-      Paint()
-        ..color = _kindColor(SceneRole.wire)
-        ..strokeWidth = 1.6
-        ..strokeCap = StrokeCap.square,
-    );
-  }
-
   void _paintLabelBacking(Canvas canvas, SceneObject object) {
     final rect = _rectOf(object);
     final backing = bdDecodedColor(object.background!);
@@ -1860,7 +1797,7 @@ class BdDiagramPainter extends CustomPainter {
           SceneRole.decoration ||
           SceneRole.control ||
           SceneRole.part:
-        _paintPlainSolid(canvas, object, rect);
+        break;
     }
   }
 
@@ -2372,24 +2309,6 @@ class BdDiagramPainter extends CustomPainter {
       );
       _paintText(canvas, run, bdCenteredTextAnchor(cell, run.size), clip: cell);
     }
-  }
-
-  void _paintPlainSolid(Canvas canvas, SceneObject object, Rect rect) {
-    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(2.5));
-    final fill = _dimFor(
-      object.oid,
-      bdDecodedColor(object.content) ??
-          bdDecodedColor(object.background) ??
-          _objectColor(object),
-    );
-    canvas.drawRRect(rr, Paint()..color = fill.withValues(alpha: 0.92));
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..color = _dimFor(object.oid, Colors.black).withValues(alpha: 0.5)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8,
-    );
   }
 
   /// The arrow from a label to the object it is attached to. Its tip is the pixel where the
