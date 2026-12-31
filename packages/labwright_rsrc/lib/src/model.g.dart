@@ -2220,9 +2220,10 @@ enum LwPaintPart {
   /// its border, in the order to paint them
   fill,
 
-  /// the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-  /// terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
-  /// its left, w the width of `rect`
+  /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
+  /// wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
+  /// its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its top and
+  /// bottom rows 1 and the rows between w - 1
   rowArrow,
   ;
 
@@ -2264,7 +2265,10 @@ extension type const LwPaintFlags(int bits) {
 
   /// a coercion dot on the bottom edge of its terminal, pointing up
   bool get fromBottom => bits & 1024 != 0;
-  int get unused11 => bits >> 11 & 2097151;
+
+  /// a row arrow of the shape LabVIEW 2024 and later draws
+  bool get rounded => bits & 2048 != 0;
+  int get unused12 => bits >> 12 & 1048575;
 }
 
 /// Values not named here are kept as they are.
@@ -6263,7 +6267,8 @@ final class LwPaint extends LwView {
   /// constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
   /// a structure, the background of the frame it shows, which fills its interior, and of a formula or script
   /// node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows,
-  /// that of the text; of a row arrow, black; the default where the row takes no such color
+  /// that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border; the
+  /// default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

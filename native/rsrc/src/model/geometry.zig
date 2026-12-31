@@ -121,7 +121,7 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it; of a node drawn as rows, that
     /// of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
 
@@ -148,9 +148,10 @@ pub const Paint = extern struct {
         /// event data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
         /// inside its border, in the order to paint them
         fill,
-        /// DRAFT: the black arrow pointing right that a row of a property, invoke or expanded node draws at the end
-        /// its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide
-        /// from its left, w the width of `rect`
+        /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
+        /// terminal's wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
+        /// wide from its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its
+        /// top and bottom rows 1 and the rows between w - 1
         row_arrow,
     };
 
@@ -177,6 +178,8 @@ pub const Paint = extern struct {
         from_top: bool = false,
         /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
         from_bottom: bool = false,
-        unused_11: u21 = 0,
+        /// DRAFT: a row arrow of the shape LabVIEW 2024 and later draws
+        rounded: bool = false,
+        unused_12: u20 = 0,
     };
 };

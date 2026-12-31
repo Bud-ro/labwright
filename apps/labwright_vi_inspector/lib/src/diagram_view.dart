@@ -1769,10 +1769,18 @@ class BdDiagramPainter extends CustomPainter {
   /// The arrow of a row of a node, as [LwPaintPart.rowArrow] describes it.
   void _paintRowArrow(Canvas canvas, LwPaint item) {
     final rect = _paintRect(item);
-    final ink = _solidNoAa(_dimFor(item.object.oid, Colors.black));
+    final ink = _solidNoAa(
+      _dimFor(item.object.oid, _rgbOf(item.color) ?? Colors.black),
+    );
     final w = rect.width.round(), h = rect.height.round();
     for (var k = 0; k < h; k++) {
-      final width = math.min(math.min(k + 1, h - k), w);
+      final width = !item.flags.rounded
+          ? math.min(math.min(k + 1, h - k), w)
+          : k == 0 || k == h - 1
+          ? 1
+          : k * 2 + 1 == h
+          ? w
+          : w - 1;
       canvas.drawRect(
         Rect.fromLTWH(rect.left, rect.top + k, width.toDouble(), 1),
         ink,

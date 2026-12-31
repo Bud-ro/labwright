@@ -1551,9 +1551,10 @@ typedef enum lw_paint_part : uint8_t {
   // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
   // inside its border, in the order to paint them
   LW_PAINT_PART_FILL = 7,
-  // the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-  // terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
-  // its left, w the width of `rect`
+  // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
+  // terminal's wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w)
+  // pixels wide from its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels
+  // wide, its top and bottom rows 1 and the rows between w - 1
   LW_PAINT_PART_ROW_ARROW = 8,
 } lw_paint_part;
 
@@ -1580,8 +1581,10 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_FROM_TOP 0x200u
 // a coercion dot on the bottom edge of its terminal, pointing up
 #define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
-#define LW_PAINT_FLAGS_UNUSED_11 0xfffff800u
-#define LW_PAINT_FLAGS_UNUSED_11_SHIFT 11
+// a row arrow of the shape LabVIEW 2024 and later draws
+#define LW_PAINT_FLAGS_ROUNDED 0x800u
+#define LW_PAINT_FLAGS_UNUSED_12 0xfffff000u
+#define LW_PAINT_FLAGS_UNUSED_12_SHIFT 12
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -3336,7 +3339,8 @@ struct lw_paint {
   // constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
   // a structure, the background of the frame it shows, which fills its interior, and of a formula or script
   // node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as
-  // rows, that of the text; of a row arrow, black; the default where the row takes no such color
+  // rows, that of the text; of a row arrow, black, or where it is `rounded` the color of its node's border;
+  // the default where the row takes no such color
   lw_color color;
 };
 

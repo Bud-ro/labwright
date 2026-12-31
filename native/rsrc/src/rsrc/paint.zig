@@ -928,7 +928,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         try fill(gpa, out, h, r, k.rowFill(h, r.top == first) orelse look.fill);
         if (t.top >= inside.top) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
-        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, out);
+        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, out);
     }
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
@@ -1007,25 +1007,31 @@ const RowArrow = enum {
     invoke,
     expanded,
 
-    fn size(a: RowArrow) struct { w: i16, h: i16, left: i16, right: i16, less: i16 } {
+    fn size(a: RowArrow, rounded: bool) struct { w: i16, h: i16, left: i16, right: i16, less: i16 } {
         return switch (a) {
-            .property => .{ .w = 3, .h = 6, .left = 1, .right = 1, .less = 6 },
-            .invoke => .{ .w = 2, .h = 4, .left = 2, .right = 1, .less = 3 },
+            .property => .{ .w = 3, .h = if (rounded) 7 else 6, .left = 1, .right = 1, .less = 6 },
+            .invoke => .{ .w = 2, .h = if (rounded) 5 else 4, .left = 2, .right = 1, .less = 3 },
             .expanded => .{ .w = 3, .h = 5, .left = 1, .right = 1, .less = 5 },
         };
     }
 };
 
+/// DRAFT: The major version of the LabVIEW that draws the arrows of the rows of property and invoke nodes `rounded`,
+/// in the color of the node's border, from LabVIEW 2024 on.
+const rounded_since = 24;
+
 /// DRAFT: The row arrow of `h`, a terminal whose row of its node lies at `r`, where the part it holds has a type
-/// other than void: at the row's left end where the terminal is a sink, else at its right end.
-fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+/// other than void, as the LabVIEW of major version `major` draws it: at the row's left end where the terminal is a
+/// sink, else at its right end.
+fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const d = h.as.terminal_holder.dco_ref orelse return;
     const t = d.type_desc_index orelse return;
     if (types.resolved(t.*).code == .void) return;
-    const z = kind.size();
+    const rounded = kind != .expanded and major >= rounded_since;
+    const z = kind.size(rounded);
     const left = if (h.as.terminal_holder.direction == .sink) r.left + z.left else r.right - z.right - z.w;
     const top = r.top + @divFloor(r.bottom - r.top - z.less, 2);
-    try out.append(gpa, .{ .object = h, .part = .row_arrow, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(0).? });
+    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(if (rounded) catalog.nodeBorder(major) else 0).? });
 }
 
 /// DRAFT: Whether `o` is a node drawn expanded: its label is drawn inside it, or a terminal of it is a node row.
