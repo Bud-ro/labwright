@@ -892,7 +892,7 @@ fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*c
         const b: i64 = @as(i64, r.bottom) + oy;
         switch (p.part) {
             .whole => {
-                if (!p.object.kind.is(lw.tree.Node) or isReference(p.object)) continue;
+                if (!p.object.kind.is(lw.tree.Node) or p.object.kind.is(lw.tree.Structure) or isReference(p.object)) continue;
                 judged += 1;
                 if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of expanded node {d} at {any} is not drawn {x:0>6}", .{ p.object.oid, r, color });
             },
@@ -912,6 +912,50 @@ fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*c
             },
             else => {},
         }
+    }
+    if (judged == 0) ctx.skip();
+}
+
+/// DRAFT: How far in from the edges of a structure the interior its frame's background fills is judged.
+const frame_inset = 12;
+
+/// DRAFT: The color most pixels of the rectangle have in `pic`; null where none lies in it.
+fn modeOf(gpa: std.mem.Allocator, pic: png.Picture, left: i64, top: i64, right: i64, bottom: i64) ?u32 {
+    var counts: std.AutoHashMapUnmanaged(u32, u32) = .empty;
+    defer counts.deinit(gpa);
+    var y = top;
+    while (y < bottom) : (y += 1) {
+        var x = left;
+        while (x < right) : (x += 1) {
+            const px = pic.at(x, y) orelse continue;
+            const e = counts.getOrPut(gpa, px) catch law.oom();
+            e.value_ptr.* = if (e.found_existing) e.value_ptr.* + 1 else 1;
+        }
+    }
+    var best: ?u32 = null;
+    var n: u32 = 0;
+    var it = counts.iterator();
+    while (it.next()) |e| {
+        if (e.value_ptr.* > n or (e.value_ptr.* == n and e.key_ptr.* < best.?)) {
+            best = e.key_ptr.*;
+            n = e.value_ptr.*;
+        }
+    }
+    return best;
+}
+
+fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .whole or !p.object.kind.is(lw.tree.Structure) or !visible(p.object)) continue;
+        const r = p.rect;
+        if (@as(i64, r.right) - r.left <= 3 * frame_inset or @as(i64, r.bottom) - r.top <= 3 * frame_inset) continue;
+        const want = rgbOf(p.color) orelse continue;
+        const drawn = modeOf(ctx.gpa, f.pic, @as(i64, r.left) + frame_inset + f.ox, @as(i64, r.top) + frame_inset + f.oy, @as(i64, r.right) - frame_inset + f.ox, @as(i64, r.bottom) - frame_inset + f.oy) orelse continue;
+        judged += 1;
+        if (drawn != want) ctx.fail("the interior of {t} {d} at {any} is painted {x:0>6} but drawn {x:0>6}", .{ p.object.class, p.object.oid, r, want, drawn });
     }
     if (judged == 0) ctx.skip();
 }
@@ -950,6 +994,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
     .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property and invoke node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 52, .violations = 158, .reason = "45 in the 8 snippets of the third frame that hold such nodes: 23 borders drawn otherwise than 4c4c3d, 19 items filled dddddd and 3 headers drawn cccc99; 71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
     .{ .name = "snippet_expanded_nodes_drawn", .statement = "in a snippet whose picture frames its content, each expanded node is drawn as the paint list paints it: its border all in the color of its whole row; the strips above and below its node rows mostly in their color; each node row with its top row, and of the lowest its bottom row, mostly in its color, the rest mostly white, and, where its terminal is not coerced, every pixel of its arrow black", .check = .{ .file = expandedNodesDrawn } },
+    .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame it shows: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the 838 structures judged, 831 are drawn in their color, 2 of them a0ffec and fff3b8 and the rest ffffff; of the 7 painted ffffff, 4 are drawn ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 163, .violations = 163, .reason = "50 snippets whose picture is smaller than that in rows or columns; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 159, .reason = "of the 10,811 wires with a route that show in the 630 snippets that frame their content, 9,876 have 8 points to judge and 9,717 of them are drawn along their routes; 96 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 22 in 7 snippets of the third frame, most of them at a terminal of an XNode; and 63 are not found within 4 pixels of it, 3 of them in those 7 snippets" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },

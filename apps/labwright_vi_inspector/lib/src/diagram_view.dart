@@ -1371,6 +1371,16 @@ class BdDiagramPainter extends CustomPainter {
     canvas.scale(canvasScale);
     size = Size(size.width / canvasScale, size.height / canvasScale);
     canvas.drawRect(Offset.zero & size, Paint()..color = kBdCanvas);
+    for (final item in scene.paint) {
+      if (item.part != LwPaintPart.whole) continue;
+      if (scene.table.of(item.object)?.role != SceneRole.structure) continue;
+      if (_rgbOf(item.color) case final background?) {
+        canvas.drawRect(
+          _paintRect(item),
+          _solidNoAa(_dimFor(item.object.oid, background)),
+        );
+      }
+    }
     if (drawDotGrid) _drawDotGrid(canvas, size);
     if (gridSpacing case final spacing? when spacing > 0) {
       _drawAlignmentGrid(canvas, size, spacing);
@@ -1426,8 +1436,8 @@ class BdDiagramPainter extends CustomPainter {
         _paintWireObject(canvas, object);
         continue;
       }
-      if (_rgbOf(item.color) case final border?
-          when object.role == SceneRole.node) {
+      final painted = object.structure == null ? _rgbOf(item.color) : null;
+      if (painted case final border? when object.role == SceneRole.node) {
         _paintBorder(canvas, item, border);
         continue;
       }
@@ -1445,7 +1455,7 @@ class BdDiagramPainter extends CustomPainter {
             SceneRole.terminalCluster ||
             SceneRole.control ||
             SceneRole.part:
-          _paintSolid(canvas, object, stampedPrimIcons, _rgbOf(item.color));
+          _paintSolid(canvas, object, stampedPrimIcons, painted);
       }
     }
   }

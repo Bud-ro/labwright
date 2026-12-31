@@ -719,7 +719,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
     for (order) |at| {
         if (phaseOf(rows, at) != .structure) continue;
-        try out.append(gpa, rowOf(rows[at]));
+        var p = rowOf(rows[at]);
+        p.color = frameBackground(p.object);
+        try out.append(gpa, p);
         if (rows[at].object.class == .array) try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
@@ -837,6 +839,16 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
         try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
     }
+}
+
+/// DRAFT: Of a structure, the background of the frame it shows, or of its one frame where it names none it shows;
+/// the default for any other object, or where the frame stores no color.
+fn frameBackground(o: *const Object) model.Color {
+    if (!o.kind.is(model.Structure)) return .{};
+    const st = o.as.structure;
+    const frames = st.frames.items();
+    const f = st.shown orelse if (frames.len == 1) frames[0] else return .{};
+    return f.as.frame.background_color;
 }
 
 /// DRAFT: The colors in which LabVIEW draws an expanded node: its border and the lines between its node rows, and

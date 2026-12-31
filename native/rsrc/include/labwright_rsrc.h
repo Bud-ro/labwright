@@ -3335,8 +3335,8 @@ struct lw_paint {
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   // value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
   // node, that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its
-  // border; of its header, bar, items and node rows, as the part says; the default where the row takes no
-  // such color
+  // border; of a structure, the background of the frame it shows, which fills its interior; of its header,
+  // bar, items and node rows, as the part says; the default where the row takes no such color
   lw_color color;
 };
 
