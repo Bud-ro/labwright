@@ -1582,7 +1582,7 @@ pub fn growNode(class: Object.Class) ?GrowNode {
 pub const grow_row_height = 8;
 
 /// DRAFT: A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in
-/// the color `icon_fills` gives for its class inside a black border, in a file of the greatest `from_major` of the
+/// the color `icon_fills` gives for its class inside its border, which lies over the pieces, in a file of the greatest `from_major` of the
 /// class's pieces that is not past the file's: `width` columns of letters, ` ` leaving the pixel, `#` black, `.`
 /// white and `g` `grow_gray`, `left` pixels from the node's left. Where `at` is `row` it is drawn for each row of
 /// the node, `top` pixels below the top of the row's terminal holder, whose part has the bits of its obj_flags that
@@ -2425,8 +2425,8 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .dynamic_data, .wire = 0x00007f, .terminal = 0x00007f, .constant = 0x00007f },
 };
 
-/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node, from the major
-/// version `since` of the LabVIEW that draws it on.
+/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node or a node that grows,
+/// from the major version `since` of the LabVIEW that draws it on.
 pub const NodeBorder = struct { since: u8, color: u32 };
 
 /// DRAFT: Black before LabVIEW 2016, whose major version is 16, and a dark olive gray from it on.

@@ -2288,7 +2288,8 @@ enum LwPaintPart {
   /// its border, in the order to paint them; of an in-place element structure, each side of the rings it draws
   /// inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
   /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a
-  /// constant, each row of the down arrow in its arrow part; of a node that grows, its area inside its border
+  /// constant, each row of the down arrow in its arrow part; of a node that grows, its area inside its border,
+  /// then after its pieces each side of its border
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
@@ -4123,15 +4124,15 @@ final class LwCatalogGrowPieceStruct extends Struct {
 }
 
 /// A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in the
-/// color `icon_fills` gives for its class inside a black border, in a file of the greatest `from_major` of
-/// the class's pieces that is not past the file's: `width` columns of letters, ` ` leaving the pixel, `#`
-/// black, `.` white and `g` `grow_gray`, `left` pixels from the node's left. Where `at` is `row` it is drawn
-/// for each row of the node, `top` pixels below the top of the row's terminal holder, whose part has the bits
-/// of its obj_flags that `part_flags_mask` holds equal to `part_flags`, whose place among the rows is one of
-/// `rows`, and whose type, or with `of` the type of the output listed last before it, is of `dims`; where
-/// `glyph`, the piece is the picture `type_glyphs` gives for that type, in the color `type_colors` gives for
-/// it. A piece is drawn only on a node the bits of whose obj_flags that `node_flags_mask` holds are equal to
-/// `node_flags`.
+/// color `icon_fills` gives for its class inside its border, which lies over the pieces, in a file of the
+/// greatest `from_major` of the class's pieces that is not past the file's: `width` columns of letters, ` `
+/// leaving the pixel, `#` black, `.` white and `g` `grow_gray`, `left` pixels from the node's left. Where
+/// `at` is `row` it is drawn for each row of the node, `top` pixels below the top of the row's terminal
+/// holder, whose part has the bits of its obj_flags that `part_flags_mask` holds equal to `part_flags`, whose
+/// place among the rows is one of `rows`, and whose type, or with `of` the type of the output listed last
+/// before it, is of `dims`; where `glyph`, the piece is the picture `type_glyphs` gives for that type, in the
+/// color `type_colors` gives for it. A piece is drawn only on a node the bits of whose obj_flags that
+/// `node_flags_mask` holds are equal to `node_flags`.
 final class LwCatalogGrowPiece extends LwView {
   LwCatalogGrowPiece._(super.address, super.owner) : super._();
 

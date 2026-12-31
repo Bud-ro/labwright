@@ -772,6 +772,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (row_node) |k| {
                 p.color = model.Color.of(k.look(p.object, major).border).?;
                 p.flags.rows = true;
+            } else if (catalog.growNode(p.object.class) != null) {
+                p.color = model.Color.of(catalog.nodeBorder(major)).?;
+                p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
@@ -1205,12 +1208,13 @@ fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
 }
 
 /// DRAFT: The rows that draw `p`, the whole row of a node of a class `catalog.grow_nodes` lists as `g`, in a file of
-/// `major`: its area inside its border filled in the color of `p`, then each piece of `catalog.grow_pieces` it
-/// draws, in their order.
+/// `major`: its area inside its border filled in the color `catalog.icon_fills` gives for its class, each piece of
+/// `catalog.grow_pieces` it draws, in their order, then each side of its border in the color of `p`.
 fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
-    try out.append(gpa, .{ .object = o, .part = .fill, .flags = p.flags, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = p.color });
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = model.Color.of(catalog.iconFill(o.class).?).? });
     var since: u8 = 0;
     for (catalog.grow_pieces) |x| {
         if (x.class == o.class and x.from_major <= major) since = @max(since, x.from_major);
@@ -1262,6 +1266,12 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
             }
         }
     }
+    for ([_]Rect{
+        .{ .top = a.top, .left = a.left, .bottom = a.top + 1, .right = a.right },
+        .{ .top = a.bottom - 1, .left = a.left, .bottom = a.bottom, .right = a.right },
+        .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + 1 },
+        .{ .top = a.top + 1, .left = a.right - 1, .bottom = a.bottom - 1, .right = a.right },
+    }) |side| try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = side, .color = p.color });
 }
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as the icon of its control, over it:
@@ -1726,7 +1736,7 @@ test Layout {
     defer l.deinit(std.testing.allocator);
 
     const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0)).items();
-    try std.testing.expectEqual(5, rows.len);
+    try std.testing.expectEqual(9, rows.len);
     try std.testing.expectEqual(&t.loop, rows[0].object);
     try std.testing.expectEqual(&t.node, rows[1].object);
     try std.testing.expectEqual(t.node.area, rows[1].rect);
@@ -1737,6 +1747,8 @@ test Layout {
     try std.testing.expectEqual(catalog.GrowPiece.At.middle, middle.at);
     try std.testing.expectEqual(Object.Class.bundle, middle.class);
     try std.testing.expectEqual(Rect{ .top = 123, .left = 235, .bottom = 130, .right = 252 }, rows[3].rect);
-    try std.testing.expectEqual(&t.label, rows[4].object);
-    try std.testing.expectEqual(Paint.Part.text, rows[4].part);
+    try std.testing.expectEqual(Paint.Part.fill, rows[4].part);
+    try std.testing.expectEqual(Rect{ .top = 110, .left = 220, .bottom = 111, .right = 252 }, rows[4].rect);
+    try std.testing.expectEqual(&t.label, rows[8].object);
+    try std.testing.expectEqual(Paint.Part.text, rows[8].part);
 }
