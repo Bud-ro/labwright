@@ -44,6 +44,57 @@ fn check(T: type) fn (*Ctx, *const lw.Doc, *const lw.Vi) void {
     }.run;
 }
 
+/// DRAFT: The side of the icon an Express VI draws, and how far below its rows, or its header where it shows none,
+/// its node ends.
+const express_icon_side = 32;
+const express_grip = 9;
+
+fn restRect(o: *const lw.tree.Object, id: lw.catalog.FieldId) ?lw.tree.Rect {
+    for (o.rest.items()) |f| {
+        if (f.id == id and f.value.kind == .rect) return f.value.as.rect;
+    }
+    return null;
+}
+
+fn moved(r: lw.tree.Rect, by: lw.tree.Rect) lw.tree.Rect {
+    return .{ .top = r.top - by.top, .left = r.left - by.left, .bottom = r.bottom - by.top, .right = r.right - by.left };
+}
+
+const ExpressParts = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *ExpressParts, o: *const lw.tree.Object) void {
+        if (o.kind != .express_vi_part) return;
+        s.ctx.judged += 1;
+        const n = o.owner orelse return s.ctx.fail("express part {d} has no owner", .{o.oid});
+        if (n.kind != .sub_vi or o.held_in != @as(lw.catalog.FieldId, @fromBackingInt(0x07d))) return s.ctx.fail("express part {d} is held in field 0x{x} of {t}", .{ o.oid, @backingInt(o.held_in), n.class });
+        const v = s.vi.version orelse return;
+        const by: lw.tree.Rect = if (v.major < 8 or (v.major == 8 and v.minor < 6)) n.bounds else .{};
+        const b = n.bounds;
+        const w = b.right - b.left;
+        const icon = moved(o.as.express_vi_part.icon_bounds, by);
+        if (icon.right - icon.left != express_icon_side or icon.bottom - icon.top != express_icon_side or icon.left != @divFloor(w - express_icon_side, 2)) s.ctx.fail("express part {d}: icon {any} in a node {d} wide", .{ o.oid, icon, w });
+        const header = moved(o.as.express_vi_part.header_bounds, by);
+        if (header.top != 0 or header.left != 0 or header.right != w or icon.top < header.top or icon.bottom > header.bottom) s.ctx.fail("express part {d}: header {any} holding icon {any} in a node {d} wide", .{ o.oid, header, icon, w });
+        var first: ?i32 = null;
+        var last: i32 = 0;
+        for (n.as.node.terminals.items()) |h| {
+            if (h.kind != .terminal_holder or !h.obj_flags.terminal_holder.node_row) continue;
+            const t = h.as.terminal_holder.area;
+            first = @min(first orelse t.top, t.top);
+            last = @max(last, @as(i32, t.bottom) - n.area.top);
+        }
+        const height = b.bottom - b.top;
+        const top = (first orelse {
+            if (height != header.bottom + express_grip) s.ctx.fail("express part {d}: a node {d} tall with no rows below a header {any}", .{ o.oid, height, header });
+            return;
+        }) - n.area.top;
+        const rows = moved(restRect(o, .rows_bounds) orelse return s.ctx.fail("express part {d} stores no rows", .{o.oid}), by);
+        if (rows.top != top or rows.bottom != last or rows.left != 0 or rows.right != w or header.bottom != top + 1 or height != rows.bottom + express_grip) s.ctx.fail("express part {d}: header {any}, rows {any} for rows {d} to {d} of a node {d} tall", .{ o.oid, header, rows, top, last, height });
+    }
+};
+
 const RoutesRead = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -413,6 +464,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the last_signal_kind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "what LabVIEW last drew a wire as is not kept in step with its type: wires record one dimension and carry no array, or record a count other than their type's" } },
     .{ .name = "array_constant_cells", .statement = "the element of an array under a constant lies in the smallest of the array's decorations that holds its box a whole number of its widths in from the left and the right of that decoration and a whole number of its heights in from the top and the bottom", .check = .{ .vi = check(ElementCells) }, .expect = .{ .documents = 49, .violations = 62, .reason = "arrays whose element lies a further pixel or few in from the left or the top of that decoration; their cells lie on the lattice of the element" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
+    .{ .name = "express_parts_frame_nodes", .statement = "the express part of a call of an Express VI is held in its field 0x07d; from the node's top left, or in a file before LabVIEW 8.6 in the coordinates of the node's bounds, its icon_bounds are 32 pixels square, centered across the node, inside its header_bounds, which span the node's width from its top; its rows_bounds span the areas of the terminals drawn as rows and the node's width, the header ending one pixel below the top of the first row; and the node ends 9 pixels below its rows, or below its header where it shows none", .check = .{ .vi = check(ExpressParts) }, .expect = .{ .documents = 8, .violations = 8, .reason = "express parts of files of LabVIEW 8.5, whose terminals drawn as rows have areas that lie the top of the node further down than their rows_bounds: their bounds, in the coordinates of the node's bounds, moved by the node's again" } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 299, .violations = 410, .reason = "nodes of built-in functions that the catalog does not name yet" } },
     .{ .name = "constant_frames", .statement = "the control that shows the value of a constant, or the control its type definition holds, holds exactly one part of role frame, unless it is a Boolean, which holds none, or holds no part but its label", .check = .{ .vi = check(ConstantFrames) } },
     .{ .name = "paths_close", .statement = "the path of a wire walked from the attach of its first end ends at the attach of its second", .check = .{ .vi = check(PathsClose) }, .expect = .{ .documents = 18, .violations = 20, .reason = "paths from terminals of built-in functions; from icon constants whose frame is larger than their area and numeric constants whose increment arrows lie left of their area; and a few others, the cause not established" } },

@@ -52,8 +52,20 @@ pub const FieldId = enum(u16) {
     fg_color = 0x06f,
     first_node_idx = 0x072,
     format_style = 0x074,
+    // TODO: named from how it is drawn.
+    /// DRAFT: of the express part of a call of an Express VI, the rows of its node: the span of the areas of the
+    /// terminals drawn as rows
+    rows_bounds = 0x07a,
+    // TODO: named from how it is drawn.
+    /// DRAFT: of the express part of a call of an Express VI, the band of its node above its rows, which holds its
+    /// icon and its label, as wide as the node from its top, to one pixel below the top of its first row
+    header_bounds = 0x087,
     how_grow = 0x089,
     i = 0x08a,
+    // TODO: named from how it is drawn.
+    /// DRAFT: of the express part of a call of an Express VI, where its node draws its icon: 32 pixels square,
+    /// centered across the node
+    icon_bounds = 0x08b,
     xnode_terminal_text = 0x08c,
     image_res_id = 0x08d,
     index = 0x090,
@@ -281,10 +293,10 @@ pub const fields = [_]Field{
     .{ .id = .fg_color, .holds = .color },
     .{ .id = @fromBackingInt(@intCast(0x041)), .holds = .boolean },
     .{ .id = .format_style, .holds = .text },
-    .{ .id = @fromBackingInt(@intCast(0x07a)), .holds = .rect },
-    .{ .id = @fromBackingInt(@intCast(0x087)), .holds = .rect },
+    .{ .id = .rows_bounds, .holds = .rect },
+    .{ .id = .header_bounds, .holds = .rect },
     .{ .id = @fromBackingInt(@intCast(0x088)), .width = .four },
-    .{ .id = @fromBackingInt(@intCast(0x08b)), .holds = .rect },
+    .{ .id = .icon_bounds, .holds = .rect },
     .{ .id = .xnode_terminal_text, .holds = .text },
     .{ .id = .method_name, .holds = .text },
     .{ .id = .min_pane_size, .holds = .point },
@@ -370,6 +382,7 @@ pub const kinds = [_]KindOf{
     .{ .kind = .pane, .classes = &.{.pane} },
     .{ .kind = .arrow, .classes = &.{.attachment_arrow} },
     .{ .kind = .tip_strip, .classes = &.{.tip_strip} },
+    .{ .kind = .express_vi_part, .classes = &.{.express_vi_part} },
     .{ .kind = .compound_arithmetic, .classes = &.{.compound_arithmetic} },
     .{ .kind = .compound_arithmetic_terminal, .classes = &.{.compound_arithmetic_terminal} },
     .{ .kind = .bundle_by_name, .classes = &.{.bundle_by_name} },
@@ -529,7 +542,7 @@ fn unnamed(n: u10) FieldId {
 
 /// DRAFT: The order LabVIEW writes the fields of an object in, but where `placements` moves one.
 pub const order = [_]FieldId{
-    .con_id,                .obj_flags,                 unnamed(0x08b),       unnamed(0x087),                 unnamed(0x07a),          unnamed(0x07c),                .wire,                    .dco_ref,
+    .con_id,                .obj_flags,                 .icon_bounds,         .header_bounds,                 .rows_bounds,            unnamed(0x07c),                .wire,                    .dco_ref,
     .part_role,             .part_order,                .master_part,         .how_grow,                      unnamed(0x0f5),          .sequence_frames,              unnamed(0x10d),           unnamed(0x11c),
     unnamed(0x0ba),         unnamed(0x0e5),             unnamed(0x0bc),       .con_terminals,                 .terminals,              .label,                        .bounds,                  unnamed(0x088),
     .parts,                 unnamed(0x0c6),             unnamed(0x0c5),       .pane_flags,                    .min_pane_size,          .short_count,                  unnamed(0x0c2),           .clump_num,

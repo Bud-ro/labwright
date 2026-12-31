@@ -293,7 +293,7 @@ List<String?> _owners(
 }
 
 /// The pixels left out of the masked score: the rect of every text row and of each call of a VI whose icon is not
-/// resolved, above the rows its node draws.
+/// resolved, above the rows its node draws, or only the square of its icon where the paint list gives one.
 Uint8List _mask(
   List<LwPaint> paint,
   Map<int, ViIcon> subViIcons,
@@ -328,6 +328,13 @@ Uint8List _mask(
       table.objects.firstWhere((o) => o.model == p.object).oid,
     ))
       continue;
+    final icon = paint
+        .where((f) => f.part == LwPaintPart.icon && f.object == p.object)
+        .firstOrNull;
+    if (icon != null) {
+      fill(icon.rect, icon.rect.bottom);
+      continue;
+    }
     var bottom = p.rect.bottom;
     for (final f in paint) {
       if (f.part == LwPaintPart.fill && f.object == p.object)
@@ -878,7 +885,7 @@ void main() {
         ),
         (
           '53 567 15 1 5',
-          134528133,
+          134529684,
           4804,
           '17970/28428',
           364,

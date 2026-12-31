@@ -122,6 +122,7 @@ pub const Object = extern struct {
         pane: *Pane,
         arrow: *Arrow,
         tip_strip: *TipStrip,
+        express_vi_part: *ExpressViPart,
         compound_arithmetic: *CompoundArithmetic,
         compound_arithmetic_terminal: *CompoundArithmeticTerminal,
         bundle_by_name: *BundleByName,
@@ -407,6 +408,7 @@ pub const Object = extern struct {
         pane,
         arrow,
         tip_strip,
+        express_vi_part,
         compound_arithmetic,
         compound_arithmetic_terminal,
         bundle_by_name,
@@ -1528,6 +1530,13 @@ pub const TipStrip = extern struct {
     // TODO: read as the object's description, then its tip strip, by the texts they hold; the file does not name
     // the places.
     tip_texts: Slice(Slice(u8)) = .empty,
+};
+
+/// DRAFT: What a call of an Express VI holds in field 0x07d of how its node is drawn expanded. Its bounds are in
+/// the coordinates of the node's bounds in a file before LabVIEW 8.6, else from the node's top left.
+pub const ExpressViPart = extern struct {
+    icon_bounds: Rect = .{},
+    header_bounds: Rect = .{},
 };
 
 pub const Pane = extern struct {

@@ -226,8 +226,20 @@ extension type const LwFieldId(int value) {
   static const fgColor = LwFieldId(111);
   static const firstNodeIdx = LwFieldId(114);
   static const formatStyle = LwFieldId(116);
+
+  /// of the express part of a call of an Express VI, the rows of its node: the span of the areas of the
+  /// terminals drawn as rows
+  static const rowsBounds = LwFieldId(122);
+
+  /// of the express part of a call of an Express VI, the band of its node above its rows, which holds its icon
+  /// and its label, as wide as the node from its top, to one pixel below the top of its first row
+  static const headerBounds = LwFieldId(135);
   static const howGrow = LwFieldId(137);
   static const i = LwFieldId(138);
+
+  /// of the express part of a call of an Express VI, where its node draws its icon: 32 pixels square, centered
+  /// across the node
+  static const iconBounds = LwFieldId(139);
   static const xnodeTerminalText = LwFieldId(140);
   static const imageResId = LwFieldId(141);
   static const index = LwFieldId(144);
@@ -413,8 +425,11 @@ extension type const LwFieldId(int value) {
     111 => 'fgColor',
     114 => 'firstNodeIdx',
     116 => 'formatStyle',
+    122 => 'rowsBounds',
+    135 => 'headerBounds',
     137 => 'howGrow',
     138 => 'i',
+    139 => 'iconBounds',
     140 => 'xnodeTerminalText',
     141 => 'imageResId',
     144 => 'index',
@@ -685,6 +700,7 @@ enum LwObjectKind {
   pane,
   arrow,
   tipStrip,
+  expressViPart,
   compoundArithmetic,
   compoundArithmeticTerminal,
   bundleByName,
@@ -2235,6 +2251,10 @@ enum LwPaintPart {
   /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
   /// element of the constant's value
   element,
+
+  /// the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
+  /// which its express part stores
+  icon,
   ;
 
   int get value => index;
@@ -5879,6 +5899,7 @@ final class LwObjectAsUnion extends Union {
   external Pointer<LwPaneStruct> pane;
   external Pointer<LwArrowStruct> arrow;
   external Pointer<LwTipStripStruct> tipStrip;
+  external Pointer<LwExpressViPartStruct> expressViPart;
   external Pointer<LwCompoundArithmeticStruct> compoundArithmetic;
   external Pointer<LwCompoundArithmeticTerminalStruct> compoundArithmeticTerminal;
   external Pointer<LwBundleByNameStruct> bundleByName;
@@ -5975,23 +5996,23 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticFlags? get objFlagsCompoundArithmetic =>
-      _u8(address + 2) == 29 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 30 ? LwCompoundArithmeticFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminalFlags? get objFlagsCompoundArithmeticTerminal =>
-      _u8(address + 2) == 30 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 31 ? LwCompoundArithmeticTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBundleByNameFlags? get objFlagsBundleByName =>
-      _u8(address + 2) == 31 ? LwBundleByNameFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 32 ? LwBundleByNameFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminalFlags? get objFlagsBuildArrayTerminal =>
-      _u8(address + 2) == 32 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 33 ? LwBuildArrayTerminalFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminalFlags? get objFlagsConditionalTerminal =>
-      _u8(address + 2) == 33 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
+      _u8(address + 2) == 34 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -6020,10 +6041,10 @@ final class LwObject extends LwView {
     11 ||
     12 ||
     13 ||
-    29 ||
-    31 ||
-    34 ||
-    35 => LwNode._(_ptr(address + 72), _owner),
+    30 ||
+    32 ||
+    35 ||
+    36 => LwNode._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -6047,7 +6068,7 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwStructure? get structure => switch (_u8(address + 2)) {
-    10 || 11 || 12 || 13 || 34 => LwStructure._(_ptr(address + 72), _owner),
+    10 || 11 || 12 || 13 || 35 => LwStructure._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -6066,7 +6087,7 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwTerminal? get terminal => switch (_u8(address + 2)) {
-    15 || 16 || 17 || 30 || 32 || 33 => LwTerminal._(_ptr(address + 72), _owner),
+    15 || 16 || 17 || 31 || 33 || 34 => LwTerminal._(_ptr(address + 72), _owner),
     _ => null,
   };
 
@@ -6114,55 +6135,58 @@ final class LwObject extends LwView {
   LwTipStrip? get tipStrip => _u8(address + 2) == 28 ? LwTipStrip._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
+  LwExpressViPart? get expressViPart => _u8(address + 2) == 29 ? LwExpressViPart._(_ptr(address + 72), _owner) : null;
+
+  /// Null unless `kind` selects it.
   LwCompoundArithmetic? get compoundArithmetic =>
-      _u8(address + 2) == 29 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 30 ? LwCompoundArithmetic._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwCompoundArithmeticTerminal? get compoundArithmeticTerminal =>
-      _u8(address + 2) == 30 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 31 ? LwCompoundArithmeticTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBundleByName? get bundleByName => _u8(address + 2) == 31 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
+  LwBundleByName? get bundleByName => _u8(address + 2) == 32 ? LwBundleByName._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBuildArrayTerminal? get buildArrayTerminal =>
-      _u8(address + 2) == 32 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 33 ? LwBuildArrayTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwConditionalTerminal? get conditionalTerminal =>
-      _u8(address + 2) == 33 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 34 ? LwConditionalTerminal._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwInPlaceElementStructure? get inPlaceElementStructure =>
-      _u8(address + 2) == 34 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 35 ? LwInPlaceElementStructure._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwBorderNode? get borderNode => _u8(address + 2) == 35 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
+  LwBorderNode? get borderNode => _u8(address + 2) == 36 ? LwBorderNode._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
   LwBorderNodePair? get borderNodePair =>
-      _u8(address + 2) == 36 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
+      _u8(address + 2) == 37 ? LwBorderNodePair._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwRoot? get root => _u8(address + 2) == 37 ? LwRoot._(_ptr(address + 72), _owner) : null;
+  LwRoot? get root => _u8(address + 2) == 38 ? LwRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwPanelRoot? get panelRoot => _u8(address + 2) == 38 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
+  LwPanelRoot? get panelRoot => _u8(address + 2) == 39 ? LwPanelRoot._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwConnectorPane? get connectorPane => _u8(address + 2) == 39 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
+  LwConnectorPane? get connectorPane => _u8(address + 2) == 40 ? LwConnectorPane._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwAnnex? get annex => _u8(address + 2) == 40 ? LwAnnex._(_ptr(address + 72), _owner) : null;
+  LwAnnex? get annex => _u8(address + 2) == 41 ? LwAnnex._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwTabPage? get tabPage => _u8(address + 2) == 41 ? LwTabPage._(_ptr(address + 72), _owner) : null;
+  LwTabPage? get tabPage => _u8(address + 2) == 42 ? LwTabPage._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwControlGroup? get controlGroup => _u8(address + 2) == 42 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
+  LwControlGroup? get controlGroup => _u8(address + 2) == 43 ? LwControlGroup._(_ptr(address + 72), _owner) : null;
 
   /// Null unless `kind` selects it.
-  LwListItem? get listItem => _u8(address + 2) == 43 ? LwListItem._(_ptr(address + 72), _owner) : null;
+  LwListItem? get listItem => _u8(address + 2) == 44 ? LwListItem._(_ptr(address + 72), _owner) : null;
 
   /// the fields no member holds, in the order the file stores them
   List<LwField> get rest => LwSlice<LwField>._(address + 80, 32, LwField._, _owner);
@@ -6222,6 +6246,7 @@ final class LwObject extends LwView {
     ('pane', _ref('Pane', pane)),
     ('arrow', _ref('Arrow', arrow)),
     ('tip_strip', _ref('TipStrip', tipStrip)),
+    ('express_vi_part', _ref('ExpressViPart', expressViPart)),
     ('compound_arithmetic', _ref('CompoundArithmetic', compoundArithmetic)),
     ('compound_arithmetic_terminal', _ref('CompoundArithmeticTerminal', compoundArithmeticTerminal)),
     ('bundle_by_name', _ref('BundleByName', bundleByName)),
@@ -8914,6 +8939,26 @@ final class LwTipStrip extends LwView {
   List<(String, Object?)> get memberValues => [('tip_texts', tipTexts)];
 }
 
+final class LwExpressViPartStruct extends Struct {
+  external LwRectStruct iconBounds;
+  external LwRectStruct headerBounds;
+}
+
+/// What a call of an Express VI holds in field 0x07d of how its node is drawn expanded. Its bounds are in the
+/// coordinates of the node's bounds in a file before LabVIEW 8.6, else from the node's top left.
+final class LwExpressViPart extends LwView {
+  LwExpressViPart._(super.address, super.owner) : super._();
+
+  LwRect get iconBounds => LwRect._(address, _owner);
+  LwRect get headerBounds => LwRect._(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('icon_bounds', _ref('Rect', iconBounds)),
+    ('header_bounds', _ref('Rect', headerBounds)),
+  ];
+}
+
 final class LwCompoundArithmeticStruct extends Struct {
   external LwNodeStruct node;
 }
@@ -9808,6 +9853,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Pane' => LwPane._(address, owner).memberValues,
   'Arrow' => LwArrow._(address, owner).memberValues,
   'TipStrip' => LwTipStrip._(address, owner).memberValues,
+  'ExpressViPart' => LwExpressViPart._(address, owner).memberValues,
   'CompoundArithmetic' => LwCompoundArithmetic._(address, owner).memberValues,
   'CompoundArithmeticTerminal' => LwCompoundArithmeticTerminal._(address, owner).memberValues,
   'BundleByName' => LwBundleByName._(address, owner).memberValues,
@@ -10013,6 +10059,7 @@ Map<String, int> get lwStructSizes => {
   'Pane': sizeOf<LwPaneStruct>(),
   'Arrow': sizeOf<LwArrowStruct>(),
   'TipStrip': sizeOf<LwTipStripStruct>(),
+  'ExpressViPart': sizeOf<LwExpressViPartStruct>(),
   'CompoundArithmetic': sizeOf<LwCompoundArithmeticStruct>(),
   'CompoundArithmeticTerminal': sizeOf<LwCompoundArithmeticTerminalStruct>(),
   'BundleByName': sizeOf<LwBundleByNameStruct>(),

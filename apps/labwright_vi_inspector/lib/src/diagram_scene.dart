@@ -135,6 +135,7 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
   LwObjectKind.propertyItem ||
   LwObjectKind.scale ||
   LwObjectKind.tipStrip ||
+  LwObjectKind.expressViPart ||
   LwObjectKind.borderNodePair ||
   LwObjectKind.panelRoot ||
   LwObjectKind.connectorPane ||

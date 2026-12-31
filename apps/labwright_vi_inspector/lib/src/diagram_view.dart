@@ -1459,6 +1459,11 @@ class BdDiagramPainter extends CustomPainter {
           stampedPrimIcons,
         );
         return;
+      case LwPaintPart.icon:
+        if (subViIcons[object.oid] case final icon?) {
+          paintLegacyIcon(canvas, icon, _paintRect(item));
+        }
+        return;
       case LwPaintPart.whole:
     }
     if (flags.shellWrap) return;

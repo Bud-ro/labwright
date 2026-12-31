@@ -195,7 +195,7 @@ const Kinds = struct {
             .constant => s.one(o, "the control", o.as.constant.ddo_ref, .control),
             .dco => s.one(o, "the control", o.as.dco.ddo_ref, .control),
             .terminal, .tunnel, .shift_register, .compound_arithmetic_terminal, .build_array_terminal, .conditional_terminal => for (o.as.terminal.terminals.items()) |t| s.one(o, "a terminal", t, .terminal_holder),
-            .property_item, .label, .part, .picture_item_part, .scale, .control, .pane, .arrow, .tip_strip, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group => {},
+            .property_item, .label, .part, .picture_item_part, .scale, .control, .pane, .arrow, .tip_strip, .express_vi_part, .border_node_pair, .root, .panel_root, .connector_pane, .annex, .tab_page, .control_group => {},
             .list_item => s.label(o, o.as.list_item.label),
         }
     }

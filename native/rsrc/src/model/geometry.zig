@@ -161,6 +161,9 @@ pub const Paint = extern struct {
         /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
         /// element of the constant's value
         element,
+        /// DRAFT: the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls,
+        /// `rect`, which its express part stores
+        icon,
     };
 
     pub const Flags = packed struct(u32) {

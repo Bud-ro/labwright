@@ -777,6 +777,10 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
+            if (expressIcon(p.object)) |r| {
+                try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
+                try gripChevron(gpa, p.object, out);
+            }
             if (p.object.class == .polymorphic_selector) try selectorFills(gpa, p.object, out);
             if (rows[x.at].constant != none and (p.object.class == .enum_ring or p.object.class == .io_name)) try arrowFills(gpa, p.object, p.color, out);
         }
@@ -1012,7 +1016,15 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         try fill(gpa, out, h, r, k.rowFill(h, r.top == first) orelse look.fill);
         if (t.top >= inside.top) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
-        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, out);
+        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, null, out);
+    }
+    if (k == .expanded) {
+        for (o.as.node.terminals.items()) |h| {
+            if (h.kind != .terminal_holder or k.shows(h)) continue;
+            const t = h.as.terminal_holder.area;
+            const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
+            if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref), out);
+        }
     }
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
@@ -1107,7 +1119,7 @@ const rounded_since = 24;
 /// DRAFT: The row arrow of `h`, a terminal whose row of its node lies at `r`, where the part it holds has a type
 /// other than void, as the LabVIEW of major version `major` draws it: at the row's left end where the terminal is a
 /// sink, else at its right end.
-fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, major: u8, ink: ?u32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const d = h.as.terminal_holder.dco_ref orelse return;
     const t = d.type_desc_index orelse return;
     if (types.resolved(t.*).code == .void) return;
@@ -1115,7 +1127,47 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, m
     const z = kind.size(rounded);
     const left = if (h.as.terminal_holder.direction == .sink) r.left + z.left else r.right - z.right - z.w;
     const top = r.top + @divFloor(r.bottom - r.top - z.less, 2);
-    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(if (rounded) catalog.nodeBorder(major) else 0).? });
+    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.nodeBorder(major) else 0).? });
+}
+
+/// DRAFT: Where `o`, a call of an Express VI, draws its icon: the icon_bounds of its express part, from the top left
+/// of its header_bounds, which is the node's top left; null for any other object.
+fn expressIcon(o: *const Object) ?Rect {
+    if (o.kind != .sub_vi) return null;
+    for (o.children.items()) |c| {
+        if (c.kind != .express_vi_part) continue;
+        const x = c.as.express_vi_part;
+        const top = o.area.top - x.header_bounds.top;
+        const left = o.area.left - x.header_bounds.left;
+        return .{ .top = x.icon_bounds.top + top, .left = x.icon_bounds.left + left, .bottom = x.icon_bounds.bottom + top, .right = x.icon_bounds.right + left };
+    }
+    return null;
+}
+
+/// DRAFT: The double chevron a call of an Express VI drawn expanded draws in the strip of `express_grip` rows that ends
+/// it below its rows where a terminal of a type other than void is not drawn as a row: a row each from the strip's top, its bits the columns from 3 left of the node's middle, in
+/// `grip_ink`.
+const grip_chevron = [_]u7{ 0b1000001, 0b0100010, 0b0010100, 0b1001001, 0b0100010, 0b0010100, 0b0001000 };
+const grip_ink = 0x8496a5;
+const express_grip = 9;
+
+fn gripChevron(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind != .terminal_holder or h.obj_flags.terminal_holder.node_row) continue;
+        const d = h.as.terminal_holder.dco_ref orelse continue;
+        const t = d.type_desc_index orelse continue;
+        if (types.resolved(t.*).code != .void) break;
+    } else return;
+    const a = o.area;
+    const left = a.left + @divFloor(a.right - a.left, 2) - 3;
+    for (grip_chevron, 0..) |bits, y| {
+        for (0..7) |x| {
+            if (bits >> @intCast(6 - x) & 1 == 0) continue;
+            const top = a.bottom - express_grip + @as(i16, @intCast(y));
+            const at = left + @as(i16, @intCast(x));
+            try fill(gpa, out, o, .{ .top = top, .left = at, .bottom = top + 1, .right = at + 1 }, grip_ink);
+        }
+    }
 }
 
 /// DRAFT: Whether `o` is a node drawn expanded: its label is drawn inside it, or a terminal of it is a node row.
@@ -1370,7 +1422,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon => {},
         }
     }
 }

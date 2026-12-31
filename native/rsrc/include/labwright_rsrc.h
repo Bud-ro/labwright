@@ -266,6 +266,7 @@ typedef struct lw_dco lw_dco;
 typedef struct lw_pane lw_pane;
 typedef struct lw_arrow lw_arrow;
 typedef struct lw_tip_strip lw_tip_strip;
+typedef struct lw_express_vi_part lw_express_vi_part;
 typedef struct lw_compound_arithmetic lw_compound_arithmetic;
 typedef struct lw_compound_arithmetic_terminal lw_compound_arithmetic_terminal;
 typedef struct lw_bundle_by_name lw_bundle_by_name;
@@ -414,8 +415,17 @@ typedef enum lw_field_id : uint16_t {
   LW_FIELD_ID_FG_COLOR = 111,
   LW_FIELD_ID_FIRST_NODE_IDX = 114,
   LW_FIELD_ID_FORMAT_STYLE = 116,
+  // of the express part of a call of an Express VI, the rows of its node: the span of the areas of the
+  // terminals drawn as rows
+  LW_FIELD_ID_ROWS_BOUNDS = 122,
+  // of the express part of a call of an Express VI, the band of its node above its rows, which holds its icon
+  // and its label, as wide as the node from its top, to one pixel below the top of its first row
+  LW_FIELD_ID_HEADER_BOUNDS = 135,
   LW_FIELD_ID_HOW_GROW = 137,
   LW_FIELD_ID_I = 138,
+  // of the express part of a call of an Express VI, where its node draws its icon: 32 pixels square, centered
+  // across the node
+  LW_FIELD_ID_ICON_BOUNDS = 139,
   LW_FIELD_ID_XNODE_TERMINAL_TEXT = 140,
   LW_FIELD_ID_IMAGE_RES_ID = 141,
   LW_FIELD_ID_INDEX = 144,
@@ -646,21 +656,22 @@ typedef enum lw_object_kind : uint8_t {
   LW_OBJECT_KIND_PANE = 26,
   LW_OBJECT_KIND_ARROW = 27,
   LW_OBJECT_KIND_TIP_STRIP = 28,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 29,
-  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 30,
-  LW_OBJECT_KIND_BUNDLE_BY_NAME = 31,
-  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 32,
-  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 33,
-  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 34,
-  LW_OBJECT_KIND_BORDER_NODE = 35,
-  LW_OBJECT_KIND_BORDER_NODE_PAIR = 36,
-  LW_OBJECT_KIND_ROOT = 37,
-  LW_OBJECT_KIND_PANEL_ROOT = 38,
-  LW_OBJECT_KIND_CONNECTOR_PANE = 39,
-  LW_OBJECT_KIND_ANNEX = 40,
-  LW_OBJECT_KIND_TAB_PAGE = 41,
-  LW_OBJECT_KIND_CONTROL_GROUP = 42,
-  LW_OBJECT_KIND_LIST_ITEM = 43,
+  LW_OBJECT_KIND_EXPRESS_VI_PART = 29,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC = 30,
+  LW_OBJECT_KIND_COMPOUND_ARITHMETIC_TERMINAL = 31,
+  LW_OBJECT_KIND_BUNDLE_BY_NAME = 32,
+  LW_OBJECT_KIND_BUILD_ARRAY_TERMINAL = 33,
+  LW_OBJECT_KIND_CONDITIONAL_TERMINAL = 34,
+  LW_OBJECT_KIND_IN_PLACE_ELEMENT_STRUCTURE = 35,
+  LW_OBJECT_KIND_BORDER_NODE = 36,
+  LW_OBJECT_KIND_BORDER_NODE_PAIR = 37,
+  LW_OBJECT_KIND_ROOT = 38,
+  LW_OBJECT_KIND_PANEL_ROOT = 39,
+  LW_OBJECT_KIND_CONNECTOR_PANE = 40,
+  LW_OBJECT_KIND_ANNEX = 41,
+  LW_OBJECT_KIND_TAB_PAGE = 42,
+  LW_OBJECT_KIND_CONTROL_GROUP = 43,
+  LW_OBJECT_KIND_LIST_ITEM = 44,
 } lw_object_kind;
 
 // The LabVIEW that writes a field of `always` or `computed`, beside the version a file was saved as.
@@ -1567,6 +1578,9 @@ typedef enum lw_paint_part : uint8_t {
   // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
   // element of the constant's value
   LW_PAINT_PART_ELEMENT = 9,
+  // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
+  // which its express part stores
+  LW_PAINT_PART_ICON = 10,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -3288,6 +3302,7 @@ union lw_object_as {
   lw_pane *pane;
   lw_arrow *arrow;
   lw_tip_strip *tip_strip;
+  lw_express_vi_part *express_vi_part;
   lw_compound_arithmetic *compound_arithmetic;
   lw_compound_arithmetic_terminal *compound_arithmetic_terminal;
   lw_bundle_by_name *bundle_by_name;
@@ -4333,6 +4348,13 @@ struct lw_arrow {
 // The texts that describe the object that holds it.
 struct lw_tip_strip {
   lw_slice_slice_u8 tip_texts;
+};
+
+// What a call of an Express VI holds in field 0x07d of how its node is drawn expanded. Its bounds are in the
+// coordinates of the node's bounds in a file before LabVIEW 8.6, else from the node's top left.
+struct lw_express_vi_part {
+  lw_rect icon_bounds;
+  lw_rect header_bounds;
 };
 
 // A Compound Arithmetic node.
@@ -6083,6 +6105,10 @@ static_assert(offsetof(lw_arrow, attached_object_ref) == 48, "lw_arrow.attached_
 static_assert(sizeof(lw_tip_strip) == 16, "lw_tip_strip");
 static_assert(alignof(lw_tip_strip) == 8, "lw_tip_strip");
 static_assert(offsetof(lw_tip_strip, tip_texts) == 0, "lw_tip_strip.tip_texts");
+static_assert(sizeof(lw_express_vi_part) == 16, "lw_express_vi_part");
+static_assert(alignof(lw_express_vi_part) == 2, "lw_express_vi_part");
+static_assert(offsetof(lw_express_vi_part, icon_bounds) == 0, "lw_express_vi_part.icon_bounds");
+static_assert(offsetof(lw_express_vi_part, header_bounds) == 8, "lw_express_vi_part.header_bounds");
 static_assert(sizeof(lw_compound_arithmetic) == 112, "lw_compound_arithmetic");
 static_assert(alignof(lw_compound_arithmetic) == 8, "lw_compound_arithmetic");
 static_assert(offsetof(lw_compound_arithmetic, node) == 0, "lw_compound_arithmetic.node");

@@ -1048,6 +1048,42 @@ fn iconFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: Whether the square `r` of `pic` holds a drawing that fills it: every pixel of the ring one pixel outside it
+/// is of one color, and each of its edges holds a pixel of another.
+fn fillsSquare(pic: png.Picture, r: Rect, ox: i64, oy: i64) bool {
+    const left = @as(i64, r.left) + ox;
+    const top = @as(i64, r.top) + oy;
+    const right = @as(i64, r.right) + ox;
+    const bottom = @as(i64, r.bottom) + oy;
+    const around = pic.at(left - 1, top - 1) orelse return false;
+    var edges: [4]bool = @splat(false);
+    var x = left - 1;
+    while (x <= right) : (x += 1) {
+        if (pic.at(x, top - 1) != around or pic.at(x, bottom) != around) return false;
+        if (x < left or x >= right) continue;
+        edges[0] = edges[0] or pic.at(x, top) != around;
+        edges[1] = edges[1] or pic.at(x, bottom - 1) != around;
+    }
+    var y = top;
+    while (y < bottom) : (y += 1) {
+        if (pic.at(left - 1, y) != around or pic.at(right, y) != around) return false;
+        edges[2] = edges[2] or pic.at(left, y) != around;
+        edges[3] = edges[3] or pic.at(right - 1, y) != around;
+    }
+    return std.mem.allEqual(bool, &edges, true);
+}
+
+fn expressIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .icon) continue;
+        ctx.judged += 1;
+        if (!fillsSquare(f.pic, p.rect, f.ox, f.oy)) ctx.fail("the icon of {t} {d} is not drawn filling {any}", .{ p.object.class, p.object.oid, p.rect });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 fn typeCode(o: *const Object) lw.catalog.TypeCode {
     const d = o.as.terminal_holder.dco_ref orelse return .void;
     const t = d.type_desc_index orelse return .void;
@@ -1057,6 +1093,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, and the item a polymorphic selector chooses in the rect of its item list: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 1, .violations = 1, .reason = "the numeric display of a constant is drawn all white; the cause is not established" } },
     .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall for whose type, element type and direction `catalog.terminal_pictures` gives a picture is drawn as that picture in the color the paint list paints it in: every pixel of its letters `B`, `X` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 159, .violations = 351, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; and pixels a wire or a coercion dot covers" } },
+    .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 3, .violations = 6, .reason = "icons filled in a color of another set, and icons filled white for a cause not established" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 61, .violations = 127, .reason = "snippets of the third frame and some others draw in the colors of another set; waveforms and arrays of them, for whose types the table gives no color; and terminals whose top row something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for its type or, where an array holds it, for the array's, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 58, .violations = 110, .reason = "constants drawn in the colors of another set; constants with a white top row; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
