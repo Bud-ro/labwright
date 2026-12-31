@@ -1988,6 +1988,22 @@ pub const terminal_pictures = [_]TerminalPicture{
         "BB....................LLLLLLLLMM" ++
         "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
         "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .code = .array, .element = .dbl, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B..............................B" ++
+        "MLLLLLLLLL.....................B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLMLLLL................B....B" ++
+        "MLLLXMLLMMBB..BBBB..BB....B....B" ++
+        "MLLLXXLLMM.BB.BB.BB.BB....B....B" ++
+        "MLLLXXXLMM.BB.BBBB..BB....B....B" ++
+        "MLLLXXXLMM.BB.BB.BB.BB....B....B" ++
+        "MLLLXXLLMM.BB.BB.BB.BB....B....B" ++
+        "MLLLXMLLMMBB..BBBB..BBBB..B....B" ++
+        "MLLLLMLLLL................B....B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLLLLLL.....................B" ++
+        "B..............................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
     .{ .code = .array, .element = .i32, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
         "B..............................B" ++
         "MLLLLLLLLL.....................B" ++
