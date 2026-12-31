@@ -69,9 +69,24 @@ enum BdColorAlias {
   /// [rgb] (0xRRGGBB) with any alias variant replaced by its canonical color.
   static int canonicalRgb(int rgb) => _canonicalByVariant[rgb] ?? rgb;
 
-  /// Whether two 0xRRGGBB colors are the same color once aliased.
+  /// Whether two 0xRRGGBB colors are the same color once aliased, or one is the other under the translucent tint.
   static bool sameColor(int a, int b) =>
-      a == b || canonicalRgb(a) == canonicalRgb(b);
+      a == b ||
+      canonicalRgb(a) == canonicalRgb(b) ||
+      tinted(a) == b ||
+      tinted(b) == a;
+
+  static int tinted(int rgb) {
+    int channel(int shift, int lift) =>
+        (((rgb >> shift & 0xff) * _tintScale / 0xff).round() + lift) << shift;
+    return channel(16, _tintLift) |
+        channel(8, _tintLift) |
+        channel(0, _tintLiftBlue);
+  }
+
+  static const _tintScale = 217;
+  static const _tintLift = 28;
+  static const _tintLiftBlue = 35;
 }
 
 /// The canonical colors of wire ink in the snippet references, as 0xRRGGBB; a reference
