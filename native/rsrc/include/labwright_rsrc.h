@@ -2032,6 +2032,9 @@ typedef enum lw_part_role : int32_t {
   LW_PART_ROLE_LABEL = 16,
   // the caption of the object that holds it
   LW_PART_ROLE_CAPTION = 82,
+  // the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure
+  // and under the structure's selector
+  LW_PART_ROLE_SUBDIAGRAM_LABEL = 8024,
 } lw_part_role;
 
 typedef enum lw_value_kind : uint32_t {

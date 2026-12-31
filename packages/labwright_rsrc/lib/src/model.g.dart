@@ -2816,11 +2816,16 @@ extension type const LwPartRole(int value) {
   /// the caption of the object that holds it
   static const caption = LwPartRole(82);
 
+  /// the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and
+  /// under the structure's selector
+  static const subdiagramLabel = LwPartRole(8024);
+
   /// The name of the value, or null for a value not named here.
   String? get name => switch (value) {
     9 => 'frame',
     16 => 'label',
     82 => 'caption',
+    8024 => 'subdiagramLabel',
     _ => null,
   };
 }

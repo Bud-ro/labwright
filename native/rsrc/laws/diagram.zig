@@ -148,6 +148,27 @@ fn classNames(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     check(ClassNames, true)(ctx, doc, vi);
 }
 
+const SubdiagramLabels = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *SubdiagramLabels, o: *const lw.tree.Object) void {
+        if (o.kind != .frame) return;
+        var count: u32 = 0;
+        for (o.as.frame.objects.items()) |x| {
+            if (x.kind != .label) continue;
+            s.ctx.judged += 1;
+            switch (x.as.part.part_role) {
+                .subdiagram_label => count += 1,
+                else => |r| if (@backingInt(r) != 0) s.ctx.fail("label {d} of frame {d} has part_role {d}", .{ x.oid, o.oid, @backingInt(r) }),
+            }
+        }
+        if (count == 0) return;
+        const st = o.owner orelse return s.ctx.fail("frame {d} holds a subdiagram label and no structure holds it", .{o.oid});
+        if (count > 1 or !isStructure(st)) s.ctx.fail("frame {d} of class 0x{x} holds {d} subdiagram labels", .{ o.oid, @backingInt(st.class), count });
+    }
+};
+
 const NodeFrames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -880,6 +901,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "variables_global_by_link", .statement = "a variable node that links to anything links to the VI that holds its variable as a VI it uses: a global variable, drawn with a globe; one that links to nothing is a local variable, drawn with a house", .check = .{ .vi = check(VariableScopes, true) } },
     .{ .name = "vi_server_references_typed", .statement = "every VI Server Reference has one terminal, a source whose part is a control refnum; the reference refers to a control or pane of its front panel exactly when the VI Server class of the refnum is neither that of the VI nor that of the application", .check = .{ .vi = check(ViServerReferences, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "references in the facade VI of an XControl, of a class that is neither, that refer to no control; what they refer to is not established" } },
     .{ .name = "vi_server_class_names", .statement = "a property or invoke node of a document saved in the US region that shows long names, whose reference is a control refnum of a built-in class, stores as the name of its class the name `catalog.vi_server_classes` gives the refnum's class, followed by \" (strict)\" where the refnum is strictly typed", .check = .{ .vi = classNames } },
+    .{ .name = "subdiagram_labels", .statement = "a label among the objects of a frame is a free label, of part_role 0, or the label of the frame's subdiagram, of part_role subdiagram_label; a frame holds at most one subdiagram label, and only a frame of a structure does", .check = .{ .vi = check(SubdiagramLabels, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

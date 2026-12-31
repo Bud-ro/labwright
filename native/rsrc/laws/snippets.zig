@@ -872,6 +872,36 @@ fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     if (ctx.judged == 0) ctx.skip();
 }
 
+fn subdiagramLabelsUnder(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |b, k| {
+        if (b.part != .backing or b.object.as.part.part_role != .subdiagram_label or b.flags.disabled) continue;
+        const background = rgbOf(b.object.as.part.background_color) orelse continue;
+        for (paints, 0..) |p, at| {
+            if (p.part != .strip or p.flags.disabled) continue;
+            const r: Rect = .{ .top = @max(p.rect.top, b.rect.top), .left = @max(p.rect.left, b.rect.left), .bottom = @min(p.rect.bottom, b.rect.bottom), .right = @min(p.rect.right, b.rect.right) };
+            if (!positive(r)) continue;
+            var seen: u32 = 0;
+            var under: u32 = 0;
+            var y: i64 = r.top;
+            while (y < r.bottom) : (y += 1) {
+                var x: i64 = r.left;
+                while (x < r.right) : (x += 1) {
+                    const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                    seen += 1;
+                    if (drawn == background) under += 1;
+                }
+            }
+            if (seen == 0) continue;
+            ctx.judged += 1;
+            if (at < k or under * 2 >= seen) ctx.fail("{t} {d} at {any} is painted {s} the label of the subdiagram {d} at {any}, of whose background {d} of {d} pixels of their overlap are drawn", .{ p.object.class, p.object.oid, p.rect, if (at < k) "under" else "over", b.object.oid, b.rect, under, seen });
+        }
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 const raster_xrgb_depth = 32;
 
 fn xnodeRasters(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -1636,6 +1666,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for a constant of its type, or for a terminal of the array's where it is an array or an array holds it, of the array's constant where it is that array's element, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 60, .violations = 114, .reason = "constants drawn in the colors of another set; constants with a white top row; a waveform constant of another style; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
     .{ .name = "snippet_xnode_rasters", .statement = "in a snippet whose picture frames its content, each XNode outside a disabled frame drawn with an image that is a raster of depth 32 the size of its bounds is drawn as the raster, each pixel four bytes, a zero byte then its red, green and blue: at least 90 percent of the pixels no later row of the paint list covers", .check = .{ .file = xnodeRasters } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure, a polymorphic selector, and a ring or I/O name under a constant, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 89, .violations = 325, .reason = "borders, lines and strips drawn in the colors of other versions or sets, or in colors no stored field is found to give; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures, polymorphic selectors and the arrows of rings drawn in colors of other versions or for causes not established" } },
+    .{ .name = "snippet_subdiagram_labels_under", .statement = "in a snippet whose picture frames its content, the selector of a structure outside a disabled frame that overlaps the backing of the label of a subdiagram is painted after it and drawn over it: fewer than half the pixels of the overlap are of the label's background", .check = .{ .file = subdiagramLabelsUnder } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "structures painted white that are drawn in colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, of its shape, in its color where the arrow covers and not in it around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, of the size of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 16, .violations = 33, .reason = "arrows of a few versions drawn otherwise, the cause not established; the arrow of a variable node less tall than most, drawn a pixel lower, and one covered by a broken wire's cross" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 131, .violations = 131, .reason = "snippets whose picture is smaller than every frame, or larger in a way the text of labels at the edges does not account for" } },

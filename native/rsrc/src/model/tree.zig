@@ -1345,6 +1345,9 @@ pub const PartRole = enum(i32) {
     label = 16,
     /// DRAFT: the caption of the object that holds it
     caption = 82,
+    /// DRAFT: the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure
+    /// and under the structure's selector
+    subdiagram_label = 8024,
     // TODO: other values are not established.
     _,
 };

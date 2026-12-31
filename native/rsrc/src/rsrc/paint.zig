@@ -753,6 +753,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
     var ranked: std.ArrayList(Ranked) = .empty;
     defer ranked.deinit(gpa);
+    try backings(gpa, rows, order, true, &ranked, out);
     for ([_]Phase{ .selector, .wire_terminal, .wire_object, .solid }) |phase| {
         ranked.clearRetainingCapacity();
         for (order) |at| {
@@ -813,16 +814,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (visible) |at| {
         if (brokenCross(rows[at].object)) |p| try out.append(gpa, p);
     }
-    ranked.clearRetainingCapacity();
-    for (order) |at| {
-        if (phaseOf(rows, at) == .label and backed(rows, at)) try ranked.append(gpa, .{ .at = at, .key = -area(rowOf(rows[at]).rect) });
-    }
-    std.sort.block(Ranked, ranked.items, {}, byKey);
-    for (ranked.items) |x| {
-        var p = rowOf(rows[x.at]);
-        p.part = .backing;
-        try out.append(gpa, p);
-    }
+    try backings(gpa, rows, order, false, &ranked, out);
     for (order) |at| {
         if (!bounded(rows[at].object) or arrowTarget(rows[at].object) == null) continue;
         var p = rowOf(rows[at]);
@@ -854,6 +846,23 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (rows[at].constant == none or rows[at].object.class != .array or phaseOf(rows, at) != .structure) continue;
         try cellTexts(gpa, out, rows[at].object, texts, end);
+    }
+}
+
+/// DRAFT: The backing rows of the labels of `order` that draw one, the larger first: of the labels of subdiagrams
+/// where `subdiagrams`, else of the others.
+fn backings(gpa: std.mem.Allocator, rows: []const Row, order: []const u32, subdiagrams: bool, ranked: *std.ArrayList(Ranked), out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    ranked.clearRetainingCapacity();
+    for (order) |at| {
+        const o = rows[at].object;
+        if (phaseOf(rows, at) != .label or !backed(rows, at) or (o.as.part.part_role == .subdiagram_label) != subdiagrams) continue;
+        try ranked.append(gpa, .{ .at = at, .key = -area(rowOf(rows[at]).rect) });
+    }
+    std.sort.block(Ranked, ranked.items, {}, byKey);
+    for (ranked.items) |x| {
+        var p = rowOf(rows[x.at]);
+        p.part = .backing;
+        try out.append(gpa, p);
     }
 }
 

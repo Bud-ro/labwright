@@ -1273,7 +1273,8 @@
   {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
    {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
    {"name":"label","value":16,"doc":"the label of the object that holds it"},
-   {"name":"caption","value":82,"doc":"the caption of the object that holds it"}]},
+   {"name":"caption","value":82,"doc":"the caption of the object that holds it"},
+   {"name":"subdiagram_label","value":8024,"doc":"the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and under the structure's selector"}]},
   {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
