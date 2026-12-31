@@ -1298,8 +1298,9 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     if (shown.class == .type_definition or shown.class == .xcontrol) return;
     const indicator = o.as.terminal_holder.direction == .sink;
     const flags: Flags = .{ .disabled = p.flags.disabled };
+    const frame = frameImage(shown);
     for (catalog.control_icons, 0..) |x, k| {
-        if (x.class != shown.class or x.indicator != indicator) continue;
+        if (x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.frame_images, frame) == null) continue;
         const size = png.size(x.png.items()).?;
         const left = a.left + catalog.control_icon_at;
         const top = a.top + catalog.control_icon_at;
@@ -1308,6 +1309,16 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     }
     if (catalog.terminalFrame(.icon, 0, indicator)) |k| try out.append(gpa, .{ .object = o, .part = .terminal_frame, .icon = k, .flags = flags, .rect = a, .color = p.color });
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
+}
+
+/// DRAFT: The id of the image LabVIEW draws the frame part of `control` with, one of its own images, which sets the
+/// control's style; 0 where it has no frame part.
+fn frameImage(control: *const Object) i32 {
+    if (control.kind != .control) return 0;
+    for (control.as.control.parts.items()) |p| {
+        if (p.kind == .part and p.as.part.part_role == .frame) return p.as.part.graphic.image_res_id.image_res_id;
+    }
+    return 0;
 }
 
 const icon_side = 38;

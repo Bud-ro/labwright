@@ -100,6 +100,7 @@ typedef struct lw_catalog_terminal_glyph lw_catalog_terminal_glyph;
 typedef struct lw_catalog_function_icon lw_catalog_function_icon;
 typedef struct lw_catalog_grow_piece lw_catalog_grow_piece;
 typedef struct lw_catalog_type_glyph lw_catalog_type_glyph;
+typedef struct lw_slice_i32 lw_slice_i32;
 typedef struct lw_catalog_control_icon lw_catalog_control_icon;
 typedef struct lw_catalog_glyph_node lw_catalog_glyph_node;
 typedef struct lw_catalog_pattern lw_catalog_pattern;
@@ -135,7 +136,6 @@ typedef struct lw_type_enumeration lw_type_enumeration;
 typedef struct lw_type_string lw_type_string;
 typedef struct lw_type_poly lw_type_poly;
 typedef struct lw_type_tag lw_type_tag;
-typedef struct lw_slice_i32 lw_slice_i32;
 typedef struct lw_type_array lw_type_array;
 typedef struct lw_type_cluster lw_type_cluster;
 typedef struct lw_slice_type_function_parameter lw_slice_type_function_parameter;
@@ -2779,11 +2779,18 @@ struct lw_catalog_type_glyph {
   lw_slice_u8 picture;
 };
 
+struct lw_slice_i32 {
+  const int32_t *ptr;
+  size_t len;
+};
+
 // The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-// front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.
+// front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one
+// of LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.
 struct lw_catalog_control_icon {
   lw_object_class class_;
   bool indicator;
+  lw_slice_i32 frame_images;
   lw_slice_u8 png;
 };
 
@@ -3112,11 +3119,6 @@ struct lw_type_poly {
 struct lw_type_tag {
   uint32_t unknown_0;
   uint16_t kind;
-};
-
-struct lw_slice_i32 {
-  const int32_t *ptr;
-  size_t len;
 };
 
 struct lw_type_array {
@@ -5408,11 +5410,16 @@ static_assert(offsetof(lw_catalog_type_glyph, code) == 0, "lw_catalog_type_glyph
 static_assert(offsetof(lw_catalog_type_glyph, ink) == 1, "lw_catalog_type_glyph.ink");
 static_assert(offsetof(lw_catalog_type_glyph, dims) == 2, "lw_catalog_type_glyph.dims");
 static_assert(offsetof(lw_catalog_type_glyph, picture) == 8, "lw_catalog_type_glyph.picture");
-static_assert(sizeof(lw_catalog_control_icon) == 24, "lw_catalog_control_icon");
+static_assert(sizeof(lw_slice_i32) == 16, "lw_slice_i32");
+static_assert(alignof(lw_slice_i32) == 8, "lw_slice_i32");
+static_assert(offsetof(lw_slice_i32, ptr) == 0, "lw_slice_i32.ptr");
+static_assert(offsetof(lw_slice_i32, len) == 8, "lw_slice_i32.len");
+static_assert(sizeof(lw_catalog_control_icon) == 40, "lw_catalog_control_icon");
 static_assert(alignof(lw_catalog_control_icon) == 8, "lw_catalog_control_icon");
 static_assert(offsetof(lw_catalog_control_icon, class_) == 0, "lw_catalog_control_icon.class");
 static_assert(offsetof(lw_catalog_control_icon, indicator) == 2, "lw_catalog_control_icon.indicator");
-static_assert(offsetof(lw_catalog_control_icon, png) == 8, "lw_catalog_control_icon.png");
+static_assert(offsetof(lw_catalog_control_icon, frame_images) == 8, "lw_catalog_control_icon.frame_images");
+static_assert(offsetof(lw_catalog_control_icon, png) == 24, "lw_catalog_control_icon.png");
 static_assert(sizeof(lw_catalog_glyph_node) == 32, "lw_catalog_glyph_node");
 static_assert(alignof(lw_catalog_glyph_node) == 8, "lw_catalog_glyph_node");
 static_assert(offsetof(lw_catalog_glyph_node, class_) == 0, "lw_catalog_glyph_node.class");
@@ -5625,10 +5632,6 @@ static_assert(sizeof(lw_type_tag) == 8, "lw_type_tag");
 static_assert(alignof(lw_type_tag) == 4, "lw_type_tag");
 static_assert(offsetof(lw_type_tag, unknown_0) == 0, "lw_type_tag.unknown_0");
 static_assert(offsetof(lw_type_tag, kind) == 4, "lw_type_tag.kind");
-static_assert(sizeof(lw_slice_i32) == 16, "lw_slice_i32");
-static_assert(alignof(lw_slice_i32) == 8, "lw_slice_i32");
-static_assert(offsetof(lw_slice_i32, ptr) == 0, "lw_slice_i32.ptr");
-static_assert(offsetof(lw_slice_i32, len) == 8, "lw_slice_i32.len");
 static_assert(sizeof(lw_type_array) == 24, "lw_type_array");
 static_assert(alignof(lw_type_array) == 8, "lw_type_array");
 static_assert(offsetof(lw_type_array, dimensions) == 0, "lw_type_array.dimensions");

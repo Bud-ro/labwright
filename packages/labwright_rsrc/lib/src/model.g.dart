@@ -3179,7 +3179,7 @@ final class LwCatalog extends LwView {
 
   /// the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
   List<LwCatalogControlIcon> get controlIcons =>
-      LwSlice<LwCatalogControlIcon>._(address + 408, 24, LwCatalogControlIcon._, _owner);
+      LwSlice<LwCatalogControlIcon>._(address + 408, 40, LwCatalogControlIcon._, _owner);
 
   /// how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
   /// Server References
@@ -4306,20 +4306,28 @@ final class LwCatalogControlIconStruct extends Struct {
   external int class$;
   @Bool()
   external bool indicator;
+  external LwSliceStruct frameImages;
   external LwSliceStruct png;
 }
 
 /// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-/// front panel of `class` that is an indicator where `indicator` says. A PNG file 30 pixels square.
+/// front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one
+/// of LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.
 final class LwCatalogControlIcon extends LwView {
   LwCatalogControlIcon._(super.address, super.owner) : super._();
 
   LwObjectClass get class$ => LwObjectClass(_u16(address));
   bool get indicator => _u8(address + 2) != 0;
-  Uint8List get png => _u8s(address + 8, _owner);
+  Int32List get frameImages => _i32s(address + 8, _owner);
+  Uint8List get png => _u8s(address + 24, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('class', class$), ('indicator', indicator), ('png', png)];
+  List<(String, Object?)> get memberValues => [
+    ('class', class$),
+    ('indicator', indicator),
+    ('frame_images', frameImages),
+    ('png', png),
+  ];
 }
 
 final class LwCatalogGlyphNodeStruct extends Struct {
