@@ -3557,8 +3557,8 @@ struct lw_object {
   lw_object_flags obj_flags;
   lw_rect bounds;
   // Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that
-  // hold it, but those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than
-  // a flat sequence for what it holds but its labels
+  // hold it, but those of a source node and, in a file of LabVIEW before 8.6, those of a node drawn expanded
+  // and of a structure other than a flat sequence for what it holds but its labels
   lw_rect area;
   int32_t dsw;
   const lw_type *const *type_desc_index;

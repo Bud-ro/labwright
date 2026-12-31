@@ -6409,8 +6409,8 @@ final class LwObject extends LwView {
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
-  /// it, but those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a
-  /// flat sequence for what it holds but its labels
+  /// it, but those of a source node and, in a file of LabVIEW before 8.6, those of a node drawn expanded and of
+  /// a structure other than a flat sequence for what it holds but its labels
   LwRect get area => LwRect._(address + 52, _owner);
   int get dsw => _i32(address + 60);
   LwType? get typeDescIndex => _maybe(_ptr(address + 64), (p) => LwType._(_ptr(p), _owner));

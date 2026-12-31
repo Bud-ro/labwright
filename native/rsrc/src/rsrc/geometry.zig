@@ -37,6 +37,7 @@ pub const Placing = struct {
     pub fn originOf(p: Placing, owner: *const Object, child: *const Object, field: catalog.FieldId, inner: Point, outer: Point) Point {
         // TODO: no route checks this rule: files of LabVIEW 8.5 store no compressed wire table.
         if (p.before86 and isStructure(owner) and owner.kind != .flat_sequence and child.kind != .label) return outer;
+        if (p.before86 and drawsRows(owner)) return outer;
         if (owner.class != .pane or field != .objects) return inner;
         if (!p.panel) return if (child.class == .chrome) inner else add(inner, negate(membersTopLeft(owner)));
         var at = add(inner, owner.as.pane.origin);
@@ -75,6 +76,18 @@ fn storedTopLeft(o: *const Object) Point {
         at = add(at, topLeft(y.bounds));
     }
     return at;
+}
+
+/// DRAFT: Whether `o` is a node drawn expanded: its label lies in the node or a terminal of it is drawn as a row.
+fn drawsRows(o: *const Object) bool {
+    if (!o.kind.is(model.Node)) return false;
+    if (o.as.node.label) |l| {
+        if (l.kind == .label and l.obj_flags.label.in_node) return true;
+    }
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind == .terminal_holder and h.obj_flags.terminal_holder.node_row) return true;
+    }
+    return false;
 }
 
 fn isStructure(o: *const Object) bool {

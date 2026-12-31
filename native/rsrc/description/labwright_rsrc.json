@@ -1966,7 +1966,7 @@
    {"name":"children","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":24,"computed":true,"doc":"the objects it holds as its own, in the order the file stores them"},
    {"name":"obj_flags","type":{"ref":"ObjectFlags"},"offset":40,"tag":"kind"},
    {"name":"bounds","type":{"ref":"Rect"},"offset":44},
-   {"name":"area","type":{"ref":"Rect"},"offset":52,"computed":true,"doc":"its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but those of a source node and, in a file of LabVIEW before 8.6, those of a structure other than a flat sequence for what it holds but its labels"},
+   {"name":"area","type":{"ref":"Rect"},"offset":52,"computed":true,"doc":"its bounds in the coordinates of its heap: moved by the bounds of the objects that hold it, but those of a source node and, in a file of LabVIEW before 8.6, those of a node drawn expanded and of a structure other than a flat sequence for what it holds but its labels"},
    {"name":"dsw","type":"i32","offset":60},
    {"name":"type_desc_index","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":64},
    {"name":"as","type":{"ref":"ObjectAs"},"offset":72,"tag":"kind","doc":"the member `kind` names, the object's members of its kind; a null pointer for kind `other`"},
