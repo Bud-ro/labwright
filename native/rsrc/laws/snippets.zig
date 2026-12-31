@@ -855,6 +855,67 @@ fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
     if (judged == 0) ctx.skip();
 }
 
+/// DRAFT: The widths of the rows of the arrow of a node row, whose middle row lies half the height of the row less one
+/// below its top row, rounded down, and its columns from the side the row's flags say.
+const row_arrow_rows = [_]u8{ 1, 2, 3, 2, 1 };
+const row_arrow_inset = 1;
+
+fn isReference(o: *const Object) bool {
+    return o.class == .property_node or o.class == .invoke_node;
+}
+
+/// DRAFT: Whether every pixel of the arrow of the node row `p` is black in `pic`.
+fn rowArrowBlack(pic: png.Picture, p: lw.geometry.Paint, ox: i64, oy: i64) bool {
+    const r = p.rect;
+    const left: i64 = if (p.flags.outward) @as(i64, r.right) - row_arrow_inset - 3 else @as(i64, r.left) + row_arrow_inset;
+    const top = @as(i64, r.top) + @divFloor(@as(i64, r.bottom) - r.top - 1, 2) - row_arrow_rows.len / 2;
+    for (row_arrow_rows, 0..) |n, k| {
+        for (0..n) |x| {
+            if (pic.at(left + @as(i64, @intCast(x)) + ox, top + @as(i64, @intCast(k)) + oy) != black) return false;
+        }
+    }
+    return true;
+}
+
+fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const ox = f.ox;
+    const oy = f.oy;
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        const color = rgbOf(p.color) orelse continue;
+        const r = p.rect;
+        const l: i64 = @as(i64, r.left) + ox;
+        const t: i64 = @as(i64, r.top) + oy;
+        const rr: i64 = @as(i64, r.right) + ox;
+        const b: i64 = @as(i64, r.bottom) + oy;
+        switch (p.part) {
+            .whole => {
+                if (!p.object.kind.is(lw.tree.Node) or isReference(p.object)) continue;
+                judged += 1;
+                if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of expanded node {d} at {any} is not drawn {x:0>6}", .{ p.object.oid, r, color });
+            },
+            .header => {
+                if (isReference(p.object)) continue;
+                judged += 1;
+                const drawn = mostOf(f.pic, l, t, rr, b);
+                if (drawn != color) ctx.fail("a strip of expanded node {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, drawn orelse 0, color });
+            },
+            .node_row => {
+                judged += 1;
+                const line = mostOf(f.pic, l, t, rr, t + 1);
+                const fill = mostOf(f.pic, l, t + 1, rr, if (p.flags.last) b - 1 else b);
+                const bottom = if (p.flags.last) mostOf(f.pic, l, b - 1, rr, b) else line;
+                if (line != color or fill != white or bottom != color) ctx.fail("the node row of terminal {d} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, line orelse 0, fill orelse 0, color });
+                if (!p.object.obj_flags.terminal_holder.coerced and !rowArrowBlack(f.pic, p, ox, oy)) ctx.fail("the node row of terminal {d} at {any} is drawn without its arrow at its {s} end", .{ p.object.oid, r, if (p.flags.outward) "right" else "left" });
+            },
+            else => {},
+        }
+    }
+    if (judged == 0) ctx.skip();
+}
+
 /// DRAFT: The size of the box of a panel terminal not shown as an icon.
 const terminal_box_width = 32;
 const terminal_box_height = 16;
@@ -888,6 +949,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
     .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property and invoke node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 52, .violations = 158, .reason = "45 in the 8 snippets of the third frame that hold such nodes: 23 borders drawn otherwise than 4c4c3d, 19 items filled dddddd and 3 headers drawn cccc99; 71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
+    .{ .name = "snippet_expanded_nodes_drawn", .statement = "in a snippet whose picture frames its content, each expanded node is drawn as the paint list paints it: its border all in the color of its whole row; the strips above and below its node rows mostly in their color; each node row with its top row, and of the lowest its bottom row, mostly in its color, the rest mostly white, and, where its terminal is not coerced, every pixel of its arrow black", .check = .{ .file = expandedNodesDrawn } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 163, .violations = 163, .reason = "50 snippets whose picture is smaller than that in rows or columns; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 159, .reason = "of the 10,811 wires with a route that show in the 630 snippets that frame their content, 9,876 have 8 points to judge and 9,717 of them are drawn along their routes; 96 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 22 in 7 snippets of the third frame, most of them at a terminal of an XNode; and 63 are not found within 4 pixels of it, 3 of them in those 7 snippets" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },

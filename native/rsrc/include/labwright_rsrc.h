@@ -1545,7 +1545,8 @@ typedef enum lw_paint_part : uint8_t {
   // columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
   // then 1 and 6; each pixel it leaves that touches a side of one it covers is black
   LW_PAINT_PART_BROKEN_CROSS = 6,
-  // the strip of a property or invoke node above its rows, inside its border, filled in `color`
+  // the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an
+  // expanded node, that above its node rows and that below them
   LW_PAINT_PART_HEADER = 7,
   // of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide
   // at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
@@ -1554,6 +1555,12 @@ typedef enum lw_paint_part : uint8_t {
   // the node's border: its top row the black line that parts it from what lies above, the rest filled in
   // `color`
   LW_PAINT_PART_ITEM = 9,
+  // the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the
+  // line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right,
+  // 3 pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down,
+  // its columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
+  // `last`, its bottom row a line in `color` too
+  LW_PAINT_PART_NODE_ROW = 10,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -1579,8 +1586,12 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_FROM_TOP 0x200u
 // a coercion dot on the bottom edge of its terminal, pointing up
 #define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
-#define LW_PAINT_FLAGS_UNUSED_11 0xfffff800u
-#define LW_PAINT_FLAGS_UNUSED_11_SHIFT 11
+// a node row of a terminal that gives its node's value, its arrow at its right end
+#define LW_PAINT_FLAGS_OUTWARD 0x800u
+// the lowest node row of its node
+#define LW_PAINT_FLAGS_LAST 0x1000u
+#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
+#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -1650,8 +1661,10 @@ typedef uint32_t lw_terminal_holder_flags;
 #define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_22 0x400000u
 // the terminal hides the picture of the part it owns
 #define LW_TERMINAL_HOLDER_FLAGS_GLYPH_HIDDEN 0x800000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24 0x3000000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24_SHIFT 24
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_24 0x1000000u
+// the terminal is drawn as a row of its node beneath the node's icon, as wide as the node, as an expanded
+// node whose label is `in_node` draws its terminals
+#define LW_TERMINAL_HOLDER_FLAGS_NODE_ROW 0x2000000u
 // a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
 #define LW_TERMINAL_HOLDER_FLAGS_VIEW_AS_ICON 0x4000000u
 #define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27 0xf8000000u
@@ -1694,8 +1707,11 @@ typedef uint32_t lw_label_flags;
 #define LW_LABEL_FLAGS_UNKNOWN_4 0x7f0u
 #define LW_LABEL_FLAGS_UNKNOWN_4_SHIFT 4
 #define LW_LABEL_FLAGS_NO_BACKING 0x800u
-#define LW_LABEL_FLAGS_UNKNOWN_12 0xfffff000u
-#define LW_LABEL_FLAGS_UNKNOWN_12_SHIFT 12
+#define LW_LABEL_FLAGS_UNKNOWN_12 0x1000u
+// the label is drawn inside its node, beneath the node's icon, as an expanded node shows its name
+#define LW_LABEL_FLAGS_IN_NODE 0x2000u
+#define LW_LABEL_FLAGS_UNKNOWN_14 0xffffc000u
+#define LW_LABEL_FLAGS_UNKNOWN_14_SHIFT 14
 
 typedef uint32_t lw_control_flags;
 // the control shows a value and takes none
@@ -3318,8 +3334,9 @@ struct lw_paint {
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   // value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
-  // node, that of its border, as `catalog.node_borders` gives it; of its header, bar and items, as the part
-  // says; the default where the row takes no such color
+  // node, that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its
+  // border; of its header, bar, items and node rows, as the part says; the default where the row takes no
+  // such color
   lw_color color;
 };
 

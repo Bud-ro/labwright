@@ -2212,7 +2212,8 @@ enum LwPaintPart {
   /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
   brokenCross,
 
-  /// the strip of a property or invoke node above its rows, inside its border, filled in `color`
+  /// the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an
+  /// expanded node, that above its node rows and that below them
   header,
 
   /// of a property or invoke node linked to a control, the part of its strip between the boxes 12 pixels wide
@@ -2223,6 +2224,13 @@ enum LwPaintPart {
   /// the node's border: its top row the black line that parts it from what lies above, the rest filled in
   /// `color`
   item,
+
+  /// the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the
+  /// line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right, 3
+  /// pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down, its
+  /// columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
+  /// `last`, its bottom row a line in `color` too
+  nodeRow,
   ;
 
   int get value => index;
@@ -2263,7 +2271,13 @@ extension type const LwPaintFlags(int bits) {
 
   /// a coercion dot on the bottom edge of its terminal, pointing up
   bool get fromBottom => bits & 1024 != 0;
-  int get unused11 => bits >> 11 & 2097151;
+
+  /// a node row of a terminal that gives its node's value, its arrow at its right end
+  bool get outward => bits & 2048 != 0;
+
+  /// the lowest node row of its node
+  bool get last => bits & 4096 != 0;
+  int get unused13 => bits >> 13 & 524287;
 }
 
 /// Values not named here are kept as they are.
@@ -2352,7 +2366,11 @@ extension type const LwTerminalHolderFlags(int bits) {
 
   /// the terminal hides the picture of the part it owns
   bool get glyphHidden => bits & 8388608 != 0;
-  int get unknown24 => bits >> 24 & 3;
+  bool get unknown24 => bits & 16777216 != 0;
+
+  /// the terminal is drawn as a row of its node beneath the node's icon, as wide as the node, as an expanded
+  /// node whose label is `in_node` draws its terminals
+  bool get nodeRow => bits & 33554432 != 0;
 
   /// a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
   bool get viewAsIcon => bits & 67108864 != 0;
@@ -2393,7 +2411,11 @@ extension type const LwLabelFlags(int bits) {
   bool get hidden => bits & 8 != 0;
   int get unknown4 => bits >> 4 & 127;
   bool get noBacking => bits & 2048 != 0;
-  int get unknown12 => bits >> 12 & 1048575;
+  bool get unknown12 => bits & 4096 != 0;
+
+  /// the label is drawn inside its node, beneath the node's icon, as an expanded node shows its name
+  bool get inNode => bits & 8192 != 0;
+  int get unknown14 => bits >> 14 & 262143;
 }
 
 extension type const LwControlFlags(int bits) {
@@ -6237,8 +6259,8 @@ final class LwPaint extends LwView {
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   /// value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node,
-  /// that of its border, as `catalog.node_borders` gives it; of its header, bar and items, as the part says;
-  /// the default where the row takes no such color
+  /// that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of
+  /// its header, bar, items and node rows, as the part says; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

@@ -751,9 +751,12 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (phase == .selector) p.part = .strip;
             const reference = phase == .solid and isReferenceNode(p.object);
             if (reference) p.color = model.Color.of(catalog.nodeBorder(major)).?;
+            const expanded = phase == .solid and isExpanded(p.object);
+            if (expanded) p.color = model.Color.of(@backingInt(ExpandedNode.border)).?;
             if (p.object.class == .panel_terminal) p.color = panelTerminalColor(p.object);
             try out.append(gpa, p);
             if (reference) try referenceRows(gpa, p.object, out);
+            if (expanded) try expandedRows(gpa, p.object, out);
         }
     }
     for (visible) |at| {
@@ -833,6 +836,52 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         if (!geometry.isPositive(r)) continue;
         const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
         try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
+    }
+}
+
+/// DRAFT: The colors in which LabVIEW draws an expanded node: its border and the lines between its node rows, and
+/// what lies inside its border around its node rows.
+const ExpandedNode = enum(u32) { border = 0x3366ff, fill = 0xcce8ff };
+
+/// DRAFT: Whether `o` is a node drawn expanded: its label is drawn inside it, or a terminal of it is a node row.
+fn isExpanded(o: *const Object) bool {
+    if (!isNode(o)) return false;
+    if (o.as.node.label) |l| {
+        if (l.kind == .label and l.obj_flags.label.in_node and !l.obj_flags.label.hidden) return true;
+    }
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind == .terminal_holder and h.obj_flags.terminal_holder.node_row) return true;
+    }
+    return false;
+}
+
+/// DRAFT: The rows of `o`, an expanded node: the strips above and below its node rows, and each node row, inside
+/// its border.
+fn expandedRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    if (!geometry.isPositive(inside)) return;
+    const fill = model.Color.of(@backingInt(ExpandedNode.fill)).?;
+    const line = model.Color.of(@backingInt(ExpandedNode.border)).?;
+    var first = inside.bottom;
+    var last = inside.top;
+    for (o.as.node.terminals.items()) |h| {
+        if (!h.obj_flags.terminal_holder.node_row) continue;
+        const t = h.as.terminal_holder.area;
+        if (t.top < inside.top or t.bottom > inside.bottom) continue;
+        first = @min(first, t.top);
+        last = @max(last, t.bottom);
+    }
+    const above: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
+    if (geometry.isPositive(above)) try out.append(gpa, .{ .object = o, .part = .header, .rect = above, .color = fill });
+    const below: Rect = .{ .top = @max(last, inside.top), .left = inside.left, .bottom = inside.bottom, .right = inside.right };
+    if (last > inside.top and geometry.isPositive(below)) try out.append(gpa, .{ .object = o, .part = .header, .rect = below, .color = fill });
+    for (o.as.node.terminals.items()) |h| {
+        if (!h.obj_flags.terminal_holder.node_row) continue;
+        const t = h.as.terminal_holder.area;
+        const r: Rect = .{ .top = t.top, .left = inside.left, .bottom = t.bottom, .right = inside.right };
+        if (t.top < inside.top or t.bottom > inside.bottom or !geometry.isPositive(r)) continue;
+        try out.append(gpa, .{ .object = h, .part = .node_row, .rect = r, .color = line, .flags = .{ .outward = h.as.terminal_holder.direction == .source, .last = t.bottom == last } });
     }
 }
 
@@ -983,7 +1032,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item, .node_row => {},
         }
     }
 }

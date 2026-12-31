@@ -982,7 +982,11 @@ pub const TerminalHolder = extern struct {
         /// DRAFT: the terminal hides the picture of the part it owns
         glyph_hidden: bool = false,
         // TODO: not decoded.
-        unknown_24: u2 = 0,
+        unknown_24: bool = false,
+        // TODO: named from how it is drawn.
+        /// DRAFT: the terminal is drawn as a row of its node beneath the node's icon, as wide as the node, as an
+        /// expanded node whose label is `in_node` draws its terminals
+        node_row: bool = false,
         /// DRAFT: a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
         view_as_icon: bool = false,
         // TODO: not decoded.
@@ -1266,7 +1270,12 @@ pub const Label = extern struct {
         unknown_4: u7 = 0,
         no_backing: bool = false,
         // TODO: not decoded.
-        unknown_12: u20 = 0,
+        unknown_12: bool = false,
+        // TODO: named from how it is drawn.
+        /// DRAFT: the label is drawn inside its node, beneath the node's icon, as an expanded node shows its name
+        in_node: bool = false,
+        // TODO: not decoded.
+        unknown_14: u18 = 0,
     };
 };
 

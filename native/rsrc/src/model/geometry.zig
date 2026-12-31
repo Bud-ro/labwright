@@ -121,7 +121,8 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
     /// node, that of its border, as `catalog.node_borders`
-    /// gives it; of its header, bar and items, as the part says; the default where the row takes no such color
+    /// gives it, and of an expanded node, that of its border; of its header, bar, items and node rows, as the part
+    /// says; the default where the row takes no such color
     color: Color = .{},
 
     pub const Part = enum(u8) {
@@ -142,7 +143,8 @@ pub const Paint = extern struct {
         /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
         /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
         broken_cross,
-        /// DRAFT: the strip of a property or invoke node above its rows, inside its border, filled in `color`
+        /// DRAFT: the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an
+        /// expanded node, that above its node rows and that below them
         header,
         /// DRAFT: of a property or invoke node linked to a control, the part of its strip between the boxes 12
         /// pixels wide at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
@@ -151,6 +153,12 @@ pub const Paint = extern struct {
         /// parameter, inside the node's border: its top row the black line that parts it from what lies above,
         /// the rest filled in `color`
         item,
+        /// DRAFT: the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row
+        /// the line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right,
+        /// 3 pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down,
+        /// its columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
+        /// `last`, its bottom row a line in `color` too
+        node_row,
     };
 
     pub const Flags = packed struct(u32) {
@@ -176,6 +184,10 @@ pub const Paint = extern struct {
         from_top: bool = false,
         /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
         from_bottom: bool = false,
-        unused_11: u21 = 0,
+        /// DRAFT: a node row of a terminal that gives its node's value, its arrow at its right end
+        outward: bool = false,
+        /// DRAFT: the lowest node row of its node
+        last: bool = false,
+        unused_13: u19 = 0,
     };
 };
