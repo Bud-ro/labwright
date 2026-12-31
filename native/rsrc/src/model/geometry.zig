@@ -193,6 +193,9 @@ pub const Paint = extern struct {
         rounded: bool = false,
         /// DRAFT: a node drawn as rows inside a border, in `color`
         rows: bool = false,
-        unused_13: u19 = 0,
+        /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
+        /// the array: `rect` is moved from the element's cell to that cell
+        cell: bool = false,
+        unused_14: u18 = 0,
     };
 };

@@ -2301,7 +2301,11 @@ extension type const LwPaintFlags(int bits) {
 
   /// a node drawn as rows inside a border, in `color`
   bool get rows => bits & 4096 != 0;
-  int get unused13 => bits >> 13 & 524287;
+
+  /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
+  /// array: `rect` is moved from the element's cell to that cell
+  bool get cell => bits & 8192 != 0;
+  int get unused14 => bits >> 14 & 262143;
 }
 
 /// Values not named here are kept as they are.

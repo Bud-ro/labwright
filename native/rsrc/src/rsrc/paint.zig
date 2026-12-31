@@ -809,6 +809,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.part = .arrow;
         try out.append(gpa, p);
     }
+    const texts = out.items.len;
     for (order) |at| {
         if (phaseOf(rows, at) == .solid) {
             if (RowNode.of(rows[at].object)) |k| {
@@ -828,6 +829,39 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         var p = rowOf(rows[at]);
         p.part = .text;
         try out.append(gpa, p);
+    }
+    const end = out.items.len;
+    for (order) |at| {
+        if (rows[at].constant == none or rows[at].object.class != .array or phaseOf(rows, at) != .structure) continue;
+        try cellTexts(gpa, out, rows[at].object, texts, end);
+    }
+}
+
+/// DRAFT: For each cell of array `a` under a constant but the one its element lies in, a copy of each text row of
+/// `out` from `from` to `to` of an object its element holds or the element itself, moved from the element's cell to
+/// that cell.
+fn cellTexts(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, from: usize, to: usize) error{OutOfMemory}!void {
+    if (a.kind != .control) return;
+    const cells = Cells.of(a) orelse return;
+    const element = a.as.control.ddo_ref.?;
+    for (from..to) |k| {
+        const t = out.items[k];
+        if (t.part != .text) continue;
+        var at: ?*const Object = t.object;
+        while (at) |x| : (at = x.owner) {
+            if (x == element) break;
+        } else continue;
+        for (0..@intCast(cells.down)) |row| {
+            for (0..@intCast(cells.across)) |col| {
+                const c: Cells.Cell = .{ .col = @intCast(col), .row = @intCast(row) };
+                if (std.meta.eql(c, cells.own)) continue;
+                const r = cells.rect(c);
+                var moved = t;
+                moved.flags.cell = true;
+                moved.rect = geometry.shift(t.rect, .{ .h = r.left - cells.element.left, .v = r.top - cells.element.top });
+                try out.append(gpa, moved);
+            }
+        }
     }
 }
 

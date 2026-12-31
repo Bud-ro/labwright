@@ -1610,8 +1610,11 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_ROUNDED 0x800u
 // a node drawn as rows inside a border, in `color`
 #define LW_PAINT_FLAGS_ROWS 0x1000u
-#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
-#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
+// a text row of an object an element of an array under a constant holds, copied into a further cell of the
+// array: `rect` is moved from the element's cell to that cell
+#define LW_PAINT_FLAGS_CELL 0x2000u
+#define LW_PAINT_FLAGS_UNUSED_14 0xffffc000u
+#define LW_PAINT_FLAGS_UNUSED_14_SHIFT 14
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,

@@ -1436,6 +1436,18 @@ class BdDiagramPainter extends CustomPainter {
         _paintLabelBacking(canvas, object);
         return;
       case LwPaintPart.text:
+        if (flags.cell) {
+          if (object.cls != LwObjectClass.textLabel) return;
+          final area = item.object.area;
+          canvas.save();
+          canvas.translate(
+            (item.rect.left - area.left).toDouble(),
+            (item.rect.top - area.top).toDouble(),
+          );
+          _paintCaption(canvas, object);
+          canvas.restore();
+          return;
+        }
         if (_rowTextOf(item.object) case final text?) {
           _paintRowText(canvas, item, text);
         } else {
