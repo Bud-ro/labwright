@@ -376,19 +376,23 @@ class BdRenderStyle {
   const BdRenderStyle({
     this.booleanGreen = const Color(0xFF007F00),
     this.picturePhase = kNoHatchOffset,
-    this.wireCycleOffset = kNoHatchOffset,
-    this.errorBraidOffset = kNoHatchOffset,
   });
 
   final Color booleanGreen;
 
-  /// The offset from the heap's origin that the patterns whose phase the file does not store, and the dots of a
-  /// boolean wire, repeat from in this picture.
+  /// The offset from the heap's origin that the patterns whose phase the file does not store, the dots of a
+  /// boolean wire, the four-pixel cycles of other wires and the stripes of an error cluster's braid repeat from in
+  /// this picture.
   final GlobalHatchOffset picturePhase;
 
-  final GlobalHatchOffset wireCycleOffset;
+  /// The offset along a run at which the four-pixel cycles of wires repeat at [picturePhase].
+  GlobalHatchOffset get wireCycleOffset =>
+      (x: (picturePhase.x + 2 * picturePhase.y + _cycleBase) % 4, y: 0);
 
-  final GlobalHatchOffset errorBraidOffset;
+  /// The offset along a run at which the stripes of an error cluster's braid repeat at [picturePhase].
+  int get errorBraidPhase => (picturePhase.x + picturePhase.y + _cycleBase) % 4;
+
+  static const _cycleBase = 2;
 }
 
 const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
@@ -2667,7 +2671,7 @@ class BdDiagramPainter extends CustomPainter {
                 ? olive
                 : ch == '#'
                 ? black
-                : (bdErrorStripe(x, y, this.style.errorBraidOffset.x)
+                : (bdErrorStripe(x, y, this.style.errorBraidPhase)
                       ? black
                       : yellow);
             canvas.drawRect(Rect.fromLTWH(cx - 2 + c, cy - 2 + r, 1, 1), paint);
@@ -2857,7 +2861,7 @@ class BdDiagramPainter extends CustomPainter {
           final (x, y) = abs(v, 0);
           canvas.drawRect(
             px(v, 0),
-            bdErrorStripe(x, y, this.style.errorBraidOffset.x) ? black : yellow,
+            bdErrorStripe(x, y, this.style.errorBraidPhase) ? black : yellow,
           );
         }
       case LwWireLook.braid || LwWireLook.waveform:

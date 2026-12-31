@@ -44,10 +44,10 @@ class BdRaster {
   );
 }
 
-/// The phase of a picture that the patterns the paint list repeats from a point the file does not store, and the
-/// dots of boolean wires, share: of the offsets from the heap's origin, the one at which the reference pixels they
-/// cover are most often of the color most pixels of the same pattern and letter, or of the dots and of the gaps
-/// between them, are.
+/// The phase of a picture that the patterns the paint list repeats from a point the file does not store, the dots of
+/// boolean wires, the four-pixel cycles of other wires and the stripes of error clusters' braids share: of the
+/// offsets from the heap's origin, the one at which the reference pixels they cover are most often of the color most
+/// pixels of the same pattern and letter, or of the inked and the blank pixels of the same wire look, are.
 GlobalHatchOffset derivePicturePhase({
   required BdScene scene,
   required BdRaster raster,
@@ -77,15 +77,16 @@ GlobalHatchOffset derivePicturePhase({
           !item.flags.disabled)
         item,
   ];
-  final dots = [
+  final runs = [
     for (final item in scene.paint)
-      if (item.part == LwPaintPart.whole &&
-          item.object.wire != null &&
-          LwWireLook.of(item.icon) == LwWireLook.dotted)
-        for (final g in item.object.wire!.segments)
-          if (g.from.h == g.to.h || g.from.v == g.to.v) g,
+      if (item.part == LwPaintPart.whole && item.object.wire != null)
+        if (_phased(LwWireLook.of(item.icon)) case final look?)
+          for (final g in item.object.wire!.segments)
+            if (g.from.v == g.to.v ||
+                (g.from.h == g.to.h && look != LwWireLook.braid))
+              (look, g),
   ];
-  if (rows.isEmpty && dots.isEmpty) return kNoHatchOffset;
+  if (rows.isEmpty && runs.isEmpty) return kNoHatchOffset;
   const period = 4;
   var best = -1;
   var phase = kNoHatchOffset;
@@ -114,7 +115,8 @@ GlobalHatchOffset derivePicturePhase({
           }
         }
       }
-      for (final g in dots) {
+      final style = BdRenderStyle(picturePhase: (x: dx, y: dy));
+      for (final (look, g) in runs) {
         final horizontal = g.from.v == g.to.v;
         final lo =
             math.min(
@@ -128,9 +130,36 @@ GlobalHatchOffset derivePicturePhase({
               horizontal ? g.to.h : g.to.v,
             ) -
             3;
+        final (bandLo, bandHi) = switch (look) {
+          LwWireLook.zigzag => (-1, 0),
+          LwWireLook.chain => (-1, 1),
+          LwWireLook.chainWide => (-2, 1),
+          _ => (0, 0),
+        };
         for (var t = lo; t <= hi; t++) {
-          final x = horizontal ? t : g.from.h, y = horizontal ? g.from.v : t;
-          count(-1, (x + y + dx + dy).isEven ? 'dot' : 'gap', reference(x, y));
+          for (var band = bandLo; band <= bandHi; band++) {
+            final x = horizontal ? t : g.from.h + band;
+            final y = horizontal ? g.from.v + band : t;
+            final cycle = x + ((y & 1) << 1) + style.wireCycleOffset.x;
+            final inked = switch (look) {
+              LwWireLook.dotted => (x + y + dx + dy).isEven,
+              LwWireLook.errorBraid => bdErrorStripe(
+                x,
+                y,
+                style.errorBraidPhase,
+              ),
+              LwWireLook.braid => cycle % 4 >= 2,
+              _ => cycle % 4 != 0,
+            };
+            final c = reference(x, y);
+            final error = look == LwWireLook.errorBraid;
+            final expected = inked
+                ? (error ? _black : c)
+                : (error ? _yellow : _white);
+            if (c == expected) {
+              count(-1 - look.index, inked ? 'ink' : 'blank', c);
+            }
+          }
         }
       }
       var score = 0;
@@ -146,197 +175,19 @@ GlobalHatchOffset derivePicturePhase({
   return phase;
 }
 
-GlobalHatchOffset deriveWireCycleOffset({
-  required BdScene scene,
-  required BdRaster raster,
-  required BdRegistration registration,
-  required Uint8List referenceRgba,
-  required int width,
-  required int height,
-}) {
-  int refPixel(int rx, int ry) {
-    if (rx < 0 || ry < 0 || rx >= width || ry >= height) return -1;
-    final i = (ry * width + rx) * 4;
-    return (referenceRgba[i] << 16) |
-        (referenceRgba[i + 1] << 8) |
-        referenceRgba[i + 2];
-  }
+const _black = 0x000000, _yellow = 0xffff00, _white = 0xffffff;
 
-  final score = List.filled(4, 0);
-  var samples = 0;
-  for (final item in scene.paint) {
-    final wire = item.object;
-    if (item.part != LwPaintPart.whole || wire.wire == null) continue;
-    final style = LwWireLook.of(item.icon);
-    if (style == LwWireLook.braid) continue;
-    final cycle = kBdWireStrokeCycles[style];
-    final stylePhase = kBdWireCyclePhase[style];
-    if (cycle == null || stylePhase == null || cycle.length != 4) continue;
-    final legs = [
-      for (final segment in wire.wire!.segments)
-        [
-          (x: segment.from.h, y: segment.from.v),
-          (x: segment.to.h, y: segment.to.v),
-        ],
-    ];
-    for (final leg in legs) {
-      for (var s = 0; s + 1 < leg.length; s++) {
-        final a = leg[s], b = leg[s + 1];
-        if (a.x == b.x && (a.y - b.y).abs() >= 14) {
-          final vlo = math.min(a.y, b.y) + 3, vhi = math.max(a.y, b.y) - 3;
-          int rxOf(num x) =>
-              ((x - raster.content.left) * registration.scale + registration.dx)
-                  .round();
-          int ryOf(num y) =>
-              ((y - raster.content.top) * registration.scale + registration.dy)
-                  .round();
-          final bands = switch (style) {
-            LwWireLook.zigzag => const [-1, 0],
-            LwWireLook.chain => const [-1, 0, 1],
-            _ => const [-2, -1, 0, 1],
-          };
-          final counts = <int, int>{};
-          for (var y = vlo; y <= vhi; y++) {
-            for (var bit = -2; bit <= 2; bit++) {
-              final c = refPixel(rxOf(a.x + bit), ryOf(y));
-              if (c != 0xffffff && c != -1) counts[c] = (counts[c] ?? 0) + 1;
-            }
-          }
-          if (counts.isEmpty) continue;
-          final ink =
-              (counts.entries.toList()
-                    ..sort((p, q) => q.value.compareTo(p.value)))
-                  .first
-                  .key;
-          for (var y = vlo; y <= vhi; y++) {
-            var clean = true;
-            for (var bit = -2; bit <= 2; bit++) {
-              final c = refPixel(rxOf(a.x + bit), ryOf(y));
-              if (c != 0xffffff && c != ink) clean = false;
-            }
-            if (!clean) continue;
-            samples += bands.length;
-            for (var cand = 0; cand < 4; cand++) {
-              for (final band in bands) {
-                final x = a.x + band;
-                final predicted = (x + ((y & 1) << 1) + cand) % 4 != 0;
-                final observed = refPixel(rxOf(x), ryOf(y)) == ink;
-                score[cand] += predicted == observed ? 1 : -1;
-              }
-            }
-          }
-          continue;
-        }
-        if (a.y != b.y || (a.x - b.x).abs() < 14) continue;
-        final lo = math.min(a.x, b.x) + 3, hi = math.max(a.x, b.x) - 3;
-        int rxOf(num x) =>
-            ((x - raster.content.left) * registration.scale + registration.dx)
-                .round();
-        int ryOf(num y) =>
-            ((y - raster.content.top) * registration.scale + registration.dy)
-                .round();
-        final counts = <int, int>{};
-        for (var x = lo; x <= hi; x++) {
-          for (var bit = -2; bit <= 2; bit++) {
-            final c = refPixel(rxOf(x), ryOf(a.y + bit));
-            if (c != 0xffffff && c != -1) counts[c] = (counts[c] ?? 0) + 1;
-          }
-        }
-        if (counts.isEmpty) continue;
-        final ink =
-            (counts.entries.toList()
-                  ..sort((p, q) => q.value.compareTo(p.value)))
-                .first
-                .key;
-        for (var x = lo; x <= hi; x++) {
-          var clean = true;
-          for (var bit = -2; bit <= 2; bit++) {
-            final c = refPixel(rxOf(x), ryOf(a.y + bit));
-            if (c != 0xffffff && c != ink) clean = false;
-          }
-          if (!clean) continue;
-          samples += 5;
-          for (var px = 0; px < 4; px++) {
-            final mask = cycle[(x + ((a.y & 1) << 1) + stylePhase + px) % 4];
-            for (var bit = 0; bit < 5; bit++) {
-              final inked = refPixel(rxOf(x), ryOf(a.y + bit - 2)) == ink;
-              score[px] += inked == ((mask >> bit) & 1 != 0) ? 1 : -1;
-            }
-          }
-        }
-      }
-    }
-  }
-  if (samples == 0) return kNoHatchOffset;
-  var bestX = 0, best = -samples - 1, second = -samples - 1;
-  for (var px = 0; px < 4; px++) {
-    if (score[px] > best) {
-      second = best;
-      best = score[px];
-      bestX = px;
-    } else if (score[px] > second) {
-      second = score[px];
-    }
-  }
-  if (best < samples ~/ 2 || best == second) return kNoHatchOffset;
-  return (x: bestX, y: 0);
-}
-
-/// The phase of the stripes of the error clusters' braids in a reference picture: of the pixels of the middle rows
-/// of their straight runs that are black or yellow, the phase along which most are black where [bdErrorStripe]
-/// says.
-GlobalHatchOffset deriveErrorBraidOffset({
-  required BdScene scene,
-  required BdRaster raster,
-  required BdRegistration registration,
-  required Uint8List referenceRgba,
-  required int width,
-  required int height,
-}) {
-  final score = List.filled(4, 0);
-  var samples = 0;
-  for (final item in scene.paint) {
-    final wire = item.object;
-    if (item.part != LwPaintPart.whole ||
-        wire.wire == null ||
-        LwWireLook.of(item.icon) != LwWireLook.errorBraid) {
-      continue;
-    }
-    for (final segment in wire.wire!.segments) {
-      final a = segment.from, b = segment.to;
-      final horizontal = a.v == b.v;
-      if (!horizontal && a.h != b.h) continue;
-      final lo = math.min(horizontal ? a.h : a.v, horizontal ? b.h : b.v) + 3;
-      final hi = math.max(horizontal ? a.h : a.v, horizontal ? b.h : b.v) - 3;
-      for (var t = lo; t <= hi; t++) {
-        final x = horizontal ? t : a.h, y = horizontal ? a.v : t;
-        final rx =
-            ((x - raster.content.left) * registration.scale + registration.dx)
-                .round();
-        final ry =
-            ((y - raster.content.top) * registration.scale + registration.dy)
-                .round();
-        if (rx < 0 || ry < 0 || rx >= width || ry >= height) continue;
-        final i = (ry * width + rx) * 4;
-        final c =
-            referenceRgba[i] << 16 |
-            referenceRgba[i + 1] << 8 |
-            referenceRgba[i + 2];
-        if (c != 0x000000 && c != 0xffff00) continue;
-        samples++;
-        for (var phase = 0; phase < 4; phase++) {
-          score[phase] += bdErrorStripe(x, y, phase) == (c == 0) ? 1 : -1;
-        }
-      }
-    }
-  }
-  if (samples == 0) return kNoHatchOffset;
-  var best = 0;
-  for (var phase = 1; phase < 4; phase++) {
-    if (score[phase] > score[best]) best = phase;
-  }
-  return (x: best, y: 0);
-}
+/// The looks of wire whose pixels along a run repeat at the phase of the picture, of a braid only along a
+/// horizontal run; null for another look.
+LwWireLook? _phased(LwWireLook look) => switch (look) {
+  LwWireLook.dotted ||
+  LwWireLook.errorBraid ||
+  LwWireLook.braid ||
+  LwWireLook.zigzag ||
+  LwWireLook.chain ||
+  LwWireLook.chainWide => look,
+  _ => null,
+};
 
 Future<BdRaster?> rasterizeBlockDiagram(
   DiagramScene table, {
@@ -1545,26 +1396,8 @@ class _BdOracleViewState extends State<BdOracleView>
           width: reference.image.width,
           height: reference.image.height,
         ),
-        wireCycleOffset: deriveWireCycleOffset(
-          scene: scene,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: reference.image.width,
-          height: reference.image.height,
-        ),
-        errorBraidOffset: deriveErrorBraidOffset(
-          scene: scene,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: reference.image.width,
-          height: reference.image.height,
-        ),
       );
-      if (style.picturePhase != kNoHatchOffset ||
-          style.wireCycleOffset != kNoHatchOffset ||
-          style.errorBraidOffset != kNoHatchOffset) {
+      if (style.picturePhase != kNoHatchOffset) {
         final rephased = await render(
           maxDimension: widget.maxDimension,
           scale: 1.0,

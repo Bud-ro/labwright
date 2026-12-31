@@ -895,7 +895,7 @@ void main() {
           scale: 1.0,
           margin: 2,
           style: BdRenderStyle(
-            wireCycleOffset: deriveWireCycleOffset(
+            picturePhase: derivePicturePhase(
               scene: phaseScene,
               raster: raster,
               registration: reg,

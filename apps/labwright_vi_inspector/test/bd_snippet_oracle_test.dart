@@ -132,21 +132,38 @@ void main() {
         final document = documentOfPng(bytes)!;
         final table = DiagramScene.of(document);
         final scene = BdScene(table);
-        final raster = (await rasterizeBlockDiagram(
-          table,
-          objectImages: await objectImagesOf(table),
-          scale: 1.0,
-          margin: 2,
-          scene: scene,
-        ))!;
+        final images = await objectImagesOf(table);
+        Future<BdRaster> render(BdRenderStyle style) async =>
+            (await rasterizeBlockDiagram(
+              table,
+              objectImages: images,
+              scale: 1.0,
+              margin: 2,
+              scene: scene,
+              style: style,
+            ))!;
         final reference = await decodeReferenceImage(bytes);
-        final result = await compareToReference(
+        Future<BdOracleResult> compare(BdRaster raster) => compareToReference(
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
           anchorRects: bdStructureAnchorRects(scene, raster),
           exactRects: bdFunctionIconRects(scene, raster),
         );
+        var raster = await render(const BdRenderStyle());
+        var result = await compare(raster);
+        final phase = derivePicturePhase(
+          scene: scene,
+          raster: raster,
+          registration: result.registration,
+          referenceRgba: result.referenceRgba,
+          width: reference.image.width,
+          height: reference.image.height,
+        );
+        if (phase != kNoHatchOffset) {
+          raster = await render(BdRenderStyle(picturePhase: phase));
+          result = await compare(raster);
+        }
         reference.image.dispose();
         final reg = result.registration;
         final w = result.reference.width;

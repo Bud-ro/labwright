@@ -10,13 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart'
-    show
-        BdRaster,
-        BdRegistration,
-        deriveErrorBraidOffset,
-        derivePicturePhase,
-        deriveWireCycleOffset,
-        imageToPng;
+    show BdRaster, BdRegistration, derivePicturePhase, imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -528,28 +522,8 @@ BdRenderStyle? _phaseOf(
         width: width,
         height: height,
       ),
-      wireCycleOffset: deriveWireCycleOffset(
-        scene: scene,
-        raster: raster,
-        registration: registration,
-        referenceRgba: rgba,
-        width: width,
-        height: height,
-      ),
-      errorBraidOffset: deriveErrorBraidOffset(
-        scene: scene,
-        raster: raster,
-        registration: registration,
-        referenceRgba: rgba,
-        width: width,
-        height: height,
-      ),
     );
-    return style.picturePhase == kNoHatchOffset &&
-            style.wireCycleOffset == kNoHatchOffset &&
-            style.errorBraidOffset == kNoHatchOffset
-        ? null
-        : style;
+    return style.picturePhase == kNoHatchOffset ? null : style;
   } finally {
     scene.dispose();
   }
@@ -559,7 +533,7 @@ const _hatchRow = 'pattern:caseStructure';
 
 String _phaseText(BdRenderStyle? s) => s == null
     ? '0'
-    : '${s.picturePhase.x},${s.picturePhase.y}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
+    : '${s.picturePhase.x},${s.picturePhase.y}/${s.wireCycleOffset.x}/${s.errorBraidPhase}';
 
 Future<ui.Image> _render(
   DiagramScene table,
@@ -1082,13 +1056,13 @@ void main() {
         ),
         (
           '55 605 15 2 5',
-          141626076,
+          141597683,
           5261,
           '14398/21942',
           300,
           '6074/7239',
           9,
-          60,
+          66,
           '5753/5818',
         ),
       );

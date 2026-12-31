@@ -137,7 +137,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       anchorRects: bdStructureAnchorRects(scene, raster),
       exactRects: bdFunctionIconRects(scene, raster),
     );
-    final wirePhase = deriveWireCycleOffset(
+    final wirePhase = derivePicturePhase(
       scene: scene,
       raster: raster,
       registration: result.registration,
@@ -145,7 +145,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       width: reference.image.width,
       height: reference.image.height,
     );
-    final style = BdRenderStyle(wireCycleOffset: wirePhase);
+    final style = BdRenderStyle(picturePhase: wirePhase);
     final rephased = (await rasterizeBlockDiagram(
       table,
       objectImages: facades,
@@ -239,7 +239,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       off: totalOff,
       missing: ink.missing,
       excludedText: ink.excludedText,
-      detail: 'wireCycleOffset=$wirePhase ${imperfect.join(" ")}',
+      detail: 'picturePhase=$wirePhase ${imperfect.join(" ")}',
     );
     raster.image.dispose();
     rephased.image.dispose();
