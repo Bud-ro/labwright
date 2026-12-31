@@ -2515,9 +2515,12 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .tag, .wire = 0x7f007f, .terminal = 0x7f007f, .constant = 0x7f007f },
     .{ .ink = .fixed_point, .wire = 0x666699, .terminal = 0x666699, .constant = 0x666699 },
     .{ .ink = .picture, .wire = 0x0000ff, .terminal = 0x0000ff, .constant = 0x0000ff },
+    // TODO: few pictures draw a waveform constant; its constant color is not proven.
     .{ .ink = .waveform, .wire = 0x990000, .terminal = 0x993300, .constant = 0xff00ff },
     .{ .ink = .time_stamp, .wire = 0x990000, .terminal = 0x990000, .constant = 0x893000 },
+    // TODO: few pictures draw a terminal or a constant of digital data; those two colors are not proven.
     .{ .ink = .digital, .wire = 0x007f00, .terminal = 0x007f00, .constant = 0xff00ff },
+    // TODO: no picture draws a constant of dynamic data; its constant color is not proven.
     .{ .ink = .dynamic_data, .wire = 0x00007f, .terminal = 0x00007f, .constant = 0x00007f },
 };
 
