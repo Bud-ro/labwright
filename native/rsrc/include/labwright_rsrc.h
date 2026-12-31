@@ -46,6 +46,7 @@ typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
 typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
 typedef struct lw_slice_catalog_type_color lw_slice_catalog_type_color;
 typedef struct lw_slice_catalog_terminal_picture lw_slice_catalog_terminal_picture;
+typedef struct lw_slice_catalog_function_icon lw_slice_catalog_function_icon;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -89,6 +90,7 @@ typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
 typedef struct lw_catalog_system_color lw_catalog_system_color;
 typedef struct lw_catalog_type_color lw_catalog_type_color;
 typedef struct lw_catalog_terminal_picture lw_catalog_terminal_picture;
+typedef struct lw_catalog_function_icon lw_catalog_function_icon;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -2158,6 +2160,11 @@ struct lw_slice_catalog_terminal_picture {
   size_t len;
 };
 
+struct lw_slice_catalog_function_icon {
+  const lw_catalog_function_icon *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2201,6 +2208,8 @@ struct lw_catalog {
   lw_slice_catalog_type_color type_colors;
   // the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
   lw_slice_catalog_terminal_picture terminal_pictures;
+  // the pictures LabVIEW draws for built-in functions and nodes that grow, by the facts of their nodes
+  lw_slice_catalog_function_icon function_icons;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2550,6 +2559,23 @@ struct lw_catalog_terminal_picture {
   lw_type_code element;
   bool indicator;
   lw_slice_u8 rows;
+};
+
+// The picture LabVIEW draws for the nodes of a built-in function, or of a node that grows, that have the
+// facts of the row: the class of the node; of a built-in function its prim_res_id; of a node that grows the
+// count of its terminal holders, of which those whose terminal concatenates in `concatenate`, a bit for each
+// by its place among them, and the size of the picture its area; the bits of its obj_flags that
+// `obj_flags_mask` holds equal to `obj_flags`; and a file of `from_major` or later. A PNG file, transparent
+// outside the picture.
+struct lw_catalog_function_icon {
+  lw_object_class class_;
+  uint32_t function;
+  uint8_t terminals;
+  uint32_t concatenate;
+  uint32_t obj_flags;
+  uint32_t obj_flags_mask;
+  uint8_t from_major;
+  lw_slice_u8 png;
 };
 
 struct lw_slice_stamp {
@@ -4819,7 +4845,11 @@ static_assert(sizeof(lw_slice_catalog_terminal_picture) == 16, "lw_slice_catalog
 static_assert(alignof(lw_slice_catalog_terminal_picture) == 8, "lw_slice_catalog_terminal_picture");
 static_assert(offsetof(lw_slice_catalog_terminal_picture, ptr) == 0, "lw_slice_catalog_terminal_picture.ptr");
 static_assert(offsetof(lw_slice_catalog_terminal_picture, len) == 8, "lw_slice_catalog_terminal_picture.len");
-static_assert(sizeof(lw_catalog) == 312, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_function_icon) == 16, "lw_slice_catalog_function_icon");
+static_assert(alignof(lw_slice_catalog_function_icon) == 8, "lw_slice_catalog_function_icon");
+static_assert(offsetof(lw_slice_catalog_function_icon, ptr) == 0, "lw_slice_catalog_function_icon.ptr");
+static_assert(offsetof(lw_slice_catalog_function_icon, len) == 8, "lw_slice_catalog_function_icon.len");
+static_assert(sizeof(lw_catalog) == 328, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -4841,6 +4871,7 @@ static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palet
 static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_colors");
 static_assert(offsetof(lw_catalog, type_colors) == 280, "lw_catalog.type_colors");
 static_assert(offsetof(lw_catalog, terminal_pictures) == 296, "lw_catalog.terminal_pictures");
+static_assert(offsetof(lw_catalog, function_icons) == 312, "lw_catalog.function_icons");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5042,6 +5073,16 @@ static_assert(offsetof(lw_catalog_terminal_picture, code) == 0, "lw_catalog_term
 static_assert(offsetof(lw_catalog_terminal_picture, element) == 1, "lw_catalog_terminal_picture.element");
 static_assert(offsetof(lw_catalog_terminal_picture, indicator) == 2, "lw_catalog_terminal_picture.indicator");
 static_assert(offsetof(lw_catalog_terminal_picture, rows) == 8, "lw_catalog_terminal_picture.rows");
+static_assert(sizeof(lw_catalog_function_icon) == 48, "lw_catalog_function_icon");
+static_assert(alignof(lw_catalog_function_icon) == 8, "lw_catalog_function_icon");
+static_assert(offsetof(lw_catalog_function_icon, class_) == 0, "lw_catalog_function_icon.class");
+static_assert(offsetof(lw_catalog_function_icon, function) == 4, "lw_catalog_function_icon.function");
+static_assert(offsetof(lw_catalog_function_icon, terminals) == 8, "lw_catalog_function_icon.terminals");
+static_assert(offsetof(lw_catalog_function_icon, concatenate) == 12, "lw_catalog_function_icon.concatenate");
+static_assert(offsetof(lw_catalog_function_icon, obj_flags) == 16, "lw_catalog_function_icon.obj_flags");
+static_assert(offsetof(lw_catalog_function_icon, obj_flags_mask) == 20, "lw_catalog_function_icon.obj_flags_mask");
+static_assert(offsetof(lw_catalog_function_icon, from_major) == 24, "lw_catalog_function_icon.from_major");
+static_assert(offsetof(lw_catalog_function_icon, png) == 32, "lw_catalog_function_icon.png");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

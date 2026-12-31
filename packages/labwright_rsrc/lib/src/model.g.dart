@@ -2926,6 +2926,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct systemColors;
   external LwSliceStruct typeColors;
   external LwSliceStruct terminalPictures;
+  external LwSliceStruct functionIcons;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3005,6 +3006,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogTerminalPicture> get terminalPictures =>
       LwSlice<LwCatalogTerminalPicture>._(address + 296, 24, LwCatalogTerminalPicture._, _owner);
 
+  /// the pictures LabVIEW draws for built-in functions and nodes that grow, by the facts of their nodes
+  List<LwCatalogFunctionIcon> get functionIcons =>
+      LwSlice<LwCatalogFunctionIcon>._(address + 312, 48, LwCatalogFunctionIcon._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3027,6 +3032,7 @@ final class LwCatalog extends LwView {
     ('system_colors', _refs('CatalogSystemColor', systemColors)),
     ('type_colors', _refs('CatalogTypeColor', typeColors)),
     ('terminal_pictures', _refs('CatalogTerminalPicture', terminalPictures)),
+    ('function_icons', _refs('CatalogFunctionIcon', functionIcons)),
   ];
 }
 
@@ -3925,6 +3931,55 @@ final class LwCatalogTerminalPicture extends LwView {
     ('element', element),
     ('indicator', indicator),
     ('rows', rows),
+  ];
+}
+
+final class LwCatalogFunctionIconStruct extends Struct {
+  @Uint16()
+  external int class$;
+  @Uint32()
+  external int function;
+  @Uint8()
+  external int terminals;
+  @Uint32()
+  external int concatenate;
+  @Uint32()
+  external int objFlags;
+  @Uint32()
+  external int objFlagsMask;
+  @Uint8()
+  external int fromMajor;
+  external LwSliceStruct png;
+}
+
+/// The picture LabVIEW draws for the nodes of a built-in function, or of a node that grows, that have the
+/// facts of the row: the class of the node; of a built-in function its prim_res_id; of a node that grows the
+/// count of its terminal holders, of which those whose terminal concatenates in `concatenate`, a bit for each
+/// by its place among them, and the size of the picture its area; the bits of its obj_flags that
+/// `obj_flags_mask` holds equal to `obj_flags`; and a file of `from_major` or later. A PNG file, transparent
+/// outside the picture.
+final class LwCatalogFunctionIcon extends LwView {
+  LwCatalogFunctionIcon._(super.address, super.owner) : super._();
+
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
+  int get function => _u32(address + 4);
+  int get terminals => _u8(address + 8);
+  int get concatenate => _u32(address + 12);
+  int get objFlags => _u32(address + 16);
+  int get objFlagsMask => _u32(address + 20);
+  int get fromMajor => _u8(address + 24);
+  Uint8List get png => _u8s(address + 32, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('class', class$),
+    ('function', function),
+    ('terminals', terminals),
+    ('concatenate', concatenate),
+    ('obj_flags', objFlags),
+    ('obj_flags_mask', objFlagsMask),
+    ('from_major', fromMajor),
+    ('png', png),
   ];
 }
 
@@ -9729,6 +9784,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
   'CatalogTypeColor' => LwCatalogTypeColor._(address, owner).memberValues,
   'CatalogTerminalPicture' => LwCatalogTerminalPicture._(address, owner).memberValues,
+  'CatalogFunctionIcon' => LwCatalogFunctionIcon._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -9928,6 +9984,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
   'CatalogTypeColor': sizeOf<LwCatalogTypeColorStruct>(),
   'CatalogTerminalPicture': sizeOf<LwCatalogTerminalPictureStruct>(),
+  'CatalogFunctionIcon': sizeOf<LwCatalogFunctionIconStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

@@ -1298,7 +1298,7 @@
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
    {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":312,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":328,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1318,7 +1318,8 @@
    {"name":"icon_palettes","type":{"slice":{"ref":"CatalogIconPalette"}},"offset":248,"doc":"the colors of the pixels of an icon at each depth"},
    {"name":"system_colors","type":{"slice":{"ref":"CatalogSystemColor"}},"offset":264,"doc":"the color LabVIEW draws for each system color whose color is established"},
    {"name":"type_colors","type":{"slice":{"ref":"CatalogTypeColor"}},"offset":280,"doc":"the color LabVIEW draws a wire in for each kind of value it carries"},
-   {"name":"terminal_pictures","type":{"slice":{"ref":"CatalogTerminalPicture"}},"offset":296,"doc":"the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction"}]},
+   {"name":"terminal_pictures","type":{"slice":{"ref":"CatalogTerminalPicture"}},"offset":296,"doc":"the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction"},
+   {"name":"function_icons","type":{"slice":{"ref":"CatalogFunctionIcon"}},"offset":312,"doc":"the pictures LabVIEW draws for built-in functions and nodes that grow, by the facts of their nodes"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1476,6 +1477,15 @@
    {"name":"element","type":{"ref":"TypeCode"},"offset":1},
    {"name":"indicator","type":"bool","offset":2},
    {"name":"rows","type":"text","offset":8}]},
+  {"kind":"struct","name":"CatalogFunctionIcon","c_name":"lw_catalog_function_icon","size":48,"align":8,"doc":"The picture LabVIEW draws for the nodes of a built-in function, or of a node that grows, that have the facts of the row: the class of the node; of a built-in function its prim_res_id; of a node that grows the count of its terminal holders, of which those whose terminal concatenates in `concatenate`, a bit for each by its place among them, and the size of the picture its area; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a file of `from_major` or later. A PNG file, transparent outside the picture.","members":[
+   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
+   {"name":"function","type":"u32","offset":4},
+   {"name":"terminals","type":"u8","offset":8},
+   {"name":"concatenate","type":"u32","offset":12},
+   {"name":"obj_flags","type":"u32","offset":16},
+   {"name":"obj_flags_mask","type":"u32","offset":20},
+   {"name":"from_major","type":"u8","offset":24},
+   {"name":"png","type":{"slice":"u8"},"offset":32}]},
   {"kind":"struct","name":"Settings","c_name":"lw_settings","size":164,"align":4,"doc":"The settings of a VI or control, which VI Properties shows, and the bits LabVIEW keeps beside them.","members":[
    {"name":"version","type":{"ref":"Version"},"offset":0,"doc":"the version of LabVIEW whose layout the settings follow"},
    {"name":"status","type":{"ref":"SettingsStatus"},"offset":8},
