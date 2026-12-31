@@ -497,8 +497,8 @@ fn drawable(rows: []const Row, at: u32) bool {
     return !scaffolding(rows, at);
 }
 
-/// DRAFT: Of each terminal on a structure's border that draws a picture and that no wire terminal covers, the row
-/// of the structure it is painted after.
+/// DRAFT: Of each terminal on the border of a structure that `drawsGlyphs` that draws a picture and that no wire
+/// terminal covers, the row of the structure it is painted after.
 fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
     var squares: std.ArrayList(Rect) = .empty;
     defer squares.deinit(gpa);
@@ -518,13 +518,22 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
         } else false;
         if (hidden) continue;
         const p = ancestor(rows, @intCast(k), terminal_limit, isStructure) orelse continue;
-        if (!rows[p].keep) continue;
+        if (!rows[p].keep or !drawsGlyphs(rows[p].object)) continue;
         const covered = for (squares.items) |q| {
             if (std.meta.eql(q, t.area)) break true;
         } else false;
         if (covered) continue;
         rows[k].glyph_of = p;
     }
+}
+
+/// DRAFT: Whether LabVIEW draws the pictures of the terminals on the border of structure `o`: of a For or While
+/// Loop, a case structure, a flat sequence or a disable structure.
+fn drawsGlyphs(o: *const Object) bool {
+    return switch (o.class) {
+        .for_loop, .while_loop, .case_structure, .flat_sequence, .disable_structure => true,
+        else => false,
+    };
 }
 
 /// DRAFT: Whether `h` is a terminal whose part `o` is, and which hides the picture of its part.

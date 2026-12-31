@@ -1401,7 +1401,7 @@ class BdDiagramPainter extends CustomPainter {
     }
     if (flags.shellWrap) return;
     if (flags.glyph) {
-      _paintGlyph(canvas, item, object);
+      _paintGlyph(canvas, item);
       return;
     }
     if (flags.wireTerminal) {
@@ -1563,30 +1563,12 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  static const Set<LwObjectClass> _glyphStructures = {
-    LwObjectClass.forLoop,
-    LwObjectClass.whileLoop,
-    LwObjectClass.caseStructure,
-    LwObjectClass.flatSequence,
-    LwObjectClass.disableStructure,
-  };
-
-  void _paintGlyph(Canvas canvas, LwPaint item, SceneObject object) {
-    var owner = scene.table.parentOf(object);
-    while (owner != null && owner.structure == null) {
-      owner = scene.table.parentOf(owner);
-    }
-    final bmp = item.object.terminal?.termBmps;
-    if (owner == null || !_glyphStructures.contains(owner.cls) || bmp == null) {
-      return;
-    }
-    _drawStructureTerminal(
-      canvas,
-      sceneRect(item.rect).shift(-origin),
-      bmp,
-      disabled: item.flags.disabled,
-    );
-  }
+  void _paintGlyph(Canvas canvas, LwPaint item) => _drawStructureTerminal(
+    canvas,
+    sceneRect(item.rect).shift(-origin),
+    item.object.terminal!.termBmps,
+    disabled: item.flags.disabled,
+  );
 
   void _paintCoercionDot(Canvas canvas, LwPaint item) {
     final r = sceneRect(item.rect).shift(-origin);
