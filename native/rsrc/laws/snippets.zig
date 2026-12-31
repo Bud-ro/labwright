@@ -1270,6 +1270,38 @@ fn filmBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw
     if (ctx.judged == 0) ctx.skip();
 }
 
+fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |p, k| {
+        const o = p.object;
+        if (p.part != .pattern or p.flags.disabled or (o.kind != .property_node and o.kind != .invoke_node)) continue;
+        const ink = rgbOf(p.color) orelse continue;
+        const pat = lw.catalog.patterns[p.icon];
+        ctx.judged += 1;
+        var wrong: u32 = 0;
+        var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0 } = .{};
+        for (pat.letters, 0..) |letter, n| {
+            const color: u32 = switch (letter) {
+                'g' => ink,
+                '#' => black,
+                '.' => white,
+                else => continue,
+            };
+            const x = @as(i64, p.rect.left) + @as(i64, @intCast(n % pat.width));
+            const y = @as(i64, p.rect.top) + @as(i64, @intCast(n / pat.width));
+            if (coveredBy(paints[k + 1 ..], x, y)) continue;
+            const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+            if (drawn == color) continue;
+            if (wrong == 0) first = .{ .x = x - p.rect.left, .y = y - p.rect.top, .drawn = drawn };
+            wrong += 1;
+        }
+        if (wrong > 0) ctx.fail("the {t} picture of {t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d}", .{ pat.role, o.class, o.oid, p.rect, wrong, first.drawn, first.x, first.y });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 /// DRAFT: Whether a row of `later` other than the whole row of a frame or structure `o` holds covers heap point
 /// `h`, `v`.
 fn coveredOutside(later: []const lw.geometry.Paint, o: *const Object, h: i64, v: i64) bool {
@@ -1554,6 +1586,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control, the letters of `catalog.icon_terminals` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 25, .violations = 42, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; controls of styles whose pictures differ, a fact not decoded; types and refnums for which the table gives no glyph; and wires across a terminal" } },
     .{ .name = "snippet_variable_nodes", .statement = "in a snippet whose picture frames its content, each local or global variable node outside a disabled frame for whose class and direction `catalog.variable_nodes` gives a row is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = variableNodes }, .expect = .{ .documents = 5, .violations = 5, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross, and the arrow of a node less tall than most drawn a pixel lower" } },
     .{ .name = "snippet_film_borders", .statement = "in a snippet whose picture frames its content, the border of each flat or stacked sequence outside a disabled frame is drawn as its patterns and fills of the paint list compose it, its bands with their holes, its sides with their caps and the separators between the frames of a flat sequence, in black, white and its struct_color: every pixel the border draws that no later row of the paint list but the frames of the sequence covers", .check = .{ .file = filmBorders }, .expect = .{ .documents = 4, .violations = 5, .reason = "renders in the colors of another set, a gray other than the struct_color or a black a step lighter" } },
+    .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node outside a disabled frame that is linked to no control draws the picture of `catalog.patterns` for each terminal of its reference or its error cluster, in that terminal's area, and for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 11, .violations = 60, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 2, .violations = 2, .reason = "icons filled white for a cause not established" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 36, .violations = 99, .reason = "snippets of the third frame and some others draw in the colors of another set; and terminals whose top row something else covers" } },

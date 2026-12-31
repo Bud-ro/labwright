@@ -2240,8 +2240,9 @@ pub const Pattern = struct {
 
     /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
     /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
-    /// the caps of the holes of its left side.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap };
+    /// the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the
+    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method };
 };
 
 pub const patterns = [_]Pattern{
@@ -2266,6 +2267,33 @@ pub const patterns = [_]Pattern{
         "ggg#g" ++
         "ggg#g" ++
         "gggg#" },
+    .{ .role = .strip_reference, .width = 5, .letters = "ggg  " ++
+        "g gg " ++
+        "g ggg" ++
+        "g   g" ++
+        "g   g" ++
+        "ggggg" },
+    .{ .role = .strip_error, .width = 5, .letters = "gg gg" ++
+        " g gg" ++
+        "gg gg" ++
+        "g  gg" ++
+        "     " ++
+        "g  gg" },
+    .{ .role = .strip_property, .width = 11, .letters = "       ggg " ++
+        "       ggg " ++
+        "gggggggg  g" ++
+        "ggggggg    " ++
+        "gggggggg  g" ++
+        "       ggg " },
+    .{ .role = .strip_method, .width = 12, .letters = "        g   " ++
+        "        gg  " ++
+        "        gg  " ++
+        "g gg gggggg " ++
+        "g gg ggggggg" ++
+        "g gg gggggg " ++
+        "        gg  " ++
+        "        gg  " ++
+        "        g   " },
     .{ .role = .film_cap, .width = 2, .letters = "##" ++
         ".#" ++
         ".#" ++
@@ -2294,6 +2322,21 @@ pub const film_hole_end = 2;
 pub const film_cap_left = 1;
 pub const film_side = 5;
 pub const film_separator = 5;
+
+/// DRAFT: Where the pictures of the strip of a property or invoke node linked to no control lie, in pixels: that of
+/// a terminal of its reference, a refnum other than a tag, or of its error cluster `strip_terminal_top` below the top of the terminal's area and
+/// `strip_input_left` in from its left, or for an output `strip_output_left`; that of the node's kind as its row of
+/// `strip_kind_glyphs` places it from the node's top left.
+pub const strip_terminal_top = 2;
+pub const strip_input_left = 4;
+pub const strip_output_left = 5;
+
+pub const StripKindGlyph = struct { class: Object.Class, role: Pattern.Role, left: u8, top: u8 };
+
+pub const strip_kind_glyphs = [_]StripKindGlyph{
+    .{ .class = .property_node, .role = .strip_property, .left = 14, .top = 5 },
+    .{ .class = .invoke_node, .role = .strip_method, .left = 13, .top = 4 },
+};
 
 test patterns {
     const std = @import("std");
@@ -2535,20 +2578,27 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .dynamic_data, .wire = 0x00007f, .terminal = 0x00007f, .constant = 0x00007f },
 };
 
-/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node or a node that grows,
-/// from the major version `since` of the LabVIEW that draws it on.
+/// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the major version `since` of the LabVIEW that draws it on.
 pub const NodeBorder = struct { since: u8, color: u32 };
 
-/// DRAFT: Black before LabVIEW 2016, whose major version is 16, and a dark olive gray from it on.
+/// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
+/// version is 16, and a dark olive gray from it on.
 pub const node_borders = [_]NodeBorder{
     .{ .since = 0, .color = 0x000000 },
     .{ .since = 16, .color = 0x4c4c3d },
 };
 
-/// DRAFT: The color `node_borders` gives for the major version `major`.
-pub fn nodeBorder(major: u8) u32 {
-    var color = node_borders[0].color;
-    for (node_borders) |b| {
+/// DRAFT: The pictures of the strip of a property or invoke node: black before LabVIEW 2024 and the dark olive gray
+/// of its border from it on.
+pub const strip_glyph_colors = [_]NodeBorder{
+    .{ .since = 0, .color = 0x000000 },
+    .{ .since = 24, .color = 0x4c4c3d },
+};
+
+/// DRAFT: The color `table`, one of `node_borders` and `strip_glyph_colors`, gives for the major version `major`.
+pub fn colorSince(table: []const NodeBorder, major: u8) u32 {
+    var color = table[0].color;
+    for (table) |b| {
         if (major >= b.since) color = b.color;
     }
     return color;

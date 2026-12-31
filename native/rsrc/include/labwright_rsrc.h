@@ -1165,7 +1165,8 @@ typedef enum lw_variable_node_arrow : uint8_t {
 
 // What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
 // the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
-// of the holes of its left side.
+// of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
+// of a terminal of its reference or its error cluster, and the picture of the node's kind.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
   LW_PATTERN_ROLE_FILM_HOLES = 1,
@@ -1173,6 +1174,10 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_LEFT = 3,
   LW_PATTERN_ROLE_FILM_RIGHT = 4,
   LW_PATTERN_ROLE_FILM_CAP = 5,
+  LW_PATTERN_ROLE_STRIP_REFERENCE = 6,
+  LW_PATTERN_ROLE_STRIP_ERROR = 7,
+  LW_PATTERN_ROLE_STRIP_PROPERTY = 8,
+  LW_PATTERN_ROLE_STRIP_METHOD = 9,
 } lw_pattern_role;
 
 // The language of the LabVIEW that saved a file.

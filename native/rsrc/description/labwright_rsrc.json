@@ -713,13 +713,17 @@
    {"name":"none","value":0},
    {"name":"left","value":1},
    {"name":"right","value":2}]},
-  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side.","values":[
+  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind.","values":[
    {"name":"film_band","value":0},
    {"name":"film_holes","value":1},
    {"name":"film_hole_end","value":2},
    {"name":"film_left","value":3},
    {"name":"film_right","value":4},
-   {"name":"film_cap","value":5}]},
+   {"name":"film_cap","value":5},
+   {"name":"strip_reference","value":6},
+   {"name":"strip_error","value":7},
+   {"name":"strip_property","value":8},
+   {"name":"strip_method","value":9}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},

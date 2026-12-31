@@ -1587,7 +1587,8 @@ enum LwVariableNodeArrow {
 
 /// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
 /// the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
-/// of the holes of its left side.
+/// of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
+/// of a terminal of its reference or its error cluster, and the picture of the node's kind.
 enum LwPatternRole {
   filmBand,
   filmHoles,
@@ -1595,6 +1596,10 @@ enum LwPatternRole {
   filmLeft,
   filmRight,
   filmCap,
+  stripReference,
+  stripError,
+  stripProperty,
+  stripMethod,
   ;
 
   int get value => index;

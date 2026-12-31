@@ -774,7 +774,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.color = model.Color.of(k.look(p.object, major).border).?;
                 p.flags.rows = true;
             } else if (catalog.growNode(p.object.class) != null) {
-                p.color = model.Color.of(catalog.nodeBorder(major)).?;
+                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
                 p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
@@ -944,10 +944,10 @@ const RowNode = enum {
     /// and whether a handle lies at its left.
     fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
         return switch (k) {
-            .property, .invoke => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.header), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
-            .event_data => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
+            .property, .invoke => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(RowFill.header), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
+            .event_data => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
             .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
-            .call_library => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
+            .call_library => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
                 .ui => .ui,
                 .any => .any,
             })), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = false },
@@ -1078,6 +1078,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
         }
     }
+    if (linkedColor(o) == null) try stripGlyphs(gpa, o, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
         try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
@@ -1179,7 +1180,7 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, m
     const z = kind.size(rounded);
     const left = if (h.as.terminal_holder.direction == .sink) r.left + z.left else r.right - z.right - z.w;
     const top = r.top + @divFloor(r.bottom - r.top - z.less, 2);
-    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.nodeBorder(major) else 0).? });
+    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.colorSince(&catalog.node_borders, major) else 0).? });
 }
 
 /// DRAFT: The row of `catalog.function_icons` LabVIEW draws for node `o`, of a built-in function, in a file of
@@ -1400,6 +1401,34 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
         if (color.stored()) |c| try fill(gpa, out, o, .{ .top = inner.top - 1, .left = x + 1, .bottom = inner.bottom + 1, .right = x + 1 + catalog.film_separator }, c);
         try fill(gpa, out, o, .{ .top = inner.top, .left = x + 1 + catalog.film_separator, .bottom = inner.bottom, .right = x + 2 + catalog.film_separator }, line);
     }
+}
+
+/// DRAFT: The pictures of the strip of `o`, a property or invoke node linked to no control, in `color`: of each
+/// terminal of its reference, a refnum other than a tag, or its error cluster, in the terminal's area, and of the
+/// node's kind; none for a class `catalog.strip_kind_glyphs` gives no picture for.
+fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, color: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const kind = for (catalog.strip_kind_glyphs) |g| {
+        if (g.class == o.class) break g;
+    } else return;
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind != .terminal_holder) continue;
+        const d = h.as.terminal_holder.dco_ref orelse continue;
+        if (d.class != .ref_error_terminal) continue;
+        const t = d.type_desc_index orelse continue;
+        const ink = types.inkOf(t.*);
+        const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum) .strip_reference else continue;
+        const t_area = h.as.terminal_holder.area;
+        const left = @as(i32, t_area.left) + @as(i32, if (h.as.terminal_holder.direction == .sink) catalog.strip_input_left else catalog.strip_output_left);
+        try placed(gpa, out, o, role, left, t_area.top + catalog.strip_terminal_top, color);
+    }
+    try placed(gpa, out, o, kind.role, o.area.left + kind.left, o.area.top + kind.top, color);
+}
+
+/// DRAFT: A row of the pattern of `role` drawn once, its size, from `left` and `top`.
+fn placed(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, left: i32, top: i32, color: model.Color) error{OutOfMemory}!void {
+    const p = catalog.patterns[catalog.pattern(role)];
+    const rows: i32 = @intCast(p.letters.len / p.width);
+    try pattern(gpa, out, o, role, .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + rows), .right = @intCast(left + p.width) }, color, .{});
 }
 
 fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
