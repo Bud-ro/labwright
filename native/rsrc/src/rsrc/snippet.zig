@@ -14,15 +14,28 @@ pub fn positive(r: Rect) bool {
     return r.right > r.left and r.bottom > r.top;
 }
 
-/// DRAFT: The rectangle of what `paints` paint, wires aside, or null where they paint nothing of positive size.
+/// DRAFT: The rectangle of what `paints` paint, of each wire its route `wire_reach` wider on every side, or null where they paint nothing of positive size.
 pub fn content(paints: []const Paint) ?Rect {
     var box: ?Rect = null;
     for (paints) |p| {
-        if (p.object.kind == .wire or !positive(p.rect)) continue;
-        const r = p.rect;
+        const r = if (p.object.kind == .wire and p.part == .whole) route(p) orelse continue else p.rect;
+        if (!positive(r)) continue;
         box = if (box) |b| .{ .top = @min(b.top, r.top), .left = @min(b.left, r.left), .bottom = @max(b.bottom, r.bottom), .right = @max(b.right, r.right) } else r;
     }
     return box;
+}
+
+/// DRAFT: How far past the route of a wire, on every side, the rectangle of what a block diagram paints reaches.
+const wire_reach = 3;
+
+fn route(p: Paint) ?Rect {
+    const segments = p.object.as.wire.segments.items();
+    if (segments.len == 0) return null;
+    var b: Rect = .{ .top = std.math.maxInt(i16), .left = std.math.maxInt(i16), .bottom = std.math.minInt(i16), .right = std.math.minInt(i16) };
+    for (segments) |g| {
+        b = .{ .top = @min(b.top, g.from.v, g.to.v), .left = @min(b.left, g.from.h, g.to.h), .bottom = @max(b.bottom, g.from.v, g.to.v), .right = @max(b.right, g.from.h, g.to.h) };
+    }
+    return .{ .top = b.top - wire_reach, .left = b.left - wire_reach, .bottom = b.bottom + wire_reach, .right = b.right + wire_reach };
 }
 
 /// DRAFT: The picture of the snippet `bytes` whose block diagram `paints` paint, and the first frame in which it
