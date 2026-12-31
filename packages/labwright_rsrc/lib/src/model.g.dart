@@ -2227,6 +2227,12 @@ enum LwPaintPart {
   /// its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its top and
   /// bottom rows 1 and the rows between w - 1
   rowArrow,
+
+  /// a further cell in which an array under a constant shows an element, `rect`: the rows of its element
+  /// control, the object, painted again moved from the element's area to `rect`, those painted in the color of
+  /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
+  /// element of the constant's value
+  element,
   ;
 
   int get value => index;
@@ -6306,11 +6312,13 @@ final class LwPaint extends LwView {
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   /// value its wire carries, and of a panel terminal for the type of its control, and of an object under a
-  /// constant for its type or that of the array that holds it; of a node drawn as rows, that of its border, and
-  /// of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame
-  /// it shows, which fills its interior, and of a formula or script node, the background_color behind its text;
-  /// of a fill, its color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or
-  /// where it is `rounded` the color of its node's border; the default where the row takes no such color
+  /// constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the
+  /// element of an array whose cell shows no element of the constant's value; of a further cell of an array,
+  /// that of its element there; of a node drawn as rows, that of its border, and of another node that
+  /// `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
+  /// fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
+  /// color, and of the text of a node drawn as rows, that of the text; of a row arrow, black, or where it is
+  /// `rounded` the color of its node's border; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

@@ -732,9 +732,12 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (phaseOf(rows, at) != .structure) continue;
         var p = rowOf(rows[at]);
-        p.color = if (rows[at].constant != none) typeColor(colored(p.object)) else frameBackground(p.object);
+        p.color = if (rows[at].constant != none) constantColor(p.object) else frameBackground(p.object);
         try out.append(gpa, p);
-        if (rows[at].object.class == .array) try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
+        if (rows[at].object.class == .array) {
+            try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
+            try elementCells(gpa, out, p.object, rows[at].flags.disabled);
+        }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
@@ -770,7 +773,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
-            if (rows[x.at].constant != none) p.color = typeColor(colored(p.object));
+            if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
@@ -1097,6 +1100,92 @@ fn typeColor(control: ?*const Object) model.Color {
     return model.Color.of(controlColor(control) orelse return .{}).?;
 }
 
+/// DRAFT: The color an object under a constant is painted in: `typeColor` of `colored`, taken 6 tenths of the
+/// way to white where it lies in the element of an array whose cell holds no element of the array's value.
+fn constantColor(o: *const Object) model.Color {
+    const c = typeColor(colored(o));
+    var at: *const Object = o;
+    while (at.owner) |holder| : (at = holder) {
+        if (holder.class != .array or holder.kind != .control or holder.as.control.ddo_ref != at) continue;
+        const cells = Cells.of(holder) orelse continue;
+        if (cells.past(cells.own)) return pale(c);
+    }
+    return c;
+}
+
+const pale_tenths = 6;
+
+fn pale(c: model.Color) model.Color {
+    if (c.kind != .rgb) return c;
+    var out = c;
+    for ([_]*u8{ &out.red, &out.green, &out.blue }) |v| v.* = @intCast((@as(u32, v.*) * (10 - pale_tenths) + std.math.maxInt(u8) * pale_tenths + 5) / 10);
+    return out;
+}
+
+/// DRAFT: The cells in which an array under a constant shows its elements: the smallest of its decorations that
+/// holds the box of its element, cut into boxes of the element's size on the lattice the element lies on, the
+/// last dimension of the array's value across and the one before it down.
+const Cells = struct {
+    array: *const Object,
+    element: Rect,
+    across: i32,
+    down: i32,
+    /// DRAFT: the cell the element lies in
+    own: Cell,
+
+    const Cell = struct { col: i32, row: i32 };
+
+    fn of(a: *const Object) ?Cells {
+        const e = (a.as.control.ddo_ref orelse return null).area;
+        const w = width(e);
+        const h = height(e);
+        if (w <= 0 or h <= 0) return null;
+        var grid: ?Rect = null;
+        for (a.as.control.parts.items()) |p| {
+            if (p.class == .chrome and contains(p.area, e) and (grid == null or area(p.area) < area(grid.?))) grid = p.area;
+        }
+        const g = grid orelse return null;
+        const own: Cell = .{ .col = @divTrunc(e.left - g.left, w), .row = @divTrunc(e.top - g.top, h) };
+        return .{ .array = a, .element = e, .own = own, .across = own.col + @divTrunc(g.right - e.left, w), .down = own.row + @divTrunc(g.bottom - e.top, h) };
+    }
+
+    fn rect(c: Cells, at: Cell) Rect {
+        return geometry.shift(c.element, .{ .h = @intCast((at.col - c.own.col) * width(c.element)), .v = @intCast((at.row - c.own.row) * height(c.element)) });
+    }
+
+    /// DRAFT: Whether cell `at` shows no element of the value of the constant that holds the array: an index it
+    /// shows lies at or past the size of its dimension; false where the array's value is not known.
+    fn past(c: Cells, at: Cell) bool {
+        const k = c.array.owner orelse return false;
+        if (k.class != .constant) return false;
+        const v = k.as.constant.const_value;
+        if (v.kind != .array) return false;
+        const dims = v.as.array.dimensions.items();
+        const first = c.array.as.control.index_values.items();
+        const n = dims.len;
+        if (n == 0 or first.len != n) return false;
+        for (dims, first, 0..) |d, f, i| {
+            const step = if (n == 1) at.row * c.across + at.col else if (i == n - 1) at.col else if (i == n - 2) at.row else 0;
+            if (@as(i64, f) + step >= d) return true;
+        }
+        return false;
+    }
+};
+
+/// DRAFT: A row `element` for each cell of array `a` under a constant but the one its element lies in.
+fn elementCells(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, disabled: bool) error{OutOfMemory}!void {
+    if (a.kind != .control) return;
+    const cells = Cells.of(a) orelse return;
+    for (0..@intCast(cells.down)) |row| {
+        for (0..@intCast(cells.across)) |col| {
+            const at: Cells.Cell = .{ .col = @intCast(col), .row = @intCast(row) };
+            if (std.meta.eql(at, cells.own)) continue;
+            const full = typeColor(a);
+            try out.append(gpa, .{ .object = a.as.control.ddo_ref.?, .part = .element, .flags = .{ .disabled = disabled }, .rect = cells.rect(at), .color = if (cells.past(at)) pale(full) else full });
+        }
+    }
+}
+
 /// DRAFT: The object whose type colors `o`, an object under a constant: the array that holds it, whose element it
 /// is or whose index it shows, else itself.
 fn colored(o: *const Object) *const Object {
@@ -1239,7 +1328,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element => {},
         }
     }
 }

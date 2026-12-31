@@ -1400,90 +1400,163 @@ class BdDiagramPainter extends CustomPainter {
     final drawnSegments = <_BdWireSeg>[];
     final stampedPrimIcons = <({Rect dst, int id})>[];
     for (final item in scene.paint) {
-      final object = scene.table.of(item.object)!;
-      final flags = item.flags;
-      switch (item.part) {
-        case LwPaintPart.backing:
-          _paintLabelBacking(canvas, object);
-          continue;
-        case LwPaintPart.text:
-          if (_rowTextOf(item.object) case final text?) {
-            _paintRowText(canvas, item, text);
-          } else {
-            _paintCaption(canvas, object);
-          }
-          continue;
-        case LwPaintPart.arrow:
-          _paintAttachmentArrow(canvas, item);
-          continue;
-        case LwPaintPart.strip:
-          _drawCaseSelector(canvas, _rectOf(object));
-          continue;
-        case LwPaintPart.coercionDot:
-          _paintCoercionDot(canvas, item);
-          continue;
-        case LwPaintPart.brokenCross:
-          _paintBrokenCross(canvas, item);
-          continue;
-        case LwPaintPart.fill:
-          if (_rgbOf(item.color) case final color?) {
-            canvas.drawRect(
-              _paintRect(item),
-              _solidNoAa(_dimFor(item.object.oid, color)),
-            );
-          }
-          continue;
-        case LwPaintPart.rowArrow:
-          _paintRowArrow(canvas, item);
-          continue;
-        case LwPaintPart.whole:
-      }
-      if (flags.shellWrap) continue;
-      if (flags.glyph) {
-        _paintGlyph(canvas, item, object);
-        continue;
-      }
-      if (flags.wireTerminal) {
-        _paintWireTerminal(canvas, item);
-        continue;
-      }
-      if (item.object.wire != null) {
-        _drawSceneWire(canvas, item, object, drawnSegments);
-        continue;
-      }
-      final painted = object.structure == null ? _rgbOf(item.color) : null;
-      if (object.cls == LwObjectClass.formulaNode ||
-          object.cls == LwObjectClass.matlabScriptNode) {
-        _paintTextNode(canvas, item, painted);
-        continue;
-      }
-      if (painted case final border? when flags.rows) {
-        _paintBorder(canvas, item, border);
-        continue;
-      }
-      switch (object.role) {
-        case SceneRole.decoration:
-          _paintDecoration(canvas, object);
-        case SceneRole.wire:
-          break;
-        case SceneRole.structure:
-          _paintStructure(
-            canvas,
-            object,
-            painted,
-            arrayShellOids: arrayShellOids,
-          );
-        case SceneRole.unknown ||
-            SceneRole.frame ||
-            SceneRole.node ||
-            SceneRole.terminal ||
-            SceneRole.terminalCluster ||
-            SceneRole.control ||
-            SceneRole.part:
-          _paintSolid(canvas, object, stampedPrimIcons, painted);
-      }
+      _paintItem(canvas, item, arrayShellOids, drawnSegments, stampedPrimIcons);
     }
   }
+
+  void _paintItem(
+    Canvas canvas,
+    LwPaint item,
+    Set<int> arrayShellOids,
+    List<_BdWireSeg> drawnSegments,
+    List<({Rect dst, int id})> stampedPrimIcons, {
+    (LwColor, Color)? recolor,
+  }) {
+    final object = scene.table.of(item.object)!;
+    final flags = item.flags;
+    Color? ink(LwColor c) =>
+        recolor != null && _sameColor(c, recolor.$1) ? recolor.$2 : _rgbOf(c);
+    switch (item.part) {
+      case LwPaintPart.backing:
+        _paintLabelBacking(canvas, object);
+        return;
+      case LwPaintPart.text:
+        if (_rowTextOf(item.object) case final text?) {
+          _paintRowText(canvas, item, text);
+        } else {
+          _paintCaption(canvas, object);
+        }
+        return;
+      case LwPaintPart.arrow:
+        _paintAttachmentArrow(canvas, item);
+        return;
+      case LwPaintPart.strip:
+        _drawCaseSelector(canvas, _rectOf(object));
+        return;
+      case LwPaintPart.coercionDot:
+        _paintCoercionDot(canvas, item);
+        return;
+      case LwPaintPart.brokenCross:
+        _paintBrokenCross(canvas, item);
+        return;
+      case LwPaintPart.fill:
+        if (ink(item.color) case final color?) {
+          canvas.drawRect(
+            _paintRect(item),
+            _solidNoAa(_dimFor(item.object.oid, color)),
+          );
+        }
+        return;
+      case LwPaintPart.rowArrow:
+        _paintRowArrow(canvas, item);
+        return;
+      case LwPaintPart.element:
+        _paintElementCell(
+          canvas,
+          item,
+          arrayShellOids,
+          drawnSegments,
+          stampedPrimIcons,
+        );
+        return;
+      case LwPaintPart.whole:
+    }
+    if (flags.shellWrap) return;
+    if (flags.glyph) {
+      _paintGlyph(canvas, item, object);
+      return;
+    }
+    if (flags.wireTerminal) {
+      _paintWireTerminal(canvas, item);
+      return;
+    }
+    if (item.object.wire != null) {
+      _drawSceneWire(canvas, item, object, drawnSegments);
+      return;
+    }
+    final painted = object.structure == null ? ink(item.color) : null;
+    if (object.cls == LwObjectClass.formulaNode ||
+        object.cls == LwObjectClass.matlabScriptNode) {
+      _paintTextNode(canvas, item, painted);
+      return;
+    }
+    if (painted case final border? when flags.rows) {
+      _paintBorder(canvas, item, border);
+      return;
+    }
+    switch (object.role) {
+      case SceneRole.decoration:
+        _paintDecoration(canvas, object);
+      case SceneRole.wire:
+        break;
+      case SceneRole.structure:
+        _paintStructure(
+          canvas,
+          object,
+          painted,
+          arrayShellOids: arrayShellOids,
+        );
+      case SceneRole.unknown ||
+          SceneRole.frame ||
+          SceneRole.node ||
+          SceneRole.terminal ||
+          SceneRole.terminalCluster ||
+          SceneRole.control ||
+          SceneRole.part:
+        _paintSolid(canvas, object, stampedPrimIcons, painted);
+    }
+  }
+
+  /// Paints the rows of the element control of [cell] again, moved from the element's area to the cell.
+  void _paintElementCell(
+    Canvas canvas,
+    LwPaint cell,
+    Set<int> arrayShellOids,
+    List<_BdWireSeg> drawnSegments,
+    List<({Rect dst, int id})> stampedPrimIcons,
+  ) {
+    final element = scene.table.of(cell.object)!;
+    if (element.cls == LwObjectClass.numeric) return;
+    bool under(SceneObject? o) {
+      for (; o != null; o = scene.table.parentOf(o)) {
+        if (identical(o, element)) return true;
+      }
+      return false;
+    }
+
+    LwColor? own;
+    final rows = <LwPaint>[];
+    for (final p in scene.paint) {
+      if (p.part == LwPaintPart.text || p.part == LwPaintPart.element) continue;
+      if (!under(scene.table.of(p.object))) continue;
+      if (p.part == LwPaintPart.whole && p.object == cell.object) own = p.color;
+      rows.add(p);
+    }
+    final area = cell.object.area;
+    final color = _rgbOf(cell.color);
+    canvas.save();
+    canvas.translate(
+      (cell.rect.left - area.left).toDouble(),
+      (cell.rect.top - area.top).toDouble(),
+    );
+    for (final p in rows) {
+      _paintItem(
+        canvas,
+        p,
+        arrayShellOids,
+        drawnSegments,
+        stampedPrimIcons,
+        recolor: own == null || color == null ? null : (own, color),
+      );
+    }
+    canvas.restore();
+  }
+
+  bool _sameColor(LwColor a, LwColor b) =>
+      a.kind == b.kind &&
+      a.red == b.red &&
+      a.green == b.green &&
+      a.blue == b.blue;
 
   void _paintDecoration(Canvas canvas, SceneObject object) {
     if (object.cls == LwObjectClass.attachmentArrow) {
@@ -2887,11 +2960,6 @@ class BdDiagramPainter extends CustomPainter {
       canvas.drawRect(Rect.fromLTWH(l + w - 1, t, 1, h), fill);
     }
 
-    bool contains(Rect outer, Rect inner) =>
-        outer.left <= inner.left &&
-        outer.top <= inner.top &&
-        outer.right >= inner.right &&
-        outer.bottom >= inner.bottom;
     final firstShown = scene.table.parentOf(shell)?.constant?.firstShown ?? 0;
     final white = _solidNoAa(Colors.white);
     for (final b in scene.table.shellWraps[shell.oid] ?? const <Rect>[]) {
@@ -2947,21 +3015,18 @@ class BdDiagramPainter extends CustomPainter {
     final cell = element.bounds!;
     final cellW = cell.width.toInt(), cellH = cell.height.toInt();
     if (cellW <= 0 || cellH <= 0) return;
-    var grid = cell;
-    var gridArea = double.infinity;
-    for (final c in children) {
-      final b = c.bounds;
-      if (c.cls != LwObjectClass.chrome || b == null || !contains(b, cell)) {
-        continue;
-      }
-      final area = b.width * b.height;
-      if (area < gridArea) {
-        grid = b;
-        gridArea = area;
+    final cells = <(Rect, Color?)>[];
+    for (final p in scene.paint) {
+      if (p.object != element.model) continue;
+      if (p.part == LwPaintPart.element) {
+        cells.add((sceneRect(p.rect), _rgbOf(p.color)));
+      } else if (p.part == LwPaintPart.whole) {
+        cells.add((cell, _rgbOf(p.color)));
       }
     }
-    final cols = math.max(1, grid.width.toInt() ~/ cellW);
-    final rows = math.max(1, grid.height.toInt() ~/ cellH);
+    if (cells.isEmpty) return;
+    final left = cells.map((c) => c.$1.left).reduce(math.min);
+    final top = cells.map((c) => c.$1.top).reduce(math.min);
     final constant = scene.table.parentOf(shell)?.constant;
     final values = sceneArrayNumbers(constant);
     final dims = sceneArrayDims(constant);
@@ -2975,35 +3040,31 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     final windowStart = dims != null && dims.length >= 2 ? 0 : firstShown;
-    for (var j = 0; j < rows; j++) {
-      for (var i = 0; i < cols; i++) {
-        final index = dims != null && dims.length >= 2
-            ? j * dims.last + i
-            : windowStart + i + j;
-        final value =
-            values != null &&
-                index < values.length &&
-                (dims == null || dims.length < 2 || i < dims.last)
-            ? values[index]
-            : null;
-        _drawArrayCell(
-          canvas,
-          shellOid: shell.oid,
-          cell: Rect.fromLTWH(
-            grid.left + i * cellW - origin.dx,
-            grid.top + j * cellH - origin.dy,
-            cellW.toDouble(),
-            cellH.toDouble(),
-          ),
-          tint: tint,
-          value: value,
-          empty: values != null && value == null,
-          format: format,
-          marker: marker,
-          radixDx: radixDx,
-          radixDy: radixDy,
-        );
-      }
+    for (final (rect, color) in cells) {
+      final i = (rect.left - left).toInt() ~/ cellW;
+      final j = (rect.top - top).toInt() ~/ cellH;
+      final index = dims != null && dims.length >= 2
+          ? j * dims.last + i
+          : windowStart + i + j;
+      final value =
+          values != null &&
+              index < values.length &&
+              (dims == null || dims.length < 2 || i < dims.last)
+          ? values[index]
+          : null;
+      _drawArrayCell(
+        canvas,
+        shellOid: shell.oid,
+        cell: rect.shift(-origin),
+        tint: tint,
+        ring: _dimFor(shell.oid, color ?? tint),
+        value: value,
+        empty: values != null && value == null,
+        format: format,
+        marker: marker,
+        radixDx: radixDx,
+        radixDy: radixDy,
+      );
     }
   }
 
@@ -3012,6 +3073,7 @@ class BdDiagramPainter extends CustomPainter {
     required int shellOid,
     required Rect cell,
     required Color tint,
+    required Color ring,
     required num? value,
     required bool empty,
     required String? format,
@@ -3026,7 +3088,7 @@ class BdDiagramPainter extends CustomPainter {
       cell.bottom + 1,
     );
     canvas.drawRect(outer, Paint()..color = Colors.white);
-    final ringFill = _solidNoAa(empty ? bdDimDisabled(tint) : tint);
+    final ringFill = _solidNoAa(ring);
     canvas.drawRect(
       Rect.fromLTWH(outer.left, outer.top, outer.width, 3),
       ringFill,
@@ -3064,7 +3126,7 @@ class BdDiagramPainter extends CustomPainter {
     }
     if (marker != null && (value != null || empty)) {
       final (gx, gy, glyphRows) = marker;
-      final ink = _solidNoAa(empty ? bdDimDisabled(tint) : tint);
+      final ink = _solidNoAa(ring);
       for (var r = 0; r < glyphRows.length; r++) {
         for (var c = 0; c < glyphRows[r].length; c++) {
           if (glyphRows[r].codeUnitAt(c) != 0x23) continue;

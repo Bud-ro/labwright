@@ -269,6 +269,37 @@ const Square = struct {
     }
 };
 
+const ElementCells = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *ElementCells, o: *const lw.tree.Object) void {
+        if (o.class != .array or o.kind != .control) return;
+        const k = o.owner orelse return;
+        if (k.class != .constant) return;
+        const e = (o.as.control.ddo_ref orelse return).area;
+        const w = @as(i32, e.right) - e.left;
+        const h = @as(i32, e.bottom) - e.top;
+        if (w <= 0 or h <= 0) return;
+        var grid: ?lw.tree.Rect = null;
+        for (o.as.control.parts.items()) |p| {
+            const g = p.area;
+            if (p.class != .chrome or g.left > e.left or g.top > e.top or g.right < e.right or g.bottom < e.bottom) continue;
+            if (grid == null or area(g) < area(grid.?)) grid = g;
+        }
+        const g = grid orelse return s.ctx.fail("no decoration of array {d} holds its element", .{o.oid});
+        const sides = [4]i32{ e.left - g.left, e.top - g.top, g.right - e.right, g.bottom - e.bottom };
+        const steps = [4]i32{ w, h, w, h };
+        for (sides, steps) |d, step| {
+            if (@rem(d, step) != 0) return s.ctx.fail("the element of array {d}, {d} by {d}, lies {any} in from the sides of the smallest decoration holding it", .{ o.oid, w, h, sides });
+        }
+    }
+
+    fn area(r: lw.tree.Rect) i64 {
+        return (@as(i64, r.right) - r.left) * (@as(i64, r.bottom) - r.top);
+    }
+};
+
 const Named = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -379,6 +410,7 @@ const ConstantFrames = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "diagram_pane_members_from_corner", .statement = "the bounded members of a pane of a block diagram, decorations aside, laid out so that the least of their tops and lefts is the pane's top left, lie inside the pane where it is wider and taller than 32", .check = .{ .vi = check(PaneMembers) }, .expect = .{ .documents = 12, .violations = 22, .reason = "22 members of 12 documents that pass the right or bottom edge of their pane" } },
     .{ .name = "signal_depths_count_dimensions", .statement = "the depth of the last_signal_kind of a wire that carries a type less the depth of a scalar of its code is the count of dimensions of the type", .check = .{ .vi = check(DepthsCount) }, .expect = .{ .documents = 410, .violations = 1541, .reason = "1263 wires record one dimension and carry no array, and 278 others record a count other than their type's; what LabVIEW last drew a wire as is not kept in step with its type" } },
+    .{ .name = "array_constant_cells", .statement = "the element of an array under a constant lies in the smallest of the array's decorations that holds its box a whole number of its widths in from the left and the right of that decoration and a whole number of its heights in from the top and the bottom", .check = .{ .vi = check(ElementCells) }, .expect = .{ .documents = 49, .violations = 62, .reason = "of the arrays under constants in 10,146 documents, 62 have an element that lies a further 1 to 5 pixels in from the left or the top of that decoration, one of them from every side by 1, and 22 of them in snippets; their cells lie on the lattice of the element" } },
     .{ .name = "primitives_square", .statement = "the node of every built-in function is as wide and as tall as `catalog.primitive_side`", .check = .{ .vi = check(Square) } },
     .{ .name = "primitives_named", .statement = "the catalog names every built-in function a node calls", .check = .{ .vi = check(Named) }, .expect = .{ .documents = 372, .violations = 548, .reason = "548 nodes of 47 built-in functions that the catalog does not name yet" } },
     .{ .name = "constant_frames", .statement = "the control that shows the value of a constant, or the control its type definition holds, holds exactly one part of role frame, unless it is a Boolean, which holds none, or holds no part but its label", .check = .{ .vi = check(ConstantFrames) } },

@@ -522,6 +522,7 @@ final class _SceneBuilder {
           p.part != LwPaintPart.coercionDot &&
           p.part != LwPaintPart.fill &&
           p.part != LwPaintPart.rowArrow &&
+          p.part != LwPaintPart.element &&
           o.drawRect == null) {
         o.drawRect = sceneRect(p.rect);
         o.flags = flags;
