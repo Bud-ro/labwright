@@ -756,6 +756,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             const expanded = phase == .solid and isExpanded(p.object);
             if (expanded) p.color = model.Color.of(@backingInt(ExpandedNode.border)).?;
             if (p.object.class == .panel_terminal) p.color = panelTerminalColor(p.object);
+            if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (reference) try referenceRows(gpa, p.object, out);
             if (expanded) try expandedRows(gpa, p.object, out);
@@ -842,6 +843,11 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
         try rowArrow(gpa, h, r, if (o.class == .property_node) .property else .invoke, out);
     }
+}
+
+/// DRAFT: Whether `o` is a formula node or a MATLAB script node, a node whose text the background_color fills behind.
+fn isTextNode(o: *const Object) bool {
+    return o.class == .formula_node or o.class == .matlab_script_node;
 }
 
 /// DRAFT: Of a structure, the background of the frame it shows, or of its one frame where it names none it shows;

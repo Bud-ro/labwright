@@ -6264,8 +6264,9 @@ final class LwPaint extends LwView {
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   /// value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node,
   /// that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of a
-  /// structure, the background of the frame it shows, which fills its interior; of its header, bar, items and
-  /// node rows, as the part says; of a row arrow, black; the default where the row takes no such color
+  /// structure, the background of the frame it shows, which fills its interior, and of a formula or script
+  /// node, the background_color behind its text; of its header, bar, items and node rows, as the part says; of
+  /// a row arrow, black; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

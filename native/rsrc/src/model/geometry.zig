@@ -122,7 +122,7 @@ pub const Paint = extern struct {
     /// the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
     /// node, that of its border, as `catalog.node_borders`
     /// gives it, and of an expanded node, that of its border; of a structure, the background of the frame it shows,
-    /// which fills its interior; of its header, bar, items and node rows, as the part
+    /// which fills its interior, and of a formula or script node, the background_color behind its text; of its header, bar, items and node rows, as the part
     /// says; of a row arrow, black; the default where the row takes no such color
     color: Color = .{},
 
