@@ -169,6 +169,27 @@ const SubdiagramLabels = struct {
     }
 };
 
+const ArrayCells = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *ArrayCells, o: *const lw.tree.Object) void {
+        if (o.class != .array or o.kind != .control) return;
+        const k = o.owner orelse return;
+        if (k.class != .constant) return;
+        const e = (o.as.control.ddo_ref orelse return).area;
+        const w = @as(i32, e.right) - e.left;
+        const h = @as(i32, e.bottom) - e.top;
+        if (w <= 0 or h <= 0) return;
+        s.ctx.judged += 1;
+        for (o.as.control.parts.items()) |p| {
+            const a = p.area;
+            if (p.class == .chrome and a.left <= e.left and a.top <= e.top and a.right >= e.right and a.bottom >= e.bottom and @rem(@as(i32, a.right) - a.left, w) == 0 and @rem(@as(i32, a.bottom) - a.top, h) == 0) return;
+        }
+        s.ctx.fail("array {d} under a constant has no decoration holding its element {any} a whole number of it wide and tall", .{ o.oid, e });
+    }
+};
+
 const NodeFrames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -902,6 +923,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "vi_server_references_typed", .statement = "every VI Server Reference has one terminal, a source whose part is a control refnum; the reference refers to a control or pane of its front panel exactly when the VI Server class of the refnum is neither that of the VI nor that of the application", .check = .{ .vi = check(ViServerReferences, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "references in the facade VI of an XControl, of a class that is neither, that refer to no control; what they refer to is not established" } },
     .{ .name = "vi_server_class_names", .statement = "a property or invoke node of a document saved in the US region that shows long names, whose reference is a control refnum of a built-in class, stores as the name of its class the name `catalog.vi_server_classes` gives the refnum's class, followed by \" (strict)\" where the refnum is strictly typed", .check = .{ .vi = classNames } },
     .{ .name = "subdiagram_labels", .statement = "a label among the objects of a frame is a free label, of part_role 0, or the label of the frame's subdiagram, of part_role subdiagram_label; a frame holds at most one subdiagram label, and only a frame of a structure does", .check = .{ .vi = check(SubdiagramLabels, true) } },
+    .{ .name = "array_constant_cells", .statement = "an array under a constant whose element has an area has a decoration that holds the element's area and is a whole number of it wide and tall, the cells in which it shows its elements", .check = .{ .vi = check(ArrayCells, true) }, .expect = .{ .documents = 1, .violations = 1, .reason = "an array none of whose decorations holding its element is a whole number of it wide and tall; how it lays out its cells is not established" } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

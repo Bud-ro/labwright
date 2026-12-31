@@ -1646,7 +1646,7 @@ fn pale(c: model.Color) model.Color {
 }
 
 /// DRAFT: The cells in which an array under a constant shows its elements: the smallest of its decorations that
-/// holds the box of its element, cut into boxes of the element's size on the lattice the element lies on, the
+/// holds the box of its element and is a whole number of them wide and tall, cut into boxes of the element's size on the lattice the element lies on, the
 /// last dimension of the array's value across and the one before it down.
 const Cells = struct {
     array: *const Object,
@@ -1665,7 +1665,8 @@ const Cells = struct {
         if (w <= 0 or h <= 0) return null;
         var grid: ?Rect = null;
         for (a.as.control.parts.items()) |p| {
-            if (p.class == .chrome and contains(p.area, e) and (grid == null or area(p.area) < area(grid.?))) grid = p.area;
+            if (p.class != .chrome or !contains(p.area, e) or @rem(width(p.area), w) != 0 or @rem(height(p.area), h) != 0) continue;
+            if (grid == null or area(p.area) < area(grid.?)) grid = p.area;
         }
         const g = grid orelse return null;
         const own: Cell = .{ .col = @divTrunc(e.left - g.left, w), .row = @divTrunc(e.top - g.top, h) };
