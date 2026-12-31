@@ -1231,6 +1231,8 @@ pub const icon_offsets = [_]IconOffset{
     .{ .id = 1070, .axis = .v, .at = 5 },
     .{ .id = 1083, .axis = .h, .at = 10 },
     .{ .id = 1083, .axis = .v, .at = 8 },
+    .{ .id = 1425, .axis = .h, .at = 4 },
+    .{ .id = 1435, .axis = .h, .at = 4 },
     .{ .id = 1435, .axis = .v, .at = 8 },
     .{ .id = 1502, .axis = .v, .at = 7 },
     .{ .id = 1516, .axis = .h, .at = 2 },
