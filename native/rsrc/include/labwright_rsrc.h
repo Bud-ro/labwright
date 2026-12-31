@@ -2807,21 +2807,29 @@ struct lw_catalog_control_icon {
 };
 
 // How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
-// which `global` and `writes` tell apart, or a VI Server Reference. Inside a border `border` pixels thick in
-// the color of a terminal of its type, filled in its `icon_fills` color, it draws `glyph`, a PNG file,
-// `glyph_left` pixels in, its name from the glyph to `name_right` pixels from its right, and where `arrow`
-// says, `arrow_inset` pixels in, an arrow pointing right `glyph_arrow_width` by `glyph_arrow_height` in its
-// border color, each centered in its height, a pixel nearer its top where that leaves an odd count.
+// which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border
+// `border` pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws
+// where `inner_left` is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and
+// bottom in its border color, `glyph`, a PNG file, `glyph_left` pixels in and centered in its height, its
+// name from the glyph to `name_right` pixels from its right, where `error_marks` says the pattern of an error
+// cluster in `error_mark_color` `error_mark_inset` pixels in from its bottom corners, and where `arrow` says,
+// `arrow_inset` pixels in, an arrow pointing right `arrow_width` by `arrow_height` in its border color,
+// centered on the attach of its terminal, a pixel nearer the top.
 struct lw_catalog_glyph_node {
   lw_object_class class_;
   bool writes;
   bool global;
   uint8_t border;
+  uint8_t inner_left;
+  uint8_t inner_top;
   lw_slice_u8 glyph;
   uint8_t glyph_left;
   uint8_t name_right;
+  bool error_marks;
   lw_glyph_node_arrow arrow;
   uint8_t arrow_inset;
+  uint8_t arrow_width;
+  uint8_t arrow_height;
 };
 
 // A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
@@ -5441,11 +5449,16 @@ static_assert(offsetof(lw_catalog_glyph_node, class_) == 0, "lw_catalog_glyph_no
 static_assert(offsetof(lw_catalog_glyph_node, writes) == 2, "lw_catalog_glyph_node.writes");
 static_assert(offsetof(lw_catalog_glyph_node, global) == 3, "lw_catalog_glyph_node.global");
 static_assert(offsetof(lw_catalog_glyph_node, border) == 4, "lw_catalog_glyph_node.border");
+static_assert(offsetof(lw_catalog_glyph_node, inner_left) == 5, "lw_catalog_glyph_node.inner_left");
+static_assert(offsetof(lw_catalog_glyph_node, inner_top) == 6, "lw_catalog_glyph_node.inner_top");
 static_assert(offsetof(lw_catalog_glyph_node, glyph) == 8, "lw_catalog_glyph_node.glyph");
 static_assert(offsetof(lw_catalog_glyph_node, glyph_left) == 24, "lw_catalog_glyph_node.glyph_left");
 static_assert(offsetof(lw_catalog_glyph_node, name_right) == 25, "lw_catalog_glyph_node.name_right");
-static_assert(offsetof(lw_catalog_glyph_node, arrow) == 26, "lw_catalog_glyph_node.arrow");
-static_assert(offsetof(lw_catalog_glyph_node, arrow_inset) == 27, "lw_catalog_glyph_node.arrow_inset");
+static_assert(offsetof(lw_catalog_glyph_node, error_marks) == 26, "lw_catalog_glyph_node.error_marks");
+static_assert(offsetof(lw_catalog_glyph_node, arrow) == 27, "lw_catalog_glyph_node.arrow");
+static_assert(offsetof(lw_catalog_glyph_node, arrow_inset) == 28, "lw_catalog_glyph_node.arrow_inset");
+static_assert(offsetof(lw_catalog_glyph_node, arrow_width) == 29, "lw_catalog_glyph_node.arrow_width");
+static_assert(offsetof(lw_catalog_glyph_node, arrow_height) == 30, "lw_catalog_glyph_node.arrow_height");
 static_assert(sizeof(lw_catalog_pattern) == 24, "lw_catalog_pattern");
 static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
 static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");

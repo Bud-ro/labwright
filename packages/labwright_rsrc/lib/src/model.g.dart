@@ -4353,23 +4353,36 @@ final class LwCatalogGlyphNodeStruct extends Struct {
   external bool global;
   @Uint8()
   external int border;
+  @Uint8()
+  external int innerLeft;
+  @Uint8()
+  external int innerTop;
   external LwSliceStruct glyph;
   @Uint8()
   external int glyphLeft;
   @Uint8()
   external int nameRight;
+  @Bool()
+  external bool errorMarks;
   @Uint8()
   external int arrow;
   @Uint8()
   external int arrowInset;
+  @Uint8()
+  external int arrowWidth;
+  @Uint8()
+  external int arrowHeight;
 }
 
 /// How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
-/// which `global` and `writes` tell apart, or a VI Server Reference. Inside a border `border` pixels thick in
-/// the color of a terminal of its type, filled in its `icon_fills` color, it draws `glyph`, a PNG file,
-/// `glyph_left` pixels in, its name from the glyph to `name_right` pixels from its right, and where `arrow`
-/// says, `arrow_inset` pixels in, an arrow pointing right `glyph_arrow_width` by `glyph_arrow_height` in its
-/// border color, each centered in its height, a pixel nearer its top where that leaves an odd count.
+/// which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border
+/// `border` pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws
+/// where `inner_left` is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and
+/// bottom in its border color, `glyph`, a PNG file, `glyph_left` pixels in and centered in its height, its
+/// name from the glyph to `name_right` pixels from its right, where `error_marks` says the pattern of an
+/// error cluster in `error_mark_color` `error_mark_inset` pixels in from its bottom corners, and where
+/// `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by `arrow_height` in its
+/// border color, centered on the attach of its terminal, a pixel nearer the top.
 final class LwCatalogGlyphNode extends LwView {
   LwCatalogGlyphNode._(super.address, super.owner) : super._();
 
@@ -4377,11 +4390,16 @@ final class LwCatalogGlyphNode extends LwView {
   bool get writes => _u8(address + 2) != 0;
   bool get global => _u8(address + 3) != 0;
   int get border => _u8(address + 4);
+  int get innerLeft => _u8(address + 5);
+  int get innerTop => _u8(address + 6);
   Uint8List get glyph => _u8s(address + 8, _owner);
   int get glyphLeft => _u8(address + 24);
   int get nameRight => _u8(address + 25);
-  LwGlyphNodeArrow get arrow => LwGlyphNodeArrow.of(_u8(address + 26));
-  int get arrowInset => _u8(address + 27);
+  bool get errorMarks => _u8(address + 26) != 0;
+  LwGlyphNodeArrow get arrow => LwGlyphNodeArrow.of(_u8(address + 27));
+  int get arrowInset => _u8(address + 28);
+  int get arrowWidth => _u8(address + 29);
+  int get arrowHeight => _u8(address + 30);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -4389,11 +4407,16 @@ final class LwCatalogGlyphNode extends LwView {
     ('writes', writes),
     ('global', global),
     ('border', border),
+    ('inner_left', innerLeft),
+    ('inner_top', innerTop),
     ('glyph', glyph),
     ('glyph_left', glyphLeft),
     ('name_right', nameRight),
+    ('error_marks', errorMarks),
     ('arrow', arrow),
     ('arrow_inset', arrowInset),
+    ('arrow_width', arrowWidth),
+    ('arrow_height', arrowHeight),
   ];
 }
 

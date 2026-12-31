@@ -1357,14 +1357,15 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) err
 /// control or pane a VI Server Reference refers to, else its terminal's part.
 const GlyphNode = struct { row: u16, holder: *const Object, typed: ?*const Object };
 
-/// DRAFT: The row of `catalog.glyph_nodes` that draws `o`, a variable by whether its terminal is a sink and whether
-/// it is global, or a VI Server Reference; null for any other object or where the catalog holds none.
+/// DRAFT: The row of `catalog.glyph_nodes` that draws `o`, a variable by whether its first terminal is a sink and
+/// whether it is global, a shared variable by whether that terminal is a sink, or a VI Server Reference; null for any
+/// other object or where the catalog holds none.
 fn glyphNode(o: *const Object) ?GlyphNode {
     if (o.kind != .variable and o.kind != .vi_server_reference) return null;
     const terminals = o.as.node.terminals.items();
-    if (terminals.len != 1 or terminals[0].kind != .terminal_holder) return null;
+    if (terminals.len == 0 or terminals[0].kind != .terminal_holder) return null;
     const writes = terminals[0].as.terminal_holder.direction == .sink;
-    const global = o.kind == .variable and o.as.variable.link != null;
+    const global = o.class == .variable and o.as.variable.link != null;
     const control = if (o.kind == .vi_server_reference) o.as.vi_server_reference.ddo_ref else null;
     for (catalog.glyph_nodes, 0..) |x, k| {
         if (x.class == o.class and x.writes == writes and x.global == global) return .{ .row = @intCast(k), .holder = terminals[0], .typed = control orelse terminals[0].as.terminal_holder.dco_ref };
@@ -1372,8 +1373,7 @@ fn glyphNode(o: *const Object) ?GlyphNode {
     return null;
 }
 
-/// DRAFT: The rows that draw `p`, the whole row of a node that `v` draws, inside its
-/// border: the rest of its border and its fill, its glyph, its arrow and its name.
+/// DRAFT: The rows that draw `p`, the whole row of a node that `v` draws, inside its border: the rest of its border and its fill, its inner box, its glyph, its error marks, its arrow and its name.
 fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const x = catalog.glyph_nodes[v.row];
@@ -1383,12 +1383,28 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
     while (k < x.border) : (k += 1) try fill(gpa, out, o, inset(a, k), p.color.stored() orelse continue);
     const inside = inset(a, x.border);
     try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(catalog.iconFill(o.class).?).? });
+    if (x.inner_left != 0) {
+        if (p.color.stored()) |c| {
+            const box: Rect = .{ .top = a.top + x.inner_top, .left = a.left + x.inner_left, .bottom = a.bottom - x.inner_top, .right = a.right - x.inner_left };
+            try fill(gpa, out, o, box, c);
+            try fill(gpa, out, o, inset(box, 1), catalog.iconFill(o.class).?);
+        }
+    }
     const size = png.size(x.glyph.items()).?;
     const glyph = centered(a, a.left + x.glyph_left, @intCast(size.width), @intCast(size.height));
     try out.append(gpa, .{ .object = o, .part = .node_glyph, .icon = v.row, .flags = flags, .rect = glyph });
+    if (x.error_marks) {
+        const marks = catalog.patterns[catalog.pattern(.strip_error)];
+        const rows: i32 = @intCast(marks.letters.len / marks.width);
+        const ink = model.Color.of(catalog.error_mark_color).?;
+        const top = a.bottom - catalog.error_mark_inset - rows;
+        try placed(gpa, out, o, .strip_error, a.left + catalog.error_mark_inset, top, ink);
+        try placed(gpa, out, o, .strip_error, a.right - catalog.error_mark_inset - @as(i32, marks.width), top, ink);
+    }
     if (x.arrow != .none) {
-        const left = if (x.arrow == .left) a.left + x.arrow_inset else a.right - x.arrow_inset - catalog.glyph_arrow_width;
-        try out.append(gpa, .{ .object = v.holder, .part = .row_arrow, .flags = flags, .rect = centered(a, left, catalog.glyph_arrow_width, catalog.glyph_arrow_height), .color = p.color });
+        const left = if (x.arrow == .left) a.left + x.arrow_inset else a.right - x.arrow_inset - x.arrow_width;
+        const top = v.holder.as.terminal_holder.attach.v - x.arrow_height / 2;
+        try out.append(gpa, .{ .object = v.holder, .part = .row_arrow, .flags = flags, .rect = .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + x.arrow_height), .right = @intCast(left + x.arrow_width) }, .color = p.color });
     }
     const name: Rect = .{ .top = inside.top, .left = glyph.right, .bottom = inside.bottom, .right = a.right - x.name_right };
     if (geometry.isPositive(name) and v.holder.as.terminal_holder.name.len != 0) try out.append(gpa, .{ .object = v.holder, .part = .text, .flags = flags, .rect = name, .color = p.color });
