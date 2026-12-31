@@ -2085,95 +2085,6 @@ test grow_pieces {
     }
 }
 
-/// DRAFT: The side of the square of a panel terminal shown as the icon of its control, in pixels.
-pub const icon_terminal_side = 38;
-
-/// DRAFT: The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over
-/// the picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows of
-/// `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the picture.
-/// Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at `icon_glyph_left` and
-/// `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control out at its right.
-pub const IconTerminal = struct { indicator: bool, frame: []const u8 };
-
-pub const icon_terminals = [_]IconTerminal{
-    .{ .indicator = false, .frame = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB..................................BB" ++
-        "BB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              #.BB" ++
-        "BB.B                              .#BB" ++
-        "BB.B                              ..#B" ++
-        "BB.B                              .#BB" ++
-        "BB.B                              #.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B       BBBBBBBBBBBBBBBB       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.BBBBBBBBB..............BBBBBBBBB.BB" ++
-        "BB..................................BB" ++
-        "BBBBBBBBBBBB..............BBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = true, .frame = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B....................................B" ++
-        "B....................................B" ++
-        "B..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B.#B                              B..B" ++
-        "B.##                              B..B" ++
-        "B.#.#                             B..B" ++
-        "B.#..#                            B..B" ++
-        "B.#...#                           B..B" ++
-        "B.#..#                            B..B" ++
-        "B.#.#                             B..B" ++
-        "B.##                              B..B" ++
-        "B.#B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B       BBBBBBBBBBBBBBBB       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..BBBBBBBBB..............BBBBBBBBB..B" ++
-        "B....................................B" ++
-        "B....................................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-};
-
 pub const control_icon_at = 4;
 pub const icon_glyph_left = 12;
 pub const icon_glyph_top = 30;
@@ -2375,11 +2286,15 @@ test patterns {
     for (std.enums.values(Pattern.Role)) |r| _ = pattern(r);
 }
 
-test icon_terminals {
+test terminal_frames {
     const std = @import("std");
-    for (icon_terminals) |t| {
-        try std.testing.expectEqual(icon_terminal_side * icon_terminal_side, t.frame.len);
-        for (t.frame) |c| try std.testing.expect(std.mem.findScalar(u8, "B.# ", c) != null);
+    for (terminal_frames) |t| {
+        try std.testing.expect(t.rows.len % t.width == 0);
+        for (t.rows) |c| try std.testing.expect(std.mem.findScalar(u8, "BML#. ", c) != null);
+    }
+    for (terminal_glyphs) |g| {
+        try std.testing.expectEqual(terminal_glyph_width * terminal_glyph_height, g.picture.len);
+        for (g.picture) |c| try std.testing.expect(c == ' ' or c == 'B');
     }
 }
 
@@ -2652,619 +2567,369 @@ pub fn iconFill(class: Object.Class) ?u32 {
     return null;
 }
 
-/// DRAFT: The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code
-/// of its control, of the elements where that is an array, `void` where it is not, and whether the control is an
-/// indicator: 16 rows of 32 letters, `B` in the color of the terminal, `M` and `L` in that color taken
-/// `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to white, `X` black and `.` white.
-pub const TerminalPicture = struct { code: TypeCode, element: TypeCode, indicator: bool, rows: []const u8 };
-
 pub const terminal_mid_tenths = 3;
 pub const terminal_light_tenths = 7;
 
-const enum_picture = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-    "BB....................LLLLLLLLMM" ++
-    "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-    "BB.B..................LLLLLLMLMM" ++
-    "BB.B..........B...B...LLLLLXMLMM" ++
-    "BB.B.........BB...BB..LLLLLXXLMM" ++
-    "BB.B........BBB...BBB.LLLLLXXXMM" ++
-    "BB.B........BBB...BBB.LLLLLXXXMM" ++
-    "BB.B.........BB...BB..LLLLLXXLMM" ++
-    "BB.B..........B...B...LLLLLXMLMM" ++
-    "BB.B..................LLLLLLMLMM" ++
-    "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-    "BB....................LLLLLLLLMM" ++
-    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+/// DRAFT: The frame LabVIEW draws a panel terminal in, by whether its control is an indicator, by its `look` and, of a
+/// box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `B` in the color
+/// of its type, `M` and `L` in that color taken `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to
+/// white, `#` black, `.` white and ` ` leaving what lies under it. A box takes the glyph `terminal_glyphs` gives for
+/// its type or that of its elements, an icon the picture `control_icons` gives for its control and the one
+/// `type_glyphs` gives.
+pub const TerminalFrame = struct {
+    indicator: bool,
+    look: Look,
+    dims: u8,
+    width: u8,
+    rows: []const u8,
 
-pub const terminal_pictures = [_]TerminalPicture{
-    .{ .code = .boolean, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B......BBBBBB..BBBBMLLLLXMLMM" ++
-        "BB.B........BB....BB..LLLLLXXLMM" ++
-        "BB.B........BB....BB..LLLLLXXXMM" ++
-        "BB.B........BB....BBBBLLLLLXXXMM" ++
-        "BB.B........BB....BB..LLLLLXXLMM" ++
-        "BB.B........BB....BB..LLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .boolean, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLLBBBBBB..BBBBB.....B..B" ++
-        "MLLMXXLLLL..BB....BB........B..B" ++
-        "MLLMXXXLLL..BB....BB........B..B" ++
-        "MLLMXXXLLL..BB....BBBB......B..B" ++
-        "MLLMXXLLLL..BB....BB........B..B" ++
-        "MLLMXLLLLL..BB....BB........B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .cluster, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B.................BMLLLLLMLMM" ++
-        "BB.B.....BBBBB..BBB..BMLLLLXMLMM" ++
-        "BB.B.....B...B........LLLLLXXLMM" ++
-        "BB.B.....BBBBB........LLLLLXXXMM" ++
-        "BB.B..........BBBB...BMMLLLXXXMM" ++
-        "BB.B....BBB...BBBB...BLMLLLXXLMM" ++
-        "BB.B....BBB...BBBB...BMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .cluster, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL...........BB.....B..B" ++
-        "MLLMXLLLLMBBBB..BBB..BB.....B..B" ++
-        "MLLMXXLLLM...B..............B..B" ++
-        "MLLMXXXLLMBBBB..............B..B" ++
-        "MLLMXXXLLL....BBBB...BBB....B..B" ++
-        "MLLMXXLLMMB...BBBB...B.B....B..B" ++
-        "MLLMXLLLMMB...BBBB...BBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .dbl, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B....BBBB..BBBB..BBLLLLLXMLMM" ++
-        "BB.B....BB.BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B....BB.BB.BBBB..BBLLLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BB.BBLLLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B....BBBB..BBBB..BBMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .dbl, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLMMBB..BBBB..BB......B..B" ++
-        "MLLMXXLLMM.BB.BB.BB.BB......B..B" ++
-        "MLLMXXXLMM.BB.BBBB..BB......B..B" ++
-        "MLLMXXXLMM.BB.BB.BB.BB......B..B" ++
-        "MLLMXXLLMM.BB.BB.BB.BB......B..B" ++
-        "MLLMXLLLMMBB..BBBB..BBBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .enum_u8, .element = .void, .indicator = false, .rows = enum_picture },
-    .{ .code = .enum_u16, .element = .void, .indicator = false, .rows = enum_picture },
-    .{ .code = .enum_u32, .element = .void, .indicator = false, .rows = enum_picture },
-    .{ .code = .i32, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B....BBBB..BBB...BBMLLLLXMLMM" ++
-        "BB.B.....BB..BB.BB.B..MMLLLXXLMM" ++
-        "BB.B.....BB....BB.....MMLLLXXXMM" ++
-        "BB.B.....BB.....BB...BMLLLLXXXMM" ++
-        "BB.B.....BB..BB.BB..BBLLLLLXXLMM" ++
-        "BB.B....BBBB..BBB..BBBMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .i32, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLMMBB..BBB...BBB.....B..B" ++
-        "MLLMXXLLLMB..BB.BB.B..BB....B..B" ++
-        "MLLMXXXLLMB....BB.....BB....B..B" ++
-        "MLLMXXXLLMB.....BB...BB.....B..B" ++
-        "MLLMXXLLLMB..BB.BB..BB......B..B" ++
-        "MLLMXLLLMMBB..BBB..BBBBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .path, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.....BBB..........LLLLLXMLMM" ++
-        "BB.B.....B.BB.........LLLLLXXLMM" ++
-        "BB.B.....BBB.BBB......LLLLLXXXMM" ++
-        "BB.B............BBB.BBMLLLLXXXMM" ++
-        "BB.B...............BB.MLLLLXXLMM" ++
-        "BB.B................BBMLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .path, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLMBB................B..B" ++
-        "MLLMXXLLLM.BB...............B..B" ++
-        "MLLMXXXLLMBB.BBB............B..B" ++
-        "MLLMXXXLLL......BBB.BBB.....B..B" ++
-        "MLLMXXLLLL.........BB.B.....B..B" ++
-        "MLLMXLLLLL..........BBB.....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .picture, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLL..B...............B..B" ++
-        "MLLMXXLLLL.B.B....BBBBBB....B..B" ++
-        "MLLMXXXLLLB...B...B.B.BB....B..B" ++
-        "MLLMXXXLLM.....B..BB.B.B....B..B" ++
-        "MLLMXXLLMMBBBBBBB.B.B.BB....B..B" ++
-        "MLLMXLLLLL........BBBBBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .refnum, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.........BBBB.....LLLLLXMLMM" ++
-        "BB.B.........B..BB....LLLLLXXLMM" ++
-        "BB.B.........B..BBB...LLLLLXXXMM" ++
-        "BB.B.........B....B...LLLLLXXXMM" ++
-        "BB.B.........B....B...LLLLLXXLMM" ++
-        "BB.B.........BBBBBB...LLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .refnum, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLL...BBBB...........B..B" ++
-        "MLLMXXLLLL...B..BB..........B..B" ++
-        "MLLMXXXLLL...B..BBB.........B..B" ++
-        "MLLMXXXLLL...B....B.........B..B" ++
-        "MLLMXXLLLL...B....B.........B..B" ++
-        "MLLMXLLLLL...BBBBBB.........B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .sgl, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.....BBB...BBB..BBLLLLLXMLMM" ++
-        "BB.B....BB....BB.BB.BBLLLLLXXLMM" ++
-        "BB.B.....BBB..BB....BBLLLLLXXXMM" ++
-        "BB.B.......BB.BB.BB.BBLLLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B.....BBB...BBBB.BBMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .string, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B..........BB......LLLLLXMLMM" ++
-        "BB.B.....BB...BB......LLLLLXXLMM" ++
-        "BB.B......BB..BBBB...BMMLLLXXXMM" ++
-        "BB.B.....BBB..BB.BB.BBLLLLLXXXMM" ++
-        "BB.B....B.BB..BB.BB.BBLLLLLXXLMM" ++
-        "BB.B.....BBBB.BBBB...BMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .string, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLL....BB............B..B" ++
-        "MLLMXXLLLMB...BB............B..B" ++
-        "MLLMXXXLLLBB..BBBB...BBB....B..B" ++
-        "MLLMXXXLLMBB..BB.BB.BB......B..B" ++
-        "MLLMXXLLMLBB..BB.BB.BB......B..B" ++
-        "MLLMXLLLLMBBB.BBBB...BBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .tag, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.....BBB....B...BBLLLLLXMLMM" ++
-        "BB.B......B.....B..B..MLLLLXXLMM" ++
-        "BB.B......B....B...B..MLLLLXXXMM" ++
-        "BB.B......B....B...B..MLLLLXXXMM" ++
-        "BB.B......B...B....B..MLLLLXXLMM" ++
-        "BB.B.....BBB..B.....BBLLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u16, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.....BB.BB..BB..BBMLLLLXMLMM" ++
-        "BB.B.....BB.BB.BBB.BB.LLLLLXXLMM" ++
-        "BB.B.....BB.BB..BB.BBBMLLLLXXXMM" ++
-        "BB.B.....BB.BB..BB.BB.MMLLLXXXMM" ++
-        "BB.B.....BB.BB..BB.BB.MMLLLXXLMM" ++
-        "BB.B......BBB..BBBB.BBMLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u16, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLMB.BB..BB..BBB.....B..B" ++
-        "MLLMXXLLLMB.BB.BBB.BB.......B..B" ++
-        "MLLMXXXLLMB.BB..BB.BBBB.....B..B" ++
-        "MLLMXXXLLMB.BB..BB.BB.BB....B..B" ++
-        "MLLMXXLLLMB.BB..BB.BB.BB....B..B" ++
-        "MLLMXLLLLLBBB..BBBB.BBB.....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u32, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B....BB.BB..BBB..BBMLLLLXMLMM" ++
-        "BB.B....BB.BB.BB.BBB..MMLLLXXLMM" ++
-        "BB.B....BB.BB...BB....MMLLLXXXMM" ++
-        "BB.B....BB.BB....BB..BMLLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B.....BBB...BBB.BBBMMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u32, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLMM.BB..BBB..BBB.....B..B" ++
-        "MLLMXXLLMM.BB.BB.BBB..BB....B..B" ++
-        "MLLMXXXLMM.BB...BB....BB....B..B" ++
-        "MLLMXXXLMM.BB....BB..BB.....B..B" ++
-        "MLLMXXLLMM.BB.BB.BB.BB......B..B" ++
-        "MLLMXLLLLMBB...BBB.BBBBB....B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u64, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B....BB.BB..BBB.BB.MMLLLXMLMM" ++
-        "BB.B....BB.BB.BB...BB.MMLLLXXLMM" ++
-        "BB.B....BB.BB.BBBB.BB.MMLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BBBBBMMLLLXXXMM" ++
-        "BB.B....BB.BB.BB.BB...MMLLLXXLMM" ++
-        "BB.B.....BBB...BBB....MMLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u8, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.......BB.BB..BBB.LLLLLXMLMM" ++
-        "BB.B.......BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B.......BB.BB..BBB.LLLLLXXXMM" ++
-        "BB.B.......BB.BB.BB.BBLLLLLXXXMM" ++
-        "BB.B.......BB.BB.BB.BBLLLLLXXLMM" ++
-        "BB.B........BBB...BBB.LLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .u8, .element = .void, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMXLLLLL.BB.BB..BBB.......B..B" ++
-        "MLLMXXLLLL.BB.BB.BB.BB......B..B" ++
-        "MLLMXXXLLL.BB.BB..BBB.......B..B" ++
-        "MLLMXXXLLL.BB.BB.BB.BB......B..B" ++
-        "MLLMXXLLLL.BB.BB.BB.BB......B..B" ++
-        "MLLMXLLLLL..BBB...BBB.......B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .variant, .element = .void, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B.........BBBBBBB..LLLLLXMLMM" ++
-        "BB.B.........B.....B..LLLLLXXLMM" ++
-        "BB.B.......BBB.....BBBLLLLLXXXMM" ++
-        "BB.B.......BBB.....BBBLLLLLXXXMM" ++
-        "BB.B.........B.....B..LLLLLXXLMM" ++
-        "BB.B.........BBBBBBB..LLLLLXMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .boolean, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...B....BBBBBB..BBBBMLLLMXLLMM" ++
-        "BB...B......BB....BB..LLLLMXXLMM" ++
-        "BB...B......BB....BB..LLLLMXXXMM" ++
-        "BB...B......BB....BBBBLLLLMXXXMM" ++
-        "BB...B......BB....BB..LLLLMXXLMM" ++
-        "BB...B......BB....BB..LLLLMXLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .boolean, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLLLBBBBBB..BBBBB...B....B" ++
-        "MLLLXXLLLL..BB....BB......B....B" ++
-        "MLLLXXXLLL..BB....BB......B....B" ++
-        "MLLLXXXLLL..BB....BBBB....B....B" ++
-        "MLLLXXLLLL..BB....BB......B....B" ++
-        "MLLLXMLLLL..BB....BB......B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .cluster, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB...B...............BMLLLMLLLMM" ++
-        "BB...B...BBBBB..BBB..BMLLLMXLLMM" ++
-        "BB...B...B...B........LLLLMXXLMM" ++
-        "BB...B...BBBBB........LLLLMXXXMM" ++
-        "BB...B........BBBB...BMMLLMXXXMM" ++
-        "BB...B..BBB...BBBB...BLMLLMXXLMM" ++
-        "BB...B..BBB...BBBB...BMMLLMXLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .cluster, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL...........BB...B....B" ++
-        "MLLLXMLLLMBBBB..BBB..BB...B....B" ++
-        "MLLLXXLLLM...B............B....B" ++
-        "MLLLXXXLLMBBBB............B....B" ++
-        "MLLLXXXLLL....BBBB...BBB..B....B" ++
-        "MLLLXXLLMMB...BBBB...B.B..B....B" ++
-        "MLLLXMLLMMB...BBBB...BBB..B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .complex_dbl, .indicator = false, .rows = "XXXXXXXX.BBBBBBBBBBBBBBBBBBBBBBB" ++
-        "XXXXXXX.BBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "XXXXXX................LLLLLLLLMM" ++
-        "XXXXX.BB..............LLMMMLLLMM" ++
-        "XXXX.BB...............LLLMMLLLMM" ++
-        "XXX..BB..BB..BBBB..BBBMLLMMXLLMM" ++
-        "XX...BB.BB.B.BB.BB.BB.MMLMMXXLMM" ++
-        "X....BB.BB...BB.BB.BBBMLLMMXXXMM" ++
-        ".B...BB.BB...BB.BB.BB.MMLMMXXXMM" ++
-        "BB...BB.BB.B.BB.BB.BB.MMLMMXXLMM" ++
-        "BB...BB..BB..BBBB..BBBMLLMMXLLMM" ++
-        "BB...BB...............LLLMMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .dbl, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLMMBB..BBBB..BB....B....B" ++
-        "MLLLXXLLMM.BB.BB.BB.BB....B....B" ++
-        "MLLLXXXLMM.BB.BBBB..BB....B....B" ++
-        "MLLLXXXLMM.BB.BB.BB.BB....B....B" ++
-        "MLLLXXLLMM.BB.BB.BB.BB....B....B" ++
-        "MLLLXMLLMMBB..BBBB..BBBB..B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .i32, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLMMBB..BBB...BBB...B....B" ++
-        "MLLLXXLLLMB..BB.BB.B..BB..B....B" ++
-        "MLLLXXXLLMB....BB.....BB..B....B" ++
-        "MLLLXXXLLMB.....BB...BB...B....B" ++
-        "MLLLXXLLLMB..BB.BB..BB....B....B" ++
-        "MLLLXMLLMMBB..BBB..BBBBB..B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .path, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLLMBB..............B....B" ++
-        "MLLLXXLLLM.BB.............B....B" ++
-        "MLLLXXXLLMBB.BBB..........B....B" ++
-        "MLLLXXXLLL......BBB.BBB...B....B" ++
-        "MLLLXXLLLL.........BB.B...B....B" ++
-        "MLLLXMLLLL..........BBB...B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .string, .indicator = false, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...B........BB......LLLLMXLLMM" ++
-        "BB...B...BB...BB......LLLLMXXLMM" ++
-        "BB...B....BB..BBBB...BMMLLMXXXMM" ++
-        "BB...B...BBB..BB.BB.BBLLLLMXXXMM" ++
-        "BB...B..B.BB..BB.BB.BBLLLLMXXLMM" ++
-        "BB...B...BBBB.BBBB...BMMLLMXLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .string, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLLL....BB..........B....B" ++
-        "MLLLXXLLLMB...BB..........B....B" ++
-        "MLLLXXXLLLBB..BBBB...BBB..B....B" ++
-        "MLLLXXXLLMBB..BB.BB.BB....B....B" ++
-        "MLLLXXLLMLBB..BB.BB.BB....B....B" ++
-        "MLLLXMLLLMBBB.BBBB...BBB..B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .code = .array, .element = .u8, .indicator = true, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLXMLLLL.BB.BB..BBB.....B....B" ++
-        "MLLLXXLLLL.BB.BB.BB.BB....B....B" ++
-        "MLLLXXXLLL.BB.BB..BBB.....B....B" ++
-        "MLLLXXXLLL.BB.BB.BB.BB....B....B" ++
-        "MLLLXXLLLL.BB.BB.BB.BB....B....B" ++
-        "MLLLXMLLLL..BBB...BBB.....B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    /// DRAFT: How a panel terminal is shown: as a box, or as the icon of its control.
+    pub const Look = enum(u8) { box, icon };
 };
 
-/// DRAFT: The picture `terminal_pictures` gives for a terminal of a control of type `code`, of elements `element`,
-/// that is an indicator where `indicator` says; null where it gives none.
-pub fn terminalPicture(code: TypeCode, element: TypeCode, indicator: bool) ?TerminalPicture {
-    for (terminal_pictures) |t| {
-        if (t.code == code and t.element == element and t.indicator == indicator) return t;
+pub const terminal_frames = [_]TerminalFrame{
+    .{ .indicator = false, .look = .box, .dims = 0, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB....................LLLLLLLLMM" ++
+        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
+        "BB.B..................LLLLLLMLMM" ++
+        "BB.B..................LLLLL#MLMM" ++
+        "BB.B..................LLLLL##LMM" ++
+        "BB.B..................LLLLL###MM" ++
+        "BB.B..................LLLLL###MM" ++
+        "BB.B..................LLLLL##LMM" ++
+        "BB.B..................LLLLL#MLMM" ++
+        "BB.B..................LLLLLLMLMM" ++
+        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
+        "BB....................LLLLLLLLMM" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = true, .look = .box, .dims = 0, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B..............................B" ++
+        "MLLLLLLLLL.....................B" ++
+        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
+        "MLLMLLLLLL..................B..B" ++
+        "MLLM#LLLLL..................B..B" ++
+        "MLLM##LLLL..................B..B" ++
+        "MLLM###LLL..................B..B" ++
+        "MLLM###LLL..................B..B" ++
+        "MLLM##LLLL..................B..B" ++
+        "MLLM#LLLLL..................B..B" ++
+        "MLLMLLLLLL..................B..B" ++
+        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
+        "MLLLLLLLLL.....................B" ++
+        "B..............................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = false, .look = .box, .dims = 1, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB....................LLLLLLLLMM" ++
+        "BB...BBB..............LLMMMLLLMM" ++
+        "BB...B................LLLLMLLLMM" ++
+        "BB...B................LLLLM#LLMM" ++
+        "BB...B................LLLLM##LMM" ++
+        "BB...B................LLLLM###MM" ++
+        "BB...B................LLLLM###MM" ++
+        "BB...B................LLLLM##LMM" ++
+        "BB...B................LLLLM#LLMM" ++
+        "BB...B................LLLLMLLLMM" ++
+        "BB...BBB..............LLMMMLLLMM" ++
+        "BB....................LLLLLLLLMM" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = true, .look = .box, .dims = 1, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B..............................B" ++
+        "MLLLLLLLLL.....................B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLMLLLL................B....B" ++
+        "MLLL#MLLLL................B....B" ++
+        "MLLL##LLLL................B....B" ++
+        "MLLL###LLL................B....B" ++
+        "MLLL###LLL................B....B" ++
+        "MLLL##LLLL................B....B" ++
+        "MLLL#MLLLL................B....B" ++
+        "MLLLLMLLLL................B....B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLLLLLL.....................B" ++
+        "B..............................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
+    .{ .indicator = false, .look = .box, .dims = 2, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB....................LLLLLLLLMM" ++
+        "BB...BBB..............LLMMMLLLMM" ++
+        "BB...BB...............LLLLMLLLMM" ++
+        "BB...BB...............LLLLM#LLMM" ++
+        "BB...BB...............LLLLM##LMM" ++
+        "BB...BB...............LLLLM###MM" ++
+        "BB...BB...............LLLLM###MM" ++
+        "BB...BB...............LLLLM##LMM" ++
+        "BB...BB...............LLLLM#LLMM" ++
+        "BB...BB...............LLLLMLLLMM" ++
+        "BB...BBB..............LLMMMLLLMM" ++
+        "BB....................LLLLLLLLMM" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
+    .{ .indicator = true, .look = .box, .dims = 2, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B..............................B" ++
+        "MLLLLLLLLL.....................B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLMLLLL...............BB....B" ++
+        "MLLL#MLLLL...............BB....B" ++
+        "MLLL##LLLL...............BB....B" ++
+        "MLLL###LLL...............BB....B" ++
+        "MLLL###LLL...............BB....B" ++
+        "MLLL##LLLL...............BB....B" ++
+        "MLLL#MLLLL...............BB....B" ++
+        "MLLLLMLLLL...............BB....B" ++
+        "MLLLLMMMLL..............BBB....B" ++
+        "MLLLLLLLLL.....................B" ++
+        "B..............................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
+    .{ .indicator = false, .look = .box, .dims = 3, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB....................LLLLLLLLMM" ++
+        "BB..BBBB..............LLMMMLLLMM" ++
+        "BB..BBB...............LLLLMLLLMM" ++
+        "BB..BBB...............LLLLM#LLMM" ++
+        "BB..BBB...............LLLLM##LMM" ++
+        "BB..BBB...............LLLLM###MM" ++
+        "BB..BBB...............LLLLM###MM" ++
+        "BB..BBB...............LLLLM##LMM" ++
+        "BB..BBB...............LLLLM#LLMM" ++
+        "BB..BBB...............LLLLMLLLMM" ++
+        "BB..BBBB..............LLMMMLLLMM" ++
+        "BB....................LLLLLLLLMM" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = false, .look = .icon, .dims = 0, .width = 38, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "BB..................................BB" ++
+        "BB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              #.BB" ++
+        "BB.B                              .#BB" ++
+        "BB.B                              ..#B" ++
+        "BB.B                              .#BB" ++
+        "BB.B                              #.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B                              B.BB" ++
+        "BB.B       BBBBBBBBBBBBBBBB       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.B       B..............B       B.BB" ++
+        "BB.BBBBBBBBB..............BBBBBBBBB.BB" ++
+        "BB..................................BB" ++
+        "BBBBBBBBBBBB..............BBBBBBBBBBBB" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = true, .look = .icon, .dims = 0, .width = 38, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
+        "B....................................B" ++
+        "B....................................B" ++
+        "B..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B.#B                              B..B" ++
+        "B.##                              B..B" ++
+        "B.#.#                             B..B" ++
+        "B.#..#                            B..B" ++
+        "B.#...#                           B..B" ++
+        "B.#..#                            B..B" ++
+        "B.#.#                             B..B" ++
+        "B.##                              B..B" ++
+        "B.#B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B                              B..B" ++
+        "B..B       BBBBBBBBBBBBBBBB       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..B       B..............B       B..B" ++
+        "B..BBBBBBBBB..............BBBBBBBBB..B" ++
+        "B....................................B" ++
+        "B....................................B" ++
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+};
+
+/// DRAFT: The frame `terminal_frames` gives for `look`, `dims` and `indicator`; null where it gives none.
+pub fn terminalFrame(look: TerminalFrame.Look, dims: usize, indicator: bool) ?u16 {
+    for (terminal_frames, 0..) |f, k| {
+        if (f.look == look and f.dims == dims and f.indicator == indicator) return @intCast(k);
+    }
+    return null;
+}
+
+/// DRAFT: The bold glyph LabVIEW draws in the box of a panel terminal for a value of type code `code`, over its frame
+/// `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of `terminal_glyph_width`
+/// letters, a `B` turning a white pixel of the frame to the color of the terminal and an `L` pixel to `M`.
+pub const TerminalGlyph = struct { code: TypeCode, picture: []const u8 };
+
+pub const terminal_glyph_left = 8;
+pub const terminal_glyph_top = 4;
+pub const terminal_glyph_width = 16;
+pub const terminal_glyph_height = 7;
+
+const enum_terminal_glyph = "                " ++
+    "      B   B     " ++
+    "     BB   BB    " ++
+    "    BBB   BBB   " ++
+    "    BBB   BBB   " ++
+    "     BB   BB    " ++
+    "      B   B     ";
+
+pub const terminal_glyphs = [_]TerminalGlyph{
+    .{ .code = .boolean, .picture = "                " ++
+        "  BBBBBB  BBBBB " ++
+        "    BB    BB    " ++
+        "    BB    BB    " ++
+        "    BB    BBBB  " ++
+        "    BB    BB    " ++
+        "    BB    BB    " },
+    .{ .code = .cluster, .picture = "             BB " ++
+        " BBBBB  BBB  BB " ++
+        " B   B          " ++
+        " BBBBB          " ++
+        "      BBBB   BBB" ++
+        "BBB   BBBB   B B" ++
+        "BBB   BBBB   BBB" },
+    // TODO: seen only on an array of two dimensions, whose frame the table does not hold.
+    .{ .code = .complex_dbl, .picture = "                " ++
+        " BB  BBBB  BBBB " ++
+        "BB B BB BB BB BB" ++
+        "BB   BB BB BBBB " ++
+        "BB   BB BB BB BB" ++
+        "BB B BB BB BB BB" ++
+        " BB  BBBB  BBBB " },
+    .{ .code = .dbl, .picture = "                " ++
+        "BBBB  BBBB  BB  " ++
+        "BB BB BB BB BB  " ++
+        "BB BB BBBB  BB  " ++
+        "BB BB BB BB BB  " ++
+        "BB BB BB BB BB  " ++
+        "BBBB  BBBB  BBBB" },
+    .{ .code = .enum_u8, .picture = enum_terminal_glyph },
+    .{ .code = .enum_u16, .picture = enum_terminal_glyph },
+    .{ .code = .enum_u32, .picture = enum_terminal_glyph },
+    .{ .code = .i32, .picture = "                " ++
+        "BBBB  BBB   BBB " ++
+        " BB  BB BB B  BB" ++
+        " BB    BB     BB" ++
+        " BB     BB   BB " ++
+        " BB  BB BB  BB  " ++
+        "BBBB  BBB  BBBBB" },
+    .{ .code = .path, .picture = "                " ++
+        " BBB            " ++
+        " B BB           " ++
+        " BBB BBB        " ++
+        "        BBB BBB " ++
+        "           BB B " ++
+        "            BBB " },
+    .{ .code = .picture, .picture = "                " ++
+        "    B           " ++
+        "   B B    BBBBBB" ++
+        "  B   B   B B BB" ++
+        " B     B  BB B B" ++
+        "BBBBBBBBB B B BB" ++
+        "          BBBBBB" },
+    .{ .code = .refnum, .picture = "                " ++
+        "     BBBB       " ++
+        "     B  BB      " ++
+        "     B  BBB     " ++
+        "     B    B     " ++
+        "     B    B     " ++
+        "     BBBBBB     " },
+    .{ .code = .sgl, .picture = "                " ++
+        " BBB   BBB  BB  " ++
+        "BB    BB BB BB  " ++
+        " BBB  BB    BB  " ++
+        "   BB BB BB BB  " ++
+        "BB BB BB BB BB  " ++
+        " BBB   BBBB BBBB" },
+    .{ .code = .string, .picture = "                " ++
+        "      BB        " ++
+        " BB   BB        " ++
+        "  BB  BBBB   BBB" ++
+        " BBB  BB BB BB  " ++
+        "B BB  BB BB BB  " ++
+        " BBBB BBBB   BBB" },
+    .{ .code = .tag, .picture = "                " ++
+        " BBB    B   BB  " ++
+        "  B     B  B  B " ++
+        "  B    B   B  B " ++
+        "  B    B   B  B " ++
+        "  B   B    B  B " ++
+        " BBB  B     BB  " },
+    .{ .code = .u16, .picture = "                " ++
+        " BB BB  BB  BBB " ++
+        " BB BB BBB BB   " ++
+        " BB BB  BB BBBB " ++
+        " BB BB  BB BB BB" ++
+        " BB BB  BB BB BB" ++
+        "  BBB  BBBB BBB " },
+    .{ .code = .u32, .picture = "                " ++
+        "BB BB  BBB  BBB " ++
+        "BB BB BB BBB  BB" ++
+        "BB BB   BB    BB" ++
+        "BB BB    BB  BB " ++
+        "BB BB BB BB BB  " ++
+        " BBB   BBB BBBBB" },
+    .{ .code = .u64, .picture = "                " ++
+        "BB BB  BBB BB BB" ++
+        "BB BB BB   BB BB" ++
+        "BB BB BBBB BB BB" ++
+        "BB BB BB BBBBBBB" ++
+        "BB BB BB BB   BB" ++
+        " BBB   BBB    BB" },
+    .{ .code = .u8, .picture = "                " ++
+        "   BB BB  BBB   " ++
+        "   BB BB BB BB  " ++
+        "   BB BB  BBB   " ++
+        "   BB BB BB BB  " ++
+        "   BB BB BB BB  " ++
+        "    BBB   BBB   " },
+    .{ .code = .variant, .picture = "                " ++
+        "     BBBBBBB    " ++
+        "     B     B    " ++
+        "   BBB     BBB  " ++
+        "   BBB     BBB  " ++
+        "     B     B    " ++
+        "     BBBBBBB    " },
+};
+
+/// DRAFT: The glyph `terminal_glyphs` gives for `code`; null where it gives none.
+pub fn terminalGlyph(code: TypeCode) ?u16 {
+    for (terminal_glyphs, 0..) |g, k| {
+        if (g.code == code) return @intCast(k);
     }
     return null;
 }

@@ -1041,6 +1041,9 @@ class BdDiagramPainter extends CustomPainter {
 
   final BdScene scene;
 
+  /// The letters and rect of the last terminal frame painted, which the glyph painted after it lies over.
+  (List<String>, Rect)? _lastFrame;
+
   BdGlyph _glyph(
     String glyph,
     Color color,
@@ -1348,26 +1351,38 @@ class BdDiagramPainter extends CustomPainter {
           );
         }
         return;
-      case LwPaintPart.terminalIcon:
-        final side = lwCatalog.iconTerminalSide;
-        final frame = _letterRows(
-          lwCatalog.iconTerminals[item.icon].frame,
-          side,
+      case LwPaintPart.terminalFrame:
+        final frame = lwCatalog.terminalFrames[item.icon];
+        final rows = _letterRows(frame.rows, frame.width);
+        _lastFrame = (rows, _paintRect(item));
+        if (ink(item.color) case final color?) {
+          _stampLetters(canvas, item.object.oid, rows, _paintRect(item), color);
+        }
+        return;
+      case LwPaintPart.terminalGlyph:
+        final (frameRows, frameRect) = _lastFrame!;
+        final glyph = _letterRows(
+          lwCatalog.terminalGlyphs[item.icon].picture,
+          lwCatalog.terminalGlyphWidth,
         );
-        for (final (letter, color) in [
-          ('B', ink(item.color)),
-          ('.', Colors.white),
-          ('#', Colors.black),
-        ]) {
-          if (color == null) continue;
-          _stampBitmap(
-            canvas,
-            _solidNoAa(_dimFor(item.object.oid, color)),
-            frame,
-            _paintRect(item).left,
-            _paintRect(item).top,
-            on: letter,
-          );
+        final at = _paintRect(item);
+        final dx = (at.left - frameRect.left).toInt();
+        final dy = (at.top - frameRect.top).toInt();
+        final composed = [
+          for (var y = 0; y < glyph.length; y++)
+            String.fromCharCodes([
+              for (var x = 0; x < glyph[y].length; x++)
+                glyph[y][x] != 'B'
+                    ? 0x20
+                    : switch (frameRows[y + dy][x + dx]) {
+                        '.' => 0x42,
+                        'L' => 0x4d,
+                        _ => 0x20,
+                      },
+            ]),
+        ];
+        if (ink(item.color) case final color?) {
+          _stampLetters(canvas, item.object.oid, composed, at, color);
         }
         return;
       case LwPaintPart.controlIcon:
@@ -1918,30 +1933,6 @@ class BdDiagramPainter extends CustomPainter {
         disabled: disabledOids.contains(object.oid),
       );
       return;
-    }
-    final kind = TypeKind.of(object);
-    final resolved = object.type?.resolved;
-    final artType = resolved?.code.value ?? kind.artCode?.value;
-    if (artType != null &&
-        painted != null &&
-        isIndicator != null &&
-        box.width == 32 &&
-        box.height == 16) {
-      final art = bdTerminalArtFor(
-        artType,
-        element: resolved?.array?.element.resolved.code.value,
-        indicator: isIndicator == true,
-      );
-      if (art != null) {
-        _drawTerminalArt(
-          canvas,
-          box,
-          art,
-          painted,
-          disabled: disabledOids.contains(object.oid),
-        );
-        return;
-      }
     }
     final typed = painted != null || object.foreground != null;
     final tint = _dimFor(
@@ -3823,23 +3814,29 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  void _drawTerminalArt(
+  /// Stamps [rows] at the top left of [at]: B in [base], M and L in its tones toward white, # black and . white.
+  void _stampLetters(
     Canvas canvas,
-    Rect box,
-    BdTerminalArt art,
-    Color base, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    canvas.drawRect(box, _solidNoAa(dim(Colors.white)));
-    final inks = {
-      'B': _solidNoAa(dim(base)),
-      'M': _solidNoAa(dim(bdTerminalMid(base))),
-      'L': _solidNoAa(dim(bdTerminalLight(base))),
-      'X': _solidNoAa(dim(const Color(0xFF000000))),
-    };
-    for (final e in inks.entries) {
-      _stampBitmap(canvas, e.value, art.rows, box.left, box.top, on: e.key);
+    int oid,
+    List<String> rows,
+    Rect at,
+    Color base,
+  ) {
+    for (final (letter, color) in [
+      ('B', base),
+      ('M', bdTerminalMid(base)),
+      ('L', bdTerminalLight(base)),
+      ('#', Colors.black),
+      ('.', Colors.white),
+    ]) {
+      _stampBitmap(
+        canvas,
+        _solidNoAa(_dimFor(oid, color)),
+        rows,
+        at.left,
+        at.top,
+        on: letter,
+      );
     }
   }
 

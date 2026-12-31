@@ -110,7 +110,7 @@ pub const Paint = extern struct {
     part: Part = .whole,
     /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
     /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-    /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
+    /// `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
     /// `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`
     icon: u16 = 0,
     flags: Flags = .{},
@@ -177,9 +177,12 @@ pub const Paint = extern struct {
         /// DRAFT: the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown
         /// as the icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
         type_glyph,
-        /// DRAFT: the frame of a panel terminal shown as the icon of its control, the letters of `icon` of
-        /// `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`
-        terminal_icon,
+        /// DRAFT: the frame of a panel terminal, the letters of `icon` of `catalog.terminal_frames` drawn from the top
+        /// left of `rect`, `B` in `color`
+        terminal_frame,
+        /// DRAFT: the glyph of the type of a panel terminal shown as a box, the letters of `icon` of
+        /// `catalog.terminal_glyphs` drawn from the top left of `rect` over its frame in `color`
+        terminal_glyph,
         /// DRAFT: the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons`
         /// at the top left of `rect`
         control_icon,

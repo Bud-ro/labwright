@@ -74,8 +74,14 @@ pub const Catalog = extern struct {
     system_colors: Slice(Row(catalog.SystemColor)),
     /// DRAFT: the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
     type_colors: Slice(Row(catalog.TypeColor)),
-    /// DRAFT: the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
-    terminal_pictures: Slice(Row(catalog.TerminalPicture)),
+    /// DRAFT: the frames LabVIEW draws panel terminals in, by how they are shown and their direction
+    terminal_frames: Slice(Row(catalog.TerminalFrame)),
+    /// DRAFT: the glyphs LabVIEW draws in the boxes of panel terminals, by type, `terminal_glyph_width` letters to a row
+    terminal_glyphs: Slice(Row(catalog.TerminalGlyph)),
+    terminal_glyph_width: u32,
+    /// DRAFT: how many tenths of the way to white the letters `M` and `L` of a frame take the color of its terminal
+    terminal_mid_tenths: u32,
+    terminal_light_tenths: u32,
     /// DRAFT: the pictures LabVIEW draws for built-in functions, by the facts of their nodes
     function_icons: Slice(Row(catalog.FunctionIcon)),
     /// DRAFT: the pieces of the pictures LabVIEW composes for nodes that grow
@@ -86,10 +92,6 @@ pub const Catalog = extern struct {
     type_glyphs: Slice(Row(catalog.TypeGlyph)),
     /// DRAFT: the count of the columns of the letters of each picture of `type_glyphs`
     glyph_width: u32,
-    /// DRAFT: the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side`
-    /// to a row
-    icon_terminals: Slice(Row(catalog.IconTerminal)),
-    icon_terminal_side: u32,
     /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
     control_icons: Slice(Row(catalog.ControlIcon)),
     /// DRAFT: how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
@@ -124,7 +126,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalFrame, catalog.TerminalGlyph, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -196,14 +198,16 @@ const the_catalog: Catalog = blk: {
         .icon_palettes = rows(catalog.IconPalette, &catalog.icon_palettes),
         .system_colors = rows(catalog.SystemColor, &catalog.system_colors),
         .type_colors = rows(catalog.TypeColor, &catalog.type_colors),
-        .terminal_pictures = rows(catalog.TerminalPicture, &catalog.terminal_pictures),
+        .terminal_frames = rows(catalog.TerminalFrame, &catalog.terminal_frames),
+        .terminal_glyphs = rows(catalog.TerminalGlyph, &catalog.terminal_glyphs),
+        .terminal_glyph_width = catalog.terminal_glyph_width,
+        .terminal_mid_tenths = catalog.terminal_mid_tenths,
+        .terminal_light_tenths = catalog.terminal_light_tenths,
         .function_icons = rows(catalog.FunctionIcon, &catalog.function_icons),
         .grow_pieces = rows(catalog.GrowPiece, &catalog.grow_pieces),
         .grow_gray = catalog.grow_gray,
         .type_glyphs = rows(catalog.TypeGlyph, &catalog.type_glyphs),
         .glyph_width = catalog.glyph_width,
-        .icon_terminals = rows(catalog.IconTerminal, &catalog.icon_terminals),
-        .icon_terminal_side = catalog.icon_terminal_side,
         .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
         .glyph_nodes = rows(catalog.GlyphNode, &catalog.glyph_nodes),
         .patterns = rows(catalog.Pattern, &catalog.patterns),

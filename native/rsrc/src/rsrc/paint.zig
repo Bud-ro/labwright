@@ -792,7 +792,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             }
             try out.append(gpa, p);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
-            if (p.object.class == .panel_terminal and p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out);
+            if (p.object.class == .panel_terminal) {
+                if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
+            }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
@@ -1283,13 +1285,13 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
 }
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as the icon of its control, over it:
-/// the picture `catalog.control_icons` holds for its control, the letters of `catalog.icon_terminals` for its
+/// the picture `catalog.control_icons` holds for its control, the letters of `catalog.terminal_frames` for its
 /// direction in the color of `p`, and the picture of the type of its value or of the elements of its array; none
 /// for a control of a type definition or an XControl, which LabVIEW draws otherwise.
 fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
-    if (width(a) != catalog.icon_terminal_side or height(a) != catalog.icon_terminal_side) return;
+    if (width(a) != icon_side or height(a) != icon_side) return;
     const control = o.as.terminal_holder.dco_ref orelse return;
     if (control.kind != .dco) return;
     const shown = control.as.dco.ddo_ref orelse return;
@@ -1304,10 +1306,31 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
         try out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
         break;
     }
-    for (catalog.icon_terminals, 0..) |x, k| {
-        if (x.indicator == indicator) try out.append(gpa, .{ .object = o, .part = .terminal_icon, .icon = @intCast(k), .flags = flags, .rect = a, .color = p.color });
-    }
+    if (catalog.terminalFrame(.icon, 0, indicator)) |k| try out.append(gpa, .{ .object = o, .part = .terminal_frame, .icon = k, .flags = flags, .rect = a, .color = p.color });
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
+}
+
+const icon_side = 38;
+const box_width = 32;
+const box_height = 16;
+
+/// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
+/// gives for its direction and the dimensions of its array, and over it the glyph
+/// `catalog.terminal_glyphs` gives for its type or that of its elements; none where either is not held.
+fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const r = p.rect;
+    if (width(r) != box_width or height(r) != box_height) return;
+    const control = p.object.as.terminal_holder.dco_ref orelse return;
+    const t = heap.typeOf(control) orelse return;
+    const array = t.code == .array;
+    const code = if (array) types.resolved(t.as.array.element).code else t.code;
+    const frame = catalog.terminalFrame(.box, if (array) t.as.array.dimensions.len else 0, p.object.as.terminal_holder.direction == .sink) orelse return;
+    const glyph = catalog.terminalGlyph(code) orelse return;
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    const left = r.left + catalog.terminal_glyph_left;
+    const top = r.top + catalog.terminal_glyph_top;
+    try out.append(gpa, .{ .object = p.object, .part = .terminal_frame, .icon = frame, .flags = flags, .rect = r, .color = p.color });
+    try out.append(gpa, .{ .object = p.object, .part = .terminal_glyph, .icon = glyph, .flags = flags, .rect = .{ .left = left, .top = top, .right = left + catalog.terminal_glyph_width, .bottom = top + catalog.terminal_glyph_height }, .color = p.color });
 }
 
 /// DRAFT: The row of `catalog.glyph_nodes` that draws a node, its terminal and the object whose type colors it: the
@@ -1777,7 +1800,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon, .node_glyph, .pattern => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_frame, .control_icon, .node_glyph, .pattern, .terminal_glyph => {},
         }
     }
 }

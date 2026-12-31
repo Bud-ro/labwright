@@ -1529,6 +1529,17 @@ enum LwInk {
   static LwInk of(int value) => values[value];
 }
 
+/// How a panel terminal is shown: as a box, or as the icon of its control.
+enum LwTerminalFrameLook {
+  box,
+  icon,
+  ;
+
+  int get value => index;
+
+  static LwTerminalFrameLook of(int value) => values[value];
+}
+
 /// Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the place
 /// that centers the piece in the node's height, a pixel nearer its bottom where that leaves an odd count.
 enum LwGrowPieceAt {
@@ -2354,9 +2365,13 @@ enum LwPaintPart {
   /// icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
   typeGlyph,
 
-  /// the frame of a panel terminal shown as the icon of its control, the letters of `icon` of
-  /// `catalog.icon_terminals` drawn from the top left of `rect`, `B` in `color`
-  terminalIcon,
+  /// the frame of a panel terminal, the letters of `icon` of `catalog.terminal_frames` drawn from the top left
+  /// of `rect`, `B` in `color`
+  terminalFrame,
+
+  /// the glyph of the type of a panel terminal shown as a box, the letters of `icon` of
+  /// `catalog.terminal_glyphs` drawn from the top left of `rect` over its frame in `color`
+  terminalGlyph,
 
   /// the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at the
   /// top left of `rect`
@@ -3038,7 +3053,14 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct iconPalettes;
   external LwSliceStruct systemColors;
   external LwSliceStruct typeColors;
-  external LwSliceStruct terminalPictures;
+  external LwSliceStruct terminalFrames;
+  external LwSliceStruct terminalGlyphs;
+  @Uint32()
+  external int terminalGlyphWidth;
+  @Uint32()
+  external int terminalMidTenths;
+  @Uint32()
+  external int terminalLightTenths;
   external LwSliceStruct functionIcons;
   external LwSliceStruct growPieces;
   @Uint32()
@@ -3046,9 +3068,6 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct typeGlyphs;
   @Uint32()
   external int glyphWidth;
-  external LwSliceStruct iconTerminals;
-  @Uint32()
-  external int iconTerminalSide;
   external LwSliceStruct controlIcons;
   external LwSliceStruct glyphNodes;
   external LwSliceStruct patterns;
@@ -3127,45 +3146,48 @@ final class LwCatalog extends LwView {
   List<LwCatalogTypeColor> get typeColors =>
       LwSlice<LwCatalogTypeColor>._(address + 280, 16, LwCatalogTypeColor._, _owner);
 
-  /// the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
-  List<LwCatalogTerminalPicture> get terminalPictures =>
-      LwSlice<LwCatalogTerminalPicture>._(address + 296, 24, LwCatalogTerminalPicture._, _owner);
+  /// the frames LabVIEW draws panel terminals in, by how they are shown and their direction
+  List<LwCatalogTerminalFrame> get terminalFrames =>
+      LwSlice<LwCatalogTerminalFrame>._(address + 296, 24, LwCatalogTerminalFrame._, _owner);
+
+  /// the glyphs LabVIEW draws in the boxes of panel terminals, by type, `terminal_glyph_width` letters to a row
+  List<LwCatalogTerminalGlyph> get terminalGlyphs =>
+      LwSlice<LwCatalogTerminalGlyph>._(address + 312, 24, LwCatalogTerminalGlyph._, _owner);
+  int get terminalGlyphWidth => _u32(address + 328);
+
+  /// how many tenths of the way to white the letters `M` and `L` of a frame take the color of its terminal
+  int get terminalMidTenths => _u32(address + 332);
+  int get terminalLightTenths => _u32(address + 336);
 
   /// the pictures LabVIEW draws for built-in functions, by the facts of their nodes
   List<LwCatalogFunctionIcon> get functionIcons =>
-      LwSlice<LwCatalogFunctionIcon>._(address + 312, 32, LwCatalogFunctionIcon._, _owner);
+      LwSlice<LwCatalogFunctionIcon>._(address + 344, 32, LwCatalogFunctionIcon._, _owner);
 
   /// the pieces of the pictures LabVIEW composes for nodes that grow
   List<LwCatalogGrowPiece> get growPieces =>
-      LwSlice<LwCatalogGrowPiece>._(address + 328, 48, LwCatalogGrowPiece._, _owner);
+      LwSlice<LwCatalogGrowPiece>._(address + 360, 48, LwCatalogGrowPiece._, _owner);
 
   /// the color of the letter `g` of the pictures of the pieces
-  int get growGray => _u32(address + 344);
+  int get growGray => _u32(address + 376);
 
   /// the pictures LabVIEW draws in the rows of the inputs of nodes that grow, by their types
   List<LwCatalogTypeGlyph> get typeGlyphs =>
-      LwSlice<LwCatalogTypeGlyph>._(address + 352, 24, LwCatalogTypeGlyph._, _owner);
+      LwSlice<LwCatalogTypeGlyph>._(address + 384, 24, LwCatalogTypeGlyph._, _owner);
 
   /// the count of the columns of the letters of each picture of `type_glyphs`
-  int get glyphWidth => _u32(address + 368);
-
-  /// the letters of the frames of panel terminals shown as the icons of their controls, `icon_terminal_side` to
-  /// a row
-  List<LwCatalogIconTerminal> get iconTerminals =>
-      LwSlice<LwCatalogIconTerminal>._(address + 376, 24, LwCatalogIconTerminal._, _owner);
-  int get iconTerminalSide => _u32(address + 392);
+  int get glyphWidth => _u32(address + 400);
 
   /// the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
   List<LwCatalogControlIcon> get controlIcons =>
-      LwSlice<LwCatalogControlIcon>._(address + 400, 24, LwCatalogControlIcon._, _owner);
+      LwSlice<LwCatalogControlIcon>._(address + 408, 24, LwCatalogControlIcon._, _owner);
 
   /// how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
   /// Server References
   List<LwCatalogGlyphNode> get glyphNodes =>
-      LwSlice<LwCatalogGlyphNode>._(address + 416, 32, LwCatalogGlyphNode._, _owner);
+      LwSlice<LwCatalogGlyphNode>._(address + 424, 32, LwCatalogGlyphNode._, _owner);
 
   /// the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
-  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 432, 24, LwCatalogPattern._, _owner);
+  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 440, 24, LwCatalogPattern._, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3188,14 +3210,16 @@ final class LwCatalog extends LwView {
     ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
     ('system_colors', _refs('CatalogSystemColor', systemColors)),
     ('type_colors', _refs('CatalogTypeColor', typeColors)),
-    ('terminal_pictures', _refs('CatalogTerminalPicture', terminalPictures)),
+    ('terminal_frames', _refs('CatalogTerminalFrame', terminalFrames)),
+    ('terminal_glyphs', _refs('CatalogTerminalGlyph', terminalGlyphs)),
+    ('terminal_glyph_width', terminalGlyphWidth),
+    ('terminal_mid_tenths', terminalMidTenths),
+    ('terminal_light_tenths', terminalLightTenths),
     ('function_icons', _refs('CatalogFunctionIcon', functionIcons)),
     ('grow_pieces', _refs('CatalogGrowPiece', growPieces)),
     ('grow_gray', growGray),
     ('type_glyphs', _refs('CatalogTypeGlyph', typeGlyphs)),
     ('glyph_width', glyphWidth),
-    ('icon_terminals', _refs('CatalogIconTerminal', iconTerminals)),
-    ('icon_terminal_side', iconTerminalSide),
     ('control_icons', _refs('CatalogControlIcon', controlIcons)),
     ('glyph_nodes', _refs('CatalogGlyphNode', glyphNodes)),
     ('patterns', _refs('CatalogPattern', patterns)),
@@ -4080,35 +4104,61 @@ final class LwCatalogTypeColor extends LwView {
   ];
 }
 
-final class LwCatalogTerminalPictureStruct extends Struct {
-  @Uint8()
-  external int code;
-  @Uint8()
-  external int element;
+final class LwCatalogTerminalFrameStruct extends Struct {
   @Bool()
   external bool indicator;
+  @Uint8()
+  external int look;
+  @Uint8()
+  external int dims;
+  @Uint8()
+  external int width;
   external LwSliceStruct rows;
 }
 
-/// The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code
-/// of its control, of the elements where that is an array, `void` where it is not, and whether the control is
-/// an indicator: 16 rows of 32 letters, `B` in the color of the terminal, `M` and `L` in that color taken
-/// `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to white, `X` black and `.` white.
-final class LwCatalogTerminalPicture extends LwView {
-  LwCatalogTerminalPicture._(super.address, super.owner) : super._();
+/// The frame LabVIEW draws a panel terminal in, by whether its control is an indicator, by its `look` and, of
+/// a box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `B` in
+/// the color of its type, `M` and `L` in that color taken `terminal_mid_tenths` and `terminal_light_tenths`
+/// tenths of the way to white, `#` black, `.` white and ` ` leaving what lies under it. A box takes the glyph
+/// `terminal_glyphs` gives for its type or that of its elements, an icon the picture `control_icons` gives
+/// for its control and the one `type_glyphs` gives.
+final class LwCatalogTerminalFrame extends LwView {
+  LwCatalogTerminalFrame._(super.address, super.owner) : super._();
 
-  LwTypeCode get code => LwTypeCode(_u8(address));
-  LwTypeCode get element => LwTypeCode(_u8(address + 1));
-  bool get indicator => _u8(address + 2) != 0;
+  bool get indicator => _u8(address) != 0;
+  LwTerminalFrameLook get look => LwTerminalFrameLook.of(_u8(address + 1));
+  int get dims => _u8(address + 2);
+  int get width => _u8(address + 3);
   String get rows => _text(address + 8);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
-    ('code', code),
-    ('element', element),
     ('indicator', indicator),
+    ('look', look),
+    ('dims', dims),
+    ('width', width),
     ('rows', rows),
   ];
+}
+
+final class LwCatalogTerminalGlyphStruct extends Struct {
+  @Uint8()
+  external int code;
+  external LwSliceStruct picture;
+}
+
+/// The bold glyph LabVIEW draws in the box of a panel terminal for a value of type code `code`, over its
+/// frame `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of
+/// `terminal_glyph_width` letters, a `B` turning a white pixel of the frame to the color of the terminal and
+/// an `L` pixel to `M`.
+final class LwCatalogTerminalGlyph extends LwView {
+  LwCatalogTerminalGlyph._(super.address, super.owner) : super._();
+
+  LwTypeCode get code => LwTypeCode(_u8(address));
+  String get picture => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('code', code), ('picture', picture)];
 }
 
 final class LwCatalogFunctionIconStruct extends Struct {
@@ -4249,28 +4299,6 @@ final class LwCatalogTypeGlyph extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('code', code), ('ink', ink), ('dims', dims), ('picture', picture)];
-}
-
-final class LwCatalogIconTerminalStruct extends Struct {
-  @Bool()
-  external bool indicator;
-  external LwSliceStruct frame;
-}
-
-/// The letters LabVIEW draws a panel terminal shown as the icon of its control in, from its top left, over
-/// the picture `control_icons` holds for its control, `control_icon_at` pixels in from its top and left: rows
-/// of `icon_terminal_side` letters, `B` in the color of its type, `.` white, `#` black and ` ` leaving the
-/// picture. Over them lies the picture `type_glyphs` gives for its type, or that of its elements, at
-/// `icon_glyph_left` and `icon_glyph_top`. The arrow of an indicator points in at its left, that of a control
-/// out at its right.
-final class LwCatalogIconTerminal extends LwView {
-  LwCatalogIconTerminal._(super.address, super.owner) : super._();
-
-  bool get indicator => _u8(address) != 0;
-  String get frame => _text(address + 8);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('indicator', indicator), ('frame', frame)];
 }
 
 final class LwCatalogControlIconStruct extends Struct {
@@ -6780,8 +6808,9 @@ final class LwPaint extends LwView {
 
   /// of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
-  /// `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`
+  /// `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon, that
+  /// of `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
+  /// `catalog.patterns`
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -10205,11 +10234,11 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
   'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
   'CatalogTypeColor' => LwCatalogTypeColor._(address, owner).memberValues,
-  'CatalogTerminalPicture' => LwCatalogTerminalPicture._(address, owner).memberValues,
+  'CatalogTerminalFrame' => LwCatalogTerminalFrame._(address, owner).memberValues,
+  'CatalogTerminalGlyph' => LwCatalogTerminalGlyph._(address, owner).memberValues,
   'CatalogFunctionIcon' => LwCatalogFunctionIcon._(address, owner).memberValues,
   'CatalogGrowPiece' => LwCatalogGrowPiece._(address, owner).memberValues,
   'CatalogTypeGlyph' => LwCatalogTypeGlyph._(address, owner).memberValues,
-  'CatalogIconTerminal' => LwCatalogIconTerminal._(address, owner).memberValues,
   'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
   'CatalogGlyphNode' => LwCatalogGlyphNode._(address, owner).memberValues,
   'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
@@ -10412,11 +10441,11 @@ Map<String, int> get lwStructSizes => {
   'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
   'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
   'CatalogTypeColor': sizeOf<LwCatalogTypeColorStruct>(),
-  'CatalogTerminalPicture': sizeOf<LwCatalogTerminalPictureStruct>(),
+  'CatalogTerminalFrame': sizeOf<LwCatalogTerminalFrameStruct>(),
+  'CatalogTerminalGlyph': sizeOf<LwCatalogTerminalGlyphStruct>(),
   'CatalogFunctionIcon': sizeOf<LwCatalogFunctionIconStruct>(),
   'CatalogGrowPiece': sizeOf<LwCatalogGrowPieceStruct>(),
   'CatalogTypeGlyph': sizeOf<LwCatalogTypeGlyphStruct>(),
-  'CatalogIconTerminal': sizeOf<LwCatalogIconTerminalStruct>(),
   'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
   'CatalogGlyphNode': sizeOf<LwCatalogGlyphNodeStruct>(),
   'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
