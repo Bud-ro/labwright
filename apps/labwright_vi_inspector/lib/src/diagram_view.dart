@@ -1377,7 +1377,7 @@ class BdDiagramPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, Paint()..color = kBdCanvas);
     for (final item in scene.paint) {
       if (item.part != LwPaintPart.whole) continue;
-      if (scene.table.of(item.object)?.role != SceneRole.structure) continue;
+      if (scene.table.of(item.object)?.structure == null) continue;
       if (_rgbOf(item.color) case final background?) {
         canvas.drawRect(
           _paintRect(item),
@@ -1461,7 +1461,12 @@ class BdDiagramPainter extends CustomPainter {
         case SceneRole.wire:
           _paintWireObject(canvas, object);
         case SceneRole.structure:
-          _paintStructure(canvas, object, arrayShellOids: arrayShellOids);
+          _paintStructure(
+            canvas,
+            object,
+            painted,
+            arrayShellOids: arrayShellOids,
+          );
         case SceneRole.unknown ||
             SceneRole.frame ||
             SceneRole.node ||
@@ -1607,14 +1612,15 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintStructure(
     Canvas canvas,
-    SceneObject object, {
+    SceneObject object,
+    Color? painted, {
     required Set<int> arrayShellOids,
   }) {
     {
       if (object.cls == LwObjectClass.cluster) {
         final rect = _rectOf(object);
         if (rect.width <= 40 && rect.height <= 24) {
-          _drawSmallClusterBox(canvas, object, rect);
+          _drawSmallClusterBox(canvas, object, rect, painted);
           return;
         }
       }
@@ -1626,7 +1632,7 @@ class BdDiagramPainter extends CustomPainter {
       };
       if (object.cls == LwObjectClass.array &&
           arrayShellOids.contains(object.oid)) {
-        _drawArrayConstantShell(canvas, object);
+        _drawArrayConstantShell(canvas, object, painted);
         return;
       }
       if (object.isFrame) return;
@@ -1838,7 +1844,7 @@ class BdDiagramPainter extends CustomPainter {
     if (object.cls == LwObjectClass.cluster &&
         rect.width <= 40 &&
         rect.height <= 24) {
-      _drawSmallClusterBox(canvas, object, rect);
+      _drawSmallClusterBox(canvas, object, rect, painted);
       return;
     }
     switch (object.role) {
@@ -1912,13 +1918,10 @@ class BdDiagramPainter extends CustomPainter {
         return;
       }
     }
-    final typed = painted != null || kind.known || object.foreground != null;
+    final typed = painted != null || object.foreground != null;
     final tint = _dimFor(
       object.oid,
-      painted ??
-          (kind.known
-              ? kind.tint
-              : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill)),
+      painted ?? bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill,
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
     if (object.cls == LwObjectClass.numeric &&
@@ -2905,19 +2908,21 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  void _drawArrayConstantShell(Canvas canvas, SceneObject shell) {
+  void _drawArrayConstantShell(
+    Canvas canvas,
+    SceneObject shell,
+    Color? painted,
+  ) {
     final children = scene.table.childrenOf(shell).toList();
-    var elementType = TypeKind.unknown;
     SceneObject? element;
     for (final c in children) {
       if (c.cls != LwObjectClass.numeric) continue;
-      if (TypeKind.of(c).known) elementType = TypeKind.of(c);
       if (c.bounds != null &&
           (element == null || c.bounds!.right > element.bounds!.right)) {
         element = c;
       }
     }
-    final tint = _dimFor(shell.oid, elementType.tint);
+    final tint = _dimFor(shell.oid, painted ?? Colors.black);
     final fill = _solidNoAa(tint);
     void border(Rect b) {
       final l = b.left - origin.dx;
@@ -4133,14 +4138,13 @@ class BdDiagramPainter extends CustomPainter {
   ];
   static const _selectorDropdown = ['#######', '.#####.', '..###..', '...#...'];
 
-  void _drawSmallClusterBox(Canvas canvas, SceneObject object, Rect rect) {
-    final tint = _dimFor(object.oid, switch (object.members) {
-      final members when members.isNotEmpty => clusterTint(
-        members,
-        errorCluster: object.errorCluster,
-      ),
-      _ => TypeKind.of(object).tint,
-    });
+  void _drawSmallClusterBox(
+    Canvas canvas,
+    SceneObject object,
+    Rect rect,
+    Color? painted,
+  ) {
+    final tint = _dimFor(object.oid, painted ?? Colors.black);
     canvas.drawRect(rect, _solidNoAa(tint));
     canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
     canvas.drawRect(rect.deflate(2), _solidNoAa(tint));

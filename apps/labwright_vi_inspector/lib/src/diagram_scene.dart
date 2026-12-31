@@ -149,10 +149,6 @@ SceneRole sceneRole(LwObject o) => switch (o.kind) {
     o.class$ == LwObjectClass.root ? SceneRole.structure : SceneRole.terminal,
 };
 
-List<int> sceneMemberCodes(LwType t) => [
-  for (final m in t.cluster?.members ?? const <LwType>[]) m.resolved.code.value,
-];
-
 double _quad(Uint8List b) {
   final sign = b[0] & 0x80 != 0 ? -1.0 : 1.0;
   final exponent = ((b[0] & 0x7f) << 8) | b[1];
@@ -377,8 +373,6 @@ final class SceneObject {
           : null);
   int? get typeCode => type?.code.value;
   int? get elementTypeCode => type?.array?.element.code.value;
-  List<int> get members => type == null ? const [] : sceneMemberCodes(type!);
-  bool get errorCluster => type?.errorCluster ?? false;
   late final int carries =
       (type ??
               (model.kind == LwObjectKind.part ||

@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show LwTypeFamily, LwObject, LwWireSignalKind, LwTypeCode;
 
@@ -151,16 +149,3 @@ WireStyle wireStyle(LwObject wire) {
           ? WireStyle.solid2px
           : WireStyle.solid1px);
 }
-
-const Color kWireUnresolved = Color(0xFF8A8A8A);
-const Color kWireErrorCluster = Color(0xFF7F7F00);
-const Color _stringColor = Color(0xFFFF00FF);
-
-Color clusterTint(List<int> members, {required bool errorCluster}) =>
-    errorCluster
-    ? kWireErrorCluster
-    : members.any(
-        (m) => !_numeric(m) && typeFamily(m) != LwTypeFamily.enumeration,
-      )
-    ? _stringColor
-    : kWireUnresolved;

@@ -3325,10 +3325,11 @@ struct lw_paint {
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
-  // value its wire carries, and of a panel terminal for the type of its control; of a node drawn as rows,
-  // that of its border; of a structure, the background of the frame it shows, which fills its interior, and
-  // of a formula or script node, the background_color behind its text; of a fill, its color; of a row arrow,
-  // black; the default where the row takes no such color
+  // value its wire carries, and of a panel terminal for the type of its control, and of an object under a
+  // constant for its type or that of the array that holds it; of a node drawn as rows, that of its border; of
+  // a structure, the background of the frame it shows, which fills its interior, and of a formula or script
+  // node, the background_color behind its text; of a fill, its color; of a row arrow, black; the default
+  // where the row takes no such color
   lw_color color;
 };
 

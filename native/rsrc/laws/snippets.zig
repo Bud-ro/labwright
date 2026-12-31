@@ -969,6 +969,30 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
     if (judged == 0) ctx.skip();
 }
 
+fn underConstant(o: *const Object) bool {
+    var at = o.owner;
+    while (at) |x| : (at = x.owner) {
+        if (x.class == .constant) return true;
+    }
+    return false;
+}
+
+fn constantColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .whole or p.flags.disabled or !underConstant(p.object) or !visible(p.object)) continue;
+        const color = rgbOf(p.color) orelse continue;
+        const r = p.rect;
+        if (r.right - r.left < 4 or r.bottom - r.top < 4) continue;
+        judged += 1;
+        const top = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.left + 1, .bottom = r.top + 1, .right = r.right - 1 }, f.ox, f.oy, &.{});
+        if (top != color) ctx.fail("{t} {d} of a {t} under a constant at {any} is painted {x:0>6} but its top row drawn {x:0>6}{s}", .{ p.object.class, p.object.oid, if (p.object.type_desc_index) |t| lw.types.resolved(t.*).code else .void, r, color, top orelse 0, if (p.flags.shell_wrap) " (shell wrap)" else "" });
+    }
+    if (judged == 0) ctx.skip();
+}
+
 fn typeCode(o: *const Object) lw.catalog.TypeCode {
     const d = o.as.terminal_holder.dco_ref orelse return .void;
     const t = d.type_desc_index orelse return .void;
@@ -977,6 +1001,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
+    .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for its type or, where an array holds it, for the array's, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 101, .violations = 182, .reason = "96 in 64 snippets are drawn in their color taken 6 tenths of the way to white, a tint whose cause is not yet established; 28 in 11 snippets in the colors that hold 0x66 where the painted ones hold 0x7f; 27 with a white top row; 7 object refnums in c60063; 14 in colors of other sets, 4192f6, ff7b00, 007b00 and 0d770d; and 10 in other colors, 5 of them 9999ff" } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it mostly in its color, of the pixels of its rect no later fill or row arrow of the node covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 56, .violations = 169, .reason = "35 borders of property, invoke and constructor nodes are not drawn in the color of their version, 25 of them painted 4c4c3d and 10 black; of event data nodes, 2 have borders drawn 444444 and handles drawn cccccc, and the right column of one is drawn ffffff; 71 lines of rows are drawn 4c4c3d, the color of the border, 5 are drawn 999999 or 1c1c23 and 2 white; 19 rows are filled dddddd, 18 of them shaded; strips are drawn otherwise than ffffcc, 9 ccffff and 5 d1bb80, colors no stored field is found to give, 5 993300 on nodes linked to graphs, for whose type the table gives no color, 6 ffffce, ffffeb or f5f5d1, and 3 cccc99; 2 fills are drawn f5f5fc; and 2 bars are drawn ff7b00 and 1c1cfc" } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the 838 structures and 5 formula and script nodes judged, 836 are drawn in their color, 2 structures a0ffec and fff3b8 and the rest ffffff; of the 7 painted ffffff, 4 are drawn ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, black where the arrow covers and not black around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, of the size of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 28, .violations = 58, .reason = "of the 647 row arrows painted, 589 are drawn; 27 in snippets of LabVIEW 2024 and later are drawn 4c4c3d in other shapes, 7 rows tall on property nodes and 5 on invoke nodes; 31 in snippets of LabVIEW 2014, 2017 and 2021, 23 of them of the ni-kb collection, are drawn otherwise; and no row painted without an arrow is drawn with one" } },

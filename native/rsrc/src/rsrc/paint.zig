@@ -720,7 +720,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (phaseOf(rows, at) != .structure) continue;
         var p = rowOf(rows[at]);
-        p.color = frameBackground(p.object);
+        p.color = if (rows[at].constant != none) typeColor(colored(p.object)) else frameBackground(p.object);
         try out.append(gpa, p);
         if (rows[at].object.class == .array) try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
         for (glyph_rows.items) |gk| {
@@ -753,9 +753,8 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (phase == .selector) p.part = .strip;
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
             if (row_node) |k| p.color = model.Color.of(k.look(major).border).?;
-            if (p.object.class == .panel_terminal) {
-                if (controlColor(p.object.as.terminal_holder.dco_ref)) |c| p.color = model.Color.of(c).?;
-            }
+            if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
+            if (rows[x.at].constant != none) p.color = typeColor(colored(p.object));
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
@@ -972,6 +971,18 @@ fn isExpanded(o: *const Object) bool {
 fn controlColor(control: ?*const Object) ?u32 {
     const t = (control orelse return null).type_desc_index orelse return null;
     return catalog.typeColor(types.inkOf(t.*));
+}
+
+/// DRAFT: The color `controlColor` gives, the default where it gives none.
+fn typeColor(control: ?*const Object) model.Color {
+    return model.Color.of(controlColor(control) orelse return .{}).?;
+}
+
+/// DRAFT: The object whose type colors `o`, an object under a constant: the array that holds it, whose element it
+/// is or whose index it shows, else itself.
+fn colored(o: *const Object) *const Object {
+    const holder = o.owner orelse return o;
+    return if (holder.class == .array) holder else o;
 }
 
 /// DRAFT: Of a property or invoke node linked to a control, the color of the control's type.
