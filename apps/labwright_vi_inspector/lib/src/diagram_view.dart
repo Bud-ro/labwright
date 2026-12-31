@@ -390,10 +390,8 @@ const kBdHatchBand = 5;
 
 const kBdErrorHatch = ['#...', '...#', '..#.', '.#..'];
 
-/// The width of an event structure's striped band on its left, right and bottom sides, between its outer and inner
-/// black lines, and the depth of its top band, which holds its selector, to the inner line.
+/// The width of an event structure's striped band on each side, between its outer and inner black lines.
 const kBdEventBand = 7;
-const kBdEventTop = 16;
 
 /// An event structure's band is striped diagonally: a pixel `i` columns and `j` rows in from the structure's
 /// top-left corner is a stripe where `i + j - kBdEventStripePhase` modulo [kBdEventStripePeriod] is below
@@ -3421,7 +3419,7 @@ class BdDiagramPainter extends CustomPainter {
   void _drawEventStructureBorder(Canvas canvas, Rect rect, int oid) {
     final l = rect.left.round(), t = rect.top.round();
     final w = rect.width.round(), h = rect.height.round();
-    if (w <= 2 * kBdEventBand + 2 || h <= kBdEventTop + kBdEventBand + 2) {
+    if (w <= 2 * kBdEventBand + 2 || h <= 2 * kBdEventBand + 2) {
       return;
     }
     final field = <double>[], stripes = <double>[];
@@ -3435,7 +3433,7 @@ class BdDiagramPainter extends CustomPainter {
     }
 
     for (var j = 1; j < h - 1; j++) {
-      final inBand = j <= kBdEventTop - 1 || j >= h - 1 - kBdEventBand;
+      final inBand = j <= kBdEventBand || j >= h - 1 - kBdEventBand;
       for (var i = 1; i < w - 1; i++) {
         if (inBand || i <= kBdEventBand || i >= w - 1 - kBdEventBand) {
           cell(i, j);
@@ -3463,7 +3461,7 @@ class BdDiagramPainter extends CustomPainter {
     frame(
       Rect.fromLTRB(
         outer.left + kBdEventBand + 1,
-        outer.top + kBdEventTop,
+        outer.top + kBdEventBand + 1,
         outer.right - kBdEventBand - 1,
         outer.bottom - kBdEventBand - 1,
       ),
