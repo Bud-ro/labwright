@@ -121,6 +121,33 @@ const ViServerReferences = struct {
     }
 };
 
+const ClassNames = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    const strict = " (strict)";
+
+    pub fn object(s: *ClassNames, o: *const lw.tree.Object) void {
+        const name = if (o.kind == .property_node and o.obj_flags.property_node.long_names) o.as.property_node.node_name.items() else if (o.kind == .invoke_node and o.obj_flags.invoke_node.long_names) o.as.invoke_node.node_name.items() else return;
+        for (o.as.node.terminals.items()) |h| {
+            const d = h.as.terminal_holder.dco_ref orelse continue;
+            if (d.class != .ref_error_terminal) continue;
+            const t = heap.typeOf(d) orelse continue;
+            if (t.code != .refnum or t.as.refnum.kind != .lv_object_control or t.as.refnum.as.control.item != 0) continue;
+            const class = t.as.refnum.as.control.vi_server_class;
+            s.ctx.judged += 1;
+            const shown = if (std.mem.endsWith(u8, name, strict)) name[0 .. name.len - strict.len] else name;
+            const known = lw.catalog.viServerClass(class) orelse return s.ctx.fail("node {d} names class 0x{x}, which the catalog does not name, \"{s}\"", .{ o.oid, class, shown });
+            if (!std.mem.eql(u8, shown, known)) s.ctx.fail("node {d} names class 0x{x} \"{s}\", not \"{s}\"", .{ o.oid, class, shown, known });
+        }
+    }
+};
+
+fn classNames(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    if (vi.region != .us) return ctx.skip();
+    check(ClassNames, true)(ctx, doc, vi);
+}
+
 const NodeFrames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -852,6 +879,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "variable_terminals_directed", .statement = "every local or global variable node has one terminal; where a wire meets it, the terminal is the wire's source exactly where it is a source, the node reading its variable into every other end of the wire, each a sink, and where it is a sink the node writes the variable", .check = .{ .vi = check(VariableTerminals, true) } },
     .{ .name = "variables_global_by_link", .statement = "a variable node that links to anything links to the VI that holds its variable as a VI it uses: a global variable, drawn with a globe; one that links to nothing is a local variable, drawn with a house", .check = .{ .vi = check(VariableScopes, true) } },
     .{ .name = "vi_server_references_typed", .statement = "every VI Server Reference has one terminal, a source whose part is a control refnum; the reference refers to a control or pane of its front panel exactly when the VI Server class of the refnum is neither that of the VI nor that of the application", .check = .{ .vi = check(ViServerReferences, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "references in the facade VI of an XControl, of a class that is neither, that refer to no control; what they refer to is not established" } },
+    .{ .name = "vi_server_class_names", .statement = "a property or invoke node of a document saved in the US region that shows long names, whose reference is a control refnum of a built-in class, stores as the name of its class the name `catalog.vi_server_classes` gives the refnum's class, followed by \" (strict)\" where the refnum is strictly typed", .check = .{ .vi = classNames } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

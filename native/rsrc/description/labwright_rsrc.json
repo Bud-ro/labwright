@@ -1205,6 +1205,10 @@
    {"name":"unknown_1","bit":1,"type":"u15"},
    {"name":"stop_if_true","bit":16,"type":"bool","doc":"the loop stops when the value is true, where clear it continues while the value is true"},
    {"name":"unknown_17","bit":17,"type":"u15"}]},
+  {"kind":"flags","name":"PropertyNodeFlags","c_name":"lw_property_node_flags","backing":"u32","doc":"The obj_flags of a property or invoke node.","fields":[
+   {"name":"unknown_0","bit":0,"type":"u17"},
+   {"name":"long_names","bit":17,"type":"bool","doc":"the node shows the long name of its class, which a VI Server Reference shows, rather than the short one"},
+   {"name":"unknown_18","bit":18,"type":"u14"}]},
   {"kind":"enum","name":"ColorKind","c_name":"lw_color_kind","backing":"u8","bits":8,"values":[
    {"name":"default","value":0,"doc":"the object or record stores no color: that of its class"},
    {"name":"rgb","value":1},
@@ -1923,7 +1927,7 @@
    {"name":"kind","type":{"ref":"LlbMemberKind"},"offset":80},
    {"name":"as","type":{"ref":"LlbMemberAs"},"offset":88,"tag":"kind","doc":"the member `kind` names"}]},
   {"kind":"union","name":"ObjectFlags","c_name":"lw_object_flags","size":4,"align":4,"doc":"The obj_flags of an object: one word whose bits mean what the object's kind says, as no bit means one thing on the objects of every class. The member `kind` selects names the bits of its kind; an object whose kind names none selects `word`.","members":[
-   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,9,10,11,12,13,19,21,22,23,24,27,28,29,30,36,37,38,39,40,41,42,43,44,45],"doc":"the word as the file stores it, whatever the kind"},
+   {"name":"word","type":"u32","tags":[0,1,2,3,5,6,7,8,11,12,13,19,21,22,23,24,27,28,29,30,36,37,38,39,40,41,42,43,44,45],"doc":"the word as the file stores it, whatever the kind"},
    {"name":"primitive","type":{"ref":"PrimitiveFlags"},"tags":[4]},
    {"name":"case_structure","type":{"ref":"CaseStructureFlags"},"tags":[14]},
    {"name":"terminal_holder","type":{"ref":"TerminalHolderFlags"},"tags":[15]},
@@ -1937,7 +1941,9 @@
    {"name":"compound_arithmetic_terminal","type":{"ref":"CompoundArithmeticTerminalFlags"},"tags":[32]},
    {"name":"bundle_by_name","type":{"ref":"BundleByNameFlags"},"tags":[33]},
    {"name":"build_array_terminal","type":{"ref":"BuildArrayTerminalFlags"},"tags":[34]},
-   {"name":"conditional_terminal","type":{"ref":"ConditionalTerminalFlags"},"tags":[35]}]},
+   {"name":"conditional_terminal","type":{"ref":"ConditionalTerminalFlags"},"tags":[35]},
+   {"name":"property_node","type":{"ref":"PropertyNodeFlags"},"tags":[9]},
+   {"name":"invoke_node","type":{"ref":"PropertyNodeFlags"},"tags":[10]}]},
   {"kind":"union","name":"ObjectAs","c_name":"lw_object_as","size":8,"align":8,"doc":"the member `kind` names, the object's members of its kind; a null pointer for kind `other`","members":[
    {"name":"frame","type":{"pointer":{"ref":"Frame"}},"tags":[1]},
    {"name":"wire","type":{"pointer":{"ref":"Wire"}},"tags":[2]},
@@ -2292,11 +2298,11 @@
   {"kind":"struct","name":"PropertyNode","c_name":"lw_property_node","size":136,"align":8,"members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
-   {"name":"node_name","type":"text","offset":120,"doc":"the class whose properties it reads or writes"}]},
+   {"name":"node_name","type":"text","offset":120,"doc":"the class whose properties it reads or writes, as the node shows it"}]},
   {"kind":"struct","name":"InvokeNode","c_name":"lw_invoke_node","size":184,"align":8,"doc":"An invoke node, or a constructor node of .NET.","members":[
    {"name":"node","type":{"ref":"Node"},"offset":0,"base":true},
    {"name":"ddo_ref","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":112,"doc":"the control of the front panel it is linked to; null where it is linked to none"},
-   {"name":"node_name","type":"text","offset":120,"doc":"the class whose method it calls"},
+   {"name":"node_name","type":"text","offset":120,"doc":"the class whose method it calls, as the node shows it"},
    {"name":"method_name","type":"text","offset":136},
    {"name":"property_items","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":152},
    {"name":"priv_data_list","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":168}]},

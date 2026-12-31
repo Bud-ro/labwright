@@ -1903,6 +1903,15 @@ typedef uint32_t lw_conditional_terminal_flags;
 #define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17 0xfffe0000u
 #define LW_CONDITIONAL_TERMINAL_FLAGS_UNKNOWN_17_SHIFT 17
 
+// The obj_flags of a property or invoke node.
+typedef uint32_t lw_property_node_flags;
+#define LW_PROPERTY_NODE_FLAGS_UNKNOWN_0 0x1ffffu
+#define LW_PROPERTY_NODE_FLAGS_UNKNOWN_0_SHIFT 0
+// the node shows the long name of its class, which a VI Server Reference shows, rather than the short one
+#define LW_PROPERTY_NODE_FLAGS_LONG_NAMES 0x20000u
+#define LW_PROPERTY_NODE_FLAGS_UNKNOWN_18 0xfffc0000u
+#define LW_PROPERTY_NODE_FLAGS_UNKNOWN_18_SHIFT 18
+
 typedef enum lw_color_kind : uint8_t {
   // the object or record stores no color: that of its class
   LW_COLOR_KIND_DEFAULT = 0,
@@ -3539,6 +3548,8 @@ union lw_object_flags {
   lw_bundle_by_name_flags bundle_by_name;
   lw_build_array_terminal_flags build_array_terminal;
   lw_conditional_terminal_flags conditional_terminal;
+  lw_property_node_flags property_node;
+  lw_property_node_flags invoke_node;
 };
 
 // the member `kind` names, the object's members of its kind; a null pointer for kind `other`
@@ -4250,7 +4261,7 @@ struct lw_property_node {
   lw_node node;
   // the control of the front panel it is linked to; null where it is linked to none
   const lw_object *ddo_ref;
-  // the class whose properties it reads or writes
+  // the class whose properties it reads or writes, as the node shows it
   lw_slice_u8 node_name;
 };
 
@@ -4259,7 +4270,7 @@ struct lw_invoke_node {
   lw_node node;
   // the control of the front panel it is linked to; null where it is linked to none
   const lw_object *ddo_ref;
-  // the class whose method it calls
+  // the class whose method it calls, as the node shows it
   lw_slice_u8 node_name;
   lw_slice_u8 method_name;
   lw_slice_object_ptr property_items;
@@ -5001,6 +5012,7 @@ static_assert(sizeof(lw_compound_arithmetic_terminal_flags) == 4, "lw_compound_a
 static_assert(sizeof(lw_bundle_by_name_flags) == 4, "lw_bundle_by_name_flags");
 static_assert(sizeof(lw_build_array_terminal_flags) == 4, "lw_build_array_terminal_flags");
 static_assert(sizeof(lw_conditional_terminal_flags) == 4, "lw_conditional_terminal_flags");
+static_assert(sizeof(lw_property_node_flags) == 4, "lw_property_node_flags");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithmetic_operation");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");

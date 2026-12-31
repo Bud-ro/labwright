@@ -2144,24 +2144,36 @@ pub const glyph_nodes = [_]GlyphNode{
     .{ .class = .variable, .writes = true, .global = true, .border = 1, .glyph = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
 };
 
-/// DRAFT: The name LabVIEW gives the VI Server class it numbers `id`, which a VI Server Reference to a control of the
-/// class shows.
+/// DRAFT: The long name LabVIEW gives the VI Server class it numbers `id`: the name a VI Server Reference to a
+/// control of the class shows, and that a property or invoke node showing long names stores, where a short name
+/// is stored otherwise.
 pub const ViServerClass = struct { id: u16, name: []const u8 };
 
 pub const vi_server_classes = [_]ViServerClass{
+    .{ .id = 0x01, .name = "Application" },
+    .{ .id = 0x02, .name = "VI" },
+    .{ .id = 0x06, .name = "Control" },
     .{ .id = 0x08, .name = "Boolean" },
     .{ .id = 0x0c, .name = "ListBox" },
     .{ .id = 0x0e, .name = "Array" },
+    .{ .id = 0x11, .name = "Numeric" },
     .{ .id = 0x12, .name = "Digital" },
+    .{ .id = 0x18, .name = "WaveformGraph" },
     .{ .id = 0x1b, .name = "String" },
     .{ .id = 0x1e, .name = "Cluster" },
+    .{ .id = 0x1f, .name = "Panel" },
     .{ .id = 0x20, .name = "Knob" },
     .{ .id = 0x23, .name = "Enum" },
     .{ .id = 0x41, .name = "SubPanel" },
     .{ .id = 0x42, .name = "TreeControl" },
     .{ .id = 0x47, .name = "ImageControl" },
+    .{ .id = 0x49, .name = "Project" },
+    .{ .id = 0x50, .name = "Library" },
     .{ .id = 0x53, .name = "XYGraph" },
+    .{ .id = 0x55, .name = "LVClassLibrary" },
     .{ .id = 0x5c, .name = "MixedSignalGraph" },
+    .{ .id = 0x4018, .name = "CaseStructure" },
+    .{ .id = 0x4027, .name = "TopLevelDiagram" },
 };
 
 /// DRAFT: The name `catalog.vi_server_classes` gives the VI Server class `id`; null where it gives none.

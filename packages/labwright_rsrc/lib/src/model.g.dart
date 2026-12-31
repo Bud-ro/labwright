@@ -2634,6 +2634,15 @@ extension type const LwConditionalTerminalFlags(int bits) {
   int get unknown17 => bits >> 17 & 32767;
 }
 
+/// The obj_flags of a property or invoke node.
+extension type const LwPropertyNodeFlags(int bits) {
+  int get unknown0 => bits >> 0 & 131071;
+
+  /// the node shows the long name of its class, which a VI Server Reference shows, rather than the short one
+  bool get longNames => bits & 131072 != 0;
+  int get unknown18 => bits >> 18 & 16383;
+}
+
 enum LwColorKind {
   /// the object or record stores no color: that of its class
   default$,
@@ -6351,6 +6360,10 @@ final class LwObjectFlagsUnion extends Union {
   external int buildArrayTerminal;
   @Uint32()
   external int conditionalTerminal;
+  @Uint32()
+  external int propertyNode;
+  @Uint32()
+  external int invokeNode;
 }
 
 final class LwObjectAsUnion extends Union {
@@ -6497,6 +6510,14 @@ final class LwObject extends LwView {
   /// Null unless `kind` selects it.
   LwConditionalTerminalFlags? get objFlagsConditionalTerminal =>
       _u8(address + 2) == 35 ? LwConditionalTerminalFlags(_u32(address + 40)) : null;
+
+  /// Null unless `kind` selects it.
+  LwPropertyNodeFlags? get objFlagsPropertyNode =>
+      _u8(address + 2) == 9 ? LwPropertyNodeFlags(_u32(address + 40)) : null;
+
+  /// Null unless `kind` selects it.
+  LwPropertyNodeFlags? get objFlagsInvokeNode =>
+      _u8(address + 2) == 10 ? LwPropertyNodeFlags(_u32(address + 40)) : null;
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -6703,6 +6724,8 @@ final class LwObject extends LwView {
     ('obj_flags_bundle_by_name', objFlagsBundleByName),
     ('obj_flags_build_array_terminal', objFlagsBuildArrayTerminal),
     ('obj_flags_conditional_terminal', objFlagsConditionalTerminal),
+    ('obj_flags_property_node', objFlagsPropertyNode),
+    ('obj_flags_invoke_node', objFlagsInvokeNode),
     ('bounds', _ref('Rect', bounds)),
     ('area', _ref('Rect', area)),
     ('dsw', dsw),
@@ -8409,7 +8432,7 @@ final class LwPropertyNode extends LwView {
   /// the control of the front panel it is linked to; null where it is linked to none
   LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
 
-  /// the class whose properties it reads or writes
+  /// the class whose properties it reads or writes, as the node shows it
   String get nodeName => _text(address + 120);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -8438,7 +8461,7 @@ final class LwInvokeNode extends LwView {
   /// the control of the front panel it is linked to; null where it is linked to none
   LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
 
-  /// the class whose method it calls
+  /// the class whose method it calls, as the node shows it
   String get nodeName => _text(address + 120);
   String get methodName => _text(address + 136);
   List<LwObject> get propertyItems =>

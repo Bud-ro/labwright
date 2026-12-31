@@ -465,6 +465,8 @@ pub const Object = extern struct {
         bundle_by_name: BundleByName.Flags,
         build_array_terminal: BuildArrayTerminal.Flags,
         conditional_terminal: ConditionalTerminal.Flags,
+        property_node: PropertyNode.Flags,
+        invoke_node: PropertyNode.Flags,
 
         /// DRAFT: The member of `Flags` that names the bits of an object of `kind`.
         pub fn member(kind: Kind) []const u8 {
@@ -759,8 +761,18 @@ pub const PropertyNode = extern struct {
     node: Node = .{},
     /// DRAFT: the control of the front panel it is linked to; null where it is linked to none
     ddo_ref: ?*const Object = null,
-    /// DRAFT: the class whose properties it reads or writes
+    /// DRAFT: the class whose properties it reads or writes, as the node shows it
     node_name: Slice(u8) = .empty,
+
+    /// DRAFT: The obj_flags of a property or invoke node.
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u17 = 0,
+        /// DRAFT: the node shows the long name of its class, which a VI Server Reference shows, rather than the short one
+        long_names: bool = false,
+        // TODO: not decoded.
+        unknown_18: u14 = 0,
+    };
 };
 
 /// DRAFT: An invoke node, or a constructor node of .NET.
@@ -768,7 +780,7 @@ pub const InvokeNode = extern struct {
     node: Node = .{},
     /// DRAFT: the control of the front panel it is linked to; null where it is linked to none
     ddo_ref: ?*const Object = null,
-    /// DRAFT: the class whose method it calls
+    /// DRAFT: the class whose method it calls, as the node shows it
     node_name: Slice(u8) = .empty,
     method_name: Slice(u8) = .empty,
     // TODO: not decoded; empty on every invoke node.
