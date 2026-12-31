@@ -110,7 +110,8 @@ pub const Paint = extern struct {
     part: Part = .whole,
     /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
     /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-    /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`
+    /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that of
+    /// `catalog.variable_nodes`
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -156,7 +157,7 @@ pub const Paint = extern struct {
         /// row of the down arrow in its arrow part; of a node that grows, its area inside its border, then after its pieces each side of its border
         fill,
         /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-        /// terminal's wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
+        /// terminal's wire meets, or a local or global variable node beside its name, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
         /// wide from its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its
         /// top and bottom rows 1 and the rows between w - 1
         row_arrow,
@@ -182,6 +183,9 @@ pub const Paint = extern struct {
         /// DRAFT: the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons`
         /// at the top left of `rect`
         control_icon,
+        /// DRAFT: the picture of the kind of a local or global variable node, the glyph of `icon` of
+        /// `catalog.variable_nodes` at the top left of `rect`
+        variable_glyph,
     };
 
     pub const Flags = packed struct(u32) {

@@ -69,6 +69,25 @@ const NodeTerminals = struct {
     }
 };
 
+const VariableTerminals = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *VariableTerminals, o: *const lw.tree.Object) void {
+        if (o.class != .local_variable and o.class != .variable) return;
+        const terminals = o.as.node.terminals.items();
+        if (terminals.len != 1) return s.ctx.fail("variable node {d} has {d} terminals", .{ o.oid, terminals.len });
+        const t = terminals[0];
+        const h = t.as.terminal_holder;
+        const w = h.wire orelse return;
+        if ((w.as.wire.source == t) != (h.direction == .source)) return s.ctx.fail("terminal {d} of variable node {d} is a {t} but its wire's source is {?d}", .{ t.oid, o.oid, h.direction, if (w.as.wire.source) |x| x.oid else null });
+        for (w.as.wire.terminals.items()) |e| {
+            const x = e orelse continue;
+            if (x != t and x.kind == .terminal_holder and h.direction == .source and x.as.terminal_holder.direction != .sink) s.ctx.fail("terminal {d} of the wire variable node {d} reads into is a source", .{ x.oid, o.oid });
+        }
+    }
+};
+
 const NodeFrames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -797,6 +816,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
     .{ .name = "border_nodes_in_place", .statement = "every border node is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
     .{ .name = "border_node_pairs_join_border_nodes", .statement = "every border node names a border node pair of which it is the left or the right side, and every border node pair is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Pairs, true) } },
+    .{ .name = "variable_terminals_directed", .statement = "every local or global variable node has one terminal; where a wire meets it, the terminal is the wire's source exactly where it is a source, the node reading its variable into every other end of the wire, each a sink, and where it is a sink the node writes the variable", .check = .{ .vi = check(VariableTerminals, true) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

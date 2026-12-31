@@ -72,7 +72,7 @@ pub const Catalog = extern struct {
     icon_palettes: Slice(Row(catalog.IconPalette)),
     /// DRAFT: the color LabVIEW draws for each system color whose color is established
     system_colors: Slice(Row(catalog.SystemColor)),
-    /// DRAFT: the color LabVIEW draws a wire in for each kind of value it carries
+    /// DRAFT: the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
     type_colors: Slice(Row(catalog.TypeColor)),
     /// DRAFT: the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
     terminal_pictures: Slice(Row(catalog.TerminalPicture)),
@@ -92,6 +92,8 @@ pub const Catalog = extern struct {
     icon_terminal_side: u32,
     /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
     control_icons: Slice(Row(catalog.ControlIcon)),
+    /// DRAFT: how LabVIEW draws the nodes of local and global variables that read or write them
+    variable_nodes: Slice(Row(catalog.VariableNode)),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -119,7 +121,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalPicture, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.IconTerminal, catalog.ControlIcon, catalog.VariableNode };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -200,6 +202,7 @@ const the_catalog: Catalog = blk: {
         .icon_terminals = rows(catalog.IconTerminal, &catalog.icon_terminals),
         .icon_terminal_side = catalog.icon_terminal_side,
         .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
+        .variable_nodes = rows(catalog.VariableNode, &catalog.variable_nodes),
     };
 };
 

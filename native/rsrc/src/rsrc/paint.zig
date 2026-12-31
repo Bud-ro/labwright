@@ -777,6 +777,11 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
+            const variable = variableNode(p.object);
+            if (variable) |v| {
+                p.color = typeColor(v.typed, .terminal);
+                p.flags.rows = true;
+            }
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             if (functionIcon(p.object, major)) |icon| {
@@ -787,6 +792,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try out.append(gpa, p);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
             if (p.object.class == .panel_terminal and p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out);
+            if (variable) |v| try variableRows(gpa, p, v, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
@@ -1302,6 +1308,57 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
 }
 
+/// DRAFT: The row of `catalog.variable_nodes` that draws a variable node, its terminal and the object whose type colors
+/// it: the control of the front panel a local variable names, else its terminal's part.
+const Variable = struct { row: u16, holder: *const Object, typed: ?*const Object };
+
+/// DRAFT: The row of `catalog.variable_nodes` that draws `o`, a local or global variable node, by whether its
+/// terminal is a sink and whether it links to a VI, and the terminal; null for any other object or where the catalog holds none.
+fn variableNode(o: *const Object) ?Variable {
+    if (o.kind != .variable) return null;
+    const terminals = o.as.node.terminals.items();
+    if (terminals.len != 1 or terminals[0].kind != .terminal_holder) return null;
+    const writes = terminals[0].as.terminal_holder.direction == .sink;
+    const linked = o.as.variable.link != null;
+    for (catalog.variable_nodes, 0..) |x, k| {
+        if (x.class == o.class and x.writes == writes and x.linked == linked) return .{ .row = @intCast(k), .holder = terminals[0], .typed = (if (o.class == .local_variable) o.as.variable.ddo_ref else null) orelse terminals[0].as.terminal_holder.dco_ref };
+    }
+    return null;
+}
+
+/// DRAFT: The rows that draw `p`, the whole row of a local or global variable node that `v` draws, inside its
+/// border: the rest of its border and its fill, its glyph, its arrow and its name.
+fn variableRows(gpa: std.mem.Allocator, p: Paint, v: Variable, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const o = p.object;
+    const x = catalog.variable_nodes[v.row];
+    const a = o.area;
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    var k: i16 = 1;
+    while (k < x.border) : (k += 1) try fill(gpa, out, o, inset(a, k), p.color.stored() orelse continue);
+    const inside = inset(a, x.border);
+    try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(catalog.iconFill(o.class).?).? });
+    const size = png.size(x.glyph.items()).?;
+    const glyph = centered(a, a.left + x.glyph_left, @intCast(size.width), @intCast(size.height));
+    try out.append(gpa, .{ .object = o, .part = .variable_glyph, .icon = v.row, .flags = flags, .rect = glyph });
+    if (x.arrow != .none) {
+        const left = if (x.arrow == .left) a.left + x.arrow_inset else a.right - x.arrow_inset - catalog.variable_arrow_width;
+        try out.append(gpa, .{ .object = v.holder, .part = .row_arrow, .flags = flags, .rect = centered(a, left, catalog.variable_arrow_width, catalog.variable_arrow_height), .color = p.color });
+    }
+    const name: Rect = .{ .top = inside.top, .left = glyph.right, .bottom = inside.bottom, .right = a.right - x.name_right };
+    if (geometry.isPositive(name)) try out.append(gpa, .{ .object = v.holder, .part = .text, .flags = flags, .rect = name, .color = p.color });
+}
+
+fn inset(r: Rect, by: i16) Rect {
+    return .{ .top = r.top + by, .left = r.left + by, .bottom = r.bottom - by, .right = r.right - by };
+}
+
+/// DRAFT: The rect `w` by `h` from `left`, centered in the height of `r`, a pixel nearer its top where that
+/// leaves an odd count.
+fn centered(r: Rect, left: i32, w: i32, h: i32) Rect {
+    const top = r.top + @divFloor(height(r) - h, 2);
+    return .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + h), .right = @intCast(left + w) };
+}
+
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
 fn isGrowRow(h: *const Object) bool {
     if (h.kind != .terminal_holder) return false;
@@ -1643,7 +1700,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon, .variable_glyph => {},
         }
     }
 }

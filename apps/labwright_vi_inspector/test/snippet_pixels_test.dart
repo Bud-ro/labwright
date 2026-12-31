@@ -254,6 +254,7 @@ String _rowKey(LwPaint p) => switch (p.part) {
   _ when _grown.contains(p.object.class$) => 'grown:${p.object.class$.name}',
   LwPaintPart.terminalIcon ||
   LwPaintPart.controlIcon ||
+  LwPaintPart.variableGlyph ||
   LwPaintPart.typeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon => '${p.part.name}:${p.object.class$.name}',
@@ -903,14 +904,14 @@ void main() {
         ),
         (
           '54 586 15 2 5',
-          137088016,
-          4979,
+          137112021,
+          5039,
           '17970/28428',
-          338,
+          335,
           '17238/27357',
-          29,
-          31,
-          '5465/5534',
+          25,
+          32,
+          '5555/5624',
         ),
       );
     },

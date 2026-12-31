@@ -1573,6 +1573,18 @@ enum LwGrowPieceOf {
   static LwGrowPieceOf of(int value) => values[value];
 }
 
+/// The side of the node its arrow lies at, or none where it draws no arrow.
+enum LwVariableNodeArrow {
+  none,
+  left,
+  right,
+  ;
+
+  int get value => index;
+
+  static LwVariableNodeArrow of(int value) => values[value];
+}
+
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
 extension type const LwRegion(int value) {
   static const us = LwRegion(0);
@@ -2293,9 +2305,9 @@ enum LwPaintPart {
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
-  /// wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
-  /// its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its top and
-  /// bottom rows 1 and the rows between w - 1
+  /// wire meets, or a local or global variable node beside its name, in `rect`, in `color`: row k of its h rows
+  /// from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where the flags say
+  /// `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w - 1
   rowArrow,
 
   /// a further cell in which an array under a constant shows an element, `rect`: the rows of its element
@@ -2326,6 +2338,10 @@ enum LwPaintPart {
   /// the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at the
   /// top left of `rect`
   controlIcon,
+
+  /// the picture of the kind of a local or global variable node, the glyph of `icon` of
+  /// `catalog.variable_nodes` at the top left of `rect`
+  variableGlyph,
   ;
 
   int get value => index;
@@ -3008,6 +3024,7 @@ final class LwCatalogStruct extends Struct {
   @Uint32()
   external int iconTerminalSide;
   external LwSliceStruct controlIcons;
+  external LwSliceStruct variableNodes;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3079,7 +3096,7 @@ final class LwCatalog extends LwView {
   List<LwCatalogSystemColor> get systemColors =>
       LwSlice<LwCatalogSystemColor>._(address + 264, 8, LwCatalogSystemColor._, _owner);
 
-  /// the color LabVIEW draws a wire in for each kind of value it carries
+  /// the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
   List<LwCatalogTypeColor> get typeColors =>
       LwSlice<LwCatalogTypeColor>._(address + 280, 16, LwCatalogTypeColor._, _owner);
 
@@ -3115,6 +3132,10 @@ final class LwCatalog extends LwView {
   List<LwCatalogControlIcon> get controlIcons =>
       LwSlice<LwCatalogControlIcon>._(address + 400, 24, LwCatalogControlIcon._, _owner);
 
+  /// how LabVIEW draws the nodes of local and global variables that read or write them
+  List<LwCatalogVariableNode> get variableNodes =>
+      LwSlice<LwCatalogVariableNode>._(address + 416, 32, LwCatalogVariableNode._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3145,6 +3166,7 @@ final class LwCatalog extends LwView {
     ('icon_terminals', _refs('CatalogIconTerminal', iconTerminals)),
     ('icon_terminal_side', iconTerminalSide),
     ('control_icons', _refs('CatalogControlIcon', controlIcons)),
+    ('variable_nodes', _refs('CatalogVariableNode', variableNodes)),
   ];
 }
 
@@ -4238,6 +4260,61 @@ final class LwCatalogControlIcon extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('class', class$), ('indicator', indicator), ('png', png)];
+}
+
+final class LwCatalogVariableNodeStruct extends Struct {
+  @Uint16()
+  external int class$;
+  @Bool()
+  external bool writes;
+  @Bool()
+  external bool linked;
+  @Uint8()
+  external int border;
+  external LwSliceStruct glyph;
+  @Uint8()
+  external int glyphLeft;
+  @Uint8()
+  external int nameRight;
+  @Uint8()
+  external int arrow;
+  @Uint8()
+  external int arrowInset;
+}
+
+/// How LabVIEW draws a node of a local or global variable of `class` whose terminal is a source, which reads
+/// the variable, or with `writes` a sink, that links to the VI of its global variable where `linked` says:
+/// inside its border, `border` pixels thick in the color of a terminal of its type, filled in the color
+/// `icon_fills` gives for its class, the picture `glyph`, a PNG file, `glyph_left` pixels in from its left;
+/// its name from the glyph to `name_right` pixels in from its right; and an arrow pointing right
+/// `variable_arrow_width` by `variable_arrow_height` in the color of its border, `arrow_inset` pixels in from
+/// the side `arrow` names. Each picture is centered in its height, a pixel nearer its top where that leaves
+/// an odd count.
+final class LwCatalogVariableNode extends LwView {
+  LwCatalogVariableNode._(super.address, super.owner) : super._();
+
+  LwObjectClass get class$ => LwObjectClass(_u16(address));
+  bool get writes => _u8(address + 2) != 0;
+  bool get linked => _u8(address + 3) != 0;
+  int get border => _u8(address + 4);
+  Uint8List get glyph => _u8s(address + 8, _owner);
+  int get glyphLeft => _u8(address + 24);
+  int get nameRight => _u8(address + 25);
+  LwVariableNodeArrow get arrow => LwVariableNodeArrow.of(_u8(address + 26));
+  int get arrowInset => _u8(address + 27);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('class', class$),
+    ('writes', writes),
+    ('linked', linked),
+    ('border', border),
+    ('glyph', glyph),
+    ('glyph_left', glyphLeft),
+    ('name_right', nameRight),
+    ('arrow', arrow),
+    ('arrow_inset', arrowInset),
+  ];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -6643,7 +6720,8 @@ final class LwPaint extends LwView {
 
   /// of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`
+  /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that of
+  /// `catalog.variable_nodes`
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -10056,6 +10134,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogTypeGlyph' => LwCatalogTypeGlyph._(address, owner).memberValues,
   'CatalogIconTerminal' => LwCatalogIconTerminal._(address, owner).memberValues,
   'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
+  'CatalogVariableNode' => LwCatalogVariableNode._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -10260,6 +10339,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogTypeGlyph': sizeOf<LwCatalogTypeGlyphStruct>(),
   'CatalogIconTerminal': sizeOf<LwCatalogIconTerminalStruct>(),
   'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
+  'CatalogVariableNode': sizeOf<LwCatalogVariableNodeStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

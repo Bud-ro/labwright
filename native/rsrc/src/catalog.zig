@@ -2194,6 +2194,43 @@ pub const control_icons = [_]ControlIcon{
     .{ .class = .string, .indicator = true, .png = .of(@embedFile("icons/string_indicator.png")) },
 };
 
+/// DRAFT: How LabVIEW draws a node of a local or global variable of `class` whose terminal is a source, which reads
+/// the variable, or with `writes` a sink, that links to the VI of its global variable where `linked` says: inside its
+/// border, `border` pixels thick in the color of a terminal of its type, filled in the color `icon_fills` gives for
+/// its class, the picture `glyph`, a PNG file, `glyph_left` pixels in from its left; its name from the glyph to
+/// `name_right` pixels in from its right; and an arrow pointing right `variable_arrow_width` by
+/// `variable_arrow_height` in the color of its border, `arrow_inset` pixels in from the side `arrow` names. Each
+/// picture is centered in its height, a pixel nearer its top where that leaves an odd count.
+pub const VariableNode = struct {
+    class: Object.Class,
+    writes: bool,
+    linked: bool,
+    border: u8,
+    glyph: Bytes,
+    glyph_left: u8,
+    name_right: u8,
+    arrow: Arrow,
+    arrow_inset: u8,
+
+    /// DRAFT: The side of the node its arrow lies at, or none where it draws no arrow.
+    pub const Arrow = enum(u8) { none, left, right };
+};
+
+pub const variable_arrow_width = 4;
+pub const variable_arrow_height = 7;
+
+const local_glyph: Bytes = .of(@embedFile("icons/local_variable.png"));
+const global_glyph: Bytes = .of(@embedFile("icons/global_variable.png"));
+const linked_global_glyph: Bytes = .of(@embedFile("icons/linked_global_variable.png"));
+
+pub const variable_nodes = [_]VariableNode{
+    .{ .class = .local_variable, .writes = false, .linked = false, .border = 2, .glyph = local_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
+    .{ .class = .variable, .writes = false, .linked = false, .border = 2, .glyph = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = false, .linked = true, .border = 2, .glyph = linked_global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = true, .linked = false, .border = 1, .glyph = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+    .{ .class = .variable, .writes = true, .linked = true, .border = 1, .glyph = linked_global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+};
+
 test icon_terminals {
     const std = @import("std");
     for (icon_terminals) |t| {

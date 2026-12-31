@@ -644,6 +644,7 @@ List<String> _letterRows(String picture, int width) =>
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
 final Map<int, FunctionIconArt> _controlIconArt = {};
+final Map<int, FunctionIconArt> _variableGlyphArt = {};
 
 FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
     FunctionIconArt.of(lwCatalog.functionIcons[row].png);
@@ -1370,15 +1371,23 @@ class BdDiagramPainter extends CustomPainter {
         }
         return;
       case LwPaintPart.controlIcon:
-        final art = _controlIconArt[item.icon] ??= FunctionIconArt.of(
-          lwCatalog.controlIcons[item.icon].png,
+        _paintPicture(
+          canvas,
+          item,
+          object,
+          _controlIconArt[item.icon] ??= FunctionIconArt.of(
+            lwCatalog.controlIcons[item.icon].png,
+          ),
         );
-        final image = disabledOids.contains(object.oid) ? art.gray : art.image;
-        canvas.drawImageRect(
-          image,
-          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-          _paintRect(item),
-          Paint()..filterQuality = FilterQuality.none,
+        return;
+      case LwPaintPart.variableGlyph:
+        _paintPicture(
+          canvas,
+          item,
+          object,
+          _variableGlyphArt[item.icon] ??= FunctionIconArt.of(
+            lwCatalog.variableNodes[item.icon].glyph,
+          ),
         );
         return;
       case LwPaintPart.whole:
@@ -1427,6 +1436,21 @@ class BdDiagramPainter extends CustomPainter {
           SceneRole.part:
         _paintSolid(canvas, object, painted);
     }
+  }
+
+  void _paintPicture(
+    Canvas canvas,
+    LwPaint item,
+    SceneObject object,
+    FunctionIconArt art,
+  ) {
+    final image = disabledOids.contains(object.oid) ? art.gray : art.image;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      _paintRect(item),
+      Paint()..filterQuality = FilterQuality.none,
+    );
   }
 
   void _paintElementCell(
