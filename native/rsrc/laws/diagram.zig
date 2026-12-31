@@ -190,6 +190,27 @@ const ArrayCells = struct {
     }
 };
 
+const TreeControls = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *TreeControls, o: *const lw.tree.Object) void {
+        if (o.class != .tree_control) return;
+        s.ctx.judged += 1;
+        const holder = o.owner orelse return s.ctx.fail("tree control {d} has no owner", .{o.oid});
+        if (o.held_in == .parts) {
+            if (holder.class != .graph) s.ctx.fail("tree control {d} is a part of an object of class 0x{x}", .{ o.oid, @backingInt(holder.class) });
+            return;
+        }
+        if (o.held_in != .ddo_ref) return s.ctx.fail("tree control {d} is held in field 0x{x}", .{ o.oid, @backingInt(o.held_in) });
+        const t = heap.typeOf(holder) orelse return;
+        if (t.code != .refnum) return;
+        const class = if (t.as.refnum.kind == .lv_object_control) t.as.refnum.as.control.vi_server_class else 0;
+        const name = lw.catalog.viServerClass(class) orelse "";
+        if (!std.mem.eql(u8, name, "TreeControl")) s.ctx.fail("the refnum of tree control {d} is of VI Server class 0x{x}", .{ o.oid, class });
+    }
+};
+
 const NodeFrames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -924,6 +945,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "vi_server_class_names", .statement = "a property or invoke node of a document saved in the US region that shows long names, whose reference is a control refnum of a built-in class, stores as the name of its class the name `catalog.vi_server_classes` gives the refnum's class, followed by \" (strict)\" where the refnum is strictly typed", .check = .{ .vi = classNames } },
     .{ .name = "subdiagram_labels", .statement = "a label among the objects of a frame is a free label, of part_role 0, or the label of the frame's subdiagram, of part_role subdiagram_label; a frame holds at most one subdiagram label, and only a frame of a structure does", .check = .{ .vi = check(SubdiagramLabels, true) } },
     .{ .name = "array_constant_cells", .statement = "an array under a constant whose element has an area has a decoration that holds the element's area and is a whole number of it wide and tall, the cells in which it shows its elements", .check = .{ .vi = check(ArrayCells, true) }, .expect = .{ .documents = 1, .violations = 1, .reason = "an array none of whose decorations holding its element is a whole number of it wide and tall; how it lays out its cells is not established" } },
+    .{ .name = "tree_controls", .statement = "an object of class tree_control is the control of an object of a front panel or of a refnum, which is of VI Server class TreeControl, or a part of a graph", .check = .{ .vi = check(TreeControls, false) } },
     .{ .name = "nodes_in_their_frames", .statement = "every node of a block diagram names as its frame the nearest frame that holds it", .check = .{ .vi = check(NodeFrames, true) } },
     .{ .name = "terminals_have_nodes", .statement = "every terminal of a block diagram has a node, which is a node or the terminal itself, and lies in a frame", .check = .{ .vi = check(TerminalNodes, true) } },
     .{ .name = "wire_ends_owned", .statement = "every end of a wire names that wire, so no terminal ends two wires, and the source of a wire is one of its ends", .check = .{ .vi = check(WireEnds, true) } },

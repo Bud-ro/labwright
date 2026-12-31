@@ -893,7 +893,7 @@ extension type const LwObjectClass(int value) {
   static const waveform00e2 = LwObjectClass(226);
   static const polymorphicSelector = LwObjectClass(229);
   static const listbox = LwObjectClass(230);
-  static const graphLegend = LwObjectClass(231);
+  static const treeControl = LwObjectClass(231);
   static const registerForEvents = LwObjectClass(235);
   static const registerForEventsTerminal = LwObjectClass(236);
   static const constructorNode = LwObjectClass(237);
@@ -1111,7 +1111,7 @@ extension type const LwObjectClass(int value) {
     226 => 'waveform00e2',
     229 => 'polymorphicSelector',
     230 => 'listbox',
-    231 => 'graphLegend',
+    231 => 'treeControl',
     235 => 'registerForEvents',
     236 => 'registerForEventsTerminal',
     237 => 'constructorNode',

@@ -351,7 +351,7 @@ pub const fields = [_]Field{
 pub const KindOf = struct { kind: Object.Kind, classes: []const Object.Class };
 
 /// DRAFT: The classes of the objects of kind control.
-pub const control_classes = [_]Object.Class{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .graph_legend, .polymorphic_selector, .tab_pages };
+pub const control_classes = [_]Object.Class{ .icon_constant, .boolean, .numeric, .string, .array, .cluster, .refnum, .color_box, .enum_ring, .slide, .gauge, .path, .graph, .picture, .type_definition, .io_name, .automation_refnum, .combo_box, .waveform, .variant, .tab_control, .sub_panel, .time_stamp, .table, .waveform00e2, .listbox, .image, .radio_buttons, .xcontrol, .object_refnum, .enum014c, .set, .map, .tree_control, .polymorphic_selector, .tab_pages };
 
 /// DRAFT: The kind of the objects of each class; an object of a class not named here is of kind `other`.
 pub const kinds = [_]KindOf{

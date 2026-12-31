@@ -47,7 +47,8 @@ enum PanelRole {
       return container;
     }
     if (c == LwObjectClass.terminalCluster) return terminalCluster;
-    if (c == LwObjectClass.graphLegend) return part;
+    if (c == LwObjectClass.treeControl && o.heldIn == LwFieldId.parts)
+      return part;
     if (o.kind == LwObjectKind.control || o.kind == LwObjectKind.dco)
       return control;
     if (o.kind == LwObjectKind.part ||

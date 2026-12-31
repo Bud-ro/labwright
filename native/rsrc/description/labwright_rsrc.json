@@ -436,7 +436,7 @@
    {"name":"waveform00e2","value":226},
    {"name":"polymorphic_selector","value":229},
    {"name":"listbox","value":230},
-   {"name":"graph_legend","value":231},
+   {"name":"tree_control","value":231},
    {"name":"register_for_events","value":235},
    {"name":"register_for_events_terminal","value":236},
    {"name":"constructor_node","value":237},
