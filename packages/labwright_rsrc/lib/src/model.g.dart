@@ -1585,6 +1585,23 @@ enum LwVariableNodeArrow {
   static LwVariableNodeArrow of(int value) => values[value];
 }
 
+/// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
+/// the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
+/// of the holes of its left side.
+enum LwPatternRole {
+  filmBand,
+  filmHoles,
+  filmHoleEnd,
+  filmLeft,
+  filmRight,
+  filmCap,
+  ;
+
+  int get value => index;
+
+  static LwPatternRole of(int value) => values[value];
+}
+
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
 extension type const LwRegion(int value) {
   static const us = LwRegion(0);
@@ -2342,6 +2359,9 @@ enum LwPaintPart {
   /// the picture of the kind of a local or global variable node, the glyph of `icon` of
   /// `catalog.variable_nodes` at the top left of `rect`
   variableGlyph,
+
+  /// the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
+  pattern,
   ;
 
   int get value => index;
@@ -3025,6 +3045,7 @@ final class LwCatalogStruct extends Struct {
   external int iconTerminalSide;
   external LwSliceStruct controlIcons;
   external LwSliceStruct variableNodes;
+  external LwSliceStruct patterns;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3136,6 +3157,9 @@ final class LwCatalog extends LwView {
   List<LwCatalogVariableNode> get variableNodes =>
       LwSlice<LwCatalogVariableNode>._(address + 416, 32, LwCatalogVariableNode._, _owner);
 
+  /// the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
+  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 432, 24, LwCatalogPattern._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3167,6 +3191,7 @@ final class LwCatalog extends LwView {
     ('icon_terminal_side', iconTerminalSide),
     ('control_icons', _refs('CatalogControlIcon', controlIcons)),
     ('variable_nodes', _refs('CatalogVariableNode', variableNodes)),
+    ('patterns', _refs('CatalogPattern', patterns)),
   ];
 }
 
@@ -4315,6 +4340,27 @@ final class LwCatalogVariableNode extends LwView {
     ('arrow', arrow),
     ('arrow_inset', arrowInset),
   ];
+}
+
+final class LwCatalogPatternStruct extends Struct {
+  @Uint8()
+  external int role;
+  @Uint8()
+  external int width;
+  external LwSliceStruct letters;
+}
+
+/// A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters,
+/// `#` black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+final class LwCatalogPattern extends LwView {
+  LwCatalogPattern._(super.address, super.owner) : super._();
+
+  LwPatternRole get role => LwPatternRole.of(_u8(address));
+  int get width => _u8(address + 1);
+  String get letters => _text(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('role', role), ('width', width), ('letters', letters)];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -6721,7 +6767,7 @@ final class LwPaint extends LwView {
   /// of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
   /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that of
-  /// `catalog.variable_nodes`
+  /// `catalog.variable_nodes`; of a pattern, that of `catalog.patterns`
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -6746,9 +6792,10 @@ final class LwPaint extends LwView {
   /// element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills`
   /// gives for its class; of a structure, the background of the frame it shows, which fills its interior, and
   /// of a formula or script node, the background_color behind its text; of a fill, its color, and of the text
-  /// of a node drawn as rows, that of the text; of a type glyph, that of a terminal `catalog.type_colors` gives
-  /// for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is
-  /// `rounded` the color of its node's border; the default where the row takes no such color
+  /// of a node drawn as rows, that of the text; of a pattern, the struct_color of its sequence; of a type
+  /// glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel
+  /// terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
+  /// where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -10135,6 +10182,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogIconTerminal' => LwCatalogIconTerminal._(address, owner).memberValues,
   'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
   'CatalogVariableNode' => LwCatalogVariableNode._(address, owner).memberValues,
+  'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -10340,6 +10388,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogIconTerminal': sizeOf<LwCatalogIconTerminalStruct>(),
   'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
   'CatalogVariableNode': sizeOf<LwCatalogVariableNodeStruct>(),
+  'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

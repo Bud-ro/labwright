@@ -1380,6 +1380,9 @@ class BdDiagramPainter extends CustomPainter {
           ),
         );
         return;
+      case LwPaintPart.pattern:
+        _paintPattern(canvas, item);
+        return;
       case LwPaintPart.variableGlyph:
         _paintPicture(
           canvas,
@@ -1435,6 +1438,49 @@ class BdDiagramPainter extends CustomPainter {
           SceneRole.control ||
           SceneRole.part:
         _paintSolid(canvas, object, painted);
+    }
+  }
+
+  /// The letters of a pattern repeated over the rect of [item], each row drawn as runs of one color.
+  void _paintPattern(Canvas canvas, LwPaint item) {
+    final pattern = lwCatalog.patterns[item.icon];
+    final letters = pattern.letters, width = pattern.width;
+    final rows = letters.length ~/ width;
+    final r = item.rect;
+    final ax = r.left, ay = r.top;
+    final oid = item.object.oid;
+    Paint? ink(String c) => switch (c) {
+      '#' => _solidNoAa(_dimFor(oid, Colors.black)),
+      '.' => _solidNoAa(_dimFor(oid, Colors.white)),
+      'g' => switch (_rgbOf(item.color)) {
+        final color? => _solidNoAa(_dimFor(oid, color)),
+        null => null,
+      },
+      _ => null,
+    };
+    final inks = {for (final c in ' #.g'.split('')) c: ink(c)};
+    for (var y = r.top; y < r.bottom; y++) {
+      final row = (y - ay) % rows * width;
+      var x = r.left;
+      while (x < r.right) {
+        final c = letters[row + (x - ax) % width];
+        var end = x + 1;
+        while (end < r.right && letters[row + (end - ax) % width] == c) {
+          end++;
+        }
+        if (inks[c] case final paint?) {
+          canvas.drawRect(
+            Rect.fromLTWH(
+              x - origin.dx,
+              y - origin.dy,
+              (end - x).toDouble(),
+              1,
+            ),
+            paint,
+          );
+        }
+        x = end;
+      }
     }
   }
 
@@ -1657,8 +1703,6 @@ class BdDiagramPainter extends CustomPainter {
           }
         case LwObjectClass.eventStructure:
           _drawEventStructureBorder(canvas, rect, object.oid);
-        case LwObjectClass.flatSequence || LwObjectClass.stackedSequence:
-          _drawFlatSequenceBorder(canvas, rect, object);
         case LwObjectClass.disableStructure:
           if (object.flags.showsDisabled) {
             final gray = _solidNoAa(
@@ -2750,89 +2794,6 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     drawn.addAll(mine);
-  }
-
-  void _drawFlatSequenceBorder(Canvas canvas, Rect rect, SceneObject seq) {
-    final black = _dimFor(seq.oid, Colors.black);
-    final gray = _dimFor(
-      seq.oid,
-      bdDecodedColor(seq.chrome) ?? const Color(0xFFDDDDDD),
-    );
-    final blackFill = _solidNoAa(black);
-    final grayFill = _solidNoAa(gray);
-    final whiteFill = _solidNoAa(Colors.white);
-    void px(Paint paint, double x, double y, [double w = 1, double h = 1]) {
-      canvas.drawRect(Rect.fromLTWH(x, y, w, h), paint);
-    }
-
-    final l = rect.left, t = rect.top, r = rect.right, b = rect.bottom;
-    final w = rect.width;
-    for (final top in [true, false]) {
-      final y0 = top ? t : b - 10;
-      final rows = top
-          ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-          : [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
-      px(blackFill, l, y0 + rows[0], w);
-      px(grayFill, l, y0 + rows[1], w);
-      px(grayFill, l, y0 + rows[8], w);
-      px(blackFill, l, y0 + rows[9], w);
-      for (final holeRow in [rows[2], rows[7]]) {
-        px(grayFill, l, y0 + holeRow, w);
-      }
-      for (final sideRow in [rows[3], rows[4], rows[5], rows[6]]) {
-        px(grayFill, l, y0 + sideRow, w);
-      }
-      for (var hx = 9.0; hx + 6 <= w; hx += 12) {
-        for (final holeRow in [rows[2], rows[7]]) {
-          px(blackFill, l + hx, y0 + holeRow, 6);
-        }
-        for (final sideRow in [rows[3], rows[4], rows[5], rows[6]]) {
-          px(blackFill, l + hx, y0 + sideRow);
-          px(whiteFill, l + hx + 1, y0 + sideRow, 4);
-          px(blackFill, l + hx + 5, y0 + sideRow);
-        }
-      }
-    }
-    final innerTop = t + 10, innerBottom = b - 10;
-    final sideH = innerBottom - innerTop;
-    if (sideH > 0) {
-      px(grayFill, l + 2, t + 1, 3, b - t - 2);
-      px(blackFill, l + 5, innerTop, 1, sideH);
-      px(blackFill, r - 6, innerTop, 1, sideH);
-      px(grayFill, r - 5, t + 1, 3, b - t - 2);
-      for (var y = t + 1; y < b - 1; y++) {
-        final grayFirst = (((y + origin.dy).round() + 1) ~/ 2).isOdd;
-        px(grayFirst ? grayFill : blackFill, l, y.toDouble());
-        px(grayFirst ? blackFill : grayFill, l + 1, y.toDouble());
-        px(grayFirst ? blackFill : grayFill, r - 2, y.toDouble());
-        px(grayFirst ? grayFill : blackFill, r - 1, y.toDouble());
-      }
-      for (final top in [true, false]) {
-        final holeTop = top ? t + 3 : b - 7;
-        final capTop = top ? t + 2 : b - 8;
-        px(whiteFill, l + 1, holeTop, 1, 4);
-        px(blackFill, l + 2, capTop, 1, 6);
-        px(blackFill, l + 1, capTop, 2);
-        px(blackFill, l + 1, capTop + 5, 2);
-        px(whiteFill, r - 4, holeTop, 3, 4);
-        px(blackFill, r - 5, capTop, 1, 6);
-        px(blackFill, r - 5, capTop, 4);
-        px(blackFill, r - 5, capTop + 5, 4);
-      }
-      if (seq.cls != LwObjectClass.flatSequence) return;
-      final frames = [
-        for (final f in seq.structure!.frames)
-          if (scene.table.parentOf(scene.table.objects[f])?.bounds
-              case final b?)
-            b,
-      ];
-      for (final f in frames.skip(1)) {
-        final x = f.left - origin.dx - 1;
-        px(blackFill, x, innerTop, 1, sideH);
-        px(grayFill, x + 1, innerTop - 1, 5, sideH + 2);
-        px(blackFill, x + 6, innerTop, 1, sideH);
-      }
-    }
   }
 
   void _drawArrayConstantShell(

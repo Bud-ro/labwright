@@ -52,6 +52,7 @@ typedef struct lw_slice_catalog_type_glyph lw_slice_catalog_type_glyph;
 typedef struct lw_slice_catalog_icon_terminal lw_slice_catalog_icon_terminal;
 typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
 typedef struct lw_slice_catalog_variable_node lw_slice_catalog_variable_node;
+typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -101,6 +102,7 @@ typedef struct lw_catalog_type_glyph lw_catalog_type_glyph;
 typedef struct lw_catalog_icon_terminal lw_catalog_icon_terminal;
 typedef struct lw_catalog_control_icon lw_catalog_control_icon;
 typedef struct lw_catalog_variable_node lw_catalog_variable_node;
+typedef struct lw_catalog_pattern lw_catalog_pattern;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -1161,6 +1163,18 @@ typedef enum lw_variable_node_arrow : uint8_t {
   LW_VARIABLE_NODE_ARROW_RIGHT = 2,
 } lw_variable_node_arrow;
 
+// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
+// the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
+// of the holes of its left side.
+typedef enum lw_pattern_role : uint8_t {
+  LW_PATTERN_ROLE_FILM_BAND = 0,
+  LW_PATTERN_ROLE_FILM_HOLES = 1,
+  LW_PATTERN_ROLE_FILM_HOLE_END = 2,
+  LW_PATTERN_ROLE_FILM_LEFT = 3,
+  LW_PATTERN_ROLE_FILM_RIGHT = 4,
+  LW_PATTERN_ROLE_FILM_CAP = 5,
+} lw_pattern_role;
+
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
   LW_REGION_US = 0,
@@ -1654,6 +1668,8 @@ typedef enum lw_paint_part : uint8_t {
   // the picture of the kind of a local or global variable node, the glyph of `icon` of
   // `catalog.variable_nodes` at the top left of `rect`
   LW_PAINT_PART_VARIABLE_GLYPH = 16,
+  // the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
+  LW_PAINT_PART_PATTERN = 17,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -2261,6 +2277,11 @@ struct lw_slice_catalog_variable_node {
   size_t len;
 };
 
+struct lw_slice_catalog_pattern {
+  const lw_catalog_pattern *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2322,6 +2343,8 @@ struct lw_catalog {
   lw_slice_catalog_control_icon control_icons;
   // how LabVIEW draws the nodes of local and global variables that read or write them
   lw_slice_catalog_variable_node variable_nodes;
+  // the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
+  lw_slice_catalog_pattern patterns;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2761,6 +2784,14 @@ struct lw_catalog_variable_node {
   uint8_t name_right;
   lw_variable_node_arrow arrow;
   uint8_t arrow_inset;
+};
+
+// A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
+// black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+struct lw_catalog_pattern {
+  lw_pattern_role role;
+  uint8_t width;
+  lw_slice_u8 letters;
 };
 
 struct lw_slice_stamp {
@@ -3587,7 +3618,7 @@ struct lw_paint {
   // of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
   // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
   // `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that
-  // of `catalog.variable_nodes`
+  // of `catalog.variable_nodes`; of a pattern, that of `catalog.patterns`
   uint16_t icon;
   lw_paint_flags flags;
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -3607,10 +3638,10 @@ struct lw_paint {
   // its element there; of a node drawn as rows, that of its border, and of another node that
   // `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
-  // color, and of the text of a node drawn as rows, that of the text; of a type glyph, that of a terminal
-  // `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
-  // black, or where it is `rounded` the color of its node's border; the default where the row takes no such
-  // color
+  // color, and of the text of a node drawn as rows, that of the text; of a pattern, the struct_color of its
+  // sequence; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal
+  // icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's
+  // border; the default where the row takes no such color
   lw_color color;
 };
 
@@ -4892,6 +4923,7 @@ static_assert(sizeof(lw_grow_piece_rows) == 1, "lw_grow_piece_rows");
 static_assert(sizeof(lw_grow_piece_dims) == 1, "lw_grow_piece_dims");
 static_assert(sizeof(lw_grow_piece_of) == 1, "lw_grow_piece_of");
 static_assert(sizeof(lw_variable_node_arrow) == 1, "lw_variable_node_arrow");
+static_assert(sizeof(lw_pattern_role) == 1, "lw_pattern_role");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -5067,7 +5099,11 @@ static_assert(sizeof(lw_slice_catalog_variable_node) == 16, "lw_slice_catalog_va
 static_assert(alignof(lw_slice_catalog_variable_node) == 8, "lw_slice_catalog_variable_node");
 static_assert(offsetof(lw_slice_catalog_variable_node, ptr) == 0, "lw_slice_catalog_variable_node.ptr");
 static_assert(offsetof(lw_slice_catalog_variable_node, len) == 8, "lw_slice_catalog_variable_node.len");
-static_assert(sizeof(lw_catalog) == 432, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_pattern) == 16, "lw_slice_catalog_pattern");
+static_assert(alignof(lw_slice_catalog_pattern) == 8, "lw_slice_catalog_pattern");
+static_assert(offsetof(lw_slice_catalog_pattern, ptr) == 0, "lw_slice_catalog_pattern.ptr");
+static_assert(offsetof(lw_slice_catalog_pattern, len) == 8, "lw_slice_catalog_pattern.len");
+static_assert(sizeof(lw_catalog) == 448, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5098,6 +5134,7 @@ static_assert(offsetof(lw_catalog, icon_terminals) == 376, "lw_catalog.icon_term
 static_assert(offsetof(lw_catalog, icon_terminal_side) == 392, "lw_catalog.icon_terminal_side");
 static_assert(offsetof(lw_catalog, control_icons) == 400, "lw_catalog.control_icons");
 static_assert(offsetof(lw_catalog, variable_nodes) == 416, "lw_catalog.variable_nodes");
+static_assert(offsetof(lw_catalog, patterns) == 432, "lw_catalog.patterns");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5351,6 +5388,11 @@ static_assert(offsetof(lw_catalog_variable_node, glyph_left) == 24, "lw_catalog_
 static_assert(offsetof(lw_catalog_variable_node, name_right) == 25, "lw_catalog_variable_node.name_right");
 static_assert(offsetof(lw_catalog_variable_node, arrow) == 26, "lw_catalog_variable_node.arrow");
 static_assert(offsetof(lw_catalog_variable_node, arrow_inset) == 27, "lw_catalog_variable_node.arrow_inset");
+static_assert(sizeof(lw_catalog_pattern) == 24, "lw_catalog_pattern");
+static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
+static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");
+static_assert(offsetof(lw_catalog_pattern, width) == 1, "lw_catalog_pattern.width");
+static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

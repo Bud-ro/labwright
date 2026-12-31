@@ -2231,6 +2231,79 @@ pub const variable_nodes = [_]VariableNode{
     .{ .class = .variable, .writes = true, .linked = true, .border = 1, .glyph = linked_global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
 };
 
+/// DRAFT: A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
+/// black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+pub const Pattern = struct {
+    role: Role,
+    width: u8,
+    letters: []const u8,
+
+    /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
+    /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
+    /// the caps of the holes of its left side.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap };
+};
+
+pub const patterns = [_]Pattern{
+    .{ .role = .film_band, .width = 1, .letters = "#gggggggg#" },
+    .{ .role = .film_holes, .width = 12, .letters = "######      " ++
+        "#....#      " ++
+        "#....#      " ++
+        "#....#      " ++
+        "#....#      " ++
+        "######      " },
+    .{ .role = .film_hole_end, .width = 6, .letters = "######" ++
+        "#....." ++
+        "#....." ++
+        "#....." ++
+        "#....." ++
+        "######" },
+    .{ .role = .film_left, .width = 5, .letters = "#gggg" ++
+        "g#ggg" ++
+        "g#ggg" ++
+        "#gggg" },
+    .{ .role = .film_right, .width = 5, .letters = "gggg#" ++
+        "ggg#g" ++
+        "ggg#g" ++
+        "gggg#" },
+    .{ .role = .film_cap, .width = 2, .letters = "##" ++
+        ".#" ++
+        ".#" ++
+        ".#" ++
+        ".#" ++
+        "##" },
+};
+
+/// DRAFT: The row of `patterns` that plays `role`.
+pub fn pattern(role: Pattern.Role) u16 {
+    for (patterns, 0..) |p, k| {
+        if (p.role == role) return @intCast(k);
+    }
+    unreachable;
+}
+
+/// DRAFT: Where the parts of the border of a flat or stacked sequence lie, in pixels: the holes of a band from
+/// `film_hole_left` in from its left and `film_hole_top` below its outer edge, each whole that ends `film_hole_end`
+/// columns or more in from the right, then one cut short where it begins `film_hole_end` + 2 columns or more in; the
+/// caps of the left side as far from the outer edges, `film_cap_left` in from the left; the sides `film_side` wide
+/// inside a black line; and the separators between the frames of a flat sequence, a black line each side of
+/// `film_separator` columns.
+pub const film_hole_left = 9;
+pub const film_hole_top = 2;
+pub const film_hole_end = 2;
+pub const film_cap_left = 1;
+pub const film_side = 5;
+pub const film_separator = 5;
+
+test patterns {
+    const std = @import("std");
+    for (patterns) |p| {
+        try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
+        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #.g", c) != null);
+    }
+    for (std.enums.values(Pattern.Role)) |r| _ = pattern(r);
+}
+
 test icon_terminals {
     const std = @import("std");
     for (icon_terminals) |t| {

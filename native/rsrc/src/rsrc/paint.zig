@@ -740,6 +740,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try elementCells(gpa, out, p.object, rows[at].flags.disabled);
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
+        if (rows[at].object.class == .flat_sequence or rows[at].object.class == .stacked_sequence) try film(gpa, out, p.object, rows[at].flags.disabled);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
             if (g.glyph_of != at) continue;
@@ -1359,6 +1360,52 @@ fn centered(r: Rect, left: i32, w: i32, h: i32) Rect {
     return .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + h), .right = @intCast(left + w) };
 }
 
+/// DRAFT: The rows that draw the border of `o`, a flat or stacked sequence, in its struct_color, black and white:
+/// a band at its top and bottom, its sides, the caps of the holes of its left side, the holes of each band, and
+/// between the frames of a flat sequence a separator.
+fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, disabled: bool) error{OutOfMemory}!void {
+    const a = o.area;
+    const color = o.as.structure.struct_color;
+    const flags: Flags = .{ .disabled = disabled };
+    const line = 0x000000;
+    const band: i16 = @intCast(catalog.patterns[catalog.pattern(.film_band)].letters.len);
+    for ([_]i16{ a.top, a.bottom - band }) |top| try pattern(gpa, out, o, .film_band, .{ .top = top, .left = a.left, .bottom = top + band, .right = a.right }, color, flags);
+    const inner: Rect = .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.right };
+    const side = catalog.film_side;
+    if (inner.bottom > inner.top) {
+        try pattern(gpa, out, o, .film_left, .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + side }, color, flags);
+        try pattern(gpa, out, o, .film_right, .{ .top = a.top + 1, .left = a.right - side, .bottom = a.bottom - 1, .right = a.right }, color, flags);
+        try fill(gpa, out, o, .{ .top = inner.top, .left = a.left + side, .bottom = inner.bottom, .right = a.left + side + 1 }, line);
+        try fill(gpa, out, o, .{ .top = inner.top, .left = a.right - side - 1, .bottom = inner.bottom, .right = a.right - side }, line);
+        const cap = catalog.patterns[catalog.pattern(.film_cap)];
+        const rows: i16 = @intCast(cap.letters.len / cap.width);
+        for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - rows }) |top| try pattern(gpa, out, o, .film_cap, .{ .top = top, .left = a.left + catalog.film_cap_left, .bottom = top + rows, .right = a.left + catalog.film_cap_left + cap.width }, color, flags);
+    }
+    const holes = catalog.patterns[catalog.pattern(.film_holes)];
+    const hole_rows: i16 = @intCast(holes.letters.len / holes.width);
+    const pitch: i16 = holes.width;
+    const hole_width: i16 = @intCast(std.mem.findScalar(u8, holes.letters, ' ') orelse holes.width);
+    const end = a.right - catalog.film_hole_end;
+    const whole = @max(0, @divFloor(end - a.left - catalog.film_hole_left - hole_width, pitch) + 1);
+    const cut = a.left + catalog.film_hole_left + whole * pitch;
+    for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - hole_rows }) |top| {
+        if (whole > 0) try pattern(gpa, out, o, .film_holes, .{ .top = top, .left = a.left + catalog.film_hole_left, .bottom = top + hole_rows, .right = cut - (pitch - hole_width) }, color, flags);
+        if (cut + catalog.film_hole_end <= end) try pattern(gpa, out, o, .film_hole_end, .{ .top = top, .left = cut, .bottom = top + hole_rows, .right = end + 1 }, color, flags);
+    }
+    if (o.class != .flat_sequence or inner.bottom <= inner.top) return;
+    const frames = o.as.flat_sequence.sequence_frames.items();
+    for (frames[@min(1, frames.len)..]) |f| {
+        const x = f.area.left - 1;
+        try fill(gpa, out, o, .{ .top = inner.top, .left = x, .bottom = inner.bottom, .right = x + 1 }, line);
+        if (color.stored()) |c| try fill(gpa, out, o, .{ .top = inner.top - 1, .left = x + 1, .bottom = inner.bottom + 1, .right = x + 1 + catalog.film_separator }, c);
+        try fill(gpa, out, o, .{ .top = inner.top, .left = x + 1 + catalog.film_separator, .bottom = inner.bottom, .right = x + 2 + catalog.film_separator }, line);
+    }
+}
+
+fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = catalog.pattern(role), .flags = flags, .rect = r, .color = color });
+}
+
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
 fn isGrowRow(h: *const Object) bool {
     if (h.kind != .terminal_holder) return false;
@@ -1700,7 +1747,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon, .variable_glyph => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_icon, .control_icon, .variable_glyph, .pattern => {},
         }
     }
 }

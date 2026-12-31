@@ -111,7 +111,7 @@ pub const Paint = extern struct {
     /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
     /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
     /// `catalog.icon_terminals`; of a control icon, that of `catalog.control_icons`; of a variable glyph, that of
-    /// `catalog.variable_nodes`
+    /// `catalog.variable_nodes`; of a pattern, that of `catalog.patterns`
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -126,7 +126,7 @@ pub const Paint = extern struct {
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
     /// the value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an object under a constant that of a constant of its type, or of a terminal of the array where it is an array or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
     /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a pattern, the struct_color of its sequence; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
 
@@ -186,6 +186,8 @@ pub const Paint = extern struct {
         /// DRAFT: the picture of the kind of a local or global variable node, the glyph of `icon` of
         /// `catalog.variable_nodes` at the top left of `rect`
         variable_glyph,
+        /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
+        pattern,
     };
 
     pub const Flags = packed struct(u32) {
