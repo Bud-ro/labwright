@@ -360,9 +360,9 @@ const image_lengths = 22;
 const padded = 0xff;
 const chunk_overhead = 12;
 
-/// DRAFT: DSIM: a zero word, the width, height and depth as half-words, a zero half-word, the length of the
-/// body less 16 as a word, a half-word, the length of the body less 22 as a word, a word, a zero word, the width,
-/// height and depth again, a zero word, a word, a half-word and, where that is 0xff, another; then a PNG file to
+/// DRAFT: DSIM: a zero word, the height, width and depth as half-words, a zero half-word, the length of the
+/// body less 16 as a word, a half-word, the length of the body less 22 as a word, a word, a zero word, the height,
+/// width and depth again, a zero word, a word, a half-word and, where that is 0xff, another; then a PNG file to
 /// its IEND chunk or the pixels of a raster, and the rest of the body.
 pub fn image(c: anytype, v: *Image) @TypeOf(c.*).Error!void {
     const C = @TypeOf(c.*);
@@ -401,11 +401,11 @@ pub fn image(c: anytype, v: *Image) @TypeOf(c.*).Error!void {
 }
 
 fn size(c: anytype, v: *Image) @TypeOf(c.*).Error!void {
-    const was = .{ v.width, v.height, v.depth };
-    try c.int(u16, &v.width);
+    const was = .{ v.height, v.width, v.depth };
     try c.int(u16, &v.height);
+    try c.int(u16, &v.width);
     try c.int(u16, &v.depth);
-    if (@TypeOf(c.*).reads and codec.at(c) > image_head and !std.meta.eql(was, .{ v.width, v.height, v.depth })) return error.Undecodable;
+    if (@TypeOf(c.*).reads and codec.at(c) > image_head and !std.meta.eql(was, .{ v.height, v.width, v.depth })) return error.Undecodable;
 }
 
 /// DRAFT: The length of the PNG file that `bytes` begin with: its signature and its chunks to its IEND chunk.

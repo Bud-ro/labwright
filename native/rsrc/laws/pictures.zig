@@ -70,6 +70,13 @@ fn imagesHold(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
         if (i.form == .raster and i.unknown_22 != pixels) ctx.fail("raster {d} of {d} by {d} at depth {d} counts {d} bytes of pixels", .{ i.id, i.width, i.height, i.depth, i.unknown_22 });
         if (i.unknown_40 != white) ctx.fail("image {d} holds 0x{x} at 40", .{ i.id, i.unknown_40 });
         if (i.unknown_16 != 29 and i.unknown_16 != 40) ctx.fail("image {d} holds {d} at 16", .{ i.id, i.unknown_16 });
+        if (i.form == .png) {
+            const size = internal.rsrc.png.size(i.data.items()) orelse {
+                ctx.fail("PNG image {d} has no header", .{i.id});
+                continue;
+            };
+            if (size.width != i.width or size.height != i.height) ctx.fail("PNG image {d} of {d} by {d} has a header of {d} by {d}", .{ i.id, i.width, i.height, size.width, size.height });
+        }
     }
 }
 
@@ -115,7 +122,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "metafiles_decoded", .statement = "no WEMF resource of a VI or a control stays undecoded: each is a Windows enhanced metafile, its header and its records to the end record", .check = .{ .vi = metafilesDecoded } },
     .{ .name = "metafile_records_framed", .statement = "every metafile ends in its end record (14); every record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, its bitmap info led by the little-endian word 40; every record of type 70 as seven words, a Windows metafile led by the little-endian half-words 1 and 9 and ended by 03 00 00 00 00 00, and fewer than four zero bytes; every record of type 9, 10, 11, 14, 17 to 20, 24, 25, 37, 38, 48, 49 or 75 as little-endian words with nothing left, the end record counting the palette entries the header counts", .check = .{ .vi = metafileRecords } },
     .{ .name = "images_decoded", .statement = "no DSIM resource of a VI or a control stays undecoded", .check = .{ .vi = dsimDecoded } },
-    .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .vi = imagesHold } },
+    .{ .name = "images_hold", .statement = "every raster counts at 22 the bytes of its pixels, width by height by depth over 8, every PNG image is as wide and as tall as the header of its PNG file says, and every image holds 0x00ffffff at 40 and 29 or 40 at 16", .check = .{ .vi = imagesHold } },
     .{ .name = "xnodes_drawn_from_images", .statement = "every XNode names an image by its image_res_id, and every structure that names one names an image the document holds", .check = .{ .vi = xnodesDrawn } },
     .{ .name = "pictures_decoded", .statement = "no MNGI resource of a VI or a control stays undecoded", .check = .{ .vi = mngiDecoded } },
     .{ .name = "picture_files", .statement = "every picture is a PNG or an MNG file by its signature", .check = .{ .vi = imageFiles } },
