@@ -36,6 +36,7 @@ const int _blendedPercent = 20;
 const int _wireReach = 2;
 const String _noRow = 'no row';
 const int _layoutSlack = 2;
+const int _goalPercent = 95;
 const bool _systemFonts = bool.fromEnvironment('PIXEL_SYSTEM_FONTS');
 final String _textRow = LwPaintPart.text.name;
 
@@ -59,7 +60,12 @@ final class Measured {
   int subViIcons = 0;
   int subViIconsExact = 0;
   final List<String> subViMisses = [];
-  final Map<(String, int, int), int> pairs = {};
+  int masked = 0;
+  int maskedMatched = 0;
+  final Map<(String, int, int), int> maskedMisses = {};
+  int backgrounds = 0;
+  int backgroundsAgree = 0;
+  final Map<(int, int), int> backgroundMisses = {};
 }
 
 int _r(int c) => c >> 16 & 0xff;
@@ -277,6 +283,63 @@ List<String?> _owners(
   return owners;
 }
 
+/// The pixels left out of the masked score: the rect of every text row and of each call of a VI whose icon is not
+/// resolved, above the rows its node draws.
+Uint8List _mask(
+  List<LwPaint> paint,
+  Map<int, ViIcon> subViIcons,
+  DiagramScene table,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) {
+  final mask = Uint8List(width * height);
+  void fill(LwRect r, int bottom) {
+    for (
+      var y = math.max(r.top + oy, 0);
+      y < math.min(bottom + oy, height);
+      y++
+    ) {
+      for (
+        var x = math.max(r.left + ox, 0);
+        x < math.min(r.right + ox, width);
+        x++
+      ) {
+        mask[y * width + x] = 1;
+      }
+    }
+  }
+
+  for (final p in paint) {
+    if (p.part == LwPaintPart.text) fill(p.rect, p.rect.bottom);
+    if (p.part != LwPaintPart.whole || p.object.kind != LwObjectKind.subVi)
+      continue;
+    if (subViIcons.containsKey(
+      table.objects.firstWhere((o) => o.model == p.object).oid,
+    ))
+      continue;
+    var bottom = p.rect.bottom;
+    for (final f in paint) {
+      if (f.part == LwPaintPart.fill && f.object == p.object)
+        bottom = math.min(bottom, f.rect.top);
+    }
+    fill(p.rect, bottom);
+  }
+  return mask;
+}
+
+int _modeOf(Uint32List px, int width, int l, int t, int r, int b) {
+  final counts = <int, int>{};
+  for (var y = t; y < b; y++) {
+    for (var x = l; x < r; x++) {
+      final c = BdColorAlias.canonicalRgb(px[y * width + x]);
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+  }
+  return counts.entries.reduce((a, c) => c.value > a.value ? c : a).key;
+}
+
 Future<ui.Image> _render(
   DiagramScene table,
   int width,
@@ -408,6 +471,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
     final ours = _pixels((await rendered.toByteData())!, width, height);
     rendered.dispose();
     final owners = _owners(paint, width, height, ox, oy);
+    final mask = _mask(paint, subViIcons, table, width, height, ox, oy);
     final name = file.path.substring(corpusVi.path.length + 1);
     final m = Measured(
       name,
@@ -419,15 +483,26 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         final i = y * width + x;
         final isText = owners[i] == _textRow;
         if (isText) m.text++;
-        if (BdColorAlias.sameColor(pic[i], ours[i])) m.aliased++;
+        final same = BdColorAlias.sameColor(pic[i], ours[i]);
+        if (same) m.aliased++;
+        final key = owners[i] ?? _noRow;
         if (pic[i] == ours[i]) {
           m.matched++;
           if (isText) m.textMatched++;
         } else {
-          final key = owners[i] ?? _noRow;
           m.misses[key] = (m.misses[key] ?? 0) + 1;
-          final pair = (key, pic[i], ours[i]);
-          m.pairs[pair] = (m.pairs[pair] ?? 0) + 1;
+        }
+        if (mask[i] != 0) continue;
+        m.masked++;
+        if (same) {
+          m.maskedMatched++;
+        } else {
+          final miss = (
+            key,
+            BdColorAlias.canonicalRgb(pic[i]),
+            BdColorAlias.canonicalRgb(ours[i]),
+          );
+          m.maskedMisses[miss] = (m.maskedMisses[miss] ?? 0) + 1;
         }
       }
     }
@@ -470,6 +545,17 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           r = math.min(p.rect.right + ox, box.right.toInt()),
           b = math.min(p.rect.bottom + oy, box.bottom.toInt());
       if (r <= l || b <= t) continue;
+      final background = (
+        _modeOf(pic, width, l, t, r, b),
+        _modeOf(ours, width, l, t, r, b),
+      );
+      m.backgrounds++;
+      if (background.$1 == background.$2) {
+        m.backgroundsAgree++;
+      } else {
+        m.backgroundMisses[background] =
+            (m.backgroundMisses[background] ?? 0) + 1;
+      }
       final layout = _layoutOf(
         _inkBox(pic, width, l, t, r, b),
         _inkBox(ours, width, l, t, r, b),
@@ -521,6 +607,8 @@ void main() {
       for (final m in results) {
         lines.add(
           '${m.look.name} ${m.matched}/${m.total} ${_percent(m.matched, m.total)} '
+          'aliased ${m.aliased}/${m.total} ${_percent(m.aliased, m.total)} '
+          'masked ${m.maskedMatched}/${m.masked} ${_percent(m.maskedMatched, m.masked)} '
           'non-text ${m.nonTextMatched}/${m.nonText} ${m.name}',
         );
       }
@@ -583,17 +671,62 @@ void main() {
         lines.add(
           '  misses: ${ranked.map((e) => '${e.key} ${e.value}').join(', ')}',
         );
-        final pairs = <(String, int, int), int>{};
+        String hex(int c) => c.toRadixString(16).padLeft(6, '0');
+        final belowGoal = of
+            .where((m) => m.maskedMatched * 100 < m.masked * _goalPercent)
+            .toSet();
+        lines.add(
+          '  masked: ${of.fold(0, (s, m) => s + m.maskedMatched)}/${of.fold(0, (s, m) => s + m.masked)}, '
+          '${belowGoal.length} below $_goalPercent%, ${of.where((m) => m.maskedMatched == m.masked).length} exact; '
+          'label backgrounds ${of.fold(0, (s, m) => s + m.backgroundsAgree)}/${of.fold(0, (s, m) => s + m.backgrounds)} agree',
+        );
+        if (label != 'all') return;
+        final byRow = <String, int>{},
+            byPair = <(int, int), int>{},
+            byBoth = <(String, int, int), int>{};
+        final held = <String, int>{};
         for (final m in of) {
-          for (final e in m.pairs.entries) {
-            pairs[e.key] = (pairs[e.key] ?? 0) + e.value;
+          final mine = <String, int>{};
+          for (final e in m.maskedMisses.entries) {
+            byRow[e.key.$1] = (byRow[e.key.$1] ?? 0) + e.value;
+            mine[e.key.$1] = (mine[e.key.$1] ?? 0) + e.value;
+            byPair[(e.key.$2, e.key.$3)] =
+                (byPair[(e.key.$2, e.key.$3)] ?? 0) + e.value;
+            byBoth[e.key] = (byBoth[e.key] ?? 0) + e.value;
+          }
+          if (mine.isNotEmpty && belowGoal.contains(m)) {
+            final top = mine.entries
+                .reduce((a, b) => b.value > a.value ? b : a)
+                .key;
+            held[top] = (held[top] ?? 0) + 1;
           }
         }
-        final top = pairs.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-        for (final e in top.take(40)) {
+        List<MapEntry<K, int>> byCount<K>(Map<K, int> map) =>
+            map.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+        for (final e in byCount(byRow).take(40)) {
           lines.add(
-            '    ${e.key.$1} labview ${e.key.$2.toRadixString(16).padLeft(6, '0')} ours ${e.key.$3.toRadixString(16).padLeft(6, '0')} ${e.value}',
+            '    masked row ${e.key} ${e.value}, the largest in ${held[e.key] ?? 0} below goal',
+          );
+        }
+        for (final e in byCount(byPair).take(40)) {
+          lines.add(
+            '    masked pair labview ${hex(e.key.$1)} ours ${hex(e.key.$2)} ${e.value}',
+          );
+        }
+        for (final e in byCount(byBoth).take(60)) {
+          lines.add(
+            '    masked ${e.key.$1} labview ${hex(e.key.$2)} ours ${hex(e.key.$3)} ${e.value}',
+          );
+        }
+        final backgrounds = <(int, int), int>{};
+        for (final m in of) {
+          for (final e in m.backgroundMisses.entries) {
+            backgrounds[e.key] = (backgrounds[e.key] ?? 0) + e.value;
+          }
+        }
+        for (final e in byCount(backgrounds).take(20)) {
+          lines.add(
+            '    background labview ${hex(e.key.$1)} ours ${hex(e.key.$2)} ${e.value}',
           );
         }
       }
@@ -614,33 +747,43 @@ void main() {
             .join('\n'),
       );
       if (only.isNotEmpty || _systemFonts) return;
-      final bilevel = byLook[TextLook.bilevel] ?? const [];
-      int sum(List<Measured> of, int Function(Measured) f) =>
-          of.fold(0, (s, m) => s + f(m));
+      int sum(int Function(Measured) f) => results.fold(0, (s, m) => s + f(m));
+      String lowest(
+        int Function(Measured) matched,
+        int Function(Measured) total,
+      ) {
+        final m = results.reduce(
+          (a, b) => matched(b) * total(a) < matched(a) * total(b) ? b : a,
+        );
+        return '${matched(m)}/${total(m)}';
+      }
+
+      bool below(int matched, int total) =>
+          matched * 100 < total * _goalPercent;
       expect(
         (
           [
             for (final look in TextLook.values) byLook[look]?.length ?? 0,
           ].join(' '),
-          sum(results, (m) => m.textMatched),
-          sum(results, (m) => m.nonTextMatched),
-          sum(bilevel, (m) => m.textMatched),
-          sum(bilevel, (m) => m.nonTextMatched),
-          sum(results, (m) => m.layouts[TextLayout.agrees] ?? 0),
-          sum(bilevel, (m) => m.layouts[TextLayout.agrees] ?? 0),
-          sum(bilevel, (m) => m.aliased),
-          bilevel.where((m) => m.nonTextMatched == m.nonText).length,
+          sum((m) => m.matched),
+          sum((m) => m.layouts[TextLayout.agrees] ?? 0),
+          lowest((m) => m.aliased, (m) => m.total),
+          results.where((m) => below(m.aliased, m.total)).length,
+          lowest((m) => m.maskedMatched, (m) => m.masked),
+          results.where((m) => below(m.maskedMatched, m.masked)).length,
+          results.where((m) => m.maskedMatched == m.masked).length,
+          '${sum((m) => m.backgroundsAgree)}/${sum((m) => m.backgrounds)}',
         ),
         (
           '52 554 15 3 6',
-          7471174,
-          124387067,
-          802520,
-          16430162,
+          131858241,
           4748,
-          464,
-          17265638,
-          1,
+          '49879/125712',
+          431,
+          '48186/96098',
+          149,
+          6,
+          '5209/5289',
         ),
       );
     },
