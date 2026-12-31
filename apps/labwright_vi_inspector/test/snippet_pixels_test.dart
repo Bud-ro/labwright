@@ -13,6 +13,7 @@ import 'package:labwright_vi_inspector/src/bd_oracle.dart'
     show
         BdRaster,
         BdRegistration,
+        deriveErrorBraidOffset,
         deriveHatchOffset,
         deriveWireCycleOffset,
         imageToPng;
@@ -399,10 +400,19 @@ BdRenderStyle? _phaseOf(
         width: width,
         height: height,
       ),
+      errorBraidOffset: deriveErrorBraidOffset(
+        scene: scene,
+        raster: raster,
+        registration: registration,
+        referenceRgba: rgba,
+        width: width,
+        height: height,
+      ),
     );
     return style.hatchOffset == kNoHatchOffset &&
             style.errorHatchOffset == kNoHatchOffset &&
-            style.wireCycleOffset == kNoHatchOffset
+            style.wireCycleOffset == kNoHatchOffset &&
+            style.errorBraidOffset == kNoHatchOffset
         ? null
         : style;
   } finally {
@@ -414,7 +424,7 @@ const _hatchRow = 'caseStructure:caseStructure';
 
 String _phaseText(BdRenderStyle? s) => s == null
     ? '0'
-    : '${s.hatchOffset.x},${s.hatchOffset.y}/${s.errorHatchOffset.x},${s.errorHatchOffset.y}/${s.wireCycleOffset.x}';
+    : '${s.hatchOffset.x},${s.hatchOffset.y}/${s.errorHatchOffset.x},${s.errorHatchOffset.y}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
 
 Future<ui.Image> _render(
   DiagramScene table,
@@ -888,10 +898,10 @@ void main() {
           134529684,
           4804,
           '17970/28428',
-          364,
+          353,
           '17238/27357',
-          59,
-          16,
+          56,
+          18,
           '5273/5350',
         ),
       );

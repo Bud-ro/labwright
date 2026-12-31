@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwObjectClass, LwDocSource, LwDocument, LwException;
+    show LwObjectClass, LwDocSource, LwDocument, LwException, LwPaintPart;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
@@ -260,6 +260,62 @@ GlobalHatchOffset deriveWireCycleOffset({
   }
   if (best < samples ~/ 2 || best == second) return kNoHatchOffset;
   return (x: bestX, y: 0);
+}
+
+/// The phase of the stripes of the error clusters' braids in a reference picture: of the pixels of the middle rows
+/// of their straight runs that are black or yellow, the phase along which most are black where [bdErrorStripe]
+/// says.
+GlobalHatchOffset deriveErrorBraidOffset({
+  required BdScene scene,
+  required BdRaster raster,
+  required BdRegistration registration,
+  required Uint8List referenceRgba,
+  required int width,
+  required int height,
+}) {
+  final score = List.filled(4, 0);
+  var samples = 0;
+  for (final item in scene.paint) {
+    final wire = item.object;
+    if (item.part != LwPaintPart.whole ||
+        wire.wire == null ||
+        !bdErrorBraid(wire, item.color)) {
+      continue;
+    }
+    for (final segment in wire.wire!.segments) {
+      final a = segment.from, b = segment.to;
+      final horizontal = a.v == b.v;
+      if (!horizontal && a.h != b.h) continue;
+      final lo = math.min(horizontal ? a.h : a.v, horizontal ? b.h : b.v) + 3;
+      final hi = math.max(horizontal ? a.h : a.v, horizontal ? b.h : b.v) - 3;
+      for (var t = lo; t <= hi; t++) {
+        final x = horizontal ? t : a.h, y = horizontal ? a.v : t;
+        final rx =
+            ((x - raster.content.left) * registration.scale + registration.dx)
+                .round();
+        final ry =
+            ((y - raster.content.top) * registration.scale + registration.dy)
+                .round();
+        if (rx < 0 || ry < 0 || rx >= width || ry >= height) continue;
+        final i = (ry * width + rx) * 4;
+        final c =
+            referenceRgba[i] << 16 |
+            referenceRgba[i + 1] << 8 |
+            referenceRgba[i + 2];
+        if (c != 0x000000 && c != 0xffff00) continue;
+        samples++;
+        for (var phase = 0; phase < 4; phase++) {
+          score[phase] += bdErrorStripe(x, y, phase) == (c == 0) ? 1 : -1;
+        }
+      }
+    }
+  }
+  if (samples == 0) return kNoHatchOffset;
+  var best = 0;
+  for (var phase = 1; phase < 4; phase++) {
+    if (score[phase] > score[best]) best = phase;
+  }
+  return (x: best, y: 0);
 }
 
 Future<BdRaster?> rasterizeBlockDiagram(
@@ -1499,10 +1555,19 @@ class _BdOracleViewState extends State<BdOracleView>
           width: reference.image.width,
           height: reference.image.height,
         ),
+        errorBraidOffset: deriveErrorBraidOffset(
+          scene: scene,
+          raster: raster,
+          registration: result.registration,
+          referenceRgba: result.referenceRgba,
+          width: reference.image.width,
+          height: reference.image.height,
+        ),
       );
       if (style.hatchOffset != kNoHatchOffset ||
           style.errorHatchOffset != kNoHatchOffset ||
-          style.wireCycleOffset != kNoHatchOffset) {
+          style.wireCycleOffset != kNoHatchOffset ||
+          style.errorBraidOffset != kNoHatchOffset) {
         final rephased = await render(
           maxDimension: widget.maxDimension,
           scale: 1.0,

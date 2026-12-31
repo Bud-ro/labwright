@@ -417,6 +417,7 @@ class BdRenderStyle {
     this.hatchOffset = kNoHatchOffset,
     this.errorHatchOffset = kNoHatchOffset,
     this.wireCycleOffset = kNoHatchOffset,
+    this.errorBraidOffset = kNoHatchOffset,
   });
 
   final Color whileBandGray;
@@ -430,6 +431,8 @@ class BdRenderStyle {
   final GlobalHatchOffset errorHatchOffset;
 
   final GlobalHatchOffset wireCycleOffset;
+
+  final GlobalHatchOffset errorBraidOffset;
 }
 
 const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
@@ -443,11 +446,23 @@ const int _channelMask = 0xff;
 const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
-const int _rgbMask = 0xFFFFFF;
 
 final int _errorClusterRgb = lwCatalog.typeColors
     .firstWhere((row) => row.ink == LwInk.errorCluster)
     .color;
+
+/// Whether [wire], painted in [painted], is drawn as an error cluster's braid: olive edges around a middle row
+/// striped black and yellow.
+bool bdErrorBraid(LwObject wire, LwColor painted) =>
+    measuredWireStyle(wire) == WireStyle.braid &&
+    painted.kind == LwColorKind.rgb &&
+    (painted.red << 16 | painted.green << 8 | painted.blue) == _errorClusterRgb;
+
+/// Whether the middle row of an error cluster's braid is black at [x], [y], whose stripes lie [phase] pixels along.
+bool bdErrorStripe(int x, int y, int phase) {
+  final m = (x + y + phase) % 4;
+  return m == 1 || m == 2;
+}
 
 final Map<int, String> _terminalTexts = {
   for (final row in lwCatalog.typeCodes)
@@ -2692,10 +2707,7 @@ class BdDiagramPainter extends CustomPainter {
         : wire.wire!.broken
         ? kBdBrokenWireColor
         : kBdWireColor;
-    final errorBraid =
-        measuredWireStyle(wire) == WireStyle.braid &&
-        painted.kind == LwColorKind.rgb &&
-        color.toARGB32() & _rgbMask == _errorClusterRgb;
+    final errorBraid = bdErrorBraid(wire, painted);
     final wireDisabled = object.disabled;
     if (wireDisabled) color = bdDimDisabled(color);
     return (color: color, disabled: wireDisabled, errorBraid: errorBraid);
@@ -3196,7 +3208,9 @@ class BdDiagramPainter extends CustomPainter {
                 ? olive
                 : ch == '#'
                 ? black
-                : ((x + y + 1) % 4 < 2 ? yellow : black);
+                : (bdErrorStripe(x, y, this.style.errorBraidOffset.x)
+                      ? black
+                      : yellow);
             canvas.drawRect(Rect.fromLTWH(cx - 2 + c, cy - 2 + r, 1, 1), paint);
           }
         }
@@ -3410,7 +3424,10 @@ class BdDiagramPainter extends CustomPainter {
         canvas.drawRect(span(1, 1), olive);
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);
-          canvas.drawRect(px(v, 0), braidTextureInk(x, y) ? black : yellow);
+          canvas.drawRect(
+            px(v, 0),
+            bdErrorStripe(x, y, this.style.errorBraidOffset.x) ? black : yellow,
+          );
         }
       case WireStyle.braid:
         canvas.drawRect(span(-1, -1), fill);
