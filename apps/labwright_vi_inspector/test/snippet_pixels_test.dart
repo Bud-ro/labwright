@@ -35,7 +35,7 @@ enum TextLayout { agrees, width, height, origin, missing, extra }
 const int _black = 0x000000;
 const int _white = 0xffffff;
 const int _gridGray = 0xe2e2e2;
-const int _gridAxis = 0xc9c9c9;
+const int _gridDarkest = 0xb0;
 const int _gridLeast = 4;
 const int _fringeLead = 0x30;
 const int _grayscaleLevels = 64;
@@ -215,11 +215,12 @@ const Set<LwObjectKind> _seesThrough = {
   LwObjectKind.inPlaceElementStructure,
 };
 
-/// Whether the picture shows the diagram's grid of [spacing], and whether as marks: of the points of the content where
-/// lines on its multiples cross and no row other than a wire or a structure paints, at least [_gridLeast], at least
-/// half are of the grid's grays with white in the middle of the cell beyond them; it shows marks where most of those
-/// have white two pixels along the line beyond them.
-({bool shown, bool marks}) gridOf(
+/// Whether the picture shows the diagram's grid of [spacing], whether as marks, and the grays its lines and its column
+/// and row 0 darken what lies under them by: of the points of the content where lines on its multiples cross and no
+/// row other than a wire or a structure paints, at least [_gridLeast], at least half are a light gray with white in
+/// the middle of the cell beyond them; the grays are the most common of those on the lines and on the axes; it shows
+/// marks where most of those have white two pixels along the line beyond them.
+({bool shown, bool marks, ui.Color line, ui.Color axis}) gridOf(
   Uint32List pic,
   int width,
   List<LwPaint> paint,
@@ -228,8 +229,18 @@ const Set<LwObjectKind> _seesThrough = {
   int oy,
   int spacing,
 ) {
-  if (spacing <= 0) return (shown: false, marks: false);
+  const none = (
+    shown: false,
+    marks: false,
+    line: kBdGridLine,
+    axis: kBdGridMajor,
+  );
+  if (spacing <= 0) return none;
   var points = 0, crossings = 0, marked = 0;
+  final lines = <int, int>{}, axes = <int, int>{};
+  bool isAxis(int at) =>
+      at == 0 ||
+      (spacing <= kBdGridMajorMost && at % (spacing * kBdGridMajorEvery) == 0);
   int at(int h, int v) => h + ox < box.right && v + oy < box.bottom
       ? pic[(v + oy) * width + h + ox]
       : _white;
@@ -256,15 +267,32 @@ const Set<LwObjectKind> _seesThrough = {
       points++;
       final c = at(h, v);
       final half = spacing ~/ 2;
-      if ((c != _gridGray && c != _gridAxis) ||
+      if (_r(c) != _g(c) ||
+          _g(c) != _b(c) ||
+          _r(c) < _gridDarkest ||
+          c == _white ||
           at(h + half, v + half) != _white)
         continue;
       crossings++;
+      final tally = isAxis(h) || isAxis(v) ? axes : lines;
+      tally[c] = (tally[c] ?? 0) + 1;
       if (at(h + 2, v) == _white) marked++;
     }
   }
   final shown = points >= _gridLeast && crossings * 2 >= points;
-  return (shown: shown, marks: shown && marked * 2 > crossings);
+  if (!shown) return none;
+  ui.Color? most(Map<int, int> t) => t.isEmpty
+      ? null
+      : ui.Color(
+          0xff000000 |
+              t.entries.reduce((a, b) => b.value > a.value ? b : a).key,
+        );
+  return (
+    shown: true,
+    marks: marked * 2 > crossings,
+    line: most(lines) ?? kBdGridLine,
+    axis: most(axes) ?? kBdGridMajor,
+  );
 }
 
 final Set<LwObjectClass> _grown = {
@@ -468,6 +496,8 @@ Future<ui.Image> _render(
   Map<int, ViIcon> subViIcons,
   int? gridSpacing, {
   bool gridMarks = false,
+  ui.Color gridLine = kBdGridLine,
+  ui.Color gridAxis = kBdGridMajor,
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final scene = BdScene(table);
@@ -485,6 +515,8 @@ Future<ui.Image> _render(
     drawDotGrid: false,
     gridSpacing: gridSpacing,
     gridMarks: gridMarks,
+    gridLine: gridLine,
+    gridAxis: gridAxis,
     style: style,
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
@@ -589,6 +621,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       subViIcons,
       grid.shown ? vi.settings.diagramGrid : null,
       gridMarks: grid.marks,
+      gridLine: grid.line,
+      gridAxis: grid.axis,
     );
     final ours = _pixels((await rendered.toByteData())!, width, height);
     final style = _phaseOf(table, rendered, pic, width, height, ox, oy);
@@ -604,6 +638,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         subViIcons,
         grid.shown ? vi.settings.diagramGrid : null,
         gridMarks: grid.marks,
+        gridLine: grid.line,
+        gridAxis: grid.axis,
         style: style,
       );
       phasedOurs = _pixels((await again.toByteData())!, width, height);
@@ -930,12 +966,12 @@ void main() {
         ),
         (
           '54 586 15 2 5',
-          137237782,
-          5073,
+          137276904,
+          5075,
           '14398/21942',
-          324,
+          323,
           '103786/125414',
-          18,
+          17,
           37,
           '5555/5624',
         ),
