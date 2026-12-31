@@ -413,8 +413,23 @@ String _beneath(DiagramScene table, int x, int y) {
   return best?.class$.name ?? '-';
 }
 
-/// The pixels left out of the masked score: the rect of every text row and of each call of a VI whose icon is not
-/// resolved, above the rows its node draws, or only the square of its icon where the paint list gives one.
+/// How far either side of its route LabVIEW draws a wire of a LabVIEW class, whose look the class stores and the VI
+/// does not.
+const _classBand = 2;
+
+/// Whether [t] is a refnum of a LabVIEW class, or an array of them.
+bool _ofClass(LwType? t) {
+  if (t == null) return false;
+  var r = t.resolved;
+  for (var a = r.array; a != null; a = r.array) {
+    r = a.element.resolved;
+  }
+  return r.refnum?.kind == LwRefnumKind.classInstance;
+}
+
+/// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class,
+/// and the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
+/// of its icon where the paint list gives one.
 Uint8List _mask(
   List<LwPaint> paint,
   Map<int, ViIcon> subViIcons,
@@ -425,24 +440,28 @@ Uint8List _mask(
   int oy,
 ) {
   final mask = Uint8List(width * height);
-  void fill(LwRect r, int bottom) {
-    for (
-      var y = math.max(r.top + oy, 0);
-      y < math.min(bottom + oy, height);
-      y++
-    ) {
-      for (
-        var x = math.max(r.left + ox, 0);
-        x < math.min(r.right + ox, width);
-        x++
-      ) {
-        mask[y * width + x] = 1;
-      }
+  void box(int left, int top, int right, int bottom) {
+    final t = math.max(top + oy, 0), b = math.min(bottom + oy, height);
+    final l = math.max(left + ox, 0), r = math.min(right + ox, width);
+    for (var y = t; y < b; y++) {
+      mask.fillRange(y * width + l, y * width + math.max(l, r), 1);
     }
   }
 
+  void fill(LwRect r, int bottom) => box(r.left, r.top, r.right, bottom);
+
   for (final p in paint) {
     if (p.part == LwPaintPart.text) fill(p.rect, p.rect.bottom);
+    if (p.part == LwPaintPart.whole && _ofClass(p.object.wire?.type)) {
+      for (final g in p.object.wire!.segments) {
+        box(
+          math.min(g.from.h, g.to.h) - _classBand,
+          math.min(g.from.v, g.to.v) - _classBand,
+          math.max(g.from.h, g.to.h) + _classBand + 1,
+          math.max(g.from.v, g.to.v) + _classBand + 1,
+        );
+      }
+    }
     if (p.part != LwPaintPart.whole || p.object.kind != LwObjectKind.subVi)
       continue;
     if (subViIcons.containsKey(
@@ -1068,7 +1087,7 @@ void main() {
           '14398/21942',
           301,
           '6074/7239',
-          10,
+          9,
           60,
           '5687/5752',
         ),
