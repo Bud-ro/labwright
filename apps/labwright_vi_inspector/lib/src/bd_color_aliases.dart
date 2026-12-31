@@ -40,19 +40,24 @@ enum BdColorAlias {
 
   /// The lighter tones of a terminal's picture, 3 and 7 tenths of the way from its type's color to white: on the
   /// colors of the 0x7F set, or on the 0x66 set at the steps of 0x33 that some renders draw; or 2 and 8 tenths of
-  /// the way on the 0x7F set, as other renders draw them.
-  integerMid(0x4C4CFF, {0x3232FF}),
+  /// the way on the 0x7F set, as other renders draw them; or a step off in one or two channels, as yet other renders
+  /// round them.
+  integerMid(0x4C4CFF, {0x3232FF, 0x4B4BFF}),
   integerLight(0xB2B2FF, {0xCBCBFF}),
-  stringMid(0xFF4CFF, {0xFF32FF}),
+  stringMid(0xFF4CFF, {0xFF32FF, 0xFF4BFF}),
   stringLight(0xFFB2FF, {0xFFCBFF}),
-  booleanMid(0x4CA54C, {0x329832}),
-  booleanLight(0xB2D8B2, {0xCBE5CB}),
-  refnumMid(0x4CA5A5, {0x329898}),
-  refnumLight(0xB2D8D8, {0xCBE5E5}),
-  errorMid(0xA5A54C, {0x989832}),
-  errorLight(0xD8D8B2, {0xE5E5CB}),
-  variantMid(0xA54CA5, {0x983298}),
-  variantLight(0xD8B2D8, {0xE5CBE5}),
+  booleanMid(0x4CA54C, {0x329832, 0x4BA44B}),
+  booleanLight(0xB2D8B2, {0xCBE5CB, 0xB2D9B2}),
+  refnumMid(0x4CA5A5, {0x329898, 0x4BA4A4}),
+  refnumLight(0xB2D8D8, {0xCBE5E5, 0xB2D9D9}),
+  errorMid(0xA5A54C, {0x989832, 0xA4A44B}),
+  errorLight(0xD8D8B2, {0xE5E5CB, 0xD9D9B2}),
+  variantMid(0xA54CA5, {0x983298, 0xA44BA4}),
+  variantLight(0xD8B2D8, {0xE5CBE5, 0xD9B2D9}),
+  floatMid(0xFFA54C, {0xFF9832, 0xFFA44B}),
+  floatLight(0xFFD8B2, {0xFFE5CB, 0xFFD9B2}),
+  numericClusterMid(0xB7704C, {0xB76F4C, 0xB7704B, 0xB8704C}),
+  numericClusterLight(0xE0C1B2, {0xE0C2B2}),
 
   /// The ink of a node's frame and icon: black through 2015, 0x4C4C3D from 2016 to 2020 and
   /// from 2024 on, 0x444444 in the 2021 renders of one source and 0x474747 in other 2021
@@ -132,6 +137,16 @@ enum BdColorAlias {
   static const _tintLift = 28;
   static const _tintLiftBlue = 35;
 }
+
+/// The grays of the picture of a control on a terminal shown as its icon that some renders draw a step darker, by
+/// the color painted.
+const Map<int, int> kControlPictureDarker = {0xE2E2E2: 0xB3B3B3};
+
+/// Whether a reference pixel [labview] of the picture of a control on a terminal shown as its icon agrees with the
+/// pixel [ours] painted there, under the aliases or a step darker.
+bool sameInControlPicture(int labview, int ours) =>
+    BdColorAlias.sameColor(labview, ours) ||
+    kControlPictureDarker[ours] == labview;
 
 /// The canonical colors of wire ink in the snippet references, as 0xRRGGBB; a reference
 /// pixel is wire ink when its [BdColorAlias.canonicalRgb] is one of these.

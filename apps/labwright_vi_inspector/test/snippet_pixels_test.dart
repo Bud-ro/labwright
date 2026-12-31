@@ -395,6 +395,24 @@ String _zoneOf(LwPaint p, int x, int y) {
       : 'inside';
 }
 
+/// The class of the smallest object with an area that holds heap point [x], [y], painted or not; `-` where none
+/// does.
+String _beneath(DiagramScene table, int x, int y) {
+  LwObject? best;
+  var least = 1 << 62;
+  for (final o in table.objects) {
+    if (o.bounds == null) continue;
+    final a = o.model.area;
+    if (x < a.left || x >= a.right || y < a.top || y >= a.bottom) continue;
+    final size = (a.right - a.left) * (a.bottom - a.top);
+    if (size < least) {
+      least = size;
+      best = o.model;
+    }
+  }
+  return best?.class$.name ?? '-';
+}
+
 /// The pixels left out of the masked score: the rect of every text row and of each call of a VI whose icon is not
 /// resolved, above the rows its node draws, or only the square of its icon where the paint list gives one.
 Uint8List _mask(
@@ -683,6 +701,10 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       again.dispose();
     }
     final owners = _owners(paint, width, height, ox, oy);
+    final iconed = {
+      for (final p in paint)
+        if (p.part == LwPaintPart.controlIcon) p.object,
+    };
     final mask = _mask(paint, subViIcons, table, width, height, ox, oy);
     final name = file.path.substring(corpusVi.path.length + 1);
     final m =
@@ -701,7 +723,12 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         final key = row == null ? _noRow : _ownerKey(row);
         final isText = key == _textRow;
         if (isText) m.text++;
-        final same = BdColorAlias.sameColor(pic[i], phasedOurs[i]);
+        final same =
+            row != null &&
+                row.object.class$ == LwObjectClass.panelTerminal &&
+                row.rect.right - row.rect.left != 32
+            ? sameInControlPicture(pic[i], phasedOurs[i])
+            : BdColorAlias.sameColor(pic[i], phasedOurs[i]);
         if (same) m.aliased++;
         if (pic[i] == ours[i]) {
           m.matched++;
@@ -727,7 +754,15 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           final cause = (
             key,
             row?.part.name ?? '-',
-            row == null ? '-' : _zoneOf(row, x - ox, y - oy),
+            row == null
+                ? _beneath(table, x - ox, y - oy)
+                : row.part == LwPaintPart.terminalFrame
+                ? (row.rect.right - row.rect.left == 32
+                      ? 'box'
+                      : iconed.contains(row.object)
+                      ? 'icon'
+                      : 'unheld')
+                : _zoneOf(row, x - ox, y - oy),
             miss.$2,
             miss.$3,
           );
@@ -1031,10 +1066,10 @@ void main() {
           139858237,
           5201,
           '14398/21942',
-          307,
+          302,
           '6074/7239',
           10,
-          40,
+          58,
           '5687/5752',
         ),
       );
