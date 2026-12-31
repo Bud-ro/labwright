@@ -1,5 +1,7 @@
 //! DRAFT: The laws of the colors a document stores, and of how the pictures of snippets draw them.
 
+const std = @import("std");
+
 const internal = @import("labwright_rsrc_internal");
 const law = @import("law.zig");
 const objects = @import("objects.zig");
@@ -27,46 +29,7 @@ fn established(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     objects.walk(ctx.gpa, doc, vi, &s);
 }
 
-/// DRAFT: The colors of the pixels of a region of a picture, as many as `slots` of them, and how many pixels have
-/// each.
-const Census = struct {
-    slots: [slots_len]struct { color: u32, n: u32 } = undefined,
-    used: u32 = 0,
-    total: u32 = 0,
-
-    const slots_len = 16;
-
-    fn add(c: *Census, px: u32) void {
-        c.total += 1;
-        for (c.slots[0..c.used]) |*s| {
-            if (s.color != px) continue;
-            s.n += 1;
-            return;
-        }
-        if (c.used == slots_len) return;
-        c.slots[c.used] = .{ .color = px, .n = 1 };
-        c.used += 1;
-    }
-
-    /// DRAFT: The color most of the counted pixels have; null where none was counted.
-    fn most(c: Census) ?u32 {
-        var best: ?u32 = null;
-        var n: u32 = 0;
-        for (c.slots[0..c.used]) |s| {
-            if (s.n <= n) continue;
-            best = s.color;
-            n = s.n;
-        }
-        return best;
-    }
-
-    fn has(c: Census, color: u32) bool {
-        for (c.slots[0..c.used]) |s| {
-            if (s.color == color) return true;
-        }
-        return false;
-    }
-};
+const Census = snippets.Census;
 
 /// DRAFT: Where a label's text lies in the picture: the census of the pixels of its interior, one pixel in from its
 /// rectangle, of the ring that is the rectangle's edge, of the band two pixels wide around it, and of all of it.
@@ -78,7 +41,7 @@ const Region = struct {
 
     const band_width = 2;
 
-    fn of(pic: internal.rsrc.png.Picture, r: Rect, ox: i64, oy: i64) Region {
+    fn of(gpa: std.mem.Allocator, pic: internal.rsrc.png.Picture, r: Rect, ox: i64, oy: i64) Region {
         var g: Region = .{};
         var y: i64 = @as(i64, r.top) - band_width;
         while (y < @as(i64, r.bottom) + band_width) : (y += 1) {
@@ -86,14 +49,18 @@ const Region = struct {
             while (x < @as(i64, r.right) + band_width) : (x += 1) {
                 const px = pic.at(x + ox, y + oy) orelse continue;
                 if (y < r.top or y >= r.bottom or x < r.left or x >= r.right) {
-                    g.band.add(px);
+                    g.band.add(gpa, px);
                     continue;
                 }
-                g.whole.add(px);
-                if (y == r.top or y == r.bottom - 1 or x == r.left or x == r.right - 1) g.ring.add(px) else g.interior.add(px);
+                g.whole.add(gpa, px);
+                if (y == r.top or y == r.bottom - 1 or x == r.left or x == r.right - 1) g.ring.add(gpa, px) else g.interior.add(gpa, px);
             }
         }
         return g;
+    }
+
+    fn deinit(g: *Region, gpa: std.mem.Allocator) void {
+        inline for (.{ &g.interior, &g.ring, &g.band, &g.whole }) |c| c.deinit(gpa);
     }
 };
 
@@ -116,7 +83,9 @@ fn labels(comptime check: LabelCheck) fn (*Ctx, []const u8, lw.Doc.ParseError!*c
             const oy = f.oy;
             for (paints) |p| {
                 if (p.object.kind != .label or p.part != .text or !inset(p.rect)) continue;
-                check(ctx, p, Region.of(f.pic, p.rect, ox, oy));
+                var g = Region.of(ctx.gpa, f.pic, p.rect, ox, oy);
+                defer g.deinit(ctx.gpa);
+                check(ctx, p, g);
             }
         }
     }.run;
@@ -166,7 +135,7 @@ fn system(c: Color) ?u32 {
 
 pub const laws = [_]law.Spec{
     .{ .name = "system_colors_established", .statement = "every system color a document stores is one whose color `catalog.system_colors` gives", .check = .{ .vi = established }, .expect = .{ .documents = 3383, .violations = 26150, .reason = "of the system colors stored, those of 12 and 55 are established by the snippets, 12 black in the text of 4 labels of 4 snippets and the border of 2 comments of 2, and 55 white in the background of 31 labels of wires of 12 snippets, which hides the wire beneath; the colors of 11 indexes are not: 10 (16,805 on front panels, 383 on block diagrams), 11 (3,675, all on front panels), 22 (2,581 and 56), 61 (752 and 10), 6 (634 and 236), 18 (368 and 20), 21 (289), 9 (126 and 76), 17 (54), 60 (49) and 8 (36); the corpus holds no picture of a front panel, and on the block diagrams of the snippets index 10 lies only on hidden parts of cluster constants and the others on none" } },
-    .{ .name = "snippet_rgb_label_fills", .statement = "in a snippet whose picture frames its content, most of the interior of a label whose background is a red, green and blue color has that color", .check = .{ .file = labels(rgbFill) }, .expect = .{ .documents = 32, .violations = 116, .reason = "of the 1,412 labels with such a background, 104 lie in 23 snippets of the third frame: 98 comments of ffffd7 drawn ffffcc, 4 drawn ffffff, a label of 7f7f7f drawn 777777 and a white label of a variant constant drawn 00ccff; of the others, 4 comments of one snippet whose picture draws them away from where they are stored; 3 comments of ffffd7 drawn ffffef, 2 of them in the frame a disable structure shows disabled; 2 labels of refnum constants of ffffcc drawn in the constant's fill, ccffff; the label of a frame of 7f7f7f drawn white; a label 11 pixels wide whose text covers most of its interior; and a comment of ffffd7 drawn f5f5da" } },
+    .{ .name = "snippet_rgb_label_fills", .statement = "in a snippet whose picture frames its content, most of the interior of a label whose background is a red, green and blue color has that color", .check = .{ .file = labels(rgbFill) }, .expect = .{ .documents = 31, .violations = 115, .reason = "of the 1,412 labels with such a background, 104 lie in 23 snippets of the third frame: 98 comments of ffffd7 drawn ffffcc, 4 drawn ffffff, a label of 7f7f7f drawn 777777 and a white label of a variant constant drawn 00ccff; of the others, 4 comments of one snippet whose picture draws them away from where they are stored; 3 comments of ffffd7 drawn ffffef, 2 of them in the frame a disable structure shows disabled; 2 labels of refnum constants of ffffcc drawn in the constant's fill, ccffff; the label of a frame of 7f7f7f drawn white; and a comment of ffffd7 drawn f5f5da" } },
     .{ .name = "snippet_transparent_label_fills", .statement = "in a snippet whose picture frames its content, a label whose background is transparent draws none: most of its interior has the color most of the band two pixels wide around it has", .check = .{ .file = labels(transparentFill) }, .expect = .{ .documents = 20, .violations = 28, .reason = "of the 2,744 labels with a transparent background, 29 lie on a color other than white and show it; 16 are the texts of refnum, string, cluster and enum constants, whose interior shows the constant's fill and whose band its border; 4 are labels of while loops on the loop's border, which is not drawn behind them; 6 are labels of terminals whose text covers most of their interior, 4 of them in one snippet whose labels overlap other objects; 2 are labels of a snippet that draws its block diagram gray, whose interior is white" } },
     .{ .name = "snippet_system_colors_drawn", .statement = "in a snippet whose picture frames its content, a label draws its system colors as `catalog.system_colors` gives them: most of its interior has its background's, most of its edge its border's, and some pixel the color of each run of its text", .check = .{ .file = labels(systemDrawn) } },
 };

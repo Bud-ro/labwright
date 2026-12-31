@@ -1418,12 +1418,16 @@ class BdDiagramPainter extends CustomPainter {
         case LwPaintPart.brokenCross:
           _paintBrokenCross(canvas, item);
           continue;
-        case LwPaintPart.header ||
-            LwPaintPart.bar ||
-            LwPaintPart.item ||
-            LwPaintPart.nodeRow ||
-            LwPaintPart.rowArrow:
-          _paintReferencePart(canvas, item);
+        case LwPaintPart.fill:
+          if (_rgbOf(item.color) case final color?) {
+            canvas.drawRect(
+              _paintRect(item),
+              _solidNoAa(_dimFor(item.object.oid, color)),
+            );
+          }
+          continue;
+        case LwPaintPart.rowArrow:
+          _paintRowArrow(canvas, item);
           continue;
         case LwPaintPart.whole:
       }
@@ -1786,50 +1790,17 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  /// The header, bar or item row of a property or invoke node, a strip or node row of an expanded node, or the
-  /// arrow of a row, as [LwPaintPart] describes each.
-  void _paintReferencePart(Canvas canvas, LwPaint item) {
-    final color = _rgbOf(item.color);
-    if (color == null) return;
+  /// The arrow of a row of a node, as [LwPaintPart.rowArrow] describes it.
+  void _paintRowArrow(Canvas canvas, LwPaint item) {
     final rect = _paintRect(item);
-    final oid = item.object.oid;
-    switch (item.part) {
-      case LwPaintPart.bar:
-        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, Colors.white)));
-        canvas.drawRect(
-          Rect.fromLTRB(rect.left, rect.top + 1, rect.right, rect.top + 6),
-          _solidNoAa(_dimFor(oid, color)),
-        );
-      case LwPaintPart.item:
-        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, color)));
-        if (!item.flags.unlined) {
-          canvas.drawRect(
-            Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
-            _solidNoAa(_dimFor(oid, Colors.black)),
-          );
-        }
-      case LwPaintPart.nodeRow:
-        final ink = _solidNoAa(_dimFor(oid, color));
-        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, Colors.white)));
-        canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ink);
-        if (item.flags.last) {
-          canvas.drawRect(
-            Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
-            ink,
-          );
-        }
-      case LwPaintPart.rowArrow:
-        final ink = _solidNoAa(_dimFor(oid, color));
-        final w = rect.width.round(), h = rect.height.round();
-        for (var k = 0; k < h; k++) {
-          final width = math.min(math.min(k + 1, h - k), w);
-          canvas.drawRect(
-            Rect.fromLTWH(rect.left, rect.top + k, width.toDouble(), 1),
-            ink,
-          );
-        }
-      default:
-        canvas.drawRect(rect, _solidNoAa(_dimFor(oid, color)));
+    final ink = _solidNoAa(_dimFor(item.object.oid, Colors.black));
+    final w = rect.width.round(), h = rect.height.round();
+    for (var k = 0; k < h; k++) {
+      final width = math.min(math.min(k + 1, h - k), w);
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, rect.top + k, width.toDouble(), 1),
+        ink,
+      );
     }
   }
 

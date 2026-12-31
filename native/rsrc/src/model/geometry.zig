@@ -119,11 +119,10 @@ pub const Paint = extern struct {
     /// DRAFT: of an arrow, where the object it points at lies
     target_rect: Rect = .{},
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
-    /// the value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
-    /// node, and of an event data node, that of its border, as `catalog.node_borders`
-    /// gives it, and of an expanded node, that of its border; of a structure, the background of the frame it shows,
-    /// which fills its interior, and of a formula or script node, the background_color behind its text; of its header, bar, items and node rows, as the part
-    /// says; of a row arrow, black; the default where the row takes no such color
+    /// the value its wire carries, and of a panel terminal for the type of its control; of a node drawn as rows, that
+    /// of its border; of a structure, the background of the frame it shows, which fills its interior, and of a formula
+    /// or script node, the background_color behind its text; of a fill, its color; of a row arrow, black; the default
+    /// where the row takes no such color
     color: Color = .{},
 
     pub const Part = enum(u8) {
@@ -144,21 +143,10 @@ pub const Paint = extern struct {
         /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
         /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
         broken_cross,
-        /// DRAFT: the strip of a property or invoke node above its rows, inside its border, filled in `color`; of an
-        /// expanded node, that above its node rows and that below them; of an event data node, each of the strips its
-        /// handle is drawn in
-        header,
-        /// DRAFT: of a property or invoke node linked to a control, the part of its strip between the boxes 12
-        /// pixels wide at its ends: white, but for the band of its rows 1 to 5 in `color`, that of the control's type
-        bar,
-        /// DRAFT: the row of a terminal of a property or invoke node that names a property, a method or a
-        /// parameter, or of a terminal of an event data node, inside the node's border: its top row the black line
-        /// that parts it from what lies above, unless the flags say `unlined`, the rest filled in `color`
-        item,
-        /// DRAFT: the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row
-        /// the line in `color` that parts it from what lies above, the rest white; where the flags say `last`, its
-        /// bottom row a line in `color` too
-        node_row,
+        /// DRAFT: `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor,
+        /// event data or expanded node, each strip, row, line, bar and handle it draws inside its border, in the order
+        /// to paint them
+        fill,
         /// DRAFT: the black arrow pointing right that a row of a property, invoke or expanded node draws at the end
         /// its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide
         /// from its left, w the width of `rect`
@@ -188,10 +176,6 @@ pub const Paint = extern struct {
         from_top: bool = false,
         /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
         from_bottom: bool = false,
-        /// DRAFT: the lowest node row of its node
-        last: bool = false,
-        /// DRAFT: an item whose terminal's row begins on its node's border, drawn without its line
-        unlined: bool = false,
-        unused_13: u19 = 0,
+        unused_11: u21 = 0,
     };
 };

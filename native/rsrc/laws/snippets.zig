@@ -755,32 +755,55 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     }
 }
 
-/// DRAFT: The color most pixels of `r` have in `pic`, from among the first 16 colors found.
-fn mostOf(pic: png.Picture, left: i64, top: i64, right: i64, bottom: i64) ?u32 {
-    var colors: [16]struct { c: u32, n: u32 } = @splat(.{ .c = 0, .n = 0 });
-    var y = top;
-    while (y < bottom) : (y += 1) {
-        var x = left;
-        while (x < right) : (x += 1) {
-            const px = pic.at(x, y) orelse continue;
-            for (&colors) |*k| {
-                if (k.c == px or k.n == 0) {
-                    k.c = px;
-                    k.n += 1;
-                    break;
-                }
+/// DRAFT: How many pixels of a region of a picture have each color.
+pub const Census = struct {
+    counts: std.AutoHashMapUnmanaged(u32, u32) = .empty,
+
+    pub fn add(c: *Census, gpa: std.mem.Allocator, px: u32) void {
+        const e = c.counts.getOrPut(gpa, px) catch law.oom();
+        e.value_ptr.* = if (e.found_existing) e.value_ptr.* + 1 else 1;
+    }
+
+    /// DRAFT: The color most of the counted pixels have, the least such color where several tie; null where none
+    /// was counted.
+    pub fn most(c: Census) ?u32 {
+        var best: ?u32 = null;
+        var n: u32 = 0;
+        var it = c.counts.iterator();
+        while (it.next()) |e| {
+            if (e.value_ptr.* > n or (e.value_ptr.* == n and e.key_ptr.* < best.?)) {
+                best = e.key_ptr.*;
+                n = e.value_ptr.*;
             }
         }
+        return best;
     }
-    var best: ?u32 = null;
-    var n: u32 = 0;
-    for (colors) |k| {
-        if (k.n > n) {
-            best = k.c;
-            n = k.n;
+
+    pub fn has(c: Census, color: u32) bool {
+        return c.counts.contains(color);
+    }
+
+    pub fn deinit(c: *Census, gpa: std.mem.Allocator) void {
+        c.counts.deinit(gpa);
+    }
+};
+
+/// DRAFT: The color most pixels of `r` of the heap have in `pic`, where a point of the heap lies `ox`, `oy` from its
+/// pixel, leaving out those the rect of a row of `over` holds; null where none is left.
+fn modeOf(gpa: std.mem.Allocator, pic: png.Picture, r: Rect, ox: i64, oy: i64, over: []const lw.geometry.Paint) ?u32 {
+    var c: Census = .{};
+    defer c.deinit(gpa);
+    var y: i64 = r.top;
+    while (y < r.bottom) : (y += 1) {
+        var x: i64 = r.left;
+        pixels: while (x < r.right) : (x += 1) {
+            for (over) |q| {
+                if (x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :pixels;
+            }
+            c.add(gpa, pic.at(x + ox, y + oy) orelse continue);
         }
     }
-    return best;
+    return c.most();
 }
 
 /// DRAFT: Whether at least `agreeing_percent` of the pixels of the outer ring of `r` are `color`.
@@ -804,107 +827,37 @@ fn ringIs(pic: png.Picture, r: Rect, ox: i64, oy: i64, color: u32) bool {
     return agrees(n, of);
 }
 
-/// DRAFT: The width of the box at either end of the strip of a node linked to a control.
-const linked_end = 12;
+/// DRAFT: Whether `o`, whose whole row the paint list paints in a color, is a node drawn as rows inside a border.
+fn rowNode(o: *const Object) bool {
+    return o.kind.is(lw.tree.Node) and !o.kind.is(lw.tree.Structure) and o.class != .formula_node and o.class != .matlab_script_node;
+}
 
-/// DRAFT: The rows of the band of a `bar`, from its top row.
-const bar_band_top = 1;
-const bar_band_bottom = 6;
-
-fn referenceNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    const ox = f.ox;
-    const oy = f.oy;
+    const paints = f.vi.block_diagram.paint.items();
     var judged: u32 = 0;
-    for (f.vi.block_diagram.paint.items()) |p| {
+    for (paints, 0..) |p, k| {
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
-        const l: i64 = @as(i64, r.left) + ox;
-        const t: i64 = @as(i64, r.top) + oy;
-        const rr: i64 = @as(i64, r.right) + ox;
-        const b: i64 = @as(i64, r.bottom) + oy;
         switch (p.part) {
             .whole => {
-                if (p.object.class == .event_data_node) {
-                    judged += 1;
-                    const top = mostOf(f.pic, l + 1, t, rr, t + 1);
-                    const right = mostOf(f.pic, rr - 1, t, rr, b);
-                    if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
+                if (!rowNode(p.object)) continue;
+                judged += 1;
+                if (p.object.class != .event_data_node) {
+                    if (!ringIs(f.pic, r, f.ox, f.oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
                     continue;
                 }
-                if (p.object.class != .property_node and p.object.class != .invoke_node and p.object.class != .constructor_node) continue;
-                judged += 1;
-                if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
+                const top = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.left + 1, .bottom = r.top + 1, .right = r.right }, f.ox, f.oy, &.{});
+                const right = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.right - 1, .bottom = r.bottom, .right = r.right }, f.ox, f.oy, &.{});
+                if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
-            .header => {
+            .fill => {
+                var end = k + 1;
+                while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
+                const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
                 judged += 1;
-                const linked = for (f.vi.block_diagram.paint.items()) |q| {
-                    if (q.part == .bar and q.object == p.object) break true;
-                } else false;
-                const drawn = mostOf(f.pic, l, t, if (linked) l + linked_end else rr, b);
-                if (drawn != color) ctx.fail("the header of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, r, drawn orelse 0, color });
-            },
-            .bar => {
-                judged += 1;
-                const band = mostOf(f.pic, l, t + bar_band_top, rr, t + bar_band_bottom);
-                if (band != color) ctx.fail("the bar of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, r, band orelse 0, color });
-            },
-            .item => {
-                judged += 1;
-                const line = if (p.flags.unlined) black else mostOf(f.pic, l, t, rr, t + 1);
-                const fill = mostOf(f.pic, l, if (p.flags.unlined) t else t + 1, rr, b);
-                if (line != black or fill != color) ctx.fail("the item of terminal {d} of {t} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, p.object.as.terminal_holder.node.?.class, r, line orelse 0, fill orelse 0, color });
-            },
-            else => {},
-        }
-    }
-    if (judged == 0) ctx.skip();
-}
-
-/// DRAFT: Whether `o` is a node whose label is drawn inside it or one of whose terminals is a node row.
-fn expandedNode(o: *const Object) bool {
-    if (!o.kind.is(lw.tree.Node)) return false;
-    if (o.as.node.label) |l| {
-        if (l.kind == .label and l.obj_flags.label.in_node and !l.obj_flags.label.hidden) return true;
-    }
-    for (o.as.node.terminals.items()) |h| {
-        if (h.kind == .terminal_holder and h.obj_flags.terminal_holder.node_row) return true;
-    }
-    return false;
-}
-
-fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    if (f.frame == .none) return ctx.skip();
-    const ox = f.ox;
-    const oy = f.oy;
-    var judged: u32 = 0;
-    for (f.vi.block_diagram.paint.items()) |p| {
-        const color = rgbOf(p.color) orelse continue;
-        const r = p.rect;
-        const l: i64 = @as(i64, r.left) + ox;
-        const t: i64 = @as(i64, r.top) + oy;
-        const rr: i64 = @as(i64, r.right) + ox;
-        const b: i64 = @as(i64, r.bottom) + oy;
-        switch (p.part) {
-            .whole => {
-                if (!expandedNode(p.object)) continue;
-                judged += 1;
-                if (!ringIs(f.pic, r, ox, oy, color)) ctx.fail("the border of expanded node {d} at {any} is not drawn {x:0>6}", .{ p.object.oid, r, color });
-            },
-            .header => {
-                if (!expandedNode(p.object)) continue;
-                judged += 1;
-                const drawn = mostOf(f.pic, l, t, rr, b);
-                if (drawn != color) ctx.fail("a strip of expanded node {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, drawn orelse 0, color });
-            },
-            .node_row => {
-                judged += 1;
-                const line = mostOf(f.pic, l, t, rr, t + 1);
-                const fill = mostOf(f.pic, l, t + 1, rr, if (p.flags.last) b - 1 else b);
-                const bottom = if (p.flags.last) mostOf(f.pic, l, b - 1, rr, b) else line;
-                if (line != color or fill != white or bottom != color) ctx.fail("the node row of terminal {d} at {any} is drawn with a line of {x:0>6} and filled {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, line orelse 0, fill orelse 0, color });
+                if (drawn != color) ctx.fail("a fill of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, r, drawn, color });
             },
             else => {},
         }
@@ -916,31 +869,6 @@ fn expandedNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*c
 /// judged.
 const frame_inset = 12;
 
-/// DRAFT: The color most pixels of the rectangle have in `pic`; null where none lies in it.
-fn modeOf(gpa: std.mem.Allocator, pic: png.Picture, left: i64, top: i64, right: i64, bottom: i64) ?u32 {
-    var counts: std.AutoHashMapUnmanaged(u32, u32) = .empty;
-    defer counts.deinit(gpa);
-    var y = top;
-    while (y < bottom) : (y += 1) {
-        var x = left;
-        while (x < right) : (x += 1) {
-            const px = pic.at(x, y) orelse continue;
-            const e = counts.getOrPut(gpa, px) catch law.oom();
-            e.value_ptr.* = if (e.found_existing) e.value_ptr.* + 1 else 1;
-        }
-    }
-    var best: ?u32 = null;
-    var n: u32 = 0;
-    var it = counts.iterator();
-    while (it.next()) |e| {
-        if (e.value_ptr.* > n or (e.value_ptr.* == n and e.key_ptr.* < best.?)) {
-            best = e.key_ptr.*;
-            n = e.value_ptr.*;
-        }
-    }
-    return best;
-}
-
 fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -951,7 +879,7 @@ fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         const r = p.rect;
         if (@as(i64, r.right) - r.left <= 3 * frame_inset or @as(i64, r.bottom) - r.top <= 3 * frame_inset) continue;
         const want = rgbOf(p.color) orelse continue;
-        const drawn = modeOf(ctx.gpa, f.pic, @as(i64, r.left) + frame_inset + f.ox, @as(i64, r.top) + frame_inset + f.oy, @as(i64, r.right) - frame_inset + f.ox, @as(i64, r.bottom) - frame_inset + f.oy) orelse continue;
+        const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + frame_inset, .left = r.left + frame_inset, .bottom = r.bottom - frame_inset, .right = r.right - frame_inset }, f.ox, f.oy, &.{}) orelse continue;
         judged += 1;
         if (drawn != want) ctx.fail("the interior of {t} {d} at {any} is painted {x:0>6} but drawn {x:0>6}", .{ p.object.class, p.object.oid, r, want, drawn });
     }
@@ -991,7 +919,8 @@ fn rowArrowsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
                 if (p.object.obj_flags.terminal_holder.coerced) continue;
                 if (!arrowAt(f.pic, @as(i64, r.left) + f.ox, @as(i64, r.top) + f.oy, w, h)) ctx.fail("the row arrow of terminal {d} of {t} at {any} is not drawn", .{ p.object.oid, p.object.as.terminal_holder.node.?.class, r });
             },
-            .item => {
+            .fill => {
+                if (p.object.kind != .terminal_holder or r.bottom - r.top <= 1) continue;
                 const has = for (paints) |q| {
                     if (q.part == .row_arrow and q.object == p.object) break true;
                 } else false;
@@ -1029,12 +958,12 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
         const r = p.rect;
         if (@as(i64, r.right) - r.left != terminal_box_width or @as(i64, r.bottom) - r.top != terminal_box_height) continue;
         judged += 1;
+        const top = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, f.ox, f.oy, &.{});
+        const bottom = modeOf(ctx.gpa, f.pic, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, f.ox, f.oy, &.{});
         const color = rgbOf(p.color) orelse {
-            ctx.fail("panel terminal {d} of a {t} at {any} is painted in no color but drawn {x:0>6}", .{ p.object.oid, typeCode(p.object), r, mostOf(f.pic, @as(i64, r.left) + f.ox, @as(i64, r.top) + f.oy, @as(i64, r.right) + f.ox, @as(i64, r.top) + 1 + f.oy) orelse 0 });
+            ctx.fail("panel terminal {d} of a {t} at {any} is painted in no color but drawn {x:0>6}", .{ p.object.oid, typeCode(p.object), r, top orelse 0 });
             continue;
         };
-        const top = mostOf(f.pic, @as(i64, r.left) + f.ox, @as(i64, r.top) + f.oy, @as(i64, r.right) + f.ox, @as(i64, r.top) + 1 + f.oy);
-        const bottom = mostOf(f.pic, @as(i64, r.left) + f.ox, @as(i64, r.bottom) - 1 + f.oy, @as(i64, r.right) + f.ox, @as(i64, r.bottom) + f.oy);
         if (top != color or bottom != color) ctx.fail("panel terminal {d} of a {t} at {any} is painted {x:0>6} but its top and bottom rows drawn {x:0>6} and {x:0>6}", .{ p.object.oid, typeCode(p.object), r, color, top orelse 0, bottom orelse 0 });
     }
     if (judged == 0) ctx.skip();
@@ -1048,10 +977,9 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
-    .{ .name = "snippet_reference_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke and constructor node is drawn as the paint list paints it: its border all in the color of its whole row; its header and the rest of each item row mostly in their color, the top row of each item mostly black, and of an event data node its top row and right column mostly in the color of its whole row, and each strip of its handle and the rest of each item row likewise; and of a node linked to a control, rows 1 to 5 of its bar mostly in the color of the control's type", .check = .{ .file = referenceNodesDrawn }, .expect = .{ .documents = 57, .violations = 168, .reason = "2 borders of constructor nodes of one snippet are drawn 444444; of event data nodes, 2 in 2 snippets of one collection have borders drawn 444444 and handles drawn cccccc, the right column of one is drawn ffffff, the item of a terminal 36 rows tall spanning two rows is drawn otherwise, and 2 items lie under a structure drawn over them; 45 in the 8 snippets of the third frame that hold such nodes: 23 borders drawn otherwise than 4c4c3d, 19 items filled dddddd and 3 headers drawn cccc99; 71 item lines of 27 snippets of the ni-kb collection are drawn 4c4c3d, the color of the border; 10 borders of nodes saved by LabVIEW before 2016 are drawn otherwise, 4 in 4c4c3d, 2 in 999999, 1 in 5d5d57 and 3 where another object overlaps them; 9 headers are drawn ccffff and 5 d1bb80, colors no stored field is found to give; 5 headers of nodes linked to graphs, for whose type the table gives no color, are drawn 993300; 6 headers are drawn ffffce, ffffeb or f5f5d1; 5 item lines are drawn 999999 or 1c1c23; and 2 bars are drawn ff7b00 and 1c1cfc" } },
-    .{ .name = "snippet_expanded_nodes_drawn", .statement = "in a snippet whose picture frames its content, each expanded node is drawn as the paint list paints it: its border all in the color of its whole row; the strips above and below its node rows mostly in their color; each node row with its top row, and of the lowest its bottom row, mostly in its color, the rest mostly white", .check = .{ .file = expandedNodesDrawn } },
+    .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it mostly in its color, of the pixels of its rect no later fill or row arrow of the node covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 56, .violations = 169, .reason = "35 borders of property, invoke and constructor nodes are not drawn in the color of their version, 25 of them painted 4c4c3d and 10 black; of event data nodes, 2 have borders drawn 444444 and handles drawn cccccc, and the right column of one is drawn ffffff; 71 lines of rows are drawn 4c4c3d, the color of the border, 5 are drawn 999999 or 1c1c23 and 2 white; 19 rows are filled dddddd, 18 of them shaded; strips are drawn otherwise than ffffcc, 9 ccffff and 5 d1bb80, colors no stored field is found to give, 5 993300 on nodes linked to graphs, for whose type the table gives no color, 6 ffffce, ffffeb or f5f5d1, and 3 cccc99; 2 fills are drawn f5f5fc; and 2 bars are drawn ff7b00 and 1c1cfc" } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the 838 structures and 5 formula and script nodes judged, 836 are drawn in their color, 2 structures a0ffec and fff3b8 and the rest ffffff; of the 7 painted ffffff, 4 are drawn ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
-    .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, black where the arrow covers and not black around it, unless its terminal is coerced; and no row of a property or invoke node painted without an arrow is drawn with one at either end, of the size of the arrows of either kind of node", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 28, .violations = 58, .reason = "of the 647 row arrows painted, 589 are drawn; 27 in snippets of LabVIEW 2024 and later are drawn 4c4c3d in other shapes, 7 rows tall on property nodes and 5 on invoke nodes; 31 in snippets of LabVIEW 2014, 2017 and 2021, 23 of them of the ni-kb collection, are drawn otherwise; and no row painted without an arrow is drawn with one" } },
+    .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, black where the arrow covers and not black around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, of the size of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 28, .violations = 58, .reason = "of the 647 row arrows painted, 589 are drawn; 27 in snippets of LabVIEW 2024 and later are drawn 4c4c3d in other shapes, 7 rows tall on property nodes and 5 on invoke nodes; 31 in snippets of LabVIEW 2014, 2017 and 2021, 23 of them of the ni-kb collection, are drawn otherwise; and no row painted without an arrow is drawn with one" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 163, .violations = 163, .reason = "50 snippets whose picture is smaller than that in rows or columns; and 113 larger in a way the text of labels at the edges does not account for, 40 in rows alone, 16 in columns alone and 57 in both" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 159, .reason = "of the 10,811 wires with a route that show in the 630 snippets that frame their content, 9,876 have 8 points to judge and 9,717 of them are drawn along their routes; 96 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 22 in 7 snippets of the third frame, most of them at a terminal of an XNode; and 63 are not found within 4 pixels of it, 3 of them in those 7 snippets" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },

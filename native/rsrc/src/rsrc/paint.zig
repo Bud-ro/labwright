@@ -751,16 +751,14 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         for (ranked.items) |x| {
             var p = rowOf(rows[x.at]);
             if (phase == .selector) p.part = .strip;
-            const reference = phase == .solid and isReferenceNode(p.object);
-            if (reference or p.object.class == .event_data_node) p.color = model.Color.of(catalog.nodeBorder(major)).?;
-            const expanded = phase == .solid and isExpanded(p.object);
-            if (expanded) p.color = model.Color.of(@backingInt(ExpandedNode.border)).?;
-            if (p.object.class == .panel_terminal) p.color = panelTerminalColor(p.object);
+            const row_node = if (phase == .solid) RowNode.of(p.object) else null;
+            if (row_node) |k| p.color = model.Color.of(k.look(major).border).?;
+            if (p.object.class == .panel_terminal) {
+                if (controlColor(p.object.as.terminal_holder.dco_ref)) |c| p.color = model.Color.of(c).?;
+            }
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             try out.append(gpa, p);
-            if (reference) try referenceRows(gpa, p.object, out);
-            if (p.object.class == .event_data_node) try eventDataRows(gpa, p.object, out);
-            if (expanded) try expandedRows(gpa, p.object, out);
+            if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
         }
     }
     for (visible) |at| {
@@ -795,54 +793,113 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
 }
 
-/// DRAFT: The colors in which LabVIEW fills the parts of a property or invoke node: its header, the rows of its
-/// terminals, and those of the terminals whose part is `shaded`.
-const NodeFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeeeee };
+/// DRAFT: The kinds of node LabVIEW draws as rows inside a border: property, invoke and constructor nodes, event
+/// data nodes, and nodes drawn expanded, whose terminals are shown as rows beneath their icon.
+const RowNode = enum {
+    property,
+    invoke,
+    event_data,
+    expanded,
 
-/// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border.
+    fn of(o: *const Object) ?RowNode {
+        return switch (o.class) {
+            .property_node => .property,
+            .invoke_node, .constructor_node => .invoke,
+            .event_data_node => .event_data,
+            else => if (isExpanded(o)) .expanded else null,
+        };
+    }
+
+    /// DRAFT: The colors of a node of the kind: its border; the strips above and below its rows; the line atop
+    /// each row and the rest of the row; whether the lowest row is closed by a line too; the arrow its rows draw;
+    /// and whether a handle lies at its left.
+    fn look(k: RowNode, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
+        return switch (k) {
+            .property, .invoke => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.header), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
+            .event_data => .{ .border = catalog.nodeBorder(major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
+            .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
+        };
+    }
+
+    /// DRAFT: Whether terminal `h` of a node of the kind is shown as a row: one whose part names a property, a
+    /// method or a parameter, other than one `in_header` of a constructor node; one whose part names a member of
+    /// the event data; or a node row.
+    fn shows(k: RowNode, h: *const Object) bool {
+        if (h.kind != .terminal_holder) return false;
+        return switch (k) {
+            .property, .invoke => itemPart(h) != null,
+            .event_data => if (h.as.terminal_holder.dco_ref) |d| d.class == .by_name_terminal else false,
+            .expanded => h.obj_flags.terminal_holder.node_row,
+        };
+    }
+};
+
+/// DRAFT: The colors LabVIEW fills the parts of a node of rows in: the strips of a property or invoke node, a row,
+/// a row whose part is `shaded`, and the strips and lines of an expanded node.
+const RowFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeeeee, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
+
+/// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border, and
+/// the rows of the band of the bar between them that the control's type colors.
 const linked_end = 12;
-
-fn isReferenceNode(o: *const Object) bool {
-    return o.class == .property_node or o.class == .invoke_node or o.class == .constructor_node;
-}
+const band_top = 1;
+const band_bottom = 6;
 
 /// DRAFT: The part of a terminal of a property or invoke node whose row the node draws: one that names a property,
 /// a method or a parameter, other than one `in_header` of a constructor node.
 fn itemPart(h: *const Object) ?*const Object {
-    if (h.kind != .terminal_holder) return null;
     const d = h.as.terminal_holder.dco_ref orelse return null;
     if (d.class != .property_terminal and d.class != .invoke_terminal) return null;
     const n = h.as.terminal_holder.node orelse return d;
     return if (n.class == .constructor_node and d.obj_flags.terminal.in_header) null else d;
 }
 
-/// DRAFT: The rows of the header, the bar of a node linked to a control, and the items of `o`, a property or invoke
-/// node: the strip above the topmost item, and the area of each item, each inside the border.
-fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: u32) error{OutOfMemory}!void {
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .fill, .rect = r, .color = model.Color.of(color).? });
+}
+
+/// DRAFT: The fills of `o`, a node of kind `k`, inside its border: the strips above and below its rows, the bar of a
+/// node linked to a control, the row of each terminal shown as one where its area lies inside the border, its top line where it
+/// begins below the border and its arrow, and the handle of an event data node.
+fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
     const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
     if (!geometry.isPositive(inside)) return;
+    const look = k.look(major);
     var first = inside.bottom;
+    var last = inside.top;
     for (o.as.node.terminals.items()) |h| {
-        if (itemPart(h) == null or !geometry.isPositive(h.as.terminal_holder.area)) continue;
-        first = @min(first, @max(h.as.terminal_holder.area.top, inside.top));
+        if (!k.shows(h)) continue;
+        const t = h.as.terminal_holder.area;
+        if (!geometry.isPositive(t)) continue;
+        first = @min(first, @max(t.top, inside.top));
+        last = @max(last, @min(t.bottom, inside.bottom));
     }
-    const strip: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
-    if (geometry.isPositive(strip)) {
-        try out.append(gpa, .{ .object = o, .part = .header, .rect = strip, .color = model.Color.of(@backingInt(NodeFill.header)).? });
-        const bar: Rect = .{ .top = strip.top, .left = strip.left + linked_end, .bottom = strip.bottom, .right = strip.right - linked_end };
-        if (linkedColor(o)) |c| {
-            if (geometry.isPositive(bar)) try out.append(gpa, .{ .object = o, .part = .bar, .rect = bar, .color = c });
+    const above: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
+    try fill(gpa, out, o, above, look.strip);
+    if (last > inside.top) try fill(gpa, out, o, .{ .top = last, .left = inside.left, .bottom = inside.bottom, .right = inside.right }, look.strip);
+    if (linkedColor(o)) |c| {
+        const bar: Rect = .{ .top = above.top, .left = above.left + linked_end, .bottom = above.bottom, .right = above.right - linked_end };
+        if (geometry.isPositive(bar)) {
+            try fill(gpa, out, o, bar, @backingInt(RowFill.item));
+            try fill(gpa, out, o, .{ .top = bar.top + band_top, .left = bar.left, .bottom = @min(bar.top + band_bottom, bar.bottom), .right = bar.right }, c);
         }
     }
     for (o.as.node.terminals.items()) |h| {
-        const d = itemPart(h) orelse continue;
+        if (!k.shows(h)) continue;
         const t = h.as.terminal_holder.area;
         const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
         if (!geometry.isPositive(r)) continue;
-        const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
-        try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
-        try rowArrow(gpa, h, r, if (o.class == .property_node) .property else .invoke, out);
+        const shaded = if (itemPart(h)) |d| d.obj_flags.terminal.shaded else false;
+        try fill(gpa, out, h, r, if (shaded) @backingInt(RowFill.shaded) else look.fill);
+        if (t.top >= inside.top) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
+        if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
+        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, out);
+    }
+    if (look.handle and width(a) > handle_width + 1) {
+        try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
+        try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
+        try fill(gpa, out, o, .{ .top = a.top, .left = a.left, .bottom = a.bottom, .right = a.left + 1 }, 0);
+        try fill(gpa, out, o, .{ .top = inside.top, .left = a.left + handle_width, .bottom = inside.bottom, .right = a.left + handle_width + 1 }, 0);
     }
 }
 
@@ -850,35 +907,9 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
 /// black line on that edge and on the edge of its rows, between them its fill, and its grip down the middle but for
 /// the top and bottom rows inside the border.
 const EventHandle = enum(u32) { fill = 0xccccb7, grip = 0x666666 };
-const handle_rows = 8;
+const handle_width = 8;
 const grip_left = 3;
 const grip_right = 6;
-
-/// DRAFT: The rows of `o`, an event data node: a row for each terminal whose part names a member of its event data,
-/// from its terminal's left edge to the node's right border, and its handle.
-fn eventDataRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
-    const a = o.area;
-    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
-    if (!geometry.isPositive(inside) or a.right - a.left <= handle_rows + 1) return;
-    for (o.as.node.terminals.items()) |h| {
-        const d = h.as.terminal_holder.dco_ref orelse continue;
-        if (d.class != .by_name_terminal) continue;
-        const t = h.as.terminal_holder.area;
-        const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = inside.right };
-        if (!geometry.isPositive(r)) continue;
-        try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(NodeFill.item)).?, .flags = .{ .unlined = t.top < inside.top } });
-    }
-    const black = model.Color.of(0).?;
-    const rows = [_]struct { rect: Rect, color: model.Color }{
-        .{ .rect = .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_rows }, .color = model.Color.of(@backingInt(EventHandle.fill)).? },
-        .{ .rect = .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, .color = model.Color.of(@backingInt(EventHandle.grip)).? },
-        .{ .rect = .{ .top = a.top, .left = a.left, .bottom = a.bottom, .right = a.left + 1 }, .color = black },
-        .{ .rect = .{ .top = inside.top, .left = a.left + handle_rows, .bottom = inside.bottom, .right = a.left + handle_rows + 1 }, .color = black },
-    };
-    for (rows) |x| {
-        if (geometry.isPositive(x.rect)) try out.append(gpa, .{ .object = o, .part = .header, .rect = x.rect, .color = x.color });
-    }
-}
 
 /// DRAFT: Whether `o` is a formula node or a MATLAB script node, a node whose text the background_color fills behind.
 fn isTextNode(o: *const Object) bool {
@@ -924,10 +955,6 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, o
     try out.append(gpa, .{ .object = h, .part = .row_arrow, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(0).? });
 }
 
-/// DRAFT: The colors in which LabVIEW draws an expanded node: its border and the lines between its node rows, and
-/// what lies inside its border around its node rows.
-const ExpandedNode = enum(u32) { border = 0x3366ff, fill = 0xcce8ff };
-
 /// DRAFT: Whether `o` is a node drawn expanded: its label is drawn inside it, or a terminal of it is a node row.
 fn isExpanded(o: *const Object) bool {
     if (!isNode(o)) return false;
@@ -940,52 +967,16 @@ fn isExpanded(o: *const Object) bool {
     return false;
 }
 
-/// DRAFT: The rows of `o`, an expanded node: the strips above and below its node rows, and each node row, inside
-/// its border.
-fn expandedRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
-    const a = o.area;
-    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
-    if (!geometry.isPositive(inside)) return;
-    const fill = model.Color.of(@backingInt(ExpandedNode.fill)).?;
-    const line = model.Color.of(@backingInt(ExpandedNode.border)).?;
-    var first = inside.bottom;
-    var last = inside.top;
-    for (o.as.node.terminals.items()) |h| {
-        if (!h.obj_flags.terminal_holder.node_row) continue;
-        const t = h.as.terminal_holder.area;
-        if (t.top < inside.top or t.bottom > inside.bottom) continue;
-        first = @min(first, t.top);
-        last = @max(last, t.bottom);
-    }
-    const above: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
-    if (geometry.isPositive(above)) try out.append(gpa, .{ .object = o, .part = .header, .rect = above, .color = fill });
-    const below: Rect = .{ .top = @max(last, inside.top), .left = inside.left, .bottom = inside.bottom, .right = inside.right };
-    if (last > inside.top and geometry.isPositive(below)) try out.append(gpa, .{ .object = o, .part = .header, .rect = below, .color = fill });
-    for (o.as.node.terminals.items()) |h| {
-        if (!h.obj_flags.terminal_holder.node_row) continue;
-        const t = h.as.terminal_holder.area;
-        const r: Rect = .{ .top = t.top, .left = inside.left, .bottom = t.bottom, .right = inside.right };
-        if (t.top < inside.top or t.bottom > inside.bottom or !geometry.isPositive(r)) continue;
-        try out.append(gpa, .{ .object = h, .part = .node_row, .rect = r, .color = line, .flags = .{ .last = t.bottom == last } });
-        try rowArrow(gpa, h, r, .expanded, out);
-    }
+/// DRAFT: The color `catalog.type_colors` gives for the type of `control`; null where it is null or the table gives
+/// none.
+fn controlColor(control: ?*const Object) ?u32 {
+    const t = (control orelse return null).type_desc_index orelse return null;
+    return catalog.typeColor(types.inkOf(t.*));
 }
 
-/// DRAFT: Of a property or invoke node linked to a control, the color `catalog.type_colors` gives for the type of
-/// the control; null where it is linked to none or the table gives none.
-fn linkedColor(o: *const Object) ?model.Color {
-    const linked = if (o.kind == .property_node) o.as.property_node.ddo_ref else if (o.kind == .invoke_node) o.as.invoke_node.ddo_ref else null;
-    const control = linked orelse return null;
-    const t = control.type_desc_index orelse return null;
-    return model.Color.of(catalog.typeColor(types.inkOf(t.*)) orelse return null).?;
-}
-
-/// DRAFT: The color `catalog.type_colors` gives for the type of the control panel terminal `o` stands for; the
-/// default where it names none or the table gives none.
-fn panelTerminalColor(o: *const Object) model.Color {
-    const control = o.as.terminal_holder.dco_ref orelse return .{};
-    const t = control.type_desc_index orelse return .{};
-    return model.Color.of(catalog.typeColor(types.inkOf(t.*)) orelse return .{}).?;
+/// DRAFT: Of a property or invoke node linked to a control, the color of the control's type.
+fn linkedColor(o: *const Object) ?u32 {
+    return controlColor(if (o.kind == .property_node) o.as.property_node.ddo_ref else if (o.kind == .invoke_node) o.as.invoke_node.ddo_ref else null);
 }
 
 /// DRAFT: The kind of value by which LabVIEW colors wire `w`: a tag where it was last drawn as one, else that of
@@ -1118,7 +1109,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item, .node_row, .row_arrow => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow => {},
         }
     }
 }
