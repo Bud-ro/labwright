@@ -1507,7 +1507,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  /// Paints the rows of the element control of [cell] again, moved from the element's area to the cell.
   void _paintElementCell(
     Canvas canvas,
     LwPaint cell,
