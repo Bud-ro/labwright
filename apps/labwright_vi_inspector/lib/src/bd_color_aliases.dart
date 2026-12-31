@@ -3,8 +3,9 @@
 /// comparison tooling treats every member of an alias as that one color, so a render and a
 /// reference agree on a pixel exactly or not at all, never within a tolerance.
 enum BdColorAlias {
-  /// Floating-point wires and terminals: 0xFF7F00, 0xFF6600 in a few renders.
-  floatOrange(0xFF7F00, {0xFF6600}),
+  /// Floating-point wires and terminals: 0xFF7F00, 0xFF6600 in a few renders, 0xFF7B00 in the 2011 and 2015 renders
+  /// of two sources.
+  floatOrange(0xFF7F00, {0xFF6600, 0xFF7B00}),
 
   /// Boolean wires and terminals: 0x007F00, 0x006600 in a few renders, 0x007B00 in the 2011
   /// and 2015 renders of two sources.
@@ -16,11 +17,11 @@ enum BdColorAlias {
   /// Variant wires and terminals: 0x660066 or 0x7F007F.
   variantPurple(0x660066, {0x7F007F}),
 
-  /// Refnum wires and terminals: 0x007F7F or 0x006666.
-  refnumTeal(0x007F7F, {0x006666}),
+  /// Refnum wires and terminals: 0x007F7F or 0x006666, 0x007B7B in the 2011 and 2015 renders of two sources.
+  refnumTeal(0x007F7F, {0x006666, 0x007B7B}),
 
-  /// The while loop's band gray: 0x7F7F7F or 0x777777.
-  whileBandGray(0x7F7F7F, {0x777777}),
+  /// The while loop's band gray: 0x7F7F7F or 0x777777, 0x7B7B7B in the 2011 and 2015 renders of two sources.
+  whileBandGray(0x7F7F7F, {0x777777, 0x7B7B7B}),
 
   /// The error case's field green: 0xB2FFB2 or 0x99FF99.
   errorCaseGreen(0xB2FFB2, {0x99FF99}),
