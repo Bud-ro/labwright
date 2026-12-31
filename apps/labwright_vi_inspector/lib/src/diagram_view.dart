@@ -2945,18 +2945,17 @@ class BdDiagramPainter extends CustomPainter {
         px(blackFill, r - 5, capTop + 5, 4);
       }
       if (seq.cls != LwObjectClass.flatSequence) return;
-      var cum = 0.0;
       final frames = [
         for (final f in seq.structure!.frames)
           if (scene.table.parentOf(scene.table.objects[f])?.bounds
               case final b?)
             b,
       ];
-      for (var i = 0; i + 1 < frames.length; i++) {
-        cum += frames[i].width;
-        px(blackFill, l + cum - 6, innerTop, 1, sideH);
-        px(grayFill, l + cum - 5, innerTop - 1, 5, sideH + 2);
-        px(blackFill, l + cum, innerTop, 1, sideH);
+      for (final f in frames.skip(1)) {
+        final x = f.left - origin.dx - 1;
+        px(blackFill, x, innerTop, 1, sideH);
+        px(grayFill, x + 1, innerTop - 1, 5, sideH + 2);
+        px(blackFill, x + 6, innerTop, 1, sideH);
       }
     }
   }
