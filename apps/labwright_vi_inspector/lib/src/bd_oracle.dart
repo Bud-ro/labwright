@@ -44,10 +44,11 @@ class BdRaster {
   );
 }
 
-/// The phase of each pattern the paint list repeats from a point the file does not store, by its row of the
-/// catalog's patterns: of the offsets from the heap's origin, the one at which the reference pixels its rows cover
-/// are most often of the color most pixels of the same letter are.
-Map<int, GlobalHatchOffset> derivePatternPhases({
+/// The phase of a picture that the patterns the paint list repeats from a point the file does not store, and the
+/// dots of boolean wires, share: of the offsets from the heap's origin, the one at which the reference pixels they
+/// cover are most often of the color most pixels of the same pattern and letter, or of the dots and of the gaps
+/// between them, are.
+GlobalHatchOffset derivePicturePhase({
   required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
@@ -55,68 +56,94 @@ Map<int, GlobalHatchOffset> derivePatternPhases({
   required int width,
   required int height,
 }) {
-  final phases = <int, GlobalHatchOffset>{};
+  int? reference(int x, int y) {
+    final rx =
+        ((x - raster.content.left) * registration.scale + registration.dx)
+            .round();
+    final ry = ((y - raster.content.top) * registration.scale + registration.dy)
+        .round();
+    if (rx < 0 || ry < 0 || rx >= width || ry >= height) return null;
+    final i = (ry * width + rx) * 4;
+    return referenceRgba[i] << 16 |
+        referenceRgba[i + 1] << 8 |
+        referenceRgba[i + 2];
+  }
+
   final patterns = lwCatalog.patterns;
-  for (var k = 0; k < patterns.length; k++) {
-    final pattern = patterns[k];
-    if (!pattern.unstoredPhase) continue;
-    final rows = [
-      for (final item in scene.paint)
-        if (item.part == LwPaintPart.pattern &&
-            item.icon == k &&
-            !item.flags.disabled)
-          item,
-    ];
-    if (rows.isEmpty) continue;
-    final letters = pattern.letters, w = pattern.width;
-    final tall = pattern.slant ? 1 : letters.length ~/ w;
-    var best = -1;
-    var phase = kNoHatchOffset;
-    for (var dy = 0; dy < tall; dy++) {
-      for (var dx = 0; dx < w; dx++) {
-        final held = <String, Map<int, int>>{};
-        for (final item in rows) {
-          final r = item.rect;
-          for (var y = r.top; y < r.bottom; y++) {
-            final ry =
-                ((y - raster.content.top) * registration.scale +
-                        registration.dy)
-                    .round();
-            if (ry < 0 || ry >= height) continue;
-            final ty = y + dy - item.targetRect.top;
-            for (var x = r.left; x < r.right; x++) {
-              final rx =
-                  ((x - raster.content.left) * registration.scale +
-                          registration.dx)
-                      .round();
-              if (rx < 0 || rx >= width) continue;
-              final tx = x + dx - item.targetRect.left;
-              final letter = pattern.slant
-                  ? letters[(tx + ty) % w]
-                  : letters[ty % tall * w + tx % w];
-              final i = (ry * width + rx) * 4;
-              final c =
-                  referenceRgba[i] << 16 |
-                  referenceRgba[i + 1] << 8 |
-                  referenceRgba[i + 2];
-              final counts = held[letter] ??= {};
-              counts[c] = (counts[c] ?? 0) + 1;
-            }
+  final rows = [
+    for (final item in scene.paint)
+      if (item.part == LwPaintPart.pattern &&
+          patterns[item.icon].unstoredPhase &&
+          !item.flags.disabled)
+        item,
+  ];
+  final dots = [
+    for (final item in scene.paint)
+      if (item.part == LwPaintPart.whole &&
+          item.object.wire != null &&
+          LwWireLook.of(item.icon) == LwWireLook.dotted)
+        for (final g in item.object.wire!.segments)
+          if (g.from.h == g.to.h || g.from.v == g.to.v) g,
+  ];
+  if (rows.isEmpty && dots.isEmpty) return kNoHatchOffset;
+  const period = 4;
+  var best = -1;
+  var phase = kNoHatchOffset;
+  for (var dy = 0; dy < period; dy++) {
+    for (var dx = 0; dx < period; dx++) {
+      final held = <(int, String), Map<int, int>>{};
+      void count(int k, String letter, int? c) {
+        if (c == null) return;
+        final counts = held[(k, letter)] ??= {};
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+
+      for (final item in rows) {
+        final pattern = patterns[item.icon];
+        final letters = pattern.letters, w = pattern.width;
+        final tall = pattern.slant ? 1 : letters.length ~/ w;
+        final r = item.rect;
+        for (var y = r.top; y < r.bottom; y++) {
+          final ty = y + dy - item.targetRect.top;
+          for (var x = r.left; x < r.right; x++) {
+            final tx = x + dx - item.targetRect.left;
+            final letter = pattern.slant
+                ? letters[(tx + ty) % w]
+                : letters[ty % tall * w + tx % w];
+            count(item.icon, letter, reference(x, y));
           }
         }
-        var score = 0;
-        for (final counts in held.values) {
-          score += counts.values.fold(0, math.max);
-        }
-        if (score > best) {
-          best = score;
-          phase = (x: dx, y: dy);
+      }
+      for (final g in dots) {
+        final horizontal = g.from.v == g.to.v;
+        final lo =
+            math.min(
+              horizontal ? g.from.h : g.from.v,
+              horizontal ? g.to.h : g.to.v,
+            ) +
+            3;
+        final hi =
+            math.max(
+              horizontal ? g.from.h : g.from.v,
+              horizontal ? g.to.h : g.to.v,
+            ) -
+            3;
+        for (var t = lo; t <= hi; t++) {
+          final x = horizontal ? t : g.from.h, y = horizontal ? g.from.v : t;
+          count(-1, (x + y + dx + dy).isEven ? 'dot' : 'gap', reference(x, y));
         }
       }
+      var score = 0;
+      for (final counts in held.values) {
+        score += counts.values.fold(0, math.max);
+      }
+      if (score > best) {
+        best = score;
+        phase = (x: dx, y: dy);
+      }
     }
-    phases[k] = phase;
   }
-  return phases;
+  return phase;
 }
 
 GlobalHatchOffset deriveWireCycleOffset({
@@ -1510,7 +1537,7 @@ class _BdOracleViewState extends State<BdOracleView>
     var style = const BdRenderStyle();
     if (snippet) {
       style = BdRenderStyle(
-        patternPhases: derivePatternPhases(
+        picturePhase: derivePicturePhase(
           scene: scene,
           raster: raster,
           registration: result.registration,
@@ -1535,7 +1562,7 @@ class _BdOracleViewState extends State<BdOracleView>
           height: reference.image.height,
         ),
       );
-      if (style.patternPhases.values.any((p) => p != kNoHatchOffset) ||
+      if (style.picturePhase != kNoHatchOffset ||
           style.wireCycleOffset != kNoHatchOffset ||
           style.errorBraidOffset != kNoHatchOffset) {
         final rephased = await render(

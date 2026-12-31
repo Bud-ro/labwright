@@ -2203,8 +2203,8 @@ pub const Pattern = struct {
     letters: []const u8,
     /// DRAFT: one row of letters, each row of pixels below another taking it from a column further right
     slant: bool = false,
-    /// DRAFT: repeated from the heap's origin moved by a phase that is one for each picture and role and that no
-    /// stored field gives
+    /// DRAFT: repeated from the heap's origin moved by a phase that no stored field gives, one for each picture and
+    /// the same for every such pattern and for the dots of a boolean wire
     unstored_phase: bool = false,
 
     /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
@@ -2338,7 +2338,7 @@ pub const patterns = [_]Pattern{
         "g.g." ++
         "gg.." ++
         "..gg" },
-    .{ .role = .error_hatch, .width = 4, .slant = true, .unstored_phase = true, .letters = "g   " },
+    .{ .role = .error_hatch, .width = 4, .slant = true, .unstored_phase = true, .letters = "  g " },
     .{ .role = .case_insensitive, .width = 21, .letters = "....................." ++
         "..gggg..............." ++
         ".gg..gg.............." ++

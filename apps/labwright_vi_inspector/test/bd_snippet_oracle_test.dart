@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwObjectClass, LwPaintPart, LwPatternRole, LwTypeCode, lwCatalog;
+    show LwObjectClass, LwPaintPart, LwTypeCode, lwCatalog;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -172,20 +172,14 @@ void main() {
   }, tags: 'corpus');
 
   testWidgets(
-    'pattern phases derive per picture and rephase to the reference',
+    'the picture phase derives per picture and rephases to the reference',
     (tester) async {
       const expected = {
-        'crc8.png': {LwPatternRole.hatch: (x: 0, y: 0)},
-        'fg.png': {LwPatternRole.hatch: (x: 0, y: 2)},
-        'MD5.png': {LwPatternRole.hatch: (x: 2, y: 2)},
-        'GetCurrentDirectory.png': {
-          LwPatternRole.hatch: (x: 2, y: 2),
-          LwPatternRole.errorHatch: (x: 2, y: 0),
-        },
-        'Read VI Blocks.png': {
-          LwPatternRole.hatch: (x: 3, y: 0),
-          LwPatternRole.errorHatch: (x: 1, y: 0),
-        },
+        'crc8.png': (x: 0, y: 0),
+        'fg.png': (x: 0, y: 2),
+        'MD5.png': (x: 2, y: 2),
+        'GetCurrentDirectory.png': (x: 2, y: 2),
+        'Read VI Blocks.png': (x: 3, y: 0),
       };
       final pngs = expected.keys.map(snippetPng);
       await loadRealTextFont();
@@ -215,7 +209,7 @@ void main() {
           }
 
           final (raster, result) = await render(const BdRenderStyle());
-          final phases = derivePatternPhases(
+          final phase = derivePicturePhase(
             scene: scene,
             raster: raster,
             registration: result.registration,
@@ -223,16 +217,9 @@ void main() {
             width: result.reference.width,
             height: result.reference.height,
           );
-          expect(
-            {
-              for (final e in phases.entries)
-                lwCatalog.patterns[e.key].role: e.value,
-            },
-            expected[name],
-            reason: '$name phases',
-          );
+          expect(phase, expected[name], reason: '$name phase');
           final (raster2, result2) = await render(
-            BdRenderStyle(patternPhases: phases),
+            BdRenderStyle(picturePhase: phase),
           );
           final w = result2.reference.width, h = result2.reference.height;
           final refB = result2.referenceRgba;

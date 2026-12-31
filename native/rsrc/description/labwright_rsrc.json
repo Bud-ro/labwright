@@ -1630,7 +1630,7 @@
    {"name":"width","type":"u8","offset":1},
    {"name":"letters","type":"text","offset":8},
    {"name":"slant","type":"bool","offset":24,"doc":"one row of letters, each row of pixels below another taking it from a column further right"},
-   {"name":"unstored_phase","type":"bool","offset":25,"doc":"repeated from the heap's origin moved by a phase that is one for each picture and role and that no stored field gives"}]},
+   {"name":"unstored_phase","type":"bool","offset":25,"doc":"repeated from the heap's origin moved by a phase that no stored field gives, one for each picture and the same for every such pattern and for the dots of a boolean wire"}]},
   {"kind":"struct","name":"CatalogWireBand","c_name":"lw_catalog_wire_band","size":6,"align":2,"doc":"The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of a horizontal run and the right of a vertical one, its route at 0.","members":[
    {"name":"look","type":{"ref":"WireLook"},"offset":0},
    {"name":"top","type":"i16","offset":2},

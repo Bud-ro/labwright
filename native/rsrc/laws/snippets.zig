@@ -1396,24 +1396,25 @@ const GrownPicture = struct {
     }
 };
 
-/// DRAFT: The phase each pattern of `catalog.patterns` repeated from a point the file does not store is drawn in
-/// in a picture: of the offsets from the heap's origin, the one at which the pixels its rows draw are most often of
-/// the color most pixels of the same letter are; zero for a pattern no row draws.
+/// DRAFT: The phase of a picture that the patterns of `catalog.patterns` repeated from a point the file does not
+/// store share: of the offsets from the heap's origin, the one at which the pixels their rows draw are most often of
+/// the color most pixels of the same pattern and letter are; zero where no row draws one.
 const Phases = struct {
-    at: [lw.catalog.patterns.len][2]i64 = @splat(.{ 0, 0 }),
+    at: [2]i64 = .{ 0, 0 },
 
     const inks = 8;
+    const period = 4;
 
     fn of(f: Framed, paints: []const lw.geometry.Paint) Phases {
         var out: Phases = .{};
-        for (lw.catalog.patterns, 0..) |pat, k| {
-            if (!pat.unstored_phase) continue;
-            const rows: i64 = if (pat.slant) 1 else @intCast(pat.letters.len / pat.width);
-            var best: u64 = 0;
-            var dy: i64 = 0;
-            while (dy < rows) : (dy += 1) {
-                var dx: i64 = 0;
-                while (dx < pat.width) : (dx += 1) {
+        var best: u64 = 0;
+        var dy: i64 = 0;
+        while (dy < period) : (dy += 1) {
+            var dx: i64 = 0;
+            while (dx < period) : (dx += 1) {
+                var score: u64 = 0;
+                for (lw.catalog.patterns, 0..) |pat, k| {
+                    if (!pat.unstored_phase) continue;
                     var held: [4][inks]struct { color: u32 = 0, count: u64 = 0 } = @splat(@splat(.{}));
                     for (paints) |p| {
                         if (p.part != .pattern or p.icon != k or p.flags.disabled) continue;
@@ -1432,16 +1433,15 @@ const Phases = struct {
                             }
                         }
                     }
-                    var score: u64 = 0;
                     for (held) |l| {
                         var most: u64 = 0;
                         for (l) |h| most = @max(most, h.count);
                         score += most;
                     }
-                    if (score > best) {
-                        best = score;
-                        out.at[k] = .{ dx, dy };
-                    }
+                }
+                if (score > best) {
+                    best = score;
+                    out.at = .{ dx, dy };
                 }
             }
         }
@@ -1450,8 +1450,8 @@ const Phases = struct {
 };
 
 /// DRAFT: The border the rows that follow the whole row of a structure compose over its area, its patterns and fills
-/// in their order, each pattern repeated from the point its row names moved by its phase in `phases`; transparent
-/// where none draws.
+/// in their order, each pattern repeated from the point its row names, moved by the phase of the picture where its
+/// phase is not stored; transparent where none draws.
 const BorderPicture = struct {
     pixels: []u32,
     w: i64,
@@ -1473,7 +1473,7 @@ const BorderPicture = struct {
                         .fill => ink,
                         .pattern => c: {
                             const p = lw.catalog.patterns[r.icon];
-                            const phase = phases.at[r.icon];
+                            const phase = if (p.unstored_phase) phases.at else .{ 0, 0 };
                             break :c switch (p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top)) {
                                 '#' => black,
                                 '.' => white,
@@ -2046,7 +2046,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, then the sides of its border, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 26, .violations = 33, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
     .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control and the image of its frame part, the letters of `catalog.terminal_frames` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 19, .violations = 34, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; types and refnums for which the table gives no glyph; and wires across a terminal" } },
     .{ .name = "snippet_glyph_nodes", .statement = "in a snippet whose picture frames its content, each local, global or shared variable and VI Server Reference outside a disabled frame for whose class, scope and direction `catalog.glyph_nodes` gives a row and whose name the paint list paints is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row, its patterns and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = glyphNodes }, .expect = .{ .documents = 4, .violations = 4, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross" } },
-    .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the one phase for the picture that agrees best, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 141, .violations = 195, .reason = "pictures of border terminals no row paints, the timeout of an event structure and the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; and borders a wire or node is drawn across" } },
+    .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the heap's origin moved by the one phase of the picture that agrees best for all such patterns, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 141, .violations = 195, .reason = "pictures of border terminals no row paints, the timeout of an event structure and the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; and borders a wire or node is drawn across" } },
     .{ .name = "snippet_border_terminal_pictures", .statement = "in a snippet whose picture frames its content, each terminal outside a disabled frame that draws a picture, that no flag hides and no wire terminal covers, on the border of a structure the paint list draws as rows, is painted as its picture exactly where the picture covers the border: where the paint list paints the picture, fewer than half the pixels of the border beneath it that no other later row covers are drawn as the border, and where it does not, half or more are", .check = .{ .file = borderTerminalPictures }, .expect = .{ .documents = 49, .violations = 75, .reason = "the timeout and event data terminals of event structures, whose pictures LabVIEW draws and the paint list does not, the table holding no artwork for them" } },
     .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node outside a disabled frame that is linked to no control draws the picture of `catalog.patterns` for each terminal of its reference or its error cluster, in that terminal's area, and for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 13, .violations = 120, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },

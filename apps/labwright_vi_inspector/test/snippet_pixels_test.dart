@@ -14,7 +14,7 @@ import 'package:labwright_vi_inspector/src/bd_oracle.dart'
         BdRaster,
         BdRegistration,
         deriveErrorBraidOffset,
-        derivePatternPhases,
+        derivePicturePhase,
         deriveWireCycleOffset,
         imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
@@ -501,7 +501,7 @@ BdRenderStyle? _phaseOf(
       dy: oy.toDouble(),
     );
     final style = BdRenderStyle(
-      patternPhases: derivePatternPhases(
+      picturePhase: derivePicturePhase(
         scene: scene,
         raster: raster,
         registration: registration,
@@ -526,7 +526,7 @@ BdRenderStyle? _phaseOf(
         height: height,
       ),
     );
-    return style.patternPhases.values.every((p) => p == kNoHatchOffset) &&
+    return style.picturePhase == kNoHatchOffset &&
             style.wireCycleOffset == kNoHatchOffset &&
             style.errorBraidOffset == kNoHatchOffset
         ? null
@@ -540,7 +540,7 @@ const _hatchRow = 'pattern:caseStructure';
 
 String _phaseText(BdRenderStyle? s) => s == null
     ? '0'
-    : '${s.patternPhases.values.map((p) => '${p.x},${p.y}').join(';')}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
+    : '${s.picturePhase.x},${s.picturePhase.y}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
 
 Future<ui.Image> _render(
   DiagramScene table,
@@ -1063,13 +1063,13 @@ void main() {
         ),
         (
           '54 599 15 2 5',
-          139858237,
+          139915684,
           5201,
           '14398/21942',
-          302,
+          301,
           '6074/7239',
           10,
-          58,
+          60,
           '5687/5752',
         ),
       );

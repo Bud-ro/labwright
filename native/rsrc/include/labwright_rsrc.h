@@ -2902,8 +2902,8 @@ struct lw_catalog_pattern {
   lw_slice_u8 letters;
   // one row of letters, each row of pixels below another taking it from a column further right
   bool slant;
-  // repeated from the heap's origin moved by a phase that is one for each picture and role and that no stored
-  // field gives
+  // repeated from the heap's origin moved by a phase that no stored field gives, one for each picture and the
+  // same for every such pattern and for the dots of a boolean wire
   bool unstored_phase;
 };
 

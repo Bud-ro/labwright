@@ -374,15 +374,16 @@ const GlobalHatchOffset kNoHatchOffset = (x: 0, y: 0);
 class BdRenderStyle {
   const BdRenderStyle({
     this.booleanGreen = const Color(0xFF007F00),
-    this.patternPhases = const {},
+    this.picturePhase = kNoHatchOffset,
     this.wireCycleOffset = kNoHatchOffset,
     this.errorBraidOffset = kNoHatchOffset,
   });
 
   final Color booleanGreen;
 
-  /// The phase of each pattern whose phase the file does not store, by its row of the catalog's patterns.
-  final Map<int, GlobalHatchOffset> patternPhases;
+  /// The offset from the heap's origin that the patterns whose phase the file does not store, and the dots of a
+  /// boolean wire, repeat from in this picture.
+  final GlobalHatchOffset picturePhase;
 
   final GlobalHatchOffset wireCycleOffset;
 
@@ -1422,9 +1423,7 @@ class BdDiagramPainter extends CustomPainter {
     final letters = pattern.letters, width = pattern.width;
     final rows = pattern.slant ? 1 : letters.length ~/ width;
     final r = item.rect;
-    final phase = pattern.unstoredPhase
-        ? style.patternPhases[item.icon] ?? kNoHatchOffset
-        : kNoHatchOffset;
+    final phase = pattern.unstoredPhase ? style.picturePhase : kNoHatchOffset;
     final ax = item.targetRect.left - phase.x,
         ay = item.targetRect.top - phase.y;
     final oid = item.object.oid;
@@ -2725,7 +2724,7 @@ class BdDiagramPainter extends CustomPainter {
     bool punched(int cxp, int cyp) {
       final x = cxp + ox, y = cyp + oy;
       if (style == LwWireLook.dotted || style == LwWireLook.dottedThick) {
-        return (x + y).isOdd;
+        return !_dotted(x, y);
       }
       if (cycle == null || phaseBase == null || cycle.length != 4) {
         return false;
@@ -2780,6 +2779,10 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
   }
+
+  /// Whether a boolean wire draws its dot at heap point [x], [y], in the phase of the picture.
+  bool _dotted(int x, int y) =>
+      (x + y + style.picturePhase.x + style.picturePhase.y).isEven;
 
   void _strokeRun(
     Canvas canvas,
@@ -2840,13 +2843,13 @@ class BdDiagramPainter extends CustomPainter {
       case LwWireLook.dotted:
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);
-          if ((x + y).isEven) canvas.drawRect(px(v, 0), fill);
+          if (_dotted(x, y)) canvas.drawRect(px(v, 0), fill);
         }
       case LwWireLook.dottedThick:
         for (var v = lo; v <= hi; v++) {
           for (final band in const [-1, 0]) {
             final (x, y) = abs(v, band);
-            if ((x + y).isEven) canvas.drawRect(px(v, band), fill);
+            if (_dotted(x, y)) canvas.drawRect(px(v, band), fill);
           }
         }
       case LwWireLook.zigzag || LwWireLook.chain || LwWireLook.chainWide:
