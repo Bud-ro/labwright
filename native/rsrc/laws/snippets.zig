@@ -1016,6 +1016,26 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     if (judged == 0) ctx.skip();
 }
 
+fn constantValues(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    var judged: u32 = 0;
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .text or (p.object.class != .numeric_display and p.object.class != .item_list)) continue;
+        const r = p.rect;
+        const background = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, &.{}) orelse continue;
+        judged += 1;
+        var ink: u32 = 0;
+        var y: i64 = r.top;
+        while (y < r.bottom) : (y += 1) {
+            var x: i64 = r.left;
+            while (x < r.right) : (x += 1) ink += @intFromBool((f.pic.at(x + f.ox, y + f.oy) orelse background) != background);
+        }
+        if (ink == 0) ctx.fail("the value of the constant whose {t} lies at {any} is not drawn there: all its pixels are {x:0>6}", .{ p.object.class, r, background });
+    }
+    if (judged == 0) ctx.skip();
+}
+
 fn underConstant(o: *const Object) bool {
     var at = o.owner;
     while (at) |x| : (at = x.owner) {
@@ -1062,6 +1082,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 }
 
 pub const laws = [_]law.Spec{
+    .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 1, .violations = 1, .reason = "the numeric display of one constant, 11 pixels wide, is drawn all white" } },
     .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall for whose type, element type and direction `catalog.terminal_pictures` gives a picture is drawn as that picture in the color the paint list paints it in: every pixel of its letters `B`, `X` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 144, .violations = 330, .reason = "of the 1,471 terminals judged, 1,141 are drawn so; 130 of LabVIEW 2017 to 2025 draw their arrow 4c4c3d, where most terminals of those versions draw it black; 61 are drawn in the colors that hold 0x66 where the painted ones hold 0x7f and 22 in colors of other sets, 4192f6, 0d770d, ff7b00 and others; 57 hold another color where the picture is white and 53 white or black where it is the type color, most of them under a wire or a coercion dot; and 7 are drawn in other colors" } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 3, .violations = 6, .reason = "4 icons of one snippet are filled ffffce, a color of another set, and an insert into array and a register for events, each of its own snippet, are filled white" } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 58, .violations = 123, .reason = "of the 1,598 such panel terminals in 491 snippets, 1,475 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 32 of waveforms or arrays of them, in 25 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },

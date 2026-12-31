@@ -630,6 +630,18 @@ fn targetRect(o: *const Object) Rect {
     return best orelse own;
 }
 
+/// DRAFT: The part of `o`, a control under a constant, that shows its value: its item list where it has one, else
+/// its numeric display; null where it has neither.
+fn valueShown(o: *const Object) ?*const Object {
+    var display: ?*const Object = null;
+    for (o.as.control.parts.items()) |p| {
+        if (!bounded(p)) continue;
+        if (p.class == .item_list) return p;
+        if (p.class == .numeric_display) display = p;
+    }
+    return display;
+}
+
 fn captioned(o: *const Object) bool {
     return switch (o.class) {
         .case_selector_label => true,
@@ -793,6 +805,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (RowNode.of(rows[at].object)) |k| {
                 if (k != .call_library) try rowTexts(gpa, rows[at].object, k, out);
             }
+        }
+        if (rows[at].constant != none and rows[at].object.kind == .control) {
+            if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
         }
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
