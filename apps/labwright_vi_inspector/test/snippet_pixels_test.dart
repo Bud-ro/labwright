@@ -76,6 +76,11 @@ final class Measured {
   int backgrounds = 0;
   int backgroundsAgree = 0;
   final Map<(int, int), int> backgroundMisses = {};
+
+  /// The wrong pixels outside the mask under the equivalences, by the row that paints them, its part and the zone
+  /// of its rect, and the pair of colors LabVIEW drew and the viewer drew.
+  final Map<(String, String, String, int, int), int> causes = {};
+  int major = 0;
 }
 
 int _r(int c) => c >> 16 & 0xff;
@@ -311,25 +316,32 @@ String _rowKey(LwPaint p) => switch (p.part) {
   _ => p.part.name,
 };
 
-/// The paint row whose rect holds each pixel, the last such row in paint order, a wire within two pixels of its runs.
-/// The rows of part text come last in paint order, so a pixel is text exactly where it lies in the rect of one.
-List<String?> _owners(
-  List<LwPaint> paint,
-  int width,
-  int height,
-  int ox,
-  int oy,
-) {
-  final owners = List<String?>.filled(width * height, null);
-  void fill(int l, int t, int r, int b, String key) {
+/// The index in [paint] of the row whose rect holds each pixel, a wire within two pixels of its runs: the last such
+/// row in paint order, the whole rows of the objects whose area shows the grid taken before every other row so that
+/// what they hold owns its pixels; -1 where none does. The rows of part text come last in paint order, so a pixel is
+/// text exactly where it lies in the rect of one.
+Int32List _owners(List<LwPaint> paint, int width, int height, int ox, int oy) {
+  final owners = Int32List(width * height)..fillRange(0, width * height, -1);
+  void fill(int l, int t, int r, int b, int row) {
     for (var y = math.max(t, 0); y < math.min(b, height); y++) {
       for (var x = math.max(l, 0); x < math.min(r, width); x++) {
-        owners[y * width + x] = key;
+        owners[y * width + x] = row;
       }
     }
   }
 
-  for (final p in paint) {
+  bool seen(LwPaint p) =>
+      p.part == LwPaintPart.whole &&
+      p.object.class$ != LwObjectClass.xnode &&
+      (_seesThrough.contains(p.object.kind) ||
+          p.object.kind == LwObjectKind.structure);
+  for (final k in [
+    for (var k = 0; k < paint.length; k++)
+      if (seen(paint[k])) k,
+    for (var k = 0; k < paint.length; k++)
+      if (!seen(paint[k])) k,
+  ]) {
+    final p = paint[k];
     final wire = p.object.wire;
     if (p.part == LwPaintPart.whole && wire != null) {
       for (final s in wire.segments) {
@@ -338,7 +350,7 @@ List<String?> _owners(
           math.min(s.from.v, s.to.v) + oy - _wireReach,
           math.max(s.from.h, s.to.h) + ox + _wireReach + 1,
           math.max(s.from.v, s.to.v) + oy + _wireReach + 1,
-          'wire',
+          k,
         );
       }
       continue;
@@ -348,10 +360,36 @@ List<String?> _owners(
       p.rect.top + oy,
       p.rect.right + ox,
       p.rect.bottom + oy,
-      _rowKey(p),
+      k,
     );
   }
   return owners;
+}
+
+String _ownerKey(LwPaint p) =>
+    p.part == LwPaintPart.whole && p.object.wire != null ? 'wire' : _rowKey(p);
+
+/// Where a pixel lies in the rect of the whole row of an object other than a wire, by its distance in from the
+/// nearest edge: on the edge, in the 2 pixels inside it, in the 5 beyond those, or deeper; of a wire, what LabVIEW
+/// last drew it as; none for another row.
+String _zoneOf(LwPaint p, int x, int y) {
+  if (p.object.wire case final w? when p.part == LwPaintPart.whole) {
+    return w.broken
+        ? 'broken'
+        : '${w.lastSignalKind.code.name}/${w.lastSignalKind.depth}';
+  }
+  if (p.part != LwPaintPart.whole) return '-';
+  final d = math.min(
+    math.min(x - p.rect.left, p.rect.right - 1 - x),
+    math.min(y - p.rect.top, p.rect.bottom - 1 - y),
+  );
+  return d <= 0
+      ? 'edge'
+      : d <= 2
+      ? 'rim'
+      : d <= 7
+      ? 'band'
+      : 'inside';
 }
 
 /// The pixels left out of the masked score: the rect of every text row and of each call of a VI whose icon is not
@@ -655,15 +693,17 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             (box.width * box.height).toInt(),
           )
           ..grid = grid.shown
-          ..phase = style;
+          ..phase = style
+          ..major = vi.version?.major ?? 0;
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
-        final isText = owners[i] == _textRow;
+        final row = owners[i] < 0 ? null : paint[owners[i]];
+        final key = row == null ? _noRow : _ownerKey(row);
+        final isText = key == _textRow;
         if (isText) m.text++;
         final same = BdColorAlias.sameColor(pic[i], phasedOurs[i]);
         if (same) m.aliased++;
-        final key = owners[i] ?? _noRow;
         if (pic[i] == ours[i]) {
           m.matched++;
           if (isText) m.textMatched++;
@@ -685,6 +725,14 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             BdColorAlias.canonicalRgb(phasedOurs[i]),
           );
           m.maskedMisses[miss] = (m.maskedMisses[miss] ?? 0) + 1;
+          final cause = (
+            key,
+            row?.part.name ?? '-',
+            row == null ? '-' : _zoneOf(row, x - ox, y - oy),
+            miss.$2,
+            miss.$3,
+          );
+          m.causes[cause] = (m.causes[cause] ?? 0) + 1;
         }
       }
     }
@@ -928,8 +976,23 @@ void main() {
       for (final m in results) {
         lines.addAll(m.subViMisses.map((l) => 'subvi $l'));
       }
-      if (dump != null)
+      if (dump != null) {
         File('${dump.path}/summary.txt').writeAsStringSync(lines.join('\n'));
+        String hex(int c) => c.toRadixString(16).padLeft(6, '0');
+        File('${dump.path}/causes.tsv').writeAsStringSync(
+          [
+            for (final m in results)
+              for (final e in m.causes.entries)
+                '${m.name}\t${e.key.$1}\t${e.key.$2}\t${e.key.$3}\t${hex(e.key.$4)}\t${hex(e.key.$5)}\t${e.value}\t${m.maskedMatched}\t${m.masked}\t${m.major}',
+          ].join('\n'),
+        );
+        File('${dump.path}/snippets.tsv').writeAsStringSync(
+          [
+            for (final m in results)
+              '${m.name}\t${m.maskedMatched}\t${m.masked}\t${m.major}\t${m.look.name}',
+          ].join('\n'),
+        );
+      }
       // ignore: avoid_print
       print(
         lines
