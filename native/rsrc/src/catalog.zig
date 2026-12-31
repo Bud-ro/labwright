@@ -1184,11 +1184,13 @@ pub const primitives = [_]Primitive{
 /// DRAFT: The side of the square node of a built-in function, in pixels.
 pub const primitive_side = 32;
 
-// TODO: measured from the wires of the corpus; whether a connector pattern gives these offsets is not known.
+// TODO: measured from the wires of the corpus, but Fixed-Point To Integer Cast, which no wire of the corpus meets,
+// from where the reference draws its icon; where a function's icon lies in its node is not stored, and no rule
+// over the term_bounds of its terminals, their count or their sides is found to give these offsets.
 /// DRAFT: Where the term_bounds of the terminals of a built-in function count from in its node, along one axis,
-/// for the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
-/// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
-/// the box leaves an odd count of pixels.
+/// for the functions whose terminals do not lie where centering places them: `at` pixels from the node's top or
+/// left. The terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right
+/// where the box leaves an odd count of pixels.
 pub const IconOffset = struct {
     id: u32,
     axis: Axis,
@@ -1218,6 +1220,7 @@ pub const icon_offsets = [_]IconOffset{
     .{ .id = 2457, .axis = .v, .at = 0 },
     .{ .id = 2458, .axis = .v, .at = 0 },
     .{ .id = 3915, .axis = .v, .at = 2 },
+    .{ .id = 5566, .axis = .v, .at = 1 },
     .{ .id = 5567, .axis = .v, .at = 1 },
     .{ .id = 8016, .axis = .v, .at = 0 },
     .{ .id = 8018, .axis = .v, .at = 0 },

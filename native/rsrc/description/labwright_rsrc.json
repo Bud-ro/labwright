@@ -1443,7 +1443,7 @@
   {"kind":"struct","name":"CatalogPrimitive","c_name":"lw_catalog_primitive","size":24,"align":8,"doc":"A built-in function: the prim_res_id of its nodes and its name.","members":[
    {"name":"id","type":"u32","offset":0},
    {"name":"name","type":"text","offset":8}]},
-  {"kind":"struct","name":"CatalogIconOffset","c_name":"lw_catalog_icon_offset","size":8,"align":4,"doc":"Where the term_bounds of the terminals of a built-in function count from in its node, along one axis, for the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where the box leaves an odd count of pixels.","members":[
+  {"kind":"struct","name":"CatalogIconOffset","c_name":"lw_catalog_icon_offset","size":8,"align":4,"doc":"Where the term_bounds of the terminals of a built-in function count from in its node, along one axis, for the functions whose terminals do not lie where centering places them: `at` pixels from the node's top or left. The terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where the box leaves an odd count of pixels.","members":[
    {"name":"id","type":"u32","offset":0},
    {"name":"axis","type":{"ref":"IconOffsetAxis"},"offset":4},
    {"name":"at","type":"i16","offset":6}]},

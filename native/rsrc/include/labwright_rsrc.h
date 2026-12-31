@@ -2466,9 +2466,9 @@ struct lw_catalog_primitive {
 };
 
 // Where the term_bounds of the terminals of a built-in function count from in its node, along one axis, for
-// the functions whose terminals do not span their icon: `at` pixels from the node's top or left. The
-// terminals of every other function lie in a box centered in the node, a pixel nearer its bottom right where
-// the box leaves an odd count of pixels.
+// the functions whose terminals do not lie where centering places them: `at` pixels from the node's top or
+// left. The terminals of every other function lie in a box centered in the node, a pixel nearer its bottom
+// right where the box leaves an odd count of pixels.
 struct lw_catalog_icon_offset {
   uint32_t id;
   lw_icon_offset_axis axis;
