@@ -1712,7 +1712,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         case LwObjectClass.eventStructure:
           _drawEventStructureBorder(canvas, rect, object.oid);
-        case LwObjectClass.flatSequence:
+        case LwObjectClass.flatSequence || LwObjectClass.stackedSequence:
           _drawFlatSequenceBorder(canvas, rect, object);
         case LwObjectClass.disableStructure:
           if (object.flags.showsDisabled) {
@@ -2916,6 +2916,7 @@ class BdDiagramPainter extends CustomPainter {
         px(blackFill, r - 5, capTop, 4);
         px(blackFill, r - 5, capTop + 5, 4);
       }
+      if (seq.cls != LwObjectClass.flatSequence) return;
       var cum = 0.0;
       final frames = [
         for (final f in seq.structure!.frames)
