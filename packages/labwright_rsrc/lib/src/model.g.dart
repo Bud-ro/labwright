@@ -1607,7 +1607,8 @@ enum LwGlyphNodeArrow {
 /// structure or a disable structure, and of a case structure whose selector carries an error cluster; the
 /// badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of
 /// the strip of a selector label; the stripes of the band of an event structure; the picture of a cluster a
-/// constant holds that is small.
+/// constant holds that is small; the increment and decrement buttons of the index of an array under a
+/// constant.
 enum LwPatternRole {
   filmBand,
   filmHoles,
@@ -1634,6 +1635,8 @@ enum LwPatternRole {
   selectorRight,
   eventStripes,
   cluster,
+  indexUp,
+  indexDown,
   ;
 
   int get value => index;

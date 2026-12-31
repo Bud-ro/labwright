@@ -1183,7 +1183,7 @@ typedef enum lw_glyph_node_arrow : uint8_t {
 // a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
 // structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a
 // selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds
-// that is small.
+// that is small; the increment and decrement buttons of the index of an array under a constant.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
   LW_PATTERN_ROLE_FILM_HOLES = 1,
@@ -1210,6 +1210,8 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_SELECTOR_RIGHT = 22,
   LW_PATTERN_ROLE_EVENT_STRIPES = 23,
   LW_PATTERN_ROLE_CLUSTER = 24,
+  LW_PATTERN_ROLE_INDEX_UP = 25,
+  LW_PATTERN_ROLE_INDEX_DOWN = 26,
 } lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.

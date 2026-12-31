@@ -750,6 +750,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (rows[at].object.class == .array) {
             try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
             try elementCells(gpa, out, p.object, rows[at].flags.disabled);
+            if (rows[at].constant != none) try arrayIndexes(gpa, out, p.object, p.color);
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
         if (rows[at].object.class == .cluster and rows[at].constant != none) try clusterShell(gpa, out, p.object, p.rect, p.color);
@@ -854,6 +855,15 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
         if (rows[at].constant != none and rows[at].object.kind == .control) {
             if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
+            if (rows[at].object.class == .array and phaseOf(rows, at) == .structure) {
+                const a = rows[at].object;
+                for (a.as.control.parts.items()) |index| {
+                    if (!isIndex(a, index)) continue;
+                    for (index.as.control.parts.items()) |d| {
+                        if (d.class == .numeric_display) try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
+                    }
+                }
+            }
         }
         const o = rows[at].object;
         if (o.class == .polymorphic_selector) {
@@ -1961,6 +1971,30 @@ const Cells = struct {
         return false;
     }
 };
+
+/// DRAFT: Whether `p`, a part of array `a`, is a numeric control in which `a` shows the index, in a dimension, of
+/// the element it shows first: a numeric part that is not its element.
+fn isIndex(a: *const Object, p: *const Object) bool {
+    return p.class == .numeric and p != a.as.control.ddo_ref;
+}
+
+/// DRAFT: The rows of each index of array `a` under a constant, in `color`: a line at the edges of its control, the
+/// buttons of its increment and decrement parts, and a line at the edges of the frame of its display.
+fn arrayIndexes(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, color: model.Color) error{OutOfMemory}!void {
+    if (a.kind != .control) return;
+    const c = color.stored() orelse return;
+    for (a.as.control.parts.items()) |index| {
+        if (!isIndex(a, index)) continue;
+        try ring(gpa, out, index, index.area, 1, c);
+        for (index.as.control.parts.items()) |p| {
+            switch (p.class) {
+                .control_part => try placed(gpa, out, index, if (p.area.top == index.area.top) .index_up else .index_down, p.area.left, p.area.top, color),
+                .chrome => try ring(gpa, out, index, p.area, 1, c),
+                else => {},
+            }
+        }
+    }
+}
 
 /// DRAFT: A row `element` for each cell of array `a` under a constant but the one its element lies in.
 fn elementCells(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, disabled: bool) error{OutOfMemory}!void {

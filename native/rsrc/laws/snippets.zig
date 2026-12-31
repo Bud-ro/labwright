@@ -953,7 +953,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
             .fill => {
-                if (lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.kind == .wire) continue;
+                if (lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array)) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
@@ -1474,11 +1474,11 @@ const BorderPicture = struct {
 
     const transparent = 0xff000000;
 
-    fn of(gpa: std.mem.Allocator, rows: []const lw.geometry.Paint, phases: Phases) BorderPicture {
-        const a = rows[0].object.area;
+    fn of(gpa: std.mem.Allocator, o: *const Object, rows: []const lw.geometry.Paint, phases: Phases) BorderPicture {
+        const a = o.area;
         const g: BorderPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
         @memset(g.pixels, transparent);
-        for (rows[1..]) |r| {
+        for (rows) |r| {
             const ink = r.color.stored() orelse transparent;
             var y: i64 = r.rect.top;
             while (y < r.rect.bottom) : (y += 1) {
@@ -1575,6 +1575,46 @@ fn mostlyMisdrawn(f: Framed, later: []const lw.geometry.Paint, o: *const Object,
     return out;
 }
 
+fn arrayIndexes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var k: usize = 0;
+    while (k < paints.len) : (k += 1) {
+        const p = paints[k];
+        const holder = p.object.owner orelse continue;
+        if ((p.part != .fill and p.part != .pattern) or p.object.class != .numeric or holder.class != .array) continue;
+        if (k > 0 and paints[k - 1].object == p.object) continue;
+        var end = k + 1;
+        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
+        const shown = for (paints[0..k]) |w| {
+            if (w.object == holder and w.part == .whole) break !w.flags.disabled;
+        } else false;
+        if (!shown) continue;
+        const picture: BorderPicture = .of(ctx.gpa, p.object, paints[k..end], .{});
+        defer ctx.gpa.free(picture.pixels);
+        ctx.judged += 1;
+        var wrong: u32 = 0;
+        var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } = .{};
+        var y: i64 = 0;
+        while (y < picture.h) : (y += 1) {
+            var x: i64 = 0;
+            while (x < picture.w) : (x += 1) {
+                if (!picture.shows(x, y)) continue;
+                const hx = p.object.area.left + x;
+                const hy = p.object.area.top + y;
+                if (coveredBy(paints[end..], hx, hy)) continue;
+                const drawn = f.pic.at(hx + f.ox, hy + f.oy) orelse continue;
+                if (drawn == picture.color(x, y)) continue;
+                if (wrong == 0) first = .{ .x = x, .y = y, .drawn = drawn, .color = picture.color(x, y) };
+                wrong += 1;
+            }
+        }
+        if (wrong > 0) ctx.fail("the index of array {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ holder.oid, p.object.area, wrong, first.drawn, first.x, first.y, first.color });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -1587,7 +1627,7 @@ fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
         if (end == k + 1) continue;
         if (phases == null) phases = .of(f, paints);
-        const picture: BorderPicture = .of(ctx.gpa, paints[k..end], phases.?);
+        const picture: BorderPicture = .of(ctx.gpa, o, paints[k + 1 .. end], phases.?);
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         const m = mostlyMisdrawn(f, paints[end..], o, picture);
@@ -1714,7 +1754,7 @@ fn borderTerminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseErro
         while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
         if (end == k + 1) continue;
         if (phases == null) phases = .of(f, paints);
-        const picture: BorderPicture = .of(ctx.gpa, paints[k..end], phases.?);
+        const picture: BorderPicture = .of(ctx.gpa, o, paints[k + 1 .. end], phases.?);
         defer ctx.gpa.free(picture.pixels);
         const later = paints[end..];
         var glyphless: std.ArrayList(lw.geometry.Paint) = .empty;
@@ -2055,7 +2095,7 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, the value of each further cell of an array under a constant in that rect of its element moved to the cell, and the item a polymorphic selector chooses in the rect of its item list: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 1, .violations = 1, .reason = "the numeric display of a constant is drawn all white; the cause is not established" } },
+    .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, the value of each further cell of an array under a constant in that rect of its element moved to the cell, the item a polymorphic selector chooses in the rect of its item list, and the index an array under a constant shows first in the rect of the display of its index: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 3, .violations = 4, .reason = "the numeric display of a constant is drawn all white, the cause not established; and indexes of arrays LabVIEW does not draw" } },
     .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall that the paint list paints with a frame and a glyph is drawn as they compose, the frame of `catalog.terminal_frames` for its direction and the dimensions of its array and the glyph of `catalog.terminal_glyphs` for its type or that of its elements, in the color the paint list paints it in: every pixel of its letters `B`, `#` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 149, .violations = 352, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; graphs of two dimensions draw their glyph otherwise; a control of a type definition is drawn with a black corner; and pixels a wire or a coercion dot covers" } },
     .{ .name = "snippet_function_icons", .statement = "in a snippet whose picture frames its content, each node outside a disabled frame that the paint list paints as a function icon is drawn as the picture `catalog.function_icons` holds at the row it names, at the top left of its rect, each color of the picture in one color throughout, which is that color but where LabVIEW draws the icon in the colors of another version or set: every opaque pixel of the picture that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = functionIcons }, .expect = .{ .documents = 145, .violations = 337, .reason = "renders that smooth the edges of icons or draw parts of them in the colors of another version" } },
     .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, then the sides of its border, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 26, .violations = 33, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
@@ -2063,6 +2103,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_glyph_nodes", .statement = "in a snippet whose picture frames its content, each local, global or shared variable and VI Server Reference outside a disabled frame for whose class, scope and direction `catalog.glyph_nodes` gives a row and whose name the paint list paints is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row, its patterns and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = glyphNodes }, .expect = .{ .documents = 4, .violations = 4, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross" } },
     .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the heap's origin moved by the one phase of the picture that agrees best for all such patterns, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 141, .violations = 195, .reason = "pictures of border terminals no row paints, the timeout of an event structure and the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; and borders a wire or node is drawn across" } },
     .{ .name = "snippet_border_terminal_pictures", .statement = "in a snippet whose picture frames its content, each terminal outside a disabled frame that draws a picture, that no flag hides and no wire terminal covers, on the border of a structure the paint list draws as rows, is painted as its picture exactly where the picture covers the border: where the paint list paints the picture, fewer than half the pixels of the border beneath it that no other later row covers are drawn as the border, and where it does not, half or more are", .check = .{ .file = borderTerminalPictures }, .expect = .{ .documents = 49, .violations = 75, .reason = "the timeout and event data terminals of event structures, whose pictures LabVIEW draws and the paint list does not, the table holding no artwork for them" } },
+    .{ .name = "snippet_array_indexes", .statement = "in a snippet whose picture frames its content, the index of each array under a constant outside a disabled frame is drawn as its fills and patterns compose it, the lines at the edges of its control and of the frame of its display and the buttons of its increment and decrement parts, in the color of the array: every pixel they draw that no later row covers", .check = .{ .file = arrayIndexes }, .expect = .{ .documents = 5, .violations = 6, .reason = "indexes LabVIEW does not draw, nearly all of whose flags hold bits 2 and 3, which are not decoded; and one drawn a pixel shorter" } },
     .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node outside a disabled frame that is linked to no control draws the picture of `catalog.patterns` for each terminal of its reference or its error cluster, in that terminal's area, and for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 13, .violations = 120, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 1, .violations = 1, .reason = "icons filled white for a cause not established" } },

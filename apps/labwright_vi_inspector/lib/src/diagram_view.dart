@@ -1238,6 +1238,18 @@ class BdDiagramPainter extends CustomPainter {
         }
         if (_rowTextOf(object) case final text?) {
           _paintRowText(canvas, item, text);
+        } else if (_indexShown(object) case final index?) {
+          final run = _layoutText(
+            '$index',
+            color: _dimFor(object.oid, Colors.black),
+            maxLines: 1,
+          );
+          final rect = _paintRect(item);
+          _paintText(
+            canvas,
+            run,
+            Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
+          );
         } else {
           _paintCaption(canvas, object);
         }
@@ -2138,6 +2150,18 @@ class BdDiagramPainter extends CustomPainter {
     return distance.isFinite ? distance : null;
   }
 
+  /// The index of the element an array under a constant shows first, where [object] is the display of its index.
+  int? _indexShown(SceneObject object) {
+    final index = scene.table.parentOf(object);
+    final array = index == null ? null : scene.table.parentOf(index);
+    if (object.cls != LwObjectClass.numericDisplay ||
+        array?.cls != LwObjectClass.array ||
+        array!.model.control?.ddoRef == index!.model) {
+      return null;
+    }
+    return scene.table.parentOf(array)?.constant?.firstShown ?? 0;
+  }
+
   void _paintCaption(Canvas canvas, SceneObject object) {
     {
       final selector = object.cls == LwObjectClass.caseSelectorLabel;
@@ -2446,51 +2470,6 @@ class BdDiagramPainter extends CustomPainter {
     for (final b in scene.table.shellWraps[shell.oid] ?? const <Rect>[]) {
       canvas.drawRect(b.shift(-origin), white);
       border(b);
-    }
-    for (final c in children) {
-      final b = c.bounds;
-      if (c.cls == LwObjectClass.numeric &&
-          b != null &&
-          !identical(c, element)) {
-        for (final part in scene.table.childrenOf(c)) {
-          final pb = part.bounds;
-          if (pb == null) continue;
-          if (part.cls == LwObjectClass.controlPart ||
-              part.cls == LwObjectClass.chrome) {
-            border(pb);
-          }
-          if (part.cls == LwObjectClass.chrome &&
-              pb.width >= 10 &&
-              pb.height >= 12) {
-            final indexText = '$firstShown';
-            final run = _layoutText(
-              indexText,
-              color: _dimFor(shell.oid, Colors.black),
-              maxLines: 1,
-            );
-            _paintText(
-              canvas,
-              run,
-              Offset(
-                pb.left + 2 - origin.dx,
-                bdCenteredTextTop(pb.shift(-origin), run.height),
-              ),
-            );
-          }
-          if (part.cls == LwObjectClass.controlPart) {
-            final up = pb.top == b.top;
-            final cx = pb.left + 3 - origin.dx;
-            for (var i = 0; i < 4; i++) {
-              final half = [0, 1, 1, 2][i];
-              final row = up ? pb.top + 2 + i : pb.bottom - 4 - i;
-              canvas.drawRect(
-                Rect.fromLTWH(cx - half, row - origin.dy, 2.0 * half + 1, 1),
-                fill,
-              );
-            }
-          }
-        }
-      }
     }
     if (element == null) return;
     final cell = element.bounds!;
