@@ -838,6 +838,7 @@ fn referenceRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         if (!geometry.isPositive(r)) continue;
         const fill: NodeFill = if (d.obj_flags.terminal.shaded) .shaded else .item;
         try out.append(gpa, .{ .object = h, .part = .item, .rect = r, .color = model.Color.of(@backingInt(fill)).? });
+        try rowArrow(gpa, h, r, if (o.class == .property_node) .property else .invoke, out);
     }
 }
 
@@ -849,6 +850,35 @@ fn frameBackground(o: *const Object) model.Color {
     const frames = st.frames.items();
     const f = st.shown orelse if (frames.len == 1) frames[0] else return .{};
     return f.as.frame.background_color;
+}
+
+/// DRAFT: The arrows the rows of a node draw, by the kind of node: their width and height, how far in from the left
+/// and from the right end of the row they lie, and what is taken from the row's height before halving it gives how
+/// far below its top row they lie.
+const RowArrow = enum {
+    property,
+    invoke,
+    expanded,
+
+    fn size(a: RowArrow) struct { w: i16, h: i16, left: i16, right: i16, less: i16 } {
+        return switch (a) {
+            .property => .{ .w = 3, .h = 6, .left = 1, .right = 1, .less = 6 },
+            .invoke => .{ .w = 2, .h = 4, .left = 2, .right = 1, .less = 3 },
+            .expanded => .{ .w = 3, .h = 5, .left = 1, .right = 1, .less = 5 },
+        };
+    }
+};
+
+/// DRAFT: The row arrow of `h`, a terminal whose row of its node lies at `r`, where the part it holds has a type
+/// other than void: at the row's left end where the terminal is a sink, else at its right end.
+fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const d = h.as.terminal_holder.dco_ref orelse return;
+    const t = d.type_desc_index orelse return;
+    if (types.resolved(t.*).code == .void) return;
+    const z = kind.size();
+    const left = if (h.as.terminal_holder.direction == .sink) r.left + z.left else r.right - z.right - z.w;
+    const top = r.top + @divFloor(r.bottom - r.top - z.less, 2);
+    try out.append(gpa, .{ .object = h, .part = .row_arrow, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(0).? });
 }
 
 /// DRAFT: The colors in which LabVIEW draws an expanded node: its border and the lines between its node rows, and
@@ -893,7 +923,8 @@ fn expandedRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Pa
         const t = h.as.terminal_holder.area;
         const r: Rect = .{ .top = t.top, .left = inside.left, .bottom = t.bottom, .right = inside.right };
         if (t.top < inside.top or t.bottom > inside.bottom or !geometry.isPositive(r)) continue;
-        try out.append(gpa, .{ .object = h, .part = .node_row, .rect = r, .color = line, .flags = .{ .outward = h.as.terminal_holder.direction == .source, .last = t.bottom == last } });
+        try out.append(gpa, .{ .object = h, .part = .node_row, .rect = r, .color = line, .flags = .{ .last = t.bottom == last } });
+        try rowArrow(gpa, h, r, .expanded, out);
     }
 }
 
@@ -1044,7 +1075,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item, .node_row => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .header, .bar, .item, .node_row, .row_arrow => {},
         }
     }
 }

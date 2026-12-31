@@ -1417,7 +1417,8 @@ class BdDiagramPainter extends CustomPainter {
         case LwPaintPart.header ||
             LwPaintPart.bar ||
             LwPaintPart.item ||
-            LwPaintPart.nodeRow:
+            LwPaintPart.nodeRow ||
+            LwPaintPart.rowArrow:
           _paintReferencePart(canvas, item);
           continue;
         case LwPaintPart.whole:
@@ -1756,8 +1757,8 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  /// The header, bar or item row of a property or invoke node, or a strip or node row of an expanded node, as
-  /// [LwPaintPart] describes each.
+  /// The header, bar or item row of a property or invoke node, a strip or node row of an expanded node, or the
+  /// arrow of a row, as [LwPaintPart] describes each.
   void _paintReferencePart(Canvas canvas, LwPaint item) {
     final color = _rgbOf(item.color);
     if (color == null) return;
@@ -1786,13 +1787,14 @@ class BdDiagramPainter extends CustomPainter {
             ink,
           );
         }
-        final arrow = _solidNoAa(_dimFor(oid, Colors.black));
-        final middle = rect.top + (rect.height - 1) ~/ 2;
-        final left = item.flags.outward ? rect.right - 4 : rect.left + 1;
-        for (var k = -2; k <= 2; k++) {
+      case LwPaintPart.rowArrow:
+        final ink = _solidNoAa(_dimFor(oid, color));
+        final w = rect.width.round(), h = rect.height.round();
+        for (var k = 0; k < h; k++) {
+          final width = math.min(math.min(k + 1, h - k), w);
           canvas.drawRect(
-            Rect.fromLTWH(left, middle + k, 3 - k.abs().toDouble(), 1),
-            arrow,
+            Rect.fromLTWH(rect.left, rect.top + k, width.toDouble(), 1),
+            ink,
           );
         }
       default:

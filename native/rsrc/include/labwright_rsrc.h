@@ -1556,11 +1556,13 @@ typedef enum lw_paint_part : uint8_t {
   // `color`
   LW_PAINT_PART_ITEM = 9,
   // the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the
-  // line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right,
-  // 3 pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down,
-  // its columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
-  // `last`, its bottom row a line in `color` too
+  // line in `color` that parts it from what lies above, the rest white; where the flags say `last`, its
+  // bottom row a line in `color` too
   LW_PAINT_PART_NODE_ROW = 10,
+  // the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
+  // terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
+  // its left, w the width of `rect`
+  LW_PAINT_PART_ROW_ARROW = 11,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -1586,12 +1588,10 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_FROM_TOP 0x200u
 // a coercion dot on the bottom edge of its terminal, pointing up
 #define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
-// a node row of a terminal that gives its node's value, its arrow at its right end
-#define LW_PAINT_FLAGS_OUTWARD 0x800u
 // the lowest node row of its node
-#define LW_PAINT_FLAGS_LAST 0x1000u
-#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
-#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
+#define LW_PAINT_FLAGS_LAST 0x800u
+#define LW_PAINT_FLAGS_UNUSED_12 0xfffff000u
+#define LW_PAINT_FLAGS_UNUSED_12_SHIFT 12
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -3336,7 +3336,8 @@ struct lw_paint {
   // value its wire carries, and of a panel terminal for the type of its control; of a property or invoke
   // node, that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its
   // border; of a structure, the background of the frame it shows, which fills its interior; of its header,
-  // bar, items and node rows, as the part says; the default where the row takes no such color
+  // bar, items and node rows, as the part says; of a row arrow, black; the default where the row takes no
+  // such color
   lw_color color;
 };
 

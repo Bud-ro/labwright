@@ -123,7 +123,7 @@ pub const Paint = extern struct {
     /// node, that of its border, as `catalog.node_borders`
     /// gives it, and of an expanded node, that of its border; of a structure, the background of the frame it shows,
     /// which fills its interior; of its header, bar, items and node rows, as the part
-    /// says; the default where the row takes no such color
+    /// says; of a row arrow, black; the default where the row takes no such color
     color: Color = .{},
 
     pub const Part = enum(u8) {
@@ -155,11 +155,13 @@ pub const Paint = extern struct {
         /// the rest filled in `color`
         item,
         /// DRAFT: the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row
-        /// the line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right,
-        /// 3 pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down,
-        /// its columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
-        /// `last`, its bottom row a line in `color` too
+        /// the line in `color` that parts it from what lies above, the rest white; where the flags say `last`, its
+        /// bottom row a line in `color` too
         node_row,
+        /// DRAFT: the black arrow pointing right that a row of a property, invoke or expanded node draws at the end
+        /// its terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide
+        /// from its left, w the width of `rect`
+        row_arrow,
     };
 
     pub const Flags = packed struct(u32) {
@@ -185,10 +187,8 @@ pub const Paint = extern struct {
         from_top: bool = false,
         /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
         from_bottom: bool = false,
-        /// DRAFT: a node row of a terminal that gives its node's value, its arrow at its right end
-        outward: bool = false,
         /// DRAFT: the lowest node row of its node
         last: bool = false,
-        unused_13: u19 = 0,
+        unused_12: u20 = 0,
     };
 };

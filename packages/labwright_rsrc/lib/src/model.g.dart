@@ -2226,11 +2226,14 @@ enum LwPaintPart {
   item,
 
   /// the row of a terminal an expanded node draws beneath its icon, inside the node's border: its top row the
-  /// line in `color` that parts it from what lies above, the rest white but for a black arrow pointing right, 3
-  /// pixels wide and 5 tall, its middle row half the row's height less one below its top row, rounded down, its
-  /// columns 1 to 3 from the left, or from the right 4 to 2 where the flags say `outward`; where they say
-  /// `last`, its bottom row a line in `color` too
+  /// line in `color` that parts it from what lies above, the rest white; where the flags say `last`, its bottom
+  /// row a line in `color` too
   nodeRow,
+
+  /// the black arrow pointing right that a row of a property, invoke or expanded node draws at the end its
+  /// terminal's wire meets, in `rect`: row k of its h rows from the top min(k + 1, h - k, w) pixels wide from
+  /// its left, w the width of `rect`
+  rowArrow,
   ;
 
   int get value => index;
@@ -2272,12 +2275,9 @@ extension type const LwPaintFlags(int bits) {
   /// a coercion dot on the bottom edge of its terminal, pointing up
   bool get fromBottom => bits & 1024 != 0;
 
-  /// a node row of a terminal that gives its node's value, its arrow at its right end
-  bool get outward => bits & 2048 != 0;
-
   /// the lowest node row of its node
-  bool get last => bits & 4096 != 0;
-  int get unused13 => bits >> 13 & 524287;
+  bool get last => bits & 2048 != 0;
+  int get unused12 => bits >> 12 & 1048575;
 }
 
 /// Values not named here are kept as they are.
@@ -6261,7 +6261,7 @@ final class LwPaint extends LwView {
   /// value its wire carries, and of a panel terminal for the type of its control; of a property or invoke node,
   /// that of its border, as `catalog.node_borders` gives it, and of an expanded node, that of its border; of a
   /// structure, the background of the frame it shows, which fills its interior; of its header, bar, items and
-  /// node rows, as the part says; the default where the row takes no such color
+  /// node rows, as the part says; of a row arrow, black; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
