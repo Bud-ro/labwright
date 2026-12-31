@@ -1498,8 +1498,10 @@ enum LwIconOffsetAxis {
 }
 
 /// The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a
-/// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.
+/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a
+/// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure
+/// by its flavor: a waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic
+/// data.
 enum LwInk {
   none,
   float,
@@ -1515,6 +1517,10 @@ enum LwInk {
   variant,
   fixedPoint,
   picture,
+  waveform,
+  timeStamp,
+  digital,
+  dynamicData,
   ;
 
   int get value => index;
@@ -3074,7 +3080,7 @@ final class LwCatalog extends LwView {
 
   /// the color LabVIEW draws a wire in for each kind of value it carries
   List<LwCatalogTypeColor> get typeColors =>
-      LwSlice<LwCatalogTypeColor>._(address + 280, 8, LwCatalogTypeColor._, _owner);
+      LwSlice<LwCatalogTypeColor>._(address + 280, 16, LwCatalogTypeColor._, _owner);
 
   /// the pictures LabVIEW draws of panel terminals shown as boxes, by type and direction
   List<LwCatalogTerminalPicture> get terminalPictures =>
@@ -3995,17 +4001,28 @@ final class LwCatalogTypeColorStruct extends Struct {
   @Uint8()
   external int ink;
   @Uint32()
-  external int color;
+  external int wire;
+  @Uint32()
+  external int terminal;
+  @Uint32()
+  external int constant;
 }
 
 final class LwCatalogTypeColor extends LwView {
   LwCatalogTypeColor._(super.address, super.owner) : super._();
 
   LwInk get ink => LwInk.of(_u8(address));
-  int get color => _u32(address + 4);
+  int get wire => _u32(address + 4);
+  int get terminal => _u32(address + 8);
+  int get constant => _u32(address + 12);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('ink', ink), ('color', color)];
+  List<(String, Object?)> get memberValues => [
+    ('ink', ink),
+    ('wire', wire),
+    ('terminal', terminal),
+    ('constant', constant),
+  ];
 }
 
 final class LwCatalogTerminalPictureStruct extends Struct {
@@ -6643,16 +6660,16 @@ final class LwPaint extends LwView {
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
-  /// value its wire carries, and of a panel terminal for the type of its control, and of an object under a
-  /// constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the
-  /// element of an array whose cell shows no element of the constant's value; of a further cell of an array,
-  /// that of its element there; of a node drawn as rows, that of its border, and of another node that
-  /// `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
-  /// fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
-  /// color, and of the text of a node drawn as rows, that of the text; of a type glyph, that
-  /// `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
-  /// black, or where it is `rounded` the color of its node's border; the default where the row takes no such
-  /// color
+  /// value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an
+  /// object under a constant that of a constant of its type, or of a terminal of the array where it is an array
+  /// or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an
+  /// array whose cell shows no element of the constant's value; of a further cell of an array, that of its
+  /// element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills`
+  /// gives for its class; of a structure, the background of the frame it shows, which fills its interior, and
+  /// of a formula or script node, the background_color behind its text; of a fill, its color, and of the text
+  /// of a node drawn as rows, that of the text; of a type glyph, that of a terminal `catalog.type_colors` gives
+  /// for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is
+  /// `rounded` the color of its node's border; the default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

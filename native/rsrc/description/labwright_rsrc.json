@@ -673,7 +673,7 @@
   {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","bits":8,"doc":"One of the two axes of the heap's coordinates.","values":[
    {"name":"v","value":0},
    {"name":"h","value":1}]},
-  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.","values":[
+  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure by its flavor: a waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic data.","values":[
    {"name":"none","value":0},
    {"name":"float","value":1},
    {"name":"integer","value":2},
@@ -687,7 +687,11 @@
    {"name":"cluster","value":10},
    {"name":"variant","value":11},
    {"name":"fixed_point","value":12},
-   {"name":"picture","value":13}]},
+   {"name":"picture","value":13},
+   {"name":"waveform","value":14},
+   {"name":"time_stamp","value":15},
+   {"name":"digital","value":16},
+   {"name":"dynamic_data","value":17}]},
   {"kind":"enum","name":"GrowPieceAt","c_name":"lw_grow_piece_at","backing":"u8","bits":8,"doc":"Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the place that centers the piece in the node's height, a pixel nearer its bottom where that leaves an odd count.","values":[
    {"name":"top","value":0},
    {"name":"row","value":1},
@@ -1498,9 +1502,11 @@
   {"kind":"struct","name":"CatalogSystemColor","c_name":"lw_catalog_system_color","size":8,"align":4,"doc":"The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.","members":[
    {"name":"index","type":"u8","offset":0},
    {"name":"color","type":"u32","offset":4}]},
-  {"kind":"struct","name":"CatalogTypeColor","c_name":"lw_catalog_type_color","size":8,"align":4,"members":[
+  {"kind":"struct","name":"CatalogTypeColor","c_name":"lw_catalog_type_color","size":16,"align":4,"members":[
    {"name":"ink","type":{"ref":"Ink"},"offset":0},
-   {"name":"color","type":"u32","offset":4}]},
+   {"name":"wire","type":"u32","offset":4},
+   {"name":"terminal","type":"u32","offset":8},
+   {"name":"constant","type":"u32","offset":12}]},
   {"kind":"struct","name":"CatalogTerminalPicture","c_name":"lw_catalog_terminal_picture","size":24,"align":8,"doc":"The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code of its control, of the elements where that is an array, `void` where it is not, and whether the control is an indicator: 16 rows of 32 letters, `B` in the color of the terminal, `M` and `L` in that color taken `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to white, `X` black and `.` white.","members":[
    {"name":"code","type":{"ref":"TypeCode"},"offset":0},
    {"name":"element","type":{"ref":"TypeCode"},"offset":1},
@@ -1964,7 +1970,7 @@
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies"},
-   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no such color"}]},
+   {"name":"color","type":{"ref":"Color"},"offset":48,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an object under a constant that of a constant of its type, or of a terminal of the array where it is an array or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},

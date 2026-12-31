@@ -430,7 +430,7 @@ const int _opaque = 0xFF000000;
 
 final int _errorClusterRgb = lwCatalog.typeColors
     .firstWhere((row) => row.ink == LwInk.errorCluster)
-    .color;
+    .wire;
 
 /// Whether [wire], painted in [painted], is drawn as an error cluster's braid: olive edges around a middle row
 /// striped black and yellow.

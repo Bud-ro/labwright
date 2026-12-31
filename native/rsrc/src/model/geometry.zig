@@ -123,9 +123,9 @@ pub const Paint = extern struct {
     /// DRAFT: of an arrow, where the object it points at lies
     target_rect: Rect = .{},
     /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
-    /// the value its wire carries, and of a panel terminal for the type of its control, and of an object under a constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
+    /// the value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an object under a constant that of a constant of its type, or of a terminal of the array where it is an array or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
     /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
+    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
     /// where the row takes no such color
     color: Color = .{},
 

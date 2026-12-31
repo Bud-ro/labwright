@@ -2388,27 +2388,41 @@ pub fn systemColor(index: u8) ?u32 {
 }
 
 /// DRAFT: The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a
-/// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.
-pub const Ink = enum(u8) { none, float, integer, boolean, string, path, refnum, tag, error_cluster, numeric_cluster, cluster, variant, fixed_point, picture };
+/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a refnum of
+/// the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure by its flavor: a
+/// waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic data.
+pub const Ink = enum(u8) { none, float, integer, boolean, string, path, refnum, tag, error_cluster, numeric_cluster, cluster, variant, fixed_point, picture, waveform, time_stamp, digital, dynamic_data };
 
-pub const TypeColor = struct { ink: Ink, color: u32 };
+pub const TypeColor = struct {
+    ink: Ink,
+    wire: u32,
+    terminal: u32,
+    constant: u32,
 
-/// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws a wire of each kind of value.
+    /// DRAFT: What LabVIEW draws in a color of a kind of value: a wire; the border of a terminal, the picture of its
+    /// type and the shell of an array constant; or another constant.
+    pub const Use = enum(u8) { wire, terminal, constant };
+};
+
+/// DRAFT: The colors, 0xRRGGBB, in which LabVIEW draws a wire, a terminal and a constant of each kind of value.
 pub const type_colors = [_]TypeColor{
-    .{ .ink = .float, .color = 0xff7f00 },
-    .{ .ink = .integer, .color = 0x0000ff },
-    .{ .ink = .boolean, .color = 0x007f00 },
-    .{ .ink = .string, .color = 0xff00ff },
-    .{ .ink = .path, .color = 0x007f7f },
-    .{ .ink = .refnum, .color = 0x007f7f },
-    .{ .ink = .error_cluster, .color = 0x7f7f00 },
-    .{ .ink = .numeric_cluster, .color = 0x993300 },
-    .{ .ink = .cluster, .color = 0xff00ff },
-    .{ .ink = .variant, .color = 0x7f007f },
-    .{ .ink = .tag, .color = 0x7f007f },
-    .{ .ink = .fixed_point, .color = 0x666699 },
-    .{ .ink = .picture, .color = 0x0000ff },
+    .{ .ink = .float, .wire = 0xff7f00, .terminal = 0xff7f00, .constant = 0xff7f00 },
+    .{ .ink = .integer, .wire = 0x0000ff, .terminal = 0x0000ff, .constant = 0x0000ff },
+    .{ .ink = .boolean, .wire = 0x007f00, .terminal = 0x007f00, .constant = 0x007f00 },
+    .{ .ink = .string, .wire = 0xff00ff, .terminal = 0xff00ff, .constant = 0xff00ff },
+    .{ .ink = .path, .wire = 0x007f7f, .terminal = 0x007f7f, .constant = 0x007f7f },
+    .{ .ink = .refnum, .wire = 0x007f7f, .terminal = 0x007f7f, .constant = 0x007f7f },
+    .{ .ink = .error_cluster, .wire = 0x7f7f00, .terminal = 0x7f7f00, .constant = 0x7f7f00 },
+    .{ .ink = .numeric_cluster, .wire = 0x993300, .terminal = 0x993300, .constant = 0x993300 },
+    .{ .ink = .cluster, .wire = 0xff00ff, .terminal = 0xff00ff, .constant = 0xff00ff },
+    .{ .ink = .variant, .wire = 0x7f007f, .terminal = 0x7f007f, .constant = 0x7f007f },
+    .{ .ink = .tag, .wire = 0x7f007f, .terminal = 0x7f007f, .constant = 0x7f007f },
+    .{ .ink = .fixed_point, .wire = 0x666699, .terminal = 0x666699, .constant = 0x666699 },
+    .{ .ink = .picture, .wire = 0x0000ff, .terminal = 0x0000ff, .constant = 0x0000ff },
+    .{ .ink = .waveform, .wire = 0x990000, .terminal = 0x993300, .constant = 0xff00ff },
+    .{ .ink = .time_stamp, .wire = 0x990000, .terminal = 0x990000, .constant = 0x893000 },
+    .{ .ink = .digital, .wire = 0x007f00, .terminal = 0x007f00, .constant = 0xff00ff },
+    .{ .ink = .dynamic_data, .wire = 0x00007f, .terminal = 0x00007f, .constant = 0x00007f },
 };
 
 /// DRAFT: The color, 0xRRGGBB, in which LabVIEW draws the border of a property or invoke node, from the major
@@ -3077,10 +3091,14 @@ pub fn towardWhite(color: u32, tenths: u32) u32 {
     return out;
 }
 
-/// DRAFT: The color `type_colors` gives for `ink`; null where it gives none.
-pub fn typeColor(ink: Ink) ?u32 {
+/// DRAFT: The color `type_colors` gives for `use` of `ink`; null where it gives none.
+pub fn typeColor(ink: Ink, use: TypeColor.Use) ?u32 {
     for (type_colors) |t| {
-        if (t.ink == ink) return t.color;
+        if (t.ink == ink) return switch (use) {
+            .wire => t.wire,
+            .terminal => t.terminal,
+            .constant => t.constant,
+        };
     }
     return null;
 }

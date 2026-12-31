@@ -773,7 +773,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.color = model.Color.of(k.look(p.object, major).border).?;
                 p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
-            if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
+            if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
             if (functionIcon(p.object, major)) |icon| {
@@ -1065,7 +1065,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             if (h.kind != .terminal_holder or k.shows(h)) continue;
             const t = h.as.terminal_holder.area;
             const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
-            if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref), out);
+            if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
         }
     }
     if (look.handle and width(a) > handle_width + 1) {
@@ -1105,7 +1105,7 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, out: *std.Arra
         for (terminals[at..]) |e| {
             if (!k.shows(e) or @max(e.as.terminal_holder.area.top, inside.top) != r.top) continue;
             if (name.len == 0) name = e.as.terminal_holder.name.items();
-            if (controlColor(e.as.terminal_holder.dco_ref)) |c| {
+            if (controlColor(e.as.terminal_holder.dco_ref, .terminal)) |c| {
                 color = model.Color.of(c).?;
                 break;
             }
@@ -1310,12 +1310,12 @@ fn piece(gpa: std.mem.Allocator, p: Paint, k: usize, left: i32, top: i32, out: *
 }
 
 /// DRAFT: The row of the picture `catalog.type_glyphs` gives for the type of `control`, or with `elements` for the
-/// type of the elements of an array, at `left` and `top`, in the color `catalog.type_colors` gives for it; none
-/// where either gives none.
+/// type of the elements of an array, at `left` and `top`, in the color of a terminal `catalog.type_colors` gives for it;
+/// none where either gives none.
 fn typeGlyph(gpa: std.mem.Allocator, p: Paint, control: *const Object, elements: bool, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const t = control.type_desc_index orelse return;
     const ink = types.inkOf(t.*);
-    const color = catalog.typeColor(ink) orelse return;
+    const color = catalog.typeColor(ink, .terminal) orelse return;
     var r = types.resolved(t.*);
     if (elements) {
         while (r.code.shape() == .array) r = types.resolved(r.as.array.element);
@@ -1390,22 +1390,25 @@ fn isExpanded(o: *const Object) bool {
     return false;
 }
 
-/// DRAFT: The color `catalog.type_colors` gives for the type of `control`; null where it is null or the table gives
-/// none.
-fn controlColor(control: ?*const Object) ?u32 {
+/// DRAFT: The color `catalog.type_colors` gives for `use` of the type of `control`; null where it is null or the
+/// table gives none.
+fn controlColor(control: ?*const Object, use: catalog.TypeColor.Use) ?u32 {
     const t = (control orelse return null).type_desc_index orelse return null;
-    return catalog.typeColor(types.inkOf(t.*));
+    return catalog.typeColor(types.inkOf(t.*), use);
 }
 
 /// DRAFT: The color `controlColor` gives, the default where it gives none.
-fn typeColor(control: ?*const Object) model.Color {
-    return model.Color.of(controlColor(control) orelse return .{}).?;
+fn typeColor(control: ?*const Object, use: catalog.TypeColor.Use) model.Color {
+    return model.Color.of(controlColor(control, use) orelse return .{}).?;
 }
 
-/// DRAFT: The color an object under a constant is painted in: `typeColor` of `colored`, taken 6 tenths of the
-/// way to white where it lies in the element of an array whose cell holds no element of the array's value.
+/// DRAFT: The color an object under a constant is painted in: `typeColor` of `colored`, that of a constant for the
+/// element of an array or an object no array holds and else that of a terminal, taken 6 tenths of the way to white
+/// where it lies in the element of an array whose cell holds no element of the array's value.
 fn constantColor(o: *const Object) model.Color {
-    const c = typeColor(colored(o));
+    const by = colored(o);
+    const element = by == o and o.class != .array or by.as.control.ddo_ref == o;
+    const c = typeColor(by, if (element) .constant else .terminal);
     var at: *const Object = o;
     while (at.owner) |holder| : (at = holder) {
         if (holder.class != .array or holder.kind != .control or holder.as.control.ddo_ref != at) continue;
@@ -1482,7 +1485,7 @@ fn elementCells(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Ob
         for (0..@intCast(cells.across)) |col| {
             const at: Cells.Cell = .{ .col = @intCast(col), .row = @intCast(row) };
             if (std.meta.eql(at, cells.own)) continue;
-            const full = typeColor(a);
+            const full = typeColor(a, .constant);
             try out.append(gpa, .{ .object = a.as.control.ddo_ref.?, .part = .element, .flags = .{ .disabled = disabled }, .rect = cells.rect(at), .color = if (cells.past(at)) pale(full) else full });
         }
     }
@@ -1497,7 +1500,7 @@ fn colored(o: *const Object) *const Object {
 
 /// DRAFT: Of a property or invoke node linked to a control, the color of the control's type.
 fn linkedColor(o: *const Object) ?u32 {
-    return controlColor(if (o.kind == .property_node) o.as.property_node.ddo_ref else if (o.kind == .invoke_node) o.as.invoke_node.ddo_ref else null);
+    return controlColor(if (o.kind == .property_node) o.as.property_node.ddo_ref else if (o.kind == .invoke_node) o.as.invoke_node.ddo_ref else null, .terminal);
 }
 
 /// DRAFT: The kind of value by which LabVIEW colors wire `w`: a tag where it was last drawn as one, else that of
@@ -1515,7 +1518,7 @@ pub fn wireInk(w: *const Object) catalog.Ink {
 /// table gives none.
 fn wireColor(w: *const Object) model.Color {
     if (w.as.wire.broken) return .{};
-    return model.Color.of(catalog.typeColor(wireInk(w)) orelse return .{}).?;
+    return model.Color.of(catalog.typeColor(wireInk(w), .wire) orelse return .{}).?;
 }
 
 /// DRAFT: The length of the base of a coercion dot along its terminal's edge: narrow on a terminal of the part of a

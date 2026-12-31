@@ -1098,8 +1098,10 @@ typedef enum lw_icon_offset_axis : uint8_t {
 } lw_icon_offset_axis;
 
 // The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, and a
-// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag.
+// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a
+// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure
+// by its flavor: a waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic
+// data.
 typedef enum lw_ink : uint8_t {
   LW_INK_NONE = 0,
   LW_INK_FLOAT = 1,
@@ -1115,6 +1117,10 @@ typedef enum lw_ink : uint8_t {
   LW_INK_VARIANT = 11,
   LW_INK_FIXED_POINT = 12,
   LW_INK_PICTURE = 13,
+  LW_INK_WAVEFORM = 14,
+  LW_INK_TIME_STAMP = 15,
+  LW_INK_DIGITAL = 16,
+  LW_INK_DYNAMIC_DATA = 17,
 } lw_ink;
 
 // Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the place
@@ -2633,7 +2639,9 @@ struct lw_catalog_system_color {
 
 struct lw_catalog_type_color {
   lw_ink ink;
-  uint32_t color;
+  uint32_t wire;
+  uint32_t terminal;
+  uint32_t constant;
 };
 
 // The picture LabVIEW draws of a panel terminal shown as a box 32 pixels wide and 16 tall, by the type code
@@ -3550,13 +3558,14 @@ struct lw_paint {
   // of an arrow, where the object it points at lies
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
-  // value its wire carries, and of a panel terminal for the type of its control, and of an object under a
-  // constant for its type or that of the array that holds it, taken 6 tenths of the way to white in the
-  // element of an array whose cell shows no element of the constant's value; of a further cell of an array,
-  // that of its element there; of a node drawn as rows, that of its border, and of another node that
+  // value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an
+  // object under a constant that of a constant of its type, or of a terminal of the array where it is an
+  // array or the array holds it other than as its element, taken 6 tenths of the way to white in the element
+  // of an array whose cell shows no element of the constant's value; of a further cell of an array, that of
+  // its element there; of a node drawn as rows, that of its border, and of another node that
   // `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
-  // color, and of the text of a node drawn as rows, that of the text; of a type glyph, that
+  // color, and of the text of a node drawn as rows, that of the text; of a type glyph, that of a terminal
   // `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
   // black, or where it is `rounded` the color of its node's border; the default where the row takes no such
   // color
@@ -5232,10 +5241,12 @@ static_assert(sizeof(lw_catalog_system_color) == 8, "lw_catalog_system_color");
 static_assert(alignof(lw_catalog_system_color) == 4, "lw_catalog_system_color");
 static_assert(offsetof(lw_catalog_system_color, index) == 0, "lw_catalog_system_color.index");
 static_assert(offsetof(lw_catalog_system_color, color) == 4, "lw_catalog_system_color.color");
-static_assert(sizeof(lw_catalog_type_color) == 8, "lw_catalog_type_color");
+static_assert(sizeof(lw_catalog_type_color) == 16, "lw_catalog_type_color");
 static_assert(alignof(lw_catalog_type_color) == 4, "lw_catalog_type_color");
 static_assert(offsetof(lw_catalog_type_color, ink) == 0, "lw_catalog_type_color.ink");
-static_assert(offsetof(lw_catalog_type_color, color) == 4, "lw_catalog_type_color.color");
+static_assert(offsetof(lw_catalog_type_color, wire) == 4, "lw_catalog_type_color.wire");
+static_assert(offsetof(lw_catalog_type_color, terminal) == 8, "lw_catalog_type_color.terminal");
+static_assert(offsetof(lw_catalog_type_color, constant) == 12, "lw_catalog_type_color.constant");
 static_assert(sizeof(lw_catalog_terminal_picture) == 24, "lw_catalog_terminal_picture");
 static_assert(alignof(lw_catalog_terminal_picture) == 8, "lw_catalog_terminal_picture");
 static_assert(offsetof(lw_catalog_terminal_picture, code) == 0, "lw_catalog_terminal_picture.code");

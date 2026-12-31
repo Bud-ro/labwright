@@ -504,6 +504,13 @@ pub fn inkOf(t: *const Type) catalog.Ink {
     var r = resolved(t);
     while (r.code.shape() == .array) r = resolved(r.as.array.element);
     if (isErrorCluster(r)) return .error_cluster;
+    if (r.code == .measure_data) return switch (r.as.measure) {
+        .float64_waveform => .waveform,
+        .time_stamp => .time_stamp,
+        .digital_data, .digital_waveform => .digital,
+        .dynamic_data => .dynamic_data,
+        else => .none,
+    };
     if (r.code == .refnum) switch (r.as.refnum.kind) {
         .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened => return .tag,
         else => {},
