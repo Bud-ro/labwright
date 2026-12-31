@@ -10,6 +10,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwColor,
         LwColorKind,
         LwObjectClass,
+        LwImage,
         LwImageForm,
         LwObject,
         LwPaint,
@@ -84,7 +85,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
     final scene? => subViIconsByOid(scene.table, widget.subViIcons),
     null => const {},
   };
-  Map<int, ui.Image> _xnodeFacades = const {};
+  Map<int, ui.Image> _objectImages = const {};
 
   late final BdScene? _scene = switch (widget.table) {
     final table? when !table.isEmpty => BdScene(table),
@@ -100,14 +101,14 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   void initState() {
     super.initState();
     if (widget.table != null) {
-      xnodeFacadesOf(widget.table!).then((facades) {
+      objectImagesOf(widget.table!).then((facades) {
         if (!mounted) {
           for (final image in facades.values) {
             image.dispose();
           }
           return;
         }
-        if (facades.isNotEmpty) setState(() => _xnodeFacades = facades);
+        if (facades.isNotEmpty) setState(() => _objectImages = facades);
       });
     }
   }
@@ -116,7 +117,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   void dispose() {
     _transform.dispose();
     _scene?.dispose();
-    for (final image in _xnodeFacades.values) {
+    for (final image in _objectImages.values) {
       image.dispose();
     }
     super.dispose();
@@ -223,7 +224,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           scene: _scene!,
                           origin: content.topLeft,
                           subViIcons: _subViIcons,
-                          xnodeFacades: _xnodeFacades,
+                          objectImages: _objectImages,
                           iconFilterQuality: FilterQuality.low,
                           canvasScale: _anchorScale,
                           drawDotGrid: !_gridShown,
@@ -792,8 +793,15 @@ Future<ui.Image> decodeImage(Uint8List bytes) {
 /// The depth of a raster image whose pixels are four bytes, a zero byte then red, green and blue.
 const _xrgbDepth = 32;
 
-Future<Map<int, ui.Image>> xnodeFacadesOf(DiagramScene scene) async {
+/// The images objects of [scene] are drawn with, by oid: the image of each XNode the file holds at its size, and of
+/// each decoration the image its `image` row draws.
+Future<Map<int, ui.Image>> objectImagesOf(DiagramScene scene) async {
   final out = <int, ui.Image>{};
+  final images = scene.document?.doc.vi?.images ?? const <LwImage>[];
+  for (final p in scene.paint) {
+    if (p.part != LwPaintPart.image) continue;
+    out[p.object.oid] = await decodeImage(images[p.icon].data);
+  }
   for (final xnode in scene.objects) {
     final b = xnode.bounds;
     final image = xnode.image;
@@ -987,7 +995,7 @@ class BdDiagramPainter extends CustomPainter {
     required this.scene,
     required this.origin,
     this.subViIcons = const {},
-    this.xnodeFacades = const {},
+    this.objectImages = const {},
     this.iconFilterQuality = FilterQuality.none,
     this.canvasScale = 1,
     this.drawDotGrid = true,
@@ -1149,7 +1157,7 @@ class BdDiagramPainter extends CustomPainter {
 
   final Map<int, ViIcon> subViIcons;
 
-  final Map<int, ui.Image> xnodeFacades;
+  final Map<int, ui.Image> objectImages;
 
   final BdRenderStyle style;
 
@@ -1366,6 +1374,15 @@ class BdDiagramPainter extends CustomPainter {
             lwCatalog.controlIcons[item.icon].png,
           ),
         );
+        return;
+      case LwPaintPart.image:
+        if (objectImages[item.object.oid] case final image?) {
+          canvas.drawImage(
+            image,
+            sceneRect(item.rect).topLeft - origin,
+            Paint(),
+          );
+        }
         return;
       case LwPaintPart.pattern:
         _paintPattern(canvas, item);
@@ -1950,7 +1967,7 @@ class BdDiagramPainter extends CustomPainter {
     Color? painted,
   ) {
     final isSubVi = object.isSubVi;
-    final facade = xnodeFacades[object.oid];
+    final facade = objectImages[object.oid];
     if (facade != null) {
       canvas.drawImageRect(
         facade,
@@ -3307,7 +3324,7 @@ class BdDiagramPainter extends CustomPainter {
   bool shouldRepaint(covariant BdDiagramPainter old) =>
       !identical(old.scene, scene) ||
       !identical(old.subViIcons, subViIcons) ||
-      !identical(old.xnodeFacades, xnodeFacades) ||
+      !identical(old.objectImages, objectImages) ||
       !identical(old.style, style) ||
       old.iconFilterQuality != iconFilterQuality ||
       old.canvasScale != canvasScale ||

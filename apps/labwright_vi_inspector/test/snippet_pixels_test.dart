@@ -575,7 +575,7 @@ Future<ui.Image> _render(
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final scene = BdScene(table);
-  final facades = await xnodeFacadesOf(table);
+  final facades = await objectImagesOf(table);
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(
     recorder,
@@ -584,7 +584,7 @@ Future<ui.Image> _render(
   BdDiagramPainter(
     scene: scene,
     origin: ui.Offset(-ox.toDouble(), -oy.toDouble()),
-    xnodeFacades: facades,
+    objectImages: facades,
     subViIcons: subViIcons,
     drawDotGrid: false,
     gridSpacing: gridSpacing,
@@ -1081,15 +1081,15 @@ void main() {
           '${sum((m) => m.backgroundsAgree)}/${sum((m) => m.backgrounds)}',
         ),
         (
-          '54 599 15 2 5',
-          139985138,
-          5201,
+          '55 605 15 2 5',
+          141626076,
+          5261,
           '14398/21942',
-          299,
+          300,
           '6074/7239',
           9,
           60,
-          '5687/5752',
+          '5753/5818',
         ),
       );
     },

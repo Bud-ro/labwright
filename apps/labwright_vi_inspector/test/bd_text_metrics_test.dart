@@ -50,7 +50,7 @@ void main() {
       await tester.runAsync(() async {
         final raster = (await rasterizeBlockDiagram(
           table,
-          xnodeFacades: await xnodeFacadesOf(table),
+          objectImages: await objectImagesOf(table),
           scale: 1.0,
           margin: 2,
           scene: scene,

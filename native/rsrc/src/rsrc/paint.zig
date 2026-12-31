@@ -8,6 +8,7 @@ const assert = @import("../assert.zig").assert;
 const catalog = @import("../catalog.zig");
 const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
+const Image = @import("../model/pictures.zig").Image;
 const model = @import("../model/tree.zig");
 const Paint = @import("../model/geometry.zig").Paint;
 const png = @import("png.zig");
@@ -47,6 +48,9 @@ pub const Row = struct {
     rect: ?Rect = null,
     /// DRAFT: of a terminal painted as a glyph, the row of its structure
     glyph_of: u32 = none,
+    /// DRAFT: of a decoration drawn with an image the file holds of its size, the place of that image among the
+    /// VI's images
+    image: u32 = none,
     /// DRAFT: of a wire, that it is shown
     visible: bool = false,
     /// DRAFT: of a wire terminal: the order in which the shown wires first meet it, the array dimensions of the
@@ -144,12 +148,12 @@ pub const Layout = struct {
 
     /// DRAFT: What a viewer paints of the heap whose layout this is, whose terminals and wires are placed, in the
     /// order to paint it, allocated with `arena`, as the LabVIEW of major version `major` draws it.
-    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, major: u8) error{OutOfMemory}!Slice(Paint) {
+    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, major: u8, images: []const Image) error{OutOfMemory}!Slice(Paint) {
         try l.rows.sorted.resize(gpa, l.rows.all.items.len);
         for (l.rows.sorted.items, l.rows.all.items, 0..) |*x, r, k| x.* = .{ .address = @intFromPtr(r.object), .at = @intCast(k) };
         std.mem.sortUnstable(Rows.Key, l.rows.sorted.items, {}, lessAddress);
         var out: std.ArrayList(Paint) = .empty;
-        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out, major);
+        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out, major, images);
         return .of(out.items);
     }
 };
@@ -412,7 +416,8 @@ fn borders(rows: *Rows, visible: []const u32) void {
 fn scaffolding(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     switch (o.class) {
-        .chrome, .pane => return true,
+        .chrome => return rows[at].image == none,
+        .pane => return true,
         .annex => if (!bounded(o)) return true,
         .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
         .numeric_display, .control_part, .terminal_cluster, .item_list => if (rows[at].under_control_terminal or (o.owner != null and o.owner.?.class == .polymorphic_selector)) return true,
@@ -559,6 +564,25 @@ fn borderRank(o: *const Object) u8 {
     };
 }
 
+// TODO: how LabVIEW draws the image of a decoration that the file holds as a raster is not established.
+/// DRAFT: Of a decoration on a frame, the place among `images` of the image its graphic names by a positive id,
+/// where the file holds it as a PNG file at the decoration's size.
+fn imageOf(o: *const Object, images: []const Image) u32 {
+    if (o.kind != .part or o.class != .chrome or o.owner == null or o.owner.?.kind != .frame) return none;
+    const id = o.as.part.graphic.image_res_id.image_res_id;
+    if (id <= 0) return none;
+    for (images, 0..) |i, k| {
+        if (i.id == id and i.form == .png and i.width == width(o.area) and i.height == height(o.area)) return @intCast(k);
+    }
+    return none;
+}
+
+/// DRAFT: The row `image` of `row`, which draws the image it is drawn with; null where it has none.
+fn imaged(row: Row) ?Paint {
+    if (row.image == none) return null;
+    return .{ .object = row.object, .part = .image, .icon = @intCast(row.image), .flags = row.flags, .rect = row.object.area };
+}
+
 fn rowOf(row: Row) Paint {
     return .{ .object = row.object, .flags = row.flags, .rect = row.rect orelse if (bounded(row.object)) row.object.area else .{} };
 }
@@ -691,8 +715,9 @@ fn largestHolder(rows: []const Row, at: u32, b: Rect) i64 {
     return best;
 }
 
-fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
+fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint), major: u8, images: []const Image) error{OutOfMemory}!void {
     const all = rows.all.items;
+    for (all) |*r| r.image = imageOf(r.object, images);
     hide(all);
     mark(all);
     var visible: std.ArrayList(u32) = .empty;
@@ -728,7 +753,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (r.glyph_of != none) try glyph_rows.append(gpa, @intCast(k));
     }
     for (order) |at| {
-        if (phaseOf(rows, at) == .decoration) try out.append(gpa, rowOf(rows[at]));
+        if (phaseOf(rows, at) == .decoration) try out.append(gpa, imaged(rows[at]) orelse rowOf(rows[at]));
     }
     var wires = visible.len;
     while (wires > 0) {
@@ -2307,7 +2332,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_frame, .control_icon, .node_glyph, .pattern, .terminal_glyph => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_frame, .control_icon, .node_glyph, .pattern, .terminal_glyph, .image => {},
         }
     }
 }
@@ -2399,7 +2424,7 @@ test Layout {
     var l = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = false });
     defer l.deinit(std.testing.allocator);
 
-    const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0)).items();
+    const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0, &.{})).items();
     try std.testing.expectEqual(9, rows.len);
     try std.testing.expectEqual(&t.loop, rows[0].object);
     try std.testing.expectEqual(&t.node, rows[1].object);

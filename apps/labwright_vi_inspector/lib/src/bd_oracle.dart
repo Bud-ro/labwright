@@ -345,7 +345,7 @@ Future<BdRaster?> rasterizeBlockDiagram(
   double? scale,
   int margin = 40,
   Map<int, ViIcon> subViIcons = const {},
-  Map<int, ui.Image> xnodeFacades = const {},
+  Map<int, ui.Image> objectImages = const {},
   Set<int>? wires,
   BdScene? scene,
   BdRenderStyle style = const BdRenderStyle(),
@@ -386,7 +386,7 @@ Future<BdRaster?> rasterizeBlockDiagram(
     scene: activeScene,
     origin: content.topLeft,
     subViIcons: subViIcons,
-    xnodeFacades: xnodeFacades,
+    objectImages: objectImages,
     drawDotGrid: false,
     style: style,
   ).paint(canvas, content.size);
@@ -1499,7 +1499,7 @@ class _BdOracleViewState extends State<BdOracleView>
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
     final scene = BdScene(table);
-    final facades = await xnodeFacadesOf(table);
+    final facades = await objectImagesOf(table);
     Future<BdRaster?> render({
       required int maxDimension,
       double? scale,
@@ -1510,7 +1510,7 @@ class _BdOracleViewState extends State<BdOracleView>
       scale: scale,
       margin: snippet ? 2 : 40,
       subViIcons: widget.subViIcons,
-      xnodeFacades: facades,
+      objectImages: facades,
       scene: scene,
       style: style,
     );

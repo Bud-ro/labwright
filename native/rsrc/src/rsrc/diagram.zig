@@ -94,7 +94,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*con
     for (g.holders.items) |o| panelName(o);
     var paints: [2]Slice(Paint) = @splat(.empty);
     for (&paints, &layouts) |*p, *l| {
-        if (l.*) |*x| p.* = try x.paint(gpa, arena, if (version) |v| v.major else 0);
+        if (l.*) |*x| p.* = try x.paint(gpa, arena, if (version) |v| v.major else 0, images);
     }
     return paints;
 }

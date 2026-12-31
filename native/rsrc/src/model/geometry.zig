@@ -194,6 +194,8 @@ pub const Paint = extern struct {
         node_glyph,
         /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
         pattern,
+        /// DRAFT: the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+        image,
     };
 
     pub const Flags = packed struct(u32) {

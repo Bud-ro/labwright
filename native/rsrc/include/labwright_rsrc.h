@@ -1746,6 +1746,8 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_NODE_GLYPH = 17,
   // the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
   LW_PAINT_PART_PATTERN = 18,
+  // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+  LW_PAINT_PART_IMAGE = 19,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;

@@ -134,7 +134,7 @@ void main() {
         final scene = BdScene(table);
         final raster = (await rasterizeBlockDiagram(
           table,
-          xnodeFacades: await xnodeFacadesOf(table),
+          objectImages: await objectImagesOf(table),
           scale: 1.0,
           margin: 2,
           scene: scene,

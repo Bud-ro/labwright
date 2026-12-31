@@ -2458,6 +2458,9 @@ enum LwPaintPart {
 
   /// the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
   pattern,
+
+  /// the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+  image,
   ;
 
   int get value => index;
