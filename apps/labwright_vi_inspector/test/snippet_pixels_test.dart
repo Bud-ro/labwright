@@ -9,7 +9,13 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
-import 'package:labwright_vi_inspector/src/bd_oracle.dart' show imageToPng;
+import 'package:labwright_vi_inspector/src/bd_oracle.dart'
+    show
+        BdRaster,
+        BdRegistration,
+        deriveHatchOffset,
+        deriveWireCycleOffset,
+        imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -56,6 +62,9 @@ final class Measured {
   final Map<TextLayout, int> layouts = {};
   final Map<TextLayout, int> rowLayouts = {};
   bool grid = false;
+  BdRenderStyle? phase;
+  int hatch = 0;
+  int hatchWrong = 0;
   int subVis = 0;
   int subViIcons = 0;
   int subViIconsExact = 0;
@@ -340,6 +349,66 @@ int _modeOf(Uint32List px, int width, int l, int t, int r, int b) {
   return counts.entries.reduce((a, c) => c.value > a.value ? c : a).key;
 }
 
+BdRenderStyle? _phaseOf(
+  DiagramScene table,
+  ui.Image rendered,
+  Uint32List pic,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) {
+  final rgba = Uint8List(width * height * 4);
+  for (var i = 0; i < pic.length; i++) {
+    rgba[i * 4] = _r(pic[i]);
+    rgba[i * 4 + 1] = _g(pic[i]);
+    rgba[i * 4 + 2] = _b(pic[i]);
+  }
+  final scene = BdScene(table);
+  try {
+    final raster = BdRaster(image: rendered, content: ui.Rect.zero, scale: 1);
+    final registration = BdRegistration(
+      scale: 1,
+      dx: ox.toDouble(),
+      dy: oy.toDouble(),
+    );
+    GlobalHatchOffset hatch({required bool errorStyle}) => deriveHatchOffset(
+      scene: scene,
+      raster: raster,
+      registration: registration,
+      referenceRgba: rgba,
+      width: width,
+      height: height,
+      errorStyle: errorStyle,
+    );
+    final style = BdRenderStyle(
+      hatchOffset: hatch(errorStyle: false),
+      errorHatchOffset: hatch(errorStyle: true),
+      wireCycleOffset: deriveWireCycleOffset(
+        scene: scene,
+        raster: raster,
+        registration: registration,
+        referenceRgba: rgba,
+        width: width,
+        height: height,
+      ),
+    );
+    return style.hatchOffset == kNoHatchOffset &&
+            style.errorHatchOffset == kNoHatchOffset &&
+            style.wireCycleOffset == kNoHatchOffset
+        ? null
+        : style;
+  } finally {
+    scene.dispose();
+  }
+}
+
+const _hatchRow = 'caseStructure:caseStructure';
+
+String _phaseText(BdRenderStyle? s) => s == null
+    ? '0'
+    : '${s.hatchOffset.x},${s.hatchOffset.y}/${s.errorHatchOffset.x},${s.errorHatchOffset.y}/${s.wireCycleOffset.x}';
+
 Future<ui.Image> _render(
   DiagramScene table,
   int width,
@@ -347,8 +416,9 @@ Future<ui.Image> _render(
   int ox,
   int oy,
   Map<int, ViIcon> subViIcons,
-  int? gridSpacing,
-) async {
+  int? gridSpacing, {
+  BdRenderStyle style = const BdRenderStyle(),
+}) async {
   final scene = BdScene(table);
   final facades = await xnodeFacadesOf(table);
   final recorder = ui.PictureRecorder();
@@ -365,6 +435,7 @@ Future<ui.Image> _render(
     subViIcons: subViIcons,
     drawDotGrid: false,
     gridSpacing: gridSpacing,
+    style: style,
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
   try {
@@ -469,21 +540,40 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       grid ? vi.settings.diagramGrid : null,
     );
     final ours = _pixels((await rendered.toByteData())!, width, height);
+    final style = _phaseOf(table, rendered, pic, width, height, ox, oy);
     rendered.dispose();
+    var phasedOurs = ours;
+    if (style != null) {
+      final again = await _render(
+        table,
+        width,
+        height,
+        ox,
+        oy,
+        subViIcons,
+        grid ? vi.settings.diagramGrid : null,
+        style: style,
+      );
+      phasedOurs = _pixels((await again.toByteData())!, width, height);
+      again.dispose();
+    }
     final owners = _owners(paint, width, height, ox, oy);
     final mask = _mask(paint, subViIcons, table, width, height, ox, oy);
     final name = file.path.substring(corpusVi.path.length + 1);
-    final m = Measured(
-      name,
-      textLook(pic, width, height, paint, ox, oy),
-      (box.width * box.height).toInt(),
-    )..grid = grid;
+    final m =
+        Measured(
+            name,
+            textLook(pic, width, height, paint, ox, oy),
+            (box.width * box.height).toInt(),
+          )
+          ..grid = grid
+          ..phase = style;
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
         final isText = owners[i] == _textRow;
         if (isText) m.text++;
-        final same = BdColorAlias.sameColor(pic[i], ours[i]);
+        final same = BdColorAlias.sameColor(pic[i], phasedOurs[i]);
         if (same) m.aliased++;
         final key = owners[i] ?? _noRow;
         if (pic[i] == ours[i]) {
@@ -494,13 +584,17 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         }
         if (mask[i] != 0) continue;
         m.masked++;
+        if (key == _hatchRow) {
+          m.hatch++;
+          if (!same) m.hatchWrong++;
+        }
         if (same) {
           m.maskedMatched++;
         } else {
           final miss = (
             key,
             BdColorAlias.canonicalRgb(pic[i]),
-            BdColorAlias.canonicalRgb(ours[i]),
+            BdColorAlias.canonicalRgb(phasedOurs[i]),
           );
           m.maskedMisses[miss] = (m.maskedMisses[miss] ?? 0) + 1;
         }
@@ -616,6 +710,7 @@ void main() {
           'aliased ${m.aliased}/${m.total} ${_percent(m.aliased, m.total)} '
           'masked ${m.maskedMatched}/${m.masked} ${_percent(m.maskedMatched, m.masked)} '
           'non-text ${m.nonTextMatched}/${m.nonText} '
+          'phase ${_phaseText(m.phase)} hatch ${m.hatchWrong}/${m.hatch} '
           'top ${top.take(3).map((e) => '${e.key.replaceAll(' ', '_')}=${e.value}').join(',')} ${m.name}',
         );
       }
@@ -785,11 +880,11 @@ void main() {
           '53 567 15 1 5',
           134454351,
           4804,
-          '50032/125712',
-          402,
-          '48339/94160',
-          79,
-          8,
+          '50290/125712',
+          372,
+          '48597/94160',
+          68,
+          16,
           '5273/5350',
         ),
       );
