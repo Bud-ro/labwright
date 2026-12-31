@@ -933,10 +933,12 @@ pub const Primitive = struct { id: u32, name: []const u8 };
 pub const primitives = [_]Primitive{
     .{ .id = 1045, .name = "Complex To Polar" }, // TODO: named from its icon
     .{ .id = 1046, .name = "Re/Im To Complex" }, // TODO: named from its icon
+    .{ .id = 1049, .name = "Sign" }, // TODO: named from its icon
     .{ .id = 1050, .name = "Add" }, // TODO: named from the ids of its neighbors
     .{ .id = 1051, .name = "Subtract" },
     .{ .id = 1052, .name = "Multiply" },
     .{ .id = 1053, .name = "Divide" },
+    .{ .id = 1054, .name = "Absolute Value" }, // TODO: named from its icon
     .{ .id = 1055, .name = "Round To Nearest" },
     .{ .id = 1056, .name = "Quotient & Remainder" }, // TODO: named from its icon
     .{ .id = 1057, .name = "Increment" },
@@ -949,10 +951,12 @@ pub const primitives = [_]Primitive{
     .{ .id = 1064, .name = "Not" }, // TODO: named from the ids of its neighbors
     .{ .id = 1069, .name = "Negate" },
     .{ .id = 1070, .name = "Random Number (0-1)" },
+    .{ .id = 1074, .name = "Scale By Power Of 2" }, // TODO: named from its icon
     .{ .id = 1075, .name = "Round Toward -Infinity" },
     .{ .id = 1076, .name = "Round Toward +Infinity" },
     .{ .id = 1077, .name = "Path To String" },
     .{ .id = 1078, .name = "String To Path" },
+    .{ .id = 1080, .name = "Implies" }, // TODO: named from its icon
     .{ .id = 1081, .name = "Logical Shift" },
     .{ .id = 1082, .name = "Rotate" }, // TODO: named from its icon
     .{ .id = 1083, .name = "First Call?" },
@@ -972,6 +976,7 @@ pub const primitives = [_]Primitive{
     .{ .id = 1117, .name = "Greater Than 0?" },
     .{ .id = 1118, .name = "Less Than 0?" },
     .{ .id = 1120, .name = "Sort 1D Array" },
+    .{ .id = 1124, .name = "Printable?" }, // TODO: named from its icon
     .{ .id = 1127, .name = "In Range and Coerce" },
     .{ .id = 1128, .name = "Not A Number/Path/Refnum?" },
     .{ .id = 1140, .name = "To Byte Integer" },
@@ -983,6 +988,7 @@ pub const primitives = [_]Primitive{
     .{ .id = 1146, .name = "To Single Precision Float" }, // TODO: named from the ids of its neighbors
     .{ .id = 1147, .name = "To Double Precision Float" },
     .{ .id = 1150, .name = "Mantissa & Exponent" }, // TODO: named from its icon
+    .{ .id = 1151, .name = "To Single Precision Complex" }, // TODO: named from its icon
     .{ .id = 1155, .name = "To Quad Integer" }, // TODO: named from its icon
     .{ .id = 1156, .name = "To Unsigned Quad Integer" }, // TODO: named from its icon
     .{ .id = 1162, .name = "Swap Bytes" }, // TODO: named from its icon
@@ -1027,6 +1033,7 @@ pub const primitives = [_]Primitive{
     .{ .id = 1423, .name = "Path To Array Of Strings" }, // TODO: named from its icon
     .{ .id = 1425, .name = "VI Library" },
     .{ .id = 1426, .name = "Current VI's Path" },
+    .{ .id = 1435, .name = "Temporary Directory" }, // TODO: named from its icon
     .{ .id = 1502, .name = "String Length" },
     .{ .id = 1503, .name = "String Subset" },
     .{ .id = 1506, .name = "Number To Fractional String" }, // TODO: named from its icon
@@ -1079,6 +1086,8 @@ pub const primitives = [_]Primitive{
     .{ .id = 1925, .name = "VISA Read" },
     .{ .id = 1926, .name = "VISA Write" }, // TODO: named from the names files give its terminals
     .{ .id = 1927, .name = "VISA Clear" }, // TODO: named from its icon
+    .{ .id = 1940, .name = "VISA Disable Event" }, // TODO: named from its icon
+    .{ .id = 1941, .name = "VISA Discard Events" }, // TODO: named from its icon
     .{ .id = 1942, .name = "VISA Enable Event" }, // TODO: named from the names files give its terminals
     .{ .id = 1993, .name = "VISA Lock" },
     .{ .id = 1999, .name = "Call Chain" },
@@ -1093,6 +1102,7 @@ pub const primitives = [_]Primitive{
     .{ .id = 2075, .name = "Destroy User Event" },
     .{ .id = 2076, .name = "Unregister For Events" },
     .{ .id = 2302, .name = "VISA Flush I/O Buffer" }, // TODO: named from the names files give its terminals
+    .{ .id = 2308, .name = "VISA Open" }, // TODO: named from its icon
     .{ .id = 2401, .name = "Swap Values" }, // TODO: named from the names files give its terminals
     .{ .id = 2402, .name = "Coerce To Type" },
     .{ .id = 2408, .name = "New Data Value Reference" },

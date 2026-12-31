@@ -387,7 +387,7 @@ test lw_parse_flattened {
 
 test lw_get_catalog {
     const c = lw_get_catalog();
-    try std.testing.expectEqualStrings("Add", c.primitives.items()[2].name.items());
+    try std.testing.expectEqualStrings("Add", c.primitives.items()[3].name.items());
     try std.testing.expectEqual(catalog.kinds.len, c.kinds.len);
     try std.testing.expectEqual(lw.types.Type.Shape.cluster, c.type_codes.items()[std.mem.findScalar(catalog.TypeCode, std.enums.values(catalog.TypeCode), .cluster).?].shape);
 }

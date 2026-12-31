@@ -271,6 +271,16 @@ const Set<String> kHelpOracleUncorroborated = {
   'CPU Information',
   'Open MATLAB Session',
   'Close MATLAB Session',
+  'Sign',
+  'Absolute Value',
+  'Scale By Power Of 2',
+  'Implies',
+  'Printable?',
+  'To Single Precision Complex',
+  'Temporary Directory',
+  'VISA Disable Event',
+  'VISA Discard Events',
+  'VISA Open',
 };
 
 void main() {
