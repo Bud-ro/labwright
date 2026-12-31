@@ -197,5 +197,5 @@ fn labelsMatch(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 }
 
 pub const laws = [_]law.Spec{
-    .{ .name = "selector_labels_match", .statement = "the selector label of a case structure reads as the values of the frame it shows: True, False, Error or No Error for a boolean or error selector, else the values in order as LabVIEW writes them, strings quoted, Default where the frame is the default", .check = .{ .vi = labelsMatch }, .expect = .{ .documents = 3, .violations = 3, .reason = "3 case structures whose shown frame's one value is the string of one zero byte, which the label shows as \"\"" } },
+    .{ .name = "selector_labels_match", .statement = "the selector label of a case structure reads as the values of the frame it shows: True, False, Error or No Error for a boolean or error selector, else the values in order as LabVIEW writes them, strings quoted, Default where the frame is the default", .check = .{ .vi = labelsMatch }, .expect = .{ .documents = 3, .violations = 3, .reason = "case structures whose shown frame's one value is the string of one zero byte, which the label shows as \"\"" } },
 };

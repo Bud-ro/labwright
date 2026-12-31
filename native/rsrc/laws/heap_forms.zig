@@ -60,5 +60,5 @@ fn splitUntyped(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "heaps_in_one_form", .statement = "every VI and control holds its front panel and block diagram in one form, both in it: FPHb and BDHb, FPHc and BDHc, or FPHP and BDHP; an LLB or a menu holds neither", .check = .{ .rsrc = oneForm } },
     .{ .name = "split_heaps_of_8_6", .statement = "every document whose heaps are in the split form was saved by LabVIEW 8.6.0", .check = .{ .vi = splitOf86 } },
-    .{ .name = "split_heaps_name_no_type", .statement = "no object of heaps in the split form names a type", .check = .{ .vi = splitUntyped }, .expect = .{ .documents = 73, .violations = 73, .reason = "one terminal in each of 73 documents names one: 23 case selector terminals, 21 terminals of built-in functions, 12 of subVIs and 17 others; why that one is not established" } },
+    .{ .name = "split_heaps_name_no_type", .statement = "no object of heaps in the split form names a type", .check = .{ .vi = splitUntyped }, .expect = .{ .documents = 73, .violations = 73, .reason = "a terminal of a document in the split form names one; why that one is not established" } },
 };
