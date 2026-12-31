@@ -1178,7 +1178,11 @@ typedef enum lw_glyph_node_arrow : uint8_t {
 // of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
 // of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the
 // cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its
-// right.
+// right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left
+// of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or
+// a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
+// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a
+// selector label; the stripes of the band of an event structure.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
   LW_PATTERN_ROLE_FILM_HOLES = 1,
@@ -1192,6 +1196,18 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_STRIP_METHOD = 9,
   LW_PATTERN_ROLE_BY_NAME_INPUT = 10,
   LW_PATTERN_ROLE_BY_NAME_OUTPUT = 11,
+  LW_PATTERN_ROLE_FOR_FOLD = 12,
+  LW_PATTERN_ROLE_WHILE_TOP_LEFT = 13,
+  LW_PATTERN_ROLE_WHILE_TOP_RIGHT = 14,
+  LW_PATTERN_ROLE_WHILE_BOTTOM_LEFT = 15,
+  LW_PATTERN_ROLE_WHILE_ARROW = 16,
+  LW_PATTERN_ROLE_HATCH = 17,
+  LW_PATTERN_ROLE_ERROR_HATCH = 18,
+  LW_PATTERN_ROLE_CASE_INSENSITIVE = 19,
+  LW_PATTERN_ROLE_SELECTOR_LEFT = 20,
+  LW_PATTERN_ROLE_SELECTOR_DOWN = 21,
+  LW_PATTERN_ROLE_SELECTOR_RIGHT = 22,
+  LW_PATTERN_ROLE_EVENT_STRIPES = 23,
 } lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
@@ -1671,7 +1687,7 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_TEXT = 2,
   // the arrow from a label to the object it is attached to
   LW_PAINT_PART_ARROW = 3,
-  // the strip of a selector label, without its text
+  // the strip of a selector label, without its text: its box, `rect`, filled in `color`
   LW_PAINT_PART_STRIP = 4,
   // the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
   // the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
@@ -1686,8 +1702,9 @@ typedef enum lw_paint_part : uint8_t {
   // it draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its
   // fg_color with its inside in its background_color, then each row of its down arrow; of a ring or an I/O
   // name under a constant, each row of the down arrow in its arrow part; of a node that grows, its area
-  // inside its border, then after its pieces each side of its border; of a wire, before it, each run of its
-  // margin in the background beneath it
+  // inside its border, then after its pieces each side of its border; of a structure, each line and band of
+  // its border; of a selector label, each line of its strip; of a wire, before it, each run of its margin in
+  // the background beneath it
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
@@ -1730,35 +1747,33 @@ typedef enum lw_paint_part : uint8_t {
 typedef uint32_t lw_paint_flags;
 // inside the frame a disable structure shows disabled
 #define LW_PAINT_FLAGS_DISABLED 0x1u
-// a case structure one of whose frames is chosen by no error
-#define LW_PAINT_FLAGS_ERROR_CASE 0x2u
 // a tunnel painted hollow
-#define LW_PAINT_FLAGS_HOLLOW 0x4u
+#define LW_PAINT_FLAGS_HOLLOW 0x2u
 // a tunnel painted with a dot in its middle
-#define LW_PAINT_FLAGS_CENTER_DOT 0x8u
+#define LW_PAINT_FLAGS_CENTER_DOT 0x4u
 // a terminal on a structure's border painted as the square a wire meets
-#define LW_PAINT_FLAGS_WIRE_TERMINAL 0x10u
+#define LW_PAINT_FLAGS_WIRE_TERMINAL 0x8u
 // a terminal on a structure's border painted as the picture its term_bmps names
-#define LW_PAINT_FLAGS_GLYPH 0x20u
+#define LW_PAINT_FLAGS_GLYPH 0x10u
 // one of the boxes in which an array shell wraps its elements; `rect` is the box
-#define LW_PAINT_FLAGS_SHELL_WRAP 0x40u
+#define LW_PAINT_FLAGS_SHELL_WRAP 0x20u
 // a label of a front panel, whose text the row of the whole paints
-#define LW_PAINT_FLAGS_LABEL 0x80u
+#define LW_PAINT_FLAGS_LABEL 0x40u
 // a disable structure that shows a disabled frame
-#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x100u
+#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x80u
 // a coercion dot on the top edge of its terminal, pointing down
-#define LW_PAINT_FLAGS_FROM_TOP 0x200u
+#define LW_PAINT_FLAGS_FROM_TOP 0x100u
 // a coercion dot on the bottom edge of its terminal, pointing up
-#define LW_PAINT_FLAGS_FROM_BOTTOM 0x400u
+#define LW_PAINT_FLAGS_FROM_BOTTOM 0x200u
 // a row arrow of the shape LabVIEW 2024 and later draws
-#define LW_PAINT_FLAGS_ROUNDED 0x800u
+#define LW_PAINT_FLAGS_ROUNDED 0x400u
 // a node drawn as rows inside a border, in `color`
-#define LW_PAINT_FLAGS_ROWS 0x1000u
+#define LW_PAINT_FLAGS_ROWS 0x800u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x2000u
-#define LW_PAINT_FLAGS_UNUSED_14 0xffffc000u
-#define LW_PAINT_FLAGS_UNUSED_14_SHIFT 14
+#define LW_PAINT_FLAGS_CELL 0x1000u
+#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
+#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -2878,12 +2893,18 @@ struct lw_catalog_glyph_node {
   uint8_t arrow_height;
 };
 
-// A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
-// black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.` white,
+// `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 struct lw_catalog_pattern {
   lw_pattern_role role;
   uint8_t width;
   lw_slice_u8 letters;
+  // one row of letters, each row of pixels below another taking it from a column further right
+  bool slant;
+  // repeated from the heap's origin moved by a phase that is one for each picture and role and that no stored
+  // field gives
+  bool unstored_phase;
 };
 
 // The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
@@ -3730,7 +3751,8 @@ struct lw_paint {
   const lw_object *wire;
   // of an arrow, the object it points at
   const lw_object *target;
-  // of an arrow, where the object it points at lies
+  // of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
+  // repeat
   lw_rect target_rect;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   // value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an
@@ -3740,10 +3762,10 @@ struct lw_paint {
   // its element there; of a node drawn as rows, that of its border, and of another node that
   // `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
-  // color, and of the text of a node drawn as rows, that of the text; of a pattern, the struct_color of its
-  // sequence; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal
-  // icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's
-  // border; the default where the row takes no such color
+  // color, and of the text of a node drawn as rows, that of the text; of a pattern, that of its letters `g`;
+  // of a strip, white; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a
+  // terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of
+  // its node's border; the default where the row takes no such color
   lw_color color;
 };
 
@@ -5519,11 +5541,13 @@ static_assert(offsetof(lw_catalog_glyph_node, arrow) == 27, "lw_catalog_glyph_no
 static_assert(offsetof(lw_catalog_glyph_node, arrow_inset) == 28, "lw_catalog_glyph_node.arrow_inset");
 static_assert(offsetof(lw_catalog_glyph_node, arrow_width) == 29, "lw_catalog_glyph_node.arrow_width");
 static_assert(offsetof(lw_catalog_glyph_node, arrow_height) == 30, "lw_catalog_glyph_node.arrow_height");
-static_assert(sizeof(lw_catalog_pattern) == 24, "lw_catalog_pattern");
+static_assert(sizeof(lw_catalog_pattern) == 32, "lw_catalog_pattern");
 static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
 static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");
 static_assert(offsetof(lw_catalog_pattern, width) == 1, "lw_catalog_pattern.width");
 static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
+static_assert(offsetof(lw_catalog_pattern, slant) == 24, "lw_catalog_pattern.slant");
+static_assert(offsetof(lw_catalog_pattern, unstored_phase) == 25, "lw_catalog_pattern.unstored_phase");
 static_assert(sizeof(lw_catalog_wire_band) == 6, "lw_catalog_wire_band");
 static_assert(alignof(lw_catalog_wire_band) == 2, "lw_catalog_wire_band");
 static_assert(offsetof(lw_catalog_wire_band, look) == 0, "lw_catalog_wire_band.look");

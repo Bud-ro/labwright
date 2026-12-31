@@ -953,7 +953,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
             .fill => {
-                if (lw.catalog.growNode(p.object.class) != null or p.object.class == .flat_sequence or p.object.class == .stacked_sequence or p.object.kind == .wire) continue;
+                if (lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.kind == .wire) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
@@ -1396,21 +1396,75 @@ const GrownPicture = struct {
     }
 };
 
-/// DRAFT: The border the rows of a flat or stacked sequence compose over its area, its patterns and fills in their
-/// order; transparent where none draws.
-const FilmPicture = struct {
+/// DRAFT: The phase each pattern of `catalog.patterns` repeated from a point the file does not store is drawn in
+/// in a picture: of the offsets from the heap's origin, the one at which the pixels its rows draw are most often of
+/// the color most pixels of the same letter are; zero for a pattern no row draws.
+const Phases = struct {
+    at: [lw.catalog.patterns.len][2]i64 = @splat(.{ 0, 0 }),
+
+    const inks = 8;
+
+    fn of(f: Framed, paints: []const lw.geometry.Paint) Phases {
+        var out: Phases = .{};
+        for (lw.catalog.patterns, 0..) |pat, k| {
+            if (!pat.unstored_phase) continue;
+            const rows: i64 = if (pat.slant) 1 else @intCast(pat.letters.len / pat.width);
+            var best: u64 = 0;
+            var dy: i64 = 0;
+            while (dy < rows) : (dy += 1) {
+                var dx: i64 = 0;
+                while (dx < pat.width) : (dx += 1) {
+                    var held: [4][inks]struct { color: u32 = 0, count: u64 = 0 } = @splat(@splat(.{}));
+                    for (paints) |p| {
+                        if (p.part != .pattern or p.icon != k or p.flags.disabled) continue;
+                        var y: i64 = p.rect.top;
+                        while (y < p.rect.bottom) : (y += 1) {
+                            var x: i64 = p.rect.left;
+                            while (x < p.rect.right) : (x += 1) {
+                                const letter = std.mem.findScalar(u8, " #.g", pat.letterAt(x + dx - p.target_rect.left, y + dy - p.target_rect.top)).?;
+                                const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                                for (&held[letter]) |*h| {
+                                    if (h.count != 0 and h.color != drawn) continue;
+                                    h.color = drawn;
+                                    h.count += 1;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    var score: u64 = 0;
+                    for (held) |l| {
+                        var most: u64 = 0;
+                        for (l) |h| most = @max(most, h.count);
+                        score += most;
+                    }
+                    if (score > best) {
+                        best = score;
+                        out.at[k] = .{ dx, dy };
+                    }
+                }
+            }
+        }
+        return out;
+    }
+};
+
+/// DRAFT: The border the rows that follow the whole row of a structure compose over its area, its patterns and fills
+/// in their order, each pattern repeated from the point its row names moved by its phase in `phases`; transparent
+/// where none draws.
+const BorderPicture = struct {
     pixels: []u32,
     w: i64,
     h: i64,
 
     const transparent = 0xff000000;
 
-    fn of(gpa: std.mem.Allocator, rows: []const lw.geometry.Paint) FilmPicture {
+    fn of(gpa: std.mem.Allocator, rows: []const lw.geometry.Paint, phases: Phases) BorderPicture {
         const a = rows[0].object.area;
-        const g: FilmPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
+        const g: BorderPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
         @memset(g.pixels, transparent);
         for (rows[1..]) |r| {
-            const ink = r.color.stored() orelse continue;
+            const ink = r.color.stored() orelse transparent;
             var y: i64 = r.rect.top;
             while (y < r.rect.bottom) : (y += 1) {
                 var x: i64 = r.rect.left;
@@ -1419,9 +1473,8 @@ const FilmPicture = struct {
                         .fill => ink,
                         .pattern => c: {
                             const p = lw.catalog.patterns[r.icon];
-                            const rows_of: i64 = @intCast(p.letters.len / p.width);
-                            const letter = p.letters[@intCast(@mod(y - r.rect.top, rows_of) * p.width + @mod(x - r.rect.left, @as(i64, p.width)))];
-                            break :c switch (letter) {
+                            const phase = phases.at[r.icon];
+                            break :c switch (p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top)) {
                                 '#' => black,
                                 '.' => white,
                                 'g' => ink,
@@ -1432,45 +1485,98 @@ const FilmPicture = struct {
                     };
                     const px = x - a.left;
                     const py = y - a.top;
-                    if (px >= 0 and py >= 0 and px < g.w and py < g.h) g.pixels[@intCast(py * g.w + px)] = c;
+                    if (c != transparent and px >= 0 and py >= 0 and px < g.w and py < g.h) g.pixels[@intCast(py * g.w + px)] = c;
                 }
             }
         }
         return g;
     }
+
+    fn width(g: BorderPicture) i64 {
+        return g.w;
+    }
+
+    fn height(g: BorderPicture) i64 {
+        return g.h;
+    }
+
+    fn shows(g: BorderPicture, x: i64, y: i64) bool {
+        if (x < 0 or y < 0 or x >= g.w or y >= g.h) return false;
+        return g.pixels[@intCast(y * g.w + x)] != transparent;
+    }
+
+    fn color(g: BorderPicture, x: i64, y: i64) u32 {
+        return g.pixels[@intCast(y * g.w + x)];
+    }
+
+    fn outline(_: BorderPicture, _: i64, _: i64) bool {
+        return false;
+    }
 };
 
-fn filmBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    if (f.frame == .none) return ctx.skip();
-    const paints = f.vi.block_diagram.paint.items();
-    for (paints, 0..) |p, k| {
-        const o = p.object;
-        if (p.part != .whole or p.flags.disabled or (o.class != .flat_sequence and o.class != .stacked_sequence)) continue;
-        var end = k + 1;
-        while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
-        if (end == k + 1) continue;
-        const picture: FilmPicture = .of(ctx.gpa, paints[k..end]);
-        defer ctx.gpa.free(picture.pixels);
-        ctx.judged += 1;
-        var wrong: u32 = 0;
-        var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } = .{};
+/// DRAFT: Where the border `picture` of `o` is drawn otherwise: of its pixels that no row of `later` but the frames
+/// of `o` covers, those not drawn in the color most pixels of their color in the picture are drawn in; and the first.
+fn mostlyMisdrawn(f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: BorderPicture) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
+    const Count = struct { color: u32 = 0, drawn: [Phases.inks]struct { color: u32 = 0, count: u32 = 0 } = @splat(.{}) };
+    var counts: [max_icon_colors]Count = undefined;
+    var held: usize = 0;
+    var out: @typeInfo(@TypeOf(mostlyMisdrawn)).@"fn".return_type.? = .{};
+    for (0..2) |pass| {
         var y: i64 = 0;
         while (y < picture.h) : (y += 1) {
             var x: i64 = 0;
             while (x < picture.w) : (x += 1) {
-                const color = picture.pixels[@intCast(y * picture.w + x)];
-                if (color == FilmPicture.transparent) continue;
-                const hx = o.area.left + x;
-                const hy = o.area.top + y;
-                if (coveredOutside(paints[end..], o, hx, hy)) continue;
-                const drawn = f.pic.at(hx + f.ox, hy + f.oy) orelse continue;
-                if (drawn == color) continue;
-                if (wrong == 0) first = .{ .x = x, .y = y, .drawn = drawn, .color = color };
-                wrong += 1;
+                if (!picture.shows(x, y)) continue;
+                const color = picture.color(x, y);
+                if (coveredOutside(later, o, o.area.left + x, o.area.top + y)) continue;
+                const drawn = f.pic.at(o.area.left + x + f.ox, o.area.top + y + f.oy) orelse continue;
+                const c = for (counts[0..held]) |*c| {
+                    if (c.color == color) break c;
+                } else c: {
+                    if (held == counts.len) continue;
+                    counts[held] = .{ .color = color };
+                    held += 1;
+                    break :c &counts[held - 1];
+                };
+                if (pass == 0) {
+                    for (&c.drawn) |*d| {
+                        if (d.count != 0 and d.color != drawn) continue;
+                        d.color = drawn;
+                        d.count += 1;
+                        break;
+                    }
+                    continue;
+                }
+                var most = c.drawn[0];
+                for (c.drawn[1..]) |d| {
+                    if (d.count > most.count) most = d;
+                }
+                if (drawn == most.color) continue;
+                if (out.wrong == 0) out = .{ .x = x, .y = y, .drawn = drawn, .color = color };
+                out.wrong += 1;
             }
         }
-        if (wrong > 0) ctx.fail("the border of {t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ o.class, o.oid, o.area, wrong, first.drawn, first.x, first.y, first.color });
+    }
+    return out;
+}
+
+fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var phases: ?Phases = null;
+    for (paints, 0..) |p, k| {
+        const o = p.object;
+        if (p.part != .whole or p.flags.disabled or !o.kind.is(lw.tree.Structure)) continue;
+        var end = k + 1;
+        while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
+        if (end == k + 1) continue;
+        if (phases == null) phases = .of(f, paints);
+        const picture: BorderPicture = .of(ctx.gpa, paints[k..end], phases.?);
+        defer ctx.gpa.free(picture.pixels);
+        ctx.judged += 1;
+        const m = mostlyMisdrawn(f, paints[end..], o, picture);
+        if (m.wrong > 0) ctx.fail("the border of {t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ o.class, o.oid, o.area, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
 }
@@ -1567,8 +1673,7 @@ const GlyphPicture = struct {
                     while (y < r.rect.bottom - r.rect.top) : (y += 1) {
                         var x: i64 = 0;
                         while (x < r.rect.right - r.rect.left) : (x += 1) {
-                            const at: usize = @intCast(@mod(y, @divExact(@as(i64, @intCast(pat.letters.len)), pat.width)) * pat.width + @mod(x, pat.width));
-                            switch (pat.letters[at]) {
+                            switch (pat.letterAt(r.rect.left + x - r.target_rect.left, r.rect.top + y - r.target_rect.top)) {
                                 '#' => v.set(x0 + x, y0 + y, black),
                                 '.' => v.set(x0 + x, y0 + y, white),
                                 'g' => v.set(x0 + x, y0 + y, r.color.stored() orelse black),
@@ -1627,7 +1732,7 @@ fn glyphNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         const picture: GlyphPicture = .of(ctx, &inflater, paints[k..end], name);
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
-        const m = misdrawn(f, paints[end..], a.left, a.top, picture);
+        const m = misdrawn(f, paints[end..], null, a.left, a.top, picture);
         if (m.wrong > 0) ctx.fail("{t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, a, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
@@ -1714,7 +1819,7 @@ fn iconTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         if (end == k + 1) continue;
         const picture: IconTerminalPicture = .of(ctx, &inflater, paints[k..end]);
         ctx.judged += 1;
-        const m = misdrawn(f, paints[end..], p.object.area.left, p.object.area.top, picture);
+        const m = misdrawn(f, paints[end..], null, p.object.area.left, p.object.area.top, picture);
         if (m.wrong > 0) ctx.fail("panel terminal {d} of {t} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.oid, controlClass(p.object), p.object.area, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
@@ -1729,7 +1834,7 @@ fn controlClass(o: *const Object) Object.Class {
 /// DRAFT: Where a picture is drawn otherwise than at the top left `left`, `top` of the heap: of its opaque pixels
 /// that no row of `later` covers, those not drawn in the one color that each color of the picture, its outline
 /// apart from the rest, is drawn in where it first is; and the first of them.
-fn misdrawn(f: Framed, later: []const lw.geometry.Paint, left: i64, top: i64, picture: anytype) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
+fn misdrawn(f: Framed, later: []const lw.geometry.Paint, owner: ?*const Object, left: i64, top: i64, picture: anytype) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
     var inks: [max_icon_colors]struct { color: u32, outline: bool, drawn: u32 } = undefined;
     var held: usize = 0;
     var out: @typeInfo(@TypeOf(misdrawn)).@"fn".return_type.? = .{};
@@ -1740,7 +1845,7 @@ fn misdrawn(f: Framed, later: []const lw.geometry.Paint, left: i64, top: i64, pi
             if (!picture.shows(x, y)) continue;
             const color = picture.color(x, y);
             const outline = picture.outline(x, y);
-            if (coveredBy(later, left + x, top + y)) continue;
+            if (if (owner) |o| coveredOutside(later, o, left + x, top + y) else coveredBy(later, left + x, top + y)) continue;
             const drawn = f.pic.at(left + x + f.ox, top + y + f.oy) orelse continue;
             const ink = for (inks[0..held]) |i| {
                 if (i.color == color and i.outline == outline) break i.drawn;
@@ -1771,7 +1876,7 @@ fn functionIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         defer icon.over_white.deinit(ctx.gpa);
         defer icon.over_black.deinit(ctx.gpa);
         ctx.judged += 1;
-        const m = misdrawn(f, paints[k + 1 ..], p.rect.left, p.rect.top, icon);
+        const m = misdrawn(f, paints[k + 1 ..], null, p.rect.left, p.rect.top, icon);
         if (m.wrong > 0) ctx.fail("the icon of {t} {d} of function {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, lw.catalog.function_icons[p.icon].function, p.rect, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
@@ -1788,7 +1893,7 @@ fn grownIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         const picture: GrownPicture = .of(ctx.gpa, paints[k..end]);
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
-        const m = misdrawn(f, paints[end..], p.object.area.left, p.object.area.top, picture);
+        const m = misdrawn(f, paints[end..], null, p.object.area.left, p.object.area.top, picture);
         if (m.wrong > 0) ctx.fail("{t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, p.object.area, m.wrong, m.drawn, m.x, m.y, m.color });
     }
     if (ctx.judged == 0) ctx.skip();
@@ -1807,7 +1912,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, then the sides of its border, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 26, .violations = 33, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
     .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control and the image of its frame part, the letters of `catalog.terminal_frames` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 19, .violations = 34, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; types and refnums for which the table gives no glyph; and wires across a terminal" } },
     .{ .name = "snippet_glyph_nodes", .statement = "in a snippet whose picture frames its content, each local, global or shared variable and VI Server Reference outside a disabled frame for whose class, scope and direction `catalog.glyph_nodes` gives a row and whose name the paint list paints is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row, its patterns and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = glyphNodes }, .expect = .{ .documents = 4, .violations = 4, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross" } },
-    .{ .name = "snippet_film_borders", .statement = "in a snippet whose picture frames its content, the border of each flat or stacked sequence outside a disabled frame is drawn as its patterns and fills of the paint list compose it, its bands with their holes, its sides with their caps and the separators between the frames of a flat sequence, in black, white and its struct_color: every pixel the border draws that no later row of the paint list but the frames of the sequence covers", .check = .{ .file = filmBorders }, .expect = .{ .documents = 4, .violations = 5, .reason = "renders in the colors of another set, a gray other than the struct_color or a black a step lighter" } },
+    .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the one phase for the picture that agrees best, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 141, .violations = 195, .reason = "pictures of border terminals no row paints, the timeout of an event structure and the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; and borders a wire or node is drawn across" } },
     .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node outside a disabled frame that is linked to no control draws the picture of `catalog.patterns` for each terminal of its reference or its error cluster, in that terminal's area, and for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 13, .violations = 120, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 1, .violations = 1, .reason = "icons filled white for a cause not established" } },
@@ -1829,7 +1934,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 37, .violations = 50, .reason = "ends on the strip by which a cluster enters a Bundle or Bundle By Name node, left of its area, where the attach lies left of its middle; ends on terminals of By Name nodes in snippets of the third frame; and ends no run meets" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 12, .violations = 20, .reason = "snippets that draw no coercion dot, or draw it elsewhere on its terminal" } },
     .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
-    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of `catalog.wire_bands` for the look draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 69, .violations = 217, .reason = "wires 5 pixels wide, of refnums of LabVIEW classes and of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
+    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of `catalog.wire_bands` for the look draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 68, .violations = 216, .reason = "wires 5 pixels wide, of refnums of LabVIEW classes and of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
     .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of the band of its look", .check = .{ .file = wireMargins }, .expect = .{ .documents = 89, .violations = 254, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as the terminals on the borders of event structures that the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
     .{ .name = "snippet_wire_lines", .statement = "in a snippet whose picture frames its content, each shown wire drawn along its route over whose margin the paint list paints fills of another color, the two lines of a waveform, is drawn with them: of the points `snippet_wire_looks` judges, at least 90 percent have that color in the first and the last row of the band of its look", .check = .{ .file = wireLines } },
     .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 77, .violations = 804, .reason = "wires drawn in the colors of another set; error clusters drawn striped; typed refnums nested deeply and refnums of LabVIEW classes in colors of their own; and others for causes not established" } },

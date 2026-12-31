@@ -10,12 +10,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
-        LwObjectClass,
         LwDocSource,
         LwDocument,
         LwException,
         LwPaintPart,
-        LwWireLook;
+        LwWireLook,
+        lwCatalog;
 
 import 'diagram_scene.dart';
 
@@ -44,87 +44,79 @@ class BdRaster {
   );
 }
 
-GlobalHatchOffset deriveHatchOffset({
+/// The phase of each pattern the paint list repeats from a point the file does not store, by its row of the
+/// catalog's patterns: of the offsets from the heap's origin, the one at which the reference pixels its rows cover
+/// are most often of the color most pixels of the same letter are.
+Map<int, GlobalHatchOffset> derivePatternPhases({
   required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
   required Uint8List referenceRgba,
   required int width,
   required int height,
-  required bool errorStyle,
 }) {
-  final errorOids = scene.errorCaseOids;
-  final tile = errorStyle ? kBdErrorHatch : kBdStructureHatch;
-  final pyRange = errorStyle ? 1 : 4;
-  final score = List.generate(4, (_) => List.filled(4, 0));
-  var samples = 0;
-  for (final frame in scene.drawable) {
-    if (frame.structure == null || frame.cls != LwObjectClass.caseStructure)
-      continue;
-    if (errorOids.contains(frame.oid) != errorStyle) continue;
-    final bounds = frame.bounds;
-    if (bounds == null) continue;
-    final left = bounds.left.toInt(), top = bounds.top.toInt();
-    final right = bounds.right.toInt(), bottom = bounds.bottom.toInt();
-    for (var y = top; y <= bottom; y++) {
-      for (var x = left; x <= right; x++) {
-        final inset = math.min(
-          math.min(x - left, right - x),
-          math.min(y - top, bottom - y),
-        );
-        if (inset < 1 || inset > kBdHatchBand) continue;
-        final rx =
-            ((x - raster.content.left) * registration.scale + registration.dx)
-                .round();
-        final ry =
-            ((y - raster.content.top) * registration.scale + registration.dy)
-                .round();
-        if (rx < 0 || ry < 0 || rx >= width || ry >= height) continue;
-        final i = (ry * width + rx) * 4;
-        final red = referenceRgba[i],
-            green = referenceRgba[i + 1],
-            blue = referenceRgba[i + 2];
-        final bool dark;
-        if (errorStyle) {
-          final isField = green > 200 && red < 200 && blue < 200;
-          final isStripe =
-              !isField &&
-              (red - blue).abs() < 30 &&
-              green < 200 &&
-              red > 90 &&
-              red < 170;
-          if (!isField && !isStripe) continue;
-          dark = isStripe;
-        } else {
-          dark = (red + green + blue) ~/ 3 < 110;
-        }
-        samples++;
-        for (var py = 0; py < pyRange; py++) {
-          for (var px = 0; px < 4; px++) {
-            final ink = tile[(y + py) & 3][(x + px) & 3] == '#';
-            score[py][px] += ink == dark ? 1 : -1;
+  final phases = <int, GlobalHatchOffset>{};
+  final patterns = lwCatalog.patterns;
+  for (var k = 0; k < patterns.length; k++) {
+    final pattern = patterns[k];
+    if (!pattern.unstoredPhase) continue;
+    final rows = [
+      for (final item in scene.paint)
+        if (item.part == LwPaintPart.pattern &&
+            item.icon == k &&
+            !item.flags.disabled)
+          item,
+    ];
+    if (rows.isEmpty) continue;
+    final letters = pattern.letters, w = pattern.width;
+    final tall = pattern.slant ? 1 : letters.length ~/ w;
+    var best = -1;
+    var phase = kNoHatchOffset;
+    for (var dy = 0; dy < tall; dy++) {
+      for (var dx = 0; dx < w; dx++) {
+        final held = <String, Map<int, int>>{};
+        for (final item in rows) {
+          final r = item.rect;
+          for (var y = r.top; y < r.bottom; y++) {
+            final ry =
+                ((y - raster.content.top) * registration.scale +
+                        registration.dy)
+                    .round();
+            if (ry < 0 || ry >= height) continue;
+            final ty = y + dy - item.targetRect.top;
+            for (var x = r.left; x < r.right; x++) {
+              final rx =
+                  ((x - raster.content.left) * registration.scale +
+                          registration.dx)
+                      .round();
+              if (rx < 0 || rx >= width) continue;
+              final tx = x + dx - item.targetRect.left;
+              final letter = pattern.slant
+                  ? letters[(tx + ty) % w]
+                  : letters[ty % tall * w + tx % w];
+              final i = (ry * width + rx) * 4;
+              final c =
+                  referenceRgba[i] << 16 |
+                  referenceRgba[i + 1] << 8 |
+                  referenceRgba[i + 2];
+              final counts = held[letter] ??= {};
+              counts[c] = (counts[c] ?? 0) + 1;
+            }
           }
         }
+        var score = 0;
+        for (final counts in held.values) {
+          score += counts.values.fold(0, math.max);
+        }
+        if (score > best) {
+          best = score;
+          phase = (x: dx, y: dy);
+        }
       }
     }
+    phases[k] = phase;
   }
-  if (samples == 0) return kNoHatchOffset;
-  var bestX = 0, bestY = 0, best = -samples - 1, second = -samples - 1;
-  for (var py = 0; py < pyRange; py++) {
-    for (var px = 0; px < 4; px++) {
-      final cellScore = score[py][px];
-      if (cellScore > best) {
-        second = best;
-        best = cellScore;
-        bestX = px;
-        bestY = py;
-      } else if (cellScore > second) {
-        second = cellScore;
-      }
-    }
-  }
-  if (best < samples ~/ 2 || best == second) return kNoHatchOffset;
-  return (x: bestX, y: bestY);
+  return phases;
 }
 
 GlobalHatchOffset deriveWireCycleOffset({
@@ -1517,18 +1509,15 @@ class _BdOracleViewState extends State<BdOracleView>
     );
     var style = const BdRenderStyle();
     if (snippet) {
-      GlobalHatchOffset derive({required bool errorStyle}) => deriveHatchOffset(
-        scene: scene,
-        raster: raster!,
-        registration: result.registration,
-        referenceRgba: result.referenceRgba,
-        width: reference.image.width,
-        height: reference.image.height,
-        errorStyle: errorStyle,
-      );
       style = BdRenderStyle(
-        hatchOffset: derive(errorStyle: false),
-        errorHatchOffset: derive(errorStyle: true),
+        patternPhases: derivePatternPhases(
+          scene: scene,
+          raster: raster,
+          registration: result.registration,
+          referenceRgba: result.referenceRgba,
+          width: reference.image.width,
+          height: reference.image.height,
+        ),
         wireCycleOffset: deriveWireCycleOffset(
           scene: scene,
           raster: raster,
@@ -1546,8 +1535,7 @@ class _BdOracleViewState extends State<BdOracleView>
           height: reference.image.height,
         ),
       );
-      if (style.hatchOffset != kNoHatchOffset ||
-          style.errorHatchOffset != kNoHatchOffset ||
+      if (style.patternPhases.values.any((p) => p != kNoHatchOffset) ||
           style.wireCycleOffset != kNoHatchOffset ||
           style.errorBraidOffset != kNoHatchOffset) {
         final rephased = await render(

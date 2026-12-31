@@ -1602,7 +1602,11 @@ enum LwGlyphNodeArrow {
 /// of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
 /// of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of
 /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at
-/// its right.
+/// its right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom
+/// left of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case
+/// structure or a disable structure, and of a case structure whose selector carries an error cluster; the
+/// badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of
+/// the strip of a selector label; the stripes of the band of an event structure.
 enum LwPatternRole {
   filmBand,
   filmHoles,
@@ -1616,6 +1620,18 @@ enum LwPatternRole {
   stripMethod,
   byNameInput,
   byNameOutput,
+  forFold,
+  whileTopLeft,
+  whileTopRight,
+  whileBottomLeft,
+  whileArrow,
+  hatch,
+  errorHatch,
+  caseInsensitive,
+  selectorLeft,
+  selectorDown,
+  selectorRight,
+  eventStripes,
   ;
 
   int get value => index;
@@ -2369,7 +2385,7 @@ enum LwPaintPart {
   /// the arrow from a label to the object it is attached to
   arrow,
 
-  /// the strip of a selector label, without its text
+  /// the strip of a selector label, without its text: its box, `rect`, filled in `color`
   strip,
 
   /// the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
@@ -2387,8 +2403,9 @@ enum LwPaintPart {
   /// inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
   /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a
   /// constant, each row of the down arrow in its arrow part; of a node that grows, its area inside its border,
-  /// then after its pieces each side of its border; of a wire, before it, each run of its margin in the
-  /// background beneath it
+  /// then after its pieces each side of its border; of a structure, each line and band of its border; of a
+  /// selector label, each line of its strip; of a wire, before it, each run of its margin in the background
+  /// beneath it
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
@@ -2447,46 +2464,43 @@ extension type const LwPaintFlags(int bits) {
   /// inside the frame a disable structure shows disabled
   bool get disabled => bits & 1 != 0;
 
-  /// a case structure one of whose frames is chosen by no error
-  bool get errorCase => bits & 2 != 0;
-
   /// a tunnel painted hollow
-  bool get hollow => bits & 4 != 0;
+  bool get hollow => bits & 2 != 0;
 
   /// a tunnel painted with a dot in its middle
-  bool get centerDot => bits & 8 != 0;
+  bool get centerDot => bits & 4 != 0;
 
   /// a terminal on a structure's border painted as the square a wire meets
-  bool get wireTerminal => bits & 16 != 0;
+  bool get wireTerminal => bits & 8 != 0;
 
   /// a terminal on a structure's border painted as the picture its term_bmps names
-  bool get glyph => bits & 32 != 0;
+  bool get glyph => bits & 16 != 0;
 
   /// one of the boxes in which an array shell wraps its elements; `rect` is the box
-  bool get shellWrap => bits & 64 != 0;
+  bool get shellWrap => bits & 32 != 0;
 
   /// a label of a front panel, whose text the row of the whole paints
-  bool get label => bits & 128 != 0;
+  bool get label => bits & 64 != 0;
 
   /// a disable structure that shows a disabled frame
-  bool get showsDisabled => bits & 256 != 0;
+  bool get showsDisabled => bits & 128 != 0;
 
   /// a coercion dot on the top edge of its terminal, pointing down
-  bool get fromTop => bits & 512 != 0;
+  bool get fromTop => bits & 256 != 0;
 
   /// a coercion dot on the bottom edge of its terminal, pointing up
-  bool get fromBottom => bits & 1024 != 0;
+  bool get fromBottom => bits & 512 != 0;
 
   /// a row arrow of the shape LabVIEW 2024 and later draws
-  bool get rounded => bits & 2048 != 0;
+  bool get rounded => bits & 1024 != 0;
 
   /// a node drawn as rows inside a border, in `color`
-  bool get rows => bits & 4096 != 0;
+  bool get rows => bits & 2048 != 0;
 
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 8192 != 0;
-  int get unused14 => bits >> 14 & 262143;
+  bool get cell => bits & 4096 != 0;
+  int get unused13 => bits >> 13 & 524287;
 }
 
 /// Values not named here are kept as they are.
@@ -3255,7 +3269,7 @@ final class LwCatalog extends LwView {
       LwSlice<LwCatalogGlyphNode>._(address + 424, 32, LwCatalogGlyphNode._, _owner);
 
   /// the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
-  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 440, 24, LwCatalogPattern._, _owner);
+  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 440, 32, LwCatalogPattern._, _owner);
 
   /// the rows across its route each look of wire draws in
   List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 456, 6, LwCatalogWireBand._, _owner);
@@ -4484,10 +4498,15 @@ final class LwCatalogPatternStruct extends Struct {
   @Uint8()
   external int width;
   external LwSliceStruct letters;
+  @Bool()
+  external bool slant;
+  @Bool()
+  external bool unstoredPhase;
 }
 
-/// A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters,
-/// `#` black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+/// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.`
+/// white, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+/// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 final class LwCatalogPattern extends LwView {
   LwCatalogPattern._(super.address, super.owner) : super._();
 
@@ -4495,8 +4514,21 @@ final class LwCatalogPattern extends LwView {
   int get width => _u8(address + 1);
   String get letters => _text(address + 8);
 
+  /// one row of letters, each row of pixels below another taking it from a column further right
+  bool get slant => _u8(address + 24) != 0;
+
+  /// repeated from the heap's origin moved by a phase that is one for each picture and role and that no stored
+  /// field gives
+  bool get unstoredPhase => _u8(address + 25) != 0;
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('role', role), ('width', width), ('letters', letters)];
+  List<(String, Object?)> get memberValues => [
+    ('role', role),
+    ('width', width),
+    ('letters', letters),
+    ('slant', slant),
+    ('unstored_phase', unstoredPhase),
+  ];
 }
 
 final class LwCatalogWireBandStruct extends Struct {
@@ -6964,7 +6996,8 @@ final class LwPaint extends LwView {
   /// of an arrow, the object it points at
   LwObject? get target => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
-  /// of an arrow, where the object it points at lies
+  /// of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
+  /// repeat
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
   /// the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
@@ -6975,10 +7008,10 @@ final class LwPaint extends LwView {
   /// element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills`
   /// gives for its class; of a structure, the background of the frame it shows, which fills its interior, and
   /// of a formula or script node, the background_color behind its text; of a fill, its color, and of the text
-  /// of a node drawn as rows, that of the text; of a pattern, the struct_color of its sequence; of a type
-  /// glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel
-  /// terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
-  /// where the row takes no such color
+  /// of a node drawn as rows, that of the text; of a pattern, that of its letters `g`; of a strip, white; of a
+  /// type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its
+  /// panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the
+  /// default where the row takes no such color
   LwColor get color => LwColor._(address + 48, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.

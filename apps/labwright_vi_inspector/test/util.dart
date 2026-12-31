@@ -380,6 +380,7 @@ Uint8List demoViImage({String name = 'demo.vi'}) => rsrcImage([
         whileLoop(
           2,
           (10, 10, 160, 260),
+          structColor: 0x7F7F7F,
           objects: [
             element(_subViCallClass, 3, [
               ...labelField(4, 'Acquire.vi', (-17, 0, 0, 60)),

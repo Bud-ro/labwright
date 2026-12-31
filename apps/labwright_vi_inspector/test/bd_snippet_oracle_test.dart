@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwObjectClass, LwTypeCode;
+    show LwObjectClass, LwPaintPart, LwPatternRole, LwTypeCode, lwCatalog;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
@@ -120,11 +120,7 @@ void main() {
         ('strip-corner-br', 1334, 1142, 6, 9),
         ('strip-div-top', 1244, 858, 16, 4),
         ('strip-div-bot', 1244, 1140, 16, 4),
-        ('disable-left', 707, 1030, 3, 13),
         ('disable-tunnel', 707, 1043, 9, 9),
-        ('disable-right', 848, 1030, 3, 16),
-        ('disable-bottom', 730, 1097, 24, 3),
-        ('disable-top', 770, 1008, 24, 1),
       ],
     };
     final pngs = expected.keys.map(snippetPng);
@@ -175,97 +171,104 @@ void main() {
     });
   }, tags: 'corpus');
 
-  testWidgets('hatch phase derives per capture and rephases to the reference', (
-    tester,
-  ) async {
-    const expected = {
-      'crc8.png': ((x: 0, y: 0), 716, 0.95),
-      'fg.png': ((x: 0, y: 2), 128, 0.95),
-      'MD5.png': ((x: 2, y: 2), 5720, 0.95),
-    };
-    final pngs = expected.keys.map(snippetPng);
-    await loadRealTextFont();
-    await tester.runAsync(() async {
-      for (final f in pngs) {
-        final name = f.path.split('/').last;
-        final (want, caseOid, floor) = expected[name]!;
-        final bytes = f.readAsBytesSync();
-        final table = tablesOfPng(bytes)!;
-        final scene = BdScene(table);
-        Future<(BdRaster, BdOracleResult)> render(GlobalHatchOffset off) async {
-          final raster = (await rasterizeBlockDiagram(
-            table,
-            scale: 1.0,
-            margin: 2,
-            style: BdRenderStyle(hatchOffset: off),
-          ))!;
-          final reference = await decodeReferenceImage(bytes);
-          final result = await compareToReference(
-            raster.image,
-            reference.image,
-            lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(scene, raster),
-            exactRects: bdFunctionIconRects(scene, raster),
-          );
-          reference.image.dispose();
-          return (raster, result);
-        }
-
-        final (raster, result) = await render(kNoHatchOffset);
-        final derived = deriveHatchOffset(
-          scene: scene,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: result.reference.width,
-          height: result.reference.height,
-          errorStyle: false,
-        );
-        expect(derived, want, reason: '$name derived offset');
-
-        final (raster2, result2) = await render(derived);
-        final w = result2.reference.width, h = result2.reference.height;
-        final refB = result2.referenceRgba;
-        final ourB = (await result2.fitted.toByteData())!.buffer.asUint8List();
-        bool dark(Uint8List im, int x, int y) {
-          final i = (y * w + x) * 4;
-          return (im[i] + im[i + 1] + im[i + 2]) ~/ 3 < 110;
-        }
-
-        final box = table.byOid[caseOid]!.bounds!;
-        final b = (
-          left: box.left.toInt(),
-          top: box.top.toInt(),
-          right: box.right.toInt(),
-          bottom: box.bottom.toInt(),
-        );
-        var same = 0, total = 0;
-        for (var y = b.top; y <= b.bottom; y++) {
-          for (var x = b.left; x <= b.right; x++) {
-            final d = [
-              x - b.left,
-              y - b.top,
-              b.right - x,
-              b.bottom - y,
-            ].reduce((p, q) => p < q ? p : q);
-            if (d > kBdHatchBand) continue;
-            final rx = (x - raster2.content.left + result2.registration.dx)
-                .round();
-            final ry = (y - raster2.content.top + result2.registration.dy)
-                .round();
-            if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
-            total++;
-            if (dark(refB, rx, ry) == dark(ourB, rx, ry)) same++;
+  testWidgets(
+    'pattern phases derive per picture and rephase to the reference',
+    (tester) async {
+      const expected = {
+        'crc8.png': {LwPatternRole.hatch: (x: 0, y: 0)},
+        'fg.png': {LwPatternRole.hatch: (x: 0, y: 2)},
+        'MD5.png': {LwPatternRole.hatch: (x: 2, y: 2)},
+        'GetCurrentDirectory.png': {
+          LwPatternRole.hatch: (x: 2, y: 2),
+          LwPatternRole.errorHatch: (x: 2, y: 0),
+        },
+        'Read VI Blocks.png': {
+          LwPatternRole.hatch: (x: 3, y: 0),
+          LwPatternRole.errorHatch: (x: 1, y: 0),
+        },
+      };
+      final pngs = expected.keys.map(snippetPng);
+      await loadRealTextFont();
+      await tester.runAsync(() async {
+        for (final f in pngs) {
+          final name = f.path.split('/').last;
+          final bytes = f.readAsBytesSync();
+          final table = tablesOfPng(bytes)!;
+          final scene = BdScene(table);
+          Future<(BdRaster, BdOracleResult)> render(BdRenderStyle style) async {
+            final raster = (await rasterizeBlockDiagram(
+              table,
+              scale: 1.0,
+              margin: 2,
+              style: style,
+            ))!;
+            final reference = await decodeReferenceImage(bytes);
+            final result = await compareToReference(
+              raster.image,
+              reference.image,
+              lockScale: 1.0 / raster.scale,
+              anchorRects: bdStructureAnchorRects(scene, raster),
+              exactRects: bdFunctionIconRects(scene, raster),
+            );
+            reference.image.dispose();
+            return (raster, result);
           }
+
+          final (raster, result) = await render(const BdRenderStyle());
+          final phases = derivePatternPhases(
+            scene: scene,
+            raster: raster,
+            registration: result.registration,
+            referenceRgba: result.referenceRgba,
+            width: result.reference.width,
+            height: result.reference.height,
+          );
+          expect(
+            {
+              for (final e in phases.entries)
+                lwCatalog.patterns[e.key].role: e.value,
+            },
+            expected[name],
+            reason: '$name phases',
+          );
+          final (raster2, result2) = await render(
+            BdRenderStyle(patternPhases: phases),
+          );
+          final w = result2.reference.width, h = result2.reference.height;
+          final refB = result2.referenceRgba;
+          final ourB = (await result2.fitted.toByteData())!.buffer
+              .asUint8List();
+          int rgb(Uint8List im, int i) =>
+              im[i] << 16 | im[i + 1] << 8 | im[i + 2];
+          var same = 0, total = 0;
+          for (final item in scene.paint) {
+            if (item.part != LwPaintPart.pattern ||
+                !lwCatalog.patterns[item.icon].unstoredPhase) {
+              continue;
+            }
+            for (var y = item.rect.top; y < item.rect.bottom; y++) {
+              for (var x = item.rect.left; x < item.rect.right; x++) {
+                final rx = (x - raster2.content.left + result2.registration.dx)
+                    .round();
+                final ry = (y - raster2.content.top + result2.registration.dy)
+                    .round();
+                if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
+                final i = (ry * w + rx) * 4;
+                total++;
+                if (BdColorAlias.sameColor(rgb(refB, i), rgb(ourB, i))) same++;
+              }
+            }
+          }
+          expect(
+            same / total,
+            greaterThan(0.95),
+            reason: '$name patterns after rephasing',
+          );
         }
-        expect(
-          same / total,
-          greaterThan(floor),
-          reason: '$name case $caseOid hatch ring after rephasing',
-        );
-      }
-    });
-  }, tags: 'corpus');
+      });
+    },
+    tags: 'corpus',
+  );
 
   testWidgets('measured terminal art matches its reference somewhere per key', (
     tester,
@@ -346,112 +349,6 @@ void main() {
     });
   }, tags: 'corpus');
 
-  testWidgets('error cases derive their stripe phase and rephase to match', (
-    tester,
-  ) async {
-    const expected = {
-      'GetCurrentDirectory.png': ((x: 0, y: 0), (x: 2, y: 0), 2380, 0.95),
-      'Read VI Blocks.png': ((x: 3, y: 0), (x: 1, y: 0), 8715, 0.95),
-    };
-    final pngs = expected.keys.map(snippetPng);
-    await loadRealTextFont();
-    await tester.runAsync(() async {
-      for (final f in pngs) {
-        final name = f.path.split('/').last;
-        final (wantBlack, wantError, caseOid, floor) = expected[name]!;
-        final bytes = f.readAsBytesSync();
-        final table = tablesOfPng(bytes)!;
-        final scene = BdScene(table);
-        expect(
-          scene.errorCaseOids,
-          contains(caseOid),
-          reason: '$name error-case detection',
-        );
-        Future<(BdRaster, BdOracleResult)> render(
-          GlobalHatchOffset black,
-          GlobalHatchOffset error,
-        ) async {
-          final raster = (await rasterizeBlockDiagram(
-            table,
-            scale: 1.0,
-            margin: 2,
-            style: BdRenderStyle(hatchOffset: black, errorHatchOffset: error),
-          ))!;
-          final reference = await decodeReferenceImage(bytes);
-          final result = await compareToReference(
-            raster.image,
-            reference.image,
-            lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(scene, raster),
-            exactRects: bdFunctionIconRects(scene, raster),
-          );
-          reference.image.dispose();
-          return (raster, result);
-        }
-
-        final (raster, result) = await render(kNoHatchOffset, kNoHatchOffset);
-        GlobalHatchOffset derive({required bool errorStyle}) =>
-            deriveHatchOffset(
-              scene: scene,
-              raster: raster,
-              registration: result.registration,
-              referenceRgba: result.referenceRgba,
-              width: result.reference.width,
-              height: result.reference.height,
-              errorStyle: errorStyle,
-            );
-        final black = derive(errorStyle: false);
-        final error = derive(errorStyle: true);
-        expect((black, error), (wantBlack, wantError), reason: '$name offsets');
-
-        final (raster2, result2) = await render(black, error);
-        final w = result2.reference.width, h = result2.reference.height;
-        final refB = result2.referenceRgba;
-        final ourB = (await result2.fitted.toByteData())!.buffer.asUint8List();
-        String cls(Uint8List im, int x, int y) {
-          final i = (y * w + x) * 4;
-          final r = im[i], g = im[i + 1], bl = im[i + 2];
-          if (g > 200 && r < 200 && bl < 200) return 'green';
-          if ((r + g + bl) ~/ 3 < 60) return 'black';
-          if ((r - bl).abs() < 30 && r > 90 && r < 170) return 'gray';
-          return 'other';
-        }
-
-        final box = table.byOid[caseOid]!.bounds!;
-        final b = (
-          left: box.left.toInt(),
-          top: box.top.toInt(),
-          right: box.right.toInt(),
-          bottom: box.bottom.toInt(),
-        );
-        var same = 0, total = 0;
-        for (var y = b.top; y <= b.bottom; y++) {
-          for (var x = b.left; x <= b.right; x++) {
-            final d = [
-              x - b.left,
-              y - b.top,
-              b.right - x,
-              b.bottom - y,
-            ].reduce((p, q) => p < q ? p : q);
-            if (d > kBdHatchBand) continue;
-            final rx = (x - raster2.content.left + result2.registration.dx)
-                .round();
-            final ry = (y - raster2.content.top + result2.registration.dy)
-                .round();
-            if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
-            total++;
-            if (cls(refB, rx, ry) == cls(ourB, rx, ry)) same++;
-          }
-        }
-        expect(
-          same / total,
-          greaterThan(floor),
-          reason: '$name case $caseOid green ring after rephasing',
-        );
-      }
-    });
-  }, tags: 'corpus');
-
   test('excessSupport rescales support against the chance rate', () {
     const cmp = PlacementComparison(
       perObject: [(oid: 1, support: 0.6), (oid: 2, support: 0.2)],
@@ -493,6 +390,7 @@ void main() {
         whileLoop(
           2,
           (24, 24, 136, 216),
+          structColor: 0x7F7F7F,
           objects: [
             element(0x2f, 3, [...boundsField(36, 56, 76, 96)]),
           ],

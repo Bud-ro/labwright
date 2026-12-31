@@ -292,7 +292,6 @@ final class SceneObject {
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
   bool get drawn => drawRect != null;
   bool get disabled => flags.disabled;
-  bool get errorCase => flags.errorCase;
   late final int? background = sceneBackground(model);
   late final int? foreground = sceneForeground(model);
   late final int? content = switch (_textOf(model)) {
@@ -529,6 +528,8 @@ final class _SceneBuilder {
           !flags.glyph &&
           p.part != LwPaintPart.coercionDot &&
           p.part != LwPaintPart.fill &&
+          p.part != LwPaintPart.strip &&
+          p.part != LwPaintPart.pattern &&
           p.part != LwPaintPart.rowArrow &&
           p.part != LwPaintPart.element &&
           o.drawRect == null) {

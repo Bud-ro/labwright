@@ -2194,19 +2194,38 @@ pub fn viServerClass(id: u16) ?[]const u8 {
     return null;
 }
 
-/// DRAFT: A picture LabVIEW repeats over an area from its top left, the `role` it plays: rows of `width` letters, `#`
-/// black, `.` white, `g` in the color of its row and ` ` leaving the pixel.
+/// DRAFT: A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.`
+/// white, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+/// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 pub const Pattern = struct {
     role: Role,
     width: u8,
     letters: []const u8,
+    /// DRAFT: one row of letters, each row of pixels below another taking it from a column further right
+    slant: bool = false,
+    /// DRAFT: repeated from the heap's origin moved by a phase that is one for each picture and role and that no
+    /// stored field gives
+    unstored_phase: bool = false,
 
     /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
     /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
     /// the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the
     /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of
-    /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output };
+    /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its
+    /// right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of
+    /// the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a
+    /// disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
+    /// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
+    /// label; the stripes of the band of an event structure.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes };
+
+    /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
+    pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
+        const w: i64 = p.width;
+        if (p.slant) return p.letters[@intCast(@mod(dx + dy, w))];
+        const rows: i64 = @intCast(p.letters.len / p.width);
+        return p.letters[@intCast(@mod(dy, rows) * w + @mod(dx, w))];
+    }
 };
 
 pub const patterns = [_]Pattern{
@@ -2278,6 +2297,76 @@ pub const patterns = [_]Pattern{
         ".#" ++
         ".#" ++
         "##" },
+    .{ .role = .for_fold, .width = 9, .letters = "#########" ++
+        "#gggggg#g" ++
+        "#ggggg#gg" ++
+        "#gggg#ggg" ++
+        "#ggg#gggg" ++
+        "#gg#ggggg" ++
+        "#g#gggggg" ++
+        "##ggggggg" ++
+        "#gggggggg" },
+    .{ .role = .while_top_left, .width = 6, .letters = "     g" ++
+        "  gggg" ++
+        " ggggg" ++
+        " ggggg" ++
+        " ggggg" ++
+        "gggggg" },
+    .{ .role = .while_top_right, .width = 6, .letters = "gg    " ++
+        "ggg   " ++
+        "ggggg " ++
+        "ggggg " ++
+        "ggggg " ++
+        "gggggg" },
+    .{ .role = .while_bottom_left, .width = 6, .letters = "gggggg" ++
+        "gggggg" ++
+        " ggggg" ++
+        "  gggg" ++
+        "  gggg" ++
+        "     g" },
+    .{ .role = .while_arrow, .width = 9, .letters = "         " ++
+        "         " ++
+        " gggggggg" ++
+        "  ggggggg" ++
+        "ggggggggg" ++
+        "ggggggggg" ++
+        "ggggggggg" ++
+        "ggggggggg" ++
+        "ggggggggg" ++
+        "ggggg   g" },
+    .{ .role = .hatch, .width = 4, .unstored_phase = true, .letters = ".g.g" ++
+        "g.g." ++
+        "gg.." ++
+        "..gg" },
+    .{ .role = .error_hatch, .width = 4, .slant = true, .unstored_phase = true, .letters = "g   " },
+    .{ .role = .case_insensitive, .width = 21, .letters = "....................." ++
+        "..gggg..............." ++
+        ".gg..gg.............." ++
+        ".gg..gg.......ggg...." ++
+        ".gggggg.gggg....gg..." ++
+        ".gg..gg.......gggg..." ++
+        ".gg..gg.gggg.gg.gg..." ++
+        ".gg..gg.......ggggg.." ++
+        "....................." },
+    .{ .role = .selector_left, .width = 6, .letters = "     #" ++
+        "   ###" ++
+        " #####" ++
+        "######" ++
+        " #####" ++
+        "   ###" ++
+        "     #" },
+    .{ .role = .selector_down, .width = 7, .letters = "#######" ++
+        " ##### " ++
+        "  ###  " ++
+        "   #   " },
+    .{ .role = .selector_right, .width = 6, .letters = "#     " ++
+        "###   " ++
+        "##### " ++
+        "######" ++
+        "##### " ++
+        "###   " ++
+        "#     " },
+    .{ .role = .event_stripes, .width = 18, .slant = true, .letters = "      gggggggg    " },
 };
 
 /// DRAFT: The row of `patterns` that plays `role`.
@@ -2287,6 +2376,23 @@ pub fn pattern(role: Pattern.Role) u16 {
     }
     unreachable;
 }
+
+/// DRAFT: The pages LabVIEW draws behind the front page of a For Loop, from the last, each moved this many pixels
+/// right and down from it; the front page stops `for_back` pixels short of the right and bottom of the loop's area.
+pub const for_pages = [_]i16{ 4, 2 };
+pub const for_back = 5;
+
+/// DRAFT: The widths of the bands inside the edge line of a case structure and of an event structure, and of the
+/// band of a disable structure, in pixels.
+pub const hatch_band = 5;
+pub const event_band = 7;
+pub const disable_band = 3;
+
+/// DRAFT: The parts of the strip of a selector label, in pixels: each pager, the down arrow right of the text, and
+/// the height of the strip, each counting one line at an edge.
+pub const selector_pager = 8;
+pub const selector_down = 10;
+pub const selector_height = 17;
 
 /// DRAFT: Where the parts of the border of a flat or stacked sequence lie, in pixels: the holes of a band from
 /// `film_hole_left` in from its left and `film_hole_top` below its outer edge, each whole that ends `film_hole_end`

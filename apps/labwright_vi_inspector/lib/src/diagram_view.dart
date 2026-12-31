@@ -371,44 +371,18 @@ typedef GlobalHatchOffset = ({int x, int y});
 
 const GlobalHatchOffset kNoHatchOffset = (x: 0, y: 0);
 
-const kBdStructureHatch = ['.#.#', '#.#.', '##..', '..##'];
-
-const kBdHatchBand = 5;
-
-const kBdErrorHatch = ['#...', '...#', '..#.', '.#..'];
-
-/// The width of an event structure's striped band on each side, between its outer and inner black lines.
-const kBdEventBand = 7;
-
-/// An event structure's band is striped diagonally: a pixel `i` columns and `j` rows in from the structure's
-/// top-left corner is a stripe where `i + j - kBdEventStripePhase` modulo [kBdEventStripePeriod] is below
-/// [kBdEventStripeWidth].
-const kBdEventStripePeriod = 18;
-const kBdEventStripeWidth = 8;
-const kBdEventStripePhase = 6;
-const Color kBdEventField = Color(0xFFFFFFE5);
-const Color kBdEventStripe = Color(0xFFD8D8C2);
-
 class BdRenderStyle {
   const BdRenderStyle({
-    this.whileBandGray = const Color(0xFF7F7F7F),
-    this.errorCaseGreen = const Color(0xFFB2FFB2),
     this.booleanGreen = const Color(0xFF007F00),
-    this.hatchOffset = kNoHatchOffset,
-    this.errorHatchOffset = kNoHatchOffset,
+    this.patternPhases = const {},
     this.wireCycleOffset = kNoHatchOffset,
     this.errorBraidOffset = kNoHatchOffset,
   });
 
-  final Color whileBandGray;
-
-  final Color errorCaseGreen;
-
   final Color booleanGreen;
 
-  final GlobalHatchOffset hatchOffset;
-
-  final GlobalHatchOffset errorHatchOffset;
+  /// The phase of each pattern whose phase the file does not store, by its row of the catalog's patterns.
+  final Map<int, GlobalHatchOffset> patternPhases;
 
   final GlobalHatchOffset wireCycleOffset;
 
@@ -887,11 +861,6 @@ class BdScene {
       if (o.disabled) o.oid,
   };
 
-  late final Set<int> errorCaseOids = {
-    for (final o in table.drawn)
-      if (o.errorCase) o.oid,
-  };
-
   late final Rect content = sceneContentRect(
     drawable.where((o) => o.role != SceneRole.wire),
   );
@@ -1176,7 +1145,6 @@ class BdDiagramPainter extends CustomPainter {
 
   List<SceneObject> get objects => scene.ordered;
   Set<int> get disabledOids => scene.disabledOids;
-  Set<int> get errorCaseOids => scene.errorCaseOids;
 
   final Map<int, ViIcon> subViIcons;
 
@@ -1277,7 +1245,9 @@ class BdDiagramPainter extends CustomPainter {
         _paintAttachmentArrow(canvas, item);
         return;
       case LwPaintPart.strip:
-        _drawCaseSelector(canvas, _rectOf(object));
+        if (ink(item.color) case final color?) {
+          canvas.drawRect(_paintRect(item), _solidNoAa(color));
+        }
         return;
       case LwPaintPart.coercionDot:
         _paintCoercionDot(canvas, item);
@@ -1445,13 +1415,18 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  /// The letters of a pattern repeated over the rect of [item], each row drawn as runs of one color.
+  /// The letters of a pattern repeated over the rect of [item] from the top left of its target rect, moved by the
+  /// phase [style] gives where the file stores none, each row drawn as runs of one color.
   void _paintPattern(Canvas canvas, LwPaint item) {
     final pattern = lwCatalog.patterns[item.icon];
     final letters = pattern.letters, width = pattern.width;
-    final rows = letters.length ~/ width;
+    final rows = pattern.slant ? 1 : letters.length ~/ width;
     final r = item.rect;
-    final ax = r.left, ay = r.top;
+    final phase = pattern.unstoredPhase
+        ? style.patternPhases[item.icon] ?? kNoHatchOffset
+        : kNoHatchOffset;
+    final ax = item.targetRect.left - phase.x,
+        ay = item.targetRect.top - phase.y;
     final oid = item.object.oid;
     Paint? ink(String c) => switch (c) {
       '#' => _solidNoAa(_dimFor(oid, Colors.black)),
@@ -1465,11 +1440,13 @@ class BdDiagramPainter extends CustomPainter {
     final inks = {for (final c in ' #.g'.split('')) c: ink(c)};
     for (var y = r.top; y < r.bottom; y++) {
       final row = (y - ay) % rows * width;
+      final shift = pattern.slant ? y - ay : 0;
+      String at(int x) => letters[row + (x - ax + shift) % width];
       var x = r.left;
       while (x < r.right) {
-        final c = letters[row + (x - ax) % width];
+        final c = at(x);
         var end = x + 1;
-        while (end < r.right && letters[row + (end - ax) % width] == c) {
+        while (end < r.right && at(end) == c) {
           end++;
         }
         if (inks[c] case final paint?) {
@@ -1634,118 +1611,16 @@ class BdDiagramPainter extends CustomPainter {
     Color? painted, {
     required Set<int> arrayShellOids,
   }) {
-    {
-      if (object.cls == LwObjectClass.cluster) {
-        final rect = _rectOf(object);
-        if (rect.width <= 40 && rect.height <= 24) {
-          _drawSmallClusterBox(canvas, object, rect, painted);
-          return;
-        }
-      }
+    if (object.cls == LwObjectClass.cluster) {
       final rect = _rectOf(object);
-      final structDisabled = disabledOids.contains(object.oid);
-      final structColor = switch (bdDecodedColor(object.chrome)) {
-        null => null,
-        final c => _dimFor(object.oid, c),
-      };
-      if (object.cls == LwObjectClass.array &&
-          arrayShellOids.contains(object.oid)) {
-        _drawArrayConstantShell(canvas, object, painted);
+      if (rect.width <= 40 && rect.height <= 24) {
+        _drawSmallClusterBox(canvas, object, rect, painted);
         return;
       }
-      if (object.isFrame) return;
-      switch (object.structure == null ? null : object.cls) {
-        case LwObjectClass.forLoop:
-          _drawForLoopBorder(canvas, rect, disabled: structDisabled);
-        case LwObjectClass.whileLoop:
-          _drawWhileLoopBand(
-            canvas,
-            rect,
-            structColor,
-            disabled: structDisabled,
-          );
-        case LwObjectClass.caseStructure:
-          _drawStructureHatchBorder(
-            canvas,
-            rect,
-            object.bounds!.left.toInt(),
-            object.bounds!.top.toInt(),
-            disabled: structDisabled,
-            error: errorCaseOids.contains(object.oid),
-          );
-          if (object.model.objFlagsCaseStructure?.caseInsensitive ?? false) {
-            _drawCaseInsensitiveBadge(
-              canvas,
-              rect,
-              disabled: structDisabled,
-              oid: object.oid,
-            );
-          }
-        case LwObjectClass.eventStructure:
-          _drawEventStructureBorder(canvas, rect, object.oid);
-        case LwObjectClass.disableStructure:
-          if (object.flags.showsDisabled) {
-            final gray = _solidNoAa(
-              _dimFor(object.oid, const Color(0xFF999999)),
-            );
-            canvas.drawRect(
-              Rect.fromLTWH(rect.left, rect.top, rect.width, 1),
-              gray,
-            );
-            canvas.drawRect(
-              Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
-              gray,
-            );
-            canvas.drawRect(
-              Rect.fromLTWH(rect.left, rect.top, 1, rect.height),
-              gray,
-            );
-            canvas.drawRect(
-              Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
-              gray,
-            );
-          } else {
-            final black = _solidNoAa(_dimFor(object.oid, Colors.black));
-            final hatchPts = <double>[];
-            void hatchCell(double x, double y) {
-              final rx = (x - rect.left).round() & 3;
-              final ry = ((y - rect.top).round() + 1) & 3;
-              if (kBdStructureHatch[ry][rx] == '#') {
-                hatchPts
-                  ..add(x + 0.5)
-                  ..add(y + 0.5);
-              }
-            }
-
-            for (var y = rect.top; y < rect.bottom; y++) {
-              for (var k = 0; k < 3; k++) {
-                hatchCell(rect.left + k, y);
-                hatchCell(rect.right - 3 + k, y);
-              }
-            }
-            for (var y = rect.bottom - 3; y < rect.bottom; y++) {
-              for (var x = rect.left + 3; x < rect.right - 3; x++) {
-                hatchCell(x, y);
-              }
-            }
-            _drawCellPoints(
-              canvas,
-              hatchPts,
-              _dimFor(object.oid, const Color(0xFF777777)),
-            );
-            canvas.drawRect(
-              Rect.fromLTRB(
-                rect.left + 3,
-                rect.top,
-                rect.right - 3,
-                rect.top + 1,
-              ),
-              black,
-            );
-          }
-        default:
-          return;
-      }
+    }
+    if (object.cls == LwObjectClass.array &&
+        arrayShellOids.contains(object.oid)) {
+      _drawArrayConstantShell(canvas, object, painted);
     }
   }
 
@@ -3042,75 +2917,6 @@ class BdDiagramPainter extends CustomPainter {
     ..color = color
     ..isAntiAlias = false;
 
-  void _drawEventStructureBorder(Canvas canvas, Rect rect, int oid) {
-    final l = rect.left.round(), t = rect.top.round();
-    final w = rect.width.round(), h = rect.height.round();
-    if (w <= 2 * kBdEventBand + 2 || h <= 2 * kBdEventBand + 2) {
-      return;
-    }
-    final field = <double>[], stripes = <double>[];
-    void cell(int i, int j) {
-      final on =
-          (i + j - kBdEventStripePhase) % kBdEventStripePeriod <
-          kBdEventStripeWidth;
-      (on ? stripes : field)
-        ..add(l + i + 0.5)
-        ..add(t + j + 0.5);
-    }
-
-    for (var j = 1; j < h - 1; j++) {
-      final inBand = j <= kBdEventBand || j >= h - 1 - kBdEventBand;
-      for (var i = 1; i < w - 1; i++) {
-        if (inBand || i <= kBdEventBand || i >= w - 1 - kBdEventBand) {
-          cell(i, j);
-        }
-      }
-    }
-    _drawCellPoints(canvas, field, _dimFor(oid, kBdEventField));
-    _drawCellPoints(canvas, stripes, _dimFor(oid, kBdEventStripe));
-    final black = _solidNoAa(_dimFor(oid, Colors.black));
-    void frame(Rect r) {
-      canvas
-        ..drawRect(Rect.fromLTWH(r.left, r.top, r.width, 1), black)
-        ..drawRect(Rect.fromLTWH(r.left, r.bottom - 1, r.width, 1), black)
-        ..drawRect(Rect.fromLTWH(r.left, r.top, 1, r.height), black)
-        ..drawRect(Rect.fromLTWH(r.right - 1, r.top, 1, r.height), black);
-    }
-
-    final outer = Rect.fromLTWH(
-      l.toDouble(),
-      t.toDouble(),
-      w.toDouble(),
-      h.toDouble(),
-    );
-    frame(outer);
-    frame(
-      Rect.fromLTRB(
-        outer.left + kBdEventBand + 1,
-        outer.top + kBdEventBand + 1,
-        outer.right - kBdEventBand - 1,
-        outer.bottom - kBdEventBand - 1,
-      ),
-    );
-  }
-
-  static void _drawCellPoints(
-    Canvas canvas,
-    List<double> centers,
-    Color color,
-  ) {
-    if (centers.isEmpty) return;
-    canvas.drawRawPoints(
-      ui.PointMode.points,
-      Float32List.fromList(centers),
-      Paint()
-        ..color = color
-        ..isAntiAlias = false
-        ..strokeWidth = 1
-        ..strokeCap = StrokeCap.square,
-    );
-  }
-
   static void _stampBitmap(
     Canvas canvas,
     Paint paint,
@@ -3220,262 +3026,6 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
   }
-
-  static const _kWhileCornerTL = [
-    '.....#',
-    '..####',
-    '.#####',
-    '.#####',
-    '.#####',
-    '######',
-  ];
-  static const _kWhileCornerTR = [
-    '....##',
-    '...###',
-    '.#####',
-    '.#####',
-    '.#####',
-    '######',
-  ];
-  static const _kWhileCornerBL = [
-    '.....#',
-    '..####',
-    '..####',
-    '.#####',
-    '######',
-    '######',
-  ];
-
-  static const _kWhileArrow = [
-    '.........',
-    '.........',
-    '.########',
-    '..#######',
-    '#########',
-    '#########',
-    '#########',
-    '#########',
-    '#########',
-    '#####...#',
-  ];
-
-  void _drawWhileLoopBand(
-    Canvas canvas,
-    Rect rect,
-    Color? tint, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    final gray = tint ?? dim(style.whileBandGray);
-    final l = rect.left.round(), t = rect.top.round();
-    final r = rect.right.round(), b = rect.bottom.round();
-    const band = _kWhileBand;
-    final aw = _kWhileArrow.first.length, ah = _kWhileArrow.length;
-    final ax0 = r - aw, ay0 = b - ah;
-
-    final pts = <double>[];
-    void add(int x, int y) => pts
-      ..add(x + 0.5)
-      ..add(y + 0.5);
-
-    void cell(int x, int y) {
-      final dt = y - t, db = b - 1 - y;
-      final dl = x - l, dr = r - 1 - x;
-      if (x >= ax0 && y >= ay0) return;
-      bool gray1;
-      if (dt < band && dl < band) {
-        gray1 = _kWhileCornerTL[dt][dl] == '#';
-      } else if (dt < band && dr < band) {
-        gray1 = _kWhileCornerTR[dt][dr] == '#';
-      } else if (db < band && dl < band) {
-        gray1 = _kWhileCornerBL[db][dl] == '#';
-      } else {
-        gray1 = true;
-      }
-      if (gray1) add(x, y);
-    }
-
-    final bandBottom = math.max(b - band, t + band);
-    for (var y = t; y < math.min(t + band, b); y++) {
-      for (var x = l; x < r; x++) {
-        cell(x, y);
-      }
-    }
-    for (var y = bandBottom; y < b; y++) {
-      for (var x = l; x < r; x++) {
-        cell(x, y);
-      }
-    }
-    for (var y = t + band; y < bandBottom; y++) {
-      for (var x = l; x < math.min(l + band, r); x++) {
-        cell(x, y);
-      }
-      for (var x = math.max(r - band, l + band); x < r; x++) {
-        cell(x, y);
-      }
-    }
-    for (var ry = 0; ry < ah; ry++) {
-      for (var rx = 0; rx < aw; rx++) {
-        if (_kWhileArrow[ry][rx] == '#') add(ax0 + rx, ay0 + ry);
-      }
-    }
-    _drawCellPoints(canvas, pts, gray);
-  }
-
-  static const _kWhileBand = 6;
-
-  void _drawForLoopBorder(Canvas canvas, Rect rect, {bool disabled = false}) {
-    final ink = disabled
-        ? bdDimDisabled(const Color(0xFF000000))
-        : const Color(0xFF000000);
-    final paint = _solidNoAa(ink);
-    final l = rect.left.roundToDouble();
-    final t = rect.top.roundToDouble();
-    final r = rect.right.roundToDouble();
-    final b = rect.bottom.roundToDouble();
-    void px(double x, double y) =>
-        canvas.drawRect(Rect.fromLTRB(x, y, x + 1, y + 1), paint);
-    void hline(double x0, double x1, double y) =>
-        canvas.drawRect(Rect.fromLTRB(x0, y, x1 + 1, y + 1), paint);
-    void vline(double x, double y0, double y1) =>
-        canvas.drawRect(Rect.fromLTRB(x, y0, x + 1, y1 + 1), paint);
-
-    const fold = _kForLoopFold;
-    final backRight = r - 5, backBottom = b - 5;
-    hline(l, backRight, t);
-    vline(l, t, backBottom);
-    vline(backRight, t, backBottom - fold);
-    hline(l, backRight - fold, backBottom);
-    hline(backRight - fold, backRight, backBottom - fold);
-    vline(backRight - fold, backBottom - fold, backBottom);
-    for (var i = 1; i < fold; i++) {
-      px(backRight - i, backBottom - fold + i);
-    }
-    for (final o in const [2.0, 4.0]) {
-      hline(l + o, backRight + o, backBottom + o);
-      vline(backRight + o, t + o, backBottom + o);
-      hline(backRight + o - 2, backRight + o, t + o);
-      px(l + o, backBottom + o - 1);
-    }
-  }
-
-  void _drawStructureHatchBorder(
-    Canvas canvas,
-    Rect rect,
-    int absLeft,
-    int absTop, {
-    bool disabled = false,
-    bool error = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    final paint = _solidNoAa(dim(const Color(0xFF000000)));
-    final l = rect.left.round(), t = rect.top.round();
-    final w = rect.width.round(), h = rect.height.round();
-    if (w < 2 || h < 2) return;
-    canvas.drawRect(
-      Rect.fromLTWH(l.toDouble(), t.toDouble(), w.toDouble(), 1),
-      paint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(l.toDouble(), (t + h - 1).toDouble(), w.toDouble(), 1),
-      paint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(l.toDouble(), t.toDouble(), 1, h.toDouble()),
-      paint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH((l + w - 1).toDouble(), t.toDouble(), 1, h.toDouble()),
-      paint,
-    );
-    final tile = error ? kBdErrorHatch : kBdStructureHatch;
-    final offset = error ? style.errorHatchOffset : style.hatchOffset;
-    final band = <double>[];
-    final field = error ? <double>[] : null;
-    void cell(int i, int j) {
-      final d = math.min(math.min(i, j), math.min(w - 1 - i, h - 1 - j));
-      if (d < 1 || d > kBdHatchBand) return;
-      if (tile[(absTop + j + offset.y) & 3][(absLeft + i + offset.x) & 3] ==
-          '#') {
-        band
-          ..add(l + i + 0.5)
-          ..add(t + j + 0.5);
-      } else {
-        field
-          ?..add(l + i + 0.5)
-          ..add(t + j + 0.5);
-      }
-    }
-
-    final sideTop = math.min(kBdHatchBand + 1, h);
-    final sideBottom = math.max(h - 1 - kBdHatchBand, sideTop);
-    for (var j = 0; j < sideTop; j++) {
-      for (var i = 0; i < w; i++) {
-        cell(i, j);
-      }
-    }
-    for (var j = sideBottom; j < h; j++) {
-      for (var i = 0; i < w; i++) {
-        cell(i, j);
-      }
-    }
-    for (var j = sideTop; j < sideBottom; j++) {
-      for (var i = 0; i < math.min(kBdHatchBand + 1, w); i++) {
-        cell(i, j);
-      }
-      for (
-        var i = math.max(w - 1 - kBdHatchBand, kBdHatchBand + 1);
-        i < w;
-        i++
-      ) {
-        cell(i, j);
-      }
-    }
-    if (field != null) {
-      _drawCellPoints(canvas, field, dim(style.errorCaseGreen));
-    }
-    _drawCellPoints(
-      canvas,
-      band,
-      error ? dim(style.whileBandGray) : dim(const Color(0xFF000000)),
-    );
-  }
-
-  static const _kCaseInsensitiveGlyph = [
-    '.####.............',
-    '##..##............',
-    '##..##.......###..',
-    '######.####....##.',
-    '##..##.......####.',
-    '##..##.####.##.##.',
-    '##..##.......#####',
-  ];
-
-  void _drawCaseInsensitiveBadge(
-    Canvas canvas,
-    Rect rect, {
-    required bool disabled,
-    required int oid,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : _dimFor(oid, c);
-    canvas.drawRect(
-      Rect.fromLTWH(rect.left + 1, rect.bottom - 10, 21, 9),
-      _solidNoAa(dim(Colors.white)),
-    );
-    final ink = _solidNoAa(dim(const Color(0xFFFF00FF)));
-    for (var r = 0; r < _kCaseInsensitiveGlyph.length; r++) {
-      final mask = _kCaseInsensitiveGlyph[r];
-      for (var c = 0; c < mask.length; c++) {
-        if (mask.codeUnitAt(c) != 0x23) continue;
-        canvas.drawRect(
-          Rect.fromLTWH(rect.left + 2 + c, rect.bottom - 9 + r, 1, 1),
-          ink,
-        );
-      }
-    }
-  }
-
-  static const _kForLoopFold = 8.0;
 
   static const _loopBlue = Color(0xFF0033CC);
 
@@ -3731,26 +3281,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  static const _selectorLeftPager = [
-    '.....#',
-    '...###',
-    '.#####',
-    '######',
-    '.#####',
-    '...###',
-    '.....#',
-  ];
-  static const _selectorRightPager = [
-    '#.....',
-    '###...',
-    '#####.',
-    '######',
-    '#####.',
-    '###...',
-    '#.....',
-  ];
-  static const _selectorDropdown = ['#######', '.#####.', '..###..', '...#...'];
-
   void _drawSmallClusterBox(
     Canvas canvas,
     SceneObject object,
@@ -3782,31 +3312,6 @@ class BdDiagramPainter extends CustomPainter {
         );
       }
     }
-  }
-
-  void _drawCaseSelector(Canvas canvas, Rect rect) {
-    final ink = _solidNoAa(Colors.black);
-    final l = rect.left.roundToDouble(), t = rect.top.roundToDouble();
-    final r = rect.right.roundToDouble();
-    final bottom = t + 16;
-    final left = l - 8, right = r + 18;
-    void hline(double x0, double x1, double y) =>
-        canvas.drawRect(Rect.fromLTRB(x0, y, x1 + 1, y + 1), ink);
-    void vline(double x, double y0, double y1) =>
-        canvas.drawRect(Rect.fromLTRB(x, y0, x + 1, y1 + 1), ink);
-    canvas.drawRect(
-      Rect.fromLTRB(left, t, right + 1, bottom + 1),
-      _solidNoAa(Colors.white),
-    );
-    hline(left, right, t);
-    hline(left, right, bottom);
-    vline(left, t, bottom);
-    vline(l, t, bottom);
-    vline(r + 10, t, bottom);
-    vline(right, t, bottom);
-    _stampBitmap(canvas, ink, _selectorLeftPager, l - 7, t + 5);
-    _stampBitmap(canvas, ink, _selectorDropdown, r + 1, t + 6);
-    _stampBitmap(canvas, ink, _selectorRightPager, r + 11, t + 5);
   }
 
   void _drawAlignmentGrid(Canvas canvas, Size size, int spacing) {

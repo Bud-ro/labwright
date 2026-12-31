@@ -14,7 +14,7 @@ import 'package:labwright_vi_inspector/src/bd_oracle.dart'
         BdRaster,
         BdRegistration,
         deriveErrorBraidOffset,
-        deriveHatchOffset,
+        derivePatternPhases,
         deriveWireCycleOffset,
         imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
@@ -312,7 +312,10 @@ String _rowKey(LwPaint p) => switch (p.part) {
   LwPaintPart.nodeGlyph ||
   LwPaintPart.typeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
-  LwPaintPart.functionIcon => '${p.part.name}:${p.object.class$.name}',
+  LwPaintPart.functionIcon ||
+  LwPaintPart.fill ||
+  LwPaintPart.pattern ||
+  LwPaintPart.strip => '${p.part.name}:${p.object.class$.name}',
   _ => p.part.name,
 };
 
@@ -479,18 +482,15 @@ BdRenderStyle? _phaseOf(
       dx: ox.toDouble(),
       dy: oy.toDouble(),
     );
-    GlobalHatchOffset hatch({required bool errorStyle}) => deriveHatchOffset(
-      scene: scene,
-      raster: raster,
-      registration: registration,
-      referenceRgba: rgba,
-      width: width,
-      height: height,
-      errorStyle: errorStyle,
-    );
     final style = BdRenderStyle(
-      hatchOffset: hatch(errorStyle: false),
-      errorHatchOffset: hatch(errorStyle: true),
+      patternPhases: derivePatternPhases(
+        scene: scene,
+        raster: raster,
+        registration: registration,
+        referenceRgba: rgba,
+        width: width,
+        height: height,
+      ),
       wireCycleOffset: deriveWireCycleOffset(
         scene: scene,
         raster: raster,
@@ -508,8 +508,7 @@ BdRenderStyle? _phaseOf(
         height: height,
       ),
     );
-    return style.hatchOffset == kNoHatchOffset &&
-            style.errorHatchOffset == kNoHatchOffset &&
+    return style.patternPhases.values.every((p) => p == kNoHatchOffset) &&
             style.wireCycleOffset == kNoHatchOffset &&
             style.errorBraidOffset == kNoHatchOffset
         ? null
@@ -519,11 +518,11 @@ BdRenderStyle? _phaseOf(
   }
 }
 
-const _hatchRow = 'caseStructure:caseStructure';
+const _hatchRow = 'pattern:caseStructure';
 
 String _phaseText(BdRenderStyle? s) => s == null
     ? '0'
-    : '${s.hatchOffset.x},${s.hatchOffset.y}/${s.errorHatchOffset.x},${s.errorHatchOffset.y}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
+    : '${s.patternPhases.values.map((p) => '${p.x},${p.y}').join(';')}/${s.wireCycleOffset.x}/${s.errorBraidOffset.x}';
 
 Future<ui.Image> _render(
   DiagramScene table,
@@ -1029,10 +1028,10 @@ void main() {
         ),
         (
           '54 599 15 2 5',
-          139848260,
+          139858237,
           5201,
           '14398/21942',
-          313,
+          307,
           '6074/7239',
           10,
           40,

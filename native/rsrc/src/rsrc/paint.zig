@@ -25,7 +25,8 @@ const terminal_limit = 9;
 const shell_width = 40;
 const shell_height = 24;
 const escape_slack = 32;
-const no_error = "No Error";
+const pure_black = 0x000000;
+const pure_white = 0xffffff;
 const disabled_label = "disabled";
 
 /// DRAFT: An object of a heap in the order the file stores them, its descendants the rows after it up to `end`.
@@ -270,21 +271,14 @@ fn hide(rows: []Row) void {
     }
 }
 
-/// DRAFT: Marks a case structure with a frame chosen by no error, and disables what lies inside the frame a
-/// disable structure shows where its selector names it disabled.
+/// DRAFT: Disables what lies inside the frame a disable structure shows where its selector names it disabled.
 fn mark(rows: []Row) void {
     for (rows, 0..) |row, k| {
         const o = row.object;
-        if (o.class != .case_structure and o.class != .disable_structure) continue;
-        var selector: ?*const Object = null;
-        for (rows[k + 1 .. row.end]) |r| {
-            if (r.parent == k and r.object.class == .case_selector_label) {
-                if (selector == null) selector = r.object;
-                if (o.class == .case_structure and std.mem.eql(u8, textOf(r.object), no_error)) rows[k].flags.error_case = true;
-            }
-        }
         if (o.class != .disable_structure) continue;
-        const s = selector orelse continue;
+        const s = for (rows[k + 1 .. row.end]) |r| {
+            if (r.parent == k and r.object.class == .case_selector_label) break r.object;
+        } else continue;
         // TODO: which frames of a disable structure are disabled is read from the text of its selector label; no
         // stored field is found to say it (its field 0x228 holds the conditions of a conditional disable structure).
         if (!std.ascii.eqlIgnoreCase(textOf(s), disabled_label)) continue;
@@ -757,7 +751,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
         if (rows[at].object.class == .cluster and rows[at].constant != none and (width(p.rect) > shell_width or height(p.rect) > shell_height)) try clusterShell(gpa, out, p.object, p.rect, p.color);
-        if (rows[at].object.class == .flat_sequence or rows[at].object.class == .stacked_sequence) try film(gpa, out, p.object, rows[at].flags.disabled);
+        try border(gpa, out, p.object, rows[at].flags);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
             if (g.glyph_of != at) continue;
@@ -786,7 +780,11 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         std.sort.block(Ranked, ranked.items, {}, byKey);
         for (ranked.items) |x| {
             var p = rowOf(rows[x.at]);
-            if (phase == .selector) p.part = .strip;
+            if (phase == .selector) {
+                p.part = .strip;
+                p.rect = selectorBox(p.rect);
+                p.color = model.Color.of(pure_white).?;
+            }
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
             if (row_node) |k| {
                 p.color = model.Color.of(k.look(p.object, major).border).?;
@@ -813,6 +811,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.rect = icon.rect;
             }
             try out.append(gpa, p);
+            if (phase == .selector) try selectorStrip(gpa, out, p.object, p.rect);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
             if (p.object.class == .panel_terminal) {
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
@@ -1590,13 +1589,180 @@ fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, color: model.Color, out
 
 /// DRAFT: A row of the pattern of `role` drawn once, its size, from `left` and `top`.
 fn placed(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, left: i32, top: i32, color: model.Color) error{OutOfMemory}!void {
+    try placedAt(gpa, out, o, role, left, top, color, .{});
+}
+
+fn placedAt(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, left: i32, top: i32, color: model.Color, flags: Flags) error{OutOfMemory}!void {
     const p = catalog.patterns[catalog.pattern(role)];
     const rows: i32 = @intCast(p.letters.len / p.width);
-    try pattern(gpa, out, o, role, .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + rows), .right = @intCast(left + p.width) }, color, .{});
+    try pattern(gpa, out, o, role, .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + rows), .right = @intCast(left + p.width) }, color, flags);
 }
 
 fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = catalog.pattern(role), .flags = flags, .rect = r, .color = color });
+    try patternFrom(gpa, out, o, role, r, if (catalog.patterns[catalog.pattern(role)].unstored_phase) .{} else r, color, flags);
+}
+
+fn patternFrom(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = catalog.pattern(role), .flags = flags, .rect = r, .target_rect = origin, .color = color });
+}
+
+/// DRAFT: The rows of a ring `w` pixels wide inward from the edges of `a` drawing the pattern of `role` from `origin`.
+fn patternRing(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, a: Rect, w: i16, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, origin, color, flags);
+    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, origin, color, flags);
+    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, origin, color, flags);
+    try patternFrom(gpa, out, o, role, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, origin, color, flags);
+}
+
+/// DRAFT: The rows that draw the border of `o`, a structure whose whole row has `flags`; none for a class whose
+/// border is not drawn as rows.
+fn border(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const f: Flags = .{ .disabled = flags.disabled };
+    switch (o.class) {
+        .flat_sequence, .stacked_sequence => try film(gpa, out, o, flags.disabled),
+        .for_loop => try forBorder(gpa, out, o, f),
+        .while_loop => try whileBorder(gpa, out, o, f),
+        .case_structure => try caseBorder(gpa, out, o, f),
+        .event_structure => try eventBorder(gpa, out, o, f),
+        .disable_structure => try disableBorder(gpa, out, o, flags),
+        else => {},
+    }
+}
+
+/// DRAFT: The colors of the band of a case structure whose selector carries an error cluster: a field and the stripes
+/// drawn over it, of one look while it shows the frame for no error, of another while it shows another.
+const ErrorBand = enum(u32) { no_error_field = 0xb2ffb2, no_error_stripe = 0x7f7f7f, error_field = 0xff7f7f, error_stripe = 0xffffff };
+const case_insensitive_ink = 0xff00ff;
+
+/// DRAFT: Whether the selector of `o`, a case structure, carries an error cluster.
+fn errorSelector(o: *const Object) bool {
+    const s = o.as.structure.selector_ref orelse return false;
+    const t = s.type_desc_index orelse if (s.kind == .terminal_holder) (if (s.as.terminal_holder.dco_ref) |d| d.type_desc_index orelse return false else return false) else return false;
+    return types.inkOf(t.*) == .error_cluster;
+}
+
+/// DRAFT: Whether `f`, a frame of a case structure whose selector carries an error cluster, is the frame for no
+/// error: one of its ranges is the single value 0, or is open below and ends at the least 32-bit integer.
+fn carriesNoError(f: *const Object) bool {
+    for (f.as.frame.ranges.items()) |r| {
+        if (r.low_bound == .single and r.low == 0) return true;
+        if (r.low_bound == .open and r.high_bound == .inclusive and r.high == std.math.minInt(i32)) return true;
+    }
+    return false;
+}
+
+/// DRAFT: The rows of the border of `o`, a case structure: a black line at its edges, inside it a band
+/// `catalog.hatch_band` wide hatched in black, or where its selector carries an error cluster a field
+/// with stripes in the colors of `ErrorBand`, and where it matches strings ignoring case its badge at its bottom left.
+fn caseBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const a = o.area;
+    try ring(gpa, out, o, a, 1, pure_black);
+    const band = inset(a, 1);
+    if (errorSelector(o)) {
+        const no_error = if (o.as.structure.shown) |f| carriesNoError(f) else true;
+        try ring(gpa, out, o, band, catalog.hatch_band, @backingInt(if (no_error) ErrorBand.no_error_field else ErrorBand.error_field));
+        try patternRing(gpa, out, o, .error_hatch, band, catalog.hatch_band, .{}, model.Color.of(@backingInt(if (no_error) ErrorBand.no_error_stripe else ErrorBand.error_stripe)).?, flags);
+    } else try patternRing(gpa, out, o, .hatch, band, catalog.hatch_band, .{}, model.Color.of(pure_black).?, flags);
+    if (o.obj_flags.case_structure.case_insensitive) {
+        const badge = catalog.patterns[catalog.pattern(.case_insensitive)];
+        try placedAt(gpa, out, o, .case_insensitive, a.left + 1, a.bottom - 1 - @as(i32, @intCast(badge.letters.len / badge.width)), model.Color.of(case_insensitive_ink).?, flags);
+    }
+}
+
+/// DRAFT: The colors of the band of an event structure: a field and the stripes drawn over it.
+const EventBand = enum(u32) { field = 0xffffe5, stripe = 0xd8d8c2 };
+
+/// DRAFT: The rows of the border of `o`, an event structure: a black line at its edges and one inside a band
+/// `catalog.event_band` wide, its field striped from its top left in the colors of `EventBand`.
+fn eventBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const a = o.area;
+    const band = catalog.event_band;
+    if (width(a) <= 2 * band + 2 or height(a) <= 2 * band + 2) return;
+    try ring(gpa, out, o, a, 1, pure_black);
+    try ring(gpa, out, o, inset(a, 1), band, @backingInt(EventBand.field));
+    try patternRing(gpa, out, o, .event_stripes, inset(a, 1), band, a, model.Color.of(@backingInt(EventBand.stripe)).?, flags);
+    try ring(gpa, out, o, inset(a, band + 1), 1, pure_black);
+}
+
+const shown_disabled_ink = 0x999999;
+const disable_hatch_ink = 0x7f7f7f;
+
+/// DRAFT: The rows of the border of `o`, a disable structure: a gray line at its edges where it shows a disabled
+/// frame, else a band `catalog.disable_band` wide hatched in gray.
+fn disableBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    if (flags.shows_disabled) return ring(gpa, out, o, o.area, 1, shown_disabled_ink);
+    try patternRing(gpa, out, o, .hatch, o.area, catalog.disable_band, .{}, model.Color.of(disable_hatch_ink).?, .{ .disabled = flags.disabled });
+}
+
+/// DRAFT: The box of the strip of a selector label whose text lies in `r`: a pager `catalog.selector_pager` wide
+/// at its left, the text and the down arrow `catalog.selector_down` wide right of it, a pager at its right, and a
+/// line at each edge and between them.
+fn selectorBox(r: Rect) Rect {
+    return .{ .top = r.top, .left = r.left - catalog.selector_pager, .bottom = r.top + catalog.selector_height, .right = r.right + catalog.selector_down + catalog.selector_pager + 1 };
+}
+
+/// DRAFT: The rows of the strip of the selector label `o` in its box `b`, after its white fill: its black lines and
+/// the pictures of its pagers and down arrow, each at the left of its part, centered in its height.
+fn selectorStrip(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, b: Rect) error{OutOfMemory}!void {
+    try ring(gpa, out, o, b, 1, pure_black);
+    const text_left = b.left + catalog.selector_pager;
+    const down_left = b.right - 1 - catalog.selector_pager - catalog.selector_down;
+    for ([_]i32{ text_left, down_left + catalog.selector_down }) |x| try fill(gpa, out, o, .{ .top = b.top, .left = @intCast(x), .bottom = b.bottom, .right = @intCast(x + 1) }, pure_black);
+    for ([_]struct { role: catalog.Pattern.Role, left: i32 }{ .{ .role = .selector_left, .left = b.left + 1 }, .{ .role = .selector_down, .left = down_left + 1 }, .{ .role = .selector_right, .left = down_left + catalog.selector_down + 1 } }) |g| {
+        const p = catalog.patterns[catalog.pattern(g.role)];
+        const rows: i32 = @intCast(p.letters.len / p.width);
+        try placed(gpa, out, o, g.role, g.left, b.top + 1 + @divFloor(height(b) - 2 - rows, 2), .{});
+    }
+}
+
+/// DRAFT: The rows of the border of `o`, a For Loop: its pages behind it from the last, each a strip along its right
+/// and bottom in the background of the frame it shows, or white, with a black line at its edge and the ends of its
+/// top and left edges; then the lines of the front page, which stops `catalog.for_back` pixels from the right and
+/// bottom of its area, and its fold.
+fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const a = o.area;
+    const back = catalog.for_back;
+    const page = frameBackground(o).stored() orelse pure_white;
+    for (catalog.for_pages) |d| {
+        const right = a.right - back + d;
+        const bottom = a.bottom - back + d;
+        try fill(gpa, out, o, .{ .top = a.top + d, .left = right - 1, .bottom = bottom + 1, .right = right + 1 }, page);
+        try fill(gpa, out, o, .{ .top = bottom - 1, .left = a.left + d, .bottom = bottom + 1, .right = right + 1 }, page);
+        try fill(gpa, out, o, .{ .top = a.top + d, .left = right, .bottom = bottom + 1, .right = right + 1 }, pure_black);
+        try fill(gpa, out, o, .{ .top = bottom, .left = a.left + d, .bottom = bottom + 1, .right = right + 1 }, pure_black);
+        try fill(gpa, out, o, .{ .top = a.top + d, .left = right - 1, .bottom = a.top + d + 1, .right = right + 1 }, pure_black);
+        try fill(gpa, out, o, .{ .top = bottom - 1, .left = a.left + d, .bottom = bottom + 1, .right = a.left + d + 1 }, pure_black);
+    }
+    const fold = catalog.patterns[catalog.pattern(.for_fold)];
+    const side: i16 = fold.width;
+    const right = a.right - back;
+    const bottom = a.bottom - back;
+    try fill(gpa, out, o, .{ .top = a.top, .left = a.left, .bottom = a.top + 1, .right = right + 1 }, pure_black);
+    try fill(gpa, out, o, .{ .top = a.top, .left = a.left, .bottom = bottom + 1, .right = a.left + 1 }, pure_black);
+    try fill(gpa, out, o, .{ .top = a.top, .left = right, .bottom = bottom - side + 2, .right = right + 1 }, pure_black);
+    try fill(gpa, out, o, .{ .top = bottom, .left = a.left, .bottom = bottom + 1, .right = right - side + 2 }, pure_black);
+    try pattern(gpa, out, o, .for_fold, .{ .top = bottom - side + 1, .left = right - side + 1, .bottom = bottom + 1, .right = right + 1 }, model.Color.of(page).?, flags);
+}
+
+/// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners, its
+/// corners at the top left, top right and bottom left, and the arrow at its bottom right, which the band stops short
+/// of; none where it stores no struct_color.
+fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const a = o.area;
+    const color = o.as.structure.struct_color;
+    const c = color.stored() orelse return;
+    const band: i16 = catalog.patterns[catalog.pattern(.while_top_left)].width;
+    const arrow = catalog.patterns[catalog.pattern(.while_arrow)];
+    const aw: i16 = arrow.width;
+    const ah: i16 = @intCast(arrow.letters.len / arrow.width);
+    try fill(gpa, out, o, .{ .top = a.top, .left = a.left + band, .bottom = a.top + band, .right = a.right - band }, c);
+    try fill(gpa, out, o, .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.left + band }, c);
+    try fill(gpa, out, o, .{ .top = a.bottom - band, .left = a.left + band, .bottom = a.bottom, .right = a.right - aw }, c);
+    try fill(gpa, out, o, .{ .top = a.top + band, .left = a.right - band, .bottom = a.bottom - ah, .right = a.right }, c);
+    try placedAt(gpa, out, o, .while_top_left, a.left, a.top, color, flags);
+    try placedAt(gpa, out, o, .while_top_right, a.right - band, a.top, color, flags);
+    try placedAt(gpa, out, o, .while_bottom_left, a.left, a.bottom - band, color, flags);
+    try placedAt(gpa, out, o, .while_arrow, a.right - aw, a.bottom - ah, color, flags);
 }
 
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
