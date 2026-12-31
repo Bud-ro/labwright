@@ -521,8 +521,10 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
     }
 }
 
-/// DRAFT: Whether LabVIEW draws the pictures of the terminals on the border of structure `o`: of a For or While
-/// Loop, a case structure, a flat sequence or a disable structure.
+// TODO: LabVIEW draws the pictures of the timeout and event data terminals of an event structure too; the table
+// holds no artwork for them.
+/// DRAFT: Whether the paint list paints the pictures of the terminals on the border of structure `o`: of a For or
+/// While Loop, a case structure, a flat sequence or a disable structure.
 fn drawsGlyphs(o: *const Object) bool {
     return switch (o.class) {
         .for_loop, .while_loop, .case_structure, .flat_sequence, .disable_structure => true,

@@ -1581,6 +1581,140 @@ fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: The structure whose border a terminal that draws a picture lies on, as the paint list takes it: the
+/// nearest object holding it that holds diagrams or controls.
+fn borderOwner(t: *const Object) ?*const Object {
+    var at = t.owner;
+    var hops: u32 = 0;
+    while (at) |o| : (at = o.owner) {
+        hops += 1;
+        if (hops > terminal_hops) return null;
+        switch (o.class) {
+            .for_loop, .while_loop, .stacked_sequence, .case_structure, .array, .cluster, .type_definition, .root, .flat_sequence, .disable_structure, .event_structure, .timed_loop, .pane, .sequence_frame, .math_script_node, .in_place_element_structure => return o,
+            else => {},
+        }
+    }
+    return null;
+}
+
+const terminal_hops = 9;
+const least_border_pixels = 8;
+
+const BorderTerminals = struct {
+    ctx: *Ctx,
+    f: Framed,
+    paints: []const lw.geometry.Paint,
+    later: []const lw.geometry.Paint,
+    owner: *const Object,
+    picture: BorderPicture,
+    inks: []const [2]u32,
+
+    fn visit(b: *const BorderTerminals, o: *const Object) void {
+        internal.rsrc.heap.eachChild(o, b, visit);
+        if (!o.kind.is(lw.tree.Terminal)) return;
+        const t = o.as.terminal;
+        if (t.term_bmps == 0 or !positive(t.term_bounds) or borderOwner(o) != b.owner) return;
+        if (o.owner) |h| {
+            if (h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.obj_flags.terminal_holder.glyph_hidden) return;
+        }
+        for (t.terminals.items()) |h| {
+            if (h.kind == .terminal_holder and h.as.terminal_holder.dco_ref == o and h.obj_flags.terminal_holder.glyph_hidden) return;
+        }
+        var painted = false;
+        for (b.paints) |p| {
+            if (p.object == o and p.flags.glyph) painted = true;
+            if (p.object.kind == .terminal_holder and p.flags.wire_terminal and std.meta.eql(p.rect, t.area)) return;
+        }
+        const a = b.owner.area;
+        var seen: u32 = 0;
+        var agree: u32 = 0;
+        var y: i64 = t.area.top;
+        while (y < t.area.bottom) : (y += 1) {
+            var x: i64 = t.area.left;
+            while (x < t.area.right) : (x += 1) {
+                if (!b.picture.shows(x - a.left, y - a.top)) continue;
+                if (coveredOutside(b.later, b.owner, x, y)) continue;
+                const drawn = b.f.pic.at(x + b.f.ox, y + b.f.oy) orelse continue;
+                const color = b.picture.color(x - a.left, y - a.top);
+                seen += 1;
+                const ink = for (b.inks) |i| {
+                    if (i[0] == color) break i[1];
+                } else color;
+                if (drawn == ink) agree += 1;
+            }
+        }
+        if (seen < least_border_pixels) return;
+        b.ctx.judged += 1;
+        const shows = agree * 2 >= seen;
+        if (shows == painted) b.ctx.fail("the picture of {t} {d} on {t} {d} at {any} is {s} but {d} of {d} pixels of the border beneath it are drawn", .{ o.class, o.oid, b.owner.class, b.owner.oid, t.area, if (painted) "painted" else "not painted", agree, seen });
+    }
+};
+
+/// DRAFT: The color the most pixels of each color of `picture` are drawn in, of those that no row of `later` but
+/// the frames of `o` covers.
+fn inkMap(gpa: std.mem.Allocator, f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: BorderPicture) [][2]u32 {
+    var counts: std.ArrayList(struct { color: u32, drawn: u32, count: u32 }) = .empty;
+    defer counts.deinit(gpa);
+    var y: i64 = 0;
+    while (y < picture.h) : (y += 1) {
+        var x: i64 = 0;
+        while (x < picture.w) : (x += 1) {
+            if (!picture.shows(x, y)) continue;
+            if (coveredOutside(later, o, o.area.left + x, o.area.top + y)) continue;
+            const drawn = f.pic.at(o.area.left + x + f.ox, o.area.top + y + f.oy) orelse continue;
+            const color = picture.color(x, y);
+            for (counts.items) |*c| {
+                if (c.color == color and c.drawn == drawn) {
+                    c.count += 1;
+                    break;
+                }
+            } else counts.append(gpa, .{ .color = color, .drawn = drawn, .count = 1 }) catch law.oom();
+        }
+    }
+    var out: std.ArrayList([2]u32) = .empty;
+    for (counts.items) |c| {
+        const best = for (out.items) |*o2| {
+            if (o2[0] == c.color) break o2;
+        } else null;
+        if (best == null) {
+            var most = c;
+            for (counts.items) |d| {
+                if (d.color == c.color and d.count > most.count) most = d;
+            }
+            out.append(gpa, .{ c.color, most.drawn }) catch law.oom();
+        }
+    }
+    return out.toOwnedSlice(gpa) catch law.oom();
+}
+
+fn borderTerminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var phases: ?Phases = null;
+    for (paints, 0..) |p, k| {
+        const o = p.object;
+        if (p.part != .whole or p.flags.disabled or !o.kind.is(lw.tree.Structure)) continue;
+        var end = k + 1;
+        while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
+        if (end == k + 1) continue;
+        if (phases == null) phases = .of(f, paints);
+        const picture: BorderPicture = .of(ctx.gpa, paints[k..end], phases.?);
+        defer ctx.gpa.free(picture.pixels);
+        const later = paints[end..];
+        var glyphless: std.ArrayList(lw.geometry.Paint) = .empty;
+        defer glyphless.deinit(ctx.gpa);
+        for (later) |l| {
+            if (!l.flags.glyph) glyphless.append(ctx.gpa, l) catch law.oom();
+        }
+        const inks = inkMap(ctx.gpa, f, glyphless.items, o, picture);
+        defer ctx.gpa.free(inks);
+        const b: BorderTerminals = .{ .ctx = ctx, .f = f, .paints = paints, .later = glyphless.items, .owner = o, .picture = picture, .inks = inks };
+        b.visit(o);
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -1913,6 +2047,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control and the image of its frame part, the letters of `catalog.terminal_frames` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 19, .violations = 34, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; types and refnums for which the table gives no glyph; and wires across a terminal" } },
     .{ .name = "snippet_glyph_nodes", .statement = "in a snippet whose picture frames its content, each local, global or shared variable and VI Server Reference outside a disabled frame for whose class, scope and direction `catalog.glyph_nodes` gives a row and whose name the paint list paints is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row, its patterns and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = glyphNodes }, .expect = .{ .documents = 4, .violations = 4, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross" } },
     .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the one phase for the picture that agrees best, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 141, .violations = 195, .reason = "pictures of border terminals no row paints, the timeout of an event structure and the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; and borders a wire or node is drawn across" } },
+    .{ .name = "snippet_border_terminal_pictures", .statement = "in a snippet whose picture frames its content, each terminal outside a disabled frame that draws a picture, that no flag hides and no wire terminal covers, on the border of a structure the paint list draws as rows, is painted as its picture exactly where the picture covers the border: where the paint list paints the picture, fewer than half the pixels of the border beneath it that no other later row covers are drawn as the border, and where it does not, half or more are", .check = .{ .file = borderTerminalPictures }, .expect = .{ .documents = 49, .violations = 75, .reason = "the timeout and event data terminals of event structures, whose pictures LabVIEW draws and the paint list does not, the table holding no artwork for them" } },
     .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node outside a disabled frame that is linked to no control draws the picture of `catalog.patterns` for each terminal of its reference or its error cluster, in that terminal's area, and for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 13, .violations = 120, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 1, .violations = 1, .reason = "icons filled white for a cause not established" } },
