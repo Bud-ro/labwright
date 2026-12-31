@@ -728,6 +728,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         var p = rowOf(rows[at]);
         p.wire = rows[at].object;
         p.color = wireColor(rows[at].object);
+        p.icon = @backingInt(wireLook(rows[at].object));
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -1731,6 +1732,51 @@ pub fn wireInk(w: *const Object) catalog.Ink {
     const net = if (wire.net) |n| n.as.wire.type else null;
     const ink: catalog.Ink = if (net orelse wire.type) |t| types.inkOf(t.*) else .none;
     return if (ink == .none) types.inkOfFamily(drawn) else ink;
+}
+
+/// DRAFT: How LabVIEW draws wire `w`, by what it last drew it as: a number, a boolean, a string or path, and a
+/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster as its own braid, a
+/// picture as a thick line, a refnum and a tag by its depth, a map at depth 3 as a weave, and another value as a number.
+pub fn wireLook(w: *const Object) catalog.WireLook {
+    const wire = w.as.wire;
+    if (wire.broken) return .dashed;
+    const k = wire.last_signal_kind;
+    const dims = k.dimensions();
+    return switch (k.code.family()) {
+        .integer, .float, .complex, .enumeration, .fixed_point => byDimensions(dims, &.{ .thin, .thick, .double_line }),
+        // TODO: a boolean array of two dimensions is drawn 3 pixels wide in a pattern not yet transcribed.
+        .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick }),
+        .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),
+        .cluster => if (dims == 0 and wireInk(w) == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
+        .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
+        .picture => if (k.depth == 2) .thick else .thin,
+        // TODO: a refnum at depth 5, as some refnums of LabVIEW classes are, is drawn 5 pixels wide in a look not
+        // yet transcribed; the braids of refnums of LabVIEW classes take the colors of their class, which the VI
+        // does not hold.
+        .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
+        .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
+        else => switch (k.code) {
+            .cluster_variant => byDimensions(dims, &.{ .braid, .braid_dense_wide }),
+            .measure_data => byDimensions(dims, &.{ .braid, .braid_wide }),
+            // TODO: the pattern inside the braid of a set is not yet transcribed.
+            .set => if (k.depth == 3) .braid else .thin,
+            .map => if (k.depth == 3) .weave else .thin,
+            else => byDimensions(dims, &.{}),
+        },
+    };
+}
+
+/// DRAFT: The look of `looks` for depth `depth`, that for depth 1 first; thin past them.
+fn lookOfDepth(depth: u4, looks: []const catalog.WireLook) catalog.WireLook {
+    return if (depth >= 1 and depth <= looks.len) looks[depth - 1] else .thin;
+}
+
+/// DRAFT: The look of `looks` for an array of `dims` dimensions, that for a scalar first; past them, thick for an
+/// array and thin for a scalar, or where the dimensions are not known.
+fn byDimensions(dims: ?u32, looks: []const catalog.WireLook) catalog.WireLook {
+    const d = dims orelse return .thin;
+    if (d < looks.len) return looks[d];
+    return if (d >= 1) .thick else .thin;
 }
 
 /// DRAFT: The color `catalog.type_colors` gives for the `wireInk` of `w`; the default where `w` is broken or the

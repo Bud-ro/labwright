@@ -6,12 +6,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObject;
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwObject, LwPaintPart, LwWireLook;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_vi_inspector/src/wire_render.dart';
 
 import 'util.dart';
 
@@ -1002,7 +1002,12 @@ void main() {
               reason: '$name ${w.oid}: the render must draw every run',
             );
           }
-          if (wireStyle(w) == WireStyle.solid2px) continue;
+          final row = table.paint
+              .where((p) => p.part == LwPaintPart.whole && p.object == w)
+              .firstOrNull;
+          if (row != null && LwWireLook.of(row.icon) == LwWireLook.thick) {
+            continue;
+          }
           for (final j in junctions) {
             var dotExposed = 0, dotRefInk = 0, dotRasterInk = 0;
             for (var dy = -2; dy <= 2; dy++) {

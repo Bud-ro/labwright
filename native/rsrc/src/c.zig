@@ -99,6 +99,8 @@ pub const Catalog = extern struct {
     glyph_nodes: Slice(Row(catalog.GlyphNode)),
     /// DRAFT: the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
     patterns: Slice(Row(catalog.Pattern)),
+    /// DRAFT: the rows across its route each look of wire draws in
+    wire_bands: Slice(Row(catalog.WireBand)),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -126,7 +128,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalFrame, catalog.TerminalGlyph, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalFrame, catalog.TerminalGlyph, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern, catalog.WireBand };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -211,6 +213,7 @@ const the_catalog: Catalog = blk: {
         .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
         .glyph_nodes = rows(catalog.GlyphNode, &catalog.glyph_nodes),
         .patterns = rows(catalog.Pattern, &catalog.patterns),
+        .wire_bands = rows(catalog.WireBand, &catalog.wire_bands),
     };
 };
 

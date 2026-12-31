@@ -111,7 +111,7 @@ pub const Paint = extern struct {
     /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
     /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
     /// `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon, that of `catalog.control_icons`; of a node glyph, that of
-    /// `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`
+    /// `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of

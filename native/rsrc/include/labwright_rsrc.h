@@ -53,6 +53,7 @@ typedef struct lw_slice_catalog_type_glyph lw_slice_catalog_type_glyph;
 typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
 typedef struct lw_slice_catalog_glyph_node lw_slice_catalog_glyph_node;
 typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
+typedef struct lw_slice_catalog_wire_band lw_slice_catalog_wire_band;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -104,6 +105,7 @@ typedef struct lw_slice_i32 lw_slice_i32;
 typedef struct lw_catalog_control_icon lw_catalog_control_icon;
 typedef struct lw_catalog_glyph_node lw_catalog_glyph_node;
 typedef struct lw_catalog_pattern lw_catalog_pattern;
+typedef struct lw_catalog_wire_band lw_catalog_wire_band;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -1187,6 +1189,36 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_STRIP_PROPERTY = 8,
   LW_PATTERN_ROLE_STRIP_METHOD = 9,
 } lw_pattern_role;
+
+// How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
+typedef enum lw_wire_look : uint8_t {
+  // a line 1 pixel wide, of a number or refnum
+  LW_WIRE_LOOK_THIN = 0,
+  // a line 2 pixels wide, of an array of one dimension of numbers or refnums
+  LW_WIRE_LOOK_THICK = 1,
+  // two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+  LW_WIRE_LOOK_DOUBLE_LINE = 2,
+  // a line of every other pixel, of a boolean
+  LW_WIRE_LOOK_DOTTED = 3,
+  // two dotted lines, of an array of booleans
+  LW_WIRE_LOOK_DOTTED_THICK = 4,
+  // two rows of three pixels in every four, of a string, a path or a tag
+  LW_WIRE_LOOK_ZIGZAG = 5,
+  // the zigzag between two lines, of an array of strings or paths
+  LW_WIRE_LOOK_CHAIN = 6,
+  LW_WIRE_LOOK_CHAIN_WIDE = 7,
+  // two lines with every other pair of pixels between them, of a cluster
+  LW_WIRE_LOOK_BRAID = 8,
+  LW_WIRE_LOOK_BRAID_WIDE = 9,
+  LW_WIRE_LOOK_BRAID_DENSE = 10,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDE = 11,
+  // the pattern LabVIEW draws for a map
+  LW_WIRE_LOOK_WEAVE = 12,
+  // two olive lines with a row striped black and yellow between them, of the error cluster
+  LW_WIRE_LOOK_ERROR_BRAID = 13,
+  // dashes of black, of a broken wire
+  LW_WIRE_LOOK_DASHED = 14,
+} lw_wire_look;
 
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
@@ -2310,6 +2342,11 @@ struct lw_slice_catalog_pattern {
   size_t len;
 };
 
+struct lw_slice_catalog_wire_band {
+  const lw_catalog_wire_band *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2377,6 +2414,8 @@ struct lw_catalog {
   lw_slice_catalog_glyph_node glyph_nodes;
   // the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
   lw_slice_catalog_pattern patterns;
+  // the rows across its route each look of wire draws in
+  lw_slice_catalog_wire_band wire_bands;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2838,6 +2877,14 @@ struct lw_catalog_pattern {
   lw_pattern_role role;
   uint8_t width;
   lw_slice_u8 letters;
+};
+
+// The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
+// a horizontal run and the right of a vertical one, its route at 0.
+struct lw_catalog_wire_band {
+  lw_wire_look look;
+  int16_t top;
+  int16_t bottom;
 };
 
 struct lw_slice_stamp {
@@ -3666,7 +3713,7 @@ struct lw_paint {
   // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
   // `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon,
   // that of `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
-  // `catalog.patterns`
+  // `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in
   uint16_t icon;
   lw_paint_flags flags;
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -4981,6 +5028,7 @@ static_assert(sizeof(lw_grow_piece_dims) == 1, "lw_grow_piece_dims");
 static_assert(sizeof(lw_grow_piece_of) == 1, "lw_grow_piece_of");
 static_assert(sizeof(lw_glyph_node_arrow) == 1, "lw_glyph_node_arrow");
 static_assert(sizeof(lw_pattern_role) == 1, "lw_pattern_role");
+static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -5161,7 +5209,11 @@ static_assert(sizeof(lw_slice_catalog_pattern) == 16, "lw_slice_catalog_pattern"
 static_assert(alignof(lw_slice_catalog_pattern) == 8, "lw_slice_catalog_pattern");
 static_assert(offsetof(lw_slice_catalog_pattern, ptr) == 0, "lw_slice_catalog_pattern.ptr");
 static_assert(offsetof(lw_slice_catalog_pattern, len) == 8, "lw_slice_catalog_pattern.len");
-static_assert(sizeof(lw_catalog) == 456, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_wire_band) == 16, "lw_slice_catalog_wire_band");
+static_assert(alignof(lw_slice_catalog_wire_band) == 8, "lw_slice_catalog_wire_band");
+static_assert(offsetof(lw_slice_catalog_wire_band, ptr) == 0, "lw_slice_catalog_wire_band.ptr");
+static_assert(offsetof(lw_slice_catalog_wire_band, len) == 8, "lw_slice_catalog_wire_band.len");
+static_assert(sizeof(lw_catalog) == 472, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5195,6 +5247,7 @@ static_assert(offsetof(lw_catalog, glyph_width) == 400, "lw_catalog.glyph_width"
 static_assert(offsetof(lw_catalog, control_icons) == 408, "lw_catalog.control_icons");
 static_assert(offsetof(lw_catalog, glyph_nodes) == 424, "lw_catalog.glyph_nodes");
 static_assert(offsetof(lw_catalog, patterns) == 440, "lw_catalog.patterns");
+static_assert(offsetof(lw_catalog, wire_bands) == 456, "lw_catalog.wire_bands");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5464,6 +5517,11 @@ static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
 static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");
 static_assert(offsetof(lw_catalog_pattern, width) == 1, "lw_catalog_pattern.width");
 static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
+static_assert(sizeof(lw_catalog_wire_band) == 6, "lw_catalog_wire_band");
+static_assert(alignof(lw_catalog_wire_band) == 2, "lw_catalog_wire_band");
+static_assert(offsetof(lw_catalog_wire_band, look) == 0, "lw_catalog_wire_band.look");
+static_assert(offsetof(lw_catalog_wire_band, top) == 2, "lw_catalog_wire_band.top");
+static_assert(offsetof(lw_catalog_wire_band, bottom) == 4, "lw_catalog_wire_band.bottom");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

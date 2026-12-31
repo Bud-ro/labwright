@@ -2548,6 +2548,63 @@ pub const type_colors = [_]TypeColor{
     .{ .ink = .dynamic_data, .wire = 0x00007f, .terminal = 0x00007f, .constant = 0x00007f },
 };
 
+/// DRAFT: How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
+pub const WireLook = enum(u8) {
+    /// DRAFT: a line 1 pixel wide, of a number or refnum
+    thin,
+    /// DRAFT: a line 2 pixels wide, of an array of one dimension of numbers or refnums
+    thick,
+    /// DRAFT: two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+    double_line,
+    /// DRAFT: a line of every other pixel, of a boolean
+    dotted,
+    /// DRAFT: two dotted lines, of an array of booleans
+    dotted_thick,
+    /// DRAFT: two rows of three pixels in every four, of a string, a path or a tag
+    zigzag,
+    /// DRAFT: the zigzag between two lines, of an array of strings or paths
+    chain,
+    chain_wide,
+    /// DRAFT: two lines with every other pair of pixels between them, of a cluster
+    braid,
+    braid_wide,
+    braid_dense,
+    braid_dense_wide,
+    /// DRAFT: the pattern LabVIEW draws for a map
+    weave,
+    /// DRAFT: two olive lines with a row striped black and yellow between them, of the error cluster
+    error_braid,
+    /// DRAFT: dashes of black, of a broken wire
+    dashed,
+};
+
+/// DRAFT: The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom
+/// of a horizontal run and the right of a vertical one, its route at 0.
+pub const WireBand = struct { look: WireLook, top: i16, bottom: i16 };
+
+pub const wire_bands = [_]WireBand{
+    .{ .look = .thin, .top = 0, .bottom = 0 },
+    .{ .look = .thick, .top = -1, .bottom = 0 },
+    .{ .look = .double_line, .top = -1, .bottom = 1 },
+    .{ .look = .dotted, .top = 0, .bottom = 0 },
+    .{ .look = .dotted_thick, .top = -1, .bottom = 0 },
+    .{ .look = .zigzag, .top = -1, .bottom = 0 },
+    .{ .look = .chain, .top = -1, .bottom = 1 },
+    .{ .look = .chain_wide, .top = -2, .bottom = 1 },
+    .{ .look = .braid, .top = -1, .bottom = 1 },
+    .{ .look = .braid_wide, .top = -2, .bottom = 1 },
+    .{ .look = .braid_dense, .top = -1, .bottom = 1 },
+    .{ .look = .braid_dense_wide, .top = -2, .bottom = 1 },
+    .{ .look = .weave, .top = -1, .bottom = 1 },
+    .{ .look = .error_braid, .top = -1, .bottom = 1 },
+    .{ .look = .dashed, .top = 0, .bottom = 0 },
+};
+
+test wire_bands {
+    const std = @import("std");
+    for (wire_bands, 0..) |b, k| try std.testing.expectEqual(k, @backingInt(b.look));
+}
+
 /// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the major version `since` of the LabVIEW that draws it on.
 pub const NodeBorder = struct { since: u8, color: u32 };
 

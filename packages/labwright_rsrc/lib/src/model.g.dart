@@ -1619,6 +1619,51 @@ enum LwPatternRole {
   static LwPatternRole of(int value) => values[value];
 }
 
+/// How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
+enum LwWireLook {
+  /// a line 1 pixel wide, of a number or refnum
+  thin,
+
+  /// a line 2 pixels wide, of an array of one dimension of numbers or refnums
+  thick,
+
+  /// two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+  doubleLine,
+
+  /// a line of every other pixel, of a boolean
+  dotted,
+
+  /// two dotted lines, of an array of booleans
+  dottedThick,
+
+  /// two rows of three pixels in every four, of a string, a path or a tag
+  zigzag,
+
+  /// the zigzag between two lines, of an array of strings or paths
+  chain,
+  chainWide,
+
+  /// two lines with every other pair of pixels between them, of a cluster
+  braid,
+  braidWide,
+  braidDense,
+  braidDenseWide,
+
+  /// the pattern LabVIEW draws for a map
+  weave,
+
+  /// two olive lines with a row striped black and yellow between them, of the error cluster
+  errorBraid,
+
+  /// dashes of black, of a broken wire
+  dashed,
+  ;
+
+  int get value => index;
+
+  static LwWireLook of(int value) => values[value];
+}
+
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
 extension type const LwRegion(int value) {
   static const us = LwRegion(0);
@@ -3085,6 +3130,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct controlIcons;
   external LwSliceStruct glyphNodes;
   external LwSliceStruct patterns;
+  external LwSliceStruct wireBands;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3203,6 +3249,9 @@ final class LwCatalog extends LwView {
   /// the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
   List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 440, 24, LwCatalogPattern._, _owner);
 
+  /// the rows across its route each look of wire draws in
+  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 456, 6, LwCatalogWireBand._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3237,6 +3286,7 @@ final class LwCatalog extends LwView {
     ('control_icons', _refs('CatalogControlIcon', controlIcons)),
     ('glyph_nodes', _refs('CatalogGlyphNode', glyphNodes)),
     ('patterns', _refs('CatalogPattern', patterns)),
+    ('wire_bands', _refs('CatalogWireBand', wireBands)),
   ];
 }
 
@@ -4439,6 +4489,28 @@ final class LwCatalogPattern extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('role', role), ('width', width), ('letters', letters)];
+}
+
+final class LwCatalogWireBandStruct extends Struct {
+  @Uint8()
+  external int look;
+  @Int16()
+  external int top;
+  @Int16()
+  external int bottom;
+}
+
+/// The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
+/// a horizontal run and the right of a vertical one, its route at 0.
+final class LwCatalogWireBand extends LwView {
+  LwCatalogWireBand._(super.address, super.owner) : super._();
+
+  LwWireLook get look => LwWireLook.of(_u8(address));
+  int get top => _i16(address + 2);
+  int get bottom => _i16(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('look', look), ('top', top), ('bottom', bottom)];
 }
 
 final class LwSettingsStruct extends Struct {
@@ -6870,7 +6942,7 @@ final class LwPaint extends LwView {
   /// `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
   /// `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon, that
   /// of `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
-  /// `catalog.patterns`
+  /// `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in
   int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
@@ -10302,6 +10374,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogControlIcon' => LwCatalogControlIcon._(address, owner).memberValues,
   'CatalogGlyphNode' => LwCatalogGlyphNode._(address, owner).memberValues,
   'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
+  'CatalogWireBand' => LwCatalogWireBand._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -10509,6 +10582,7 @@ Map<String, int> get lwStructSizes => {
   'CatalogControlIcon': sizeOf<LwCatalogControlIconStruct>(),
   'CatalogGlyphNode': sizeOf<LwCatalogGlyphNodeStruct>(),
   'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
+  'CatalogWireBand': sizeOf<LwCatalogWireBandStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

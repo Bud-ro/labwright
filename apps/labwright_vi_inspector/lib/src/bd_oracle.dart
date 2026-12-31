@@ -9,10 +9,15 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwObjectClass, LwDocSource, LwDocument, LwException, LwPaintPart;
+    show
+        LwObjectClass,
+        LwDocSource,
+        LwDocument,
+        LwException,
+        LwPaintPart,
+        LwWireLook;
 
 import 'diagram_scene.dart';
-import 'wire_render.dart';
 
 import 'bd_color_aliases.dart';
 import 'diagram_view.dart';
@@ -140,11 +145,11 @@ GlobalHatchOffset deriveWireCycleOffset({
 
   final score = List.filled(4, 0);
   var samples = 0;
-  final painted = {for (final item in scene.paint) item.object.oid};
-  for (final wire in scene.table.wires) {
-    if (!painted.contains(wire.oid)) continue;
-    final style = wireStyle(wire);
-    if (style == WireStyle.braid) continue;
+  for (final item in scene.paint) {
+    final wire = item.object;
+    if (item.part != LwPaintPart.whole || wire.wire == null) continue;
+    final style = LwWireLook.of(item.icon);
+    if (style == LwWireLook.braid) continue;
     final cycle = kBdWireStrokeCycles[style];
     final stylePhase = kBdWireCyclePhase[style];
     if (cycle == null || stylePhase == null || cycle.length != 4) continue;
@@ -167,8 +172,8 @@ GlobalHatchOffset deriveWireCycleOffset({
               ((y - raster.content.top) * registration.scale + registration.dy)
                   .round();
           final bands = switch (style) {
-            WireStyle.zigzag => const [-1, 0],
-            WireStyle.chainLink => const [-1, 0, 1],
+            LwWireLook.zigzag => const [-1, 0],
+            LwWireLook.chain => const [-1, 0, 1],
             _ => const [-2, -1, 0, 1],
           };
           final counts = <int, int>{};
@@ -275,7 +280,7 @@ GlobalHatchOffset deriveErrorBraidOffset({
     final wire = item.object;
     if (item.part != LwPaintPart.whole ||
         wire.wire == null ||
-        !bdErrorBraid(wire, item.color)) {
+        LwWireLook.of(item.icon) != LwWireLook.errorBraid) {
       continue;
     }
     for (final segment in wire.wire!.segments) {

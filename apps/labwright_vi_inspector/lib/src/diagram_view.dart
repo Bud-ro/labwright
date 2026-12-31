@@ -9,7 +9,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwColor,
         LwColorKind,
-        LwInk,
         LwObjectClass,
         LwImageForm,
         LwObject,
@@ -17,13 +16,13 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaintFlags,
         LwPaintPart,
         LwTerminalHolderRole,
+        LwWireLook,
         lwCatalog;
 import 'package:material_ui/material_ui.dart';
 
 import 'bd_text_font.dart';
 import 'constant_display.dart';
 import 'diagram_scene.dart';
-import 'wire_render.dart';
 import 'heap_view_chrome.dart';
 import 'terminal_bitmaps.dart';
 import 'type_kind.dart';
@@ -428,17 +427,6 @@ const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
 
-final int _errorClusterRgb = lwCatalog.typeColors
-    .firstWhere((row) => row.ink == LwInk.errorCluster)
-    .wire;
-
-/// Whether [wire], painted in [painted], is drawn as an error cluster's braid: olive edges around a middle row
-/// striped black and yellow.
-bool bdErrorBraid(LwObject wire, LwColor painted) =>
-    measuredWireStyle(wire) == WireStyle.braid &&
-    painted.kind == LwColorKind.rgb &&
-    (painted.red << 16 | painted.green << 8 | painted.blue) == _errorClusterRgb;
-
 /// Whether the middle row of an error cluster's braid is black at [x], [y], whose stripes lie [phase] pixels along.
 bool bdErrorStripe(int x, int y, int phase) {
   final m = (x + y + phase) % 4;
@@ -465,38 +453,29 @@ Color bdDimDisabled(Color color) {
 const Color kBdBrokenWireColor = Color(0xFF000000);
 const int _brokenDashCycle = 8;
 
-const Map<WireStyle, List<int>> kBdWireStrokeCycles = {
-  WireStyle.zigzag: [0x02, 0x06, 0x04, 0x06],
-  WireStyle.chainLink: [0x04, 0x0e, 0x0a, 0x0e],
-  WireStyle.chainLinkWide: [0x05, 0x0f, 0x0a, 0x0f],
-  WireStyle.braid: [0x0a, 0x0a, 0x0e, 0x0e],
-  WireStyle.braidWide: [0x09, 0x0d, 0x0f, 0x0b],
-  WireStyle.braidDense: [0x0a, 0x0e],
-  WireStyle.braidDenseWide: [0x0b, 0x0d],
-  WireStyle.weave: [0x02, 0x0a, 0x02, 0x0e, 0x08, 0x0a, 0x08, 0x0e],
+const Map<LwWireLook, List<int>> kBdWireStrokeCycles = {
+  LwWireLook.zigzag: [0x02, 0x06, 0x04, 0x06],
+  LwWireLook.chain: [0x04, 0x0e, 0x0a, 0x0e],
+  LwWireLook.chainWide: [0x05, 0x0f, 0x0a, 0x0f],
+  LwWireLook.braid: [0x0a, 0x0a, 0x0e, 0x0e],
+  LwWireLook.braidWide: [0x09, 0x0d, 0x0f, 0x0b],
+  LwWireLook.braidDense: [0x0a, 0x0e],
+  LwWireLook.braidDenseWide: [0x0b, 0x0d],
+  LwWireLook.weave: [0x02, 0x0a, 0x02, 0x0e, 0x08, 0x0a, 0x08, 0x0e],
 };
 
-const Map<WireStyle, int> kBdWireCyclePhase = {
-  WireStyle.zigzag: 0,
-  WireStyle.chainLink: 2,
-  WireStyle.braid: 0,
-  WireStyle.braidWide: 1,
+const Map<LwWireLook, int> kBdWireCyclePhase = {
+  LwWireLook.zigzag: 0,
+  LwWireLook.chain: 2,
+  LwWireLook.braid: 0,
+  LwWireLook.braidWide: 1,
 };
 
-(int, int) bdWireStrokeBand(WireStyle style) => switch (style) {
-  WireStyle.solid1px || WireStyle.dotted || WireStyle.broken => (0, 0),
-  WireStyle.solid2px ||
-  WireStyle.dottedAlternating ||
-  WireStyle.zigzag => (-1, 0),
-  WireStyle.hollowDouble ||
-  WireStyle.chainLink ||
-  WireStyle.braid ||
-  WireStyle.braidDense ||
-  WireStyle.weave => (-1, 1),
-  WireStyle.chainLinkWide ||
-  WireStyle.braidWide ||
-  WireStyle.braidDenseWide => (-2, 1),
-};
+/// The first and last rows across its route a wire of [look] draws in.
+(int, int) bdWireStrokeBand(LwWireLook look) {
+  final band = lwCatalog.wireBands[look.index];
+  return (band.top, band.bottom);
+}
 
 const Map<String, (int, int, List<String>)> kBdRadixMarkerGlyphs = {
   'x': (1, 5, ['#..#', '.##.', '.##.', '#..#']),
@@ -1674,11 +1653,7 @@ class BdDiagramPainter extends CustomPainter {
     final wire = item.wire;
     final object = scene.table.of(wire);
     if (wire == null || object == null) return;
-    final (:color, disabled: wireDisabled, errorBraid: _) = _wireInk(
-      item,
-      wire,
-      object,
-    );
+    final (:color, disabled: wireDisabled) = _wireInk(item, wire, object);
     final holders = item.object.terminal?.terminals ?? const <LwObject>[];
     _drawBorderTerminalChrome(
       canvas,
@@ -2644,7 +2619,7 @@ class BdDiagramPainter extends CustomPainter {
     leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
   }
 
-  ({Color color, bool disabled, bool errorBraid}) _wireInk(
+  ({Color color, bool disabled}) _wireInk(
     LwPaint item,
     LwObject wire,
     SceneObject object,
@@ -2655,10 +2630,9 @@ class BdDiagramPainter extends CustomPainter {
         : wire.wire!.broken
         ? kBdBrokenWireColor
         : kBdWireColor;
-    final errorBraid = bdErrorBraid(wire, painted);
     final wireDisabled = object.disabled;
     if (wireDisabled) color = bdDimDisabled(color);
-    return (color: color, disabled: wireDisabled, errorBraid: errorBraid);
+    return (color: color, disabled: wireDisabled);
   }
 
   void _drawSceneWire(
@@ -2668,8 +2642,8 @@ class BdDiagramPainter extends CustomPainter {
     List<_BdWireSeg> drawn,
   ) {
     final wire = item.object;
-    final style = wireStyle(wire);
-    final (:color, disabled: _, :errorBraid) = _wireInk(item, wire, object);
+    final style = LwWireLook.of(item.icon);
+    final (:color, disabled: _) = _wireInk(item, wire, object);
     final legs = <List<Offset>>[];
     final junctions = {
       for (final point in wire.wire!.junctions) scenePoint(point) - origin,
@@ -2685,15 +2659,7 @@ class BdDiagramPainter extends CustomPainter {
     legs.removeWhere((leg) => leg.every((p) => p == leg.first));
     if (junctions.isEmpty) _meetArt(wire, legs);
     final fill = _solidNoAa(color);
-    _strokeWireLegs(
-      canvas,
-      fill,
-      style,
-      legs,
-      junctions.toList(),
-      drawn,
-      errorBraid: errorBraid,
-    );
+    _strokeWireLegs(canvas, fill, style, legs, junctions.toList(), drawn);
     for (final junction in junctions) {
       _drawWireJunctionDot(
         canvas,
@@ -2701,7 +2667,6 @@ class BdDiagramPainter extends CustomPainter {
         fill,
         bdWireStrokeBand(style),
         style: style,
-        errorBraid: errorBraid,
       );
     }
   }
@@ -2709,12 +2674,11 @@ class BdDiagramPainter extends CustomPainter {
   void _strokeWireLegs(
     Canvas canvas,
     Paint fill,
-    WireStyle style,
+    LwWireLook style,
     List<List<Offset>> legs,
     List<Offset> junctions,
-    List<_BdWireSeg> drawn, {
-    required bool errorBraid,
-  }) {
+    List<_BdWireSeg> drawn,
+  ) {
     final (bandLo, bandHi) = bdWireStrokeBand(style);
     final mine = <_BdWireSeg>[];
     for (final leg in legs) {
@@ -2734,14 +2698,14 @@ class BdDiagramPainter extends CustomPainter {
                 .floor();
         final cross = (horizontal ? start.dy : start.dx).floor();
         if (const {
-              WireStyle.solid1px,
-              WireStyle.solid2px,
-              WireStyle.dotted,
-              WireStyle.zigzag,
-              WireStyle.chainLink,
-              WireStyle.chainLinkWide,
+              LwWireLook.thin,
+              LwWireLook.thick,
+              LwWireLook.dotted,
+              LwWireLook.zigzag,
+              LwWireLook.chain,
+              LwWireLook.chainWide,
             }.contains(style) ||
-            (style == WireStyle.braid && horizontal)) {
+            (style == LwWireLook.braid && horizontal)) {
           for (final neighbor in [
             if (segmentIndex >= 2) leg[segmentIndex - 2],
             if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
@@ -2751,7 +2715,7 @@ class BdDiagramPainter extends CustomPainter {
             if (nCross + bandHi > runHi) runHi = nCross + bandHi;
           }
         }
-        if (style == WireStyle.braid && !horizontal) {
+        if (style == LwWireLook.braid && !horizontal) {
           for (final neighbor in [
             if (segmentIndex >= 2) leg[segmentIndex - 2],
             if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
@@ -2761,7 +2725,7 @@ class BdDiagramPainter extends CustomPainter {
             if ((runHi - nCross).abs() <= 1) runHi = nCross - 2;
           }
         }
-        if (style == WireStyle.braid && horizontal) {
+        if (style == LwWireLook.braid && horizontal) {
           for (final (vertex, other) in [
             if (segmentIndex >= 2) (start, end),
             if (segmentIndex + 1 < leg.length) (end, start),
@@ -2799,7 +2763,6 @@ class BdDiagramPainter extends CustomPainter {
           runHi,
           cross,
           gaps,
-          errorBraid: errorBraid,
         );
         mine.add((
           horizontal: horizontal,
@@ -3050,15 +3013,14 @@ class BdDiagramPainter extends CustomPainter {
     Offset center,
     Paint fill,
     (int, int) band, {
-    WireStyle? style,
-    bool errorBraid = false,
+    LwWireLook? style,
   }) {
     final cx = center.dx.floorToDouble();
     final cy = center.dy.floorToDouble();
     final ox = origin.dx.round(), oy = origin.dy.round();
     final (bandLo, bandHi) = band;
-    if (style == WireStyle.braid) {
-      if (errorBraid) {
+    if (style == LwWireLook.braid || style == LwWireLook.errorBraid) {
+      if (style == LwWireLook.errorBraid) {
         final olive = _solidNoAa(const Color(0xFF7F7F00));
         final yellow = _solidNoAa(const Color(0xFFFFFF00));
         final black = _solidNoAa(Colors.black);
@@ -3111,7 +3073,7 @@ class BdDiagramPainter extends CustomPainter {
     final capture = this.style.wireCycleOffset;
     bool punched(int cxp, int cyp) {
       final x = cxp + ox, y = cyp + oy;
-      if (style == WireStyle.dotted || style == WireStyle.dottedAlternating) {
+      if (style == LwWireLook.dotted || style == LwWireLook.dottedThick) {
         return (x + y).isOdd;
       }
       if (cycle == null || phaseBase == null || cycle.length != 4) {
@@ -3122,14 +3084,14 @@ class BdDiagramPainter extends CustomPainter {
     }
 
     final diamond =
-        style == WireStyle.solid2px ||
+        style == LwWireLook.thick ||
         (bandLo == -1 && bandHi == 0 && cycle != null && cycle.length == 4);
     if (!diamond) {
       for (var dy = -2; dy <= 2; dy++) {
         for (var dx = -2; dx <= 2; dx++) {
           if (dx.abs() == 2 && dy.abs() == 2) continue;
           final x = (cx + dx).toInt(), y = (cy + dy).toInt();
-          if (style != WireStyle.solid1px && punched(x, y)) continue;
+          if (style != LwWireLook.thin && punched(x, y)) continue;
           canvas.drawRect(Rect.fromLTWH(cx + dx, cy + dy, 1, 1), fill);
         }
       }
@@ -3144,7 +3106,7 @@ class BdDiagramPainter extends CustomPainter {
       final reach = 2 - outside;
       final left = cx + bandLo - reach;
       final width = bandHi - bandLo + 1 + 2 * reach;
-      if (style == WireStyle.solid2px) {
+      if (style == LwWireLook.thick) {
         canvas.drawRect(
           Rect.fromLTWH(left, cy + dy, width.toDouble(), 1),
           fill,
@@ -3171,29 +3133,19 @@ class BdDiagramPainter extends CustomPainter {
   void _strokeSegment(
     Canvas canvas,
     Paint fill,
-    WireStyle style,
+    LwWireLook style,
     bool horizontal,
     int lo,
     int hi,
     int cross,
-    List<(int, int)> gaps, {
-    bool errorBraid = false,
-  }) {
+    List<(int, int)> gaps,
+  ) {
     gaps.sort((x, y) => x.$1.compareTo(y.$1));
     var v = lo;
     for (final (gLo, gHi) in [...gaps, (hi + 1, hi + 1)]) {
       final end = math.min(hi, gLo - 1);
       if (v <= end) {
-        _strokeRun(
-          canvas,
-          fill,
-          style,
-          horizontal,
-          v,
-          end,
-          cross,
-          errorBraid: errorBraid,
-        );
+        _strokeRun(canvas, fill, style, horizontal, v, end, cross);
       }
       if (gHi + 1 > v) v = gHi + 1;
     }
@@ -3202,13 +3154,12 @@ class BdDiagramPainter extends CustomPainter {
   void _strokeRun(
     Canvas canvas,
     Paint fill,
-    WireStyle style,
+    LwWireLook style,
     bool horizontal,
     int lo,
     int hi,
-    int cross, {
-    bool errorBraid = false,
-  }) {
+    int cross,
+  ) {
     final ox = origin.dx.round(), oy = origin.dy.round();
     final captureX = this.style.wireCycleOffset.x;
     Rect px(int along, int band) => horizontal
@@ -3242,36 +3193,36 @@ class BdDiagramPainter extends CustomPainter {
     }
 
     switch (style) {
-      case WireStyle.solid1px:
+      case LwWireLook.thin:
         canvas.drawRect(span(0, 0), fill);
-      case WireStyle.solid2px:
+      case LwWireLook.thick:
         canvas.drawRect(span(-1, 0), fill);
-      case WireStyle.hollowDouble:
+      case LwWireLook.doubleLine:
         canvas.drawRect(span(-1, -1), fill);
         canvas.drawRect(span(1, 1), fill);
-      case WireStyle.broken:
+      case LwWireLook.dashed:
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);
           if ((x + y) % _brokenDashCycle < _brokenDashCycle ~/ 2) {
             canvas.drawRect(px(v, 0), fill);
           }
         }
-      case WireStyle.dotted:
+      case LwWireLook.dotted:
         for (var v = lo; v <= hi; v++) {
           final (x, y) = abs(v, 0);
           if ((x + y).isEven) canvas.drawRect(px(v, 0), fill);
         }
-      case WireStyle.dottedAlternating:
+      case LwWireLook.dottedThick:
         for (var v = lo; v <= hi; v++) {
           for (final band in const [-1, 0]) {
             final (x, y) = abs(v, band);
             if ((x + y).isEven) canvas.drawRect(px(v, band), fill);
           }
         }
-      case WireStyle.zigzag || WireStyle.chainLink || WireStyle.chainLinkWide:
+      case LwWireLook.zigzag || LwWireLook.chain || LwWireLook.chainWide:
         final (bandLo, bandHi) = switch (style) {
-          WireStyle.zigzag => (-1, 0),
-          WireStyle.chainLink => (-1, 1),
+          LwWireLook.zigzag => (-1, 0),
+          LwWireLook.chain => (-1, 1),
           _ => (-2, 1),
         };
         for (var v = lo; v <= hi; v++) {
@@ -3280,7 +3231,7 @@ class BdDiagramPainter extends CustomPainter {
             if (stringTextureInk(x, y)) canvas.drawRect(px(v, band), fill);
           }
         }
-      case WireStyle.braid when errorBraid:
+      case LwWireLook.errorBraid:
         final olive = _solidNoAa(const Color(0xFF7F7F00));
         final yellow = _solidNoAa(const Color(0xFFFFFF00));
         final black = _solidNoAa(Colors.black);
@@ -3293,7 +3244,7 @@ class BdDiagramPainter extends CustomPainter {
             bdErrorStripe(x, y, this.style.errorBraidOffset.x) ? black : yellow,
           );
         }
-      case WireStyle.braid:
+      case LwWireLook.braid:
         canvas.drawRect(span(-1, -1), fill);
         canvas.drawRect(span(1, 1), fill);
         for (var v = lo; v <= hi; v++) {
@@ -3303,7 +3254,7 @@ class BdDiagramPainter extends CustomPainter {
               : braidTextureInk(x, y);
           if (ink) canvas.drawRect(px(v, 0), fill);
         }
-      case WireStyle.braidWide:
+      case LwWireLook.braidWide:
         canvas.drawRect(span(-2, -2), fill);
         canvas.drawRect(span(1, 1), fill);
         for (var v = lo; v <= hi; v++) {
