@@ -30,7 +30,6 @@ void main() {
     ];
     await tester.runAsync(() async {
       final outDir = Directory(shotDir)..createSync(recursive: true);
-      final icons = loadPrimIcons();
       var exported = 0;
       for (final name in wanted) {
         final file = pngs.firstWhere(
@@ -41,7 +40,6 @@ void main() {
         final scene = BdScene(tablesOfPng(bytes)!);
         final raster = (await rasterizeBlockDiagram(
           scene.table,
-          primIcons: icons,
           scale: 1.0,
           margin: 2,
           scene: scene,
@@ -52,7 +50,7 @@ void main() {
           reference.image,
           lockScale: 1.0 / raster.scale,
           anchorRects: bdStructureAnchorRects(scene, raster),
-          exactRects: bdPrimIconStampRects(scene, raster),
+          exactRects: bdFunctionIconRects(scene, raster),
         );
         scene.dispose();
         final base = name.substring(0, name.length - '.png'.length);

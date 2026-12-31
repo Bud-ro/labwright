@@ -136,10 +136,8 @@ void main() {
         final document = documentOfPng(bytes)!;
         final table = DiagramScene.of(document);
         final scene = BdScene(table);
-        final icons = loadPrimIcons();
         final raster = (await rasterizeBlockDiagram(
           table,
-          primIcons: icons,
           xnodeFacades: await xnodeFacadesOf(table),
           scale: 1.0,
           margin: 2,
@@ -151,7 +149,7 @@ void main() {
           reference.image,
           lockScale: 1.0 / raster.scale,
           anchorRects: bdStructureAnchorRects(scene, raster),
-          exactRects: bdPrimIconStampRects(scene, raster),
+          exactRects: bdFunctionIconRects(scene, raster),
         );
         reference.image.dispose();
         final reg = result.registration;
@@ -194,11 +192,9 @@ void main() {
         final bytes = f.readAsBytesSync();
         final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
-        final icons = loadPrimIcons();
         Future<(BdRaster, BdOracleResult)> render(GlobalHatchOffset off) async {
           final raster = (await rasterizeBlockDiagram(
             table,
-            primIcons: icons,
             scale: 1.0,
             margin: 2,
             style: BdRenderStyle(hatchOffset: off),
@@ -209,7 +205,7 @@ void main() {
             reference.image,
             lockScale: 1.0 / raster.scale,
             anchorRects: bdStructureAnchorRects(scene, raster),
-            exactRects: bdPrimIconStampRects(scene, raster),
+            exactRects: bdFunctionIconRects(scene, raster),
           );
           reference.image.dispose();
           return (raster, result);
@@ -292,10 +288,8 @@ void main() {
         final bytes = f.readAsBytesSync();
         final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
-        final icons = loadPrimIcons();
         final raster = (await rasterizeBlockDiagram(
           table,
-          primIcons: icons,
           scale: 1.0,
           margin: 2,
           scene: scene,
@@ -306,7 +300,7 @@ void main() {
           reference.image,
           lockScale: 1.0 / raster.scale,
           anchorRects: bdStructureAnchorRects(scene, raster),
-          exactRects: bdPrimIconStampRects(scene, raster),
+          exactRects: bdFunctionIconRects(scene, raster),
         );
         reference.image.dispose();
         final reg = result.registration;
@@ -373,14 +367,12 @@ void main() {
           contains(caseOid),
           reason: '$name error-case detection',
         );
-        final icons = loadPrimIcons();
         Future<(BdRaster, BdOracleResult)> render(
           GlobalHatchOffset black,
           GlobalHatchOffset error,
         ) async {
           final raster = (await rasterizeBlockDiagram(
             table,
-            primIcons: icons,
             scale: 1.0,
             margin: 2,
             style: BdRenderStyle(hatchOffset: black, errorHatchOffset: error),
@@ -391,7 +383,7 @@ void main() {
             reference.image,
             lockScale: 1.0 / raster.scale,
             anchorRects: bdStructureAnchorRects(scene, raster),
-            exactRects: bdPrimIconStampRects(scene, raster),
+            exactRects: bdFunctionIconRects(scene, raster),
           );
           reference.image.dispose();
           return (raster, result);
@@ -605,7 +597,7 @@ void main() {
             reference.image,
             lockScale: 1.0 / raster.scale,
             anchorRects: bdStructureAnchorRects(scene, raster),
-            exactRects: bdPrimIconStampRects(scene, raster),
+            exactRects: bdFunctionIconRects(scene, raster),
           );
           PlacementComparison at(BdRegistration registration) =>
               comparePlacement(

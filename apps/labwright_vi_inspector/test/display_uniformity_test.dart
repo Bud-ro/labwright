@@ -11,7 +11,6 @@ import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/wire_render.dart';
 
 import 'util.dart';
@@ -131,30 +130,20 @@ void main() {
   ) async {
     final pngs = snippetCorpusPngs();
     await tester.runAsync(() async {
-      final icons = loadPrimIcons();
       var stamps = 0;
       for (final f in pngs) {
         final table = tablesOfPng(f.readAsBytesSync());
         if (table == null) continue;
-        for (final o in table.drawn) {
-          final b = o.bounds;
-          if (b == null) continue;
-          final key = sceneIconKey(o);
-          final art = key == null ? null : icons[key];
-          if (art == null) continue;
+        for (final MapEntry(key: o, value: row)
+            in table.functionIcons.entries) {
+          final key = row.icon;
+          final art = functionIconArt(key);
           stamps++;
-          final stamp = primIconStampRect(b, art.width, art.height, key: key);
-          for (final v in [stamp.left, stamp.top, stamp.width, stamp.height]) {
-            expect(
-              v,
-              v.truncateToDouble(),
-              reason: 'fractional stamp geometry for $key in ${f.path}: $stamp',
-            );
-          }
+          final stamp = sceneRect(row.rect);
           expect(
-            stamp.width * stamp.height,
-            greaterThan(0),
-            reason: 'empty stamp for $key in ${f.path}',
+            stamp.size,
+            ui.Size(art.width.toDouble(), art.height.toDouble()),
+            reason: 'stamp of $key in ${f.path} is not the size of its art',
           );
           final mask = art.rgba;
           final aw = art.width, ah = art.height;
@@ -179,22 +168,42 @@ void main() {
           final (tx, ty) = top!;
           final (lx, ly) = leftmost!;
           expect(
-            sceneIconHit(o, stamp.left + tx + 0.5, stamp.top + ty + 0.5),
+            functionIconHit(
+              table,
+              o,
+              stamp.left + tx + 0.5,
+              stamp.top + ty + 0.5,
+            ),
             isTrue,
             reason: 'hitbox misaligned with stamp for $key in ${f.path}',
           );
           expect(
-            sceneIconHit(o, stamp.left + tx + 0.5, stamp.top + ty - 0.5),
+            functionIconHit(
+              table,
+              o,
+              stamp.left + tx + 0.5,
+              stamp.top + ty - 0.5,
+            ),
             isFalse,
             reason: 'hitbox extends above stamp ink for $key in ${f.path}',
           );
           expect(
-            sceneIconHit(o, stamp.left + lx + 0.5, stamp.top + ly + 0.5),
+            functionIconHit(
+              table,
+              o,
+              stamp.left + lx + 0.5,
+              stamp.top + ly + 0.5,
+            ),
             isTrue,
             reason: 'hitbox misaligned (x) with stamp for $key in ${f.path}',
           );
           expect(
-            sceneIconHit(o, stamp.left + lx - 0.5, stamp.top + ly + 0.5),
+            functionIconHit(
+              table,
+              o,
+              stamp.left + lx - 0.5,
+              stamp.top + ly + 0.5,
+            ),
             isFalse,
             reason: 'hitbox extends left of stamp ink for $key in ${f.path}',
           );
@@ -216,10 +225,8 @@ void main() {
       final scene = BdScene(table);
       final drawable = scene.drawable;
       final wires = table.wires;
-      final icons = loadPrimIcons();
       final raster = (await rasterizeBlockDiagram(
         table,
-        primIcons: icons,
         scale: 1.0,
         margin: 2,
         scene: scene,
@@ -230,12 +237,11 @@ void main() {
         reference.image,
         lockScale: 1.0 / raster.scale,
         anchorRects: bdStructureAnchorRects(scene, raster),
-        exactRects: bdPrimIconStampRects(scene, raster),
+        exactRects: bdFunctionIconRects(scene, raster),
       );
       const ss = kOracleDisplaySupersample;
       final raster3 = (await rasterizeBlockDiagram(
         table,
-        primIcons: icons,
         scale: ss.toDouble(),
         margin: 2,
       ))!;
@@ -251,20 +257,9 @@ void main() {
       final out = (await display.toByteData())!.buffer.asUint8List();
       int lum(int x, int y) => out[(y * display.width + x) * 4];
       final node = table.byOid[894]!;
-      final o = node.bounds!;
       final reg = result.registration;
-      final id1608 = sceneIconId(node, scene: table)!;
-      final art1608b = icons[id1608]!;
-      final stampRef = primIconStampRect(
-        ui.Rect.fromLTRB(
-          o.left - raster.content.left + reg.dx,
-          o.top - raster.content.top + reg.dy,
-          o.right - raster.content.left + reg.dx,
-          o.bottom - raster.content.top + reg.dy,
-        ),
-        art1608b.width,
-        art1608b.height,
-        key: id1608,
+      final stampRef = sceneRect(table.functionIcons[node]!.rect).shift(
+        ui.Offset(reg.dx - raster.content.left, reg.dy - raster.content.top),
       );
       final topRow = stampRef.top.toInt() ~/ n;
       final botRow = (stampRef.bottom.toInt() - 1) ~/ n;
@@ -307,24 +302,14 @@ void main() {
         return _canonical(refPx[i], refPx[i + 1], refPx[i + 2]);
       }
 
-      final grayIcons = primIconsGray;
-      for (final (label, key, oid, art) in [
-        ('prim1608', id1608, 894, icons[id1608]!),
-        ('prim1900 disabled', 1900, 3081, grayIcons[1900]!),
+      for (final (label, oid, gray) in [
+        ('prim1608', 894, false),
+        ('prim1900 disabled', 3081, true),
       ]) {
-        final b = table.byOid[oid]!.bounds!;
-        final stamp = primIconStampRect(
-          ui.Rect.fromLTRB(
-            b.left - raster.content.left,
-            b.top - raster.content.top,
-            b.right - raster.content.left,
-            b.bottom - raster.content.top,
-          ),
-          art.width,
-          art.height,
-          key: key,
-        );
-        final artPx = art.rgba;
+        final row = table.functionIcons[table.byOid[oid]!]!;
+        final art = functionIconArt(row.icon);
+        final stamp = sceneRect(row.rect).shift(-raster.content.topLeft);
+        final artPx = gray ? art.grayRgba : art.rgba;
         var opaque = 0, mismatched = 0;
         for (var y = 0; y < art.height; y++) {
           for (var x = 0; x < art.width; x++) {
@@ -689,7 +674,6 @@ void main() {
       );
       final without = (await rasterizeBlockDiagram(
         table,
-        primIcons: icons,
         scale: 1.0,
         margin: 2,
         wires: {
@@ -881,7 +865,6 @@ void main() {
     await loadRealTextFont();
     var branchWires = 0, junctionDots = 0, runPixels = 0, exposedWires = 0;
     await tester.runAsync(() async {
-      final icons = loadPrimIcons();
       for (final name in ['Excel_Read_XLSX', 'Read VI Blocks']) {
         final file = root
             .listSync(recursive: true)
@@ -894,7 +877,6 @@ void main() {
         final wires = table.wires;
         final raster = (await rasterizeBlockDiagram(
           table,
-          primIcons: icons,
           scale: 1.0,
           margin: 2,
           scene: phaseScene,
@@ -905,12 +887,11 @@ void main() {
           reference.image,
           lockScale: 1.0 / raster.scale,
           anchorRects: bdStructureAnchorRects(phaseScene, raster),
-          exactRects: bdPrimIconStampRects(phaseScene, raster),
+          exactRects: bdFunctionIconRects(phaseScene, raster),
         );
         final reg = result.registration;
         final rephased = (await rasterizeBlockDiagram(
           table,
-          primIcons: icons,
           scale: 1.0,
           margin: 2,
           style: BdRenderStyle(

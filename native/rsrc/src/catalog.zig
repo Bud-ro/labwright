@@ -1567,7 +1567,7 @@ test function_icons {
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
     for (function_icons, 0..) |icon, k| {
-        const picture = try png.picture(std.testing.allocator, &inflater, icon.png.items());
+        const picture = try png.picture(std.testing.allocator, &inflater, icon.png.items(), 0xffffff);
         picture.deinit(std.testing.allocator);
         for (function_icons[0..k]) |other| {
             var a = icon;

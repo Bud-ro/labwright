@@ -137,7 +137,6 @@ void main() {
       final scene = BdScene(tablesOfPng(bytes)!);
       final raster = (await rasterizeBlockDiagram(
         scene.table,
-        primIcons: loadPrimIcons(),
         scale: 1.0,
         margin: 2,
         scene: scene,
@@ -148,7 +147,7 @@ void main() {
         reference.image,
         lockScale: 1.0 / raster.scale,
         anchorRects: bdStructureAnchorRects(scene, raster),
-        exactRects: bdPrimIconStampRects(scene, raster),
+        exactRects: bdFunctionIconRects(scene, raster),
       );
       final w = reference.image.width, h = reference.image.height;
       final fitted = (await result.fitted.toByteData())!.buffer.asUint8List();

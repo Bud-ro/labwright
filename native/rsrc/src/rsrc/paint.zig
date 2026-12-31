@@ -10,6 +10,7 @@ const geometry = @import("geometry.zig");
 const heap = @import("heap.zig");
 const model = @import("../model/tree.zig");
 const Paint = @import("../model/geometry.zig").Paint;
+const png = @import("png.zig");
 const Slice = @import("../model/slice.zig").Slice;
 const types = @import("../model/types.zig");
 const Flags = Paint.Flags;
@@ -775,6 +776,11 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref);
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
+            if (functionIcon(p.object, major)) |icon| {
+                p.part = .function_icon;
+                p.icon = icon.row;
+                p.rect = icon.rect;
+            }
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (expressIcon(p.object)) |r| {
@@ -1164,6 +1170,57 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, m
     try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.nodeBorder(major) else 0).? });
 }
 
+/// DRAFT: The row of `catalog.function_icons` LabVIEW draws for node `o` in a file of `major`, and the rect it draws
+/// it in: of a built-in function, along each axis `catalog.icon_offsets` gives for it from the node's top or left,
+/// else centered in its area, a pixel nearer its bottom right where that leaves an odd count of pixels; of a node
+/// that grows, its area. Null where no row has its facts.
+fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
+    const function = if (o.kind == .primitive) o.as.primitive.prim_res_id else 0;
+    var holders: u8 = 0;
+    var concatenate: u32 = 0;
+    for (o.children.items()) |h| {
+        if (h.class != .terminal_holder) continue;
+        if (holders > 0 and holders < @bitSizeOf(u32) and concatenates(h)) concatenate |= @as(u32, 1) << @intCast(holders);
+        holders +|= 1;
+    }
+    var found: ?usize = null;
+    for (catalog.function_icons, 0..) |icon, k| {
+        if (icon.class != o.class or icon.function != function or icon.from_major > major) continue;
+        if (o.obj_flags.word & icon.obj_flags_mask != icon.obj_flags) continue;
+        if (function == 0) {
+            const size = png.size(icon.png.items()) orelse continue;
+            if (icon.terminals != holders or icon.concatenate != concatenate or size.width != width(o.area) or size.height != height(o.area)) continue;
+        }
+        if (found) |f| {
+            const held = @popCount(catalog.function_icons[f].obj_flags_mask);
+            if (@popCount(icon.obj_flags_mask) < held or (@popCount(icon.obj_flags_mask) == held and icon.from_major < catalog.function_icons[f].from_major)) continue;
+        }
+        found = k;
+    }
+    const k = found orelse return null;
+    const size = png.size(catalog.function_icons[k].png.items()).?;
+    const a = o.area;
+    var left = a.left + @divFloor(width(a) - @as(i32, @intCast(size.width)) + 1, 2);
+    var top = a.top + @divFloor(height(a) - @as(i32, @intCast(size.height)) + 1, 2);
+    if (function != 0) {
+        for (catalog.icon_offsets) |off| {
+            if (off.id != function) continue;
+            switch (off.axis) {
+                .h => left = a.left + off.at,
+                .v => top = a.top + off.at,
+            }
+        }
+    }
+    return .{ .row = @intCast(k), .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + @as(i32, @intCast(size.width))), .bottom = @intCast(top + @as(i32, @intCast(size.height))) } };
+}
+
+fn concatenates(h: *const Object) bool {
+    for (h.children.items()) |t| {
+        if (t.kind == .build_array_terminal and t.obj_flags.build_array_terminal.concatenate) return true;
+    }
+    return false;
+}
+
 /// DRAFT: Where `o`, a call of an Express VI, draws its icon: the icon_bounds of its express part, from the top left
 /// of its header_bounds, which is the node's top left; null for any other object.
 fn expressIcon(o: *const Object) ?Rect {
@@ -1456,7 +1513,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon => {},
         }
     }
 }

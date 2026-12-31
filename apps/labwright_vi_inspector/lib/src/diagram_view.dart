@@ -24,15 +24,11 @@ import 'bd_text_font.dart';
 import 'constant_display.dart';
 import 'diagram_scene.dart';
 import 'wire_render.dart';
-import 'generated/prim_icon_art.dart';
 import 'heap_view_chrome.dart';
 import 'terminal_bitmaps.dart';
 import 'type_kind.dart';
 
-import 'prim_icon_catalog.dart';
-import 'prim_icon_choice.dart';
 import 'scene_details.dart';
-import 'prim_icon_border.dart';
 import 'span_annotations.dart';
 import 'subvi_icon_resolver.dart';
 import 'vi_icon.dart';
@@ -229,8 +225,6 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           origin: content.topLeft,
                           subViIcons: _subViIcons,
                           xnodeFacades: _xnodeFacades,
-                          primIcons: primIcons,
-                          primIconsGray: primIconsGray,
                           iconFilterQuality: FilterQuality.low,
                           canvasScale: _anchorScale,
                           drawDotGrid: !_gridShown,
@@ -286,24 +280,11 @@ class _ViDiagramViewState extends State<ViDiagramView> {
     var bestArea = double.infinity;
     for (final drawn in objects) {
       final bounds = drawn.rect;
-      var left = bounds.left, top = bounds.top;
-      var right = bounds.right, bottom = bounds.bottom;
-      final key = sceneIconId(drawn, scene: table);
-      final art = key == null ? null : primIcons[key];
-      if (art != null) {
-        final stamp = primIconStampRect(
-          bounds,
-          art.width,
-          art.height,
-          key: key,
-        );
-        left = math.min(left, stamp.left);
-        top = math.min(top, stamp.top);
-        right = math.max(right, stamp.right);
-        bottom = math.max(bottom, stamp.bottom);
-      }
-      if (x >= left && x <= right && y >= top && y <= bottom) {
-        if (!sceneIconHit(drawn, x, y, scene: table)) continue;
+      if (x >= bounds.left &&
+          x <= bounds.right &&
+          y >= bounds.top &&
+          y <= bounds.bottom) {
+        if (!functionIconHit(table, drawn, x, y)) continue;
         final area = bounds.width * bounds.height;
         if (area <= bestArea) {
           bestArea = area;
@@ -524,137 +505,50 @@ const Map<String, (int, int, List<String>)> kBdRadixMarkerGlyphs = {
   'B': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
 };
 
-String? _primDetail(SceneObject object, DiagramScene scene) {
-  final key = sceneIconId(object, scene: scene) ?? sceneIconBaseKey(object);
-  if (key == null) return null;
-  final name = primIconName(key);
-  final status = kPrimIconStatus[name];
-  final iconPart =
-      'icon $name${status == null ? ' (no asset)' : ' ${status.name}'}';
-  if (scenePrimResId(object) case final primResId?) {
-    final opPart = switch (primitiveName(primResId)) {
-      null => 'primResID $primResId (uncataloged — numeric id only)',
-      final op => 'primResID $primResId = $op',
-    };
-    return '$opPart · $iconPart';
-  }
-  return 'class 0x${object.classCode.toRadixString(16)} single-op identity '
-      '(no primResID record — nodes of this class share one operation; a '
-      'visible difference between two of them is undecoded state) · $iconPart';
-}
+String? _primDetail(SceneObject object) => switch (object.primResId) {
+  null => null,
+  final id => switch (primitiveName(id)) {
+    null => 'primResID $id (uncataloged — numeric id only)',
+    final op => 'primResID $id = $op',
+  },
+};
 
-String _iconStatusSuffix(SceneObject object, DiagramScene scene) {
-  final key = sceneIconId(object, scene: scene) ?? sceneIconBaseKey(object);
-  if (key == null) return '';
-  final status = kPrimIconStatus[primIconName(key)];
-  return status == null ? '' : ' · icon ${status.name}';
-}
+const kFunctionIconPrescale = 4;
 
-const kPrimIconPrescale = 4;
-
-/// One primitive icon: its pixels, the measurements the painters take from them, its [image]
-/// and that image drawn at [kPrimIconPrescale] as [sharp].
-class PrimIconArt {
-  PrimIconArt({
+class FunctionIconArt {
+  FunctionIconArt._({
     required this.width,
     required this.height,
     required this.rgba,
     required this.alpha,
     required this.cornerAa,
     required this.inkBounds,
-    required this.image,
-    required this.sharp,
-  }) : border = primIconBorderMask(alpha, width, height);
+    required List<Float32List> runs,
+    required Int32List palette,
+  }) : _runs = runs,
+       _palette = palette;
 
-  final int width;
-
-  final int height;
-
-  final Uint8List rgba;
-
-  final Uint8List alpha;
-
-  /// 1 for each opaque pixel on the art's outline, see [primIconBorderMask].
-  final Uint8List border;
-
-  final Set<int> cornerAa;
-
-  final ui.Rect? inkBounds;
-
-  final ui.Image image;
-
-  final ui.Image sharp;
-}
-
-/// The primitive icons by icon key, filled once by [loadPrimIcons] before the first frame.
-final Map<int, PrimIconArt> primIcons = {};
-
-/// The disabled-structure variants of [primIcons], grayed through [_grayDisabledColor].
-final Map<int, PrimIconArt> primIconsGray = {};
-
-/// The LabVIEW generations of each icon key that has several: the first major each one
-/// serves and its own key, in ascending order.
-final Map<int, List<(int, int)>> primIconVersions = {};
-
-int? resolvePrimIconKeyForMajor(int? key, int? versionMajor) {
-  final generations = key == null ? null : primIconVersions[key];
-  if (generations == null) return key;
-  final major = versionMajor ?? 0;
-  var chosen = generations.first.$2;
-  for (final (from, id) in generations) {
-    if (from <= major) chosen = id;
-  }
-  return chosen;
-}
-
-/// Raises every icon in [kPrimIconArt] into [primIcons] and [primIconsGray]; the app calls it
-/// before the first frame, so every painter finds its icons.
-Map<int, PrimIconArt> loadPrimIcons() {
-  if (primIcons.isNotEmpty) return primIcons;
-  final indexOfCharacter = Int32List(kPrimIconPaletteCodeUnits);
-  final palette = Int32List(kPrimIconPalette.length);
-  var entry = 0;
-  for (final MapEntry(key: character, value: argb)
-      in kPrimIconPalette.entries) {
-    indexOfCharacter[character.codeUnitAt(0)] = entry;
-    palette[entry++] = argb;
-  }
-  final grayPalette = Int32List.fromList([
-    0,
-    for (final argb in palette.skip(1)) _grayDisabledColor(argb),
-  ]);
-  for (final MapEntry(key: key, value: art) in kPrimIconArt.entries) {
-    if (kPrimIconStatus[key] == PrimIconStatus.rejected) continue;
-    final id = parsePrimIconName(key)!;
-    if (primIconVersionOf(id) case (final base, final from)) {
-      (primIconVersions[base] ??= [])
-        ..add((from, id))
-        ..sort((a, b) => a.$1.compareTo(b.$1));
-    }
-    final width = art.indexOf('|');
-    final height = art.length ~/ (width + 1);
+  factory FunctionIconArt.of(Uint8List png) {
+    final decoded = img.decodePng(png)!.convert(numChannels: 4);
+    final width = decoded.width, height = decoded.height;
+    final bytes = decoded.getBytes(order: img.ChannelOrder.rgba);
+    final colors = <int, int>{0: 0};
     final indices = Uint16List(width * height);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        indices[y * width + x] =
-            indexOfCharacter[art.codeUnitAt(y * (width + 1) + x)];
-      }
-    }
-    final pixels = Uint8List(width * height * 4);
-    final grayPixels = Uint8List(width * height * 4);
+    final rgba = Uint8List(width * height * 4);
     final alpha = Uint8List(width * height);
     for (var i = 0; i < indices.length; i++) {
-      final index = indices[i];
-      if (index == 0) continue;
-      final argb = palette[index], gray = grayPalette[index] & 0xff;
-      pixels[i * 4] = (argb >> 16) & 0xff;
-      pixels[i * 4 + 1] = (argb >> 8) & 0xff;
-      pixels[i * 4 + 2] = argb & 0xff;
-      pixels[i * 4 + 3] = 0xff;
-      grayPixels[i * 4] = grayPixels[i * 4 + 1] = grayPixels[i * 4 + 2] = gray;
-      grayPixels[i * 4 + 3] = 0xff;
+      if (bytes[i * 4 + 3] == 0) continue;
+      final argb =
+          0xff000000 |
+          bytes[i * 4] << 16 |
+          bytes[i * 4 + 1] << 8 |
+          bytes[i * 4 + 2];
+      indices[i] = colors.putIfAbsent(argb, () => colors.length);
+      rgba.setRange(i * 4, i * 4 + 3, bytes, i * 4);
+      rgba[i * 4 + 3] = 0xff;
       alpha[i] = 0xff;
     }
+    final palette = Int32List.fromList(colors.keys.toList());
     final corners = <int>{};
     var minX = width, minY = height, maxX = -1, maxY = -1;
     for (var y = 0; y < height; y++) {
@@ -678,39 +572,121 @@ Map<int, PrimIconArt> loadPrimIcons() {
         if (onEdge) corners.add(i);
       }
     }
-    final inkBounds = maxX < minX
-        ? null
-        : ui.Rect.fromLTRB(
-            minX.toDouble(),
-            minY.toDouble(),
-            maxX + 1.0,
-            maxY + 1.0,
-          );
-    final rects = _rects(indices, width, height, palette.length);
-    final image = _imageOf(rects, palette, width, height);
-    final grayImage = _imageOf(rects, grayPalette, width, height);
-    primIcons[id] = PrimIconArt(
+    return FunctionIconArt._(
       width: width,
       height: height,
-      rgba: pixels,
+      rgba: rgba,
       alpha: alpha,
       cornerAa: corners,
-      inkBounds: inkBounds,
-      image: image,
-      sharp: _prescaled(image),
-    );
-    primIconsGray[id] = PrimIconArt(
-      width: width,
-      height: height,
-      rgba: grayPixels,
-      alpha: alpha,
-      cornerAa: corners,
-      inkBounds: inkBounds,
-      image: grayImage,
-      sharp: _prescaled(grayImage),
+      inkBounds: maxX < minX
+          ? null
+          : ui.Rect.fromLTRB(
+              minX.toDouble(),
+              minY.toDouble(),
+              maxX + 1.0,
+              maxY + 1.0,
+            ),
+      runs: _rects(indices, width, height, palette.length),
+      palette: palette,
     );
   }
-  return primIcons;
+
+  final int width;
+
+  final int height;
+
+  final Uint8List rgba;
+
+  final Uint8List alpha;
+
+  final Set<int> cornerAa;
+
+  final ui.Rect? inkBounds;
+
+  final List<Float32List> _runs;
+
+  final Int32List _palette;
+
+  late final Int32List _grayPalette = Int32List.fromList([
+    0,
+    for (final argb in _palette.skip(1)) _grayDisabledColor(argb),
+  ]);
+
+  late final ui.Image image = _imageOf(_runs, _palette, width, height);
+
+  late final ui.Image sharp = _prescaled(image);
+
+  late final ui.Image gray = _imageOf(_runs, _grayPalette, width, height);
+
+  late final ui.Image graySharp = _prescaled(gray);
+
+  late final Uint8List grayRgba = () {
+    final out = Uint8List(rgba.length);
+    for (var i = 0; i < alpha.length; i++) {
+      if (alpha[i] == 0) continue;
+      final rgb = rgba[i * 4] << 16 | rgba[i * 4 + 1] << 8 | rgba[i * 4 + 2];
+      out.fillRange(i * 4, i * 4 + 3, _grayDisabledColor(rgb) & 0xff);
+      out[i * 4 + 3] = 0xff;
+    }
+    return out;
+  }();
+}
+
+final Map<int, FunctionIconArt> _functionIconArt = {};
+
+FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
+    FunctionIconArt.of(lwCatalog.functionIcons[row].png);
+
+bool functionIconHit(
+  DiagramScene scene,
+  SceneObject object,
+  double x,
+  double y,
+) {
+  final row = scene.functionIcons[object];
+  if (row == null) return true;
+  final art = functionIconArt(row.icon);
+  final ix = (x - row.rect.left).floor();
+  final iy = (y - row.rect.top).floor();
+  if (ix < 0 || iy < 0 || ix >= art.width || iy >= art.height) return false;
+  return art.alpha[iy * art.width + ix] > 0;
+}
+
+int? functionIconInkEdge(
+  LwPaint row, {
+  required bool horizontal,
+  required int cross,
+  required int sign,
+}) {
+  final art = functionIconArt(row.icon);
+  final left = row.rect.left, top = row.rect.top;
+  if (horizontal) {
+    final iy = cross - top;
+    if (iy < 0 || iy >= art.height) return null;
+    final base = iy * art.width;
+    if (sign >= 0) {
+      for (var ix = 0; ix < art.width; ix++) {
+        if (art.alpha[base + ix] > 0) return left + ix;
+      }
+    } else {
+      for (var ix = art.width - 1; ix >= 0; ix--) {
+        if (art.alpha[base + ix] > 0) return left + ix + 1;
+      }
+    }
+    return null;
+  }
+  final ix = cross - left;
+  if (ix < 0 || ix >= art.width) return null;
+  if (sign >= 0) {
+    for (var iy = 0; iy < art.height; iy++) {
+      if (art.alpha[iy * art.width + ix] > 0) return top + iy;
+    }
+  } else {
+    for (var iy = art.height - 1; iy >= 0; iy--) {
+      if (art.alpha[iy * art.width + ix] > 0) return top + iy + 1;
+    }
+  }
+  return null;
 }
 
 /// The opaque pixels of [indices] as rectangles of one palette index each, grouped by that
@@ -823,14 +799,14 @@ ui.Image _prescaled(ui.Image image) {
     ui.Rect.fromLTWH(
       0,
       0,
-      (image.width * kPrimIconPrescale).toDouble(),
-      (image.height * kPrimIconPrescale).toDouble(),
+      (image.width * kFunctionIconPrescale).toDouble(),
+      (image.height * kFunctionIconPrescale).toDouble(),
     ),
     ui.Paint()..filterQuality = ui.FilterQuality.none,
   );
   return recorder.endRecording().toImageSync(
-    image.width * kPrimIconPrescale,
-    image.height * kPrimIconPrescale,
+    image.width * kFunctionIconPrescale,
+    image.height * kFunctionIconPrescale,
   );
 }
 
@@ -880,168 +856,7 @@ Future<ui.Image> imageFromRgba(Uint8List rgba, int width, int height) {
   return completer.future;
 }
 
-Future<ui.Image> remapPrimIcon(ui.Image icon, Map<int, int> rgbMapping) async {
-  final data = await icon.toByteData();
-  if (data == null) return icon;
-  final rgba = Uint8List.fromList(data.buffer.asUint8List());
-  for (var i = 0; i + 3 < rgba.length; i += 4) {
-    if (rgba[i + 3] == 0) continue;
-    final mapped =
-        rgbMapping[(rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]];
-    if (mapped == null) continue;
-    rgba[i] = (mapped >> 16) & 0xff;
-    rgba[i + 1] = (mapped >> 8) & 0xff;
-    rgba[i + 2] = mapped & 0xff;
-  }
-  return imageFromRgba(rgba, icon.width, icon.height);
-}
-
 const _kCornerAaRung2 = Color(0xFFAAAAAA);
-
-Rect primIconStampRect(Rect nodeRect, int artW, int artH, {int? key}) {
-  final placed = key == null
-      ? null
-      : kPrimIconPlacement[primIconName(
-          primIconVersionOf(key)?.$1 ?? primIconOptionOf(key)?.$1 ?? key,
-        )];
-  if (placed != null) {
-    return Rect.fromLTWH(
-      nodeRect.left + placed.dx,
-      nodeRect.top + placed.dy,
-      artW.toDouble(),
-      artH.toDouble(),
-    );
-  }
-  return Rect.fromLTWH(
-    (nodeRect.center.dx - artW / 2).ceilToDouble(),
-    (nodeRect.center.dy - artH / 2).ceilToDouble(),
-    artW.toDouble(),
-    artH.toDouble(),
-  );
-}
-
-const int _classVariantTerminalLimit = 15;
-
-int? sceneIconId(SceneObject object, {DiagramScene? scene}) {
-  final major = scene?.versionMajor;
-  final base = sceneIconBaseKey(object);
-  if (base == null) return null;
-  final key = resolvePrimIconKeyForMajor(base, major)!;
-  if (isPrimitiveIconKey(base)) return key;
-  final b = object.bounds;
-  if (b == null) return key;
-  if (scene != null) {
-    final id = resolvePrimIconKeyForMajor(
-      sceneClassVariantKey(scene, object),
-      major,
-    )!;
-    final art = primIcons[id];
-    if (art != null && art.width == b.width && art.height == b.height) {
-      return id;
-    }
-  }
-  for (var t = 0; t <= _classVariantTerminalLimit; t++) {
-    final id = resolvePrimIconKeyForMajor(
-      classVariantKeyOf(object.classCode, t),
-      major,
-    )!;
-    final art = primIcons[id];
-    if (art != null && art.width == b.width && art.height == b.height) {
-      return id;
-    }
-  }
-  final legacy = primIcons[key];
-  if (legacy != null &&
-      (legacy.width != b.width || legacy.height != b.height)) {
-    return null;
-  }
-  return key;
-}
-
-PrimIconArt? sceneIconArt(
-  SceneObject object,
-  DiagramScene scene,
-  Map<int, PrimIconArt> icons,
-) {
-  final base = sceneIconBaseKey(object);
-  if (base == null) return null;
-  final major = scene.versionMajor;
-  final key = resolvePrimIconKeyForMajor(base, major)!;
-  if (isPrimitiveIconKey(base)) return icons[key];
-  final b = object.bounds;
-  final variant =
-      icons[resolvePrimIconKeyForMajor(
-        sceneClassVariantKey(scene, object),
-        major,
-      )!];
-  if (variant != null &&
-      b != null &&
-      variant.width == b.width &&
-      variant.height == b.height) {
-    return variant;
-  }
-  final legacy = icons[key];
-  if (legacy == null || b == null) return legacy;
-  return legacy.width == b.width && legacy.height == b.height ? legacy : null;
-}
-
-bool sceneIconHit(
-  SceneObject object,
-  double x,
-  double y, {
-  DiagramScene? scene,
-}) {
-  final id = sceneIconId(object, scene: scene);
-  final art = id == null ? null : primIcons[id];
-  final bounds = object.bounds;
-  if (art == null || bounds == null) return true;
-  final stamp = primIconStampRect(bounds, art.width, art.height, key: id);
-  final ix = (x - stamp.left).floor();
-  final iy = (y - stamp.top).floor();
-  if (ix < 0 || iy < 0 || ix >= art.width || iy >= art.height) return false;
-  return art.alpha[iy * art.width + ix] > 0;
-}
-
-int? primIconInkEdge(
-  SceneObject object, {
-  required bool horizontal,
-  required int cross,
-  required int sign,
-  DiagramScene? scene,
-}) {
-  final id = sceneIconId(object, scene: scene);
-  final art = id == null ? null : primIcons[id];
-  final b = object.bounds;
-  if (art == null || b == null) return null;
-  final stamp = primIconStampRect(b, art.width, art.height, key: id);
-  if (horizontal) {
-    final iy = (cross - stamp.top).floor();
-    if (iy < 0 || iy >= art.height) return null;
-    final base = iy * art.width;
-    if (sign >= 0) {
-      for (var ix = 0; ix < art.width; ix++) {
-        if (art.alpha[base + ix] > 0) return stamp.left.floor() + ix;
-      }
-    } else {
-      for (var ix = art.width - 1; ix >= 0; ix--) {
-        if (art.alpha[base + ix] > 0) return stamp.left.floor() + ix + 1;
-      }
-    }
-    return null;
-  }
-  final ix = (cross - stamp.left).floor();
-  if (ix < 0 || ix >= art.width) return null;
-  if (sign >= 0) {
-    for (var iy = 0; iy < art.height; iy++) {
-      if (art.alpha[iy * art.width + ix] > 0) return stamp.top.floor() + iy;
-    }
-  } else {
-    for (var iy = art.height - 1; iy >= 0; iy--) {
-      if (art.alpha[iy * art.width + ix] > 0) return stamp.top.floor() + iy + 1;
-    }
-  }
-  return null;
-}
 
 typedef _BdWireSeg = ({
   bool horizontal,
@@ -1205,8 +1020,6 @@ class BdDiagramPainter extends CustomPainter {
     required this.origin,
     this.subViIcons = const {},
     this.xnodeFacades = const {},
-    this.primIcons = const {},
-    this.primIconsGray = const {},
     this.iconFilterQuality = FilterQuality.none,
     this.canvasScale = 1,
     this.drawDotGrid = true,
@@ -1365,10 +1178,6 @@ class BdDiagramPainter extends CustomPainter {
 
   final Map<int, ui.Image> xnodeFacades;
 
-  final Map<int, PrimIconArt> primIcons;
-
-  final Map<int, PrimIconArt> primIconsGray;
-
   final BdRenderStyle style;
 
   Color _dimFor(int oid, Color color) => disabledOids.contains(oid)
@@ -1413,9 +1222,9 @@ class BdDiagramPainter extends CustomPainter {
         if (o.cls == LwObjectClass.numeric && o.parentOid != null) o.parentOid!,
     };
     final drawnSegments = <_BdWireSeg>[];
-    final stampedPrimIcons = <({Rect dst, int id})>[];
+    final stampedIcons = <({Rect dst, int row})>[];
     for (final item in scene.paint) {
-      _paintItem(canvas, item, arrayShellOids, drawnSegments, stampedPrimIcons);
+      _paintItem(canvas, item, arrayShellOids, drawnSegments, stampedIcons);
     }
   }
 
@@ -1424,7 +1233,7 @@ class BdDiagramPainter extends CustomPainter {
     LwPaint item,
     Set<int> arrayShellOids,
     List<_BdWireSeg> drawnSegments,
-    List<({Rect dst, int id})> stampedPrimIcons, {
+    List<({Rect dst, int row})> stampedIcons, {
     (LwColor, Color)? recolor,
   }) {
     final object = scene.table.of(item.object)!;
@@ -1483,13 +1292,16 @@ class BdDiagramPainter extends CustomPainter {
           item,
           arrayShellOids,
           drawnSegments,
-          stampedPrimIcons,
+          stampedIcons,
         );
         return;
       case LwPaintPart.icon:
         if (subViIcons[object.oid] case final icon?) {
           paintLegacyIcon(canvas, icon, _paintRect(item));
         }
+        return;
+      case LwPaintPart.functionIcon:
+        _paintFunctionIcon(canvas, item, object, stampedIcons);
         return;
       case LwPaintPart.whole:
     }
@@ -1535,7 +1347,7 @@ class BdDiagramPainter extends CustomPainter {
           SceneRole.terminalCluster ||
           SceneRole.control ||
           SceneRole.part:
-        _paintSolid(canvas, object, stampedPrimIcons, painted);
+        _paintSolid(canvas, object, painted);
     }
   }
 
@@ -1544,7 +1356,7 @@ class BdDiagramPainter extends CustomPainter {
     LwPaint cell,
     Set<int> arrayShellOids,
     List<_BdWireSeg> drawnSegments,
-    List<({Rect dst, int id})> stampedPrimIcons,
+    List<({Rect dst, int row})> stampedIcons,
   ) {
     final element = scene.table.of(cell.object)!;
     if (element.cls == LwObjectClass.numeric) return;
@@ -1576,7 +1388,7 @@ class BdDiagramPainter extends CustomPainter {
         p,
         arrayShellOids,
         drawnSegments,
-        stampedPrimIcons,
+        stampedIcons,
         recolor: own == null || color == null ? null : (own, color),
       );
     }
@@ -1906,12 +1718,7 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  void _paintSolid(
-    Canvas canvas,
-    SceneObject object,
-    List<({Rect dst, int id})> stampedPrimIcons,
-    Color? painted,
-  ) {
+  void _paintSolid(Canvas canvas, SceneObject object, Color? painted) {
     final rect = _rectOf(object);
     if (object.cls == LwObjectClass.cluster &&
         rect.width <= 40 &&
@@ -1923,7 +1730,7 @@ class BdDiagramPainter extends CustomPainter {
       case SceneRole.terminal:
         _paintTerminal(canvas, object, rect, painted);
       case SceneRole.node:
-        _paintNode(canvas, object, rect, stampedPrimIcons, painted);
+        _paintNode(canvas, object, rect, painted);
       case SceneRole.unknown ||
           SceneRole.structure ||
           SceneRole.frame ||
@@ -2163,7 +1970,6 @@ class BdDiagramPainter extends CustomPainter {
     Canvas canvas,
     SceneObject object,
     Rect rect,
-    List<({Rect dst, int id})> stampedPrimIcons,
     Color? painted,
   ) {
     final isSubVi = object.isSubVi;
@@ -2182,81 +1988,7 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final icon = subViIcons[object.oid];
-    final iconKey = sceneIconBaseKey(object);
-    final disabled = disabledOids.contains(object.oid);
-    final primIcon =
-        (disabled ? sceneIconArt(object, scene.table, primIconsGray) : null) ??
-        sceneIconArt(object, scene.table, primIcons);
-    if (primIcon != null) {
-      final filter =
-          iconFilterQuality == FilterQuality.none ||
-              canvasScale >= kPrimIconPrescale
-          ? FilterQuality.none
-          : iconFilterQuality;
-      final dst = primIconStampRect(
-        rect,
-        primIcon.width,
-        primIcon.height,
-        key: iconKey,
-      );
-      final art = filter == FilterQuality.none
-          ? primIcon.image
-          : primIcon.sharp;
-      canvas.drawImageRect(
-        art,
-        Rect.fromLTWH(0, 0, art.width.toDouble(), art.height.toDouble()),
-        dst,
-        Paint()..filterQuality = filter,
-      );
-      final ladderId = disabled
-          ? null
-          : sceneIconId(object, scene: scene.table);
-      final corners =
-          (ladderId == null ? null : primIcons[ladderId]?.cornerAa) ??
-          const <int>{};
-      for (final artIndex in corners) {
-        final artWidth = primIcon.width;
-        final cornerX = dst.left + artIndex % artWidth;
-        final cornerY = dst.top + artIndex ~/ artWidth;
-        var beneathCorner = false;
-        Color? restore;
-        for (final prior in stampedPrimIcons.reversed) {
-          final localX = (cornerX - prior.dst.left).round();
-          final localY = (cornerY - prior.dst.top).round();
-          final priorArt = primIcons[prior.id];
-          if (priorArt == null ||
-              localX < 0 ||
-              localY < 0 ||
-              localX >= priorArt.width ||
-              localY >= priorArt.height) {
-            continue;
-          }
-          final priorIndex = localY * priorArt.width + localX;
-          if (priorArt.alpha[priorIndex] == 0) continue;
-          if (priorArt.cornerAa.contains(priorIndex)) {
-            beneathCorner = true;
-            continue;
-          }
-          restore = Color.fromARGB(
-            0xff,
-            priorArt.rgba[priorIndex * 4],
-            priorArt.rgba[priorIndex * 4 + 1],
-            priorArt.rgba[priorIndex * 4 + 2],
-          );
-          break;
-        }
-        final rung = restore ?? (beneathCorner ? _kCornerAaRung2 : null);
-        if (rung != null) {
-          canvas.drawRect(
-            Rect.fromLTWH(cornerX, cornerY, 1, 1),
-            _solidNoAa(rung),
-          );
-        }
-      }
-      if (ladderId != null) {
-        stampedPrimIcons.add((dst: dst, id: ladderId));
-      }
-    } else if (icon != null) {
+    if (icon != null) {
       paintLegacyIcon(canvas, icon, rect);
     } else {
       final fill = _dimFor(
@@ -2265,34 +1997,84 @@ class BdDiagramPainter extends CustomPainter {
       );
       canvas.drawRect(rect, Paint()..color = fill);
     }
-    if (primIcon == null) {
-      final ring = _solidNoAa(_dimFor(object.oid, Colors.black));
-      canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ring);
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
-        ring,
-      );
-      canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, 1, rect.height), ring);
-      canvas.drawRect(
-        Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
-        ring,
-      );
-    }
-    final glyph = switch (scenePrimResId(object)) {
-      final id? when icon == null && primIcon == null => PrimFallbackGlyph.of(
-        id,
-      ),
-      _ => null,
+    final ring = _solidNoAa(_dimFor(object.oid, Colors.black));
+    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ring);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
+      ring,
+    );
+    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, 1, rect.height), ring);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
+      ring,
+    );
+  }
+
+  void _paintFunctionIcon(
+    Canvas canvas,
+    LwPaint item,
+    SceneObject object,
+    List<({Rect dst, int row})> stampedIcons,
+  ) {
+    final art = functionIconArt(item.icon);
+    final disabled = disabledOids.contains(object.oid);
+    final filter =
+        iconFilterQuality == FilterQuality.none ||
+            canvasScale >= kFunctionIconPrescale
+        ? FilterQuality.none
+        : iconFilterQuality;
+    final dst = _paintRect(item);
+    final image = switch ((disabled, filter == FilterQuality.none)) {
+      (false, true) => art.image,
+      (false, false) => art.sharp,
+      (true, true) => art.gray,
+      (true, false) => art.graySharp,
     };
-    if (glyph != null && rect.width >= 14 && rect.height >= 12) {
-      final run = _layoutText(
-        glyph,
-        color: _dimFor(object.oid, Colors.black).withValues(alpha: 0.75),
-        fontSize: glyph.length > 2 ? 8.0 : 12,
-        maxLines: 1,
-      );
-      _paintText(canvas, run, bdCenteredTextAnchor(rect, run.size));
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      dst,
+      Paint()..filterQuality = filter,
+    );
+    if (disabled) return;
+    for (final artIndex in art.cornerAa) {
+      final cornerX = dst.left + artIndex % art.width;
+      final cornerY = dst.top + artIndex ~/ art.width;
+      var beneathCorner = false;
+      Color? restore;
+      for (final prior in stampedIcons.reversed) {
+        final localX = (cornerX - prior.dst.left).round();
+        final localY = (cornerY - prior.dst.top).round();
+        final priorArt = functionIconArt(prior.row);
+        if (localX < 0 ||
+            localY < 0 ||
+            localX >= priorArt.width ||
+            localY >= priorArt.height) {
+          continue;
+        }
+        final priorIndex = localY * priorArt.width + localX;
+        if (priorArt.alpha[priorIndex] == 0) continue;
+        if (priorArt.cornerAa.contains(priorIndex)) {
+          beneathCorner = true;
+          continue;
+        }
+        restore = Color.fromARGB(
+          0xff,
+          priorArt.rgba[priorIndex * 4],
+          priorArt.rgba[priorIndex * 4 + 1],
+          priorArt.rgba[priorIndex * 4 + 2],
+        );
+        break;
+      }
+      final rung = restore ?? (beneathCorner ? _kCornerAaRung2 : null);
+      if (rung != null) {
+        canvas.drawRect(
+          Rect.fromLTWH(cornerX, cornerY, 1, 1),
+          _solidNoAa(rung),
+        );
+      }
     }
+    stampedIcons.add((dst: dst, row: item.icon));
   }
 
   void _paintGrowableNode(Canvas canvas, SceneObject object, Rect rect) {
@@ -2508,10 +2290,8 @@ class BdDiagramPainter extends CustomPainter {
   /// The box an attachment arrow aims at: the icon art stamped for a primitive, else the box
   /// the library gives.
   Rect _attachmentArtRect(SceneObject target, Rect rect) {
-    final id = sceneIconId(target);
-    final art = id == null ? null : primIcons[id];
-    if (art == null) return rect;
-    return primIconStampRect(rect, art.width, art.height, key: id);
+    final row = scene.table.functionIcons[target];
+    return row == null ? rect : _paintRect(row);
   }
 
   /// The pixel holding [point], as its top-left corner.
@@ -2637,12 +2417,13 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  late final List<(Rect, SceneObject)> _iconNodes = [
-    for (final o in objects)
-      if (sceneIconId(o, scene: scene.table) != null) (_rectOf(o), o),
+  late final List<(Rect, LwPaint)> _iconNodes = [
+    for (final MapEntry(key: o, value: row)
+        in scene.table.functionIcons.entries)
+      if (o.bounds case final b?) (b.shift(-origin), row),
   ];
 
-  (Rect, SceneObject)? _artBox(Rect? anchor) {
+  (Rect, LwPaint)? _artBox(Rect? anchor) {
     if (anchor == null) return null;
     final box = anchor.shift(-origin);
     for (final node in _iconNodes) {
@@ -2651,23 +2432,15 @@ class BdDiagramPainter extends CustomPainter {
     return null;
   }
 
-  Rect? _inkRect(Rect box, SceneObject object) {
-    final id = sceneIconId(object, scene: scene.table);
-    final art = id == null ? null : primIcons[id];
-    final ink = art?.inkBounds;
-    if (art == null || ink == null) return null;
-    return ink.shift(
-      primIconStampRect(box, art.width, art.height, key: id).topLeft,
-    );
-  }
+  Rect? _inkRect(LwPaint row) =>
+      functionIconArt(row.icon).inkBounds?.shift(_paintRect(row).topLeft);
 
-  int? _inkEdgeAt(SceneObject object, bool horizontal, Offset p, int sign) =>
-      primIconInkEdge(
-        object,
+  int? _inkEdgeAt(LwPaint row, bool horizontal, Offset p, int sign) =>
+      functionIconInkEdge(
+        row,
         horizontal: horizontal,
         cross: (horizontal ? p.dy + origin.dy : p.dx + origin.dx).floor(),
         sign: sign,
-        scene: scene.table,
       );
 
   void _meetArt(LwObject wire, List<List<Offset>> legs) {
@@ -2687,7 +2460,7 @@ class BdDiagramPainter extends CustomPainter {
     if (d == 0) return;
     final node = _artBox(sceneAnchor(ends.last));
     if (node == null) return;
-    final (box, object) = node;
+    final (box, row) = node;
     final along = horizontal ? p.dx : p.dy;
     final lo = horizontal ? box.left : box.top;
     final hi = (horizontal ? box.right : box.bottom) - 1;
@@ -2698,8 +2471,8 @@ class BdDiagramPainter extends CustomPainter {
         along >= hi) {
       return;
     }
-    final edge = _inkEdgeAt(object, horizontal, p, d);
-    final ink = _inkRect(box, object) ?? box;
+    final edge = _inkEdgeAt(row, horizontal, p, d);
+    final ink = _inkRect(row) ?? box;
     final target = edge != null
         ? edge - (horizontal ? origin.dx : origin.dy)
         : horizontal
@@ -4280,8 +4053,6 @@ class BdDiagramPainter extends CustomPainter {
       !identical(old.scene, scene) ||
       !identical(old.subViIcons, subViIcons) ||
       !identical(old.xnodeFacades, xnodeFacades) ||
-      !identical(old.primIcons, primIcons) ||
-      !identical(old.primIconsGray, primIconsGray) ||
       !identical(old.style, style) ||
       old.iconFilterQuality != iconFilterQuality ||
       old.canvasScale != canvasScale ||
@@ -4306,14 +4077,7 @@ class _OverlayPainter extends CustomPainter {
 
   final double canvasScale;
 
-  Rect _rectOf(SceneObject o) {
-    final rect = o.rect.shift(-origin);
-    final key = sceneIconId(o, scene: scene);
-    final art = key == null ? null : primIcons[key];
-    return art == null
-        ? rect
-        : primIconStampRect(rect, art.width, art.height, key: key);
-  }
+  Rect _rectOf(SceneObject o) => o.rect.shift(-origin);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -4393,13 +4157,11 @@ class _DetailsCard extends StatelessWidget {
           '$className · class 0x${object.classCode.toRadixString(16)} · oid ${object.oid}'
           '${object.labelHidden ? ' · hidden' : ''}'
           '$_shownFrame'
-          '${_iconStatusSuffix(object, table)}'
           '${kind.known ? ' · type ${kind.name}' : ''}'
           '${bounds != null ? ' · ${bounds.width.toInt()}×${bounds.height.toInt()} @(${bounds.left.toInt()},${bounds.top.toInt()})' : ''}'
           '${object.parentOid != null ? ' · parent ${object.parentOid}' : ''}',
       details: [
-        if (_primDetail(object, table) case final prim?)
-          detailLine('primitive', prim),
+        if (_primDetail(object) case final prim?) detailLine('primitive', prim),
         if (items.isNotEmpty)
           detailLine(
             'values',

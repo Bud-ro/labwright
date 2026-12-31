@@ -20,11 +20,6 @@ final Map<int, String> _primitiveNames = {
 
 String? primitiveName(int primResId) => _primitiveNames[primResId];
 
-String primitiveSlug(String name) => name
-    .toLowerCase()
-    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-+|-+$'), '');
-
 typedef SceneOutline = ({
   Map<String, int> structuresByClass,
   List<String> labeledNodes,

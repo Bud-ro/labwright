@@ -54,7 +54,7 @@ pub const Memo = struct {
         if (m.decoded == null) {
             var inflater: internal.rsrc.zlib.Inflater = .{};
             defer inflater.deinit();
-            m.decoded = internal.rsrc.png.picture(m.arena.allocator(), &inflater, bytes) catch |e| switch (e) {
+            m.decoded = internal.rsrc.png.picture(m.arena.allocator(), &inflater, bytes, internal.rsrc.snippet.white) catch |e| switch (e) {
                 error.OutOfMemory => oom(),
                 error.NotPng, error.Damaged, error.Unsupported => |x| x,
             };

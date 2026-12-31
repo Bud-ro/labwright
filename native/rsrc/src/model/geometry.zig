@@ -108,6 +108,8 @@ pub const End = extern struct {
 pub const Paint = extern struct {
     object: *const Object,
     part: Part = .whole,
+    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws
+    icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
     /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
@@ -164,6 +166,9 @@ pub const Paint = extern struct {
         /// DRAFT: the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls,
         /// `rect`, which its express part stores
         icon,
+        /// DRAFT: a node of a built-in function, or of a node that grows, drawn as the picture `icon` at its size at
+        /// the top left of `rect`, in place of its whole row
+        function_icon,
     };
 
     pub const Flags = packed struct(u32) {

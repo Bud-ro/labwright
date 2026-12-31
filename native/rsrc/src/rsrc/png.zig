@@ -76,7 +76,7 @@ const ColorType = enum(u8) {
 const Filter = enum(u8) { none, sub, up, average, paeth, _ };
 
 /// DRAFT: The pixels of a picture, row after row from the top, each as 0xRRGGBB, a pixel that is not opaque
-/// laid over white.
+/// laid over the color the picture was decoded over.
 pub const Picture = struct {
     width: u32,
     height: u32,
@@ -106,8 +106,9 @@ pub fn size(png: []const u8) ?Size {
     return .{ .width = std.mem.readInt(u32, header.data[0..4], .big), .height = std.mem.readInt(u32, header.data[4..8], .big) };
 }
 
-/// DRAFT: The picture the PNG file `png` shows, of 8 bits a sample and not interlaced, allocated with `gpa`.
-pub fn picture(gpa: std.mem.Allocator, inflater: *zlib.Inflater, png: []const u8) error{ OutOfMemory, NotPng, Damaged, Unsupported }!Picture {
+/// DRAFT: The picture the PNG file `png` shows over the color `under`, 0xRRGGBB, of 8 bits a sample and not
+/// interlaced, allocated with `gpa`.
+pub fn picture(gpa: std.mem.Allocator, inflater: *zlib.Inflater, png: []const u8, under: u32) error{ OutOfMemory, NotPng, Damaged, Unsupported }!Picture {
     if (!std.mem.startsWith(u8, png, signature)) return error.NotPng;
     var chunks: Chunks = .{ .png = png };
     const header = (try chunks.next()) orelse return error.Damaged;
@@ -143,9 +144,9 @@ pub fn picture(gpa: std.mem.Allocator, inflater: *zlib.Inflater, png: []const u8
             const px = row[x * bpp ..][0..bpp];
             pixels[y * width + x] = switch (color) {
                 .gray => gray(px[0]),
-                .gray_alpha => over(gray(px[0]), px[1]),
+                .gray_alpha => over(gray(px[0]), px[1], under),
                 .rgb => rgb(px[0], px[1], px[2]),
-                .rgba => over(rgb(px[0], px[1], px[2]), px[3]),
+                .rgba => over(rgb(px[0], px[1], px[2]), px[3], under),
                 .indexed => indexed: {
                     const i = @as(usize, px[0]) * 3;
                     if (i + 3 > palette.len) return error.Damaged;
@@ -189,11 +190,12 @@ fn gray(v: u8) u32 {
     return rgb(v, v, v);
 }
 
-fn over(color: u32, alpha: u8) u32 {
+fn over(color: u32, alpha: u8, under: u32) u32 {
     var out: u32 = 0;
     inline for (.{ 16, 8, 0 }) |shift| {
         const c: u32 = (color >> shift) & 0xff;
-        out |= ((c * alpha + 0xff * (0xff - @as(u32, alpha)) + 0x7f) / 0xff) << shift;
+        const u: u32 = (under >> shift) & 0xff;
+        out |= ((c * alpha + u * (0xff - @as(u32, alpha)) + 0x7f) / 0xff) << shift;
     }
     return out;
 }
@@ -219,7 +221,7 @@ test picture {
     try png.appendSlice(gpa, z);
     try png.appendSlice(gpa, "\x00\x00\x00\x00\x00\x00\x00\x00" ++ end_chunk ++ "\x00\x00\x00\x00");
 
-    const p = try picture(gpa, &inflater, png.items);
+    const p = try picture(gpa, &inflater, png.items, 0xffffff);
     defer p.deinit(gpa);
 
     try std.testing.expectEqual(Size{ .width = 2, .height = 2 }, size(png.items).?);
@@ -229,7 +231,8 @@ test picture {
     try std.testing.expectEqual(0x010101, p.at(1, 0).?);
     try std.testing.expectEqual(0x112030, p.at(0, 1).?);
     try std.testing.expectEqual(null, p.at(2, 0));
-    try std.testing.expectEqual(0xffffff, over(0, 0));
+    try std.testing.expectEqual(0xffffff, over(0, 0, 0xffffff));
+    try std.testing.expectEqual(0x102030, over(0, 0, 0x102030));
 }
 
 test file {

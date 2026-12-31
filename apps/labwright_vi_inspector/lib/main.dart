@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'src/bd_text_font.dart';
-import 'src/diagram_view.dart';
 import 'src/vi_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadSystemUiFont();
-  loadPrimIcons();
   runApp(const ViInspectorApp());
 }
 

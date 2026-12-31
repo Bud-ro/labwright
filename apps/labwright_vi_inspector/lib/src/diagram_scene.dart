@@ -468,6 +468,12 @@ final class DiagramScene {
       if (p.flags.wireTerminal) p,
   ];
 
+  late final Map<SceneObject, LwPaint> functionIcons = {
+    for (final p in paint)
+      if (p.part == LwPaintPart.functionIcon)
+        if (of(p.object) case final o?) o: p,
+  };
+
   bool get isEmpty => objects.isEmpty;
 
   SceneObject? of(LwObject? o) {

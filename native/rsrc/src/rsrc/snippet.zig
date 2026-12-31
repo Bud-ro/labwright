@@ -56,7 +56,7 @@ const Pixels = struct {
 
     fn get(p: *Pixels) error{OutOfMemory}!?png.Picture {
         if (p.decoded == null and !p.failed) {
-            p.decoded = png.picture(p.gpa, p.inflater, p.bytes) catch |e| switch (e) {
+            p.decoded = png.picture(p.gpa, p.inflater, p.bytes, white) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.NotPng, error.Damaged, error.Unsupported => null,
             };

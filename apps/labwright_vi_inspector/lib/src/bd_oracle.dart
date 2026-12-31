@@ -25,15 +25,11 @@ class BdRaster {
     required this.image,
     required this.content,
     required this.scale,
-    this.primIcons = const {},
   });
 
   final ui.Image image;
   final Rect content;
   final double scale;
-
-  /// The icon arts the raster was painted with, by key.
-  final Map<int, PrimIconArt> primIcons;
 
   Rect modelRect(Rect bounds) => Rect.fromLTRB(
     (bounds.left - content.left) * scale,
@@ -325,7 +321,6 @@ Future<BdRaster?> rasterizeBlockDiagram(
   double? scale,
   int margin = 40,
   Map<int, ViIcon> subViIcons = const {},
-  Map<int, PrimIconArt> primIcons = const {},
   Map<int, ui.Image> xnodeFacades = const {},
   Set<int>? wires,
   BdScene? scene,
@@ -367,9 +362,7 @@ Future<BdRaster?> rasterizeBlockDiagram(
     scene: activeScene,
     origin: content.topLeft,
     subViIcons: subViIcons,
-    primIcons: primIcons,
     xnodeFacades: xnodeFacades,
-    primIconsGray: primIconsGray,
     drawDotGrid: false,
     style: style,
   ).paint(canvas, content.size);
@@ -379,7 +372,6 @@ Future<BdRaster?> rasterizeBlockDiagram(
       image: await picture.toImage(width, height),
       content: content,
       scale: pxScale,
-      primIcons: primIcons,
     );
   } finally {
     picture.dispose();
@@ -718,24 +710,10 @@ List<Rect> bdStructureAnchorRects(BdScene scene, BdRaster raster) {
   return out;
 }
 
-List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
-  final out = <Rect>[];
-  for (final object in scene.drawable) {
-    final bounds = object.bounds;
-    if (bounds == null || object.role != SceneRole.node) continue;
-    final art = sceneIconArt(object, scene.table, raster.primIcons);
-    if (art == null) continue;
-    out.add(
-      primIconStampRect(
-        raster.modelRect(bounds),
-        art.width,
-        art.height,
-        key: sceneIconId(object, scene: scene.table),
-      ),
-    );
-  }
-  return out;
-}
+List<Rect> bdFunctionIconRects(BdScene scene, BdRaster raster) => [
+  for (final row in scene.table.functionIcons.values)
+    raster.modelRect(sceneRect(row.rect)),
+];
 
 LwDocument? documentOfPng(Uint8List png) {
   try {
@@ -1504,7 +1482,6 @@ class _BdOracleViewState extends State<BdOracleView>
       BdRenderStyle style = const BdRenderStyle(),
     }) => rasterizeBlockDiagram(
       table,
-      primIcons: primIcons,
       maxDimension: maxDimension,
       scale: scale,
       margin: snippet ? 2 : 40,
@@ -1530,7 +1507,7 @@ class _BdOracleViewState extends State<BdOracleView>
       raster.image,
       reference.image,
       lockScale: snippet ? 1.0 / raster.scale : null,
-      exactRects: snippet ? bdPrimIconStampRects(scene, raster) : const [],
+      exactRects: snippet ? bdFunctionIconRects(scene, raster) : const [],
       anchorRects: snippet ? bdStructureAnchorRects(scene, raster) : const [],
     );
     var style = const BdRenderStyle();

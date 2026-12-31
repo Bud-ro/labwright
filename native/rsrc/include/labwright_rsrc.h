@@ -1583,6 +1583,9 @@ typedef enum lw_paint_part : uint8_t {
   // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
   // which its express part stores
   LW_PAINT_PART_ICON = 10,
+  // a node of a built-in function, or of a node that grows, drawn as the picture `icon` at its size at the
+  // top left of `rect`, in place of its whole row
+  LW_PAINT_PART_FUNCTION_ICON = 11,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -3399,6 +3402,8 @@ struct lw_color {
 struct lw_paint {
   const lw_object *object;
   lw_paint_part part;
+  // of a function icon, the row of `catalog.function_icons` it draws
+  uint16_t icon;
   lw_paint_flags flags;
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
   // it; of an object under a constant, the box of the control beside its label; of a wire, empty
@@ -5550,6 +5555,7 @@ static_assert(sizeof(lw_paint) == 56, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
 static_assert(offsetof(lw_paint, part) == 8, "lw_paint.part");
+static_assert(offsetof(lw_paint, icon) == 10, "lw_paint.icon");
 static_assert(offsetof(lw_paint, flags) == 12, "lw_paint.flags");
 static_assert(offsetof(lw_paint, rect) == 16, "lw_paint.rect");
 static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");

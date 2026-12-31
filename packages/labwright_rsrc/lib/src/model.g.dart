@@ -2255,6 +2255,10 @@ enum LwPaintPart {
   /// the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
   /// which its express part stores
   icon,
+
+  /// a node of a built-in function, or of a node that grows, drawn as the picture `icon` at its size at the top
+  /// left of `rect`, in place of its whole row
+  functionIcon,
   ;
 
   int get value => index;
@@ -6365,6 +6369,8 @@ final class LwPaintStruct extends Struct {
   external Pointer<LwObjectStruct> object;
   @Uint8()
   external int part;
+  @Uint16()
+  external int icon;
   @Uint32()
   external int flags;
   external LwRectStruct rect;
@@ -6381,6 +6387,9 @@ final class LwPaint extends LwView {
 
   LwObject get object => LwObject._(_ptr(address), _owner);
   LwPaintPart get part => LwPaintPart.of(_u8(address + 8));
+
+  /// of a function icon, the row of `catalog.function_icons` it draws
+  int get icon => _u16(address + 10);
   LwPaintFlags get flags => LwPaintFlags(_u32(address + 12));
 
   /// where it lies: the object's area, but where the flags or the part say the row paints something else of it;
@@ -6411,6 +6420,7 @@ final class LwPaint extends LwView {
   List<(String, Object?)> get memberValues => [
     ('object', _ref('Object', object)),
     ('part', part),
+    ('icon', icon),
     ('flags', flags),
     ('rect', _ref('Rect', rect)),
     ('wire', _ref('Object', wire)),
