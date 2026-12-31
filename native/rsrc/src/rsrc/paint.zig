@@ -737,9 +737,10 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         var p = rowOf(rows[at]);
         p.wire = rows[at].object;
         p.color = wireColor(rows[at].object);
-        p.icon = @backingInt(wireLook(rows[at].object));
-        try wireMargin(gpa, out, p.object, catalog.wire_bands[p.icon]);
-        if (catalog.wire_bands[p.icon].look == .waveform) try waveformLines(gpa, out, p.object, catalog.wire_bands[p.icon]);
+        const band = wireBand(rows[at].object);
+        p.icon = @backingInt(band.look);
+        try wireMargin(gpa, out, p.object, band);
+        try shellRows(gpa, out, p.object, band);
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -2033,37 +2034,78 @@ pub fn wireInk(w: *const Object) catalog.Ink {
     return if (ink == .none) types.inkOfFamily(drawn) else ink;
 }
 
-/// DRAFT: How LabVIEW draws wire `w`, by what it last drew it as: a number, a boolean, a string or path, and a
-/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster and a waveform as
-/// braids of their own, a
-/// picture as a thick line, a refnum and a tag by its depth, a map at depth 3 as a weave, and another value as a number.
+/// DRAFT: How LabVIEW draws wire `w`: by what it last drew it as, and of a typed refnum the look of the value it
+/// refers to, which `shellRows` encloses.
 pub fn wireLook(w: *const Object) catalog.WireLook {
     const wire = w.as.wire;
     if (wire.broken) return .dashed;
-    const k = wire.last_signal_kind;
+    if (shelled(w)) |s| return lookOf(.of(s.code, s.dims), types.inkOf(s.client));
+    return lookOf(wire.last_signal_kind, wireInk(w));
+}
+
+/// DRAFT: How LabVIEW draws a wire it last drew as `k`, of ink `ink`: a number, a boolean, a string or path, and a
+/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster and a waveform as
+/// braids of their own, a picture as a thick line, a refnum and a tag by its depth, a map at depth 3 as a weave, and
+/// another value as a number.
+fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
     const dims = k.dimensions();
     return switch (k.code.family()) {
         .integer, .float, .complex, .enumeration, .fixed_point => byDimensions(dims, &.{ .thin, .thick, .double_line }),
         // TODO: a boolean array of two dimensions is drawn 3 pixels wide in a pattern not yet transcribed.
         .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick }),
         .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),
-        .cluster => if (dims == 0 and wireInk(w) == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
+        .cluster => if (dims == 0 and ink == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
         .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
         .picture => if (k.depth == 2) .thick else .thin,
-        // TODO: a refnum at depth 5, as some refnums of LabVIEW classes are, is drawn 5 pixels wide in a look not
-        // yet transcribed; the braids of refnums of LabVIEW classes take the colors of their class, which the VI
-        // does not hold.
+        // TODO: the braids of refnums of LabVIEW classes take the colors of their class, which the VI does not hold.
         .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
         .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
-        else => switch (k.code) {
+        .other, .void, .array, .function, .typedef => switch (k.code) {
             .cluster_variant => byDimensions(dims, &.{ .braid, .braid_dense_wide }),
-            .measure_data => if (dims == 0 and wireInk(w) == .waveform) .waveform else byDimensions(dims, &.{ .braid, .braid_wide }),
+            .measure_data => if (dims == 0 and ink == .waveform) .waveform else byDimensions(dims, &.{ .braid, .braid_wide }),
             // TODO: the pattern inside the braid of a set is not yet transcribed.
             .set => if (k.depth == 3) .braid else .thin,
             .map => if (k.depth == 3) .weave else .thin,
-            else => byDimensions(dims, &.{}),
+            .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .boolean, .string, .path, .picture, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .cluster, .variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => byDimensions(dims, &.{}),
         },
     };
+}
+
+/// DRAFT: Of a wire LabVIEW draws as a typed refnum: the value it refers to, the code that value resolves to past
+/// its arrays, their count, and that of the arrays around the refnum.
+const Shelled = struct { client: *const types.Type, code: catalog.TypeCode, dims: u32, outer: u32 };
+
+fn shelled(w: *const Object) ?Shelled {
+    const wire = w.as.wire;
+    if (wire.last_signal_kind.code != .typed_refnum) return null;
+    var r = types.resolved((wire.type orelse return null).*);
+    var outer: u32 = 0;
+    while (r.code.shape() == .array) : (outer += 1) r = types.resolved(r.as.array.element);
+    if (r.code.shape() != .refnum or r.as.refnum.clients.len == 0) return null;
+    const client = r.as.refnum.clients.items()[0];
+    var e = types.resolved(client);
+    var dims: u32 = 0;
+    while (e.code.shape() == .array) : (dims += 1) e = types.resolved(e.as.array.element);
+    return .{ .client = client, .code = e.code, .dims = dims, .outer = outer };
+}
+
+/// DRAFT: The rows across its route LabVIEW draws wire `w` in, with the look it draws inside them: those of the
+/// look, or of a typed refnum or a waveform, as many as the depth it was last drawn at, the look in the middle and
+/// `shellRows` around it.
+pub fn wireBand(w: *const Object) catalog.WireBand {
+    const look = wireLook(w);
+    if (shellLine(w) == null) return catalog.wire_bands[@backingInt(look)];
+    const d: i16 = w.as.wire.last_signal_kind.depth;
+    return .{ .look = look, .top = -@divTrunc(d, 2), .bottom = @divTrunc(d - 1, 2) };
+}
+
+/// DRAFT: The color of the outer rows of `wireBand` around the look of wire `w`: those of a typed refnum, and of a
+/// waveform that of its terminals; null for another wire.
+fn shellLine(w: *const Object) ?u32 {
+    if (w.as.wire.broken) return null;
+    if (shelled(w) != null) return @backingInt(catalog.RefnumShell.line);
+    if (wireLook(w) == .waveform) return catalog.typeColor(.waveform, .terminal).?;
+    return null;
 }
 
 /// DRAFT: The look of `looks` for depth `depth`, that for depth 1 first; thin past them.
@@ -2090,17 +2132,25 @@ fn wireMargin(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Obje
     for (w.as.wire.segments.items()) |g| try runFill(gpa, out, w, g, band.top - 1, band.bottom + 1, band.bottom + 1, 1 - band.top, color);
 }
 
-/// DRAFT: The two lines of a waveform's wire of `band`, its first and last rows, along each run and past an end
-/// where another run meets it as far as the band reaches beyond it, in the color of a terminal of a waveform.
-fn waveformLines(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, band: catalog.WireBand) error{OutOfMemory}!void {
-    const color = catalog.typeColor(.waveform, .terminal).?;
+/// DRAFT: The rows of `band` of wire `w` around its look: its last row and as many first rows as arrays surround a
+/// typed refnum and one more in the color of `shellLine`, and those between them and the look in the gray of
+/// `catalog.RefnumShell`, along each run and past an end where another run meets it as far as the band reaches
+/// beyond it.
+fn shellRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, band: catalog.WireBand) error{OutOfMemory}!void {
+    const line = shellLine(w) orelse return;
+    const own = catalog.wire_bands[@backingInt(band.look)];
+    const lines: i16 = 1 + if (shelled(w)) |s| @as(i16, @intCast(s.outer)) else 0;
+    const pad = @backingInt(catalog.RefnumShell.pad);
     for (w.as.wire.segments.items()) |g| {
-        for ([_]i16{ band.top, band.bottom }) |row| try runFill(gpa, out, w, g, row, row, band.bottom, -band.top, color);
+        var row = band.top;
+        while (row <= band.bottom) : (row += 1) {
+            if (row >= own.top and row <= own.bottom) continue;
+            const color = if (row < band.top + lines or row == band.bottom) line else pad;
+            try runFill(gpa, out, w, g, row, row, band.bottom, -band.top, color);
+        }
     }
 }
 
-/// DRAFT: A fill of wire `w` along run `g` over the rows `near` to `far` across it, past each end of the run that
-/// another run meets by `past_hi` toward the greater coordinate and `past_lo` toward the lesser.
 fn runFill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, g: Segment, near: i32, far: i32, past_hi: i32, past_lo: i32, color: u32) error{OutOfMemory}!void {
     const segments = w.as.wire.segments.items();
     const horizontal = g.from.v == g.to.v;
@@ -2141,6 +2191,7 @@ fn marginColor(w: *const Object) u32 {
 /// table gives none.
 fn wireColor(w: *const Object) model.Color {
     if (w.as.wire.broken) return .{};
+    if (shelled(w)) |s| return model.Color.of(catalog.typeColor(types.inkOf(s.client), .wire) orelse return .{}).?;
     return model.Color.of(catalog.typeColor(wireInk(w), .wire) orelse return .{}).?;
 }
 

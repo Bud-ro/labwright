@@ -2718,7 +2718,7 @@ pub const WireLook = enum(u8) {
     weave,
     /// DRAFT: two olive lines with a row striped black and yellow between them, of the error cluster
     error_braid,
-    /// DRAFT: the middle row of a braid, of a waveform, whose two lines are fills of the color of its terminals
+    /// DRAFT: the middle row of a braid, of a waveform, inside two lines of the color of its terminals
     waveform,
     /// DRAFT: dashes of black, of a broken wire
     dashed,
@@ -2743,9 +2743,13 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .braid_dense_wide, .top = -2, .bottom = 1 },
     .{ .look = .weave, .top = -1, .bottom = 1 },
     .{ .look = .error_braid, .top = -1, .bottom = 1 },
-    .{ .look = .waveform, .top = -1, .bottom = 1 },
+    .{ .look = .waveform, .top = 0, .bottom = 0 },
     .{ .look = .dashed, .top = 0, .bottom = 0 },
 };
+
+/// DRAFT: The colors of the rows LabVIEW draws a wire of a typed refnum in around the look of the value it refers
+/// to: its outer rows, and the rows between them and a look narrower than the rest.
+pub const RefnumShell = enum(u32) { line = 0x00a0a0, pad = 0xcccccc };
 
 test wire_bands {
     const std = @import("std");

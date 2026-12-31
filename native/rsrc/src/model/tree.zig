@@ -661,13 +661,24 @@ pub const Wire = extern struct {
         /// number or boolean, 2 for a string, path or picture and 3 for a cluster, variant or measure; 0 for another
         /// code at depth 1; null where the depth gives none.
         pub fn dimensions(kind: SignalKind) ?u32 {
-            const base: u32 = switch (kind.code) {
+            const b = base(kind.code) orelse return if (kind.depth == 1) 0 else null;
+            return if (kind.depth < b) null else kind.depth - b;
+        }
+
+        /// DRAFT: What LabVIEW draws a value of type code `code` in `dims` array dimensions as: its depth is that
+        /// `dimensions` counts back, and of a code `dimensions` gives none for, 1 and the dimensions.
+        pub fn of(code: catalog.TypeCode, dims: u32) SignalKind {
+            return .{ .code = code, .depth = @intCast(@min((base(code) orelse 1) + dims, std.math.maxInt(u4))) };
+        }
+
+        /// DRAFT: The depth of a value of type code `code` outside any array; null where it is not established.
+        fn base(code: catalog.TypeCode) ?u32 {
+            return switch (code) {
                 .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean_u16, .boolean => 1,
                 .string, .path, .picture => 2,
                 .cluster, .cluster_variant, .variant, .measure_data => 3,
-                .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => return if (kind.depth == 1) 0 else null,
+                .void, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .set, .map, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => null,
             };
-            return if (kind.depth < base) null else kind.depth - base;
         }
 
         test dimensions {

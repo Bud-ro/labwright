@@ -21,6 +21,9 @@ enum BdColorAlias {
   /// Refnum wires and terminals: 0x007F7F or 0x006666, 0x007B7B in the 2011 and 2015 renders of two sources.
   refnumTeal(0x007F7F, {}),
 
+  /// The outer lines of the wire of a typed refnum.
+  refnumShellTeal(0x00A0A0, {}),
+
   /// The while loop's band gray: 0x7F7F7F or 0x777777, 0x7B7B7B in the 2011 and 2015 renders of two sources.
   whileBandGray(0x7F7F7F, {}),
 

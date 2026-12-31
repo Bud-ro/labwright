@@ -1240,7 +1240,7 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_WEAVE = 12,
   // two olive lines with a row striped black and yellow between them, of the error cluster
   LW_WIRE_LOOK_ERROR_BRAID = 13,
-  // the middle row of a braid, of a waveform, whose two lines are fills of the color of its terminals
+  // the middle row of a braid, of a waveform, inside two lines of the color of its terminals
   LW_WIRE_LOOK_WAVEFORM = 14,
   // dashes of black, of a broken wire
   LW_WIRE_LOOK_DASHED = 15,
