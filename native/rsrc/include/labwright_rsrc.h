@@ -1554,7 +1554,8 @@ typedef enum lw_paint_part : uint8_t {
   // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
   // inside its border, in the order to paint them; of an in-place element structure, each side of the rings
   // it draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its
-  // fg_color with its inside in its background_color, then each row of its down arrow
+  // fg_color with its inside in its background_color, then each row of its down arrow; of a ring or an I/O
+  // name under a constant, each row of the down arrow in its arrow part
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w)

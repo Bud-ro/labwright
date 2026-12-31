@@ -778,6 +778,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             try out.append(gpa, p);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (p.object.class == .polymorphic_selector) try selectorFills(gpa, p.object, out);
+            if (rows[x.at].constant != none and (p.object.class == .enum_ring or p.object.class == .io_name)) try arrowFills(gpa, p.object, p.color, out);
         }
     }
     for (visible) |at| {
@@ -826,15 +827,15 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
 }
 
-/// DRAFT: The width of the top row of the down arrow a polymorphic selector draws at the middle of its arrow part,
-/// rounded up and to the left: row k from the top 2k pixels narrower, down to a row 1 pixel wide.
-const selector_arrow_width = 7;
+/// DRAFT: The width of the top row of the down arrow a polymorphic selector, a ring or an I/O name draws at the middle
+/// of its arrow part, rounded up and to the left: row k from the top 2k pixels narrower, down to a row 1 pixel wide.
+const arrow_width = 7;
 
 /// DRAFT: The fills of polymorphic selector `o`: each decoration from the last, in its fg_color with its inside in its
-/// background_color, and its down arrow in the fg_color of the first.
+/// background_color, then its down arrow in the fg_color of the first.
 fn selectorFills(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const parts = o.as.control.parts.items();
-    var ink: ?model.Color = null;
+    var ink: model.Color = .{};
     var k = parts.len;
     while (k > 0) {
         k -= 1;
@@ -842,16 +843,21 @@ fn selectorFills(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
         if (c.class != .chrome or !bounded(c)) continue;
         const a = c.area;
         ink = c.as.part.fg_color;
-        try out.append(gpa, .{ .object = o, .part = .fill, .rect = a, .color = c.as.part.fg_color });
+        try out.append(gpa, .{ .object = o, .part = .fill, .rect = a, .color = ink });
         try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = c.as.part.background_color });
     }
-    for (parts) |c| {
+    try arrowFills(gpa, o, ink, out);
+}
+
+/// DRAFT: The rows of the down arrow in `ink` in each arrow part of control `o`.
+fn arrowFills(gpa: std.mem.Allocator, o: *const Object, ink: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    for (o.as.control.parts.items()) |c| {
         if (c.class != .control_part or !bounded(c)) continue;
         const a = c.area;
-        var w: i16 = selector_arrow_width;
+        var w: i16 = arrow_width;
         var at: model.Point = .{ .v = @intCast(a.top + @divTrunc(height(a) - @divTrunc(w + 1, 2), 2)), .h = @intCast(a.left + @divTrunc(width(a) - w, 2)) };
         while (w > 0) : (w -= 2) {
-            try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = at.v, .left = at.h, .bottom = at.v + 1, .right = at.h + w }, .color = ink orelse .{} });
+            try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = at.v, .left = at.h, .bottom = at.v + 1, .right = at.h + w }, .color = ink });
             at = .{ .v = at.v + 1, .h = at.h + 1 };
         }
     }
