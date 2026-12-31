@@ -33,6 +33,7 @@ pub const State = struct {
     inapplicable: u64 = 0,
     violating: u64 = 0,
     violations: u64 = 0,
+    judged: u64 = 0,
     nanoseconds: u64 = 0,
     examples: std.ArrayList(Example) = .empty,
 };
@@ -92,6 +93,8 @@ pub const Ctx = struct {
     memo: ?*Memo = null,
     violated: bool = false,
     applicable: bool = true,
+    /// DRAFT: how many items of this file, document or RSRC file the law judged, where it judges items within it
+    judged: u64 = 0,
 
     /// DRAFT: Records a violation of the law by this file, document or RSRC file.
     pub fn fail(ctx: *Ctx, comptime format: []const u8, args: anytype) void {

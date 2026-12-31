@@ -76,6 +76,7 @@ const Worker = struct {
         if (!ctx.applicable) {
             s.inapplicable += 1;
         } else {
+            s.judged += ctx.judged;
             s.applicable += 1;
             if (ctx.violated) s.violating += 1;
         }
@@ -253,6 +254,7 @@ pub fn main(init: std.process.Init) !void {
             s.inapplicable += from.inapplicable;
             s.violating += from.violating;
             s.violations += from.violations;
+            s.judged += from.judged;
             s.nanoseconds += from.nanoseconds;
             try s.examples.appendSlice(arena, from.examples.items);
         }
@@ -260,6 +262,7 @@ pub fn main(init: std.process.Init) !void {
         const ok = s.violating == l.expect.documents and s.violations == l.expect.violations;
         if (!ok) failed = true;
         try out.print("{s: <5} {s} applicable {d} n/a {d} violating {d} violations {d}", .{ if (ok) "ok" else "FAIL", l.name, s.applicable, s.inapplicable, s.violating, s.violations });
+        if (s.judged != 0) try out.print(" judged {d}", .{s.judged});
         if (l.expect.reason) |reason| try out.print("  stated {d}/{d}: {s}", .{ l.expect.documents, l.expect.violations, reason });
         try out.print("\n", .{});
         std.mem.sort(law.Example, s.examples.items, {}, lessExample);

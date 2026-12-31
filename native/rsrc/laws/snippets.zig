@@ -185,24 +185,11 @@ fn agrees(part: u32, whole: u32) bool {
     return @as(u64, part) * 100 >= @as(u64, whole) * agreeing_percent;
 }
 
-/// DRAFT: How the wires that show in one snippet compare with its picture.
-pub const Judged = struct {
-    shown: u32 = 0,
-    judged: u32 = 0,
-    agreeing: u32 = 0,
-    displaced: u32 = 0,
-    absent: u32 = 0,
-    unwalked: u32 = 0,
-    /// DRAFT: of the junctions of the wires drawn along their routes, those drawn with a dot, without one, whose look
-    /// is not read, and those a node, terminal or label covers
+/// DRAFT: How the junctions of the wires drawn along their routes in one snippet look, and the other points where
+/// their routes fork, at their first point or past an end.
+const Forks = struct {
     junctions: std.EnumArray(Look, u32) = .initFill(0),
-    /// DRAFT: of the other points where the routes of those wires fork, at their first point or past an end
     others: std.EnumArray(Look, u32) = .initFill(0),
-    /// DRAFT: of the ends of the judged wires, those that lie on the area of their terminal, off it, and those no run
-    /// of the wire meets
-    ends_on: u32 = 0,
-    ends_off: u32 = 0,
-    ends_unmet: u32 = 0,
 };
 
 /// DRAFT: Which of the comparisons `judge` makes records a violation.
@@ -270,28 +257,23 @@ fn onArea(p: Point, a: Rect) bool {
     return p.h >= a.left and p.h <= a.right and p.v >= a.top and p.v <= a.bottom;
 }
 
-fn ends(ctx: *Ctx, o: *const Object, j: *Judged, aspect: Aspect) void {
+fn ends(ctx: *Ctx, o: *const Object) void {
     const w = o.as.wire;
     for (w.terminals.items()) |end| {
         const t = end orelse continue;
+        ctx.judged += 1;
         const met = for (w.ends.items()) |e| {
             if (e.terminal == t) break e;
         } else {
-            j.ends_unmet += 1;
-            if (aspect == .ends) ctx.fail("wire {d}: no run meets its end on {s}", .{ o.oid, partClass(t) });
+            ctx.fail("wire {d}: no run meets its end on {s}", .{ o.oid, partClass(t) });
             continue;
         };
         const a = t.as.terminal_holder.area;
-        if (onArea(met.point, a)) {
-            j.ends_on += 1;
-            continue;
-        }
-        j.ends_off += 1;
-        if (aspect == .ends) ctx.fail("wire {d}: its end at {d},{d} lies off the area {d},{d},{d},{d} of its terminal on {s}", .{ o.oid, met.point.h, met.point.v, a.left, a.top, a.right, a.bottom, partClass(t) });
+        if (!onArea(met.point, a)) ctx.fail("wire {d}: its end at {d},{d} lies off the area {d},{d},{d},{d} of its terminal on {s}", .{ o.oid, met.point.h, met.point.v, a.left, a.top, a.right, a.bottom, partClass(t) });
     }
 }
 
-fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Judged) void {
+fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Forks) void {
     const w = o.as.wire;
     for (w.junctions.items()) |p| j.junctions.getPtr(look(s, o, p, ox, oy)).* += 1;
     for (w.segments.items()) |g| {
@@ -302,36 +284,33 @@ fn forks(s: Scene, o: *const Object, ox: i64, oy: i64, j: *Judged) void {
 }
 
 /// DRAFT: Compares each wire that shows in the snippet `bytes` with its picture, recording a violation for each
-/// that disagrees in `aspect`; null where the snippet is not one whose picture frames its content.
-pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, aspect: Aspect) ?Judged {
-    const f = framed(ctx, bytes, parsed) orelse return null;
+/// that disagrees in `aspect`; skips the snippet where its picture does not frame its content.
+fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, aspect: Aspect) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
-    if (f.frame == .none) return null;
+    if (f.frame == .none) return ctx.skip();
     var built: Built = .{};
     defer built.deinit(ctx.gpa);
     const scene = built.scene(ctx.gpa, f.pic, paints);
     const ox = f.ox;
     const oy = f.oy;
-    var j: Judged = .{};
+    var j: Forks = .{};
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !visible(o)) continue;
         const w = o.as.wire;
         if (w.compressed_wire_table.shape == .none) continue;
-        j.shown += 1;
         const first = if (w.terminals.len > 0) w.terminals.items()[0] else null;
         const second = if (w.terminals.len > 1) w.terminals.items()[1] else null;
         if (w.segments.len == 0) {
-            j.unwalked += 1;
             if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s}, is not walked", .{ o.oid, w.compressed_wire_table.shape, partClass(first) });
             continue;
         }
         const t = scene.tally(o, ox, oy, scene.dominant(o, ox, oy));
         if (t.samples < least_samples) continue;
-        j.judged += 1;
-        ends(ctx, o, &j, aspect);
+        if (aspect == .routes) ctx.judged += 1;
+        if (aspect == .ends) ends(ctx, o);
         if (agrees(t.near, t.samples)) {
-            j.agreeing += 1;
             forks(scene, o, ox, oy, &j);
             continue;
         }
@@ -345,10 +324,8 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
             }
         }
         if (agrees(best.exact, t.samples)) {
-            j.displaced += 1;
             if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s} to {s}, is drawn {d},{d} from its route", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), best.dx, best.dy });
         } else {
-            j.absent += 1;
             if (aspect == .routes) ctx.fail("wire {d}, a {t} from {s} to {s}, is not drawn along its route: {d} of {d} points", .{ o.oid, w.compressed_wire_table.shape, partClass(first), partClass(second), t.near, t.samples });
         }
     }
@@ -359,7 +336,6 @@ pub fn judge(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
         const others = j.others.get(.dot);
         if (others > 0) ctx.fail("{d} points where a route forks but no junction lies are drawn with a dot", .{others});
     }
-    return j;
 }
 
 /// DRAFT: What a `Scene` of a snippet covers: the rectangles of its nodes, terminals and labels, and the bands
@@ -400,7 +376,6 @@ fn wireColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     var built: Built = .{};
     defer built.deinit(ctx.gpa);
     const scene = built.scene(ctx.gpa, f.pic, paints);
-    var judged: u32 = 0;
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !visible(o) or o.as.wire.broken or o.as.wire.segments.len == 0) continue;
@@ -408,22 +383,22 @@ fn wireColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         const drawn = scene.dominant(o, f.ox, f.oy);
         const t = scene.tally(o, f.ox, f.oy, drawn);
         if (t.samples < least_samples or !agrees(t.near, t.samples)) continue;
-        judged += 1;
+        ctx.judged += 1;
         if (!agrees(scene.tally(o, f.ox, f.oy, painted).near, t.samples)) ctx.fail("wire {d} carrying {t}, a {t} at depth {d}, is drawn {x:0>6} but painted {x:0>6}", .{ o.oid, internal.rsrc.paint.wireInk(o), o.as.wire.last_signal_kind.code, o.as.wire.last_signal_kind.depth, drawn, painted });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn wiresDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    _ = judge(ctx, bytes, parsed, .routes) orelse return ctx.skip();
+    judge(ctx, bytes, parsed, .routes);
 }
 
 fn junctionsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    _ = judge(ctx, bytes, parsed, .junctions) orelse return ctx.skip();
+    judge(ctx, bytes, parsed, .junctions);
 }
 
 fn endsOnTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    _ = judge(ctx, bytes, parsed, .ends) orelse return ctx.skip();
+    judge(ctx, bytes, parsed, .ends);
 }
 
 /// DRAFT: Of the points of a broken wire that nothing covers, at least this many percent and at most `dashed_most`
@@ -461,6 +436,7 @@ fn brokenDashed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
         var c: Count = .{ .s = scene, .ox = ox, .oy = oy };
         Scene.Walk(Count).run(scene, o, &c);
         if (c.points < least_samples) continue;
+        ctx.judged += 1;
         if (c.black * 100 < c.points * dashed_least or c.black * 100 > c.points * dashed_most) ctx.fail("broken wire {d}: {d} of its {d} points are black", .{ o.oid, c.black, c.points });
     }
 }
@@ -491,6 +467,7 @@ fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
+        ctx.judged += 1;
         const cross = for (paints) |q| {
             if (q.part == .broken_cross and q.object == o) break q;
         } else {
@@ -529,6 +506,7 @@ fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         if (o.kind != .tunnel or !p.flags.wire_terminal or !visible(o)) continue;
         if (o.as.tunnel.indexer == null) continue;
         const shown = tunnelLook(f.pic, p.rect, ox, oy) orelse continue;
+        ctx.judged += 1;
         if ((shown == .brackets) != o.as.tunnel.indexes) ctx.fail("tunnel {d} of type {t} with obj_flags 0x{x} is drawn {t}", .{ o.oid, o.as.tunnel.tunnel_type, o.obj_flags.word, shown });
     }
 }
@@ -553,6 +531,7 @@ fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         const o = p.object;
         if (o.kind != .tunnel or o.class == .loop_tunnel or !p.flags.wire_terminal or !visible(o)) continue;
         const shown = dotted(f.pic, p.rect, ox, oy) orelse continue;
+        ctx.judged += 1;
         if (shown != o.obj_flags.tunnel.uses_default) ctx.fail("tunnel {d} with obj_flags 0x{x} is drawn {s}", .{ o.oid, o.obj_flags.word, if (shown) "with a dot" else "without one" });
     }
 }
@@ -621,6 +600,7 @@ fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
             if (o.kind != .terminal_holder or !visible(o)) return;
             const h = o.as.terminal_holder;
             if (h.wire == null or !positive(h.area)) return;
+            v.ctx.judged += 1;
             const shown = coercionDot(v.pic, h.area, v.ox, v.oy);
             if (shown != (o.obj_flags.terminal_holder.coerced and !takesSubset(o))) v.ctx.fail("terminal {d} of class 0x{x}, a {t} of a part of class 0x{x}, with obj_flags 0x{x} is drawn {s}", .{ o.oid, @backingInt(o.class), h.direction, if (h.dco_ref) |d| @backingInt(d.class) else 0, o.obj_flags.word, if (shown) "with a coercion dot" else "without one" });
         }
@@ -657,6 +637,7 @@ fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
     for (paints) |p| {
         if (p.part != .coercion_dot) continue;
         const o = p.object;
+        ctx.judged += 1;
         if (!paintedRed(f.pic, p, ox, oy)) ctx.fail("the coercion dot of terminal {d} of class 0x{x}, of a node of class 0x{x}, at {any} lies off red", .{ o.oid, @backingInt(o.class), if (o.as.terminal_holder.node) |n| @backingInt(n.class) else 0, p.rect });
     }
 }
@@ -841,14 +822,13 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
-    var judged: u32 = 0;
     for (paints, 0..) |p, k| {
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         switch (p.part) {
             .whole => {
                 if (!p.flags.rows) continue;
-                judged += 1;
+                ctx.judged += 1;
                 if (p.object.class != .event_data_node) {
                     if (!ringIs(f.pic, r, f.ox, f.oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
                     continue;
@@ -861,14 +841,14 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
-                judged += 1;
+                ctx.judged += 1;
                 const node = if (p.object.kind == .terminal_holder) p.object.as.terminal_holder.node orelse p.object else p.object;
                 if (drawn != color) ctx.fail("a fill of {t} {d} of {t} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, node.class, r, drawn, color });
             },
             else => {},
         }
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 /// DRAFT: How far in from the edges of a structure, or a formula or script node, the interior its background fills is
@@ -878,7 +858,6 @@ const frame_inset = 12;
 fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         const text_node = p.object.class == .formula_node or p.object.class == .matlab_script_node;
         if (p.part != .whole or !(p.object.kind.is(lw.tree.Structure) or text_node) or !visible(p.object)) continue;
@@ -886,10 +865,10 @@ fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         if (@as(i64, r.right) - r.left <= 3 * frame_inset or @as(i64, r.bottom) - r.top <= 3 * frame_inset) continue;
         const want = rgbOf(p.color) orelse continue;
         const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + frame_inset, .left = r.left + frame_inset, .bottom = r.bottom - frame_inset, .right = r.right - frame_inset }, f.ox, f.oy, &.{}) orelse continue;
-        judged += 1;
+        ctx.judged += 1;
         if (drawn != want) ctx.fail("the interior of {t} {d} at {any} is painted {x:0>6} but drawn {x:0>6}", .{ p.object.class, p.object.oid, r, want, drawn });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 /// DRAFT: Whether `pic` holds exactly a row arrow `w` wide and `h` tall at `left`, `top`, of the shape `rounded` says:
@@ -914,12 +893,11 @@ fn rowArrowsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
-    var judged: u32 = 0;
     for (paints) |p| {
         const r = p.rect;
         switch (p.part) {
             .row_arrow => {
-                judged += 1;
+                ctx.judged += 1;
                 const w = @as(i64, r.right) - r.left;
                 const h = @as(i64, r.bottom) - r.top;
                 if (p.object.obj_flags.terminal_holder.coerced) continue;
@@ -931,7 +909,7 @@ fn rowArrowsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
                     if (q.part == .row_arrow and q.object == p.object) break true;
                 } else false;
                 if (has) continue;
-                judged += 1;
+                ctx.judged += 1;
                 const l = @as(i64, r.left) + f.ox;
                 const rr = @as(i64, r.right) + f.ox;
                 var dy: i64 = 0;
@@ -948,7 +926,7 @@ fn rowArrowsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
             else => {},
         }
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 /// DRAFT: The size of the box of a panel terminal not shown as an icon.
@@ -958,12 +936,11 @@ const terminal_box_height = 16;
 fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         if (p.part != .whole or p.object.class != .panel_terminal) continue;
         const r = p.rect;
         if (@as(i64, r.right) - r.left != terminal_box_width or @as(i64, r.bottom) - r.top != terminal_box_height) continue;
-        judged += 1;
+        ctx.judged += 1;
         const top = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, f.ox, f.oy, &.{});
         const bottom = modeOf(ctx.gpa, f.pic, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, f.ox, f.oy, &.{});
         const color = rgbOf(p.color) orelse {
@@ -972,7 +949,7 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
         };
         if (top != color or bottom != color) ctx.fail("panel terminal {d} of a {t} at {any} is painted {x:0>6} but its top and bottom rows drawn {x:0>6} and {x:0>6}", .{ p.object.oid, typeCode(p.object), r, color, top orelse 0, bottom orelse 0 });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 /// DRAFT: The picture `catalog.terminal_pictures` gives for panel terminal `o`; null where it gives none.
@@ -994,14 +971,13 @@ fn letterColor(letter: u8, color: u32) u32 {
 fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         if (p.part != .whole or p.object.class != .panel_terminal or p.flags.disabled) continue;
         const r = p.rect;
         if (@as(i64, r.right) - r.left != terminal_box_width or @as(i64, r.bottom) - r.top != terminal_box_height) continue;
         const color = rgbOf(p.color) orelse continue;
         const picture = terminalPictureOf(p.object) orelse continue;
-        judged += 1;
+        ctx.judged += 1;
         for (picture.rows, 0..) |letter, k| {
             const x = @as(i64, r.left) + @as(i64, @intCast(k % terminal_box_width));
             const y = @as(i64, r.top) + @as(i64, @intCast(k / terminal_box_width));
@@ -1013,18 +989,17 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
             }
         }
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn constantValues(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         if (p.part != .text or (p.object.class != .numeric_display and p.object.class != .item_list)) continue;
         const r = p.rect;
         const background = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, &.{}) orelse continue;
-        judged += 1;
+        ctx.judged += 1;
         var ink: u32 = 0;
         var y: i64 = r.top;
         while (y < r.bottom) : (y += 1) {
@@ -1033,7 +1008,7 @@ fn constantValues(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
         }
         if (ink == 0) ctx.fail("the value of the constant whose {t} lies at {any} is not drawn there: all its pixels are {x:0>6}", .{ p.object.class, r, background });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn underConstant(o: *const Object) bool {
@@ -1047,32 +1022,30 @@ fn underConstant(o: *const Object) bool {
 fn constantColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         if ((p.part != .whole and p.part != .element) or p.flags.disabled or !underConstant(p.object) or !visible(p.object)) continue;
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         if (r.right - r.left < 4 or r.bottom - r.top < 4) continue;
-        judged += 1;
+        ctx.judged += 1;
         const top = modeOf(ctx.gpa, f.pic, .{ .top = r.top, .left = r.left + 1, .bottom = r.top + 1, .right = r.right - 1 }, f.ox, f.oy, &.{});
         if (top != color) ctx.fail("{t} {d} of a {t} under a constant at {any} is painted {x:0>6} but its top row drawn {x:0>6}{s}", .{ p.object.class, p.object.oid, if (p.object.type_desc_index) |t| lw.types.resolved(t.*).code else .void, r, color, top orelse 0, if (p.flags.shell_wrap) " (shell wrap)" else if (p.part == .element) " (cell)" else "" });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn iconFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    var judged: u32 = 0;
     for (f.vi.block_diagram.paint.items()) |p| {
         if (p.part != .whole or p.flags.rows or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null) continue;
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + 1, .left = r.left + 1, .bottom = r.bottom - 1, .right = r.right - 1 }, f.ox, f.oy, &.{}) orelse continue;
-        judged += 1;
+        ctx.judged += 1;
         if (drawn != color) ctx.fail("the icon of {t} {d} at {any} is painted {x:0>6} but drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color, drawn });
     }
-    if (judged == 0) ctx.skip();
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn typeCode(o: *const Object) lw.catalog.TypeCode {
@@ -1083,23 +1056,23 @@ fn typeCode(o: *const Object) lw.catalog.TypeCode {
 
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, and the item a polymorphic selector chooses in the rect of its item list: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 1, .violations = 1, .reason = "the numeric display of one constant, 11 pixels wide, is drawn all white" } },
-    .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall for whose type, element type and direction `catalog.terminal_pictures` gives a picture is drawn as that picture in the color the paint list paints it in: every pixel of its letters `B`, `X` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 159, .violations = 351, .reason = "of the 1,541 terminals judged, 1,190 are drawn so; 130 of LabVIEW 2017 to 2025 draw their arrow 4c4c3d, where most terminals of those versions draw it black; 40 of arrays draw the bracket at their right 2 pixels wide or one column off; 62 are drawn in the colors that hold 0x66 where the painted ones hold 0x7f and 22 in colors of other sets, 4192f6, 0d770d, ff7b00 and others; 45 hold another color where the picture is white and 46 white or black where it is the type color, most of them under a wire or a coercion dot; and 6 are drawn in other colors" } },
+    .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall for whose type, element type and direction `catalog.terminal_pictures` gives a picture is drawn as that picture in the color the paint list paints it in: every pixel of its letters `B`, `X` and `.`, those of `M` and `L` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 159, .violations = 351, .reason = "of the terminals judged, 351 are not drawn so: 130 of LabVIEW 2017 to 2025 draw their arrow 4c4c3d, where most terminals of those versions draw it black; 40 of arrays draw the bracket at their right 2 pixels wide or one column off; 62 are drawn in the colors that hold 0x66 where the painted ones hold 0x7f and 22 in colors of other sets, 4192f6, 0d770d, ff7b00 and others; 45 hold another color where the picture is white and 46 white or black where it is the type color, most of them under a wire or a coercion dot; and 6 are drawn in other colors" } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills }, .expect = .{ .documents = 3, .violations = 6, .reason = "4 icons of one snippet are filled ffffce, a color of another set, and an insert into array and a register for events, each of its own snippet, are filled white" } },
-    .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 61, .violations = 127, .reason = "of the 1,627 such panel terminals in 498 snippets, 1,500 are drawn in their painted color; 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 36 of waveforms or arrays of them, in 28 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
+    .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 61, .violations = 127, .reason = "of the panel terminals judged, 127 are not drawn in their painted color: 63 in 23 snippets of the third frame are drawn in the colors that hold 0x66 where the painted ones hold 0x7f, 666600, 006600, 006666 and 660066; 36 of waveforms or arrays of them, in 28 snippets, for whose types the table gives no color, are drawn 993300, 990000, 00007f or 007f00; 23 are drawn in colors of other sets, 0d770d, 1c8823, ff7b00, 4192f6, f017f0, f51cfc, 1c1cfc or ffcb98; and 5 have a top row that something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for its type or, where an array holds it, for the array's, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 58, .violations = 110, .reason = "28 in 11 snippets in the colors that hold 0x66 where the painted ones hold 0x7f; 27 with a white top row; 14 taken toward white drawn one step darker in a channel, ff98ff, 9898ff, ffcb98 or ffcb99; 14 in colors of other sets, 4192f6, ff7b00, 007b00 and 0d770d; 7 object refnums in c60063; 8 drawn taken toward white where they are painted in their color, 2 of them cells, 1 the element of an array in a cluster, whose value the rule does not read, and 5 elements of 4 snippets; 5 painted ffcc99 drawn 9999ff; 3 painted 9999ff drawn 6666ff; and 4 in other colors" } },
-    .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node and each call of a shared library is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it, and of an in-place element structure, a polymorphic selector, and a ring or I/O name under a constant, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 75, .violations = 244, .reason = "35 borders of property, invoke and constructor nodes are not drawn in the color of their version, 25 of them painted 4c4c3d and 10 black; of event data nodes, 2 have borders drawn 444444 and handles drawn cccccc, and the right column of one is drawn ffffff; 71 lines of rows are drawn 4c4c3d, the color of the border, 5 are drawn 999999 or 1c1c23 and 2 white; 19 rows are filled dddddd, 18 of them shaded; strips are drawn otherwise than ffffcc, 9 ccffff and 5 d1bb80, colors no stored field is found to give, 5 993300 on nodes linked to graphs, for whose type the table gives no color, 6 ffffce, ffffeb or f5f5d1, and 3 cccc99; 2 fills are drawn f5f5fc; and 2 bars are drawn ff7b00 and 1c1cfc; of calls of shared libraries, in 11 snippets, 12 borders are not drawn in the color of their version, 8 rows are drawn cccccc and 3 inputs of the return value white, 6 lines are drawn white, 4 rows ffaf00, 2 rows 7f7f7f and one strip white; of in-place element structures, 2 inner lines in 2 snippets of LabVIEW 2021 are drawn 444444 and 2 in 2 snippets of LabVIEW 2009 ffffcc; of polymorphic selectors, the 21 fills of 3 in 3 snippets are not drawn in their colors; of the arrows of rings, the 2 lowest rows of 3 in one snippet are drawn 0909ff and 1313ff, one arrow is drawn white and one, in another snippet, under a wire" } },
-    .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the 838 structures and 5 formula and script nodes judged, 836 are drawn in their color, 2 structures a0ffec and fff3b8 and the rest ffffff; of the 7 painted ffffff, 4 are drawn ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
+    .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node and each call of a shared library is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it, and of an in-place element structure, a polymorphic selector, and a ring or I/O name under a constant, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 75, .violations = 244, .reason = "35 borders of property, invoke and constructor nodes are not drawn in the color of their version, 25 of them painted 4c4c3d and 10 black; of event data nodes, 2 have borders drawn 444444 and handles drawn cccccc, and the right column of one is drawn ffffff; 72 lines of rows of property and invoke nodes are drawn 4c4c3d, the color of the border, and 5 999999 or 1c1c23, and 2 rows of an event data node white; 19 rows are filled dddddd, 18 of them shaded; strips are drawn otherwise than ffffcc, 9 ccffff and 5 d1bb80, colors no stored field is found to give, 5 993300 on nodes linked to graphs, for whose type the table gives no color, 6 ffffce, ffffeb or f5f5d1, and 3 cccc99; 2 fills are drawn f5f5fc; and 2 bars are drawn ff7b00 and 1c1cfc; of calls of shared libraries, in 11 snippets, 12 borders are not drawn in the color of their version, 8 rows are drawn cccccc and 3 inputs of the return value white, 6 lines are drawn white, 4 rows ffaf00, 2 rows 7f7f7f and one strip white; of in-place element structures, 2 inner lines in 2 snippets of LabVIEW 2021 are drawn 444444 and 2 in 2 snippets of LabVIEW 2009 ffffcc; of polymorphic selectors, 20 fills of 3 in 3 snippets are not drawn in their colors; of the arrows of rings, 14 fills in 3 snippets: the 2 lowest rows of 3 in one are drawn 0909ff and 1313ff, 4 in another white, and 4 in a third 007f7f, b2d8d8 or white" } },
+    .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "of the structures and nodes judged, 7 painted ffffff are drawn otherwise: 4 ffffcc or ffffd7 and 3, in 3 snippets of the ni-kb collection, f5f5fc, colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints is drawn exactly in its rectangle, of its shape, in its color where the arrow covers and not in it around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, of the size of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 14, .violations = 31, .reason = "31 arrows in 14 snippets of LabVIEW 2014, 2017 and 2021, 23 of them of the ni-kb collection, are drawn otherwise; every arrow of the snippets of LabVIEW 2024 and later is drawn rounded, and no row painted without an arrow is drawn with one" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, wires aside, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 152, .violations = 152, .reason = "40 snippets whose picture is narrower than 8 columns more than the content or shorter than 29 rows more; and 112 larger in a way the text of labels at the edges does not account for: 52 whose columns are those of a frame and rows are not, 18 whose rows are and columns are not, 40 whose columns and rows are neither, and 2 whose columns and rows are each those of a different frame" } },
-    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 159, .reason = "of the 10,811 wires with a route that show in the 630 snippets that frame their content, 9,876 have 8 points to judge and 9,717 of them are drawn along their routes; 96 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 22 in 7 snippets of the third frame, most of them at a terminal of an XNode; and 63 are not found within 4 pixels of it, 3 of them in those 7 snippets" } },
+    .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 159, .reason = "of the wires judged, 159 are not drawn along their routes: 96 are drawn up to 4 pixels from their route, 17 of them braided wires of LabVIEW classes in three snippets of one VI, whose gaps leave fewer than 90 percent of their points beside their color, and 22 in 7 snippets of the third frame, most of them at a terminal of an XNode; and 63 are not found within 4 pixels of it, 3 of them in those 7 snippets" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
-    .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "307 tunnels are drawn with brackets, every one indexing, 74 of them without bit 24 of their obj_flags and 25 with an indexer whose obj_flags are zero; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
+    .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed }, .expect = .{ .documents = 1, .violations = 1, .reason = "every tunnel judged that is drawn with brackets indexes, those without bit 24 of their obj_flags and those with an indexer whose obj_flags are zero among them; the one exception is an indexing tunnel of a snippet whose picture draws its objects away from where they are stored, its comments too" } },
     .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted }, .expect = .{ .documents = 1, .violations = 7, .reason = "7 tunnels that use_default, all in one snippet of the third frame, are drawn without the dot" } },
-    .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the 9 broken wires judged, 5 are drawn with a red cross, of which the 3 longer hold and the 2 others are one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
-    .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "of the 9 broken wires, 5 are drawn with the cross; 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
-    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 34, .violations = 44, .reason = "of the 20,726 ends of the 9,876 judged wires, 37 lie off the area of their terminal: 25 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, and 12 in 8 snippets of the third frame on terminals of By Name nodes; 7 are met by no run, 2 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
-    .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 11, .violations = 19, .reason = "of the 151 coercion dots painted in 87 snippets, 12 of them on panel terminals, 132 lie on red; 3 in one snippet of the third frame lie off it; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
+    .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "of the broken wires judged, those drawn with a red cross hold but 2, one wire of 23 points of one VI in two snippets, a quarter of them black, whose cross covers most of its dashes; and 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
+    .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "the broken wires judged are drawn with the cross but 4 wires of one snippet whose signal_state says broken, each with one source, are drawn whole in the color of their type" } },
+    .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 34, .violations = 44, .reason = "of the ends judged, 37 lie off the area of their terminal: 25 on the strip by which a cluster enters a Bundle or Bundle By Name node, 4 pixels left of it, where the attach lies 8 left of its middle, and 12 in 8 snippets of the third frame on terminals of By Name nodes; 7 are met by no run, 2 of them on terminals of built-in functions and 5 on terminals of Bundle or Unbundle By Name nodes" } },
+    .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 11, .violations = 19, .reason = "of the coercion dots judged, 19 do not lie on red: 3 in one snippet of the third frame lie off it; 6 in 3 snippets that draw no coercion dot at all are drawn without, and 4 in 2 snippets that draw one at another; 6 are drawn elsewhere on their terminal: on a terminal of an invoke node one 3 rows lower and another on the bottom edge, on one of a property node a row higher, on one of a subVI 2 rows lower, on one of a subVI on the top edge a column left, and on a panel terminal drawn 3 rows below its area" } },
     .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
-    .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 71, .violations = 743, .reason = "of the 9,562 wires judged in 621 snippets, 8,819 are drawn in their painted color; of the 743 others, 376 in 26 snippets of the third frame, drawn in the colors that hold 0x66 where the painted ones hold 0x7f, are drawn 006666, 660066, 006600 or ff6600, or as error clusters in 000000 and ffff00, and 18 of them in other colors; 142 in 2 snippets are drawn in ff7b00, 007b00 and 007b7b, 52 in 4 snippets in 4192f6, 0d770d, f017f0 and f59433, 80 typed refnums at depth 4 or more in 14 snippets in other colors, most of them ff00ff, ff7f00 or 007f00, 47 refnums at depth 3 of LabVIEW classes in 9 snippets in colors of their own, and 46 others" } },
-    .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 14, .violations = 28, .reason = "of the 24,374 terminals judged, 1,754 of them panel terminals, 205 are coerced, every one a sink, 29 of them panel terminals; 7 in 3 snippets of the third frame are drawn without a dot; 35 of these take a subarray or substring of their own elements and are drawn without a dot, and 137 others with one; 2 at terminals of a call of a shared library in one snippet are drawn without; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
+    .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 71, .violations = 743, .reason = "of the wires judged, 743 are not drawn in their painted color: 376 in 26 snippets of the third frame, drawn in the colors that hold 0x66 where the painted ones hold 0x7f, are drawn 006666, 660066, 006600 or ff6600, or as error clusters in 000000 and ffff00, and 18 of them in other colors; 142 in 2 snippets are drawn in ff7b00, 007b00 and 007b7b, 52 in 4 snippets in 4192f6, 0d770d, f017f0 and f59433, 80 typed refnums at depth 4 or more in 14 snippets in other colors, most of them ff00ff, ff7f00 or 007f00, 47 refnums at depth 3 of LabVIEW classes in 9 snippets in colors of their own, and 46 others" } },
+    .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 14, .violations = 28, .reason = "of the terminals judged, every one coerced is a sink, and of those the ones that take a subarray or substring of their own elements are drawn without a dot and the others with one, but 28: 7 in 3 snippets of the third frame are drawn without a dot; 2 at terminals of a call of a shared library in one snippet are drawn without; 13 in 6 snippets whose pictures draw no coercion dot at all are drawn without; 4 in 2 snippets that draw dots elsewhere are drawn without, 2 of a subVI and 2 left shift registers; a panel terminal shown as an icon is drawn with a dot whose rows are not those of the triangle; and the source side of a case tunnel shares the area of its sink side, which is coerced and drawn with the dot" } },
 };
