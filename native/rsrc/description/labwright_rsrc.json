@@ -674,25 +674,6 @@
   {"kind":"enum","name":"IconOffsetAxis","c_name":"lw_icon_offset_axis","backing":"u8","bits":8,"doc":"One of the two axes of the heap's coordinates.","values":[
    {"name":"v","value":0},
    {"name":"h","value":1}]},
-  {"kind":"enum","name":"Ink","c_name":"lw_ink","backing":"u8","bits":8,"doc":"The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure by its flavor: a waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic data.","values":[
-   {"name":"none","value":0},
-   {"name":"float","value":1},
-   {"name":"integer","value":2},
-   {"name":"boolean","value":3},
-   {"name":"string","value":4},
-   {"name":"path","value":5},
-   {"name":"refnum","value":6},
-   {"name":"tag","value":7},
-   {"name":"error_cluster","value":8},
-   {"name":"numeric_cluster","value":9},
-   {"name":"cluster","value":10},
-   {"name":"variant","value":11},
-   {"name":"fixed_point","value":12},
-   {"name":"picture","value":13},
-   {"name":"waveform","value":14},
-   {"name":"time_stamp","value":15},
-   {"name":"digital","value":16},
-   {"name":"dynamic_data","value":17}]},
   {"kind":"enum","name":"WireLook","c_name":"lw_wire_look","backing":"u8","bits":8,"doc":"How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.","values":[
    {"name":"thin","value":0,"doc":"a line 1 pixel wide, of a number or refnum"},
    {"name":"thick","value":1,"doc":"a line 2 pixels wide, of an array of one dimension of numbers or refnums"},
@@ -1340,7 +1321,7 @@
   {"kind":"struct","name":"CatalogClassPens","c_name":"lw_catalog_class_pens","size":32,"align":4,"doc":"The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.","members":[
    {"name":"core","type":{"ref":"CatalogPen"},"offset":0},
    {"name":"edge","type":{"ref":"CatalogPen"},"offset":16}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":400,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":384,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1359,14 +1340,13 @@
    {"name":"produced","type":{"slice":{"ref":"CatalogProduced"}},"offset":232,"doc":"what an output terminal of a built-in function carries where the terminal names no type"},
    {"name":"icon_palettes","type":{"slice":{"ref":"CatalogIconPalette"}},"offset":248,"doc":"the colors of the pixels of an icon at each depth"},
    {"name":"system_colors","type":{"slice":{"ref":"CatalogSystemColor"}},"offset":264,"doc":"the color LabVIEW draws for each system color whose color is established"},
-   {"name":"type_colors","type":{"slice":{"ref":"CatalogTypeColor"}},"offset":280,"doc":"the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in"},
-   {"name":"function_icons","type":{"slice":{"ref":"CatalogFunctionIcon"}},"offset":296,"doc":"the pictures LabVIEW draws for built-in functions, by the facts of their nodes"},
-   {"name":"pictures","type":{"slice":{"slice":"u8"}},"offset":312,"doc":"the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as the icons of their controls"},
-   {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":328,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
-   {"name":"pattern_mid_tenths","type":"u32","offset":344,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
-   {"name":"pattern_light_tenths","type":"u32","offset":348},
-   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":352,"doc":"the rows across its route each look of wire draws in"},
-   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":368,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
+   {"name":"function_icons","type":{"slice":{"ref":"CatalogFunctionIcon"}},"offset":280,"doc":"the pictures LabVIEW draws for built-in functions, by the facts of their nodes"},
+   {"name":"pictures","type":{"slice":{"slice":"u8"}},"offset":296,"doc":"the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as the icons of their controls"},
+   {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":312,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
+   {"name":"pattern_mid_tenths","type":"u32","offset":328,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
+   {"name":"pattern_light_tenths","type":"u32","offset":332},
+   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":336,"doc":"the rows across its route each look of wire draws in"},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":352,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1516,11 +1496,6 @@
   {"kind":"struct","name":"CatalogSystemColor","c_name":"lw_catalog_system_color","size":8,"align":4,"doc":"The color, 0xRRGGBB, that LabVIEW draws for the system color of `index`.","members":[
    {"name":"index","type":"u8","offset":0},
    {"name":"color","type":"u32","offset":4}]},
-  {"kind":"struct","name":"CatalogTypeColor","c_name":"lw_catalog_type_color","size":16,"align":4,"members":[
-   {"name":"ink","type":{"ref":"Ink"},"offset":0},
-   {"name":"wire","type":"u32","offset":4},
-   {"name":"terminal","type":"u32","offset":8},
-   {"name":"constant","type":"u32","offset":12}]},
   {"kind":"struct","name":"CatalogFunctionIcon","c_name":"lw_catalog_function_icon","size":32,"align":8,"doc":"The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a file of `from_major` or later. A PNG file, transparent outside the picture.","members":[
    {"name":"function","type":"u32","offset":0},
    {"name":"obj_flags","type":"u32","offset":4},

@@ -1498,37 +1498,6 @@ enum LwIconOffsetAxis {
   static LwIconOffsetAxis of(int value) => values[value];
 }
 
-/// The kinds of value by which LabVIEW colors a wire: the family of the type it carries, of an array that of
-/// its element, with a cluster told apart as the error cluster, as one of numbers alone, or as another, a
-/// refnum of the kinds that name a VISA resource, an IVI session or a tag told apart as a tag, and a measure
-/// by its flavor: a waveform of 64-bit floats, a time stamp, digital data or a digital waveform, or dynamic
-/// data.
-enum LwInk {
-  none,
-  float,
-  integer,
-  boolean,
-  string,
-  path,
-  refnum,
-  tag,
-  errorCluster,
-  numericCluster,
-  cluster,
-  variant,
-  fixedPoint,
-  picture,
-  waveform,
-  timeStamp,
-  digital,
-  dynamicData,
-  ;
-
-  int get value => index;
-
-  static LwInk of(int value) => values[value];
-}
-
 /// How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
 enum LwWireLook {
   /// a line 1 pixel wide, of a number or refnum
@@ -3059,7 +3028,6 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct produced;
   external LwSliceStruct iconPalettes;
   external LwSliceStruct systemColors;
-  external LwSliceStruct typeColors;
   external LwSliceStruct functionIcons;
   external LwSliceStruct pictures;
   external LwSliceStruct patterns;
@@ -3140,30 +3108,26 @@ final class LwCatalog extends LwView {
   List<LwCatalogSystemColor> get systemColors =>
       LwSlice<LwCatalogSystemColor>._(address + 264, 8, LwCatalogSystemColor._, _owner);
 
-  /// the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
-  List<LwCatalogTypeColor> get typeColors =>
-      LwSlice<LwCatalogTypeColor>._(address + 280, 16, LwCatalogTypeColor._, _owner);
-
   /// the pictures LabVIEW draws for built-in functions, by the facts of their nodes
   List<LwCatalogFunctionIcon> get functionIcons =>
-      LwSlice<LwCatalogFunctionIcon>._(address + 296, 32, LwCatalogFunctionIcon._, _owner);
+      LwSlice<LwCatalogFunctionIcon>._(address + 280, 32, LwCatalogFunctionIcon._, _owner);
 
   /// the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as the
   /// icons of their controls
-  List<Uint8List> get pictures => LwSlice<Uint8List>._(address + 312, 16, _u8s, _owner);
+  List<Uint8List> get pictures => LwSlice<Uint8List>._(address + 296, 16, _u8s, _owner);
 
   /// the pictures of letters paint rows draw, such as the parts of the border of a sequence
-  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 328, 32, LwCatalogPattern._, _owner);
+  List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 312, 32, LwCatalogPattern._, _owner);
 
   /// how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
-  int get patternMidTenths => _u32(address + 344);
-  int get patternLightTenths => _u32(address + 348);
+  int get patternMidTenths => _u32(address + 328);
+  int get patternLightTenths => _u32(address + 332);
 
   /// the rows across its route each look of wire draws in
-  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 352, 6, LwCatalogWireBand._, _owner);
+  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 6, LwCatalogWireBand._, _owner);
 
   /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
-  LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 368, _owner);
+  LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 352, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3185,7 +3149,6 @@ final class LwCatalog extends LwView {
     ('produced', _refs('CatalogProduced', produced)),
     ('icon_palettes', _refs('CatalogIconPalette', iconPalettes)),
     ('system_colors', _refs('CatalogSystemColor', systemColors)),
-    ('type_colors', _refs('CatalogTypeColor', typeColors)),
     ('function_icons', _refs('CatalogFunctionIcon', functionIcons)),
     ('pictures', pictures),
     ('patterns', _refs('CatalogPattern', patterns)),
@@ -4044,34 +4007,6 @@ final class LwCatalogSystemColor extends LwView {
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('index', index), ('color', color)];
-}
-
-final class LwCatalogTypeColorStruct extends Struct {
-  @Uint8()
-  external int ink;
-  @Uint32()
-  external int wire;
-  @Uint32()
-  external int terminal;
-  @Uint32()
-  external int constant;
-}
-
-final class LwCatalogTypeColor extends LwView {
-  LwCatalogTypeColor._(super.address, super.owner) : super._();
-
-  LwInk get ink => LwInk.of(_u8(address));
-  int get wire => _u32(address + 4);
-  int get terminal => _u32(address + 8);
-  int get constant => _u32(address + 12);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('ink', ink),
-    ('wire', wire),
-    ('terminal', terminal),
-    ('constant', constant),
-  ];
 }
 
 final class LwCatalogFunctionIconStruct extends Struct {
@@ -10029,7 +9964,6 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogProduced' => LwCatalogProduced._(address, owner).memberValues,
   'CatalogIconPalette' => LwCatalogIconPalette._(address, owner).memberValues,
   'CatalogSystemColor' => LwCatalogSystemColor._(address, owner).memberValues,
-  'CatalogTypeColor' => LwCatalogTypeColor._(address, owner).memberValues,
   'CatalogFunctionIcon' => LwCatalogFunctionIcon._(address, owner).memberValues,
   'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
   'CatalogWireBand' => LwCatalogWireBand._(address, owner).memberValues,
@@ -10233,7 +10167,6 @@ Map<String, int> get lwStructSizes => {
   'CatalogProduced': sizeOf<LwCatalogProducedStruct>(),
   'CatalogIconPalette': sizeOf<LwCatalogIconPaletteStruct>(),
   'CatalogSystemColor': sizeOf<LwCatalogSystemColorStruct>(),
-  'CatalogTypeColor': sizeOf<LwCatalogTypeColorStruct>(),
   'CatalogFunctionIcon': sizeOf<LwCatalogFunctionIconStruct>(),
   'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
   'CatalogWireBand': sizeOf<LwCatalogWireBandStruct>(),
