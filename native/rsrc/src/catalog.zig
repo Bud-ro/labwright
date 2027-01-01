@@ -2218,6 +2218,12 @@ pub const control_icons = [_]ControlIcon{
     .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-766}, .png = .of(@embedFile("icons/boolean_control_image766.png")) },
     .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-446}, .png = .of(@embedFile("icons/slide_control_image446.png")) },
     .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-453}, .png = .of(@embedFile("icons/slide_control_image453.png")) },
+    .{ .class = .numeric, .indicator = true, .images = &.{-9}, .png = .of(@embedFile("icons/numeric_indicator_image9.png")) },
+    .{ .class = .numeric, .indicator = true, .images = &.{-301}, .png = .of(@embedFile("icons/numeric_indicator_image301.png")) },
+    .{ .class = .path, .indicator = true, .images = &.{-412}, .png = .of(@embedFile("icons/path_indicator.png")) },
+    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-441}, .png = .of(@embedFile("icons/boolean_control_image441.png")) },
+    // TODO: whether a ring that is not an enumeration shows another picture is not established.
+    .{ .class = .enum_ring, .indicator = false, .images = &.{ -11, -412 }, .png = .of(@embedFile("icons/enum_ring_control.png")) },
 };
 
 // TODO: a line or an arrow whose area is wider across runs from corner to corner; which corners, and which end of an
