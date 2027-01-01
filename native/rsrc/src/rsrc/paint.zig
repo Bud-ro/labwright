@@ -938,6 +938,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             if (isTextNode(p.object)) {
                 try textNodeBand(gpa, out, p.object);
                 try textNodeCode(gpa, out, p.object);
+                try textNodeTitle(gpa, out, p.object);
             }
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
@@ -1813,6 +1814,19 @@ fn textNodeCode(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
             try placed(gpa, out, h, .strip_error, a.left + error_mark_inset, a.top + error_mark_inset, color);
         } else try storedText(gpa, out, h, a, .{ .text = v.text, .bounds = v.bounds }, color, .{});
     }
+}
+
+/// DRAFT: The title box `catalog.text_node_titles` gives `o`, a formula or script node, over its top edge: its frame, the
+/// white inside it and its title.
+fn textNodeTitle(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+    const t = catalog.textNodeTitle(o.class) orelse return;
+    const a = o.area;
+    // TODO: where the node's width less the box's is odd, on which side the spare column lies is not established.
+    const left = a.left + @divFloor(width(a) - t.width, 2);
+    const box: Rect = .{ .top = a.top, .left = @intCast(left), .bottom = a.top + t.height, .right = @intCast(left + t.width) };
+    try fill(gpa, out, o, box, pure_black);
+    try fill(gpa, out, o, inset(box, 1), pure_white);
+    try out.append(gpa, .{ .object = o, .part = .text, .rect = inset(box, 1), .text = .of(t.title), .color = model.Color.of(pure_black).? });
 }
 
 /// DRAFT: Of a structure, the background of the frame it shows, or of its one frame where it names none it shows;

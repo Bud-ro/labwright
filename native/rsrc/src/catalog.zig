@@ -2287,6 +2287,26 @@ pub const glyph_nodes = [_]GlyphNode{
     .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
 };
 
+/// DRAFT: The box LabVIEW draws over the top edge of a script node of `class`, which no stored field gives: `width` by
+/// `height`, its top on the node's top edge and centered across the node, framed in black and filled white around
+/// `title`.
+pub const TextNodeTitle = struct {
+    class: Object.Class,
+    title: []const u8,
+    width: u8,
+    height: u8,
+};
+
+pub const text_node_titles = [_]TextNodeTitle{
+    .{ .class = .matlab_script_node, .title = "MATLAB script", .width = 86, .height = 19 },
+};
+
+/// DRAFT: The title `text_node_titles` gives a script node of `class`, if any.
+pub fn textNodeTitle(class: Object.Class) ?TextNodeTitle {
+    for (text_node_titles) |t| if (t.class == class) return t;
+    return null;
+}
+
 /// DRAFT: Every picture held as a PNG file that a paint row draws whole: those of `control_icons`, then those of
 /// `glyph_nodes`, each in the order of its table.
 pub const pictures = blk: {
