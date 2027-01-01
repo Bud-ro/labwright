@@ -526,13 +526,11 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
     }
 }
 
-// TODO: LabVIEW draws the pictures of the timeout and event data terminals of an event structure too; the table
-// holds no artwork for them.
 /// DRAFT: Whether the paint list paints the pictures of the terminals on the border of structure `o`: of a For or
-/// While Loop, a case structure, a flat sequence or a disable structure.
+/// While Loop, a case structure, a flat sequence, a disable structure or an event structure.
 fn drawsGlyphs(o: *const Object) bool {
     return switch (o.class) {
-        .for_loop, .while_loop, .case_structure, .flat_sequence, .disable_structure => true,
+        .for_loop, .while_loop, .case_structure, .flat_sequence, .disable_structure, .event_structure => true,
         else => false,
     };
 }
@@ -788,7 +786,15 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             flags.wire_terminal = false;
             flags.glyph = true;
             flags.disabled = flags.disabled or rows[at].flags.disabled;
-            try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = g.object.as.terminal.area });
+            const t = g.object.as.terminal;
+            const picture = for (catalog.terminal_pictures) |q| {
+                if (q.term_bmps == t.term_bmps) break q;
+            } else null;
+            if (picture) |q| {
+                const inside: Rect = .{ .top = t.area.top + q.inset, .left = t.area.left + q.inset, .bottom = t.area.bottom - q.inset, .right = t.area.right - q.inset };
+                try out.append(gpa, .{ .object = g.object, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(q.fill).? });
+                try placedAt(gpa, out, g.object, q.role, t.area.left, t.area.top, model.Color.of(q.color).?, flags);
+            } else try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = t.area });
         }
     }
     var ranked: std.ArrayList(Ranked) = .empty;

@@ -2217,8 +2217,8 @@ pub const Pattern = struct {
     /// disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
     /// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
     /// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and
-    /// decrement buttons of the index of an array under a constant.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down };
+    /// decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2230,6 +2230,33 @@ pub const Pattern = struct {
 };
 
 pub const patterns = [_]Pattern{
+    .{ .role = .event_timeout, .width = 14, .letters = "gggggggggggggg" ++
+        "gggggggggggggg" ++
+        "gg          gg" ++
+        "gg gggggggg gg" ++
+        "gg  g    g  gg" ++
+        "gg  g    g  gg" ++
+        "gg   gggg   gg" ++
+        "gg    gg    gg" ++
+        "gg   g  g   gg" ++
+        "gg  g    g  gg" ++
+        "gg  gggggg  gg" ++
+        "gg gggggggg gg" ++
+        "gg          gg" ++
+        "gggggggggggggg" ++
+        "gggggggggggggg" },
+    .{ .role = .event_data, .width = 14, .letters = "gggggggggggggg" ++
+        "g            g" ++
+        "g g gg       g" ++
+        "g  g  g      g" ++
+        "g g g g   g  g" ++
+        "g g  g  gggg g" ++
+        "g  ggg    g  g" ++
+        "g    g       g" ++
+        "g   gg       g" ++
+        "g  gggg      g" ++
+        "g            g" ++
+        "gggggggggggggg" },
     .{ .role = .by_name_input, .width = 10, .letters = "      g   " ++
         "      gg  " ++
         "ggggggggg " ++
@@ -2393,6 +2420,16 @@ pub const patterns = [_]Pattern{
 };
 
 /// DRAFT: The row of `patterns` that plays `role`.
+/// DRAFT: A picture of a terminal on the border of a structure that the paint list composes, by the term_bmps the
+/// terminal stores: a fill of `fill` over its area inside the ring `inset` pixels wide the pattern draws at its
+/// edges, then the pattern of `role` in `color`.
+pub const TerminalPicture = struct { term_bmps: i32, role: Pattern.Role, color: u32, fill: u32, inset: u8 };
+
+pub const terminal_pictures = [_]TerminalPicture{
+    .{ .term_bmps = 214, .role = .event_data, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1 },
+    .{ .term_bmps = 215, .role = .event_timeout, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
+};
+
 pub fn pattern(role: Pattern.Role) u16 {
     for (patterns, 0..) |p, k| {
         if (p.role == role) return @intCast(k);
