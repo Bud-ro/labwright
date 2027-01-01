@@ -1564,14 +1564,17 @@ test function_icons {
 pub const GrowNode = struct { class: Object.Class, fixed_terminals: u8 };
 
 pub const grow_nodes = [_]GrowNode{
+    .{ .class = .array_subset, .fixed_terminals = 1 },
     .{ .class = .build_array, .fixed_terminals = 1 },
     .{ .class = .bundle, .fixed_terminals = 2 },
     .{ .class = .compound_arithmetic, .fixed_terminals = 1 },
     .{ .class = .concatenate_strings, .fixed_terminals = 1 },
     .{ .class = .format_into_string, .fixed_terminals = 5 },
     .{ .class = .index_array, .fixed_terminals = 2 },
+    .{ .class = .initialize_array, .fixed_terminals = 1 },
     .{ .class = .merge_errors, .fixed_terminals = 1 },
     .{ .class = .replace_array_subset, .fixed_terminals = 2 },
+    .{ .class = .reshape_array, .fixed_terminals = 1 },
 };
 
 /// DRAFT: The `grow_nodes` row of `class`; null where it has none.
@@ -1634,6 +1637,13 @@ pub const GrowPiece = struct {
 
 /// DRAFT: The color of the letter `g` of the pictures of `grow_pieces`.
 pub const grow_gray = 0x666666;
+
+/// DRAFT: The piece LabVIEW draws in the row of an input that gives the size of a dimension.
+const size_piece = "#      #" ++
+    "# #  # #" ++
+    "########" ++
+    "# #  # #" ++
+    "#      #";
 
 /// DRAFT: In the order to draw them: of each class those at its top, then those of each row in the order of its
 /// terminal holders, then those at its middle.
@@ -1913,6 +1923,83 @@ pub const grow_pieces = [_]GrowPiece{
         "#   #   #" ++
         "#   #   #" ++
         "#########" },
+    .{ .class = .initialize_array, .at = .top, .left = 2, .top = 8, .width = 12, .letters = "#####    #  " ++
+        "#   #    ## " ++
+        "# # # # ####" ++
+        "#   #    ## " ++
+        "#####    #  " },
+    .{ .class = .initialize_array, .at = .row, .left = 2, .top = 2, .width = 8, .letters = size_piece },
+    .{ .class = .initialize_array, .at = .middle, .left = 16, .width = 14, .letters = "   # #########" ++
+        "  #  #   #   #" ++
+        "  #  # # # # #" ++
+        "  #  #   #   #" ++
+        "  #  #########" ++
+        "  #  #   #   #" ++
+        "  #  # # # # #" ++
+        "  #  #   #   #" ++
+        " ##  #########" ++
+        "  #  #   #   #" ++
+        "  #  # # # # #" ++
+        "  #  #   #   #" ++
+        "  #  #########" ++
+        "  #  #   #   #" ++
+        "  #  # # # # #" ++
+        "  #  #   #   #" ++
+        "   # #########" },
+    .{ .class = .reshape_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = "#########  " ++
+        "#   #   #  " ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "#   #   # #" ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "#   #   # #" ++
+        "#   #   ###" ++
+        "#   #   # #" ++
+        "######### #" ++
+        "  #   #   #" ++
+        "  #########" },
+    .{ .class = .reshape_array, .at = .row, .left = 2, .top = 2, .width = 8, .letters = size_piece },
+    .{ .class = .reshape_array, .at = .middle, .left = 23, .width = 5, .letters = "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" ++
+        "#   #" ++
+        "#   #" ++
+        "#   #" ++
+        "#####" },
+    .{ .class = .array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "#########                   " ++
+        "#   #   #                   " ++
+        "#   #   ###                 " ++
+        "#   #   # #                 " ++
+        "######### #      #########  " ++
+        "#   #   # #      #   #   #  " ++
+        "# # # # ###      # # # # ###" ++
+        "#   #   # #   #  #   #   # #" ++
+        "######### # #### ######### #" ++
+        "#   #   # #   #  #   #   # #" ++
+        "# # # # ###      # # # # ###" ++
+        "#   #   # #      #   #   # #" ++
+        "######### #      ######### #" ++
+        "  #   #   #        #   #   #" ++
+        "  #########        #########" },
+    .{ .class = .array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00020000, .left = 2, .top = 2, .width = 11, .letters = "         # " ++
+        "        ###" ++
+        "###      # " ++
+        "### # # ## " ++
+        "###        " },
+    .{ .class = .array_subset, .at = .row, .part_flags = 0x00020000, .part_flags_mask = 0x00020000, .left = 2, .top = 2, .width = 8, .letters = size_piece },
 };
 
 /// DRAFT: The picture LabVIEW draws in the row of an input of a node that grows for a value of type code `code`
