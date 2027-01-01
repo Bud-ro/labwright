@@ -1943,6 +1943,13 @@ const cluster_glyph = "              " ++
     " gg  gggg  ggg";
 
 pub const type_glyphs = [_]TypeGlyph{
+    .{ .code = .i8, .ink = .integer, .letters = "              " ++
+        "  ggg   ggg   " ++
+        "   g    g g   " ++
+        "   g    ggg   " ++
+        "   g    g g   " ++
+        "  ggg   ggg   " ++
+        "              " },
     .{ .code = .i16, .ink = .integer, .letters = "              " ++
         "  ggg  g g    " ++
         "   g   g g    " ++
