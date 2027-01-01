@@ -1815,24 +1815,23 @@ typedef uint32_t lw_paint_flags;
 // a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
 // term_bmps; of its whole row, a terminal whose picture the catalog does not hold
 #define LW_PAINT_FLAGS_GLYPH 0x10u
-#define LW_PAINT_FLAGS_UNUSED_5 0x20u
 // a label of a front panel, whose text the row of the whole paints
-#define LW_PAINT_FLAGS_LABEL 0x40u
+#define LW_PAINT_FLAGS_LABEL 0x20u
 // a disable structure that shows a disabled frame
-#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x80u
+#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x40u
 // a coercion dot on the top edge of its terminal, pointing down
-#define LW_PAINT_FLAGS_FROM_TOP 0x100u
+#define LW_PAINT_FLAGS_FROM_TOP 0x80u
 // a coercion dot on the bottom edge of its terminal, pointing up
-#define LW_PAINT_FLAGS_FROM_BOTTOM 0x200u
+#define LW_PAINT_FLAGS_FROM_BOTTOM 0x100u
 // a row arrow of the shape LabVIEW 2024 and later draws
-#define LW_PAINT_FLAGS_ROUNDED 0x400u
+#define LW_PAINT_FLAGS_ROUNDED 0x200u
 // a node drawn as rows inside a border, in `color`
-#define LW_PAINT_FLAGS_ROWS 0x800u
+#define LW_PAINT_FLAGS_ROWS 0x400u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x1000u
-#define LW_PAINT_FLAGS_UNUSED_13 0xffffe000u
-#define LW_PAINT_FLAGS_UNUSED_13_SHIFT 13
+#define LW_PAINT_FLAGS_CELL 0x800u
+#define LW_PAINT_FLAGS_UNUSED_12 0xfffff000u
+#define LW_PAINT_FLAGS_UNUSED_12_SHIFT 12
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,

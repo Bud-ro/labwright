@@ -2552,30 +2552,29 @@ extension type const LwPaintFlags(int bits) {
   /// a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
   /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
   bool get glyph => bits & 16 != 0;
-  bool get unused5 => bits & 32 != 0;
 
   /// a label of a front panel, whose text the row of the whole paints
-  bool get label => bits & 64 != 0;
+  bool get label => bits & 32 != 0;
 
   /// a disable structure that shows a disabled frame
-  bool get showsDisabled => bits & 128 != 0;
+  bool get showsDisabled => bits & 64 != 0;
 
   /// a coercion dot on the top edge of its terminal, pointing down
-  bool get fromTop => bits & 256 != 0;
+  bool get fromTop => bits & 128 != 0;
 
   /// a coercion dot on the bottom edge of its terminal, pointing up
-  bool get fromBottom => bits & 512 != 0;
+  bool get fromBottom => bits & 256 != 0;
 
   /// a row arrow of the shape LabVIEW 2024 and later draws
-  bool get rounded => bits & 1024 != 0;
+  bool get rounded => bits & 512 != 0;
 
   /// a node drawn as rows inside a border, in `color`
-  bool get rows => bits & 2048 != 0;
+  bool get rows => bits & 1024 != 0;
 
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 4096 != 0;
-  int get unused13 => bits >> 13 & 524287;
+  bool get cell => bits & 2048 != 0;
+  int get unused12 => bits >> 12 & 1048575;
 }
 
 /// Values not named here are kept as they are.

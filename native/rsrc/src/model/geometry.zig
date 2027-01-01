@@ -217,7 +217,6 @@ pub const Paint = extern struct {
         /// DRAFT: a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
         /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
         glyph: bool = false,
-        unused_5: bool = false,
         /// DRAFT: a label of a front panel, whose text the row of the whole paints
         label: bool = false,
         /// DRAFT: a disable structure that shows a disabled frame
@@ -233,6 +232,6 @@ pub const Paint = extern struct {
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
         cell: bool = false,
-        unused_13: u19 = 0,
+        unused_12: u20 = 0,
     };
 };
