@@ -2252,7 +2252,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2370,6 +2370,18 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "g  gg" ++
         "     " ++
         "g  gg" },
+    .strip_library = .{ .width = 12, .letters = "    ggg     " ++
+        " gggg g     " ++
+        " g  g gggg  " ++
+        " g  g g  g  " ++
+        " gggg g  g  " ++
+        " gggg gggg  " ++
+        " g  g gggg  " ++
+        " g  g g  g  " ++
+        "gg  g g  ggg" ++
+        "gg  g g  ggg" ++
+        "gggggggggggg" ++
+        "gggggggggggg" },
     .strip_property = .{ .width = 11, .letters = "       ggg " ++
         "       ggg " ++
         "gggggggg  g" ++
@@ -2780,6 +2792,7 @@ pub const StripKindGlyph = struct { class: Object.Class, role: Pattern.Role, lef
 pub const strip_kind_glyphs = [_]StripKindGlyph{
     .{ .class = .property_node, .role = .strip_property, .left = 14, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
     .{ .class = .invoke_node, .role = .strip_method, .left = 13, .top = 4, .terminal_top = 2, .input_left = 4, .output_left = 5 },
+    .{ .class = .call_library, .role = .strip_library, .left = 14, .top = 4, .terminal_top = 2, .input_left = 4, .output_left = 4 },
     .{ .class = .register_for_events, .role = .strip_event, .left = 16, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
     .{ .class = .event_refnum_node, .role = .strip_event, .left = 16, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
 };
