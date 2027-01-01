@@ -885,12 +885,12 @@ fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         if (p.part != .whole or o.kind != .wire or !o.as.wire.broken or !visible(o) or o.as.wire.segments.len == 0) continue;
         ctx.judged += 1;
         const cross = for (paints) |q| {
-            if (q.part == .broken_cross and q.object == o) break q;
+            if (q.part == .pattern and q.icon == lw.catalog.pattern(.broken_cross) and q.object == o) break q;
         } else {
             ctx.fail("broken wire {d} has no cross painted", .{o.oid});
             continue;
         };
-        if (!crossed(f.pic, cross.rect, ox, oy)) ctx.fail("broken wire {d} is drawn without the cross at {any}", .{ o.oid, cross.rect });
+        if (!crossed(f.pic, .{ .top = cross.rect.top + 1, .left = cross.rect.left + 1, .bottom = cross.rect.bottom - 1, .right = cross.rect.right - 1 }, ox, oy)) ctx.fail("broken wire {d} is drawn without the cross at {any}", .{ o.oid, cross.rect });
     }
 }
 

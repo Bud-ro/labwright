@@ -1606,39 +1606,35 @@ typedef enum lw_paint_part : uint8_t {
   // the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
   // the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
   LW_PAINT_PART_COERCION_DOT = 4,
-  // the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the
-  // columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
-  // then 1 and 6; each pixel it leaves that touches a side of one it covers is black
-  LW_PAINT_PART_BROKEN_CROSS = 5,
   // `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
   // wire, before it, a run of its margin in the background beneath it
-  LW_PAINT_PART_FILL = 6,
+  LW_PAINT_PART_FILL = 5,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
   // k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
   // the flags say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w -
   // 1
-  LW_PAINT_PART_ROW_ARROW = 7,
+  LW_PAINT_PART_ROW_ARROW = 6,
   // a further cell in which an array under a constant shows an element, `rect`: the rows of its element
   // control, the object, painted again moved from the element's area to `rect`, those painted in the color of
   // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
   // element of the constant's value
-  LW_PAINT_PART_ELEMENT = 8,
+  LW_PAINT_PART_ELEMENT = 7,
   // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
   // which its express part stores
-  LW_PAINT_PART_ICON = 9,
+  LW_PAINT_PART_ICON = 8,
   // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
   // of its whole row
-  LW_PAINT_PART_FUNCTION_ICON = 10,
+  LW_PAINT_PART_FUNCTION_ICON = 9,
   // the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
   // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
   // Server Reference
-  LW_PAINT_PART_PICTURE = 11,
+  LW_PAINT_PART_PICTURE = 10,
   // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
   // in `color`
-  LW_PAINT_PART_PATTERN = 12,
+  LW_PAINT_PART_PATTERN = 11,
   // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  LW_PAINT_PART_IMAGE = 13,
+  LW_PAINT_PART_IMAGE = 12,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;

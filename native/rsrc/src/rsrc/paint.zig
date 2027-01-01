@@ -2728,18 +2728,17 @@ fn coercionDot(e: *const Object) ?Paint {
     return .{ .object = e, .part = .coercion_dot, .flags = flags, .rect = rect };
 }
 
-/// DRAFT: The side of the box of the cross LabVIEW draws on a broken wire.
-const cross_side = 8;
-
-/// DRAFT: The row of the cross of `w`, a shown wire, where it is broken: its box centered on the middle point of the
-/// route outside the areas of the wire's terminals, half a side to the left of it and above it.
+/// DRAFT: The row of the cross of `w`, a shown wire, where it is broken: its pattern centered on the middle point of
+/// the route outside the areas of the wire's terminals, the middle of its even side counting right of it and below it.
 fn brokenCross(w: *const Object) ?Paint {
     if (!w.as.wire.broken) return null;
     const count = routePoint(w, std.math.maxInt(usize)).count;
     if (count == 0) return null;
     const at = routePoint(w, count / 2).point.?;
-    const half = cross_side / 2;
-    return .{ .object = w, .part = .broken_cross, .rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half } };
+    const k = catalog.pattern(.broken_cross);
+    const half: i16 = catalog.patterns[k].width / 2;
+    const r: Rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half };
+    return .{ .object = w, .part = .pattern, .icon = k, .rect = r, .target_rect = r };
 }
 
 /// DRAFT: Walks the points of the route of wire `w` in the order of its segments, each segment's first point only on
@@ -2812,7 +2811,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
+            .backing, .text, .coercion_dot, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }
     }
 }

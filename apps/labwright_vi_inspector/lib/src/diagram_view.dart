@@ -360,17 +360,6 @@ const Color kBdWireColor = Color(0xFF2B2B2B);
 const Color kBdTunnelBorder = Color(0xFF444444);
 const Color kBdCoercionRed = Color(0xFFFF0000);
 
-const List<int> kBdBrokenCrossRows = [
-  0x42,
-  0xE7,
-  0x6E,
-  0x1C,
-  0x38,
-  0x76,
-  0xE7,
-  0x42,
-];
-
 const Color kBdTerminalFill = Color(0xFFFFFFCC);
 
 typedef GlobalHatchOffset = ({int x, int y});
@@ -1345,9 +1334,6 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.coercionDot:
         _paintCoercionDot(canvas, item);
         return;
-      case LwPaintPart.brokenCross:
-        _paintBrokenCross(canvas, item);
-        return;
       case LwPaintPart.fill:
         if (ink(item.color) case final color?) {
           canvas.drawRect(
@@ -1559,32 +1545,6 @@ class BdDiagramPainter extends CustomPainter {
             : Rect.fromLTWH(r.left + d, r.top + d, 1, base - 2 * d),
         ink,
       );
-    }
-  }
-
-  void _paintBrokenCross(Canvas canvas, LwPaint item) {
-    final r = sceneRect(item.rect).shift(-origin);
-    bool covers(int x, int y) =>
-        x >= 0 &&
-        y >= 0 &&
-        y < kBdBrokenCrossRows.length &&
-        x < 8 &&
-        (kBdBrokenCrossRows[y] >> (7 - x)) & 1 == 1;
-    final red = _solidNoAa(kBdCoercionRed);
-    final black = _solidNoAa(Colors.black);
-    for (var y = -1; y <= kBdBrokenCrossRows.length; y++) {
-      for (var x = -1; x <= 8; x++) {
-        final edge =
-            covers(x - 1, y) ||
-            covers(x + 1, y) ||
-            covers(x, y - 1) ||
-            covers(x, y + 1);
-        if (!covers(x, y) && !edge) continue;
-        canvas.drawRect(
-          Rect.fromLTWH(r.left + x, r.top + y, 1, 1),
-          covers(x, y) ? red : black,
-        );
-      }
     }
   }
 

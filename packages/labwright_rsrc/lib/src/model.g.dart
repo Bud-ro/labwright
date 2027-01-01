@@ -2285,11 +2285,6 @@ enum LwPaintPart {
   /// the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
   coercionDot,
 
-  /// the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the
-  /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
-  /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
-  brokenCross,
-
   /// `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
   /// wire, before it, a run of its margin in the background beneath it
   fill,
