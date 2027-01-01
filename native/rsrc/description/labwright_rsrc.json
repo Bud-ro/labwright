@@ -1963,7 +1963,7 @@
    {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a picture, that of `catalog.pictures`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in"},
    {"name":"flags","type":{"ref":"PaintFlags"},"offset":12},
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
-   {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire"},
+   {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
    {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in"},
    {"name":"element","type":"u32","offset":48,"doc":"of the text of the display of a numeric an array under a constant holds as its element, in its cell or a further one, the place in the constant's value, its elements in row-major order, of the element the cell shows, past the last where it shows none; of the text of the display of an index of such an array, the index it shows"},

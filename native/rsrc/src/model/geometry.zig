@@ -116,7 +116,7 @@ pub const Paint = extern struct {
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
     /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
     rect: Rect = .{},
-    /// DRAFT: of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire
+    /// DRAFT: of a wire terminal, the wire whose color it takes
     wire: ?*const Object = null,
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,

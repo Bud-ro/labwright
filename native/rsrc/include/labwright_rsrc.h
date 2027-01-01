@@ -3545,7 +3545,7 @@ struct lw_paint {
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
   // it; of an object under a constant, the box of the control beside its label; of a wire, empty
   lw_rect rect;
-  // of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire
+  // of a wire terminal, the wire whose color it takes
   const lw_object *wire;
   // of an arrow, the object it points at
   const lw_object *target;

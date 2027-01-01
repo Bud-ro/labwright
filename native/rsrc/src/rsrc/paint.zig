@@ -820,7 +820,6 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         wires -= 1;
         const at = visible[wires];
         var p = rowOf(rows[at]);
-        p.wire = rows[at].object;
         p.color = wireColor(rows[at].object);
         const band = wireBand(rows[at].object);
         p.icon = @backingInt(band.look);
@@ -2667,7 +2666,7 @@ fn runFill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object,
     const a = cross + near;
     const b = cross + far + 1;
     const r: Rect = if (horizontal) .{ .top = @intCast(a), .left = @intCast(start), .bottom = @intCast(b), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(a), .bottom = @intCast(end), .right = @intCast(b) };
-    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .wire = w, .rect = r, .color = model.Color.of(color).? });
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .rect = r, .color = model.Color.of(color).? });
 }
 
 /// DRAFT: Whether two runs of `segments` or more have an end at `p`.
@@ -2740,7 +2739,7 @@ fn brokenCross(w: *const Object) ?Paint {
     if (count == 0) return null;
     const at = routePoint(w, count / 2).point.?;
     const half = cross_side / 2;
-    return .{ .object = w, .part = .broken_cross, .wire = w, .rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half } };
+    return .{ .object = w, .part = .broken_cross, .rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half } };
 }
 
 /// DRAFT: Walks the points of the route of wire `w` in the order of its segments, each segment's first point only on

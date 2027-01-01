@@ -6631,7 +6631,7 @@ final class LwPaint extends LwView {
   /// of an object under a constant, the box of the control beside its label; of a wire, empty
   LwRect get rect => LwRect._(address + 16, _owner);
 
-  /// of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire
+  /// of a wire terminal, the wire whose color it takes
   LwObject? get wire => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
 
   /// of an arrow, the object it points at
