@@ -1147,7 +1147,8 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
         if (boxed and bounded(q) and contains(o.area, q.area) and (largest == null or area(q.area) > area(largest.?))) largest = q.area;
     }
     const chrome = largest orelse o.area;
-    if (o.class == .boolean and width(chrome) == boolean_width and height(chrome) == boolean_height) if (valueOf(o)) |v| if (v.kind == .boolean) {
+    const shown = catalog.patterns[catalog.pattern(.boolean_true)];
+    if (o.class == .boolean and width(chrome) == shown.width and height(chrome) == shown.height()) if (valueOf(o)) |v| if (v.kind == .boolean) {
         return placed(gpa, out, o, if (v.as.boolean) .boolean_true else .boolean_false, chrome.left, chrome.top, color);
     };
     try ring(gpa, out, o, chrome, 2, c);
@@ -1211,10 +1212,6 @@ fn valueOf(o: *const Object) ?types.Data {
     }
     return null;
 }
-
-/// DRAFT: The size of the Boolean control a Boolean constant shows.
-const boolean_width = 16;
-const boolean_height = 14;
 
 /// DRAFT: The width of the top row of the down arrow a polymorphic selector, a ring or an I/O name draws at the middle
 /// of its arrow part, rounded up and to the left: row k from the top 2k pixels narrower, down to a row 1 pixel wide.
@@ -1635,7 +1632,6 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, out: *std.Arra
 
 /// DRAFT: The pale yellow of the cell of the cluster of a Bundle or Unbundle By Name node.
 const by_name_cell = 0xffffcc;
-const by_name_white = 0xffffff;
 
 /// DRAFT: The area of the terminal of a Bundle or Unbundle By Name node that `h` holds, where its part is a By Name
 /// terminal: that of its part, else its own.
@@ -1657,7 +1653,7 @@ fn lessTop(_: void, a: Rect, b: Rect) bool {
 /// from the right of its highest row.
 fn byNameRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
-    try fill(gpa, out, o, inset(a, 1), by_name_white);
+    try fill(gpa, out, o, inset(a, 1), @backingInt(RowFill.item));
     var rows: std.ArrayList(Rect) = .empty;
     defer rows.deinit(gpa);
     var cells: std.ArrayList(Rect) = .empty;
@@ -1864,12 +1860,13 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
 fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
-    if (width(a) != icon_side or height(a) != icon_side) return;
+    const indicator = o.as.terminal_holder.direction == .sink;
+    const frame = catalog.patternOf(catalog.TerminalFrame, catalog.terminalFrame(.icon, 0, indicator) orelse return);
+    if (width(a) != catalog.patterns[frame].width or height(a) != catalog.patterns[frame].height()) return;
     const control = o.as.terminal_holder.dco_ref orelse return;
     if (control.kind != .dco) return;
     const shown = control.as.dco.ddo_ref orelse return;
     if (shown.class == .type_definition or shown.class == .xcontrol) return;
-    const indicator = o.as.terminal_holder.direction == .sink;
     const flags: Flags = .{ .disabled = p.flags.disabled };
     for (catalog.control_icons, 0..) |x, k| {
         if (x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.images, partImage(shown, x.role)) == null) continue;
@@ -1879,7 +1876,7 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
         try out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
         break;
     }
-    if (catalog.terminalFrame(.icon, 0, indicator)) |k| try placedAt(gpa, out, o, catalog.patternOf(catalog.TerminalFrame, k), a.left, a.top, p.color, flags);
+    try placedAt(gpa, out, o, frame, a.left, a.top, p.color, flags);
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
 }
 
@@ -1898,22 +1895,19 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
     return 0;
 }
 
-const icon_side = 38;
-const box_width = 32;
-const box_height = 16;
-
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
 /// its type or that of its elements, a row for each run of a row of the glyph over pixels of the frame that are `.`,
 /// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
-    if (width(r) != box_width or height(r) != box_height) return;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(control) orelse return;
     const array = t.code == .array;
     const code = if (array) types.resolved(t.as.array.element).code else t.code;
     const frame = catalog.terminalFrame(.box, if (array) t.as.array.dimensions.len else 0, p.object.as.terminal_holder.direction == .sink) orelse return;
+    const box = catalog.patterns[catalog.patternOf(catalog.TerminalFrame, frame)];
+    if (width(r) != box.width or height(r) != box.height()) return;
     const flags: Flags = .{ .disabled = p.flags.disabled };
     try placedAt(gpa, out, p.object, catalog.patternOf(catalog.TerminalFrame, frame), r.left, r.top, p.color, flags);
     const glyph = catalog.terminalGlyph(code) orelse return;
@@ -1985,7 +1979,7 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
     if (x.error_marks) {
         const marks = catalog.patterns[catalog.pattern(.strip_error)];
         const rows: i32 = marks.height();
-        const ink = model.Color.of(catalog.error_mark_color).?;
+        const ink = model.Color.of(catalog.typeColor(.error_cluster, .terminal).?).?;
         const top = a.bottom - catalog.error_mark_inset - rows;
         try placed(gpa, out, o, .strip_error, a.left + catalog.error_mark_inset, top, ink);
         try placed(gpa, out, o, .strip_error, a.right - catalog.error_mark_inset - @as(i32, marks.width), top, ink);

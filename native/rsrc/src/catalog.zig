@@ -2154,7 +2154,7 @@ pub const arrow_head = [_]u8{ 9, 9, 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1 };
 /// pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left`
 /// is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color,
 /// its glyph `png`, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right`
-/// pixels from its right, where `error_marks` says the pattern of an error cluster in `error_mark_color`
+/// pixels from its right, where `error_marks` says the pattern of an error cluster in the color of its terminals
 /// `error_mark_inset` pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by
 /// `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.
 pub const GlyphNode = struct {
@@ -2178,7 +2178,6 @@ pub const GlyphNode = struct {
 };
 
 pub const error_mark_inset = 4;
-pub const error_mark_color = 0x7f7f00;
 
 const reference_glyph: Bytes = .of(@embedFile("icons/vi_server_reference.png"));
 const local_glyph: Bytes = .of(@embedFile("icons/local_variable.png"));
