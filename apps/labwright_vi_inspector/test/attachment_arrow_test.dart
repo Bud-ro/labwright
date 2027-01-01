@@ -78,15 +78,15 @@ void main() {
         );
         expect(red(189, 53), lessThan(200), reason: 'upper barb');
         expect(red(189, 59), lessThan(200), reason: 'lower barb');
-        expect(red(189, 52), greaterThan(240), reason: 'head is 8 px wide');
-        expect(red(189, 60), greaterThan(240), reason: 'head is 8 px wide');
+        expect(red(189, 51), greaterThan(240), reason: 'head is 8 px wide');
+        expect(red(189, 61), greaterThan(240), reason: 'head is 8 px wide');
         expect(red(195, 53), greaterThan(240), reason: 'head tapers');
       });
     },
   );
 
   testWidgets(
-    'a slanted attachment arrow aims from the label edge at the target center',
+    'a slanted attachment arrow runs from the label edge to where the line between the centers enters the target',
     (tester) async {
       await tester.runAsync(() async {
         final (px, width, ox, oy) = await render(

@@ -86,6 +86,8 @@ pub const Catalog = extern struct {
     wire_bands: Slice(Row(catalog.WireBand)),
     /// DRAFT: the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
     default_pens: Row(catalog.ClassPens),
+    /// DRAFT: the outline of the arrow from a label to what it is attached to
+    attachment_arrow: Row(catalog.AttachmentArrow),
 
     /// DRAFT: What a type of a code holds.
     pub const TypeCode = extern struct {
@@ -113,7 +115,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.FunctionIcon, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.FunctionIcon, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens, catalog.AttachmentArrow };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -191,6 +193,7 @@ const the_catalog: Catalog = blk: {
         .pattern_light_tenths = catalog.pattern_light_tenths,
         .wire_bands = rows(catalog.WireBand, &catalog.wire_bands),
         .default_pens = rowOf(catalog.ClassPens, catalog.default_pens),
+        .attachment_arrow = rowOf(catalog.AttachmentArrow, catalog.attachment_arrow),
     };
 };
 

@@ -1347,7 +1347,13 @@
   {"kind":"struct","name":"CatalogClassPens","c_name":"lw_catalog_class_pens","size":32,"align":4,"doc":"The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.","members":[
    {"name":"core","type":{"ref":"CatalogPen"},"offset":0},
    {"name":"edge","type":{"ref":"CatalogPen"},"offset":16}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":384,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"CatalogAttachmentArrow","c_name":"lw_catalog_attachment_arrow","size":10,"align":2,"doc":"The outline of the arrow from a label to what it is attached to, in quarter pixels: the width of its shaft, which runs from the middle of the pixel it starts at toward the middle of the pixel of its tip and stops `shaft_stop` short of it, and its head, the tip, two barbs `head_length` back from it and `head_half_width` to either side, and between them a notch `head_notch` toward the tip.","members":[
+   {"name":"shaft_width","type":"i16","offset":0},
+   {"name":"shaft_stop","type":"i16","offset":2},
+   {"name":"head_length","type":"i16","offset":4},
+   {"name":"head_half_width","type":"i16","offset":6},
+   {"name":"head_notch","type":"i16","offset":8}]},
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":400,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1372,7 +1378,8 @@
    {"name":"pattern_mid_tenths","type":"u32","offset":328,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
    {"name":"pattern_light_tenths","type":"u32","offset":332},
    {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":336,"doc":"the rows across its route each look of wire draws in"},
-   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":352,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":352,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"},
+   {"name":"attachment_arrow","type":{"ref":"CatalogAttachmentArrow"},"offset":384,"doc":"the outline of the arrow from a label to what it is attached to"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1970,7 +1977,7 @@
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
-   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in"},
+   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in"},
    {"name":"element","type":"u32","offset":48,"doc":"of the text of the display of a numeric an array under a constant holds as its element, in its cell or a further one, the place in the constant's value, its elements in row-major order, of the element the cell shows, past the last where it shows none; of the text of the display of an index of such an array, the index it shows"},
    {"name":"text","type":"text","offset":56,"doc":"of a text row, the text it shows where the paint list names it: the text of a label or part, the class the strip of a property or invoke node names, the name of a row's terminal or of the event the row registers, the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where the row shows the value of a constant, or where the label names no text"},
    {"name":"color","type":{"ref":"Color"},"offset":72,"doc":"the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of a formula or script node, or of the body of another object; the default where the row takes none"}]},

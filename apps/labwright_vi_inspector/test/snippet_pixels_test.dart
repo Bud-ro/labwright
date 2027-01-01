@@ -383,17 +383,17 @@ String _zoneOf(LwPaint p, int x, int y) {
       : 'inside';
 }
 
-/// What lies under heap point [x], [y] where no row of [paint] does: `arrow line` within 3 pixels of the line from
-/// the middle of the label of an arrow row to the middle of its target; else the smallest object whose area, or
+/// What lies under heap point [x], [y] where no row of [paint] does: `arrow line` within 3 pixels of the line between
+/// the two pixels an arrow row names; else the smallest object whose area, or
 /// whose terminal's area, holds the point, painted or not, as its class, the class of its owner, where the point lies
 /// in its area as [_zoneOf] names it, and whether any row of [paint] is of it; else the same of the nearest such
 /// object within 8 pixels, its zone `near2` or `near8`; `-` where none is.
 String _beneath(DiagramScene table, List<LwPaint> paint, int x, int y) {
   for (final p in paint) {
     if (p.part != LwPaintPart.arrow) continue;
-    final l = p.object.area, t = p.targetRect;
-    final ax = (l.left + l.right) / 2, ay = (l.top + l.bottom) / 2;
-    final bx = (t.left + t.right) / 2, by = (t.top + t.bottom) / 2;
+    final t = p.targetRect;
+    final ax = t.left + 0.5, ay = t.top + 0.5;
+    final bx = t.right + 0.5, by = t.bottom + 0.5;
     final dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
     if (len == 0) continue;
     final u = (((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / len).clamp(
@@ -452,8 +452,8 @@ String _beneath(DiagramScene table, List<LwPaint> paint, int x, int y) {
 
 /// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class
 /// other than LabVIEW Object, whose pens the class stores and the VI does not, and the rect of each terminal in its
-/// color, and the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
-/// of its icon where the paint list gives one.
+/// color, the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
+/// of its icon where the paint list gives one, and the pixels the outline of an attachment arrow covers only in part.
 Uint8List _mask(
   List<LwPaint> paint,
   Map<int, ViIcon> subViIcons,
@@ -479,6 +479,24 @@ Uint8List _mask(
     _ => true,
   };
   for (final p in paint) {
+    if (p.part == LwPaintPart.arrow) {
+      final outline = attachmentArrowOutline(p);
+      if (outline == null) continue;
+      final all = [...outline.shaft, ...outline.head];
+      final l = all.map((o) => o.dx).reduce(math.min).floor();
+      final t = all.map((o) => o.dy).reduce(math.min).floor();
+      final r = all.map((o) => o.dx).reduce(math.max).ceil();
+      final b = all.map((o) => o.dy).reduce(math.max).ceil();
+      for (var y = t; y < b; y++) {
+        for (var x = l; x < r; x++) {
+          final part =
+              _covered(outline.shaft, x, y) + _covered(outline.head, x, y);
+          if (part > _coverageEpsilon && part < 1 - _coverageEpsilon) {
+            box(x, y, x + 1, y + 1);
+          }
+        }
+      }
+    }
     if (p.part == LwPaintPart.text) fill(p.rect, p.rect.bottom);
     if (p.part == LwPaintPart.whole &&
         p.wire != null &&
@@ -519,6 +537,40 @@ Uint8List _mask(
     fill(p.rect, bottom);
   }
   return mask;
+}
+
+const _coverageEpsilon = 1e-6;
+
+/// The share of the pixel at [x], [y] that [polygon] covers.
+double _covered(List<ui.Offset> polygon, int x, int y) {
+  if (polygon.isEmpty) return 0;
+  var pts = polygon;
+  for (final (axis, bound, keepBelow) in [
+    (0, x.toDouble(), false),
+    (0, x + 1.0, true),
+    (1, y.toDouble(), false),
+    (1, y + 1.0, true),
+  ]) {
+    double c(ui.Offset o) => axis == 0 ? o.dx : o.dy;
+    bool inside(ui.Offset o) => keepBelow ? c(o) <= bound : c(o) >= bound;
+    final next = <ui.Offset>[];
+    for (var k = 0; k < pts.length; k++) {
+      final a = pts[k], b = pts[(k + 1) % pts.length];
+      if (inside(a)) next.add(a);
+      if (inside(a) != inside(b)) {
+        final f = (bound - c(a)) / (c(b) - c(a));
+        next.add(a + (b - a) * f);
+      }
+    }
+    pts = next;
+    if (pts.isEmpty) return 0;
+  }
+  var area = 0.0;
+  for (var k = 0; k < pts.length; k++) {
+    final a = pts[k], b = pts[(k + 1) % pts.length];
+    area += a.dx * b.dy - b.dx * a.dy;
+  }
+  return area.abs() / 2;
 }
 
 /// The color sets a picture draws in: each set most of whose unmasked pixels painted in a color of the set are drawn
@@ -1161,13 +1213,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143602208,
+          143604181,
           5433,
           '14240/21942',
           269,
           '18256/19588',
           3,
-          193,
+          194,
           '5897/5945',
         ),
       );

@@ -1647,104 +1647,21 @@ class BdDiagramPainter extends CustomPainter {
     stampedIcons.add((dst: dst, row: item.icon));
   }
 
-  /// The arrow from a label to the object it is attached to. Its tip is the pixel where the
-  /// line between the two centers enters the target's drawn box, its tail the pixel where the
-  /// line from that tip to the label's center leaves the label, and the shaft runs from the
-  /// tail toward the target's center, stopping short of the tip.
+  /// The arrow from a label to the object it is attached to, as [attachmentArrowOutline] gives it.
   void _paintAttachmentArrow(Canvas canvas, LwPaint item) {
-    final target = scene.table.of(item.target);
-    final box = sceneRect(item.targetRect);
-    final lb = scene.table.of(item.object)?.bounds;
-    if (target == null || lb == null || box.isEmpty) return;
-    final targetRect = _attachmentArtRect(target, box.shift(-origin));
-    final labelRect = lb.shift(-origin);
-    final labelCenter = _pixelOf(labelRect.center);
-    final targetCenter = _pixelOf(targetRect.center);
-    final tip = _rayPixelAt(labelCenter, targetCenter, (p, d) {
-      return _rayEntersRect(p, d, targetRect);
-    });
-    if (tip == null) return;
-    final tail = _rayPixelAt(tip, labelCenter, (p, d) {
-      return _rayEntersRect(p, d, labelRect);
-    });
-    if (tail == null) return;
-    final head = tip + const Offset(0.5, 0.5);
-    final foot = tail + const Offset(0.5, 0.5);
-    final aim = targetCenter + const Offset(0.5, 0.5) - foot;
-    if (aim.distance == 0) return;
-    final along = aim / aim.distance;
-    final across = Offset(-along.dy, along.dx);
-    final reach =
-        (head - foot).dx * along.dx +
-        (head - foot).dy * along.dy -
-        kAttachmentArrowShaftEnd;
+    final outline = attachmentArrowOutline(item);
+    if (outline == null) return;
     final ink = Paint()
       ..color = _dimFor(item.object.oid, Colors.black)
-      ..isAntiAlias = true;
-    if (reach > 0) {
-      canvas.drawLine(
-        foot,
-        foot + along * reach,
-        ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = kAttachmentArrowShaftWidth
-          ..strokeCap = StrokeCap.butt,
+      ..isAntiAlias = true
+      ..style = PaintingStyle.fill;
+    for (final polygon in [outline.shaft, outline.head]) {
+      if (polygon.isEmpty) continue;
+      canvas.drawPath(
+        Path()..addPolygon([for (final p in polygon) p - origin], true),
+        ink,
       );
     }
-    final base = head - along * kAttachmentArrowHeadLength;
-    final wing = across * kAttachmentArrowHeadHalfWidth;
-    final notch = base + along * kAttachmentArrowHeadNotch;
-    canvas.drawPath(
-      Path()
-        ..moveTo(head.dx, head.dy)
-        ..lineTo((base + wing).dx, (base + wing).dy)
-        ..lineTo(notch.dx, notch.dy)
-        ..lineTo((base - wing).dx, (base - wing).dy)
-        ..close(),
-      ink..style = PaintingStyle.fill,
-    );
-  }
-
-  /// The box an attachment arrow aims at: the icon art stamped for a primitive, else the box
-  /// the library gives.
-  Rect _attachmentArtRect(SceneObject target, Rect rect) {
-    final row = scene.table.functionIcons[target];
-    return row == null ? rect : _paintRect(row);
-  }
-
-  /// The pixel holding [point], as its top-left corner.
-  static Offset _pixelOf(Offset point) =>
-      Offset(point.dx.floorToDouble(), point.dy.floorToDouble());
-
-  /// The pixel where the ray from [from] through [to] crosses the box that [crossing]
-  /// measures, or null when the ray never does.
-  static Offset? _rayPixelAt(
-    Offset from,
-    Offset to,
-    double? Function(Offset origin, Offset direction) crossing,
-  ) {
-    final span = to - from;
-    if (span.distance == 0) return null;
-    final direction = span / span.distance;
-    final distance = crossing(from, direction);
-    if (distance == null || distance < 0) return null;
-    return _pixelOf(from + direction * distance);
-  }
-
-  /// How far along [direction] from [origin] the ray enters [rect].
-  static double? _rayEntersRect(Offset origin, Offset direction, Rect rect) {
-    var distance = double.negativeInfinity;
-    if (direction.dx > 0) {
-      distance = math.max(distance, (rect.left - origin.dx) / direction.dx);
-    } else if (direction.dx < 0) {
-      distance = math.max(distance, (rect.right - origin.dx) / direction.dx);
-    }
-    if (direction.dy > 0) {
-      distance = math.max(distance, (rect.top - origin.dy) / direction.dy);
-    } else if (direction.dy < 0) {
-      distance = math.max(distance, (rect.bottom - origin.dy) / direction.dy);
-    }
-    return distance.isFinite ? distance : null;
   }
 
   /// Whether [object] is the display of an index of an array.
@@ -2371,15 +2288,28 @@ class _ViImageStrip extends StatelessWidget {
   }
 }
 
-/// The attachment arrow's shaft width, and how far short of the tip the shaft ends.
-const double kAttachmentArrowShaftWidth = 2;
-
-const double kAttachmentArrowShaftEnd = 11;
-
-/// The attachment arrow's head: its length from tip to barbs, half its width across the
-/// barbs, and how far the notch between the barbs cuts back toward the tip.
-const double kAttachmentArrowHeadLength = 11.75;
-
-const double kAttachmentArrowHeadHalfWidth = 3.75;
-
-const double kAttachmentArrowHeadNotch = 3;
+/// The shaft and the head of the attachment arrow [item], as polygons in heap coordinates: the shaft between the
+/// middles of the two pixels its target rect names, stopped short of the tip, and the head at the tip, of the
+/// outline the catalog gives in quarter pixels; null where the two pixels coincide.
+({List<Offset> shaft, List<Offset> head})? attachmentArrowOutline(
+  LwPaint item,
+) {
+  final a = lwCatalog.attachmentArrow;
+  final ends = item.targetRect;
+  final foot = Offset(ends.left + 0.5, ends.top + 0.5);
+  final tip = Offset(ends.right + 0.5, ends.bottom + 0.5);
+  final span = tip - foot;
+  if (span.distance == 0) return null;
+  final along = span / span.distance, across = Offset(-along.dy, along.dx);
+  final reach = span.distance - a.shaftStop / 4;
+  final side = across * (a.shaftWidth / 8);
+  final stop = foot + along * reach;
+  final base = tip - along * (a.headLength / 4);
+  final wing = across * (a.headHalfWidth / 4);
+  return (
+    shaft: reach > 0
+        ? [foot + side, stop + side, stop - side, foot - side]
+        : const <Offset>[],
+    head: [tip, base + wing, base + along * (a.headNotch / 4), base - wing],
+  );
+}

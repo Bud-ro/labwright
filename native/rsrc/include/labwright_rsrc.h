@@ -50,6 +50,7 @@ typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
 typedef struct lw_slice_catalog_wire_band lw_slice_catalog_wire_band;
 typedef struct lw_catalog_pen lw_catalog_pen;
 typedef struct lw_catalog_class_pens lw_catalog_class_pens;
+typedef struct lw_catalog_attachment_arrow lw_catalog_attachment_arrow;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -2271,6 +2272,18 @@ struct lw_catalog_class_pens {
   lw_catalog_pen edge;
 };
 
+// The outline of the arrow from a label to what it is attached to, in quarter pixels: the width of its shaft,
+// which runs from the middle of the pixel it starts at toward the middle of the pixel of its tip and stops
+// `shaft_stop` short of it, and its head, the tip, two barbs `head_length` back from it and `head_half_width`
+// to either side, and between them a notch `head_notch` toward the tip.
+struct lw_catalog_attachment_arrow {
+  int16_t shaft_width;
+  int16_t shaft_stop;
+  int16_t head_length;
+  int16_t head_half_width;
+  int16_t head_notch;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2324,6 +2337,8 @@ struct lw_catalog {
   lw_slice_catalog_wire_band wire_bands;
   // the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
   lw_catalog_class_pens default_pens;
+  // the outline of the arrow from a label to what it is attached to
+  lw_catalog_attachment_arrow attachment_arrow;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -3540,9 +3555,10 @@ struct lw_paint {
   const lw_object *wire;
   // of an arrow, the object it points at
   const lw_object *target;
-  // of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
-  // repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it
-  // draws in
+  // of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
+  // tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its
+  // letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band
+  // it draws in
   lw_rect target_rect;
   // of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
   // further one, the place in the constant's value, its elements in row-major order, of the element the cell
@@ -5027,7 +5043,14 @@ static_assert(sizeof(lw_catalog_class_pens) == 32, "lw_catalog_class_pens");
 static_assert(alignof(lw_catalog_class_pens) == 4, "lw_catalog_class_pens");
 static_assert(offsetof(lw_catalog_class_pens, core) == 0, "lw_catalog_class_pens.core");
 static_assert(offsetof(lw_catalog_class_pens, edge) == 16, "lw_catalog_class_pens.edge");
-static_assert(sizeof(lw_catalog) == 384, "lw_catalog");
+static_assert(sizeof(lw_catalog_attachment_arrow) == 10, "lw_catalog_attachment_arrow");
+static_assert(alignof(lw_catalog_attachment_arrow) == 2, "lw_catalog_attachment_arrow");
+static_assert(offsetof(lw_catalog_attachment_arrow, shaft_width) == 0, "lw_catalog_attachment_arrow.shaft_width");
+static_assert(offsetof(lw_catalog_attachment_arrow, shaft_stop) == 2, "lw_catalog_attachment_arrow.shaft_stop");
+static_assert(offsetof(lw_catalog_attachment_arrow, head_length) == 4, "lw_catalog_attachment_arrow.head_length");
+static_assert(offsetof(lw_catalog_attachment_arrow, head_half_width) == 6, "lw_catalog_attachment_arrow.head_half_width");
+static_assert(offsetof(lw_catalog_attachment_arrow, head_notch) == 8, "lw_catalog_attachment_arrow.head_notch");
+static_assert(sizeof(lw_catalog) == 400, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5054,6 +5077,7 @@ static_assert(offsetof(lw_catalog, pattern_mid_tenths) == 328, "lw_catalog.patte
 static_assert(offsetof(lw_catalog, pattern_light_tenths) == 332, "lw_catalog.pattern_light_tenths");
 static_assert(offsetof(lw_catalog, wire_bands) == 336, "lw_catalog.wire_bands");
 static_assert(offsetof(lw_catalog, default_pens) == 352, "lw_catalog.default_pens");
+static_assert(offsetof(lw_catalog, attachment_arrow) == 384, "lw_catalog.attachment_arrow");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");

@@ -120,7 +120,8 @@ pub const Paint = extern struct {
     wire: ?*const Object = null,
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,
-    /// DRAFT: of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
+    /// DRAFT: of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
+    /// tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its letters
     /// repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in
     target_rect: Rect = .{},
     /// DRAFT: of the text of the display of a numeric an array under a constant holds as its element, in its cell or a

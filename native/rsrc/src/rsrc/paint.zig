@@ -689,6 +689,49 @@ fn arrowTarget(o: *const Object) ?*const Object {
     return if (arrow.kind == .arrow) arrow.as.arrow.attached_object_ref else null;
 }
 
+/// DRAFT: Where object `o` is drawn for an arrow to point at: the rect of its function icon where `rows` paints
+/// one, else `targetRect`.
+fn drawnRect(rows: []const Paint, o: *const Object) Rect {
+    for (rows) |p| {
+        if (p.part == .function_icon and p.object == o) return p.rect;
+    }
+    return targetRect(o);
+}
+
+/// DRAFT: The two pixels an attachment arrow from a label in `label` to an object drawn in `target` runs between: in
+/// `right` and `bottom` its tip, where the line from the middle pixel of the label to that of the target enters the
+/// target, and in `left` and `top` the start of its shaft, where the line from the tip to the middle pixel of the
+/// label enters the label; null where the target has no area or a line meets no rect.
+fn arrowEnds(label: Rect, target: Rect) ?Rect {
+    if (!geometry.isPositive(target)) return null;
+    const from = middlePixel(label);
+    const tip = rayPixel(from, middlePixel(target), target) orelse return null;
+    const tail = rayPixel(.{ @floatFromInt(tip[0]), @floatFromInt(tip[1]) }, from, label) orelse return null;
+    return .{ .left = tail[0], .top = tail[1], .right = tip[0], .bottom = tip[1] };
+}
+
+fn middlePixel(r: Rect) [2]f64 {
+    return .{ @floor((@as(f64, @floatFromInt(r.left)) + @as(f64, @floatFromInt(r.right))) / 2), @floor((@as(f64, @floatFromInt(r.top)) + @as(f64, @floatFromInt(r.bottom))) / 2) };
+}
+
+/// DRAFT: The pixel where the ray from `from` through `to` enters `r`, the nearer side it crosses on each axis it
+/// moves along; null where the points coincide or `r` lies behind `from`.
+fn rayPixel(from: [2]f64, to: [2]f64, r: Rect) ?[2]i16 {
+    const near = [2][2]f64{ .{ @floatFromInt(r.left), @floatFromInt(r.right) }, .{ @floatFromInt(r.top), @floatFromInt(r.bottom) } };
+    const span = [2]f64{ to[0] - from[0], to[1] - from[1] };
+    const n = @sqrt(span[0] * span[0] + span[1] * span[1]);
+    if (n == 0) return null;
+    var d = -std.math.inf(f64);
+    for (0..2) |k| {
+        const u = span[k] / n;
+        if (u > 0) d = @max(d, (near[k][0] - from[k]) / u) else if (u < 0) d = @max(d, (near[k][1] - from[k]) / u);
+    }
+    if (!(d >= 0) or !std.math.isFinite(d)) return null;
+    var at: [2]i16 = undefined;
+    for (0..2) |k| at[k] = std.math.lossyCast(i16, @floor(from[k] + span[k] / n * d));
+    return at;
+}
+
 fn targetRect(o: *const Object) Rect {
     if (!bounded(o)) {
         if (o.kind.is(model.Terminal)) return o.as.terminal.area;
@@ -3134,7 +3177,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
             },
             .arrow => if (arrowTarget(p.object)) |t| {
                 p.target = t;
-                p.target_rect = targetRect(t);
+                p.target_rect = arrowEnds(p.rect, drawnRect(out, t)) orelse .{};
             },
             .backing, .text, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }

@@ -3467,6 +3467,15 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .pens, .top = -1, .bottom = 1 },
 };
 
+// TODO: fitted to the smoothed pictures of attachment arrows; the outline LabVIEW draws is not established.
+/// DRAFT: The outline of the arrow from a label to what it is attached to, in quarter pixels: the width of its shaft,
+/// which runs from the middle of the pixel it starts at toward the middle of the pixel of its tip and stops `shaft_stop`
+/// short of it, and its head, the tip, two barbs `head_length` back from it and `head_half_width` to either side,
+/// and between them a notch `head_notch` toward the tip.
+pub const AttachmentArrow = struct { shaft_width: i16, shaft_stop: i16, head_length: i16, head_half_width: i16, head_notch: i16 };
+
+pub const attachment_arrow: AttachmentArrow = .{ .shaft_width = 8, .shaft_stop = 44, .head_length = 47, .head_half_width = 16, .head_notch = 12 };
+
 /// DRAFT: The colors of the rows LabVIEW draws a wire of a typed refnum in around the look of the value it refers
 /// to: its outer rows, and the rows between them and a look narrower than the rest.
 pub const RefnumShell = enum(u32) { line = 0x00a0a0, pad = 0xcccccc };

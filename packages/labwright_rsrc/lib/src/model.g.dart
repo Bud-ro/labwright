@@ -3065,6 +3065,42 @@ final class LwCatalogClassPens extends LwView {
   List<(String, Object?)> get memberValues => [('core', _ref('CatalogPen', core)), ('edge', _ref('CatalogPen', edge))];
 }
 
+final class LwCatalogAttachmentArrowStruct extends Struct {
+  @Int16()
+  external int shaftWidth;
+  @Int16()
+  external int shaftStop;
+  @Int16()
+  external int headLength;
+  @Int16()
+  external int headHalfWidth;
+  @Int16()
+  external int headNotch;
+}
+
+/// The outline of the arrow from a label to what it is attached to, in quarter pixels: the width of its
+/// shaft, which runs from the middle of the pixel it starts at toward the middle of the pixel of its tip and
+/// stops `shaft_stop` short of it, and its head, the tip, two barbs `head_length` back from it and
+/// `head_half_width` to either side, and between them a notch `head_notch` toward the tip.
+final class LwCatalogAttachmentArrow extends LwView {
+  LwCatalogAttachmentArrow._(super.address, super.owner) : super._();
+
+  int get shaftWidth => _i16(address);
+  int get shaftStop => _i16(address + 2);
+  int get headLength => _i16(address + 4);
+  int get headHalfWidth => _i16(address + 6);
+  int get headNotch => _i16(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('shaft_width', shaftWidth),
+    ('shaft_stop', shaftStop),
+    ('head_length', headLength),
+    ('head_half_width', headHalfWidth),
+    ('head_notch', headNotch),
+  ];
+}
+
 final class LwCatalogStruct extends Struct {
   external LwSliceStruct fields;
   external LwSliceStruct kinds;
@@ -3094,6 +3130,7 @@ final class LwCatalogStruct extends Struct {
   external int patternLightTenths;
   external LwSliceStruct wireBands;
   external LwCatalogClassPensStruct defaultPens;
+  external LwCatalogAttachmentArrowStruct attachmentArrow;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3186,6 +3223,9 @@ final class LwCatalog extends LwView {
   /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
   LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 352, _owner);
 
+  /// the outline of the arrow from a label to what it is attached to
+  LwCatalogAttachmentArrow get attachmentArrow => LwCatalogAttachmentArrow._(address + 384, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3213,6 +3253,7 @@ final class LwCatalog extends LwView {
     ('pattern_light_tenths', patternLightTenths),
     ('wire_bands', _refs('CatalogWireBand', wireBands)),
     ('default_pens', _ref('CatalogClassPens', defaultPens)),
+    ('attachment_arrow', _ref('CatalogAttachmentArrow', attachmentArrow)),
   ];
 }
 
@@ -6644,9 +6685,10 @@ final class LwPaint extends LwView {
   /// of an arrow, the object it points at
   LwObject? get target => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
-  /// of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
-  /// repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws
-  /// in
+  /// of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
+  /// tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its
+  /// letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band
+  /// it draws in
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
   /// of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
@@ -10051,6 +10093,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Doc' => LwDoc._(address, owner).memberValues,
   'CatalogPen' => LwCatalogPen._(address, owner).memberValues,
   'CatalogClassPens' => LwCatalogClassPens._(address, owner).memberValues,
+  'CatalogAttachmentArrow' => LwCatalogAttachmentArrow._(address, owner).memberValues,
   'Catalog' => LwCatalog._(address, owner).memberValues,
   'Version' => LwVersion._(address, owner).memberValues,
   'Timestamp' => LwTimestamp._(address, owner).memberValues,
@@ -10252,6 +10295,7 @@ Map<String, int> get lwStructSizes => {
   'Doc': sizeOf<LwDocStruct>(),
   'CatalogPen': sizeOf<LwCatalogPenStruct>(),
   'CatalogClassPens': sizeOf<LwCatalogClassPensStruct>(),
+  'CatalogAttachmentArrow': sizeOf<LwCatalogAttachmentArrowStruct>(),
   'Catalog': sizeOf<LwCatalogStruct>(),
   'Version': sizeOf<LwVersionStruct>(),
   'Timestamp': sizeOf<LwTimestampStruct>(),

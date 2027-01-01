@@ -2671,6 +2671,7 @@ fn iconLabels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
 }
 
 pub const laws = [_]law.Spec{
+    .{ .name = "snippet_attachment_arrows", .statement = "in a snippet whose picture frames its content, each attachment arrow the paint list paints is drawn within the outline `catalog.attachment_arrow` gives it between the two pixels the row states: of the pixels up to 2 outside its outline that nothing else covers and no wire crosses, each the outline covers wholly is a gray darker than half, and none it does not cover at all is a gray darker than white other than those of the grid", .check = .{ .file = attachmentArrows }, .expect = .{ .documents = 79, .violations = 187, .reason = "renders that smooth arrows past the outline, a faint pixel or more beside it or past its ends, the exact outline and ends LabVIEW draws not established; and a few arrows whose wholly covered pixels the picture draws lighter, over other drawing or where the stated ends lie off the picture's" } },
     .{ .name = "snippet_icon_labels", .statement = "in a snippet whose picture frames its content, the label of a node drawn as a function icon that does not lie at the top left of the node's area is drawn in the rect of its text row: of the pixels of the label's area and of that area moved as far as the icon lies from the top left of the node's area that no row of another object covers, none outside the rect is dark", .check = .{ .file = iconLabels } },
     .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, the value of each further cell of an array under a constant in that rect of its element moved to the cell, the item a polymorphic selector chooses in the rect of its item list, and the index an array under a constant shows first in the rect of the display of its index: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 3, .violations = 4, .reason = "the numeric display of a constant is drawn all white, the cause not established; and indexes of arrays LabVIEW does not draw" } },
     .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall that the paint list paints with a frame and a glyph is drawn as they compose, the frame of `catalog.terminal_frames` for its direction and the dimensions of its array and the glyph of `catalog.terminal_glyphs` for its type or that of its elements, that of a tag for a refnum of a VISA or IVI resource, in the color the paint list paints it in: every pixel of its letters `g`, `#` and `.`, and of the letters `l` of the frame a later row of it draws, in the light tone of that row's color; the other pixels of `m` and `l` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 136, .violations = 341, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; graphs of two dimensions draw their glyph otherwise; a control of a type definition is drawn with a black corner; and pixels a wire or a coercion dot covers" } },
@@ -2722,3 +2723,110 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, other than a wire of a LabVIEW class other than LabVIEW Object, whose pens its class holds,, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 50, .violations = 651, .reason = "wires drawn in the colors of another set; error clusters drawn striped; queues whose lines are drawn in the color of the value they hold, the cause not established; and others for causes not established" } },
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 14, .violations = 28, .reason = "snippets that draw no coercion dot or draw it elsewhere; terminals of calls of shared libraries; a panel terminal shown as an icon, whose dot is drawn otherwise; and the source side of a case tunnel, which shares the area of its coerced sink side" } },
 };
+
+/// DRAFT: The shaft and the head of the outline `catalog.attachment_arrow` gives an arrow between the two pixels of
+/// `at`, as quadrilaterals in heap coordinates; null where the pixels coincide.
+fn arrowOutline(at: Rect) ?[2][4][2]f64 {
+    const a = lw.catalog.attachment_arrow;
+    const foot = [2]f64{ @as(f64, @floatFromInt(at.left)) + 0.5, @as(f64, @floatFromInt(at.top)) + 0.5 };
+    const tip = [2]f64{ @as(f64, @floatFromInt(at.right)) + 0.5, @as(f64, @floatFromInt(at.bottom)) + 0.5 };
+    const n = std.math.hypot(tip[0] - foot[0], tip[1] - foot[1]);
+    if (n == 0) return null;
+    const along = [2]f64{ (tip[0] - foot[0]) / n, (tip[1] - foot[1]) / n };
+    const across = [2]f64{ -along[1], along[0] };
+    const q = struct {
+        fn point(p: [2]f64, u: [2]f64, s: f64, v: [2]f64, t: f64) [2]f64 {
+            return .{ p[0] + u[0] * s + v[0] * t, p[1] + u[1] * s + v[1] * t };
+        }
+    }.point;
+    const reach = @max(n - @as(f64, @floatFromInt(a.shaft_stop)) / 4, 0);
+    const side = @as(f64, @floatFromInt(a.shaft_width)) / 8;
+    const back = -@as(f64, @floatFromInt(a.head_length)) / 4;
+    const wing = @as(f64, @floatFromInt(a.head_half_width)) / 4;
+    const notch = back + @as(f64, @floatFromInt(a.head_notch)) / 4;
+    return .{
+        .{ q(foot, along, 0, across, side), q(foot, along, reach, across, side), q(foot, along, reach, across, -side), q(foot, along, 0, across, -side) },
+        .{ tip, q(tip, along, back, across, wing), q(tip, along, notch, across, 0), q(tip, along, back, across, -wing) },
+    };
+}
+
+/// DRAFT: The share of the pixel at `x`, `y` that `polygon` covers.
+fn coverage(polygon: [4][2]f64, x: i64, y: i64) f64 {
+    var buf: [2][16][2]f64 = undefined;
+    var pts: [][2]f64 = buf[0][0..4];
+    @memcpy(pts, &polygon);
+    const fx: f64 = @floatFromInt(x);
+    const fy: f64 = @floatFromInt(y);
+    const edges = [_]struct { axis: usize, bound: f64, below: bool }{ .{ .axis = 0, .bound = fx, .below = false }, .{ .axis = 0, .bound = fx + 1, .below = true }, .{ .axis = 1, .bound = fy, .below = false }, .{ .axis = 1, .bound = fy + 1, .below = true } };
+    for (edges, 0..) |e, k| {
+        const next = &buf[(k + 1) % 2];
+        var m: usize = 0;
+        for (pts, 0..) |p, i| {
+            const r = pts[(i + 1) % pts.len];
+            const pin = if (e.below) p[e.axis] <= e.bound else p[e.axis] >= e.bound;
+            const rin = if (e.below) r[e.axis] <= e.bound else r[e.axis] >= e.bound;
+            if (pin) {
+                next[m] = p;
+                m += 1;
+            }
+            if (pin != rin) {
+                const f = (e.bound - p[e.axis]) / (r[e.axis] - p[e.axis]);
+                next[m] = .{ p[0] + (r[0] - p[0]) * f, p[1] + (r[1] - p[1]) * f };
+                m += 1;
+            }
+        }
+        pts = next[0..m];
+        if (m == 0) return 0;
+    }
+    var twice: f64 = 0;
+    for (pts, 0..) |p, i| {
+        const r = pts[(i + 1) % pts.len];
+        twice += p[0] * r[1] - r[0] * p[1];
+    }
+    return @abs(twice) / 2;
+}
+
+const arrow_margin = 2;
+const coverage_epsilon = 1e-6;
+
+fn attachmentArrows(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var built: Built = .{};
+    defer built.deinit(ctx.gpa);
+    const scene = built.scene(ctx.gpa, f.pic, paints);
+    for (paints, 0..) |p, k| {
+        if (p.part != .arrow or !visible(p.object)) continue;
+        const outline = arrowOutline(p.target_rect) orelse continue;
+        var lo: [2]f64 = outline[0][0];
+        var hi: [2]f64 = lo;
+        for (outline) |poly| for (poly) |v| for (0..2) |i| {
+            lo[i] = @min(lo[i], v[i]);
+            hi[i] = @max(hi[i], v[i]);
+        };
+        var faint: u32 = 0;
+        var pale: u32 = 0;
+        var inked: u32 = 0;
+        var y: i64 = @as(i64, @intFromFloat(@floor(lo[1]))) - arrow_margin;
+        while (y < @as(i64, @intFromFloat(@ceil(hi[1]))) + arrow_margin) : (y += 1) {
+            var x: i64 = @as(i64, @intFromFloat(@floor(lo[0]))) - arrow_margin;
+            while (x < @as(i64, @intFromFloat(@ceil(hi[0]))) + arrow_margin) : (x += 1) {
+                if (scene.hidden(x, y) or scene.crossed(p.object, x, y) or coveredBy(paints[k + 1 ..], x, y)) continue;
+                const px = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                const c = coverage(outline[0], x, y) + coverage(outline[1], x, y);
+                const gray = px >> 16 == px & 0xff and (px >> 8) & 0xff == px & 0xff;
+                if (c >= 1 - coverage_epsilon) {
+                    inked += 1;
+                    if (!gray or px & 0xff > arrow_ink_most) pale += 1;
+                } else if (c <= coverage_epsilon and gray and px != white and px != grid_line and px != grid_cross) faint += 1;
+            }
+        }
+        if (inked == 0) continue;
+        ctx.judged += 1;
+        if (faint != 0 or pale != 0) ctx.fail("the arrow of label {d} stated from {d},{d} to {d},{d} draws ink at {d} pixels outside its outline and leaves {d} of the {d} pixels it covers wholly lighter than half", .{ p.object.oid, p.target_rect.left, p.target_rect.top, p.target_rect.right, p.target_rect.bottom, faint, pale, inked });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
+const arrow_ink_most = 0x7f;
