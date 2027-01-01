@@ -76,11 +76,9 @@ pub const Catalog = extern struct {
     type_colors: Slice(Row(catalog.TypeColor)),
     /// DRAFT: the pictures LabVIEW draws for built-in functions, by the facts of their nodes
     function_icons: Slice(Row(catalog.FunctionIcon)),
-    /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
-    control_icons: Slice(Row(catalog.ControlIcon)),
-    /// DRAFT: how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
-    /// Server References
-    glyph_nodes: Slice(Row(catalog.GlyphNode)),
+    /// DRAFT: the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as
+    /// the icons of their controls
+    pictures: Slice(lw.Bytes),
     /// DRAFT: the pictures of letters paint rows draw, such as the parts of the border of a sequence
     patterns: Slice(Row(catalog.Pattern)),
     /// DRAFT: how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
@@ -117,7 +115,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.FunctionIcon, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.FunctionIcon, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -190,8 +188,7 @@ const the_catalog: Catalog = blk: {
         .system_colors = rows(catalog.SystemColor, &catalog.system_colors),
         .type_colors = rows(catalog.TypeColor, &catalog.type_colors),
         .function_icons = rows(catalog.FunctionIcon, &catalog.function_icons),
-        .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
-        .glyph_nodes = rows(catalog.GlyphNode, &catalog.glyph_nodes),
+        .pictures = .of(&catalog.pictures),
         .patterns = rows(catalog.Pattern, &catalog.patterns),
         .pattern_mid_tenths = catalog.pattern_mid_tenths,
         .pattern_light_tenths = catalog.pattern_light_tenths,

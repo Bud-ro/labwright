@@ -693,17 +693,6 @@
    {"name":"time_stamp","value":15},
    {"name":"digital","value":16},
    {"name":"dynamic_data","value":17}]},
-  {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
-   {"name":"unknown_7","value":7},
-   {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
-   {"name":"label","value":16,"doc":"the label of the object that holds it"},
-   {"name":"button","value":21,"doc":"the button of a Boolean, a picture item part whose items are the pictures of its states"},
-   {"name":"caption","value":82,"doc":"the caption of the object that holds it"},
-   {"name":"subdiagram_label","value":8024,"doc":"the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and under the structure's selector"}]},
-  {"kind":"enum","name":"GlyphNodeArrow","c_name":"lw_glyph_node_arrow","backing":"u8","bits":8,"doc":"The side of the node its arrow lies at, or none where it draws no arrow.","values":[
-   {"name":"none","value":0},
-   {"name":"left","value":1},
-   {"name":"right","value":2}]},
   {"kind":"enum","name":"WireLook","c_name":"lw_wire_look","backing":"u8","bits":8,"doc":"How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.","values":[
    {"name":"thin","value":0,"doc":"a line 1 pixel wide, of a number or refnum"},
    {"name":"thick","value":1,"doc":"a line 2 pixels wide, of an array of one dimension of numbers or refnums"},
@@ -1077,10 +1066,9 @@
    {"name":"element","value":9,"doc":"a further cell in which an array under a constant shows an element, `rect`: the rows of its element control, the object, painted again moved from the element's area to `rect`, those painted in the color of the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no element of the constant's value"},
    {"name":"icon","value":10,"doc":"the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`, which its express part stores"},
    {"name":"function_icon","value":11,"doc":"a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place of its whole row"},
-   {"name":"control_icon","value":12,"doc":"the picture of the control of a panel terminal shown as its icon, or of an icon constant, `icon` of `catalog.control_icons` at the top left of `rect`"},
-   {"name":"node_glyph","value":13,"doc":"the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon` of `catalog.glyph_nodes` at the top left of `rect`"},
-   {"name":"pattern","value":14,"doc":"the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g` in `color`"},
-   {"name":"image","value":15,"doc":"the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size"}]},
+   {"name":"picture","value":12,"doc":"the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI Server Reference"},
+   {"name":"pattern","value":13,"doc":"the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g` in `color`"},
+   {"name":"image","value":14,"doc":"the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size"}]},
   {"kind":"flags","name":"PaintFlags","c_name":"lw_paint_flags","backing":"u32","fields":[
    {"name":"disabled","bit":0,"type":"bool","doc":"inside the frame a disable structure shows disabled"},
    {"name":"hollow","bit":1,"type":"bool","doc":"a tunnel painted hollow"},
@@ -1263,6 +1251,13 @@
   {"kind":"enum","name":"TunnelMode","c_name":"lw_tunnel_mode","backing":"i32","bits":32,"open":true,"doc":"How a loop tunnel passes values through the loop, as the pictures of snippets draw it.","values":[
    {"name":"unstored","value":0,"doc":"the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes"},
    {"name":"indexing","value":1,"doc":"indexes an array per iteration, drawn with brackets"}]},
+  {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
+   {"name":"unknown_7","value":7},
+   {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
+   {"name":"label","value":16,"doc":"the label of the object that holds it"},
+   {"name":"button","value":21,"doc":"the button of a Boolean, a picture item part whose items are the pictures of its states"},
+   {"name":"caption","value":82,"doc":"the caption of the object that holds it"},
+   {"name":"subdiagram_label","value":8024,"doc":"the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and under the structure's selector"}]},
   {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
@@ -1347,7 +1342,7 @@
   {"kind":"struct","name":"CatalogClassPens","c_name":"lw_catalog_class_pens","size":32,"align":4,"doc":"The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.","members":[
    {"name":"core","type":{"ref":"CatalogPen"},"offset":0},
    {"name":"edge","type":{"ref":"CatalogPen"},"offset":16}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":416,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":400,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1368,13 +1363,12 @@
    {"name":"system_colors","type":{"slice":{"ref":"CatalogSystemColor"}},"offset":264,"doc":"the color LabVIEW draws for each system color whose color is established"},
    {"name":"type_colors","type":{"slice":{"ref":"CatalogTypeColor"}},"offset":280,"doc":"the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in"},
    {"name":"function_icons","type":{"slice":{"ref":"CatalogFunctionIcon"}},"offset":296,"doc":"the pictures LabVIEW draws for built-in functions, by the facts of their nodes"},
-   {"name":"control_icons","type":{"slice":{"ref":"CatalogControlIcon"}},"offset":312,"doc":"the pictures LabVIEW draws inside panel terminals shown as the icons of their controls"},
-   {"name":"glyph_nodes","type":{"slice":{"ref":"CatalogGlyphNode"}},"offset":328,"doc":"how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI Server References"},
-   {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":344,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
-   {"name":"pattern_mid_tenths","type":"u32","offset":360,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
-   {"name":"pattern_light_tenths","type":"u32","offset":364},
-   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":368,"doc":"the rows across its route each look of wire draws in"},
-   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":384,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
+   {"name":"pictures","type":{"slice":{"slice":"u8"}},"offset":312,"doc":"the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as the icons of their controls"},
+   {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":328,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
+   {"name":"pattern_mid_tenths","type":"u32","offset":344,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
+   {"name":"pattern_light_tenths","type":"u32","offset":348},
+   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":352,"doc":"the rows across its route each look of wire draws in"},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":368,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1535,27 +1529,6 @@
    {"name":"obj_flags_mask","type":"u32","offset":8},
    {"name":"from_major","type":"u8","offset":12},
    {"name":"png","type":{"slice":"u8"},"offset":16}]},
-  {"kind":"struct","name":"CatalogControlIcon","c_name":"lw_catalog_control_icon","size":40,"align":8,"doc":"The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant, for a control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of LabVIEW's own images `images` lists, which set the control's style. A PNG file, 30 pixels square for a panel terminal.","members":[
-   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
-   {"name":"indicator","type":"bool","offset":2},
-   {"name":"role","type":{"ref":"PartRole"},"offset":4},
-   {"name":"images","type":{"slice":"i32"},"offset":8},
-   {"name":"png","type":{"slice":"u8"},"offset":24}]},
-  {"kind":"struct","name":"CatalogGlyphNode","c_name":"lw_catalog_glyph_node","size":32,"align":8,"doc":"How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable, which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border `border` pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left` is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color, `glyph`, a PNG file, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right` pixels from its right, where `error_marks` says the pattern of an error cluster in `error_mark_color` `error_mark_inset` pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.","members":[
-   {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
-   {"name":"writes","type":"bool","offset":2},
-   {"name":"global","type":"bool","offset":3},
-   {"name":"border","type":"u8","offset":4},
-   {"name":"inner_left","type":"u8","offset":5},
-   {"name":"inner_top","type":"u8","offset":6},
-   {"name":"glyph","type":{"slice":"u8"},"offset":8},
-   {"name":"glyph_left","type":"u8","offset":24},
-   {"name":"name_right","type":"u8","offset":25},
-   {"name":"error_marks","type":"bool","offset":26},
-   {"name":"arrow","type":{"ref":"GlyphNodeArrow"},"offset":27},
-   {"name":"arrow_inset","type":"u8","offset":28},
-   {"name":"arrow_width","type":"u8","offset":29},
-   {"name":"arrow_height","type":"u8","offset":30}]},
   {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the pixel.","members":[
    {"name":"width","type":"u8","offset":0},
    {"name":"letters","type":"text","offset":8},
@@ -1987,7 +1960,7 @@
   {"kind":"struct","name":"Paint","c_name":"lw_paint","size":64,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
    {"name":"object","type":{"pointer":{"ref":"Object"}},"offset":0},
    {"name":"part","type":{"ref":"PaintPart"},"offset":8},
-   {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a control icon, that of `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in"},
+   {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a picture, that of `catalog.pictures`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in"},
    {"name":"flags","type":{"ref":"PaintFlags"},"offset":12},
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire"},

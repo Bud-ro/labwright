@@ -108,9 +108,9 @@ pub const End = extern struct {
 pub const Paint = extern struct {
     object: *const Object,
     part: Part = .whole,
-    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a control icon, that of
-    /// `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
-    /// `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in
+    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a picture, that of
+    /// `catalog.pictures`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the
+    /// look it is drawn in
     icon: u16 = 0,
     flags: Flags = .{},
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
@@ -181,12 +181,10 @@ pub const Paint = extern struct {
         /// DRAFT: a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in
         /// place of its whole row
         function_icon,
-        /// DRAFT: the picture of the control of a panel terminal shown as its icon, or of an icon constant, `icon` of
-        /// `catalog.control_icons` at the top left of `rect`
-        control_icon,
-        /// DRAFT: the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon`
-        /// of `catalog.glyph_nodes` at the top left of `rect`
-        node_glyph,
+        /// DRAFT: the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
+        /// terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
+        /// Server Reference
+        picture,
         /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`,
         /// `g` in `color`
         pattern,

@@ -2155,7 +2155,7 @@ pub const arrow_head = [_]u8{ 9, 9, 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1 };
 /// which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border `border`
 /// pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left`
 /// is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color,
-/// `glyph`, a PNG file, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right`
+/// its glyph `png`, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right`
 /// pixels from its right, where `error_marks` says the pattern of an error cluster in `error_mark_color`
 /// `error_mark_inset` pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by
 /// `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.
@@ -2166,7 +2166,7 @@ pub const GlyphNode = struct {
     border: u8,
     inner_left: u8 = 0,
     inner_top: u8 = 0,
-    glyph: Bytes,
+    png: Bytes,
     glyph_left: u8,
     name_right: u8,
     error_marks: bool = false,
@@ -2188,13 +2188,22 @@ const global_glyph: Bytes = .of(@embedFile("icons/global_variable.png"));
 const shared_glyph: Bytes = .of(@embedFile("icons/shared_variable.png"));
 
 pub const glyph_nodes = [_]GlyphNode{
-    .{ .class = .vi_server_reference, .writes = false, .global = false, .border = 2, .glyph = reference_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
-    .{ .class = .variable, .writes = false, .global = false, .border = 2, .glyph = local_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = false, .global = true, .border = 2, .glyph = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = true, .global = false, .border = 1, .glyph = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = true, .global = true, .border = 1, .glyph = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .glyph = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .right, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
-    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .glyph = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+    .{ .class = .vi_server_reference, .writes = false, .global = false, .border = 2, .png = reference_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
+    .{ .class = .variable, .writes = false, .global = false, .border = 2, .png = local_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
+    .{ .class = .variable, .writes = false, .global = true, .border = 2, .png = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
+    .{ .class = .variable, .writes = true, .global = false, .border = 1, .png = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
+    .{ .class = .variable, .writes = true, .global = true, .border = 1, .png = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
+    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .right, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+};
+
+/// DRAFT: Every picture held as a PNG file that a paint row draws whole: those of `control_icons`, then those of
+/// `glyph_nodes`, each in the order of its table.
+pub const pictures = blk: {
+    var out: [control_icons.len + glyph_nodes.len]Bytes = undefined;
+    for (control_icons, 0..) |x, k| out[k] = x.png;
+    for (glyph_nodes, control_icons.len..) |x, k| out[k] = x.png;
+    break :blk out;
 };
 
 /// DRAFT: The long name LabVIEW gives the VI Server class it numbers `id`: the name a VI Server Reference to a

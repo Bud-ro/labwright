@@ -2170,8 +2170,8 @@ const GlyphPicture = struct {
                         while (x < r.rect.right - r.rect.left) : (x += 1) v.set(x0 + x, y0 + y, under);
                     }
                 },
-                .node_glyph => {
-                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.glyph_nodes[r.icon].glyph.items(), under) catch law.oom();
+                .picture => {
+                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.pictures[r.icon].items(), under) catch law.oom();
                     defer pic.deinit(ctx.gpa);
                     var y: i64 = 0;
                     while (y < pic.height) : (y += 1) {
@@ -2246,7 +2246,7 @@ fn glyphNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         if (p.part != .whole or p.flags.disabled or (p.object.kind != .variable and p.object.kind != .vi_server_reference)) continue;
         var end = k + 1;
         const holder = p.object.as.node.terminals.items()[0];
-        while (end < paints.len and (paints[end].object == p.object or paints[end].object == holder) and (paints[end].part == .fill or paints[end].part == .node_glyph or paints[end].part == .pattern or paints[end].part == .row_arrow)) end += 1;
+        while (end < paints.len and (paints[end].object == p.object or paints[end].object == holder) and (paints[end].part == .fill or paints[end].part == .picture or paints[end].part == .pattern or paints[end].part == .row_arrow)) end += 1;
         if (end == k + 1) continue;
         const a = p.object.area;
         if (end == paints.len or paints[end].part != .text) continue;
@@ -2276,8 +2276,8 @@ const IconTerminalPicture = struct {
             const x0 = r.rect.left - a.left;
             const y0 = r.rect.top - a.top;
             switch (r.part) {
-                .control_icon => {
-                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.control_icons[r.icon].png.items(), white) catch law.oom();
+                .picture => {
+                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.pictures[r.icon].items(), white) catch law.oom();
                     defer pic.deinit(ctx.gpa);
                     var y: i64 = 0;
                     while (y < pic.height) : (y += 1) {
@@ -2337,7 +2337,7 @@ fn iconTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     for (paints, 0..) |p, k| {
         if (p.part != .whole or p.flags.disabled or !(p.object.class == .icon_constant or p.object.class == .panel_terminal and p.object.obj_flags.terminal_holder.view_as_icon)) continue;
         var end = k + 1;
-        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .control_icon or paints[end].part == .pattern)) end += 1;
+        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .picture or paints[end].part == .pattern)) end += 1;
         if (end == k + 1) continue;
         const picture: IconTerminalPicture = .of(ctx, &inflater, paints[k..end]);
         ctx.judged += 1;

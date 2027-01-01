@@ -639,8 +639,7 @@ class FunctionIconArt {
 
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
-final Map<int, FunctionIconArt> _controlIconArt = {};
-final Map<int, FunctionIconArt> _nodeGlyphArt = {};
+final Map<int, FunctionIconArt> _pictureArt = {};
 
 FunctionIconArt functionIconArt(int row) => _functionIconArt[row] ??=
     FunctionIconArt.of(lwCatalog.functionIcons[row].png);
@@ -1376,13 +1375,13 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.functionIcon:
         _paintFunctionIcon(canvas, item, object, stampedIcons);
         return;
-      case LwPaintPart.controlIcon:
+      case LwPaintPart.picture:
         _paintPicture(
           canvas,
           item,
           object,
-          _controlIconArt[item.icon] ??= FunctionIconArt.of(
-            lwCatalog.controlIcons[item.icon].png,
+          _pictureArt[item.icon] ??= FunctionIconArt.of(
+            lwCatalog.pictures[item.icon],
           ),
         );
         return;
@@ -1397,16 +1396,6 @@ class BdDiagramPainter extends CustomPainter {
         return;
       case LwPaintPart.pattern:
         _paintPattern(canvas, item);
-        return;
-      case LwPaintPart.nodeGlyph:
-        _paintPicture(
-          canvas,
-          item,
-          object,
-          _nodeGlyphArt[item.icon] ??= FunctionIconArt.of(
-            lwCatalog.glyphNodes[item.icon].glyph,
-          ),
-        );
         return;
       case LwPaintPart.whole:
     }

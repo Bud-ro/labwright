@@ -1190,7 +1190,7 @@ fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
             const h: i16 = @intCast(size.height);
             const left: i16 = @intCast(q.area.left + @divTrunc(width(q.area) - w, 2));
             const bottom: i16 = @intCast(q.area.bottom - @divTrunc(height(q.area) - h, 2));
-            return out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom } });
+            return out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(k), .rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom } });
         }
     }
 }
@@ -1877,7 +1877,7 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
         const size = png.size(x.png.items()).?;
         const left = a.left + catalog.control_icon_at;
         const top = a.top + catalog.control_icon_at;
-        try out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
+        try out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
         break;
     }
     if (catalog.terminalFrame(.icon, 0, indicator)) |k| try placedAt(gpa, out, o, catalog.patternOf(catalog.TerminalFrame, k), a.left, a.top, p.color, flags);
@@ -1980,9 +1980,9 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
             try fill(gpa, out, o, inset(box, 1), catalog.iconFill(o.class).?);
         }
     }
-    const size = png.size(x.glyph.items()).?;
+    const size = png.size(x.png.items()).?;
     const glyph = centered(a, a.left + x.glyph_left, @intCast(size.width), @intCast(size.height));
-    try out.append(gpa, .{ .object = o, .part = .node_glyph, .icon = v.row, .flags = flags, .rect = glyph });
+    try out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(catalog.control_icons.len + v.row), .flags = flags, .rect = glyph });
     if (x.error_marks) {
         const marks = catalog.patterns[catalog.pattern(.strip_error)];
         const rows: i32 = marks.height();
@@ -2813,7 +2813,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .control_icon, .node_glyph, .pattern, .image => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }
     }
 }

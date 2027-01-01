@@ -295,8 +295,7 @@ const Set<LwObjectKind> _seesThrough = {
 }
 
 String _rowKey(LwPaint p) => switch (p.part) {
-  LwPaintPart.controlIcon ||
-  LwPaintPart.nodeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
+  LwPaintPart.picture => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon ||
   LwPaintPart.fill ||
@@ -688,7 +687,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
     final owners = _owners(paint, width, height, ox, oy);
     final iconed = {
       for (final p in paint)
-        if (p.part == LwPaintPart.controlIcon) p.object,
+        if (p.part == LwPaintPart.picture) p.object,
     };
     final mask = _mask(paint, subViIcons, table, width, height, ox, oy);
     final name = file.path.substring(corpusVi.path.length + 1);

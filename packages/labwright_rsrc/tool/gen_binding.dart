@@ -144,7 +144,7 @@ final class _Generator {
         final element = (type! as _Json)['slice'];
         if (_typedLists[element] case final list? when _ints.contains(element)) return (list, '_${element}s($a, $o)');
         final (t, e) = _read(element, 'e', 'o');
-        final at = e == '$t._(e, o)' ? '$t._' : '(int e, _Owner? o) => $e';
+        final at = RegExp(r'^([\w.]+)\(e, o\)$').firstMatch(e)?.group(1) ?? '(int e, _Owner? o) => $e';
         return ('List<$t>', 'LwSlice<$t>._($a, ${_size(element)}, $at, $o)');
       case 'array':
         final element = (type! as _Json)['array'];
