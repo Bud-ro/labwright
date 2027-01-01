@@ -908,6 +908,7 @@ typedef BdRunKey = (
   int lineCount,
   String fontFamily,
   int wrapWidth,
+  TextAlign align,
 );
 
 typedef BdGlyphKey = (
@@ -1080,6 +1081,7 @@ class BdDiagramPainter extends CustomPainter {
     String? fontFamily,
     int? maxLines,
     int wrapWidth = 0,
+    TextAlign align = TextAlign.left,
   }) {
     final family = fontFamily ?? bdTextFontFamily;
     final key = (
@@ -1091,6 +1093,7 @@ class BdDiagramPainter extends CustomPainter {
       maxLines ?? 0,
       family,
       wrapWidth,
+      align,
     );
     final cached = scene.textLayoutCache[key];
     if (cached != null) return cached;
@@ -1132,13 +1135,21 @@ class BdDiagramPainter extends CustomPainter {
         ? lines.length
         : math.min(maxLines, lines.length);
     final lineHeight = bdLineBox(fontSize);
+    final widths = [
+      for (var line = 0; line < lineCount; line++)
+        lines[line].fold(0, (w, rune) => w + glyphOf(rune).advance),
+    ];
+    final width = widths.fold(0, math.max).toDouble();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    var width = 0.0;
     for (final dimPass in [true, false]) {
       var lineTop = 0.0;
       for (var line = 0; line < lineCount; line++) {
-        var x = 0.0;
+        var x = switch (align) {
+          TextAlign.center => ((width - widths[line]) / 2).floorToDouble(),
+          TextAlign.right => width - widths[line],
+          _ => 0.0,
+        };
         for (final rune in lines[line]) {
           final slot = glyphOf(rune);
           final pen = Offset(
@@ -1148,7 +1159,6 @@ class BdDiagramPainter extends CustomPainter {
           (dimPass ? slot.dim : slot.main).paint(canvas, pen);
           x += slot.advance;
         }
-        width = math.max(width, x);
         lineTop += lineHeight;
       }
     }
@@ -2260,6 +2270,11 @@ class BdDiagramPainter extends CustomPainter {
           wrapWidth: lines > 1
               ? rect.width.toInt() - 2 * object.labelInset - 1
               : 0,
+          align: object.labelCentered
+              ? TextAlign.center
+              : object.labelRight
+              ? TextAlign.right
+              : TextAlign.left,
         );
         final centered = !selector && object.labelCentered;
         _paintText(
