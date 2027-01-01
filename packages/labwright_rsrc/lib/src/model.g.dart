@@ -2451,7 +2451,8 @@ extension type const LwTerminalHolderFlags(int bits) {
 
   /// a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
   bool get viewAsIcon => bits & 67108864 != 0;
-  int get unknown27 => bits >> 27 & 31;
+  bool get unknown27 => bits & 134217728 != 0;
+  int get unknown28 => bits >> 28 & 15;
 }
 
 extension type const LwTerminalFlags(int bits) {

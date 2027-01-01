@@ -1727,8 +1727,9 @@ typedef uint32_t lw_terminal_holder_flags;
 #define LW_TERMINAL_HOLDER_FLAGS_NODE_ROW 0x2000000u
 // a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
 #define LW_TERMINAL_HOLDER_FLAGS_VIEW_AS_ICON 0x4000000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27 0xf8000000u
-#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27_SHIFT 27
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_27 0x8000000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_28 0xf0000000u
+#define LW_TERMINAL_HOLDER_FLAGS_UNKNOWN_28_SHIFT 28
 
 typedef uint32_t lw_terminal_flags;
 // the terminal that owns the part gives its wire a value

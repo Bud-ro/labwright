@@ -2227,7 +2227,7 @@ fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, strip_height: i16, colo
     for (o.as.node.terminals.items()) |h| {
         if (h.kind != .terminal_holder) continue;
         const d = h.as.terminal_holder.dco_ref orelse continue;
-        if (d.class != .ref_error_terminal or h.obj_flags.terminal_holder.glyph_hidden) continue;
+        if (d.class != .ref_error_terminal or h.obj_flags.terminal_holder.glyph_hidden or h.obj_flags.terminal_holder.unknown_27) continue;
         const t = d.type_desc_index orelse continue;
         const ink = types.inkOf(t.*);
         const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum or ink == .tag) .strip_reference else continue;

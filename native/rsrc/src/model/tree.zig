@@ -1047,8 +1047,10 @@ pub const TerminalHolder = extern struct {
         node_row: bool = false,
         /// DRAFT: a panel terminal drawn as the icon of its control, View As Icon, not as the box of its type
         view_as_icon: bool = false,
+        // TODO: set only on unwired tag terminals of property nodes, of a few classes, whose picture LabVIEW does not draw; meaning not established.
+        unknown_27: bool = false,
         // TODO: not decoded.
-        unknown_27: u5 = 0,
+        unknown_28: u4 = 0,
     };
 
     /// DRAFT: Whether a terminal gives its wire's value or takes it, whether or not a wire ends at it. A panel

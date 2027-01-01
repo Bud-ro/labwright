@@ -848,6 +848,20 @@ const NodeRows = struct {
     }
 };
 
+const UnwiredTags = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *UnwiredTags, o: *const lw.tree.Object) void {
+        if (o.kind != .terminal_holder or !o.obj_flags.terminal_holder.unknown_27) return;
+        const h = o.as.terminal_holder;
+        const n = h.node orelse return s.ctx.fail("terminal holder {d} sets unknown_27 outside a node", .{o.oid});
+        const d = h.dco_ref orelse return s.ctx.fail("terminal holder {d} sets unknown_27 and holds no part", .{o.oid});
+        const tag = if (d.type_desc_index) |t| lw.types.inkOf(t.*) == .tag else false;
+        if (n.kind != .property_node or d.class != .ref_error_terminal or !tag or h.wire != null) s.ctx.fail("terminal holder {d} of {t} sets unknown_27 on {t}, a tag {}, wired {}", .{ o.oid, n.class, d.class, tag, h.wire != null });
+    }
+};
+
 const ControlLabels = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -1103,6 +1117,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "panel_terminals_stand_for_controls", .statement = "every panel terminal names a DCO of the front panel, for which it alone stands", .check = .{ .vi = check(PanelTerminals, true) } },
     .{ .name = "panel_terminals_named_by_controls", .statement = "the label of a panel terminal holds no text of its own: it shows the label of the control the terminal stands for, which names the terminal", .check = .{ .vi = check(PanelNames, true) } },
     .{ .name = "terminal_holders_flag_icons_and_loop_tunnels", .statement = "a terminal holder sets view_as_icon exactly where it is a panel terminal whose bounds are 38 by 38, the square of a control's icon, and loop_tunnel exactly where the part it holds is a loop tunnel", .check = .{ .vi = check(HolderFlags, true) } },
+    .{ .name = "unknown_27_on_unwired_tags", .statement = "a terminal holder sets `unknown_27` only where it is an unwired terminal of the reference of a property node, a tag", .check = .{ .vi = check(UnwiredTags, true) } },
     .{ .name = "node_rows_of_expanded_nodes", .statement = "a label that sets in_node is the label of its node and lies inside the node's area; a terminal holder sets node_row only where it is a terminal of a node whose label sets in_node or is hidden, and a node row is exactly as wide as its node", .check = .{ .vi = check(NodeRows, true) } },
     .{ .name = "label_roles", .statement = "a control has at most one label (part_role 16), and where it has a caption (part_role 82) too the caption comes first", .check = .{ .vi = check(ControlLabels, false) } },
     .{ .name = "by_name_directions", .statement = "a Bundle By Name node (class 0x63) that unbundles has exactly one sink, and one that does not exactly one source", .check = .{ .vi = check(ByName, true) } },
