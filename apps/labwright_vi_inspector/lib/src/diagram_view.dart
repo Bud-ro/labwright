@@ -11,6 +11,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwColor,
         LwColorKind,
         LwObjectClass,
+        LwObjectKind,
         LwImage,
         LwImageForm,
         LwObject,
@@ -1301,11 +1302,19 @@ class BdDiagramPainter extends CustomPainter {
             (item.rect.left - area.left).toDouble(),
             (item.rect.top - area.top).toDouble(),
           );
-          _paintCaption(canvas, object, _rgbOf(item.color));
+          _paintCaption(
+            canvas,
+            object,
+            sceneText(item.text),
+            _rgbOf(item.color),
+          );
           canvas.restore();
           return;
         }
-        if (item.text.isNotEmpty) {
+        final caption =
+            item.object.kind == LwObjectKind.label ||
+            item.object.kind == LwObjectKind.part;
+        if (item.text.isNotEmpty && !caption) {
           _paintRowText(canvas, item, item.text);
         } else if (_showsIndex(object)) {
           final run = _layoutText(
@@ -1320,7 +1329,12 @@ class BdDiagramPainter extends CustomPainter {
             Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
           );
         } else {
-          _paintCaption(canvas, object, _rgbOf(item.color));
+          _paintCaption(
+            canvas,
+            object,
+            sceneText(item.text),
+            _rgbOf(item.color),
+          );
         }
         return;
       case LwPaintPart.arrow:
@@ -1828,13 +1842,18 @@ class BdDiagramPainter extends CustomPainter {
         array!.model.control?.ddoRef != index!.model;
   }
 
-  void _paintCaption(Canvas canvas, SceneObject object, Color? ink) {
+  void _paintCaption(
+    Canvas canvas,
+    SceneObject object,
+    String shown,
+    Color? ink,
+  ) {
     {
       final selector = object.cls == LwObjectClass.caseSelectorLabel;
       if (selector || object.cls == LwObjectClass.textLabel) {
         String? text = selector
-            ? (object.text.trim().isEmpty ? null : object.text)
-            : object.text.trim();
+            ? (shown.trim().isEmpty ? null : shown)
+            : shown.trim();
         if (text == null || text.isEmpty) {
           String? constValue;
           var holdsText = false;
@@ -1910,7 +1929,7 @@ class BdDiagramPainter extends CustomPainter {
         text = null;
       } else {
         final literal = sceneDrawnConstText(object);
-        final label = object.text.trim();
+        final label = shown.trim();
         text = literal ?? (label.isNotEmpty ? label : null);
       }
       if (text == null) return;

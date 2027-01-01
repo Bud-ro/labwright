@@ -3490,10 +3490,10 @@ struct lw_paint {
   // shows, past the last where it shows none; of the text of the display of an index of such an array, the
   // index it shows
   uint32_t element;
-  // of a text row that shows a name the paint list chooses, the name: the class the strip of a property or
-  // invoke node names, the name of a row's terminal or of the event the row registers, the name of the member
-  // a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty for any other row,
-  // whose text its object gives
+  // of a text row, the text it shows where the paint list names it: the text of a label or part, the class
+  // the strip of a property or invoke node names, the name of a row's terminal or of the event the row
+  // registers, the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes`
+  // draws; empty where the row shows the value of a constant, or where the label names no text
   lw_slice_u8 text;
   // the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
   // letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire

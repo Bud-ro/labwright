@@ -127,10 +127,10 @@ pub const Paint = extern struct {
     /// further one, the place in the constant's value, its elements in row-major order, of the element the cell shows,
     /// past the last where it shows none; of the text of the display of an index of such an array, the index it shows
     element: u32 = 0,
-    /// DRAFT: of a text row that shows a name the paint list chooses, the name: the class the strip of a property or
-    /// invoke node names, the name of a row's terminal or of the event the row registers, the name of the member a By
-    /// Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty for any other row, whose text its
-    /// object gives
+    /// DRAFT: of a text row, the text it shows where the paint list names it: the text of a label or part, the class
+    /// the strip of a property or invoke node names, the name of a row's terminal or of the event the row registers,
+    /// the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where
+    /// the row shows the value of a constant, or where the label names no text
     text: Slice(u8) = .empty,
     /// DRAFT: the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
     /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of

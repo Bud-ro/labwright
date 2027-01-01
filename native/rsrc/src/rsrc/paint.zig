@@ -736,6 +736,25 @@ fn captioned(o: *const Object) bool {
     };
 }
 
+/// DRAFT: The text a label or a part shows: that of its text record, its runs in order, else of its text; where it has
+/// none and a panel terminal holds it, the name of that terminal; empty for any other object.
+fn captionText(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!Slice(u8) {
+    if (o.kind != .label and o.kind != .part) return .empty;
+    const part_of = o.as.part;
+    const own: Slice(u8) = if (part_of.text_record) |r| switch (r.runs.len) {
+        0 => .empty,
+        1 => r.runs.items()[0],
+        else => join: {
+            var all: std.ArrayList(u8) = .empty;
+            for (r.runs.items()) |run| try all.appendSlice(arena, run.items());
+            break :join .of(all.items);
+        },
+    } else part_of.text_rec_field.text;
+    if (own.len != 0) return own;
+    const owner = o.owner orelse return own;
+    return if (owner.class == .panel_terminal) owner.as.terminal_holder.name else own;
+}
+
 fn isNode(o: *const Object) bool {
     return o.kind.is(model.Node);
 }
@@ -800,12 +819,12 @@ fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, ou
     defer gpa.free(order);
     var list: std.ArrayList(Paint) = .empty;
     defer list.deinit(gpa);
-    try layOut(gpa, all, visible.items, order, &list, major);
+    try layOut(gpa, arena, all, visible.items, order, &list, major);
     annotate(all, rows, list.items);
     out.* = .fromOwnedSlice(try arena.dupe(Paint, list.items));
 }
 
-fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
+fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
     var glyph_rows: std.ArrayList(u32) = .empty;
     defer glyph_rows.deinit(gpa);
     for (rows, 0..) |r, k| {
@@ -976,6 +995,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (!captioned(rows[at].object)) continue;
         var p = rowOf(rows[at]);
         p.part = .text;
+        p.text = try captionText(arena, o);
         try out.append(gpa, p);
     }
     const end = out.items.len;

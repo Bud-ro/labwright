@@ -6553,10 +6553,10 @@ final class LwPaint extends LwView {
   /// index it shows
   int get element => _u32(address + 48);
 
-  /// of a text row that shows a name the paint list chooses, the name: the class the strip of a property or
-  /// invoke node names, the name of a row's terminal or of the event the row registers, the name of the member
-  /// a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty for any other row,
-  /// whose text its object gives
+  /// of a text row, the text it shows where the paint list names it: the text of a label or part, the class the
+  /// strip of a property or invoke node names, the name of a row's terminal or of the event the row registers,
+  /// the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty
+  /// where the row shows the value of a constant, or where the label names no text
   String get text => _text(address + 56);
 
   /// the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
