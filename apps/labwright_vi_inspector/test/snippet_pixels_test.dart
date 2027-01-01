@@ -573,6 +573,73 @@ double _covered(List<ui.Offset> polygon, int x, int y) {
   return area.abs() / 2;
 }
 
+/// The first major version of LabVIEW whose pictures draw the icons [_pointsRight] holds smoothed.
+const _softenedFrom = 16;
+
+/// Whether [art] is a triangle pointing right: the right end of its opaque region moves out and back two pixels from
+/// row to row, one pixel at most twice.
+bool _pointsRight(FunctionIconArt art) {
+  final ends = <int>[];
+  for (var y = 0; y < art.height; y++) {
+    for (var x = art.width - 1; x >= 0; x--) {
+      if (art.alpha[y * art.width + x] == 0) continue;
+      ends.add(x);
+      break;
+    }
+  }
+  var ones = 0;
+  for (var k = 1; k < ends.length; k++) {
+    final step = (ends[k] - ends[k - 1]).abs();
+    if (step != 1 && step != 2) return false;
+    if (step == 1) ones++;
+  }
+  return ends.length > 1 && ones <= 2;
+}
+
+/// The soft edge of each function icon row whose held picture [_pointsRight]: the opaque pixels that touch, by side
+/// or corner, a pixel of another color or one outside the opaque region, and the pixels outside it that touch an
+/// opaque one.
+Uint8List _softEdges(
+  List<LwPaint> paint,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) {
+  final edges = Uint8List(width * height);
+  for (final p in paint) {
+    if (p.part != LwPaintPart.functionIcon) continue;
+    final art = functionIconArt(p.icon);
+    final w = art.width, h = art.height;
+    if (!_pointsRight(art)) continue;
+    int? colorAt(int x, int y) =>
+        x < 0 || y < 0 || x >= w || y >= h || art.alpha[y * w + x] == 0
+        ? null
+        : art.rgba[(y * w + x) * 4] << 16 |
+              art.rgba[(y * w + x) * 4 + 1] << 8 |
+              art.rgba[(y * w + x) * 4 + 2];
+    for (var y = -1; y <= h; y++) {
+      for (var x = -1; x <= w; x++) {
+        final own = colorAt(x, y);
+        var soft = false;
+        for (var dy = -1; dy <= 1 && !soft; dy++) {
+          for (var dx = -1; dx <= 1 && !soft; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            final other = colorAt(x + dx, y + dy);
+            soft = own == null ? other != null : other != own;
+          }
+        }
+        if (!soft) continue;
+        final px = p.rect.left + x + ox, py = p.rect.top + y + oy;
+        if (px >= 0 && py >= 0 && px < width && py < height) {
+          edges[py * width + px] = 1;
+        }
+      }
+    }
+  }
+  return edges;
+}
+
 /// The color sets a picture draws in: each set most of whose unmasked pixels painted in a color of the set are drawn
 /// in its color.
 List<BdColorSet> colorSetsOf(
@@ -831,6 +898,13 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         if (p.part == LwPaintPart.picture) p.object,
     };
     final mask = _mask(paint, subViIcons, table, width, height, ox, oy);
+    final soft = _softEdges(paint, width, height, ox, oy);
+    final major = vi.version?.major ?? 0;
+    if (major >= _softenedFrom) {
+      for (var i = 0; i < mask.length; i++) {
+        if (soft[i] != 0) mask[i] = 1;
+      }
+    }
     final name = file.path.substring(corpusVi.path.length + 1);
     final m =
         Measured(
@@ -1219,7 +1293,7 @@ void main() {
           269,
           '18256/19588',
           3,
-          194,
+          221,
           '5897/5945',
         ),
       );
