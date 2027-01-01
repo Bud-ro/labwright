@@ -3393,8 +3393,8 @@ pub const WireInk = enum(u32) { broken = 0x000000, untyped = 0x2b2b2b };
 /// DRAFT: The colors of the braid of the error cluster inside its edges: its stripes and the gap between them.
 pub const ErrorBraid = enum(u32) { ink = 0x000000, gap = 0xffff00 };
 
-// TODO: the dots of zigzag, dotted_thick, chain_wide, the wide braids, weave, waveform and dashed wires are those
-// drawn before the pictures were measured; the pictures of their junctions do not yet agree on one rule.
+// TODO: the dots of dotted_thick, chain_wide, the wide braids, weave, waveform and dashed wires are those drawn
+// before the pictures were measured; the pictures of their junctions do not yet agree on one rule.
 pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
     .{ .look = .thick, .top = -1, .bottom = 0, .dot = .diamond },
