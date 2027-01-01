@@ -3553,49 +3553,47 @@ pub const terminal_frames = [_]TerminalFrame{
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg...ggg..............llmmmlllmm" ++
-        "gg...gg...............llllmlllmm" ++
-        "gg...gg...............llllm#llmm" ++
-        "gg...gg...............llllm##lmm" ++
-        "gg...gg...............llllm###mm" ++
-        "gg...gg...............llllm###mm" ++
-        "gg...gg...............llllm##lmm" ++
-        "gg...gg...............llllm#llmm" ++
-        "gg...gg...............llllmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmm#llmm" ++
+        "gg...gg...............lllmm##lmm" ++
+        "gg...gg...............lllmm###mm" ++
+        "gg...gg...............lllmm###mm" ++
+        "gg...gg...............lllmm##lmm" ++
+        "gg...gg...............lllmm#llmm" ++
+        "gg...gg...............lllmmlllmm" ++
         "gg...ggg..............llmmmlllmm" ++
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
     .{ .indicator = true, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllllmmmll..............ggg....g" ++
-        "mllllmllll...............gg....g" ++
-        "mlll#mllll...............gg....g" ++
-        "mlll##llll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mlll#mmlll...............gg....g" ++
+        "mlll##mlll...............gg....g" ++
         "mlll###lll...............gg....g" ++
         "mlll###lll...............gg....g" ++
-        "mlll##llll...............gg....g" ++
-        "mlll#mllll...............gg....g" ++
-        "mllllmllll...............gg....g" ++
+        "mlll##mlll...............gg....g" ++
+        "mlll#mmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
         "mllllmmmll..............ggg....g" ++
         "mlllllllll.....................g" ++
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
-    // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
     .{ .indicator = false, .look = .box, .dims = 3, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
-        "gg..gggg..............llmmmlllmm" ++
-        "gg..ggg...............llllmlllmm" ++
-        "gg..ggg...............llllm#llmm" ++
-        "gg..ggg...............llllm##lmm" ++
-        "gg..ggg...............llllm###mm" ++
-        "gg..ggg...............llllm###mm" ++
-        "gg..ggg...............llllm##lmm" ++
-        "gg..ggg...............llllm#llmm" ++
-        "gg..ggg...............llllmlllmm" ++
-        "gg..gggg..............llmmmlllmm" ++
+        "gg..gggg..............llmmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmm#llmm" ++
+        "gg..ggg...............lllmm##lmm" ++
+        "gg..ggg...............lllmm###mm" ++
+        "gg..ggg...............lllmm###mm" ++
+        "gg..ggg...............lllmm##lmm" ++
+        "gg..ggg...............lllmm#llmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..gggg..............llmmmmllmm" ++
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
