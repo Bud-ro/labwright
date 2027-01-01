@@ -514,6 +514,19 @@ const pen_period = 8;
 /// DRAFT: The color of the letter `k` of a pattern of `catalog.patterns`.
 const pattern_gray = 0x111111;
 
+/// DRAFT: The color the letter `letter` of a pattern draws in a row of color `ink`; null where it leaves the pixel,
+/// or draws a tone of `ink`, which the laws do not judge.
+fn letterInk(letter: u8, ink: u32) ?u32 {
+    return switch (letter) {
+        '#' => black,
+        'k' => pattern_gray,
+        '.' => white,
+        'r' => red,
+        'g' => ink,
+        else => null,
+    };
+}
+
 /// DRAFT: Whether `name` is the qualified name of LabVIEW Object, the class every class inherits from.
 fn rootClass(name: []const lw.Slice(u8)) bool {
     return name.len == 1 and std.mem.eql(u8, name[0].items(), "LabVIEW Object");
@@ -647,13 +660,7 @@ fn eventNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
                     const mine = q.object == node or q.object.owner == node;
                     if ((!mine or q.part != .fill) and x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :px;
                 }
-                const want: u32 = if (pat) |t| switch (t.letterAt(x - p.target_rect.left, y - p.target_rect.top)) {
-                    '#' => black,
-                    'k' => pattern_gray,
-                    '.' => white,
-                    'g' => rgbOf(p.color) orelse black,
-                    else => continue,
-                } else rgbOf(p.color) orelse continue;
+                const want: u32 = if (pat) |t| letterInk(t.letterAt(x - p.target_rect.left, y - p.target_rect.top), rgbOf(p.color) orelse black) orelse continue else rgbOf(p.color) orelse continue;
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -773,14 +780,7 @@ fn terminalPicturePixels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError
                     if (x >= l.rect.left and x < l.rect.right and y >= l.rect.top and y < l.rect.bottom) break true;
                 } else false;
                 if (over) continue;
-                const want: u32 = switch (pattern.letterAt(x - p.rect.left, y - p.rect.top)) {
-                    'g' => q.color,
-                    '#' => black,
-                    'k' => pattern_gray,
-                    '.' => white,
-                    'r' => red,
-                    else => q.fill,
-                };
+                const want = letterInk(pattern.letterAt(x - p.rect.left, y - p.rect.top), q.color) orelse q.fill;
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -1498,8 +1498,8 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
 }
 
 /// DRAFT: The letters of a panel terminal shown as a box that the pattern rows `rows` after its whole row compose:
-/// those of its frame, each pixel of its glyph painted in `color` turning to `B` and one painted in another color
-/// to `M`.
+/// those of its frame, each pixel of its glyph painted in `color` turning to `g` and one painted in another color
+/// to `m`.
 fn boxLetters(rows: []const lw.geometry.Paint, color: u32) [terminal_box_width * terminal_box_height]u8 {
     var letters: [terminal_box_width * terminal_box_height]u8 = undefined;
     const frame = rows[0];
@@ -1510,19 +1510,11 @@ fn boxLetters(rows: []const lw.geometry.Paint, color: u32) [terminal_box_width *
             var x: i64 = glyph.rect.left;
             while (x < glyph.rect.right) : (x += 1) {
                 if (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.target_rect.left, y - glyph.target_rect.top) != 'g') continue;
-                letters[@intCast((y - frame.rect.top) * terminal_box_width + x - frame.rect.left)] = if (rgbOf(glyph.color) == color) 'B' else 'M';
+                letters[@intCast((y - frame.rect.top) * terminal_box_width + x - frame.rect.left)] = if (rgbOf(glyph.color) == color) 'g' else 'm';
             }
         }
     }
     return letters;
-}
-
-fn letterColor(letter: u8, color: u32) u32 {
-    return switch (letter) {
-        'B', 'g' => color,
-        '#' => black,
-        else => white,
-    };
 }
 
 fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -1541,8 +1533,8 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
             const x = @as(i64, r.left) + @as(i64, @intCast(n % terminal_box_width));
             const y = @as(i64, r.top) + @as(i64, @intCast(n / terminal_box_width));
             const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
-            if (letter == 'M' or letter == 'm' or letter == 'l') continue;
-            if (drawn != letterColor(letter, color)) {
+            if (letter == 'm' or letter == 'l') continue;
+            if (drawn != letterInk(letter, color) orelse white) {
                 ctx.fail("panel terminal {d} of a {t} at {any} is drawn {x:0>6} at row {d} column {d}, where its picture holds {c}", .{ p.object.oid, typeCode(p.object), r, drawn, n / terminal_box_width, n % terminal_box_width, letter });
                 break;
             }
@@ -1683,68 +1675,6 @@ const IconPicture = struct {
     }
 };
 
-/// DRAFT: The picture the rows of a node that grows compose: its whole row a black border, then its fill, pieces
-/// and type glyphs; opaque throughout, its outline its edge.
-const GrownPicture = struct {
-    pixels: []u32,
-    w: i64,
-    h: i64,
-
-    fn of(gpa: std.mem.Allocator, rows: []const lw.geometry.Paint) GrownPicture {
-        const a = rows[0].object.area;
-        const g: GrownPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
-        @memset(g.pixels, rows[0].color.stored() orelse black);
-        for (rows[1..]) |r| {
-            if (r.part == .fill) {
-                g.box(r.rect, a, r.color.stored() orelse black);
-                continue;
-            }
-            const pat = lw.catalog.patterns[r.icon];
-            const columns: usize = pat.width;
-            for (pat.letters, 0..) |c, n| {
-                const ink: u32 = switch (c) {
-                    '#' => black,
-                    '.' => white,
-                    'g' => r.color.stored() orelse black,
-                    else => continue,
-                };
-                const x = r.rect.left - a.left + @as(i64, @intCast(n % columns));
-                const y = r.rect.top - a.top + @as(i64, @intCast(n / columns));
-                if (x >= 0 and y >= 0 and x < g.w and y < g.h) g.pixels[@intCast(y * g.w + x)] = ink;
-            }
-        }
-        return g;
-    }
-
-    fn box(g: GrownPicture, r: Rect, a: Rect, ink: u32) void {
-        var y: i64 = @max(r.top, a.top);
-        while (y < @min(r.bottom, a.bottom)) : (y += 1) {
-            var x: i64 = @max(r.left, a.left);
-            while (x < @min(r.right, a.right)) : (x += 1) g.pixels[@intCast((y - a.top) * g.w + x - a.left)] = ink;
-        }
-    }
-
-    fn width(g: GrownPicture) i64 {
-        return g.w;
-    }
-
-    fn height(g: GrownPicture) i64 {
-        return g.h;
-    }
-
-    fn shows(_: GrownPicture, _: i64, _: i64) bool {
-        return true;
-    }
-
-    fn color(g: GrownPicture, x: i64, y: i64) u32 {
-        return g.pixels[@intCast(y * g.w + x)];
-    }
-
-    fn outline(g: GrownPicture, x: i64, y: i64) bool {
-        return x == 0 or y == 0 or x == g.w - 1 or y == g.h - 1;
-    }
-};
-
 /// DRAFT: The phase of a picture that the patterns of `catalog.patterns` repeated from a point the file does not
 /// store share: of the offsets from the heap's origin, the one at which the pixels their rows draw are most often of
 /// the color most pixels of the same pattern and letter are; zero where no row draws one.
@@ -1798,76 +1728,95 @@ const Phases = struct {
     }
 };
 
-/// DRAFT: The border the rows that follow the whole row of a structure compose over its area, its patterns and fills
-/// in their order, each pattern repeated from the point its row names, moved by the phase of the picture where its
-/// phase is not stored; transparent where none draws.
-const BorderPicture = struct {
+/// DRAFT: The picture paint rows compose over `box` in their order: from `base`, or transparent, each fill, pattern,
+/// picture and row arrow, a pattern repeated from the point its row names moved by the phase of the picture where
+/// its phase is not stored, a picture over what lies under its top left or white; `hole` not shown, and where
+/// `edged` its edge its outline.
+const Composed = struct {
     pixels: []u32,
     box: Rect,
     w: i64,
     h: i64,
+    hole: Rect = .{},
+    edged: bool = false,
 
     const transparent = 0xff000000;
 
-    fn of(gpa: std.mem.Allocator, a: Rect, rows: []const lw.geometry.Paint, phases: Phases) BorderPicture {
-        const g: BorderPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .box = a, .w = a.right - a.left, .h = a.bottom - a.top };
-        @memset(g.pixels, transparent);
+    fn of(gpa: std.mem.Allocator, inflater: ?*internal.rsrc.zlib.Inflater, a: Rect, base: u32, rows: []const lw.geometry.Paint, phases: Phases) Composed {
+        const g: Composed = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .box = a, .w = a.right - a.left, .h = a.bottom - a.top };
+        @memset(g.pixels, base);
         for (rows) |r| {
-            const ink = r.color.stored() orelse transparent;
+            const ink = r.color.stored() orelse black;
+            if (r.part == .picture) {
+                const under = g.at(r.rect.left, r.rect.top) orelse white;
+                const pic = png.picture(gpa, inflater.?, lw.catalog.pictures[r.icon].items(), if (under == transparent) white else under) catch law.oom();
+                defer pic.deinit(gpa);
+                var y: i64 = 0;
+                while (y < pic.height) : (y += 1) {
+                    var x: i64 = 0;
+                    while (x < pic.width) : (x += 1) g.set(r.rect.left + x, r.rect.top + y, pic.at(x, y).?);
+                }
+                continue;
+            }
             var y: i64 = r.rect.top;
             while (y < r.rect.bottom) : (y += 1) {
                 var x: i64 = r.rect.left;
                 while (x < r.rect.right) : (x += 1) {
                     const c: u32 = switch (r.part) {
                         .fill => ink,
+                        .row_arrow => if (x - r.rect.left < @min(y - r.rect.top + 1, r.rect.bottom - y, r.rect.right - r.rect.left)) ink else continue,
                         .pattern => c: {
                             const p = lw.catalog.patterns[r.icon];
                             const phase = if (p.unstored_phase) phases.at else .{ 0, 0 };
-                            break :c switch (p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top)) {
-                                '#' => black,
-                                'k' => pattern_gray,
-                                '.' => white,
-                                'r' => red,
-                                'g' => ink,
-                                else => continue,
-                            };
+                            break :c letterInk(p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top), ink) orelse continue;
                         },
                         else => continue,
                     };
-                    const px = x - a.left;
-                    const py = y - a.top;
-                    if (c != transparent and px >= 0 and py >= 0 and px < g.w and py < g.h) g.pixels[@intCast(py * g.w + px)] = c;
+                    g.set(x, y, c);
                 }
             }
         }
         return g;
     }
 
-    fn width(g: BorderPicture) i64 {
+    fn at(g: Composed, x: i64, y: i64) ?u32 {
+        const px = x - g.box.left;
+        const py = y - g.box.top;
+        return if (px >= 0 and py >= 0 and px < g.w and py < g.h) g.pixels[@intCast(py * g.w + px)] else null;
+    }
+
+    fn set(g: Composed, x: i64, y: i64, c: u32) void {
+        const px = x - g.box.left;
+        const py = y - g.box.top;
+        if (px >= 0 and py >= 0 and px < g.w and py < g.h) g.pixels[@intCast(py * g.w + px)] = c;
+    }
+
+    fn width(g: Composed) i64 {
         return g.w;
     }
 
-    fn height(g: BorderPicture) i64 {
+    fn height(g: Composed) i64 {
         return g.h;
     }
 
-    fn shows(g: BorderPicture, x: i64, y: i64) bool {
+    fn shows(g: Composed, x: i64, y: i64) bool {
         if (x < 0 or y < 0 or x >= g.w or y >= g.h) return false;
+        if (x >= g.hole.left and x < g.hole.right and y >= g.hole.top and y < g.hole.bottom) return false;
         return g.pixels[@intCast(y * g.w + x)] != transparent;
     }
 
-    fn color(g: BorderPicture, x: i64, y: i64) u32 {
+    fn color(g: Composed, x: i64, y: i64) u32 {
         return g.pixels[@intCast(y * g.w + x)];
     }
 
-    fn outline(_: BorderPicture, _: i64, _: i64) bool {
-        return false;
+    fn outline(g: Composed, x: i64, y: i64) bool {
+        return g.edged and (x == 0 or y == 0 or x == g.w - 1 or y == g.h - 1);
     }
 };
 
 /// DRAFT: Where the border `picture` of `o` is drawn otherwise: of its pixels that no row of `later` but the frames
 /// of `o` covers, those not drawn in the color most pixels of their color in the picture are drawn in; and the first.
-fn mostlyMisdrawn(f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: BorderPicture) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
+fn mostlyMisdrawn(f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: Composed) struct { wrong: u32 = 0, x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } {
     const Count = struct { color: u32 = 0, drawn: [Phases.inks]struct { color: u32 = 0, count: u32 = 0 } = @splat(.{}) };
     var counts: [max_icon_colors]Count = undefined;
     var held: usize = 0;
@@ -1927,7 +1876,7 @@ fn arrayIndexes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
             if (w.object == holder and w.part == .whole) break !w.flags.disabled;
         } else false;
         if (!shown) continue;
-        const picture: BorderPicture = .of(ctx.gpa, p.object.area, paints[k..end], .{});
+        const picture: Composed = .of(ctx.gpa, null, p.object.area, Composed.transparent, paints[k..end], .{});
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         var wrong: u32 = 0;
@@ -1965,7 +1914,7 @@ fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         if (end == k + 1) continue;
         if (phases == null) phases = .of(f, paints);
         const box = if (strip) p.rect else o.area;
-        const picture: BorderPicture = .of(ctx.gpa, box, paints[if (strip) k else k + 1..end], phases.?);
+        const picture: Composed = .of(ctx.gpa, null, box, Composed.transparent, paints[if (strip) k else k + 1..end], phases.?);
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         const m = mostlyMisdrawn(f, paints[end..], o, picture);
@@ -1999,7 +1948,7 @@ const BorderTerminals = struct {
     paints: []const lw.geometry.Paint,
     later: []const lw.geometry.Paint,
     owner: *const Object,
-    picture: BorderPicture,
+    picture: Composed,
     inks: []const [2]u32,
 
     fn visit(b: *const BorderTerminals, o: *const Object) void {
@@ -2045,7 +1994,7 @@ const BorderTerminals = struct {
 
 /// DRAFT: The color the most pixels of each color of `picture` are drawn in, of those that no row of `later` but
 /// the frames of `o` covers.
-fn inkMap(gpa: std.mem.Allocator, f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: BorderPicture) [][2]u32 {
+fn inkMap(gpa: std.mem.Allocator, f: Framed, later: []const lw.geometry.Paint, o: *const Object, picture: Composed) [][2]u32 {
     var counts: std.ArrayList(struct { color: u32, drawn: u32, count: u32 }) = .empty;
     defer counts.deinit(gpa);
     var y: i64 = 0;
@@ -2092,7 +2041,7 @@ fn borderTerminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseErro
         while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;
         if (end == k + 1) continue;
         if (phases == null) phases = .of(f, paints);
-        const picture: BorderPicture = .of(ctx.gpa, o.area, paints[k + 1 .. end], phases.?);
+        const picture: Composed = .of(ctx.gpa, null, o.area, Composed.transparent, paints[k + 1 .. end], phases.?);
         defer ctx.gpa.free(picture.pixels);
         const later = paints[end..];
         var glyphless: std.ArrayList(lw.geometry.Paint) = .empty;
@@ -2121,12 +2070,7 @@ fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw
         var wrong: u32 = 0;
         var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0 } = .{};
         for (pat.letters, 0..) |letter, n| {
-            const color: u32 = switch (letter) {
-                'g' => ink,
-                '#' => black,
-                '.' => white,
-                else => continue,
-            };
+            const color = letterInk(letter, ink) orelse continue;
             const x = @as(i64, p.rect.left) + @as(i64, @intCast(n % pat.width));
             const y = @as(i64, p.rect.top) + @as(i64, @intCast(n / pat.width));
             if (coveredBy(paints[k + 1 ..], x, y)) continue;
@@ -2151,97 +2095,6 @@ fn coveredOutside(later: []const lw.geometry.Paint, o: *const Object, h: i64, v:
     return false;
 }
 
-/// DRAFT: The picture the rows of a node that `catalog.glyph_nodes` draws compose over its area: its border in the
-/// color of its whole row, then its fills, its glyph, its patterns and its arrow; the rect of its name not shown, its outline its edge.
-const GlyphPicture = struct {
-    pixels: []u32,
-    w: i64,
-    h: i64,
-    name: Rect,
-
-    fn of(ctx: *Ctx, inflater: *internal.rsrc.zlib.Inflater, rows: []const lw.geometry.Paint, name: Rect) GlyphPicture {
-        const a = rows[0].object.area;
-        const v: GlyphPicture = .{ .pixels = ctx.gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top, .name = name };
-        @memset(v.pixels, rows[0].color.stored() orelse black);
-        var under: u32 = white;
-        for (rows[1..]) |r| {
-            const x0 = r.rect.left - a.left;
-            const y0 = r.rect.top - a.top;
-            switch (r.part) {
-                .fill => {
-                    under = r.color.stored() orelse black;
-                    var y: i64 = 0;
-                    while (y < r.rect.bottom - r.rect.top) : (y += 1) {
-                        var x: i64 = 0;
-                        while (x < r.rect.right - r.rect.left) : (x += 1) v.set(x0 + x, y0 + y, under);
-                    }
-                },
-                .picture => {
-                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.pictures[r.icon].items(), under) catch law.oom();
-                    defer pic.deinit(ctx.gpa);
-                    var y: i64 = 0;
-                    while (y < pic.height) : (y += 1) {
-                        var x: i64 = 0;
-                        while (x < pic.width) : (x += 1) v.set(x0 + x, y0 + y, pic.at(x, y).?);
-                    }
-                },
-                .row_arrow => {
-                    const rh: i64 = r.rect.bottom - r.rect.top;
-                    const rw: i64 = r.rect.right - r.rect.left;
-                    var y: i64 = 0;
-                    while (y < rh) : (y += 1) {
-                        var x: i64 = 0;
-                        while (x < @min(y + 1, rh - y, rw)) : (x += 1) v.set(x0 + x, y0 + y, r.color.stored() orelse black);
-                    }
-                },
-                .pattern => {
-                    const pat = lw.catalog.patterns[r.icon];
-                    var y: i64 = 0;
-                    while (y < r.rect.bottom - r.rect.top) : (y += 1) {
-                        var x: i64 = 0;
-                        while (x < r.rect.right - r.rect.left) : (x += 1) {
-                            switch (pat.letterAt(r.rect.left + x - r.target_rect.left, r.rect.top + y - r.target_rect.top)) {
-                                '#' => v.set(x0 + x, y0 + y, black),
-                                'k' => v.set(x0 + x, y0 + y, pattern_gray),
-                                '.' => v.set(x0 + x, y0 + y, white),
-                                'g' => v.set(x0 + x, y0 + y, r.color.stored() orelse black),
-                                else => {},
-                            }
-                        }
-                    }
-                },
-                else => {},
-            }
-        }
-        return v;
-    }
-
-    fn set(v: GlyphPicture, x: i64, y: i64, ink: u32) void {
-        if (x >= 0 and y >= 0 and x < v.w and y < v.h) v.pixels[@intCast(y * v.w + x)] = ink;
-    }
-
-    fn width(v: GlyphPicture) i64 {
-        return v.w;
-    }
-
-    fn height(v: GlyphPicture) i64 {
-        return v.h;
-    }
-
-    fn shows(v: GlyphPicture, x: i64, y: i64) bool {
-        const a = v.name;
-        return !(x >= a.left and x < a.right and y >= a.top and y < a.bottom);
-    }
-
-    fn color(v: GlyphPicture, x: i64, y: i64) u32 {
-        return v.pixels[@intCast(y * v.w + x)];
-    }
-
-    fn outline(v: GlyphPicture, x: i64, y: i64) bool {
-        return x == 0 or y == 0 or x == v.w - 1 or y == v.h - 1;
-    }
-};
-
 fn glyphNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -2257,7 +2110,9 @@ fn glyphNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         const a = p.object.area;
         if (end == paints.len or paints[end].part != .text) continue;
         const name: Rect = .{ .top = paints[end].rect.top - a.top, .left = paints[end].rect.left - a.left, .bottom = paints[end].rect.bottom - a.top, .right = paints[end].rect.right - a.left };
-        const picture: GlyphPicture = .of(ctx, &inflater, paints[k..end], name);
+        var picture: Composed = .of(ctx.gpa, &inflater, a, p.color.stored() orelse black, paints[k + 1 .. end], .{});
+        picture.hole = name;
+        picture.edged = true;
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         const m = misdrawn(f, paints[end..], null, a.left, a.top, picture);
@@ -2266,73 +2121,8 @@ fn glyphNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     if (ctx.judged == 0) ctx.skip();
 }
 
-/// DRAFT: The picture the rows of a panel terminal shown as the icon of its control compose over its area: the
-/// picture of its control, the letters of its frame and the picture of its type; transparent where none draws,
-/// its outline its edge.
-const IconTerminalPicture = struct {
-    pixels: [side * side]u32 = @splat(transparent),
-
-    const side = 38;
-    const transparent = 0xff000000;
-
-    fn of(ctx: *Ctx, inflater: *internal.rsrc.zlib.Inflater, rows: []const lw.geometry.Paint) IconTerminalPicture {
-        var t: IconTerminalPicture = .{};
-        const a = rows[0].object.area;
-        for (rows[1..]) |r| {
-            const x0 = r.rect.left - a.left;
-            const y0 = r.rect.top - a.top;
-            switch (r.part) {
-                .picture => {
-                    const pic = png.picture(ctx.gpa, inflater, lw.catalog.pictures[r.icon].items(), white) catch law.oom();
-                    defer pic.deinit(ctx.gpa);
-                    var y: i64 = 0;
-                    while (y < pic.height) : (y += 1) {
-                        var x: i64 = 0;
-                        while (x < pic.width) : (x += 1) t.set(x0 + x, y0 + y, pic.at(x, y).?);
-                    }
-                },
-                .pattern => {
-                    const pat = lw.catalog.patterns[r.icon];
-                    for (pat.letters, 0..) |c, n| {
-                        const ink: u32 = switch (c) {
-                            'g' => r.color.stored() orelse black,
-                            '.' => white,
-                            '#' => black,
-                            else => continue,
-                        };
-                        t.set(x0 + @as(i64, @intCast(n % pat.width)), y0 + @as(i64, @intCast(n / pat.width)), ink);
-                    }
-                },
-                else => {},
-            }
-        }
-        return t;
-    }
-
-    fn set(t: *IconTerminalPicture, x: i64, y: i64, ink: u32) void {
-        if (x >= 0 and y >= 0 and x < side and y < side) t.pixels[@intCast(y * side + x)] = ink;
-    }
-
-    fn width(_: IconTerminalPicture) i64 {
-        return side;
-    }
-
-    fn height(_: IconTerminalPicture) i64 {
-        return side;
-    }
-
-    fn shows(t: IconTerminalPicture, x: i64, y: i64) bool {
-        return x >= 0 and y >= 0 and x < side and y < side and t.pixels[@intCast(y * side + x)] != transparent;
-    }
-
-    fn color(t: IconTerminalPicture, x: i64, y: i64) u32 {
-        return t.pixels[@intCast(y * side + x)];
-    }
-
-    fn outline(_: IconTerminalPicture, x: i64, y: i64) bool {
-        return x == 0 or y == 0 or x == side - 1 or y == side - 1;
-    }
-};
+/// DRAFT: The side of the square a panel terminal shown as the icon of its control is drawn in.
+const icon_terminal_side = 38;
 
 fn iconTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
@@ -2345,7 +2135,10 @@ fn iconTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         var end = k + 1;
         while (end < paints.len and paints[end].object == p.object and (paints[end].part == .picture or paints[end].part == .pattern)) end += 1;
         if (end == k + 1) continue;
-        const picture: IconTerminalPicture = .of(ctx, &inflater, paints[k..end]);
+        const a = p.object.area;
+        var picture: Composed = .of(ctx.gpa, &inflater, .{ .top = a.top, .left = a.left, .bottom = a.top + icon_terminal_side, .right = a.left + icon_terminal_side }, Composed.transparent, paints[k + 1 .. end], .{});
+        defer ctx.gpa.free(picture.pixels);
+        picture.edged = true;
         ctx.judged += 1;
         const m = misdrawn(f, paints[end..], null, p.object.area.left, p.object.area.top, picture);
         if (m.wrong > 0) ctx.fail("{t} {d} of {t} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ p.object.class, p.object.oid, if (p.object.class == .panel_terminal) controlClass(p.object) else p.object.class, p.object.area, m.wrong, m.drawn, m.x, m.y, m.color });
@@ -2362,7 +2155,7 @@ fn constantBoxes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         var end = k + 1;
         while (end < paints.len and paints[end].object == p.object and (paints[end].part == .fill or paints[end].part == .pattern)) end += 1;
         if (end == k + 1) continue;
-        const picture: BorderPicture = .of(ctx.gpa, p.object.area, paints[k + 1 .. end], .{});
+        const picture: Composed = .of(ctx.gpa, null, p.object.area, Composed.transparent, paints[k + 1 .. end], .{});
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         const m = misdrawn(f, paints[end..], null, p.object.area.left, p.object.area.top, picture);
@@ -2436,7 +2229,8 @@ fn grownIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
         if (p.part != .whole or p.flags.disabled or lw.catalog.growNode(p.object.class) == null) continue;
         var end = k + 1;
         while (end < paints.len and paints[end].object == p.object and (paints[end].part == .fill or paints[end].part == .pattern)) end += 1;
-        const picture: GrownPicture = .of(ctx.gpa, paints[k..end]);
+        var picture: Composed = .of(ctx.gpa, null, p.object.area, p.color.stored() orelse black, paints[k + 1 .. end], .{});
+        picture.edged = true;
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
         const m = misdrawn(f, paints[end..], null, p.object.area.left, p.object.area.top, picture);
