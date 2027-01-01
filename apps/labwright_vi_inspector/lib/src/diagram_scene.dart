@@ -328,6 +328,7 @@ final class SceneObject {
   LwTextMode? get _mode => _textOf(model)?.mode;
   bool get labelHidden => model.objFlagsLabel?.hidden ?? false;
   bool get labelCentered => _textLabel && (_mode?.centered ?? false);
+  bool get labelRight => _textLabel && (_mode?.right ?? false);
   int get labelInset => _textLabel && (_mode?.inset ?? false)
       ? _wideLabelInset
       : scenePlainLabelInset;

@@ -2141,8 +2141,10 @@ typedef uint8_t lw_headings;
 #define LW_HEADINGS_UNKNOWN_4_SHIFT 4
 
 typedef uint32_t lw_text_mode;
-#define LW_TEXT_MODE_UNKNOWN_0 0x1fu
+#define LW_TEXT_MODE_UNKNOWN_0 0xfu
 #define LW_TEXT_MODE_UNKNOWN_0_SHIFT 0
+// the text is aligned to the right of its bounds
+#define LW_TEXT_MODE_RIGHT 0x10u
 // the text is centered in its bounds
 #define LW_TEXT_MODE_CENTERED 0x20u
 #define LW_TEXT_MODE_UNKNOWN_6 0x7fffc0u

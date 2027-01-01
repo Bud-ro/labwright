@@ -2965,7 +2965,10 @@ extension type const LwHeadings(int bits) {
 }
 
 extension type const LwTextMode(int bits) {
-  int get unknown0 => bits >> 0 & 31;
+  int get unknown0 => bits >> 0 & 15;
+
+  /// the text is aligned to the right of its bounds
+  bool get right => bits & 16 != 0;
 
   /// the text is centered in its bounds
   bool get centered => bits & 32 != 0;

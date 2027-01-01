@@ -1607,10 +1607,12 @@ pub const Text = extern struct {
     /// DRAFT: the runs of characters drawn in one font and color, ascending by start
     runs: Slice(FontRun) = .empty,
 
-    // TODO: what the bits named unknown_N mean is not known; centered and inset are read as the inspector draws
-    // labels to match LabVIEW's renders of snippets, which no corpus law establishes.
+    // TODO: what the bits named unknown_N mean is not known; right, centered and inset are read as the inspector
+    // draws labels to match LabVIEW's renders of snippets, which no corpus law establishes.
     pub const Mode = packed struct(u32) {
-        unknown_0: u5 = 0,
+        unknown_0: u4 = 0,
+        /// DRAFT: the text is aligned to the right of its bounds
+        right: bool = false,
         /// DRAFT: the text is centered in its bounds
         centered: bool = false,
         unknown_6: u17 = 0,

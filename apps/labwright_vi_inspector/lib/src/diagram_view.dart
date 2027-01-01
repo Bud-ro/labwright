@@ -2269,6 +2269,11 @@ class BdDiagramPainter extends CustomPainter {
               ? Offset(rect.left + 1, bdCenteredTextTop(rect, run.height))
               : centered
               ? Offset(bdCenteredLabelLeft(rect, run.width), rect.top + 1)
+              : object.labelRight
+              ? Offset(
+                  rect.right - object.labelInset - 1 - run.width,
+                  rect.top + 1,
+                )
               : rect.topLeft + Offset(object.labelInset.toDouble(), 1),
           clip: selector
               ? Rect.fromLTRB(rect.left, rect.top, rect.right - 4, rect.bottom)

@@ -1340,7 +1340,8 @@
    {"name":"right","bit":3,"type":"bool"},
    {"name":"unknown_4","bit":4,"type":"u4"}]},
   {"kind":"flags","name":"TextMode","c_name":"lw_text_mode","backing":"u32","fields":[
-   {"name":"unknown_0","bit":0,"type":"u5"},
+   {"name":"unknown_0","bit":0,"type":"u4"},
+   {"name":"right","bit":4,"type":"bool","doc":"the text is aligned to the right of its bounds"},
    {"name":"centered","bit":5,"type":"bool","doc":"the text is centered in its bounds"},
    {"name":"unknown_6","bit":6,"type":"u17"},
    {"name":"inset","bit":23,"type":"bool","doc":"the text is drawn two pixels in from its bounds, not one"},
