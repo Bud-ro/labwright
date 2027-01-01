@@ -20,7 +20,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaintPart,
         LwRefnumKind,
         LwTerminalHolderRole,
-        LwWireFill,
         LwWireLook,
         lwCatalog;
 import 'package:material_ui/material_ui.dart';
@@ -372,22 +371,12 @@ class BdRenderStyle {
 
   final Color booleanGreen;
 
-  /// The offset from the heap's origin that the patterns whose phase the file does not store, the dots of a
-  /// boolean wire, the four-pixel cycles of other wires and the stripes of an error cluster's braid repeat from in
-  /// this picture.
+  /// The offset from the heap's origin that the patterns whose phase the file does not store, the textures of wires
+  /// among them, repeat from in this picture.
   final GlobalHatchOffset picturePhase;
 
   /// The offset from the heap's origin that the patterns of the pens of LabVIEW classes repeat from in this picture.
   final GlobalHatchOffset penPhase;
-
-  /// The offset along a run at which the four-pixel cycles of wires repeat at [picturePhase].
-  GlobalHatchOffset get wireCycleOffset =>
-      (x: (picturePhase.x + 2 * picturePhase.y + _cycleBase) % 4, y: 0);
-
-  /// The offset along a run at which the stripes of an error cluster's braid repeat at [picturePhase].
-  int get errorBraidPhase => (picturePhase.x + picturePhase.y + _cycleBase) % 4;
-
-  static const _cycleBase = 2;
 }
 
 const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
@@ -402,18 +391,6 @@ const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
 
-/// Whether [fill] draws at [x], [y], at the phase [phase] of the stripes of the error cluster's braid, as
-/// `catalog.WireFill` says.
-bool bdFillDraws(LwWireFill fill, int x, int y, int phase) {
-  final t = (x + y + phase) % 4;
-  return switch (fill) {
-    LwWireFill.none => false,
-    LwWireFill.stripe => t == 1 || t == 2,
-    LwWireFill.checker => t.isEven,
-    LwWireFill.sparse => t == 0,
-  };
-}
-
 int _dimChannel(int c) => math.min(_channelMax, _disabledFloor + (c >> 1));
 
 Color bdDimDisabled(Color color) {
@@ -427,27 +404,6 @@ Color bdDimDisabled(Color color) {
 }
 
 const Color kBdBrokenWireColor = Color(0xFF000000);
-const int _brokenDashCycle = 8;
-
-const Map<LwWireLook, List<int>> kBdWireStrokeCycles = {
-  LwWireLook.zigzag: [0x02, 0x06, 0x04, 0x06],
-  LwWireLook.chain: [0x04, 0x0e, 0x0a, 0x0e],
-  LwWireLook.chainWide: [0x05, 0x0f, 0x0a, 0x0f],
-  LwWireLook.braidWide: [0x09, 0x0d, 0x0f, 0x0b],
-  LwWireLook.weave: [0x02, 0x0a, 0x02, 0x0e, 0x08, 0x0a, 0x08, 0x0e],
-};
-
-const Map<LwWireLook, int> kBdWireCyclePhase = {
-  LwWireLook.zigzag: 0,
-  LwWireLook.chain: 2,
-  LwWireLook.braidWide: 1,
-};
-
-/// The first and last rows across its route a wire of [look] draws in.
-(int, int) bdWireStrokeBand(LwWireLook look) {
-  final band = lwCatalog.wireBands[look.index];
-  return (band.top, band.bottom);
-}
 
 /// A pen a LabVIEW class draws its wires with, as `catalog.Pen` holds one.
 typedef BdPen = ({int foreground, int background, List<int> pattern});
@@ -515,7 +471,6 @@ class FunctionIconArt {
     required this.rgba,
     required this.alpha,
     required this.cornerAa,
-    required this.inkBounds,
     required List<Float32List> runs,
     required Int32List palette,
   }) : _runs = runs,
@@ -543,15 +498,10 @@ class FunctionIconArt {
     }
     final palette = Int32List.fromList(colors.keys.toList());
     final corners = <int>{};
-    var minX = width, minY = height, maxX = -1, maxY = -1;
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
         final i = y * width + x;
         if (alpha[i] == 0) continue;
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
         if (palette[indices[i]] != 0xffdddddd) continue;
         final onEdge =
             x == 0 ||
@@ -571,14 +521,6 @@ class FunctionIconArt {
       rgba: rgba,
       alpha: alpha,
       cornerAa: corners,
-      inkBounds: maxX < minX
-          ? null
-          : ui.Rect.fromLTRB(
-              minX.toDouble(),
-              minY.toDouble(),
-              maxX + 1.0,
-              maxY + 1.0,
-            ),
       runs: _rects(indices, width, height, palette.length),
       palette: palette,
     );
@@ -593,8 +535,6 @@ class FunctionIconArt {
   final Uint8List alpha;
 
   final Set<int> cornerAa;
-
-  final ui.Rect? inkBounds;
 
   final List<Float32List> _runs;
 
@@ -645,43 +585,6 @@ bool functionIconHit(
   final iy = (y - row.rect.top).floor();
   if (ix < 0 || iy < 0 || ix >= art.width || iy >= art.height) return false;
   return art.alpha[iy * art.width + ix] > 0;
-}
-
-int? functionIconInkEdge(
-  LwPaint row, {
-  required bool horizontal,
-  required int cross,
-  required int sign,
-}) {
-  final art = functionIconArt(row.icon);
-  final left = row.rect.left, top = row.rect.top;
-  if (horizontal) {
-    final iy = cross - top;
-    if (iy < 0 || iy >= art.height) return null;
-    final base = iy * art.width;
-    if (sign >= 0) {
-      for (var ix = 0; ix < art.width; ix++) {
-        if (art.alpha[base + ix] > 0) return left + ix;
-      }
-    } else {
-      for (var ix = art.width - 1; ix >= 0; ix--) {
-        if (art.alpha[base + ix] > 0) return left + ix + 1;
-      }
-    }
-    return null;
-  }
-  final ix = cross - left;
-  if (ix < 0 || ix >= art.width) return null;
-  if (sign >= 0) {
-    for (var iy = 0; iy < art.height; iy++) {
-      if (art.alpha[iy * art.width + ix] > 0) return top + iy;
-    }
-  } else {
-    for (var iy = art.height - 1; iy >= 0; iy--) {
-      if (art.alpha[iy * art.width + ix] > 0) return top + iy + 1;
-    }
-  }
-  return null;
 }
 
 /// The opaque pixels of [indices] as rectangles of one palette index each, grouped by that
@@ -1960,70 +1863,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  late final List<(Rect, LwPaint)> _iconNodes = [
-    for (final MapEntry(key: o, value: row)
-        in scene.table.functionIcons.entries)
-      if (o.bounds case final b?) (b.shift(-origin), row),
-  ];
-
-  (Rect, LwPaint)? _artBox(Rect? anchor) {
-    if (anchor == null) return null;
-    final box = anchor.shift(-origin);
-    for (final node in _iconNodes) {
-      if (node.$1 == box) return node;
-    }
-    return null;
-  }
-
-  Rect? _inkRect(LwPaint row) =>
-      functionIconArt(row.icon).inkBounds?.shift(_paintRect(row).topLeft);
-
-  int? _inkEdgeAt(LwPaint row, bool horizontal, Offset p, int sign) =>
-      functionIconInkEdge(
-        row,
-        horizontal: horizontal,
-        cross: (horizontal ? p.dy + origin.dy : p.dx + origin.dx).floor(),
-        sign: sign,
-      );
-
-  void _meetArt(LwObject wire, List<List<Offset>> legs) {
-    final ends = [
-      for (final t in wire.wire!.terminals)
-        if (t != null) t,
-    ];
-    if (legs.length != 1 || legs.single.length < 2 || ends.length < 2) {
-      return;
-    }
-    final leg = legs.single;
-    final at = leg.length - 1;
-    final p = leg[at], q = leg[at - 1];
-    final horizontal = p.dy == q.dy;
-    if (!horizontal && p.dx != q.dx) return;
-    final d = (horizontal ? p.dx - q.dx : p.dy - q.dy).sign.toInt();
-    if (d == 0) return;
-    final node = _artBox(sceneAnchor(ends.last));
-    if (node == null) return;
-    final (box, row) = node;
-    final along = horizontal ? p.dx : p.dy;
-    final lo = horizontal ? box.left : box.top;
-    final hi = (horizontal ? box.right : box.bottom) - 1;
-    final cross = horizontal ? p.dy : p.dx;
-    if (cross < (horizontal ? box.top : box.left) ||
-        cross >= (horizontal ? box.bottom : box.right) ||
-        along <= lo ||
-        along >= hi) {
-      return;
-    }
-    final edge = _inkEdgeAt(row, horizontal, p, d);
-    final ink = _inkRect(row) ?? box;
-    final target = edge != null
-        ? edge - (horizontal ? origin.dx : origin.dy)
-        : horizontal
-        ? ink.center.dx
-        : ink.center.dy;
-    leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
-  }
-
   ({Color color, bool disabled}) _wireInk(
     LwPaint item,
     LwObject wire,
@@ -2046,37 +1885,8 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   void _drawSceneWire(Canvas canvas, LwPaint item, SceneObject object) {
-    final wire = item.object;
-    final style = LwWireLook.of(item.icon);
-    if (style == LwWireLook.pens) {
+    if (LwWireLook.of(item.icon) == LwWireLook.pens) {
       _drawPens(canvas, item, object);
-      return;
-    }
-    final (:color, disabled: _) = _wireInk(item, wire, object);
-    final legs = <List<Offset>>[];
-    final junctions = {
-      for (final point in wire.wire!.junctions) scenePoint(point) - origin,
-    };
-    for (final segment in wire.wire!.segments) {
-      final from = scenePoint(segment.from) - origin;
-      final to = scenePoint(segment.to) - origin;
-      if (legs.isEmpty || legs.last.last != from) {
-        legs.add([from]);
-      }
-      legs.last.add(to);
-    }
-    legs.removeWhere((leg) => leg.every((p) => p == leg.first));
-    if (junctions.isEmpty) _meetArt(wire, legs);
-    final fill = _solidNoAa(color);
-    _strokeWireLegs(canvas, fill, style, legs, junctions.toList());
-    for (final junction in junctions) {
-      _drawWireJunctionDot(
-        canvas,
-        junction,
-        fill,
-        bdWireStrokeBand(style),
-        style: style,
-      );
     }
   }
 
@@ -2122,340 +1932,6 @@ class BdDiagramPainter extends CustomPainter {
           );
         }
       }
-    }
-  }
-
-  void _strokeWireLegs(
-    Canvas canvas,
-    Paint fill,
-    LwWireLook style,
-    List<List<Offset>> legs,
-    List<Offset> junctions,
-  ) {
-    final (bandLo, bandHi) = bdWireStrokeBand(style);
-    for (final leg in legs) {
-      for (var segmentIndex = 1; segmentIndex < leg.length; segmentIndex++) {
-        final start = leg[segmentIndex - 1], end = leg[segmentIndex];
-        if (start == end) continue;
-        final horizontal = start.dy == end.dy;
-        var runLo =
-            (horizontal
-                    ? math.min(start.dx, end.dx)
-                    : math.min(start.dy, end.dy))
-                .floor();
-        var runHi =
-            (horizontal
-                    ? math.max(start.dx, end.dx)
-                    : math.max(start.dy, end.dy))
-                .floor();
-        final cross = (horizontal ? start.dy : start.dx).floor();
-        if (const {
-              LwWireLook.thin,
-              LwWireLook.thick,
-              LwWireLook.dotted,
-              LwWireLook.zigzag,
-              LwWireLook.chain,
-              LwWireLook.chainWide,
-            }.contains(style) ||
-            (style == LwWireLook.braid && horizontal)) {
-          for (final neighbor in [
-            if (segmentIndex >= 2) leg[segmentIndex - 2],
-            if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
-          ]) {
-            final nCross = (horizontal ? neighbor.dx : neighbor.dy).floor();
-            if (nCross + bandLo < runLo) runLo = nCross + bandLo;
-            if (nCross + bandHi > runHi) runHi = nCross + bandHi;
-          }
-        }
-        if (style == LwWireLook.braid && !horizontal) {
-          for (final neighbor in [
-            if (segmentIndex >= 2) leg[segmentIndex - 2],
-            if (segmentIndex + 1 < leg.length) leg[segmentIndex + 1],
-          ]) {
-            final nCross = (horizontal ? neighbor.dx : neighbor.dy).floor();
-            if ((nCross - runLo).abs() <= 1) runLo = nCross + 2;
-            if ((runHi - nCross).abs() <= 1) runHi = nCross - 2;
-          }
-        }
-        if (style == LwWireLook.braid && horizontal) {
-          for (final (vertex, other) in [
-            if (segmentIndex >= 2) (start, end),
-            if (segmentIndex + 1 < leg.length) (end, start),
-          ]) {
-            final bendX = vertex.dx.floor();
-            final farX = bendX - (other.dx > vertex.dx ? 1 : -1);
-            final isJunction = junctions.any(
-              (junction) =>
-                  junction.dx.floor() == bendX && junction.dy.floor() == cross,
-            );
-            if (!isJunction) {
-              canvas.drawRect(
-                Rect.fromLTWH(farX * 1.0, cross * 1.0, 1, 1),
-                fill,
-              );
-            }
-          }
-        }
-        _strokeRun(canvas, fill, style, horizontal, runLo, runHi, cross);
-      }
-    }
-  }
-
-  void _drawWireJunctionDot(
-    Canvas canvas,
-    Offset center,
-    Paint fill,
-    (int, int) band, {
-    LwWireLook? style,
-  }) {
-    final cx = center.dx.floorToDouble();
-    final cy = center.dy.floorToDouble();
-    final ox = origin.dx.round(), oy = origin.dy.round();
-    final (bandLo, bandHi) = band;
-    if (style == LwWireLook.braid || style == LwWireLook.errorBraid) {
-      if (style == LwWireLook.errorBraid) {
-        final olive = _solidNoAa(const Color(0xFF7F7F00));
-        final yellow = _solidNoAa(const Color(0xFFFFFF00));
-        final black = _solidNoAa(Colors.black);
-        const rows = ['o###o', '###W#', 'WWWWW', 'WWWWW', 'o###o', '.ooo.'];
-        for (var r = 0; r < rows.length; r++) {
-          for (var c = 0; c < 5; c++) {
-            final ch = rows[r][c];
-            if (ch == '.') continue;
-            final x = (cx + ox - 2 + c).toInt(), y = (cy + oy - 2 + r).toInt();
-            final paint = ch == 'o'
-                ? olive
-                : ch == '#'
-                ? black
-                : (bdFillDraws(
-                        LwWireFill.stripe,
-                        x,
-                        y,
-                        this.style.errorBraidPhase,
-                      )
-                      ? black
-                      : yellow);
-            canvas.drawRect(Rect.fromLTWH(cx - 2 + c, cy - 2 + r, 1, 1), paint);
-          }
-        }
-      } else {
-        final white = _solidNoAa(Colors.white);
-        const taper = [
-          '...###...',
-          '..#####..',
-          '#########',
-          '.........',
-          '#########',
-          '..#####..',
-          '...###...',
-        ];
-        for (var r = 0; r < taper.length; r++) {
-          final dy = r - 3;
-          for (var c = 0; c < 9; c++) {
-            if (taper[r][c] == '.') continue;
-            final dx = c - 4;
-            final x = (cx + ox + dx).toInt(), y = (cy + oy + dy).toInt();
-            final flank = dy == -1 || dy == 1;
-            final hole = flank && dx.abs() <= 1 && (x + y) % 4 % 3 == 0;
-            canvas.drawRect(
-              Rect.fromLTWH(cx + dx, cy + dy, 1, 1),
-              hole ? white : fill,
-            );
-          }
-        }
-      }
-      return;
-    }
-    final cycle = style == null ? null : kBdWireStrokeCycles[style];
-    final phaseBase = style == null ? null : kBdWireCyclePhase[style];
-    final capture = this.style.wireCycleOffset;
-    bool punched(int cxp, int cyp) {
-      final x = cxp + ox, y = cyp + oy;
-      if (style == LwWireLook.dotted || style == LwWireLook.dottedThick) {
-        return !_dotted(x, y);
-      }
-      if (cycle == null || phaseBase == null || cycle.length != 4) {
-        return false;
-      }
-      return (x + (((y + capture.y) & 1) << 1) + phaseBase + capture.x) % 4 ==
-          0;
-    }
-
-    final diamond =
-        style == LwWireLook.thick ||
-        (bandLo == -1 && bandHi == 0 && cycle != null && cycle.length == 4);
-    if (!diamond) {
-      for (var dy = -2; dy <= 2; dy++) {
-        for (var dx = -2; dx <= 2; dx++) {
-          if (dx.abs() == 2 && dy.abs() == 2) continue;
-          final x = (cx + dx).toInt(), y = (cy + dy).toInt();
-          if (style != LwWireLook.thin && punched(x, y)) continue;
-          canvas.drawRect(Rect.fromLTWH(cx + dx, cy + dy, 1, 1), fill);
-        }
-      }
-      return;
-    }
-    for (var dy = bandLo - 2; dy <= bandHi + 2; dy++) {
-      final outside = dy < bandLo
-          ? bandLo - dy
-          : dy > bandHi
-          ? dy - bandHi
-          : 0;
-      final reach = 2 - outside;
-      final left = cx + bandLo - reach;
-      final width = bandHi - bandLo + 1 + 2 * reach;
-      if (style == LwWireLook.thick) {
-        canvas.drawRect(
-          Rect.fromLTWH(left, cy + dy, width.toDouble(), 1),
-          fill,
-        );
-        continue;
-      }
-      for (var i = 0; i < width; i++) {
-        final x = (left + i).toInt(), y = (cy + dy).toInt();
-        final dx = x - cx.toInt();
-        bool hole;
-        if (dy >= bandLo && dy <= bandHi) {
-          hole = dx >= -2 && dx <= 1 && punched(x, y);
-        } else if (dy == bandLo - 1 || dy == bandHi + 1) {
-          hole = dx >= bandLo && dx <= bandHi && punched(x, y);
-        } else {
-          hole = false;
-        }
-        if (hole) continue;
-        canvas.drawRect(Rect.fromLTWH(left + i, cy + dy, 1, 1), fill);
-      }
-    }
-  }
-
-  /// Whether a boolean wire draws its dot at heap point [x], [y], in the phase of the picture.
-  bool _dotted(int x, int y) =>
-      (x + y + style.picturePhase.x + style.picturePhase.y).isEven;
-
-  void _strokeRun(
-    Canvas canvas,
-    Paint fill,
-    LwWireLook style,
-    bool horizontal,
-    int lo,
-    int hi,
-    int cross,
-  ) {
-    final ox = origin.dx.round(), oy = origin.dy.round();
-    final captureX = this.style.wireCycleOffset.x;
-    Rect px(int along, int band) => horizontal
-        ? Rect.fromLTWH(along.toDouble(), (cross + band).toDouble(), 1, 1)
-        : Rect.fromLTWH((cross + band).toDouble(), along.toDouble(), 1, 1);
-    Rect span(int bandLo, int bandHi) => horizontal
-        ? Rect.fromLTRB(
-            lo.toDouble(),
-            (cross + bandLo).toDouble(),
-            hi + 1.0,
-            cross + bandHi + 1.0,
-          )
-        : Rect.fromLTRB(
-            (cross + bandLo).toDouble(),
-            lo.toDouble(),
-            cross + bandHi + 1.0,
-            hi + 1.0,
-          );
-    (int, int) abs(int along, int band) {
-      final canvasX = horizontal ? along : cross + band;
-      final canvasY = horizontal ? cross + band : along;
-      return (canvasX + ox, canvasY + oy);
-    }
-
-    bool stringTextureInk(int x, int y) =>
-        (x + ((y & 1) << 1) + captureX) % 4 != 0;
-
-    final band = lwCatalog.wireBands[style.index];
-    if (band.inner != LwWireFill.none) {
-      final edged = band.bottom - band.top >= 2;
-      if (edged) {
-        canvas.drawRect(span(band.top, band.top), fill);
-        canvas.drawRect(span(band.bottom, band.bottom), fill);
-      }
-      final first = edged ? band.top + 1 : band.top;
-      final last = edged ? band.bottom - 1 : band.bottom;
-      for (var v = lo; v <= hi; v++) {
-        for (var row = first; row <= last; row++) {
-          final (x, y) = abs(v, row);
-          if (bdFillDraws(band.inner, x, y, this.style.errorBraidPhase)) {
-            canvas.drawRect(px(v, row), fill);
-          }
-        }
-      }
-      return;
-    }
-    switch (style) {
-      case LwWireLook.thin:
-        canvas.drawRect(span(0, 0), fill);
-      case LwWireLook.thick:
-        canvas.drawRect(span(-1, 0), fill);
-      case LwWireLook.doubleLine:
-        canvas.drawRect(span(-1, -1), fill);
-        canvas.drawRect(span(1, 1), fill);
-      case LwWireLook.dashed:
-        for (var v = lo; v <= hi; v++) {
-          final (x, y) = abs(v, 0);
-          if ((x + y) % _brokenDashCycle < _brokenDashCycle ~/ 2) {
-            canvas.drawRect(px(v, 0), fill);
-          }
-        }
-      case LwWireLook.dotted:
-        for (var v = lo; v <= hi; v++) {
-          final (x, y) = abs(v, 0);
-          if (_dotted(x, y)) canvas.drawRect(px(v, 0), fill);
-        }
-      case LwWireLook.dottedThick:
-        for (var v = lo; v <= hi; v++) {
-          for (final band in const [-1, 0]) {
-            final (x, y) = abs(v, band);
-            if (_dotted(x, y)) canvas.drawRect(px(v, band), fill);
-          }
-        }
-      case LwWireLook.zigzag || LwWireLook.chain || LwWireLook.chainWide:
-        final (bandLo, bandHi) = switch (style) {
-          LwWireLook.zigzag => (-1, 0),
-          LwWireLook.chain => (-1, 1),
-          _ => (-2, 1),
-        };
-        for (var v = lo; v <= hi; v++) {
-          for (var band = bandLo; band <= bandHi; band++) {
-            final (x, y) = abs(v, band);
-            if (stringTextureInk(x, y)) canvas.drawRect(px(v, band), fill);
-          }
-        }
-      case LwWireLook.errorBraid:
-        final olive = _solidNoAa(const Color(0xFF7F7F00));
-        final yellow = _solidNoAa(const Color(0xFFFFFF00));
-        final black = _solidNoAa(Colors.black);
-        canvas.drawRect(span(-1, -1), olive);
-        canvas.drawRect(span(1, 1), olive);
-        for (var v = lo; v <= hi; v++) {
-          final (x, y) = abs(v, 0);
-          canvas.drawRect(
-            px(v, 0),
-            bdFillDraws(LwWireFill.stripe, x, y, this.style.errorBraidPhase)
-                ? black
-                : yellow,
-          );
-        }
-      default:
-        final cycle = horizontal ? kBdWireStrokeCycles[style] : null;
-        if (cycle == null) {
-          canvas.drawRect(span(0, 0), fill);
-          return;
-        }
-        for (var v = lo; v <= hi; v++) {
-          final (x, y) = abs(v, 0);
-          final mask = cycle[(x + ((y & 1) << 1) + 1) % cycle.length];
-          for (var bit = 0; bit < 5; bit++) {
-            if ((mask >> bit) & 1 != 0) {
-              canvas.drawRect(px(v, bit - 2), fill);
-            }
-          }
-        }
     }
   }
 

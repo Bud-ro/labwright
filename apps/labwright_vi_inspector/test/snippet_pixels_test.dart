@@ -603,9 +603,8 @@ BdRenderStyle? _phaseOf(
 
 const _hatchRow = 'pattern:caseStructure';
 
-String _phaseText(BdRenderStyle? s) => s == null
-    ? '0'
-    : '${s.picturePhase.x},${s.picturePhase.y}/${s.wireCycleOffset.x}/${s.errorBraidPhase}';
+String _phaseText(BdRenderStyle? s) =>
+    s == null ? '0' : '${s.picturePhase.x},${s.picturePhase.y}';
 
 Future<ui.Image> _render(
   DiagramScene table,
@@ -1129,13 +1128,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143589744,
-          5432,
+          143593520,
+          5433,
           '14240/21942',
           270,
           '18256/19588',
           3,
-          137,
+          183,
           '5897/5945',
         ),
       );

@@ -1565,21 +1565,49 @@ enum LwWireLook {
   static LwWireLook of(int value) => values[value];
 }
 
-/// Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
-/// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in
-/// every row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is
-/// even in a `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle
-/// row of the error cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
+/// Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of
+/// `catalog.patterns` for the texture. At heap point x, y with the one phase of the picture, the stripe draws
+/// where (x + y) mod 4 is 0 or 3, the checker where x + y is even, the sparse texture where (x + y) mod 4 is
+/// 2, the zigzag where (x + 2 (y mod 2)) mod 4 is not 2; the dashes, of no phase, where (x + y) mod 8 is
+/// below 4.
 enum LwWireFill {
   none,
+  solid,
   stripe,
   checker,
   sparse,
+  zigzag,
+  dashed,
+  weave,
   ;
 
   int get value => index;
 
   static LwWireFill of(int value) => values[value];
+}
+
+/// A shape drawn around a junction of a wire, as the rectangles `rects` gives.
+enum LwWireDot {
+  none,
+
+  /// five pixels square but its corners
+  plus,
+
+  /// of a band of two rows, those rows and a pixel further for each row less wide
+  diamond,
+
+  /// seven pixels square but two pixels off each corner
+  octagon,
+  square3,
+  square5,
+
+  /// the band of two rows a pixel further on either side, and its columns a row further above and below
+  zigzagCenter,
+  ;
+
+  int get value => index;
+
+  static LwWireDot of(int value) => values[value];
 }
 
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
@@ -3147,7 +3175,7 @@ final class LwCatalog extends LwView {
   int get patternLightTenths => _u32(address + 332);
 
   /// the rows across its route each look of wire draws in
-  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 8, LwCatalogWireBand._, _owner);
+  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 12, LwCatalogWireBand._, _owner);
 
   /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
   LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 352, _owner);
@@ -4111,21 +4139,49 @@ final class LwCatalogWireBandStruct extends Struct {
   @Int16()
   external int bottom;
   @Uint8()
+  external int texture;
+  @Bool()
+  external bool edged;
+  @Uint8()
   external int inner;
+  @Uint8()
+  external int dot;
+  @Uint8()
+  external int ring;
+  @Uint8()
+  external int center;
 }
 
 /// The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
-/// a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
+/// a horizontal run and the right of a vertical one, its route at 0; the texture they are drawn in, or of an
+/// `edged` band its first and last rows solid and the rows between in the gap color and then the `inner`
+/// texture; and the rectangles of the dot at each junction, the `ring` inside it an edged band draws in the
+/// inner texture's color, and the `center` drawn in the gap color and then the band's inner texture.
 final class LwCatalogWireBand extends LwView {
   LwCatalogWireBand._(super.address, super.owner) : super._();
 
   LwWireLook get look => LwWireLook.of(_u8(address));
   int get top => _i16(address + 2);
   int get bottom => _i16(address + 4);
-  LwWireFill get inner => LwWireFill.of(_u8(address + 6));
+  LwWireFill get texture => LwWireFill.of(_u8(address + 6));
+  bool get edged => _u8(address + 7) != 0;
+  LwWireFill get inner => LwWireFill.of(_u8(address + 8));
+  LwWireDot get dot => LwWireDot.of(_u8(address + 9));
+  LwWireDot get ring => LwWireDot.of(_u8(address + 10));
+  LwWireDot get center => LwWireDot.of(_u8(address + 11));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('look', look), ('top', top), ('bottom', bottom), ('inner', inner)];
+  List<(String, Object?)> get memberValues => [
+    ('look', look),
+    ('top', top),
+    ('bottom', bottom),
+    ('texture', texture),
+    ('edged', edged),
+    ('inner', inner),
+    ('dot', dot),
+    ('ring', ring),
+    ('center', center),
+  ];
 }
 
 final class LwSettingsStruct extends Struct {

@@ -846,6 +846,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
         p.target_rect = .{ .top = band.top, .bottom = band.bottom };
         try wireMargin(gpa, out, p.object, band);
         try shellRows(gpa, out, p.object, band);
+        if (band.look != .pens) try wireRows(gpa, out, p.object, p.color);
         try out.append(gpa, p);
     }
     for (order) |at| {
@@ -2874,7 +2875,13 @@ fn shellRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Objec
 }
 
 fn runFill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, g: Segment, near: i32, far: i32, past_hi: i32, past_lo: i32, color: u32) error{OutOfMemory}!void {
-    const segments = w.as.wire.segments.items();
+    const r = runRect(w.as.wire.segments.items(), g, near, far, past_hi, past_lo);
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .rect = r, .color = model.Color.of(color).? });
+}
+
+/// DRAFT: The rectangle of rows `near` to `far` across run `g` of `segments`, past an end where another run meets it
+/// `past_hi` further toward the bottom or right and `past_lo` further toward the top or left.
+fn runRect(segments: []const Segment, g: Segment, near: i32, far: i32, past_hi: i32, past_lo: i32) Rect {
     const horizontal = g.from.v == g.to.v;
     const forward = if (horizontal) g.from.h <= g.to.h else g.from.v <= g.to.v;
     const lo = if (forward) g.from else g.to;
@@ -2884,8 +2891,73 @@ fn runFill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object,
     const cross: i32 = if (horizontal) g.from.v else g.from.h;
     const a = cross + near;
     const b = cross + far + 1;
-    const r: Rect = if (horizontal) .{ .top = @intCast(a), .left = @intCast(start), .bottom = @intCast(b), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(a), .bottom = @intCast(end), .right = @intCast(b) };
-    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = w, .part = .fill, .rect = r, .color = model.Color.of(color).? });
+    return if (horizontal) .{ .top = @intCast(a), .left = @intCast(start), .bottom = @intCast(b), .right = @intCast(end) } else .{ .top = @intCast(start), .left = @intCast(a), .bottom = @intCast(end), .right = @intCast(b) };
+}
+
+/// DRAFT: The rows LabVIEW draws wire `w` with in `color`, as `catalog.WireBand` gives them for its look: along each
+/// run, past an end where another run meets it as far as the same rows of that run reach, first the rows of the
+/// band in its texture, or of an edged band solid, and the dot of each junction; then of an edged band the inner
+/// rows in the gap color and the inner texture; then the ring and center of each junction. A wire broken or of no type color draws in the color
+/// `catalog.WireInk` gives it. Of the error cluster the inner texture draws in the black and the
+/// gap in the yellow of `catalog.ErrorBraid`, of another wire in its color over its margin.
+fn wireRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, typed: model.Color) error{OutOfMemory}!void {
+    const b = catalog.wire_bands[@backingInt(wireLook(w))];
+    const color = if (typed.kind == .rgb) typed else model.Color.of(@backingInt(if (w.as.wire.broken) catalog.WireInk.broken else catalog.WireInk.untyped)).?;
+    const error_braid = b.look == .error_braid;
+    const ink = if (error_braid) model.Color.of(@backingInt(catalog.ErrorBraid.ink)).? else color;
+    const gap = model.Color.of(if (error_braid) @backingInt(catalog.ErrorBraid.gap) else marginColor(w)).?;
+    const segments = w.as.wire.segments.items();
+    const junctions = w.as.wire.junctions.items();
+    for (segments) |g| try runRows(gpa, out, w, g, b.top, b.bottom, if (b.edged) .solid else b.texture, color);
+    for (junctions) |j| try aroundRows(gpa, out, w, j, b.dot, .solid, color);
+    if (b.edged) {
+        for (segments) |g| {
+            try runRows(gpa, out, w, g, b.top + 1, b.bottom - 1, .solid, gap);
+            try runRows(gpa, out, w, g, b.top + 1, b.bottom - 1, b.inner, ink);
+        }
+    }
+    const inside = if (b.edged) b.inner else b.texture;
+    for (junctions) |j| {
+        try aroundRows(gpa, out, w, j, b.ring, .solid, if (b.inner == .none) gap else ink);
+        if (inside == .solid) continue;
+        try aroundRows(gpa, out, w, j, b.center, .solid, gap);
+        try aroundRows(gpa, out, w, j, b.center, inside, ink);
+    }
+}
+
+/// DRAFT: The row of rows `first` to `last` across run `g` of wire `w` in `texture` and `color`, as `wireRows`
+/// extends them; of a weave, whose texture repeats from the run's row, a vertical run draws its route solid.
+fn runRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, g: Segment, first: i16, last: i16, texture: catalog.WireFill, color: model.Color) error{OutOfMemory}!void {
+    if (std.meta.eql(g.from, g.to)) return;
+    const horizontal = g.from.v == g.to.v;
+    const upright_weave = texture == .weave and !horizontal;
+    const near: i16 = if (upright_weave) 0 else first;
+    const far: i16 = if (upright_weave) 0 else last;
+    const r = runRect(w.as.wire.segments.items(), g, near, far, far, -near);
+    const origin: Rect = if (texture == .weave) .{ .left = -2 * @as(i16, @intCast(@mod(g.from.v, 2))), .top = @intCast(@as(i32, g.from.v) - 1) } else .{};
+    try textured(gpa, out, w, r, if (upright_weave) .solid else texture, color, origin);
+}
+
+/// DRAFT: The rows of each rectangle of `shape` around junction `j` of wire `w` in `texture` and `color`.
+fn aroundRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, j: model.Point, shape: catalog.WireDot, texture: catalog.WireFill, color: model.Color) error{OutOfMemory}!void {
+    for (shape.rects()) |a| try textured(gpa, out, w, .{ .left = j.h + a.left, .top = j.v + a.top, .right = j.h + a.right + 1, .bottom = j.v + a.bottom + 1 }, texture, color, .{});
+}
+
+/// DRAFT: The row that draws `texture` over `r` of wire `w` in `color`: a fill where it is solid, else the pattern
+/// of the texture repeated from the top left of `origin`; none where it is none or `r` is empty.
+fn textured(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, r: Rect, texture: catalog.WireFill, color: model.Color, origin: Rect) error{OutOfMemory}!void {
+    if (!geometry.isPositive(r)) return;
+    const role: catalog.Pattern.Role = switch (texture) {
+        .none => return,
+        .solid => return out.append(gpa, .{ .object = w, .part = .fill, .rect = r, .color = color }),
+        .stripe => .wire_stripe,
+        .checker => .wire_checker,
+        .sparse => .wire_sparse,
+        .zigzag => .wire_zigzag,
+        .dashed => .wire_dashed,
+        .weave => .wire_weave,
+    };
+    try out.append(gpa, .{ .object = w, .part = .pattern, .rect = r, .icon = catalog.pattern(role), .color = color, .target_rect = origin });
 }
 
 /// DRAFT: Whether two runs of `segments` or more have an end at `p`.

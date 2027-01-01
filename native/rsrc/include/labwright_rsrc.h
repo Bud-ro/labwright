@@ -1139,17 +1139,36 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_PENS = 20,
 } lw_wire_look;
 
-// Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
-// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in
-// every row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is
-// even in a `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle
-// row of the error cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
+// Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of
+// `catalog.patterns` for the texture. At heap point x, y with the one phase of the picture, the stripe draws
+// where (x + y) mod 4 is 0 or 3, the checker where x + y is even, the sparse texture where (x + y) mod 4 is
+// 2, the zigzag where (x + 2 (y mod 2)) mod 4 is not 2; the dashes, of no phase, where (x + y) mod 8 is below
+// 4.
 typedef enum lw_wire_fill : uint8_t {
   LW_WIRE_FILL_NONE = 0,
-  LW_WIRE_FILL_STRIPE = 1,
-  LW_WIRE_FILL_CHECKER = 2,
-  LW_WIRE_FILL_SPARSE = 3,
+  LW_WIRE_FILL_SOLID = 1,
+  LW_WIRE_FILL_STRIPE = 2,
+  LW_WIRE_FILL_CHECKER = 3,
+  LW_WIRE_FILL_SPARSE = 4,
+  LW_WIRE_FILL_ZIGZAG = 5,
+  LW_WIRE_FILL_DASHED = 6,
+  LW_WIRE_FILL_WEAVE = 7,
 } lw_wire_fill;
+
+// A shape drawn around a junction of a wire, as the rectangles `rects` gives.
+typedef enum lw_wire_dot : uint8_t {
+  LW_WIRE_DOT_NONE = 0,
+  // five pixels square but its corners
+  LW_WIRE_DOT_PLUS = 1,
+  // of a band of two rows, those rows and a pixel further for each row less wide
+  LW_WIRE_DOT_DIAMOND = 2,
+  // seven pixels square but two pixels off each corner
+  LW_WIRE_DOT_OCTAGON = 3,
+  LW_WIRE_DOT_SQUARE_3 = 4,
+  LW_WIRE_DOT_SQUARE_5 = 5,
+  // the band of two rows a pixel further on either side, and its columns a row further above and below
+  LW_WIRE_DOT_ZIGZAG_CENTER = 6,
+} lw_wire_dot;
 
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
@@ -2658,12 +2677,20 @@ struct lw_catalog_pattern {
 };
 
 // The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
-// a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
+// a horizontal run and the right of a vertical one, its route at 0; the texture they are drawn in, or of an
+// `edged` band its first and last rows solid and the rows between in the gap color and then the `inner`
+// texture; and the rectangles of the dot at each junction, the `ring` inside it an edged band draws in the
+// inner texture's color, and the `center` drawn in the gap color and then the band's inner texture.
 struct lw_catalog_wire_band {
   lw_wire_look look;
   int16_t top;
   int16_t bottom;
+  lw_wire_fill texture;
+  bool edged;
   lw_wire_fill inner;
+  lw_wire_dot dot;
+  lw_wire_dot ring;
+  lw_wire_dot center;
 };
 
 struct lw_slice_stamp {
@@ -4824,6 +4851,7 @@ static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
 static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
 static_assert(sizeof(lw_wire_fill) == 1, "lw_wire_fill");
+static_assert(sizeof(lw_wire_dot) == 1, "lw_wire_dot");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -5221,12 +5249,17 @@ static_assert(offsetof(lw_catalog_pattern, width) == 0, "lw_catalog_pattern.widt
 static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
 static_assert(offsetof(lw_catalog_pattern, slant) == 24, "lw_catalog_pattern.slant");
 static_assert(offsetof(lw_catalog_pattern, unstored_phase) == 25, "lw_catalog_pattern.unstored_phase");
-static_assert(sizeof(lw_catalog_wire_band) == 8, "lw_catalog_wire_band");
+static_assert(sizeof(lw_catalog_wire_band) == 12, "lw_catalog_wire_band");
 static_assert(alignof(lw_catalog_wire_band) == 2, "lw_catalog_wire_band");
 static_assert(offsetof(lw_catalog_wire_band, look) == 0, "lw_catalog_wire_band.look");
 static_assert(offsetof(lw_catalog_wire_band, top) == 2, "lw_catalog_wire_band.top");
 static_assert(offsetof(lw_catalog_wire_band, bottom) == 4, "lw_catalog_wire_band.bottom");
-static_assert(offsetof(lw_catalog_wire_band, inner) == 6, "lw_catalog_wire_band.inner");
+static_assert(offsetof(lw_catalog_wire_band, texture) == 6, "lw_catalog_wire_band.texture");
+static_assert(offsetof(lw_catalog_wire_band, edged) == 7, "lw_catalog_wire_band.edged");
+static_assert(offsetof(lw_catalog_wire_band, inner) == 8, "lw_catalog_wire_band.inner");
+static_assert(offsetof(lw_catalog_wire_band, dot) == 9, "lw_catalog_wire_band.dot");
+static_assert(offsetof(lw_catalog_wire_band, ring) == 10, "lw_catalog_wire_band.ring");
+static_assert(offsetof(lw_catalog_wire_band, center) == 11, "lw_catalog_wire_band.center");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

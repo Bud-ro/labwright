@@ -14,7 +14,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwDocument,
         LwException,
         LwPaintPart,
-        LwWireFill,
+        LwColorKind,
         LwWireLook,
         lwCatalog;
 
@@ -45,11 +45,11 @@ class BdRaster {
   );
 }
 
-/// The phases of a picture. That the patterns the paint list repeats from a point the file does not store, the dots
-/// of boolean wires, the four-pixel cycles of other wires and the stripes of error clusters' braids share: of the
-/// offsets from the heap's origin, the one at which the reference pixels they cover are most often of the color most
-/// pixels of the same pattern and letter, or of the inked and the blank pixels of the same wire look, are; and that
-/// of the pens of LabVIEW Object, at which most reference pixels of its wires are the color its pens draw.
+/// The phases of a picture. That of the patterns the paint list repeats from a point the file does not store, the
+/// textures of wires among them: of the offsets from the heap's origin, the one at which the reference pixels they
+/// cover are most often of the color most pixels of the same pattern and letter are, a pixel of letter `g` counted
+/// only where it is near the color of its row; and that of the pens of LabVIEW Object, at which most reference pixels of
+/// its wires are the color its pens draw.
 BdRenderStyle derivePictureStyle({
   required BdScene scene,
   required BdRaster raster,
@@ -79,15 +79,8 @@ BdRenderStyle derivePictureStyle({
           !item.flags.disabled)
         item,
   ];
-  final runs = [
-    for (final item in scene.paint)
-      if (item.part == LwPaintPart.whole && item.object.wire != null)
-        if (_phased(LwWireLook.of(item.icon)) case final look?)
-          for (final g in item.object.wire!.segments)
-            if (g.from.v == g.to.v || g.from.h == g.to.h) (look, g),
-  ];
   final penPhase = _penPhase(scene, reference);
-  if (rows.isEmpty && runs.isEmpty) return BdRenderStyle(penPhase: penPhase);
+  if (rows.isEmpty) return BdRenderStyle(penPhase: penPhase);
   const period = 4;
   var best = -1;
   var phase = kNoHatchOffset;
@@ -102,6 +95,9 @@ BdRenderStyle derivePictureStyle({
 
       for (final item in rows) {
         final pattern = patterns[item.icon];
+        final ink = item.color.kind == LwColorKind.rgb
+            ? item.color.red << 16 | item.color.green << 8 | item.color.blue
+            : null;
         final letters = pattern.letters, w = pattern.width;
         final tall = pattern.slant ? 1 : letters.length ~/ w;
         final r = item.rect;
@@ -112,64 +108,10 @@ BdRenderStyle derivePictureStyle({
             final letter = pattern.slant
                 ? letters[(tx + ty) % w]
                 : letters[ty % tall * w + tx % w];
-            count(item.icon, letter, reference(x, y));
-          }
-        }
-      }
-      final style = BdRenderStyle(picturePhase: (x: dx, y: dy));
-      for (final (look, g) in runs) {
-        final horizontal = g.from.v == g.to.v;
-        final lo =
-            math.min(
-              horizontal ? g.from.h : g.from.v,
-              horizontal ? g.to.h : g.to.v,
-            ) +
-            3;
-        final hi =
-            math.max(
-              horizontal ? g.from.h : g.from.v,
-              horizontal ? g.to.h : g.to.v,
-            ) -
-            3;
-        final fill = lwCatalog.wireBands[look.index];
-        final edged = fill.bottom - fill.top >= 2;
-        final (bandLo, bandHi) = switch (look) {
-          LwWireLook.zigzag => (-1, 0),
-          LwWireLook.chain => (-1, 1),
-          LwWireLook.chainWide => (-2, 1),
-          _ when fill.inner != LwWireFill.none =>
-            edged ? (fill.top + 1, fill.bottom - 1) : (fill.top, fill.bottom),
-          _ => (0, 0),
-        };
-        for (var t = lo; t <= hi; t++) {
-          for (var band = bandLo; band <= bandHi; band++) {
-            final x = horizontal ? t : g.from.h + band;
-            final y = horizontal ? g.from.v + band : t;
-            final cycle = x + ((y & 1) << 1) + style.wireCycleOffset.x;
-            final inked = switch (look) {
-              LwWireLook.dotted => (x + y + dx + dy).isEven,
-              LwWireLook.errorBraid => bdFillDraws(
-                LwWireFill.stripe,
-                x,
-                y,
-                style.errorBraidPhase,
-              ),
-              _ when fill.inner != LwWireFill.none => bdFillDraws(
-                fill.inner,
-                x,
-                y,
-                style.errorBraidPhase,
-              ),
-              _ => cycle % 4 != 0,
-            };
             final c = reference(x, y);
-            final error = look == LwWireLook.errorBraid;
-            final expected = inked
-                ? (error ? _black : c)
-                : (error ? _yellow : _white);
-            if (c == expected) {
-              count(-1 - look.index, inked ? 'ink' : 'blank', c);
-            }
+            if (letter == 'g' && ink != null && (c == null || !_near(c, ink)))
+              continue;
+            count(item.icon, letter, c);
           }
         }
       }
@@ -185,6 +127,17 @@ BdRenderStyle derivePictureStyle({
   }
   return BdRenderStyle(picturePhase: phase, penPhase: penPhase);
 }
+
+/// Whether 0xRRGGBB colors [a] and [b] differ by no more than [_nearStep] in any channel.
+bool _near(int a, int b) {
+  for (var shift = 0; shift <= 16; shift += 8) {
+    if (((a >> shift & 0xff) - (b >> shift & 0xff)).abs() > _nearStep)
+      return false;
+  }
+  return true;
+}
+
+const _nearStep = 0x30;
 
 const _penPeriod = 8, _penInset = 3;
 
@@ -231,20 +184,6 @@ GlobalHatchOffset _penPhase(BdScene scene, int? Function(int, int) reference) {
   }
   return phase;
 }
-
-const _black = 0x000000, _yellow = 0xffff00, _white = 0xffffff;
-
-/// The looks of wire whose pixels along a run repeat at the phase of the picture, those whose band has a fill among
-/// them; null for another look.
-LwWireLook? _phased(LwWireLook look) => switch (look) {
-  LwWireLook.dotted ||
-  LwWireLook.errorBraid ||
-  LwWireLook.zigzag ||
-  LwWireLook.chain ||
-  LwWireLook.chainWide => look,
-  _ when lwCatalog.wireBands[look.index].inner != LwWireFill.none => look,
-  _ => null,
-};
 
 Future<BdRaster?> rasterizeBlockDiagram(
   DiagramScene table, {

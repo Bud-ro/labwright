@@ -2481,7 +2481,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2760,6 +2760,15 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "gg.." ++
         "..gg" },
     .error_hatch = .{ .width = 4, .slant = true, .unstored_phase = true, .letters = "  g " },
+    .wire_stripe = .{ .width = 4, .slant = true, .unstored_phase = true, .letters = "g  g" },
+    .wire_checker = .{ .width = 2, .slant = true, .unstored_phase = true, .letters = "g " },
+    .wire_sparse = .{ .width = 4, .slant = true, .unstored_phase = true, .letters = "  g " },
+    .wire_zigzag = .{ .width = 4, .unstored_phase = true, .letters = "gg g" ++
+        " ggg" },
+    .wire_dashed = .{ .width = 8, .slant = true, .letters = "gggg    " },
+    .wire_weave = .{ .width = 8, .letters = "ggg g gg" ++
+        "  g   g " ++
+        "g ggggg " },
     .case_insensitive = .{ .width = 21, .letters = "....................." ++
         "..gggg..............." ++
         ".gg..gg.............." ++
@@ -3332,37 +3341,79 @@ pub const WireLook = enum(u8) {
 };
 
 /// DRAFT: The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom
-/// of a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
-pub const WireBand = struct { look: WireLook, top: i16, bottom: i16, inner: WireFill = .none };
+/// of a horizontal run and the right of a vertical one, its route at 0; the texture they are drawn in, or of an
+/// `edged` band its first and last rows solid and the rows between in the gap color and then the `inner` texture;
+/// and the rectangles of the dot at each junction, the `ring` inside it an edged band draws in the inner texture's
+/// color, and the `center` drawn in the gap color and then the band's inner texture.
+pub const WireBand = struct { look: WireLook, top: i16, bottom: i16, texture: WireFill = .solid, edged: bool = false, inner: WireFill = .none, dot: WireDot = .plus, ring: WireDot = .none, center: WireDot = .none };
 
-/// DRAFT: Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
-/// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in every
-/// row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is even in a
-/// `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle row of the error
-/// cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
-pub const WireFill = enum(u8) { none, stripe, checker, sparse };
+/// DRAFT: Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of
+/// `catalog.patterns` for the texture. At heap point x, y with the one phase of the picture, the stripe draws where
+/// (x + y) mod 4 is 0 or 3, the checker where x + y is even, the sparse texture where (x + y) mod 4 is 2, the zigzag
+/// where (x + 2 (y mod 2)) mod 4 is not 2; the dashes, of no phase, where (x + y) mod 8 is below 4.
+pub const WireFill = enum(u8) { none, solid, stripe, checker, sparse, zigzag, dashed, weave };
 
+/// DRAFT: A rectangle around a point where runs of a wire meet, its sides as offsets from the point, inclusive.
+pub const Around = struct { left: i8, top: i8, right: i8, bottom: i8 };
+
+/// DRAFT: A shape drawn around a junction of a wire, as the rectangles `rects` gives.
+pub const WireDot = enum(u8) {
+    none,
+    /// DRAFT: five pixels square but its corners
+    plus,
+    /// DRAFT: of a band of two rows, those rows and a pixel further for each row less wide
+    diamond,
+    /// DRAFT: seven pixels square but two pixels off each corner
+    octagon,
+    square_3,
+    square_5,
+    /// DRAFT: the band of two rows a pixel further on either side, and its columns a row further above and below
+    zigzag_center,
+
+    /// DRAFT: The rectangles whose union the shape `d` is.
+    pub fn rects(d: WireDot) []const Around {
+        return switch (d) {
+            .none => &.{},
+            .plus => &.{ .{ .left = -1, .top = -2, .right = 1, .bottom = 2 }, .{ .left = -2, .top = -1, .right = 2, .bottom = 1 } },
+            .diamond => &.{ .{ .left = -1, .top = -3, .right = 0, .bottom = 2 }, .{ .left = -2, .top = -2, .right = 1, .bottom = 1 }, .{ .left = -3, .top = -1, .right = 2, .bottom = 0 } },
+            .octagon => &.{ .{ .left = -1, .top = -3, .right = 1, .bottom = 3 }, .{ .left = -2, .top = -2, .right = 2, .bottom = 2 }, .{ .left = -3, .top = -1, .right = 3, .bottom = 1 } },
+            .square_3 => &.{.{ .left = -1, .top = -1, .right = 1, .bottom = 1 }},
+            .square_5 => &.{.{ .left = -2, .top = -2, .right = 2, .bottom = 2 }},
+            .zigzag_center => &.{ .{ .left = -2, .top = -1, .right = 1, .bottom = 0 }, .{ .left = -1, .top = -2, .right = 0, .bottom = -2 }, .{ .left = -1, .top = 1, .right = 0, .bottom = 1 } },
+        };
+    }
+};
+
+// TODO: no picture has confirmed the color of a wire whose type the table gives no color.
+/// DRAFT: The color of a wire broken, whose dashes are black, and of a wire whose type the table gives no color.
+pub const WireInk = enum(u32) { broken = 0x000000, untyped = 0x2b2b2b };
+
+/// DRAFT: The colors of the braid of the error cluster inside its edges: its stripes and the gap between them.
+pub const ErrorBraid = enum(u32) { ink = 0x000000, gap = 0xffff00 };
+
+// TODO: the dots of zigzag, dotted_thick, chain_wide, the wide braids, weave, waveform and dashed wires are those
+// drawn before the pictures were measured; the pictures of their junctions do not yet agree on one rule.
 pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
-    .{ .look = .thick, .top = -1, .bottom = 0 },
-    .{ .look = .double_line, .top = -1, .bottom = 1 },
-    .{ .look = .dotted, .top = 0, .bottom = 0 },
-    .{ .look = .dotted_thick, .top = -1, .bottom = 0 },
-    .{ .look = .zigzag, .top = -1, .bottom = 0 },
-    .{ .look = .chain, .top = -1, .bottom = 1 },
-    .{ .look = .chain_wide, .top = -2, .bottom = 1 },
-    .{ .look = .braid, .top = -1, .bottom = 1, .inner = .stripe },
-    .{ .look = .braid_wide, .top = -2, .bottom = 1, .inner = .stripe },
-    .{ .look = .braid_dense, .top = -1, .bottom = 1, .inner = .checker },
-    .{ .look = .braid_dense_wide, .top = -2, .bottom = 1, .inner = .checker },
-    .{ .look = .braid_dense_wider, .top = -2, .bottom = 2, .inner = .checker },
-    .{ .look = .braid_sparse, .top = -1, .bottom = 1, .inner = .sparse },
-    .{ .look = .braid_sparse_wide, .top = -2, .bottom = 1, .inner = .sparse },
-    .{ .look = .weave, .top = -1, .bottom = 1 },
-    .{ .look = .error_braid, .top = -1, .bottom = 1 },
-    .{ .look = .waveform, .top = 0, .bottom = 0, .inner = .stripe },
-    .{ .look = .waveform_wide, .top = -1, .bottom = 0, .inner = .stripe },
-    .{ .look = .dashed, .top = 0, .bottom = 0 },
+    .{ .look = .thick, .top = -1, .bottom = 0, .dot = .diamond },
+    .{ .look = .double_line, .top = -1, .bottom = 1, .edged = true, .dot = .octagon, .ring = .plus },
+    .{ .look = .dotted, .top = 0, .bottom = 0, .texture = .checker, .center = .square_3 },
+    .{ .look = .dotted_thick, .top = -1, .bottom = 0, .texture = .checker, .center = .plus },
+    .{ .look = .zigzag, .top = -1, .bottom = 0, .texture = .zigzag, .dot = .diamond, .center = .zigzag_center },
+    .{ .look = .chain, .top = -1, .bottom = 1, .texture = .zigzag, .dot = .octagon, .center = .square_5 },
+    .{ .look = .chain_wide, .top = -2, .bottom = 1, .texture = .zigzag },
+    .{ .look = .braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
+    .{ .look = .braid_wide, .top = -2, .bottom = 1, .edged = true, .inner = .stripe },
+    .{ .look = .braid_dense, .top = -1, .bottom = 1, .edged = true, .inner = .checker, .dot = .octagon, .ring = .plus, .center = .square_3 },
+    .{ .look = .braid_dense_wide, .top = -2, .bottom = 1, .edged = true, .inner = .checker },
+    .{ .look = .braid_dense_wider, .top = -2, .bottom = 2, .edged = true, .inner = .checker },
+    .{ .look = .braid_sparse, .top = -1, .bottom = 1, .edged = true, .inner = .sparse, .dot = .octagon, .ring = .plus, .center = .square_3 },
+    .{ .look = .braid_sparse_wide, .top = -2, .bottom = 1, .edged = true, .inner = .sparse },
+    .{ .look = .weave, .top = -1, .bottom = 1, .texture = .weave },
+    .{ .look = .error_braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
+    .{ .look = .waveform, .top = 0, .bottom = 0, .texture = .stripe },
+    .{ .look = .waveform_wide, .top = -1, .bottom = 0, .texture = .stripe },
+    .{ .look = .dashed, .top = 0, .bottom = 0, .texture = .dashed },
     .{ .look = .pens, .top = -1, .bottom = 1 },
 };
 
