@@ -1463,9 +1463,7 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     switch (object.role) {
-      case SceneRole.decoration:
-        _paintDecoration(canvas, object);
-      case SceneRole.wire:
+      case SceneRole.decoration || SceneRole.wire:
         break;
       case SceneRole.structure:
         _paintStructure(
@@ -1595,18 +1593,6 @@ class BdDiagramPainter extends CustomPainter {
       a.red == b.red &&
       a.green == b.green &&
       a.blue == b.blue;
-
-  void _paintDecoration(Canvas canvas, SceneObject object) {
-    if (object.cls == LwObjectClass.attachmentArrow) {
-      return;
-    }
-    final rect = _rectOf(object);
-    final decoded =
-        bdDecodedColor(object.background) ?? bdDecodedColor(object.content);
-    if (decoded != null) {
-      canvas.drawRect(rect, Paint()..color = _dimFor(object.oid, decoded));
-    }
-  }
 
   void _paintGlyph(Canvas canvas, LwPaint item) => _drawStructureTerminal(
     canvas,

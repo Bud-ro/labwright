@@ -2120,6 +2120,31 @@ pub const control_icons = [_]ControlIcon{
     .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-453}, .png = .of(@embedFile("icons/slide_control_image453.png")) },
 };
 
+// TODO: a line or an arrow whose area is wider across runs from corner to corner; which corners, and which end of an
+// arrow holds its head where it runs up or left, are not established.
+/// DRAFT: How LabVIEW draws a decoration of a block diagram that it draws with its own image `image`: as `rings`,
+/// one pixel each inward from its edges, in its foreground, its background and its foreground; as a `line` across an
+/// area `line_width` pixels across, filled in its foreground; or as an `arrow` in its foreground along an area
+/// `arrow_side` pixels across, its shaft `arrow_shaft` pixels thick through its middle and its head at its right or
+/// bottom end as wide as each width of `arrow_head` in turn toward its tip.
+pub const Decoration = struct {
+    image: i32,
+    look: Look,
+
+    pub const Look = enum(u8) { rings, line, arrow };
+};
+
+pub const decorations = [_]Decoration{
+    .{ .image = -35, .look = .rings },
+    .{ .image = -235, .look = .line },
+    .{ .image = -502, .look = .arrow },
+};
+
+pub const line_width = 3;
+pub const arrow_side = 9;
+pub const arrow_shaft = 3;
+pub const arrow_head = [_]u8{ 9, 9, 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1 };
+
 /// DRAFT: How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
 /// which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border `border`
 /// pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left`

@@ -416,7 +416,7 @@ fn borders(rows: *Rows, visible: []const u32) void {
 fn scaffolding(rows: []const Row, at: u32) bool {
     const o = rows[at].object;
     switch (o.class) {
-        .chrome => return rows[at].image == none,
+        .chrome => return rows[at].image == none and decorationLook(o) == null,
         .pane => return true,
         .annex => if (!bounded(o)) return true,
         .io_name => if (o.owner != null and o.owner.?.class == .refnum) return true,
@@ -573,6 +573,54 @@ fn imageOf(o: *const Object, images: []const Image) u32 {
         if (i.id == id and i.form == .png and i.width == width(o.area) and i.height == height(o.area)) return @intCast(k);
     }
     return none;
+}
+
+/// DRAFT: The look `catalog.decorations` gives `o` where it is a decoration on a frame drawn with one of LabVIEW's own
+/// images; null where it is not, or the table gives its image none.
+fn decorationLook(o: *const Object) ?catalog.Decoration.Look {
+    if (o.kind != .part or o.class != .chrome or o.owner == null or o.owner.?.kind != .frame) return null;
+    for (catalog.decorations) |d| {
+        if (d.image == o.as.part.graphic.image_res_id.image_res_id) return d.look;
+    }
+    return null;
+}
+
+// TODO: the foreground a decoration stores as the default of its class is not decoded; black in each picture.
+/// DRAFT: The fills of `o`, a decoration on a frame drawn with one of LabVIEW's own images, in the look
+/// `catalog.decorations` gives that image; a line or an arrow whose area is wider across is not painted.
+fn decorationFills(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+    const look = decorationLook(o) orelse return;
+    const shape = o.as.part;
+    const ink = shape.fg_color.stored() orelse pure_black;
+    const a = o.area;
+    switch (look) {
+        .rings => {
+            try ring(gpa, out, o, a, 1, ink);
+            try ring(gpa, out, o, inset(a, 1), 1, shape.background_color.stored() orelse pure_black);
+            try ring(gpa, out, o, inset(a, 2), 1, ink);
+        },
+        .line => if (width(a) == catalog.line_width or height(a) == catalog.line_width) try fill(gpa, out, o, a, ink),
+        .arrow => {
+            const down = width(a) == catalog.arrow_side;
+            if (!down and height(a) != catalog.arrow_side) return;
+            const length: i16 = @intCast(if (down) height(a) else width(a));
+            const base = length - @as(i16, catalog.arrow_head.len);
+            try fill(gpa, out, o, arrowPart(a, down, (catalog.arrow_side - catalog.arrow_shaft) / 2, catalog.arrow_shaft, 0, base), ink);
+            for (catalog.arrow_head, 0..) |w, k| {
+                const at = base + @as(i16, @intCast(k));
+                try fill(gpa, out, o, arrowPart(a, down, (catalog.arrow_side - w) / 2, w, at, at + 1), ink);
+            }
+        },
+    }
+}
+
+/// DRAFT: The part of `a`, an area that runs down where `down` says and else right, `w` pixels across from `from`
+/// pixels in, and along it from `lo` to `hi` pixels past its start.
+fn arrowPart(a: Rect, down: bool, from: i16, w: i16, lo: i16, hi: i16) Rect {
+    return if (down)
+        .{ .left = a.left + from, .right = a.left + from + w, .top = a.top + lo, .bottom = a.top + hi }
+    else
+        .{ .top = a.top + from, .bottom = a.top + from + w, .left = a.left + lo, .right = a.left + hi };
 }
 
 /// DRAFT: The row `image` of `row`, which draws the image it is drawn with; null where it has none.
@@ -751,7 +799,9 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         if (r.glyph_of != none) try glyph_rows.append(gpa, @intCast(k));
     }
     for (order) |at| {
-        if (phaseOf(rows, at) == .decoration) try out.append(gpa, imaged(rows[at]) orelse rowOf(rows[at]));
+        if (phaseOf(rows, at) != .decoration) continue;
+        try out.append(gpa, imaged(rows[at]) orelse rowOf(rows[at]));
+        try decorationFills(gpa, out, rows[at].object);
     }
     var wires = visible.len;
     while (wires > 0) {

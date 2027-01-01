@@ -1726,8 +1726,9 @@ typedef enum lw_paint_part : uint8_t {
   // fg_color with its inside in its background_color, then each row of its down arrow; of a ring or an I/O
   // name under a constant, each row of the down arrow in its arrow part; of a node that grows, its area
   // inside its border, then after its pieces each side of its border; of a structure, each line and band of
-  // its border; of a selector label, each line of its strip; of a wire, before it, each run of its margin in
-  // the background beneath it
+  // its border; of a selector label, each line of its strip; of a decoration LabVIEW draws with one of its
+  // own images, each ring, line and part of an arrow of its look; of a wire, before it, each run of its
+  // margin in the background beneath it
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row

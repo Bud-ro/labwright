@@ -2444,8 +2444,9 @@ enum LwPaintPart {
   /// with its inside in its background_color, then each row of its down arrow; of a ring or an I/O name under a
   /// constant, each row of the down arrow in its arrow part; of a node that grows, its area inside its border,
   /// then after its pieces each side of its border; of a structure, each line and band of its border; of a
-  /// selector label, each line of its strip; of a wire, before it, each run of its margin in the background
-  /// beneath it
+  /// selector label, each line of its strip; of a decoration LabVIEW draws with one of its own images, each
+  /// ring, line and part of an arrow of its look; of a wire, before it, each run of its margin in the
+  /// background beneath it
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
