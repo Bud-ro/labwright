@@ -724,7 +724,7 @@
    {"name":"none","value":0},
    {"name":"left","value":1},
    {"name":"right","value":2}]},
-  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure; the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the arrows in the lesser chrome part of a ring constant, and the corner of the control of a type definition a constant holds.","values":[
+  {"kind":"enum","name":"PatternRole","c_name":"lw_pattern_role","backing":"u8","bits":8,"doc":"What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure; the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant holds; the count and iteration terminals of a loop, the count terminal of a loop that stops on a conditional terminal, and the conditional terminal.","values":[
    {"name":"film_band","value":0},
    {"name":"film_holes","value":1},
    {"name":"film_hole_end","value":2},
@@ -761,7 +761,11 @@
    {"name":"boolean_false","value":33},
    {"name":"boolean_true","value":34},
    {"name":"ring_arrows","value":35},
-   {"name":"type_definition_corner","value":36}]},
+   {"name":"type_definition_corner","value":36},
+   {"name":"loop_count","value":37},
+   {"name":"loop_count_stops","value":38},
+   {"name":"loop_iteration","value":39},
+   {"name":"conditional_stop","value":40}]},
   {"kind":"enum","name":"WireLook","c_name":"lw_wire_look","backing":"u8","bits":8,"doc":"How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.","values":[
    {"name":"thin","value":0,"doc":"a line 1 pixel wide, of a number or refnum"},
    {"name":"thick","value":1,"doc":"a line 2 pixels wide, of an array of one dimension of numbers or refnums"},
@@ -1147,7 +1151,7 @@
    {"name":"hollow","bit":1,"type":"bool","doc":"a tunnel painted hollow"},
    {"name":"center_dot","bit":2,"type":"bool","doc":"a tunnel painted with a dot in its middle"},
    {"name":"wire_terminal","bit":3,"type":"bool","doc":"a terminal on a structure's border painted as the square a wire meets"},
-   {"name":"glyph","bit":4,"type":"bool","doc":"a terminal on a structure's border painted as the picture its term_bmps names"},
+   {"name":"glyph","bit":4,"type":"bool","doc":"a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its term_bmps; of its whole row, a terminal whose picture the catalog does not hold"},
    {"name":"unused_5","bit":5,"type":"bool"},
    {"name":"label","bit":6,"type":"bool","doc":"a label of a front panel, whose text the row of the whole paints"},
    {"name":"shows_disabled","bit":7,"type":"bool","doc":"a disable structure that shows a disabled frame"},
@@ -1643,7 +1647,7 @@
    {"name":"arrow_inset","type":"u8","offset":28},
    {"name":"arrow_width","type":"u8","offset":29},
    {"name":"arrow_height","type":"u8","offset":30}]},
-  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.` white, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.","members":[
+  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.` white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.","members":[
    {"name":"role","type":{"ref":"PatternRole"},"offset":0},
    {"name":"width","type":"u8","offset":1},
    {"name":"letters","type":"text","offset":8},

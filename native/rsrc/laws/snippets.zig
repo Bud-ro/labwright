@@ -542,6 +542,7 @@ fn endsOnTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
 const dashed_least = 30;
 const dashed_most = 70;
 const black = 0x000000;
+const red = 0xff0000;
 
 /// DRAFT: The pixels of an image held as a PNG file, under the white of a block diagram; null where it does not
 /// decode.
@@ -592,11 +593,12 @@ fn nodeStrips(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
 
 fn terminalPicturePixels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
-        if (p.part != .pattern or !p.object.kind.is(lw.tree.Terminal)) continue;
+        if (p.part != .pattern or p.flags.disabled or !p.object.kind.is(lw.tree.Terminal)) continue;
         const q = for (lw.catalog.terminal_pictures) |t| {
-            if (t.term_bmps == p.object.as.terminal.term_bmps) break t;
+            if (t.term_bmps == p.object.as.terminal.term_bmps and lw.catalog.pattern(t.role) == p.icon) break t;
         } else continue;
         const pattern = lw.catalog.patterns[p.icon];
         var seen: u32 = 0;
@@ -609,7 +611,13 @@ fn terminalPicturePixels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError
                     if (x >= l.rect.left and x < l.rect.right and y >= l.rect.top and y < l.rect.bottom) break true;
                 } else false;
                 if (over) continue;
-                const want = if (pattern.letterAt(x - p.rect.left, y - p.rect.top) == 'g') q.color else q.fill;
+                const want: u32 = switch (pattern.letterAt(x - p.rect.left, y - p.rect.top)) {
+                    'g' => q.color,
+                    '#' => black,
+                    '.' => white,
+                    'r' => red,
+                    else => q.fill,
+                };
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -1083,7 +1091,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
             .fill => {
-                if (lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.class == .chrome or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array) or (p.object.kind == .control and underConstant(p.object))) continue;
+                if (p.flags.glyph or lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.class == .chrome or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array) or (p.object.kind == .control and underConstant(p.object))) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
@@ -1650,6 +1658,7 @@ const BorderPicture = struct {
                             break :c switch (p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top)) {
                                 '#' => black,
                                 '.' => white,
+                                'r' => red,
                                 'g' => ink,
                                 else => continue,
                             };
@@ -2308,7 +2317,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 55, .violations = 139, .reason = "wires of refnums of LabVIEW classes and of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
     .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 66, .violations = 164, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
     .{ .name = "snippet_node_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of each property or invoke node linked to no control is drawn in the color `catalog.strip_items` gives the kind of its items: the color most of its pixels other than black have, where 8 or more do, is that color, or that color in a palette of six steps a channel", .check = .{ .file = nodeStrips }, .expect = .{ .documents = 21, .violations = 40, .reason = "strips drawn white, of nodes of classes such as those of instrument drivers and of .NET and ActiveX, the cause not established; strips drawn in the yellows of other color sets; and nodes whose items the table does not list, each shown only beside items not shown alone" } },
-    .{ .name = "snippet_terminal_picture_pixels", .statement = "in a snippet whose picture frames its content, each picture of a terminal on the border of a structure that `catalog.terminal_pictures` composes is drawn as the paint list paints it: of the pixels of its area no later row covers, where there are 8 or more, at least 90 percent have the color its pattern gives them, or the fill where the pattern leaves them, or that color in a palette of six steps a channel", .check = .{ .file = terminalPicturePixels }, .expect = .{ .documents = 4, .violations = 4, .reason = "terminals beneath other drawing in the picture, a picture pasted over the structure and drawing at the edge of pictures that crop it" } },
+    .{ .name = "snippet_terminal_picture_pixels", .statement = "in a snippet whose picture frames its content, each picture outside a disabled frame of a terminal on the border of a structure that `catalog.terminal_pictures` composes is drawn as the paint list paints it: of the pixels of its area no later row covers, where there are 8 or more, at least 90 percent have the color its pattern gives them, or the fill where the pattern leaves them, or that color in a palette of six steps a channel", .check = .{ .file = terminalPicturePixels }, .expect = .{ .documents = 20, .violations = 29, .reason = "terminals drawn in the colors of another set; terminals beneath other drawing in the picture, a picture pasted over the structure and drawing at the edge of pictures that crop it" } },
     .{ .name = "snippet_file_images", .statement = "in a snippet whose picture frames its content, each image the paint list draws a decoration with, one the file holds in PNG form, is drawn as the file holds it: of its pixels no later row covers, where there are 8 or more, at least 90 percent have the color of that pixel of the image over white", .check = .{ .file = fileImages } },
     .{ .name = "snippet_wire_lines", .statement = "in a snippet whose picture frames its content, each shown wire drawn along its route over whose margin the paint list paints fills of other colors, the lines and the gray rows of a typed refnum around the look of the value it refers to and the two lines of a waveform, is drawn with them: of the rows of its band at the points `snippet_wire_looks` judges that such a fill paints, at least 90 percent show its color, or that color in a palette of six steps a channel", .check = .{ .file = wireLines }, .expect = .{ .documents = 4, .violations = 18, .reason = "a data value reference to a LabVIEW class, whose rows inside its lines are drawn in the color of a refnum; queues of arrays of numbers drawn in lines of the color of the number, the cause not established; and wires beside which other drawing lies" } },
     .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 63, .violations = 719, .reason = "wires drawn in the colors of another set; error clusters drawn striped; refnums of LabVIEW classes in colors of their own; queues whose lines are drawn in the color of the value they hold, the cause not established; and others for causes not established" } },

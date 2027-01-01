@@ -856,8 +856,9 @@ class BdScene {
   List<SceneObject> get drawable => ordered;
 
   late final Set<int> disabledOids = {
-    for (final o in table.drawn)
-      if (o.disabled) o.oid,
+    for (final p in table.paint)
+      if (p.flags.disabled)
+        if (table.of(p.object) case final o?) o.oid,
   };
 
   late final Rect content = sceneContentRect(
@@ -1424,10 +1425,7 @@ class BdDiagramPainter extends CustomPainter {
         return;
       case LwPaintPart.whole:
     }
-    if (flags.glyph) {
-      _paintGlyph(canvas, item);
-      return;
-    }
+    if (flags.glyph) return;
     if (flags.wireTerminal) {
       _paintWireTerminal(canvas, item);
       return;
@@ -1476,13 +1474,14 @@ class BdDiagramPainter extends CustomPainter {
     Paint? ink(String c) => switch (c) {
       '#' => _solidNoAa(_dimFor(oid, Colors.black)),
       '.' => _solidNoAa(_dimFor(oid, Colors.white)),
+      'r' => _solidNoAa(_dimFor(oid, const Color(0xFFFF0000))),
       'g' => switch (_rgbOf(item.color)) {
         final color? => _solidNoAa(_dimFor(oid, color)),
         null => null,
       },
       _ => null,
     };
-    final inks = {for (final c in ' #.g'.split('')) c: ink(c)};
+    final inks = {for (final c in ' #.rg'.split('')) c: ink(c)};
     for (var y = r.top; y < r.bottom; y++) {
       final row = (y - ay) % rows * width;
       final shift = pattern.slant ? y - ay : 0;
@@ -1569,13 +1568,6 @@ class BdDiagramPainter extends CustomPainter {
       a.red == b.red &&
       a.green == b.green &&
       a.blue == b.blue;
-
-  void _paintGlyph(Canvas canvas, LwPaint item) => _drawStructureTerminal(
-    canvas,
-    sceneRect(item.rect).shift(-origin),
-    item.object.terminal!.termBmps,
-    disabled: item.flags.disabled,
-  );
 
   void _paintCoercionDot(Canvas canvas, LwPaint item) {
     final r = sceneRect(item.rect).shift(-origin);
@@ -2662,77 +2654,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  static const _loopBlue = Color(0xFF0033CC);
-
-  static const _bmpIteration = 1;
-  static const _bmpCount = 2;
-  static const _bmpLeftShiftRegister = 3;
-  static const _bmpRightShiftRegister = 4;
-  static const _bmpCaseSelector = 5;
-  static const _bmpConditional = 192;
-
-  static const _forLoopNGlyph = (
-    origin: (4, 3),
-    rows: [
-      '#.....#',
-      '##....#',
-      '###...#',
-      '####..#',
-      '#.###.#',
-      '#..####',
-      '#...###',
-      '#....##',
-      '#.....#',
-    ],
-  );
-  static const _forLoopIGlyph = (
-    origin: (7, 4),
-    rows: ['##', '..', '##', '##', '##', '##', '##', '##', '##'],
-  );
-
-  static const _stopTerminal = [
-    'GGGGGGGGGGGGGGGG',
-    'GccccccccccccccG',
-    'GccccXXXXXXccccG',
-    'GcccXccccccXcccG',
-    'GccXccRRRRccXccG',
-    'GcXccRRRRRRccXcG',
-    'GcXcRRRRRRRRcXcG',
-    'GcXcRRRRRRRRcXcG',
-    'GcXcRRRRRRRRcXcG',
-    'GcXcRRRRRRRRcXcG',
-    'GcXccRRRRRRccXcG',
-    'GccXccRRRRccXccG',
-    'GcccXccccccXcccG',
-    'GccccXXXXXXccccG',
-    'GccccccccccccccG',
-    'GGGGGGGGGGGGGGGG',
-  ];
-
-  void _drawConditionalTerminal(
-    Canvas canvas,
-    Rect box, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    final inks = {
-      'G': _solidNoAa(dim(style.booleanGreen)),
-      'c': _solidNoAa(dim(kBdTerminalFill)),
-      'X': _solidNoAa(dim(const Color(0xFF000000))),
-      'R': _solidNoAa(dim(const Color(0xFFFF0000))),
-    };
-    for (final e in inks.entries) {
-      _stampBitmap(
-        canvas,
-        e.value,
-        _stopTerminal,
-        box.left,
-        box.top,
-        on: e.key,
-      );
-    }
-  }
-
   /// Stamps [rows] at the top left of [at]: B in [base], M and L in its tones toward white, # black and . white.
   void _stampLetters(
     Canvas canvas,
@@ -2756,113 +2677,6 @@ class BdDiagramPainter extends CustomPainter {
         at.top,
         on: letter,
       );
-    }
-  }
-
-  void _drawLoopGlyphTerminal(
-    Canvas canvas,
-    Rect box,
-    ({(int, int) origin, List<String> rows}) glyph, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    final ink = _solidNoAa(dim(const Color(0xFF0000FF)));
-    final l = box.left.roundToDouble(), t = box.top.roundToDouble();
-    canvas.drawRect(box, _solidNoAa(dim(kBdTerminalFill)));
-    canvas.drawRect(Rect.fromLTWH(l, t, 16, 2), ink);
-    canvas.drawRect(Rect.fromLTWH(l, t + 14, 16, 2), ink);
-    canvas.drawRect(Rect.fromLTWH(l, t, 2, 16), ink);
-    canvas.drawRect(Rect.fromLTWH(l + 14, t, 2, 16), ink);
-    final (ox, oy) = glyph.origin;
-    _stampBitmap(canvas, ink, glyph.rows, l + ox, t + oy);
-  }
-
-  void _drawGlyphText(Canvas canvas, Rect box, String glyph, Color color) {
-    final run = _layoutText(
-      glyph,
-      color: color,
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
-      fontStyle: FontStyle.italic,
-    );
-    _paintText(canvas, run, bdCenteredTextAnchor(box, run.size));
-  }
-
-  void _drawStructureTerminal(
-    Canvas canvas,
-    Rect box,
-    int bmp, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    {
-      if (box.width == 16 &&
-          box.height == 16 &&
-          (bmp == _bmpCount || bmp == _bmpIteration)) {
-        _drawLoopGlyphTerminal(
-          canvas,
-          box,
-          bmp == _bmpCount ? _forLoopNGlyph : _forLoopIGlyph,
-          disabled: disabled,
-        );
-        return;
-      }
-      if (box.width == 16 && box.height == 16 && bmp == _bmpConditional) {
-        _drawConditionalTerminal(canvas, box, disabled: disabled);
-        return;
-      }
-      final border = switch (bmp) {
-        _bmpConditional => dim(const Color(0xFF007F00)),
-        _ => dim(_loopBlue),
-      };
-      canvas.drawRect(box, Paint()..color = Colors.white);
-      canvas.drawRect(
-        box,
-        Paint()
-          ..color = border
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-      switch (bmp) {
-        case _bmpIteration:
-          _drawGlyphText(canvas, box, 'i', dim(_loopBlue));
-        case _bmpCount:
-          _drawGlyphText(canvas, box, 'N', dim(_loopBlue));
-        case _bmpCaseSelector:
-          _drawGlyphText(canvas, box, '?', border);
-        case _bmpLeftShiftRegister || _bmpRightShiftRegister:
-          final c = box.center;
-          final tri = bmp == _bmpLeftShiftRegister
-              ? (Path()
-                  ..moveTo(c.dx - 4, c.dy - 3)
-                  ..lineTo(c.dx + 4, c.dy - 3)
-                  ..lineTo(c.dx, c.dy + 4)
-                  ..close())
-              : (Path()
-                  ..moveTo(c.dx - 4, c.dy + 3)
-                  ..lineTo(c.dx + 4, c.dy + 3)
-                  ..lineTo(c.dx, c.dy - 4)
-                  ..close());
-          canvas.drawPath(
-            tri,
-            Paint()..color = dim(Colors.black).withValues(alpha: 0.87),
-          );
-        case _bmpConditional:
-          final c = box.center;
-          const r = 5.0;
-          final path = Path();
-          for (var k = 0; k < 8; k++) {
-            final a = (k * 45 + 22.5) * math.pi / 180;
-            final p = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
-            if (k == 0) {
-              path.moveTo(p.dx, p.dy);
-            } else {
-              path.lineTo(p.dx, p.dy);
-            }
-          }
-          path.close();
-          canvas.drawPath(path, Paint()..color = dim(const Color(0xFFCC0000)));
-      }
     }
   }
 

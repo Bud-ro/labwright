@@ -1202,8 +1202,9 @@ typedef enum lw_glyph_node_arrow : uint8_t {
 // that is small; the increment and decrement buttons of the index of an array under a constant; the timeout
 // and event data terminals on the border of an event structure; the marker of a numeric constant shown in
 // decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the
-// arrows in the lesser chrome part of a ring constant, and the corner of the control of a type definition a
-// constant holds.
+// arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a
+// constant holds; the count and iteration terminals of a loop, the count terminal of a loop that stops on a
+// conditional terminal, and the conditional terminal.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
   LW_PATTERN_ROLE_FILM_HOLES = 1,
@@ -1242,6 +1243,10 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_BOOLEAN_TRUE = 34,
   LW_PATTERN_ROLE_RING_ARROWS = 35,
   LW_PATTERN_ROLE_TYPE_DEFINITION_CORNER = 36,
+  LW_PATTERN_ROLE_LOOP_COUNT = 37,
+  LW_PATTERN_ROLE_LOOP_COUNT_STOPS = 38,
+  LW_PATTERN_ROLE_LOOP_ITERATION = 39,
+  LW_PATTERN_ROLE_CONDITIONAL_STOP = 40,
 } lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
@@ -1793,7 +1798,8 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_CENTER_DOT 0x4u
 // a terminal on a structure's border painted as the square a wire meets
 #define LW_PAINT_FLAGS_WIRE_TERMINAL 0x8u
-// a terminal on a structure's border painted as the picture its term_bmps names
+// a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
+// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
 #define LW_PAINT_FLAGS_GLYPH 0x10u
 #define LW_PAINT_FLAGS_UNUSED_5 0x20u
 // a label of a front panel, whose text the row of the whole paints
@@ -2924,7 +2930,7 @@ struct lw_catalog_glyph_node {
 };
 
 // A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.` white,
-// `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+// `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
 // `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 struct lw_catalog_pattern {
   lw_pattern_role role;

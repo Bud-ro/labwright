@@ -212,7 +212,8 @@ pub const Paint = extern struct {
         center_dot: bool = false,
         /// DRAFT: a terminal on a structure's border painted as the square a wire meets
         wire_terminal: bool = false,
-        /// DRAFT: a terminal on a structure's border painted as the picture its term_bmps names
+        /// DRAFT: a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
+        /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
         glyph: bool = false,
         unused_5: bool = false,
         /// DRAFT: a label of a front panel, whose text the row of the whole paints

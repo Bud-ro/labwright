@@ -849,8 +849,13 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             flags.glyph = true;
             flags.disabled = flags.disabled or rows[at].flags.disabled;
             const t = g.object.as.terminal;
+            const stops = for (rows[at + 1 .. rows[at].end]) |c| {
+                if (c.parent == at and c.object.class == .conditional_terminal) break true;
+            } else false;
             const picture = for (catalog.terminal_pictures) |q| {
-                if (q.term_bmps == t.term_bmps) break q;
+                if (q.term_bmps == t.term_bmps and q.stops == stops) break q;
+            } else for (catalog.terminal_pictures) |q| {
+                if (q.term_bmps == t.term_bmps and !q.stops) break q;
             } else null;
             if (picture) |q| {
                 const inside: Rect = .{ .top = t.area.top + q.inset, .left = t.area.left + q.inset, .bottom = t.area.bottom - q.inset, .right = t.area.right - q.inset };

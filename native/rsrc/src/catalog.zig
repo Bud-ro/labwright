@@ -2239,7 +2239,7 @@ pub fn viServerClass(id: u16) ?[]const u8 {
 }
 
 /// DRAFT: A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.`
-/// white, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+/// white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
 /// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 pub const Pattern = struct {
     role: Role,
@@ -2263,8 +2263,9 @@ pub const Pattern = struct {
     /// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and
     /// decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure;
     /// the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true,
-    /// the arrows in the lesser chrome part of a ring constant, and the corner of the control of a type definition a constant holds.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner };
+    /// the arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant holds; the count and
+    /// iteration terminals of a loop, the count terminal of a loop that stops on a conditional terminal, and the conditional terminal.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, loop_count, loop_count_stops, loop_iteration, conditional_stop };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2463,6 +2464,70 @@ pub const patterns = [_]Pattern{
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
+    .{ .role = .loop_count, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg  g     g   gg" ++
+        "gg  gg    g   gg" ++
+        "gg  ggg   g   gg" ++
+        "gg  gggg  g   gg" ++
+        "gg  g ggg g   gg" ++
+        "gg  g  gggg   gg" ++
+        "gg  g   ggg   gg" ++
+        "gg  g    gg   gg" ++
+        "gg  g     g   gg" ++
+        "gg            gg" ++
+        "gg            gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .role = .loop_iteration, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg            gg" ++
+        "gg     gg     gg" ++
+        "gg            gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg            gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .role = .loop_count_stops, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg gg   g     gg" ++
+        "gg gg   g     gg" ++
+        "gg g g  g     gg" ++
+        "gg g g  g     gg" ++
+        "gg g  g g#### gg" ++
+        "gg g  g g    #gg" ++
+        "gg g   gg rr  gg" ++
+        "gg     # rrrr gg" ++
+        "gg     # rrrr gg" ++
+        "gg     #  rr  gg" ++
+        "gg      #    #gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .role = .conditional_stop, .width = 16, .letters = "gggggggggggggggg" ++
+        "g              g" ++
+        "g    ######    g" ++
+        "g   #      #   g" ++
+        "g  #  rrrr  #  g" ++
+        "g #  rrrrrr  # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g #  rrrrrr  # g" ++
+        "g  #  rrrr  #  g" ++
+        "g   #      #   g" ++
+        "g    ######    g" ++
+        "g              g" ++
+        "gggggggggggggggg" },
     .{ .role = .type_definition_corner, .width = 9, .letters = "gggggggg." ++
         "ggggggg. " ++
         "gggggg.  " ++
@@ -2537,11 +2602,15 @@ pub const patterns = [_]Pattern{
 
 /// DRAFT: The row of `patterns` that plays `role`.
 /// DRAFT: A picture of a terminal on the border of a structure that the paint list composes, by the term_bmps the
-/// terminal stores: a fill of `fill` over its area inside the ring `inset` pixels wide the pattern draws at its
-/// edges, then the pattern of `role` in `color`.
-pub const TerminalPicture = struct { term_bmps: i32, role: Pattern.Role, color: u32, fill: u32, inset: u8 };
+/// terminal stores and whether its structure `stops` on a conditional terminal: a fill of `fill` over its area inside the ring
+/// `inset` pixels wide the pattern draws at its edges, then the pattern of `role` in `color`.
+pub const TerminalPicture = struct { term_bmps: i32, stops: bool = false, role: Pattern.Role, color: u32, fill: u32, inset: u8 };
 
 pub const terminal_pictures = [_]TerminalPicture{
+    .{ .term_bmps = 1, .role = .loop_iteration, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
+    .{ .term_bmps = 2, .role = .loop_count, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
+    .{ .term_bmps = 2, .stops = true, .role = .loop_count_stops, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
+    .{ .term_bmps = 192, .role = .conditional_stop, .color = 0x007f00, .fill = 0xffffcc, .inset = 1 },
     .{ .term_bmps = 214, .role = .event_data, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1 },
     .{ .term_bmps = 215, .role = .event_timeout, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
 };
@@ -2608,7 +2677,7 @@ test patterns {
     const std = @import("std");
     for (patterns) |p| {
         try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
-        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #.g", c) != null);
+        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #.rg", c) != null);
     }
     for (std.enums.values(Pattern.Role)) |r| _ = pattern(r);
 }

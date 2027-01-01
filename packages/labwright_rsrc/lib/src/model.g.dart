@@ -1643,8 +1643,9 @@ enum LwGlyphNodeArrow {
 /// constant holds that is small; the increment and decrement buttons of the index of an array under a
 /// constant; the timeout and event data terminals on the border of an event structure; the marker of a
 /// numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant
-/// that is false or true, the arrows in the lesser chrome part of a ring constant, and the corner of the
-/// control of a type definition a constant holds.
+/// that is false or true, the arrows in the lesser chrome part of a ring constant, the corner of the control
+/// of a type definition a constant holds; the count and iteration terminals of a loop, the count terminal of
+/// a loop that stops on a conditional terminal, and the conditional terminal.
 enum LwPatternRole {
   filmBand,
   filmHoles,
@@ -1683,6 +1684,10 @@ enum LwPatternRole {
   booleanTrue,
   ringArrows,
   typeDefinitionCorner,
+  loopCount,
+  loopCountStops,
+  loopIteration,
+  conditionalStop,
   ;
 
   int get value => index;
@@ -2531,7 +2536,8 @@ extension type const LwPaintFlags(int bits) {
   /// a terminal on a structure's border painted as the square a wire meets
   bool get wireTerminal => bits & 8 != 0;
 
-  /// a terminal on a structure's border painted as the picture its term_bmps names
+  /// a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
+  /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
   bool get glyph => bits & 16 != 0;
   bool get unused5 => bits & 32 != 0;
 
@@ -4543,8 +4549,8 @@ final class LwCatalogPatternStruct extends Struct {
 }
 
 /// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.`
-/// white, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
-/// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
+/// white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the
+/// row's `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 final class LwCatalogPattern extends LwView {
   LwCatalogPattern._(super.address, super.owner) : super._();
 
