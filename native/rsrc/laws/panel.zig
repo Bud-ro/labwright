@@ -7,6 +7,8 @@ const law = @import("law.zig");
 const lw = internal.lw;
 const Ctx = law.Ctx;
 const heap = internal.rsrc.heap;
+const catalog = lw.catalog;
+const objects = @import("objects.zig");
 
 const max_dcos = 1 << 12;
 
@@ -279,6 +281,46 @@ fn controlFiles(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
     if (p.dcos.items.len > 1) ctx.fail("{d} DCOs in a control", .{p.dcos.items.len});
 }
 
+/// DRAFT: The class and refnum kind of the controls of one document whose annexes name each rsrc_id.
+const Templates = struct {
+    ctx: *Ctx,
+    seen: std.ArrayList(Seen) = .empty,
+
+    const Seen = struct { rsrc_id: i32, class: lw.tree.Object.Class, refnum: ?lw.catalog.RefnumKind };
+
+    pub fn object(s: *Templates, held: objects.Held) void {
+        const o = held.object;
+        if (o.kind != .annex or o.as.annex.rsrc_id == 0) return;
+        const c = o.owner orelse return;
+        if (c.kind != .control) return;
+        const id = o.as.annex.rsrc_id;
+        const refnum = if (c.class == .refnum) refnumKind(c) else null;
+        for (catalog.control_icons) |x| {
+            if (std.mem.findScalar(i32, x.rsrc_ids, id) != null and x.class != c.class) s.ctx.fail("{t} {d} names rsrc_id {d}, which `catalog.control_icons` gives to a {t}", .{ c.class, c.oid, id, x.class });
+        }
+        for (s.seen.items) |x| {
+            if (x.rsrc_id != id) continue;
+            if (x.class != c.class or x.refnum != refnum) s.ctx.fail("{t} {d} names rsrc_id {d}, which a {t} of the document names", .{ c.class, c.oid, id, x.class });
+            return;
+        }
+        s.seen.append(s.ctx.gpa, .{ .rsrc_id = id, .class = c.class, .refnum = refnum }) catch law.oom();
+    }
+
+    fn refnumKind(c: *const lw.tree.Object) ?lw.catalog.RefnumKind {
+        const at = c.type_desc_index orelse (if (c.owner) |d| d.type_desc_index else null) orelse return null;
+        const t = at.*.resolved;
+        return if (t.code.family() == .refnum) t.as.refnum.kind else null;
+    }
+};
+
+fn controlTemplates(ctx: *Ctx, doc: *const lw.Doc, vi: *const lw.Vi) void {
+    var s: Templates = .{ .ctx = ctx };
+    defer s.seen.deinit(ctx.gpa);
+    objects.walk(ctx.gpa, doc, vi, &s);
+    if (s.seen.items.len == 0) ctx.skip();
+    ctx.judged = s.seen.items.len;
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "pane_slots_named", .statement = "the con_num of every DCO of a VI whose connector pane is a function type is -1 or the place of one of its parameters, and no two DCOs name one place", .check = .{ .vi = slotsNamed } },
     .{ .name = "pane_slots_bound", .statement = "every parameter of the connector pane of a type other than void has the DCO whose con_num is its place", .check = .{ .vi = slotsBound } },
@@ -291,5 +333,6 @@ pub const laws = [_]law.Spec{
     .{ .name = "pane_slot_labels_agree", .statement = "the type of the DCO of a slot of the connector pane has the label of the slot's type", .check = .{ .vi = labelsAgree } },
     .{ .name = "pre86_labels_name_types", .statement = "in a file before LabVIEW 8.6, a DCO whose control's label has text and whose type has a label holds the same text in both", .check = .{ .vi = labelsNameTypes } },
     .{ .name = "control_defaults_agree", .statement = "a DCO that stores a default_data and whose td_offset names an entry of the data space of id 0 that holds a value of it, whole or as the one member of a panel operation cluster that holds bytes, holds the same value in both; where the entry names the DCO, the value is the DCO's default", .check = .{ .vi = defaultsAgree } },
+    .{ .name = "control_templates", .statement = "the controls of a document whose annexes name one rsrc_id other than 0 are of one class, and where they are refnums, of one refnum kind; a control whose annex names an rsrc_id a row of `catalog.control_icons` lists is of the class of that row", .check = .{ .vi = controlTemplates } },
     .{ .name = "control_files_one_dco", .statement = "the front panel of a control holds at most one DCO", .check = .{ .vi = controlFiles } },
 };

@@ -1307,7 +1307,8 @@ pub const Annex = extern struct {
     };
     // TODO: 66 on every annex; what it says of the part is not established.
     part_role: PartRole = @fromBackingInt(@intCast(0)),
-    // TODO: not decoded.
+    // TODO: of a control, a number shared by the controls of one class, and of refnums one refnum kind, that tells
+    // apart controls LabVIEW draws with different icons; what it numbers is not established.
     rsrc_id: i32 = 0,
     // TODO: not decoded.
     annex_ddo_flag: i32 = 0,

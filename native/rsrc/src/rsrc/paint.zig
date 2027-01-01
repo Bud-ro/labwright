@@ -2000,8 +2000,9 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     const shown = control.as.dco.ddo_ref orelse return;
     if (shown.class == .type_definition or shown.class == .xcontrol) return;
     const flags: Flags = .{ .disabled = p.flags.disabled };
+    const template = annexId(shown);
     for (catalog.control_icons, 0..) |x, k| {
-        if (x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.images, partImage(shown, x.role)) == null) continue;
+        if (template == 0 or x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.rsrc_ids, template) == null) continue;
         const size = png.size(x.png.items()).?;
         const left = a.left + catalog.control_icon_at;
         const top = a.top + catalog.control_icon_at;
@@ -2010,6 +2011,13 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     }
     try placedAt(gpa, out, o, frame, a.left, a.top, p.color, flags);
     try typeGlyph(gpa, p, control, true, a.left + catalog.terminal_frames[frame_row].glyph_left, a.top + catalog.terminal_frames[frame_row].glyph_top, out);
+}
+
+/// DRAFT: The rsrc_id the annex of `control` names; 0 where it has no annex.
+fn annexId(control: *const Object) i32 {
+    if (control.kind != .control) return 0;
+    for (control.as.control.parts.items()) |p| if (p.kind == .annex) return p.as.annex.rsrc_id;
+    return 0;
 }
 
 /// DRAFT: The id of the image LabVIEW draws the part of `role` of `control` with, one of its own images, which sets

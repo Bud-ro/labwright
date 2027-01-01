@@ -7,7 +7,6 @@ const std = @import("std");
 const Bytes = @import("model/slice.zig").Bytes;
 const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
-const PartRole = @import("model/tree.zig").PartRole;
 const Type = @import("model/types.zig").Type;
 
 /// DRAFT: The id of a field of an object.
@@ -2190,40 +2189,50 @@ pub const icon_constants = [_]IconConstant{
         "              " },
 };
 
-/// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant, for a
-/// control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
-/// LabVIEW's own images `images` lists, which set the control's style. A PNG file, 30 pixels square for a panel terminal.
-pub const ControlIcon = struct { class: Object.Class, indicator: bool, role: PartRole = .frame, images: []const i32, png: Bytes };
+/// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control of `class`
+/// that is an indicator where `indicator` says and whose annex names one of `rsrc_ids`. A PNG file, 30 pixels square.
+pub const ControlIcon = struct { class: Object.Class, indicator: bool, rsrc_ids: []const i32, png: Bytes };
 
 pub const control_icons = [_]ControlIcon{
-    .{ .class = .array, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
-    .{ .class = .array, .indicator = true, .images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
-    .{ .class = .cluster, .indicator = false, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_control.png")) },
-    .{ .class = .cluster, .indicator = true, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_indicator.png")) },
-    .{ .class = .image, .indicator = true, .images = &.{ -450, -766 }, .png = .of(@embedFile("icons/image_indicator.png")) },
-    .{ .class = .numeric, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/numeric_control.png")) },
-    .{ .class = .numeric, .indicator = true, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/numeric_indicator.png")) },
-    .{ .class = .path, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/path_control.png")) },
-    .{ .class = .string, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/string_control.png")) },
-    .{ .class = .string, .indicator = true, .images = &.{-412}, .png = .of(@embedFile("icons/string_indicator.png")) },
-    .{ .class = .string, .indicator = true, .images = &.{-9}, .png = .of(@embedFile("icons/string_indicator_image9.png")) },
-    .{ .class = .numeric, .indicator = true, .images = &.{-786}, .png = .of(@embedFile("icons/numeric_indicator_image786.png")) },
-    .{ .class = .object_refnum, .indicator = false, .images = &.{-3000}, .png = .of(@embedFile("icons/object_refnum_control.png")) },
-    .{ .class = .tree_control, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/tree_control_control.png")) },
-    .{ .class = .combo_box, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/combo_box_control.png")) },
-    // TODO: whether an I/O name of another kind of refnum shows another picture is not established.
-    .{ .class = .io_name, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/io_name_control.png")) },
-    .{ .class = .boolean, .indicator = true, .role = .button, .images = &.{-404}, .png = .of(@embedFile("icons/boolean_indicator_image404.png")) },
-    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-407}, .png = .of(@embedFile("icons/boolean_control_image407.png")) },
-    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-766}, .png = .of(@embedFile("icons/boolean_control_image766.png")) },
-    .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-446}, .png = .of(@embedFile("icons/slide_control_image446.png")) },
-    .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-453}, .png = .of(@embedFile("icons/slide_control_image453.png")) },
-    .{ .class = .numeric, .indicator = true, .images = &.{-9}, .png = .of(@embedFile("icons/numeric_indicator_image9.png")) },
-    .{ .class = .numeric, .indicator = true, .images = &.{-301}, .png = .of(@embedFile("icons/numeric_indicator_image301.png")) },
-    .{ .class = .path, .indicator = true, .images = &.{-412}, .png = .of(@embedFile("icons/path_indicator.png")) },
-    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-441}, .png = .of(@embedFile("icons/boolean_control_image441.png")) },
-    // TODO: whether a ring that is not an enumeration shows another picture is not established.
-    .{ .class = .enum_ring, .indicator = false, .images = &.{ -11, -412 }, .png = .of(@embedFile("icons/enum_ring_control.png")) },
+    .{ .class = .array, .indicator = false, .rsrc_ids = &.{21608}, .png = .of(@embedFile("icons/array_control_21608.png")) },
+    .{ .class = .array, .indicator = true, .rsrc_ids = &.{ 21608, 3300 }, .png = .of(@embedFile("icons/array_indicator_21608.png")) },
+    .{ .class = .cluster, .indicator = false, .rsrc_ids = &.{ 21607, 3400 }, .png = .of(@embedFile("icons/cluster_control_21607.png")) },
+    .{ .class = .cluster, .indicator = true, .rsrc_ids = &.{ 21607, 3400 }, .png = .of(@embedFile("icons/cluster_indicator_21607.png")) },
+    .{ .class = .image, .indicator = true, .rsrc_ids = &.{21820}, .png = .of(@embedFile("icons/image_indicator_21820.png")) },
+    .{ .class = .numeric, .indicator = false, .rsrc_ids = &.{21003}, .png = .of(@embedFile("icons/numeric_control_21003.png")) },
+    .{ .class = .numeric, .indicator = true, .rsrc_ids = &.{ 21003, 21004 }, .png = .of(@embedFile("icons/numeric_indicator_21003.png")) },
+    .{ .class = .path, .indicator = false, .rsrc_ids = &.{21730}, .png = .of(@embedFile("icons/path_control_21730.png")) },
+    .{ .class = .string, .indicator = false, .rsrc_ids = &.{21701}, .png = .of(@embedFile("icons/string_control_21701.png")) },
+    .{ .class = .string, .indicator = true, .rsrc_ids = &.{ 21701, 21702 }, .png = .of(@embedFile("icons/string_indicator_21701.png")) },
+    .{ .class = .string, .indicator = true, .rsrc_ids = &.{3200}, .png = .of(@embedFile("icons/string_indicator_3200.png")) },
+    .{ .class = .numeric, .indicator = true, .rsrc_ids = &.{32707}, .png = .of(@embedFile("icons/numeric_indicator_32707.png")) },
+    .{ .class = .object_refnum, .indicator = false, .rsrc_ids = &.{3457}, .png = .of(@embedFile("icons/object_refnum_control_3457.png")) },
+    .{ .class = .tree_control, .indicator = false, .rsrc_ids = &.{21793}, .png = .of(@embedFile("icons/tree_control_control_21793.png")) },
+    .{ .class = .combo_box, .indicator = false, .rsrc_ids = &.{21604}, .png = .of(@embedFile("icons/combo_box_control_21604.png")) },
+    .{ .class = .io_name, .indicator = false, .rsrc_ids = &.{21777}, .png = .of(@embedFile("icons/io_name_control_21777.png")) },
+    .{ .class = .boolean, .indicator = true, .rsrc_ids = &.{21012}, .png = .of(@embedFile("icons/boolean_indicator_21012.png")) },
+    .{ .class = .boolean, .indicator = false, .rsrc_ids = &.{21001}, .png = .of(@embedFile("icons/boolean_control_21001.png")) },
+    .{ .class = .boolean, .indicator = false, .rsrc_ids = &.{21738}, .png = .of(@embedFile("icons/boolean_control_21738.png")) },
+    .{ .class = .slide, .indicator = false, .rsrc_ids = &.{21017}, .png = .of(@embedFile("icons/slide_control_21017.png")) },
+    .{ .class = .slide, .indicator = false, .rsrc_ids = &.{21101}, .png = .of(@embedFile("icons/slide_control_21101.png")) },
+    .{ .class = .numeric, .indicator = true, .rsrc_ids = &.{3000}, .png = .of(@embedFile("icons/numeric_indicator_3000.png")) },
+    .{ .class = .numeric, .indicator = true, .rsrc_ids = &.{21919}, .png = .of(@embedFile("icons/numeric_indicator_21919.png")) },
+    .{ .class = .path, .indicator = true, .rsrc_ids = &.{ 21730, 21731 }, .png = .of(@embedFile("icons/path_indicator_21730.png")) },
+    .{ .class = .boolean, .indicator = false, .rsrc_ids = &.{21013}, .png = .of(@embedFile("icons/boolean_control_21013.png")) },
+    .{ .class = .enum_ring, .indicator = false, .rsrc_ids = &.{21605}, .png = .of(@embedFile("icons/enum_ring_control_21605.png")) },
+    .{ .class = .boolean, .indicator = false, .rsrc_ids = &.{21230}, .png = .of(@embedFile("icons/boolean_control_21230.png")) },
+    .{ .class = .boolean, .indicator = false, .rsrc_ids = &.{3130}, .png = .of(@embedFile("icons/boolean_control_3130.png")) },
+    .{ .class = .graph, .indicator = true, .rsrc_ids = &.{21703}, .png = .of(@embedFile("icons/graph_indicator_21703.png")) },
+    .{ .class = .graph, .indicator = true, .rsrc_ids = &.{21716}, .png = .of(@embedFile("icons/graph_indicator_21716.png")) },
+    .{ .class = .graph, .indicator = true, .rsrc_ids = &.{21717}, .png = .of(@embedFile("icons/graph_indicator_21717.png")) },
+    .{ .class = .listbox, .indicator = false, .rsrc_ids = &.{21791}, .png = .of(@embedFile("icons/listbox_control_21791.png")) },
+    .{ .class = .listbox, .indicator = false, .rsrc_ids = &.{21792}, .png = .of(@embedFile("icons/listbox_control_21792.png")) },
+    .{ .class = .refnum, .indicator = false, .rsrc_ids = &.{3408}, .png = .of(@embedFile("icons/refnum_control_3408.png")) },
+    .{ .class = .refnum, .indicator = true, .rsrc_ids = &.{3408}, .png = .of(@embedFile("icons/refnum_indicator_3408.png")) },
+    .{ .class = .refnum, .indicator = false, .rsrc_ids = &.{3412}, .png = .of(@embedFile("icons/refnum_control_3412.png")) },
+    .{ .class = .refnum, .indicator = false, .rsrc_ids = &.{3477}, .png = .of(@embedFile("icons/refnum_control_3477.png")) },
+    .{ .class = .refnum, .indicator = true, .rsrc_ids = &.{3477}, .png = .of(@embedFile("icons/refnum_indicator_3477.png")) },
+    .{ .class = .refnum, .indicator = false, .rsrc_ids = &.{21737}, .png = .of(@embedFile("icons/refnum_control_21737.png")) },
 };
 
 // TODO: a line or an arrow whose area is wider across runs from corner to corner; which corners, and which end of an
