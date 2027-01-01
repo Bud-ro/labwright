@@ -199,6 +199,9 @@ pub const Paint = extern struct {
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
         cell: bool = false,
-        unused_9: u23 = 0,
+        /// DRAFT: a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on
+        /// one line centered in it, as the code of a formula or script node
+        lines: bool = false,
+        unused_10: u22 = 0,
     };
 };

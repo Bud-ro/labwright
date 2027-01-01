@@ -56,6 +56,7 @@ pub const FieldId = enum(u16) {
     fg_color = 0x06f,
     first_node_idx = 0x072,
     format_style = 0x074,
+    code = 0x075,
     // TODO: named from how it is drawn.
     /// DRAFT: of the express part of a call of an Express VI, the rows of its node: the span of the areas of the
     /// terminals drawn as rows
@@ -202,6 +203,8 @@ pub const FieldId = enum(u16) {
     graph_value_list = 0x28d,
     default_value_matches_ctl_vi = 0x28f,
     fpga_enable_bounds_mux = 0x291,
+    variable_name = 0x13e,
+    line_numbers = 0x1a6,
     // TODO: named from its use.
     index_values = 0x215,
     // TODO: named from its use.
@@ -556,11 +559,11 @@ pub const order = [_]FieldId{
     unnamed(0x07b),         .source_nodes,              .signals,             unnamed(0x155),                 unnamed(0x156),          .ref_list_length,              .h_grow_node_list_length, .rsrc_id,
     unnamed(0x0fb),         .run_time_menu,             unnamed(0x165),       unnamed(0x166),                 unnamed(0x172),          unnamed(0x171),                unnamed(0x174),           unnamed(0x175),
     unnamed(0x176),         unnamed(0x177),             unnamed(0x173),       unnamed(0x17a),                 .annex_ddo_flag,         unnamed(0x196),                unnamed(0x197),           unnamed(0x19b),
-    unnamed(0x1a6),         unnamed(0x075),             .left_border_node,    .right_border_node,             unnamed(0x1d1),          unnamed(0x1d3),                unnamed(0x1d6),           .compressed_wire_table,
+    .line_numbers,          .code,                      .left_border_node,    .right_border_node,             unnamed(0x1d1),          unnamed(0x1d3),                unnamed(0x1d6),           .compressed_wire_table,
     .last_signal_kind,      .description,               unnamed(0x054),       .prim_res_id,                   unnamed(0x107),          .type_desc_index,              .dsw,                     .dco_filler,
     unnamed(0x0cd),         .omid_type_desc,            .term_bounds,         unnamed(0x03c),                 .tunnel_ref,             .term_hot_point,               unnamed(0x05b),           .i,
     .indexer,               .peer_ref,                  .param_idx,           .prim_index,                    .parm_index,             .inplace,                      .term_bmps,               .left_registers,
-    unnamed(0x0d1),         .right_register,            unnamed(0x126),       unnamed(0x13e),                 unnamed(0x145),          .data_type_desc,               unnamed(0x1b1),           unnamed(0x1bf),
+    unnamed(0x0d1),         .right_register,            unnamed(0x126),       .variable_name,                 unnamed(0x145),          .data_type_desc,               unnamed(0x1b1),           unnamed(0x1bf),
     .max_word_length,       .override,                  .overflow,            .quantize,                      .tunnel_link_ref,        unnamed(0x1e4),                .prop_item_name,          .prop_item_code,
     unnamed(0x237),         unnamed(0x238),             unnamed(0x239),       .dot_net_type_name,             unnamed(0x23b),          unnamed(0x25f),                unnamed(0x260),           unnamed(0x262),
     unnamed(0x26a),         unnamed(0x26b),             unnamed(0x272),       unnamed(0x273),                 unnamed(0x276),          unnamed(0x02f),                .connector_tm,            .type_bounds,

@@ -923,7 +923,7 @@ pub const laws = [_]law.Spec{
         .name = "field_ids_named",
         .statement = "the id of every field of an object is named in the catalog; a document violates it once per id it has that is not",
         .check = .{ .vi = fieldIdsNamed },
-        .expect = .{ .documents = 5599, .violations = 41642, .reason = "fields of ids the catalog does not name yet" },
+        .expect = .{ .documents = 5599, .violations = 41582, .reason = "fields of ids the catalog does not name yet" },
     },
     .{ .name = "eight_byte_list_entries", .statement = "every bytes item of a list ring_values, and every bytes field of a record held by std_num_min, 0x221 or std_num_inc, holds eight bytes or none", .check = .{ .vi = visitWith(EightBytes) } },
     .{ .name = "member_lists", .statement = "every cluster and radio buttons holds the controls of its members as member_list, a cluster one for each member of its type, and no other object holds one but the panel root", .check = .{ .vi = visitWith(MemberLists) } },

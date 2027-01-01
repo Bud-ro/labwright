@@ -705,10 +705,16 @@ pub const Node = extern struct {
     clump_num: i32 = 0,
     // TODO: not decoded; of a structure other than a flat sequence, a formula node or a MATLAB script node.
     type_bounds: Rect = .{},
-    /// DRAFT: of a formula node or a script node, the color of its text
+    /// DRAFT: of a formula node or a script node, the color of the band inside the edge of its border
     fg_color: Color = .{},
     /// DRAFT: of a formula node or a script node, the color behind its text
     background_color: Color = .{},
+    /// DRAFT: of a formula node or a script node, the code it runs, in bounds inset from its area by their top and
+    /// left and out from its bottom right by their bottom and right
+    code: Text = .{},
+    /// DRAFT: of a formula node or a script node, the numbers of the lines of its code, or a zero byte where it shows
+    /// none, in bounds that `code` describes
+    line_numbers: Text = .{},
     // TODO: not decoded.
     perm_dco_list: Slice(*const Object) = .empty,
     /// DRAFT: the texts that describe the node
@@ -993,7 +999,8 @@ pub const TerminalHolder = extern struct {
     /// the terminal of its role at its place on the other node of its pair
     pair: ?*const Object = null,
     /// DRAFT: the name the terminal shows: of a panel terminal, the label of its control; of a property node,
-    /// the first property it reads or writes; of an XNode, the name the XNode gives it; else the first label of the type of the part that draws it and of the
+    /// the first property it reads or writes; of an XNode, the name the XNode gives it; of a formula or script node,
+    /// the name of its variable; else the first label of the type of the part that draws it and of the
     /// bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node names; empty
     /// where none of these is
     name: Slice(u8) = .empty,
@@ -1109,6 +1116,9 @@ pub const Terminal = extern struct {
     i: i32 = 0,
     /// DRAFT: of a terminal of an XNode, its name
     xnode_terminal_text: Slice(u8) = .empty,
+    /// DRAFT: of a terminal of a formula or script node, the variable of its code it gives or takes, in bounds that
+    /// `Node.code` describes
+    variable_name: Text = .{},
     /// DRAFT: of a terminal of a property node, the properties it reads or writes
     property_items: Slice(*const Object) = .empty,
     // TODO: not decoded; of a terminal of an invoke node or a property node.

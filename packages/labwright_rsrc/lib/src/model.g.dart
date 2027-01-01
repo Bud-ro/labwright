@@ -226,6 +226,7 @@ extension type const LwFieldId(int value) {
   static const fgColor = LwFieldId(111);
   static const firstNodeIdx = LwFieldId(114);
   static const formatStyle = LwFieldId(116);
+  static const code = LwFieldId(117);
 
   /// of the express part of a call of an Express VI, the rows of its node: the span of the areas of the
   /// terminals drawn as rows
@@ -363,6 +364,8 @@ extension type const LwFieldId(int value) {
   static const graphValueList = LwFieldId(653);
   static const defaultValueMatchesCtlVi = LwFieldId(655);
   static const fpgaEnableBoundsMux = LwFieldId(657);
+  static const variableName = LwFieldId(318);
+  static const lineNumbers = LwFieldId(422);
   static const indexValues = LwFieldId(533);
   static const selectorRef = LwFieldId(52);
   static const indexer = LwFieldId(148);
@@ -425,6 +428,7 @@ extension type const LwFieldId(int value) {
     111 => 'fgColor',
     114 => 'firstNodeIdx',
     116 => 'formatStyle',
+    117 => 'code',
     122 => 'rowsBounds',
     135 => 'headerBounds',
     137 => 'howGrow',
@@ -553,6 +557,8 @@ extension type const LwFieldId(int value) {
     653 => 'graphValueList',
     655 => 'defaultValueMatchesCtlVi',
     657 => 'fpgaEnableBoundsMux',
+    318 => 'variableName',
+    422 => 'lineNumbers',
     533 => 'indexValues',
     52 => 'selectorRef',
     148 => 'indexer',
@@ -2321,7 +2327,11 @@ extension type const LwPaintFlags(int bits) {
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
   bool get cell => bits & 256 != 0;
-  int get unused9 => bits >> 9 & 8388607;
+
+  /// a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one
+  /// line centered in it, as the code of a formula or script node
+  bool get lines => bits & 512 != 0;
+  int get unused10 => bits >> 10 & 4194303;
 }
 
 /// Values not named here are kept as they are.
@@ -7912,6 +7922,43 @@ final class LwWire extends LwView {
   ];
 }
 
+final class LwTextStruct extends Struct {
+  @Uint32()
+  external int unknown20;
+  @Uint32()
+  external int mode;
+  external LwSliceStruct text;
+  external LwRectStruct bounds;
+  external LwColorStruct backgroundColor;
+  external LwSliceStruct runs;
+}
+
+/// A text and how it is drawn.
+final class LwText extends LwView {
+  LwText._(super.address, super.owner) : super._();
+
+  int get unknown20 => _u32(address);
+
+  /// how the text is laid out in its bounds
+  LwTextMode get mode => LwTextMode(_u32(address + 4));
+  String get text => _text(address + 8);
+  LwRect get bounds => LwRect._(address + 24, _owner);
+  LwColor get backgroundColor => LwColor._(address + 32, _owner);
+
+  /// the runs of characters drawn in one font and color, ascending by start
+  List<LwFontRun> get runs => LwSlice<LwFontRun>._(address + 40, 24, LwFontRun._, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('unknown_20', unknown20),
+    ('mode', mode),
+    ('text', text),
+    ('bounds', _ref('Rect', bounds)),
+    ('background_color', _ref('Color', backgroundColor)),
+    ('runs', _refs('FontRun', runs)),
+  ];
+}
+
 final class LwNodeStruct extends Struct {
   external LwSliceStruct terminals;
   external LwSliceStruct dcoList;
@@ -7923,6 +7970,8 @@ final class LwNodeStruct extends Struct {
   external LwRectStruct typeBounds;
   external LwColorStruct fgColor;
   external LwColorStruct backgroundColor;
+  external LwTextStruct code;
+  external LwTextStruct lineNumbers;
   external LwSliceStruct permDcoList;
   external Pointer<LwObjectStruct> description;
   external Pointer<LwObjectStruct> frame;
@@ -7944,20 +7993,28 @@ final class LwNode extends LwView {
   int get clumpNum => _i32(address + 44);
   LwRect get typeBounds => LwRect._(address + 48, _owner);
 
-  /// of a formula node or a script node, the color of its text
+  /// of a formula node or a script node, the color of the band inside the edge of its border
   LwColor get fgColor => LwColor._(address + 56, _owner);
 
   /// of a formula node or a script node, the color behind its text
   LwColor get backgroundColor => LwColor._(address + 61, _owner);
+
+  /// of a formula node or a script node, the code it runs, in bounds inset from its area by their top and left
+  /// and out from its bottom right by their bottom and right
+  LwText get code => LwText._(address + 72, _owner);
+
+  /// of a formula node or a script node, the numbers of the lines of its code, or a zero byte where it shows
+  /// none, in bounds that `code` describes
+  LwText get lineNumbers => LwText._(address + 128, _owner);
   List<LwObject> get permDcoList =>
-      LwSlice<LwObject>._(address + 72, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 184, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// the texts that describe the node
-  LwObject? get description => _maybe(_ptr(address + 88), (p) => LwObject._(p, _owner));
+  LwObject? get description => _maybe(_ptr(address + 200), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the frame that holds the node
-  LwObject? get frame => _maybe(_ptr(address + 96), (p) => LwObject._(p, _owner));
-  LwObject? get dcoAggRef => _maybe(_ptr(address + 104), (p) => LwObject._(p, _owner));
+  LwObject? get frame => _maybe(_ptr(address + 208), (p) => LwObject._(p, _owner));
+  LwObject? get dcoAggRef => _maybe(_ptr(address + 216), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -7969,6 +8026,8 @@ final class LwNode extends LwView {
     ('type_bounds', _ref('Rect', typeBounds)),
     ('fg_color', _ref('Color', fgColor)),
     ('background_color', _ref('Color', backgroundColor)),
+    ('code', _ref('Text', code)),
+    ('line_numbers', _ref('Text', lineNumbers)),
     ('perm_dco_list', _refs('Object', permDcoList)),
     ('description', _ref('Object', description)),
     ('frame', _ref('Object', frame)),
@@ -7991,8 +8050,8 @@ final class LwPrimitive extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the resource id of the function
-  int get primResId => _u32(address + 112);
-  int get primIndex => _i32(address + 116);
+  int get primResId => _u32(address + 224);
+  int get primIndex => _i32(address + 228);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8015,11 +8074,11 @@ final class LwSubVi extends LwView {
   LwSubVi._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
-  int get connectorTm => _i32(address + 112);
+  int get connectorTm => _i32(address + 224);
 
   /// Computed by parse: the link of the block diagram to the VI it calls; null where no link of the kind its
   /// class calls names it alone
-  LwLink? get link => _maybe(_ptr(address + 120), (p) => LwLink._(p, _owner));
+  LwLink? get link => _maybe(_ptr(address + 232), (p) => LwLink._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8042,11 +8101,11 @@ final class LwVariable extends LwView {
   LwVariable._(super.address, super.owner) : super._();
 
   LwNode get node => LwNode._(address, _owner);
-  int get connectorTm => _i32(address + 112);
+  int get connectorTm => _i32(address + 224);
 
   /// Computed by parse: of a global or shared variable, the link of the block diagram to what holds it; null
   /// for a local variable
-  LwLink? get link => _maybe(_ptr(address + 120), (p) => LwLink._(p, _owner));
+  LwLink? get link => _maybe(_ptr(address + 232), (p) => LwLink._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8069,7 +8128,7 @@ final class LwViServerReference extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the control or pane it refers to; null where it refers to the VI or the application
-  LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get ddoRef => _maybe(_ptr(address + 224), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [('node', _ref('Node', node)), ('ddo_ref', _ref('Object', ddoRef))];
@@ -8091,17 +8150,17 @@ final class LwCallLibrary extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the function
-  String get nodeName => _text(address + 112);
+  String get nodeName => _text(address + 224);
 
   /// the library as LabVIEW flattens a path
-  Uint8List get path => _u8s(address + 128, _owner);
+  Uint8List get path => _u8s(address + 240, _owner);
 
   /// Computed by parse: the library the function lies in, which `path` holds; `.none` where it holds no
   /// flattened path
-  LwPath get library => LwPath._(address + 144, _owner);
+  LwPath get library => LwPath._(address + 256, _owner);
 
   /// the thread LabVIEW calls the function in
-  LwCallLibraryThread get thread => LwCallLibraryThread.of(_i32(address + 168));
+  LwCallLibraryThread get thread => LwCallLibraryThread.of(_i32(address + 280));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8125,10 +8184,10 @@ final class LwPropertyNode extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the control of the front panel it is linked to; null where it is linked to none
-  LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get ddoRef => _maybe(_ptr(address + 224), (p) => LwObject._(p, _owner));
 
   /// the class whose properties it reads or writes, as the node shows it
-  String get nodeName => _text(address + 120);
+  String get nodeName => _text(address + 232);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8154,15 +8213,15 @@ final class LwInvokeNode extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the control of the front panel it is linked to; null where it is linked to none
-  LwObject? get ddoRef => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get ddoRef => _maybe(_ptr(address + 224), (p) => LwObject._(p, _owner));
 
   /// the class whose method it calls, as the node shows it
-  String get nodeName => _text(address + 120);
-  String get methodName => _text(address + 136);
+  String get nodeName => _text(address + 232);
+  String get methodName => _text(address + 248);
   List<LwObject> get propertyItems =>
-      LwSlice<LwObject>._(address + 152, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 264, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
   List<LwObject> get privDataList =>
-      LwSlice<LwObject>._(address + 168, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 280, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8196,31 +8255,31 @@ final class LwStructure extends LwView {
 
   LwNode get node => LwNode._(address, _owner);
   List<LwObject> get frames =>
-      LwSlice<LwObject>._(address + 112, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
-  int get dIdx => _i32(address + 128);
+      LwSlice<LwObject>._(address + 224, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+  int get dIdx => _i32(address + 240);
 
   /// the terminal that chooses the frame that runs: a case structure's selector, an event structure's event
   /// data
-  LwObject? get selectorRef => _maybe(_ptr(address + 136), (p) => LwObject._(p, _owner));
+  LwObject? get selectorRef => _maybe(_ptr(address + 248), (p) => LwObject._(p, _owner));
 
   /// the label that names the frame shown, on a case, disable or event structure
-  LwObject? get selectorLabel => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
+  LwObject? get selectorLabel => _maybe(_ptr(address + 256), (p) => LwObject._(p, _owner));
 
   /// the tunnels on the structure's border
   List<LwObject> get tunnels =>
-      LwSlice<LwObject>._(address + 152, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 264, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// the color of its border
-  LwColor get structColor => LwColor._(address + 168, _owner);
+  LwColor get structColor => LwColor._(address + 280, _owner);
 
   /// Computed by parse: the frame the diagram shows, which d_idx names; null where it names none
-  LwObject? get shown => _maybe(_ptr(address + 176), (p) => LwObject._(p, _owner));
+  LwObject? get shown => _maybe(_ptr(address + 288), (p) => LwObject._(p, _owner));
 
   /// of an XNode or a timed loop node, the id of the image it is drawn with
-  int get imageResId => _i32(address + 184);
+  int get imageResId => _i32(address + 296);
 
   /// Computed by parse: the image of `Doc.images` that image_res_id names; null where none is named or found
-  LwImage? get image => _maybe(_ptr(address + 192), (p) => LwImage._(p, _owner));
+  LwImage? get image => _maybe(_ptr(address + 304), (p) => LwImage._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8261,29 +8320,29 @@ final class LwLoop extends LwView {
   LwStructure get structure => LwStructure._(address, _owner);
 
   /// the terminal that gives the count of iterations done
-  LwObject? get iteration => _maybe(_ptr(address + 200), (p) => LwObject._(p, _owner));
+  LwObject? get iteration => _maybe(_ptr(address + 312), (p) => LwObject._(p, _owner));
 
   /// of a For Loop, the terminal that takes the count of iterations to run
-  LwObject? get loopLimitDcoRef => _maybe(_ptr(address + 208), (p) => LwObject._(p, _owner));
+  LwObject? get loopLimitDcoRef => _maybe(_ptr(address + 320), (p) => LwObject._(p, _owner));
 
   /// the terminal that stops or continues the loop
-  LwObject? get condition => _maybe(_ptr(address + 216), (p) => LwObject._(p, _owner));
+  LwObject? get condition => _maybe(_ptr(address + 328), (p) => LwObject._(p, _owner));
 
   /// the right sides of the loop's shift registers
   List<LwObject> get shiftRegisters =>
-      LwSlice<LwObject>._(address + 224, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 336, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// the terminals that decide whether a conditional tunnel takes an iteration's value
   List<LwObject> get tunnelConditions =>
-      LwSlice<LwObject>._(address + 240, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 352, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// of a For Loop, the Number of Static Parallel Instances its iteration parallelism generates
-  int get staticParallelInstances => _i32(address + 256);
+  int get staticParallelInstances => _i32(address + 368);
 
   /// of a For Loop, the Parallel Schedule by which its parallel instances share the iterations
-  int get parallelSchedule => _i32(address + 260);
-  bool get debuggingEnabled => _u8(address + 264) != 0;
-  bool get outputInstanceNumberFromP => _u8(address + 265) != 0;
+  int get parallelSchedule => _i32(address + 372);
+  bool get debuggingEnabled => _u8(address + 376) != 0;
+  bool get outputInstanceNumberFromP => _u8(address + 377) != 0;
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8311,7 +8370,7 @@ final class LwFlatSequence extends LwView {
 
   LwStructure get structure => LwStructure._(address, _owner);
   List<LwObject> get sequenceFrames =>
-      LwSlice<LwObject>._(address + 200, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 312, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8340,22 +8399,22 @@ final class LwCaseStructure extends LwView {
   LwStructure get structure => LwStructure._(address, _owner);
 
   /// the frame that runs when no selector value matches
-  int get selectDefaultCase => _i32(address + 200);
-  int get selectSelLabFlags => _i32(address + 204);
-  int get selectNRightType => _i32(address + 208);
+  int get selectDefaultCase => _i32(address + 312);
+  int get selectSelLabFlags => _i32(address + 316);
+  int get selectNRightType => _i32(address + 320);
 
   /// the values of the selector that choose each frame
-  List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 216, 20, LwCaseRange._, _owner);
+  List<LwCaseRange> get selectRangeList => LwSlice<LwCaseRange>._(address + 328, 20, LwCaseRange._, _owner);
 
   /// of a selector of 64-bit integers, the values that choose each frame, which LabVIEW writes in place of
   /// select_range_list
-  List<LwCaseRange> get selectRangeList2 => LwSlice<LwCaseRange>._(address + 232, 20, LwCaseRange._, _owner);
+  List<LwCaseRange> get selectRangeList2 => LwSlice<LwCaseRange>._(address + 344, 20, LwCaseRange._, _owner);
 
   /// of a selector of strings, the strings that the ranges name by place
-  List<String> get selectStringList => LwSlice<String>._(address + 248, 16, (int e, _Owner? o) => _text(e), _owner);
+  List<String> get selectStringList => LwSlice<String>._(address + 360, 16, (int e, _Owner? o) => _text(e), _owner);
 
   /// Computed by parse: the frame select_default_case names; null where it names none
-  LwObject? get defaultFrame => _maybe(_ptr(address + 264), (p) => LwObject._(p, _owner));
+  LwObject? get defaultFrame => _maybe(_ptr(address + 376), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8413,9 +8472,10 @@ final class LwTerminalHolder extends LwView {
   LwObject? get pair => _maybe(_ptr(address + 40), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: the name the terminal shows: of a panel terminal, the label of its control; of a
-  /// property node, the first property it reads or writes; of an XNode, the name the XNode gives it; else the
-  /// first label of the type of the part that draws it and of the bases of that type, which is the member a
-  /// terminal of a Bundle or Unbundle By Name node names; empty where none of these is
+  /// property node, the first property it reads or writes; of an XNode, the name the XNode gives it; of a
+  /// formula or script node, the name of its variable; else the first label of the type of the part that draws
+  /// it and of the bases of that type, which is the member a terminal of a Bundle or Unbundle By Name node
+  /// names; empty where none of these is
   String get name => _text(address + 48);
 
   /// Computed by parse: its place in the terminals of its node, or of the border object it is a side of
@@ -8474,6 +8534,7 @@ final class LwTerminalStruct extends Struct {
   @Int32()
   external int i;
   external LwSliceStruct xnodeTerminalText;
+  external LwTextStruct variableName;
   external LwSliceStruct propertyItems;
   external LwSliceStruct privDataList;
 }
@@ -8508,11 +8569,15 @@ final class LwTerminal extends LwView {
   /// of a terminal of an XNode, its name
   String get xnodeTerminalText => _text(address + 72);
 
+  /// of a terminal of a formula or script node, the variable of its code it gives or takes, in bounds that
+  /// `Node.code` describes
+  LwText get variableName => LwText._(address + 88, _owner);
+
   /// of a terminal of a property node, the properties it reads or writes
   List<LwObject> get propertyItems =>
-      LwSlice<LwObject>._(address + 88, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 144, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
   List<LwObject> get privDataList =>
-      LwSlice<LwObject>._(address + 104, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 160, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8528,6 +8593,7 @@ final class LwTerminal extends LwView {
     ('tunnel_ref', _ref('Object', tunnelRef)),
     ('i', i),
     ('xnode_terminal_text', xnodeTerminalText),
+    ('variable_name', _ref('Text', variableName)),
     ('property_items', _refs('Object', propertyItems)),
     ('priv_data_list', _refs('Object', privDataList)),
   ];
@@ -8554,20 +8620,20 @@ final class LwTunnel extends LwView {
   LwTerminal get terminal => LwTerminal._(address, _owner);
 
   /// on a loop, the terminal that indexes an array per iteration
-  LwObject? get indexer => _maybe(_ptr(address + 120), (p) => LwObject._(p, _owner));
+  LwObject? get indexer => _maybe(_ptr(address + 176), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: of a loop tunnel, the tunnel indexes an array per iteration: its type is indexing, or
   /// where the file stores no type, its obj_flags hold bit 22
-  bool get indexes => _u8(address + 128) != 0;
-  LwTunnelMode get tunnelType => LwTunnelMode(_i32(address + 132));
-  int get defaultTunnelType => _i32(address + 136);
-  LwObject? get tunnelLinkRef => _maybe(_ptr(address + 144), (p) => LwObject._(p, _owner));
+  bool get indexes => _u8(address + 184) != 0;
+  LwTunnelMode get tunnelType => LwTunnelMode(_i32(address + 188));
+  int get defaultTunnelType => _i32(address + 192);
+  LwObject? get tunnelLinkRef => _maybe(_ptr(address + 200), (p) => LwObject._(p, _owner));
 
   /// on a For Loop, the terminal that decides whether the tunnel takes an iteration's value
-  LwObject? get conditionRef => _maybe(_ptr(address + 152), (p) => LwObject._(p, _owner));
+  LwObject? get conditionRef => _maybe(_ptr(address + 208), (p) => LwObject._(p, _owner));
 
   /// on a flat sequence, the tunnel of the next or previous frame it passes its value to
-  LwObject? get peerRef => _maybe(_ptr(address + 160), (p) => LwObject._(p, _owner));
+  LwObject? get peerRef => _maybe(_ptr(address + 216), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8596,10 +8662,10 @@ final class LwShiftRegister extends LwView {
 
   /// of a right side, its left sides
   List<LwObject> get leftRegisters =>
-      LwSlice<LwObject>._(address + 120, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 176, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// of a left side, its right side
-  LwObject? get rightRegister => _maybe(_ptr(address + 136), (p) => LwObject._(p, _owner));
+  LwObject? get rightRegister => _maybe(_ptr(address + 192), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -8686,43 +8752,6 @@ final class LwGraphic extends LwView {
     ('master_part', masterPart),
     ('image_res_id', _ref('GraphicImage', imageResId)),
     ('images', _refs('GraphicImage', images)),
-  ];
-}
-
-final class LwTextStruct extends Struct {
-  @Uint32()
-  external int unknown20;
-  @Uint32()
-  external int mode;
-  external LwSliceStruct text;
-  external LwRectStruct bounds;
-  external LwColorStruct backgroundColor;
-  external LwSliceStruct runs;
-}
-
-/// A text and how it is drawn.
-final class LwText extends LwView {
-  LwText._(super.address, super.owner) : super._();
-
-  int get unknown20 => _u32(address);
-
-  /// how the text is laid out in its bounds
-  LwTextMode get mode => LwTextMode(_u32(address + 4));
-  String get text => _text(address + 8);
-  LwRect get bounds => LwRect._(address + 24, _owner);
-  LwColor get backgroundColor => LwColor._(address + 32, _owner);
-
-  /// the runs of characters drawn in one font and color, ascending by start
-  List<LwFontRun> get runs => LwSlice<LwFontRun>._(address + 40, 24, LwFontRun._, _owner);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_20', unknown20),
-    ('mode', mode),
-    ('text', text),
-    ('bounds', _ref('Rect', bounds)),
-    ('background_color', _ref('Color', backgroundColor)),
-    ('runs', _refs('FontRun', runs)),
   ];
 }
 
@@ -9279,7 +9308,7 @@ final class LwInPlaceElementStructure extends LwView {
 
   /// the pairs that each join a node on the left of its border with one on the right
   List<LwObject> get borderNodePairs =>
-      LwSlice<LwObject>._(address + 200, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
+      LwSlice<LwObject>._(address + 312, 8, (int e, _Owner? o) => LwObject._(_ptr(e), o), _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -9300,7 +9329,7 @@ final class LwBorderNode extends LwView {
   LwNode get node => LwNode._(address, _owner);
 
   /// the pair that joins it to the node on the other side of the border
-  LwObject? get borderNodePair => _maybe(_ptr(address + 112), (p) => LwObject._(p, _owner));
+  LwObject? get borderNodePair => _maybe(_ptr(address + 224), (p) => LwObject._(p, _owner));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -10061,6 +10090,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'Frame' => LwFrame._(address, owner).memberValues,
   'Route' => LwRoute._(address, owner).memberValues,
   'Wire' => LwWire._(address, owner).memberValues,
+  'Text' => LwText._(address, owner).memberValues,
   'Node' => LwNode._(address, owner).memberValues,
   'Primitive' => LwPrimitive._(address, owner).memberValues,
   'SubVi' => LwSubVi._(address, owner).memberValues,
@@ -10080,7 +10110,6 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'PropertyItem' => LwPropertyItem._(address, owner).memberValues,
   'GraphicImage' => LwGraphicImage._(address, owner).memberValues,
   'Graphic' => LwGraphic._(address, owner).memberValues,
-  'Text' => LwText._(address, owner).memberValues,
   'Part' => LwPart._(address, owner).memberValues,
   'Label' => LwLabel._(address, owner).memberValues,
   'PictureItemPart' => LwPictureItemPart._(address, owner).memberValues,
@@ -10271,6 +10300,7 @@ Map<String, int> get lwStructSizes => {
   'Frame': sizeOf<LwFrameStruct>(),
   'Route': sizeOf<LwRouteStruct>(),
   'Wire': sizeOf<LwWireStruct>(),
+  'Text': sizeOf<LwTextStruct>(),
   'Node': sizeOf<LwNodeStruct>(),
   'Primitive': sizeOf<LwPrimitiveStruct>(),
   'SubVi': sizeOf<LwSubViStruct>(),
@@ -10290,7 +10320,6 @@ Map<String, int> get lwStructSizes => {
   'PropertyItem': sizeOf<LwPropertyItemStruct>(),
   'GraphicImage': sizeOf<LwGraphicImageStruct>(),
   'Graphic': sizeOf<LwGraphicStruct>(),
-  'Text': sizeOf<LwTextStruct>(),
   'Part': sizeOf<LwPartStruct>(),
   'Label': sizeOf<LwLabelStruct>(),
   'PictureItemPart': sizeOf<LwPictureItemPartStruct>(),

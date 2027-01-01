@@ -1560,12 +1560,20 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintRowText(Canvas canvas, LwPaint item, String text) {
     final cell = _paintRect(item);
+    final lines = item.flags.lines;
     final run = _layoutText(
       text,
       color: _dimFor(item.object.oid, _rgbOf(item.color) ?? Colors.black),
-      maxLines: 1,
+      maxLines: lines ? null : 1,
     );
-    _paintText(canvas, run, bdCenteredTextAnchor(cell, run.size), clip: cell);
+    _paintText(
+      canvas,
+      run,
+      lines
+          ? cell.topLeft + const Offset(1, 1)
+          : bdCenteredTextAnchor(cell, run.size),
+      clip: cell,
+    );
   }
 
   /// The arrow of a row of a node, as [LwPaintPart.rowArrow] describes it.

@@ -56,6 +56,91 @@ fn isStructure(o: *const lw.tree.Object) bool {
     return o.kind.is(lw.tree.Structure);
 }
 
+fn isTextNode(o: *const lw.tree.Object) bool {
+    return o.class == .formula_node or o.class == .matlab_script_node or o.class == .math_script_node;
+}
+
+fn isTextNodeTerminal(o: *const lw.tree.Object) bool {
+    return o.class == .formula_node_terminal or o.class == .matlab_script_terminal or o.class == .math_script_terminal;
+}
+
+fn stored(t: lw.tree.Text) bool {
+    return t.background_color.kind != .default;
+}
+
+const TextNodes = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *TextNodes, o: *const lw.tree.Object) void {
+        for (o.rest.items()) |f| {
+            if (f.id == .code or f.id == .line_numbers or f.id == .variable_name) s.ctx.fail("{t} {d} keeps field {t} in rest", .{ o.class, o.oid, f.id });
+        }
+        if (isNode(o) and (stored(o.as.node.code) or stored(o.as.node.line_numbers)) != isTextNode(o)) s.ctx.fail("{t} {d} stores its code {}, its line numbers {}", .{ o.class, o.oid, stored(o.as.node.code), stored(o.as.node.line_numbers) });
+        if (isNode(o) and isTextNode(o) and !(stored(o.as.node.code) and stored(o.as.node.line_numbers))) s.ctx.fail("{t} {d} stores its code {}, its line numbers {}", .{ o.class, o.oid, stored(o.as.node.code), stored(o.as.node.line_numbers) });
+        if (o.kind.is(lw.tree.Terminal) and stored(o.as.terminal.variable_name) != isTextNodeTerminal(o)) s.ctx.fail("{t} {d} stores a variable name {}", .{ o.class, o.oid, stored(o.as.terminal.variable_name) });
+    }
+};
+
+/// DRAFT: Whether `name` occurs in `code` as a whole word: no letter, digit or underscore just before or after it.
+fn wordIn(code: []const u8, name: []const u8) bool {
+    if (name.len == 0) return false;
+    var from: usize = 0;
+    while (std.mem.findPos(u8, code, from, name)) |at| : (from = at + 1) {
+        const before = at == 0 or !isWordByte(code[at - 1]);
+        const after = at + name.len == code.len or !isWordByte(code[at + name.len]);
+        if (before and after) return true;
+    }
+    return false;
+}
+
+fn isWord(name: []const u8) bool {
+    for (name) |c| {
+        if (!isWordByte(c)) return false;
+    }
+    return name.len != 0;
+}
+
+fn isWordByte(c: u8) bool {
+    return std.ascii.isAlphanumeric(c) or c == '_';
+}
+
+const TextNodeVariables = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *TextNodeVariables, o: *const lw.tree.Object) void {
+        if (!isNode(o) or !isTextNode(o)) return;
+        const code = o.as.node.code.text.items();
+        for (o.as.node.terminals.items()) |h| {
+            const d = h.as.terminal_holder.dco_ref orelse continue;
+            if (!isTextNodeTerminal(d)) continue;
+            const name = d.as.terminal.variable_name.text.items();
+            if (!std.mem.eql(u8, h.as.terminal_holder.name.items(), name)) s.ctx.fail("terminal {d} of {t} {d} is named {s}, its variable {s}", .{ h.oid, o.class, o.oid, h.as.terminal_holder.name.items(), name });
+            if (!isWord(name)) continue;
+            s.ctx.judged += 1;
+            if (!wordIn(code, name)) s.ctx.fail("the variable {s} {x} of terminal {d} of {t} {d} is no word of its code", .{ name, name, h.oid, o.class, o.oid });
+        }
+    }
+};
+
+const TextNodeLines = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *TextNodeLines, o: *const lw.tree.Object) void {
+        if (!isNode(o) or !isTextNode(o)) return;
+        const numbers = o.as.node.line_numbers.text.items();
+        s.ctx.judged += 1;
+        if (numbers.len == 1 and numbers[0] == 0) return;
+        const lines = std.mem.count(u8, o.as.node.code.text.items(), "\n") + 1;
+        var expected: std.ArrayList(u8) = .empty;
+        defer expected.deinit(s.ctx.gpa);
+        for (1..lines + 1) |k| expected.print(s.ctx.gpa, "{d}\n", .{k}) catch law.oom();
+        if (!std.mem.eql(u8, expected.items, numbers)) s.ctx.fail("{t} {d} numbers the {d} lines of its code {any}", .{ o.class, o.oid, lines, numbers });
+    }
+};
+
 const NodeTerminals = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -980,6 +1065,9 @@ const RunFonts = struct {
 };
 
 pub const laws = [_]law.Spec{
+    .{ .name = "text_nodes_hold_code", .statement = "every formula node, MATLAB script node and MathScript node stores its code and the numbers of its lines, and every terminal of one the name of its variable; no other object stores any of them", .check = .{ .vi = check(TextNodes, false) } },
+    .{ .name = "text_node_variables_in_code", .statement = "the variable of each terminal of a formula or script node is the name the terminal shows, and where it is a word of letters, digits and underscores, a word of the node's code", .check = .{ .vi = check(TextNodeVariables, true) }, .expect = .{ .documents = 1, .violations = 1, .reason = "an output of a formula node whose code does not name its variable" } },
+    .{ .name = "text_node_line_numbers", .statement = "the line numbers of a formula or script node are a zero byte, or the numbers of the lines of its code from 1, each followed by a line feed", .check = .{ .vi = check(TextNodeLines, true) } },
     .{ .name = "runs_name_fonts", .statement = "every font run names one of the document's fonts, never a predefined one: the font its index names among those after the predefined", .check = .{ .vi = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
     .{ .name = "call_library_type_cells_narrow", .statement = "a call of a shared library is 40 pixels wide, its border included, exactly where its obj_flags say it shows the types of its parameters", .check = .{ .vi = check(CallCells, true) } },

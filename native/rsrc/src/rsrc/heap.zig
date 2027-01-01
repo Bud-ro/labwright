@@ -430,7 +430,7 @@ const Decoder = struct {
         const mark = d.pending.items.len;
         const outer = d.held_in;
         defer d.held_in = outer;
-        var taken: u32 = 0;
+        var taken: u64 = 0;
         while (true) {
             const start = d.at;
             const n = try d.node();
@@ -449,13 +449,13 @@ const Decoder = struct {
     /// DRAFT: The value of field `n` of `o`, whose node starts at `start`, or null where a member of `o` takes it.
     /// A value a member would take a copy of is built in `work`; where the member does not take it after all, it is
     /// read again from `start`, built where the document holds it.
-    fn field(d: *Decoder, o: *Object, n: Node, start: usize, taken: *u32) Undecodable!?Value {
+    fn field(d: *Decoder, o: *Object, n: Node, start: usize, taken: *u64) Undecodable!?Value {
         const outer = d.transient;
         defer d.transient = outer;
         const place = places[@backingInt(o.kind)][n.header.id];
         d.transient = false;
         if (place == no_member) return try d.value(n, .object, n.header.id);
-        d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u32, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.saved.version);
+        d.transient = copies[@backingInt(o.kind)][place] and taken.* & @as(u64, 1) << @intCast(place) == 0 and !dataSpaceHeld(o.class, @fromBackingInt(n.header.id), d.saved.version);
         const marks: [5]usize = .{ d.pending.items.len, d.objects.items.len, d.fixups.items.len, d.texts.items.len, d.typed.items.len };
         const cursor = d.cursor;
         const work = d.work.mark();
@@ -1152,7 +1152,7 @@ const places = table: {
 /// field holds as Pascal strings, holds the value's own run.
 const copies = table: {
     @setEvalBranchQuota(1 << 16);
-    var t: [kind_count][@bitSizeOf(u32)]bool = @splat(@splat(false));
+    var t: [kind_count][@bitSizeOf(u64)]bool = @splat(@splat(false));
     for (std.enums.values(Object.Kind)) |k| {
         for (members(k), 0..) |m, i| t[@backingInt(k)][i] = !(m.T == Bytes or isTextRun(m.T) and holdsOf(m.id) == .texts);
     }
@@ -1162,12 +1162,12 @@ const copies = table: {
 /// DRAFT: Moves `v`, the value read for the field the member of `o` at `place` among those of its kind holds, into
 /// that member, and tells whether it did: not when the member holds a field already, no value of its type stands
 /// for `v`, or emit would not write it back.
-fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u32) Undecodable!bool {
+fn lift(d: *Decoder, o: *Object, place: u8, v: Value, taken: *u64) Undecodable!bool {
     @setEvalBranchQuota(1 << 16);
     switch (o.kind) {
         inline else => |k| inline for (comptime members(k), 0..) |m, i| {
             if (i == place) {
-                const bit = @as(u32, 1) << i;
+                const bit = @as(u64, 1) << i;
                 if (taken.* & bit != 0) return false;
                 const x = try convert(d, m, v) orelse return false;
                 const named = if (v.kind == .reference) d.pending.items[d.pending.items.len - 1] != 0 else false;

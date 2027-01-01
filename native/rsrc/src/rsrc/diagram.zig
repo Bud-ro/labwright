@@ -198,6 +198,7 @@ fn terminal(o: *const Object) void {
     if (h.dco_ref) |d| {
         if (d.kind.is(model.Terminal)) h.name = typeLabel(d);
         if (d.class == .xnode_terminal) h.name = d.as.terminal.xnode_terminal_text;
+        if (d.kind.is(model.Terminal) and d.as.terminal.variable_name.text.len != 0) h.name = d.as.terminal.variable_name.text;
         if (h.node) |n| {
             if (n.kind == .vi_server_reference and n.as.vi_server_reference.ddo_ref != null) h.name = viServerClassName(d);
         }

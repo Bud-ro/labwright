@@ -1277,15 +1277,22 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: The formula or script node whose drawing the row of `o` is part of: `o` itself or the node of its terminal.
+fn textNodeOf(o: *const Object) ?*const Object {
+    const node = if (o.kind == .terminal_holder) o.as.terminal_holder.node orelse return null else o;
+    return if (node.class == .formula_node or node.class == .matlab_script_node) node else null;
+}
+
 fn textNodeBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
-        if (p.part != .fill or p.flags.disabled or (p.object.class != .formula_node and p.object.class != .matlab_script_node)) continue;
+        if (p.part != .fill or p.flags.disabled) continue;
+        const node = textNodeOf(p.object) orelse continue;
         const color = rgbOf(p.color) orelse continue;
         var end = k + 1;
-        while (end < paints.len and paints[end].part == .fill and paints[end].object == p.object) end += 1;
+        while (end < paints.len and (paints[end].part == .fill or paints[end].part == .text) and textNodeOf(paints[end].object) == node) end += 1;
         var c: Census = .{};
         defer c.deinit(ctx.gpa);
         var y: i64 = p.rect.top;
@@ -1295,17 +1302,54 @@ fn textNodeBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
                 for (paints[k + 1 .. end]) |q| {
                     if (x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :pixels;
                 }
-                for (p.object.as.node.terminals.items()) |h| {
-                    if (h.kind != .terminal_holder) continue;
-                    const t = h.as.terminal_holder.area;
-                    if (x >= t.left and x < t.right and y >= t.top and y < t.bottom) continue :pixels;
-                }
                 c.add(ctx.gpa, f.pic.at(x + f.ox, y + f.oy) orelse continue);
             }
         }
         const drawn = c.most() orelse continue;
         ctx.judged += 1;
-        if (drawn != color) ctx.fail("a fill of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, p.rect, drawn, color });
+        if (drawn != color) ctx.fail("a fill of {t} {d} of {t} {d} at {any} is drawn {x:0>6} but painted {x:0>6}", .{ p.object.class, p.object.oid, node.class, node.oid, p.rect, drawn, color });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
+/// DRAFT: How far in from the edges of a formula or script node its border and the black line inside it reach.
+const text_node_edge = 7;
+
+fn textNodeCode(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    for (f.vi.block_diagram.paint.items()) |p| {
+        if (p.part != .text or p.flags.disabled or textNodeOf(p.object) != p.object) continue;
+        const o = p.object;
+        if (p.text.ptr != o.as.node.code.text.ptr) continue;
+        const ground = rgbOf(o.as.node.code.background_color) orelse continue;
+        const a = o.area;
+        var ink: u32 = 0;
+        var outside: u32 = 0;
+        var first: [2]i64 = .{ 0, 0 };
+        var y: i64 = a.top + text_node_edge;
+        while (y < a.bottom - text_node_edge) : (y += 1) {
+            var x: i64 = a.left + text_node_edge;
+            pixels: while (x < a.right - text_node_edge) : (x += 1) {
+                for (o.as.node.terminals.items()) |h| {
+                    const t = h.as.terminal_holder.area;
+                    if (x >= t.left - 1 and x < t.right + 1 and y >= t.top - 1 and y < t.bottom + 1) continue :pixels;
+                }
+                if (o.as.node.label) |l| {
+                    const t = l.area;
+                    if (x >= t.left and x < t.right and y >= t.top and y < t.bottom) continue :pixels;
+                }
+                const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                if (drawn == ground) continue;
+                ink += 1;
+                if (x >= p.rect.left and x < p.rect.right and y >= p.rect.top and y < p.rect.bottom) continue;
+                if (outside == 0) first = .{ x, y };
+                outside += 1;
+            }
+        }
+        ctx.judged += 1;
+        if (ink == 0) ctx.fail("{t} {d} shows no ink of its code", .{ o.class, o.oid });
+        if (outside != 0) ctx.fail("{d} pixels of ink of {t} {d} lie outside its code at {any}, first at {d}, {d}", .{ outside, o.class, o.oid, p.rect, first[0], first[1] });
     }
     if (ctx.judged == 0) ctx.skip();
 }
@@ -2375,7 +2419,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 36, .violations = 100, .reason = "snippets of the third frame and some others draw in the colors of another set; and terminals whose top row something else covers" } },
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for a constant of its type, or for a terminal of the array's where it is an array or an array holds it, of the array's constant where it is that array's element, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 61, .violations = 110, .reason = "constants drawn in the colors of another set; constants with a white top row; a waveform constant of another style; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
     .{ .name = "snippet_xnode_rasters", .statement = "in a snippet whose picture frames its content, each XNode outside a disabled frame drawn with an image that is a raster of depth 32 the size of its bounds is drawn as the raster, each pixel four bytes, a zero byte then its red, green and blue: at least 90 percent of the pixels no later row of the paint list covers", .check = .{ .file = xnodeRasters } },
-    .{ .name = "snippet_text_node_borders", .statement = "in a snippet whose picture frames its content, each fill of the border of a formula or script node outside a disabled frame, its gray band and the black line inside it, is drawn mostly in its color, of the pixels of its rect that no later fill of the node and no terminal of the node covers", .check = .{ .file = textNodeBorders } },
+    .{ .name = "snippet_text_node_code", .statement = "in a snippet whose picture frames its content, the code of each formula or script node outside a disabled frame is drawn in the bounds it stores, inset from the node's area: every pixel inside the black line of its border other than in its code's background color, away from its terminals and its label, lies in them, and some does", .check = .{ .file = textNodeCode }, .expect = .{ .documents = 1, .violations = 1, .reason = "the title a MATLAB script node draws over the middle of its top edge, which no stored field gives and the paint list does not paint" } },
+    .{ .name = "snippet_text_node_borders", .statement = "in a snippet whose picture frames its content, each fill of a formula or script node or of one of its terminals outside a disabled frame, the gray band and black line of its border, the ground of its code and the frame and ground of each terminal, is drawn mostly in its color, of the pixels of its rect that no later fill or text of the node or its terminals covers", .check = .{ .file = textNodeBorders } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws, each Bundle or Unbundle By Name node, each node that registers events and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure and a polymorphic selector, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 83, .violations = 360, .reason = "borders, lines and strips drawn in the colors of other versions or sets, or in colors no stored field is found to give; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures and polymorphic selectors drawn in colors of other versions or for causes not established" } },
     .{ .name = "snippet_subdiagram_labels_under", .statement = "in a snippet whose picture frames its content, the selector of a structure outside a disabled frame that overlaps the backing of the label of a subdiagram is painted after it and drawn over it: fewer than half the pixels of the overlap are of the label's background", .check = .{ .file = subdiagramLabelsUnder } },
     .{ .name = "snippet_cluster_constant_shells", .statement = "in a snippet whose picture frames its content, each line the paint list paints around the elements of a cluster under a constant outside a disabled frame, at its edges and 2 pixels in from them, and of a cluster no wider than 40 pixels and no taller than 24 the white between and inside them, is drawn in its color: most of its pixels that no later row covers; and the picture of a cluster such a cluster a constant holds shows is drawn in its color: every pixel of its letters `g` that no later row covers", .check = .{ .file = clusterShells }, .expect = .{ .documents = 2, .violations = 17, .reason = "a snippet that draws a shell one step darker in a channel, and one that draws a cluster of an error in the olive of another set" } },

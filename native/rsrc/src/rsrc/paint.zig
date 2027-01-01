@@ -935,7 +935,10 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
-            if (isTextNode(p.object)) try textNodeBand(gpa, out, p.object);
+            if (isTextNode(p.object)) {
+                try textNodeBand(gpa, out, p.object);
+                try textNodeCode(gpa, out, p.object);
+            }
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
                 try gripChevron(gpa, p.object, out);
@@ -1752,14 +1755,64 @@ fn isTextNode(o: *const Object) bool {
     return o.class == .formula_node or o.class == .matlab_script_node;
 }
 
-/// DRAFT: The gray band `text_node_band` wide LabVIEW draws inside the black edge of a formula or script node, and
-/// the black line inside it.
+/// DRAFT: The band `text_node_band` wide LabVIEW draws inside the black edge of a formula or script node in its
+/// fg_color, and the black line inside it.
 const text_node_band = 5;
-const text_node_gray = 0x7f7f7f;
 
 fn textNodeBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
-    try ring(gpa, out, o, inset(o.area, 1), text_node_band, text_node_gray);
+    const band = o.as.node.fg_color;
+    if (band.kind == .rgb) try ring(gpa, out, o, inset(o.area, 1), text_node_band, band.stored().?);
     try ring(gpa, out, o, inset(o.area, 1 + text_node_band), 1, pure_black);
+}
+
+/// DRAFT: `r` moved in by the top and left of `by` and out by its bottom and right, as a text of a formula or script
+/// node or of one of its terminals stores its bounds.
+fn insetBy(r: Rect, by: Rect) Rect {
+    return .{ .top = r.top + by.top, .left = r.left + by.left, .bottom = r.bottom + by.bottom, .right = r.right + by.right };
+}
+
+/// DRAFT: The fill behind `t`, a text of `o` whose bounds are inset from `a`, in its background color, and its text
+/// in `ink` with `flags` where it names one other than a zero byte.
+fn storedText(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, a: Rect, t: model.Text, ink: model.Color, flags: Flags) error{OutOfMemory}!void {
+    const r = insetBy(a, t.bounds);
+    if (!geometry.isPositive(r)) return;
+    if (t.background_color.kind == .rgb) try out.append(gpa, .{ .object = o, .part = .fill, .rect = r, .color = t.background_color });
+    const text = t.text.items();
+    if (text.len != 0 and !(text.len == 1 and text[0] == 0)) try out.append(gpa, .{ .object = o, .part = .text, .flags = flags, .rect = r, .text = t.text, .color = ink });
+}
+
+/// DRAFT: The width of the frame of a terminal of a formula or script node: 2 where the name of its variable is
+/// aligned right, as that of an output is, else 1.
+fn variableFrame(t: model.Text) i16 {
+    // TODO: whether an output whose name is stored aligned left draws the wider frame is not established.
+    return if (t.mode.right) 2 else 1;
+}
+
+/// DRAFT: How far in from the top left of the terminal of an error cluster of a script node the error mark lies, which
+/// it draws in place of the name of its variable.
+const error_mark_inset = 2;
+
+/// DRAFT: The code and line numbers of `o`, a formula or script node, and its terminals: each a box framed in the color
+/// of its type with the name of its variable inside.
+fn textNodeCode(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+    const n = o.as.node;
+    try storedText(gpa, out, o, o.area, n.line_numbers, .{}, .{ .lines = true });
+    try storedText(gpa, out, o, o.area, n.code, .{}, .{ .lines = true });
+    for (n.terminals.items()) |h| {
+        if (h.kind != .terminal_holder) continue;
+        const d = h.as.terminal_holder.dco_ref orelse continue;
+        if (!d.kind.is(model.Terminal)) continue;
+        const v = d.as.terminal.variable_name;
+        if (v.background_color.kind == .default) continue;
+        const a = h.as.terminal_holder.area;
+        const color = typeColor(d, .terminal);
+        if (color.stored()) |c| try ring(gpa, out, h, a, variableFrame(v), c);
+        if (v.background_color.kind == .rgb) try out.append(gpa, .{ .object = h, .part = .fill, .rect = inset(a, variableFrame(v)), .color = v.background_color });
+        const t = d.type_desc_index orelse continue;
+        if (types.inkOf(t.*) == .error_cluster) {
+            try placed(gpa, out, h, .strip_error, a.left + error_mark_inset, a.top + error_mark_inset, color);
+        } else try storedText(gpa, out, h, a, .{ .text = v.text, .bounds = v.bounds }, color, .{});
+    }
 }
 
 /// DRAFT: Of a structure, the background of the frame it shows, or of its one frame where it names none it shows;
