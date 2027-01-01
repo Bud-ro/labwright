@@ -149,10 +149,11 @@ enum BdColorAlias {
 const Map<int, int> kControlPictureDarker = {0xE2E2E2: 0xB3B3B3};
 
 /// Whether a reference pixel [labview] of the picture of a control on a terminal shown as its icon agrees with the
-/// pixel [ours] painted there, under the aliases or a step darker.
+/// pixel [ours] painted there, under the aliases, a step darker, or as a render made at 5 bits a channel draws it.
 bool sameInControlPicture(int labview, int ours) =>
     BdColorAlias.sameColor(labview, ours) ||
-    kControlPictureDarker[ours] == labview;
+    kControlPictureDarker[ours] == labview ||
+    BdColorAlias.quantized555(ours) == labview;
 
 /// The canonical colors of wire ink in the snippet references, as 0xRRGGBB; a reference
 /// pixel is wire ink when its [BdColorAlias.canonicalRgb] is one of these.
