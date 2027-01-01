@@ -144,6 +144,39 @@ enum BdColorAlias {
   static const _tintLiftBlue = 35;
 }
 
+/// A set of type colors some renders draw in place of the painted ones, as a map from the color painted to the color
+/// drawn; a picture that draws in a set draws every color of the map so.
+enum BdColorSet {
+  /// The blue, green, pink and orange of types and their lighter tones, 3 and 7 tenths of the way to white, drawn as
+  /// the tones of 0x4192F6, 0x0D770D, 0xF017F0 and 0xF59433.
+  softened({
+    0x0000FF: 0x4192F6,
+    0x4C4CFF: 0x7AB2F8,
+    0xB2B2FF: 0xC6DEFC,
+    0x007F00: 0x0D770D,
+    0x4CA54C: 0x55A055,
+    0xB2D8B2: 0xB6D6B6,
+    0xFF00FF: 0xF017F0,
+    0xFF4CFF: 0xF45CF4,
+    0xFFB2FF: 0xFAB9FA,
+    0xFF7F00: 0xF59433,
+  });
+
+  const BdColorSet(this.drawn);
+
+  /// The color drawn for each color painted, as 0xRRGGBB.
+  final Map<int, int> drawn;
+
+  /// Whether a reference pixel [labview] agrees with the pixel [ours] painted there under this set.
+  bool same(int labview, int ours) => drawn[ours] == labview;
+}
+
+/// Whether a reference pixel [labview] of a terminal shown as a box agrees with the pixel [ours] painted there, under
+/// the aliases or under [set], the color set the picture draws in, where it draws in one.
+bool sameInTerminalFrame(int labview, int ours, BdColorSet? set) =>
+    BdColorAlias.sameColor(labview, ours) ||
+    (set?.same(labview, ours) ?? false);
+
 /// The grays of the picture of a control on a terminal shown as its icon that some renders draw a step darker, by
 /// the color painted.
 const Map<int, int> kControlPictureDarker = {0xE2E2E2: 0xB3B3B3};

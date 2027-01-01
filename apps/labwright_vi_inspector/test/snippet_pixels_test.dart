@@ -517,6 +517,36 @@ Uint8List _mask(
   return mask;
 }
 
+/// The color set a picture draws the frames of its box terminals in: the set whose color most of the pixels of those
+/// frames painted in a color of the set are drawn in, where one is; null where none is.
+BdColorSet? colorSetOf(
+  Uint32List pic,
+  Uint32List ours,
+  Int32List owners,
+  List<LwPaint> paint,
+  int width,
+  ui.Rect box,
+) {
+  for (final set in BdColorSet.values) {
+    var keyed = 0, drawn = 0;
+    for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
+      for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
+        final i = y * width + x;
+        if (owners[i] < 0) continue;
+        final row = paint[owners[i]];
+        if (row.object.class$ != LwObjectClass.panelTerminal ||
+            row.rect.right - row.rect.left != 32 ||
+            !set.drawn.containsKey(ours[i]))
+          continue;
+        keyed++;
+        if (set.same(pic[i], ours[i])) drawn++;
+      }
+    }
+    if (drawn * 2 > keyed) return set;
+  }
+  return null;
+}
+
 int _modeOf(Uint32List px, int width, int l, int t, int r, int b) {
   final counts = <int, int>{};
   for (var y = t; y < b; y++) {
@@ -748,6 +778,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           ..grid = grid.shown
           ..phase = style
           ..major = vi.version?.major ?? 0;
+    final colorSet = colorSetOf(pic, phasedOurs, owners, paint, width, box);
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
@@ -755,11 +786,13 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         final key = row == null ? _noRow : _ownerKey(row);
         final isText = key == _textRow;
         if (isText) m.text++;
-        final same =
-            row != null &&
-                row.object.class$ == LwObjectClass.panelTerminal &&
-                row.rect.right - row.rect.left != 32
-            ? sameInControlPicture(pic[i], phasedOurs[i])
+        final terminal =
+            row != null && row.object.class$ == LwObjectClass.panelTerminal;
+        final same = terminal && row.rect.right - row.rect.left != 32
+            ? sameInControlPicture(pic[i], phasedOurs[i]) ||
+                  (colorSet?.same(pic[i], phasedOurs[i]) ?? false)
+            : terminal
+            ? sameInTerminalFrame(pic[i], phasedOurs[i], colorSet)
             : BdColorAlias.sameColor(pic[i], phasedOurs[i]);
         if (same) m.aliased++;
         if (pic[i] == ours[i]) {
@@ -1099,9 +1132,9 @@ void main() {
           143482546,
           5413,
           '14240/21942',
-          283,
+          282,
           '17932/19588',
-          4,
+          3,
           84,
           '5878/5927',
         ),
