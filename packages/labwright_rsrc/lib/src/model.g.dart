@@ -1512,8 +1512,14 @@ enum LwWireLook {
   /// a line 2 pixels wide, of an array of one dimension of numbers or refnums
   thick,
 
-  /// two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+  /// two lines 1 pixel wide with a gap of 1 between them, of an array of two dimensions of numbers
   doubleLine,
+
+  /// two lines 1 pixel wide with a gap of 2 between them, of an array of three dimensions of numbers
+  doubleLineWide,
+
+  /// two lines 1 pixel wide with a gap of 3 between them, of an array of four dimensions of numbers
+  doubleLineWider,
 
   /// a line of every other pixel, of a boolean
   dotted,

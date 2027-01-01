@@ -3345,8 +3345,12 @@ pub const WireLook = enum(u8) {
     thin,
     /// DRAFT: a line 2 pixels wide, of an array of one dimension of numbers or refnums
     thick,
-    /// DRAFT: two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+    /// DRAFT: two lines 1 pixel wide with a gap of 1 between them, of an array of two dimensions of numbers
     double_line,
+    /// DRAFT: two lines 1 pixel wide with a gap of 2 between them, of an array of three dimensions of numbers
+    double_line_wide,
+    /// DRAFT: two lines 1 pixel wide with a gap of 3 between them, of an array of four dimensions of numbers
+    double_line_wider,
     /// DRAFT: a line of every other pixel, of a boolean
     dotted,
     /// DRAFT: two dotted lines, of an array of booleans
@@ -3440,6 +3444,9 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
     .{ .look = .thick, .top = -1, .bottom = 0, .dot = .diamond },
     .{ .look = .double_line, .top = -1, .bottom = 1, .edged = true, .dot = .octagon, .ring = .plus },
+    // TODO: no picture shows a junction of the two wider double lines; their dot is the default of the looks whose dot is not seen.
+    .{ .look = .double_line_wide, .top = -2, .bottom = 1, .edged = true },
+    .{ .look = .double_line_wider, .top = -2, .bottom = 2, .edged = true },
     .{ .look = .dotted, .top = 0, .bottom = 0, .texture = .checker, .center = .square_3 },
     .{ .look = .dotted_thick, .top = -1, .bottom = 0, .texture = .checker, .center = .plus },
     .{ .look = .zigzag, .top = -1, .bottom = 0, .texture = .zigzag, .dot = .diamond, .center = .zigzag_center },

@@ -2780,7 +2780,7 @@ pub fn wireLook(w: *const Object) catalog.WireLook {
 fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
     const dims = k.dimensions();
     return switch (k.code.family()) {
-        .integer, .float, .complex, .enumeration, .fixed_point => byDimensions(dims, &.{ .thin, .thick, .double_line }),
+        .integer, .float, .complex, .enumeration, .fixed_point => byDimensions(dims, &.{ .thin, .thick, .double_line, .double_line_wide, .double_line_wider }),
         // TODO: a boolean array of two dimensions is drawn 3 pixels wide in a pattern not yet transcribed.
         .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick }),
         .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),

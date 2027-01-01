@@ -1102,41 +1102,45 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_THIN = 0,
   // a line 2 pixels wide, of an array of one dimension of numbers or refnums
   LW_WIRE_LOOK_THICK = 1,
-  // two lines 1 pixel wide with a gap of 1 between them, of an array of more dimensions of numbers
+  // two lines 1 pixel wide with a gap of 1 between them, of an array of two dimensions of numbers
   LW_WIRE_LOOK_DOUBLE_LINE = 2,
+  // two lines 1 pixel wide with a gap of 2 between them, of an array of three dimensions of numbers
+  LW_WIRE_LOOK_DOUBLE_LINE_WIDE = 3,
+  // two lines 1 pixel wide with a gap of 3 between them, of an array of four dimensions of numbers
+  LW_WIRE_LOOK_DOUBLE_LINE_WIDER = 4,
   // a line of every other pixel, of a boolean
-  LW_WIRE_LOOK_DOTTED = 3,
+  LW_WIRE_LOOK_DOTTED = 5,
   // two dotted lines, of an array of booleans
-  LW_WIRE_LOOK_DOTTED_THICK = 4,
+  LW_WIRE_LOOK_DOTTED_THICK = 6,
   // two rows of three pixels in every four, of a string, a path or a tag
-  LW_WIRE_LOOK_ZIGZAG = 5,
+  LW_WIRE_LOOK_ZIGZAG = 7,
   // the zigzag between two lines, of an array of strings or paths
-  LW_WIRE_LOOK_CHAIN = 6,
-  LW_WIRE_LOOK_CHAIN_WIDE = 7,
+  LW_WIRE_LOOK_CHAIN = 8,
+  LW_WIRE_LOOK_CHAIN_WIDE = 9,
   // two lines with every other pair of pixels between them, of a cluster
-  LW_WIRE_LOOK_BRAID = 8,
-  LW_WIRE_LOOK_BRAID_WIDE = 9,
-  LW_WIRE_LOOK_BRAID_DENSE = 10,
-  LW_WIRE_LOOK_BRAID_DENSE_WIDE = 11,
-  LW_WIRE_LOOK_BRAID_DENSE_WIDER = 12,
+  LW_WIRE_LOOK_BRAID = 10,
+  LW_WIRE_LOOK_BRAID_WIDE = 11,
+  LW_WIRE_LOOK_BRAID_DENSE = 12,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDE = 13,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDER = 14,
   // two lines with every fourth pixel between them, of a time stamp
-  LW_WIRE_LOOK_BRAID_SPARSE = 13,
-  LW_WIRE_LOOK_BRAID_SPARSE_WIDE = 14,
+  LW_WIRE_LOOK_BRAID_SPARSE = 15,
+  LW_WIRE_LOOK_BRAID_SPARSE_WIDE = 16,
   // the pattern LabVIEW draws for a map
-  LW_WIRE_LOOK_WEAVE = 15,
+  LW_WIRE_LOOK_WEAVE = 17,
   // two olive lines with a row striped black and yellow between them, of the error cluster
-  LW_WIRE_LOOK_ERROR_BRAID = 16,
+  LW_WIRE_LOOK_ERROR_BRAID = 18,
   // the middle row of a braid, of a waveform, inside two lines of the color of its terminals
-  LW_WIRE_LOOK_WAVEFORM = 17,
-  LW_WIRE_LOOK_WAVEFORM_WIDE = 18,
+  LW_WIRE_LOOK_WAVEFORM = 19,
+  LW_WIRE_LOOK_WAVEFORM_WIDE = 20,
   // dashes of black, of a broken wire
-  LW_WIRE_LOOK_DASHED = 19,
+  LW_WIRE_LOOK_DASHED = 21,
   // the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row
   // of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
   // last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its
   // background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod
   // 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
-  LW_WIRE_LOOK_PENS = 20,
+  LW_WIRE_LOOK_PENS = 22,
 } lw_wire_look;
 
 // Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of
