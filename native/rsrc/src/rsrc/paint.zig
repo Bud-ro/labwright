@@ -2370,7 +2370,7 @@ fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Objec
 }
 
 /// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners, its
-/// corners at the top left, top right and bottom left, and the arrow at its bottom right, which the band stops short
+/// corners at the top left, rounder where it lies at the heap's left edge, top right and bottom left, and the arrow at its bottom right, which the band stops short
 /// of; none where it stores no struct_color.
 fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     const a = o.area;
@@ -2384,7 +2384,7 @@ fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try fill(gpa, out, o, .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.left + band }, c);
     try fill(gpa, out, o, .{ .top = a.bottom - band, .left = a.left + band, .bottom = a.bottom, .right = a.right - aw }, c);
     try fill(gpa, out, o, .{ .top = a.top + band, .left = a.right - band, .bottom = a.bottom - ah, .right = a.right }, c);
-    try placedAt(gpa, out, o, catalog.pattern(.while_top_left), a.left, a.top, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(if (a.left == 0) .while_top_left_edge else .while_top_left), a.left, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_top_right), a.right - band, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_bottom_left), a.left, a.bottom - band, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_arrow), a.right - aw, a.bottom - ah, color, flags);
