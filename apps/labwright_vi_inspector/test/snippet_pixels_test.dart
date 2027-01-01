@@ -517,34 +517,37 @@ Uint8List _mask(
   return mask;
 }
 
-/// The color set a picture draws the frames of its box terminals in: the set whose color most of the pixels of those
-/// frames painted in a color of the set are drawn in, where one is; null where none is.
-BdColorSet? colorSetOf(
+/// The color sets a picture draws in: each set most of whose unmasked pixels painted in a color of the set are drawn
+/// in its color.
+List<BdColorSet> colorSetsOf(
   Uint32List pic,
   Uint32List ours,
-  Int32List owners,
-  List<LwPaint> paint,
+  Uint8List mask,
+  int width,
+  ui.Rect box,
+) => [
+  for (final set in BdColorSet.values)
+    if (_drawsIn(set, pic, ours, mask, width, box)) set,
+];
+
+bool _drawsIn(
+  BdColorSet set,
+  Uint32List pic,
+  Uint32List ours,
+  Uint8List mask,
   int width,
   ui.Rect box,
 ) {
-  for (final set in BdColorSet.values) {
-    var keyed = 0, drawn = 0;
-    for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
-      for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
-        final i = y * width + x;
-        if (owners[i] < 0) continue;
-        final row = paint[owners[i]];
-        if (row.object.class$ != LwObjectClass.panelTerminal ||
-            row.rect.right - row.rect.left != 32 ||
-            !set.drawn.containsKey(ours[i]))
-          continue;
-        keyed++;
-        if (set.same(pic[i], ours[i])) drawn++;
-      }
+  var keyed = 0, drawn = 0;
+  for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
+    for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
+      final i = y * width + x;
+      if (mask[i] != 0 || !set.drawn.containsKey(ours[i])) continue;
+      keyed++;
+      if (set.same(pic[i], ours[i])) drawn++;
     }
-    if (drawn * 2 > keyed) return set;
   }
-  return null;
+  return drawn * 2 > keyed;
 }
 
 int _modeOf(Uint32List px, int width, int l, int t, int r, int b) {
@@ -778,7 +781,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           ..grid = grid.shown
           ..phase = style
           ..major = vi.version?.major ?? 0;
-    final colorSet = colorSetOf(pic, phasedOurs, owners, paint, width, box);
+    final sets = colorSetsOf(pic, phasedOurs, mask, width, box);
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
@@ -789,11 +792,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         final terminal =
             row != null && row.object.class$ == LwObjectClass.panelTerminal;
         final same = terminal && row.rect.right - row.rect.left != 32
-            ? sameInControlPicture(pic[i], phasedOurs[i]) ||
-                  (colorSet?.same(pic[i], phasedOurs[i]) ?? false)
-            : terminal
-            ? sameInTerminalFrame(pic[i], phasedOurs[i], colorSet)
-            : BdColorAlias.sameColor(pic[i], phasedOurs[i]);
+            ? sameInControlPicture(pic[i], phasedOurs[i], sets)
+            : sameInSets(pic[i], phasedOurs[i], sets);
         if (same) m.aliased++;
         if (pic[i] == ours[i]) {
           m.matched++;
@@ -1132,7 +1132,7 @@ void main() {
           143486503,
           5431,
           '14240/21942',
-          282,
+          281,
           '18256/19588',
           3,
           87,

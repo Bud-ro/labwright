@@ -144,11 +144,12 @@ enum BdColorAlias {
   static const _tintLiftBlue = 35;
 }
 
-/// A set of type colors some renders draw in place of the painted ones, as a map from the color painted to the color
-/// drawn; a picture that draws in a set draws every color of the map so.
+/// A set of colors some renders draw in place of the painted ones, as a map from the color painted to the color drawn;
+/// a picture draws in a set when most of its pixels painted in a color of the map are drawn so.
 enum BdColorSet {
   /// The blue, green, pink and orange of types and their lighter tones, 3 and 7 tenths of the way to white, drawn as
-  /// the tones of 0x4192F6, 0x0D770D, 0xF017F0 and 0xF59433.
+  /// the tones of 0x4192F6, 0x0D770D, 0xF017F0 and 0xF59433 on wires, tunnels, shift registers, terminals and numeric
+  /// constants; boolean and string constants and element cells keep the painted colors.
   softened({
     0x0000FF: 0x4192F6,
     0x4C4CFF: 0x7AB2F8,
@@ -160,7 +161,10 @@ enum BdColorSet {
     0xFF4CFF: 0xF45CF4,
     0xFFB2FF: 0xFAB9FA,
     0xFF7F00: 0xF59433,
-  });
+  }),
+
+  /// The light gray of the picture of a control on a terminal shown as its icon, drawn a step darker.
+  darkerGray({0xE2E2E2: 0xB3B3B3});
 
   const BdColorSet(this.drawn);
 
@@ -171,21 +175,16 @@ enum BdColorSet {
   bool same(int labview, int ours) => drawn[ours] == labview;
 }
 
-/// Whether a reference pixel [labview] of a terminal shown as a box agrees with the pixel [ours] painted there, under
-/// the aliases or under [set], the color set the picture draws in, where it draws in one.
-bool sameInTerminalFrame(int labview, int ours, BdColorSet? set) =>
+/// Whether a reference pixel [labview] agrees with the pixel [ours] painted there, under the aliases or under one of
+/// [sets], the color sets the picture draws in.
+bool sameInSets(int labview, int ours, Iterable<BdColorSet> sets) =>
     BdColorAlias.sameColor(labview, ours) ||
-    (set?.same(labview, ours) ?? false);
-
-/// The grays of the picture of a control on a terminal shown as its icon that some renders draw a step darker, by
-/// the color painted.
-const Map<int, int> kControlPictureDarker = {0xE2E2E2: 0xB3B3B3};
+    sets.any((s) => s.same(labview, ours));
 
 /// Whether a reference pixel [labview] of the picture of a control on a terminal shown as its icon agrees with the
-/// pixel [ours] painted there, under the aliases, a step darker, or as a render made at 5 bits a channel draws it.
-bool sameInControlPicture(int labview, int ours) =>
-    BdColorAlias.sameColor(labview, ours) ||
-    kControlPictureDarker[ours] == labview ||
+/// pixel [ours] painted there, under the aliases, one of [sets], or as a render made at 5 bits a channel draws it.
+bool sameInControlPicture(int labview, int ours, Iterable<BdColorSet> sets) =>
+    sameInSets(labview, ours, sets) ||
     BdColorAlias.quantized555(ours) == labview;
 
 /// The canonical colors of wire ink in the snippet references, as 0xRRGGBB; a reference
