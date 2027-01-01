@@ -2751,6 +2751,26 @@ pub const Film = struct { hole_left: u8, hole_top: u8, hole_end: u8, cap_left: u
 
 pub const film: Film = .{ .hole_left = 9, .hole_top = 2, .hole_end = 2, .cap_left = 1, .separator = 5 };
 
+// TODO: holds only the events whose names pictures of snippets show; LabVIEW registers many more.
+/// DRAFT: The name a row of a node that registers events shows for the event of `code` it registers.
+pub const EventName = struct { code: u32, name: []const u8 };
+
+pub const event_names = [_]EventName{
+    .{ .code = 1000, .name = "User Event" },
+    .{ .code = 0x0c663c00, .name = "Value Change" },
+    .{ .code = 0x0c663c07, .name = "Mouse Enter" },
+    .{ .code = 0x0c663c08, .name = "Mouse Leave" },
+    .{ .code = 0x0c663c11, .name = "Shortcut Menu Selection (User)" },
+};
+
+/// DRAFT: The name `event_names` gives the event of `code`; null where it lists none.
+pub fn eventName(code: u32) ?[]const u8 {
+    for (event_names) |e| {
+        if (e.code == code) return e.name;
+    }
+    return null;
+}
+
 /// DRAFT: Where the pictures of the strip of a node of `class` drawn as rows and linked to no control lie, in pixels:
 /// that of its kind, of `role`, `left` and `top` from the node's top left; that of a terminal of its reference, a
 /// refnum other than a tag, or of its error cluster `terminal_top` below the top of the terminal and `input_left` in

@@ -4285,7 +4285,7 @@ final class LwPanel extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the front panel, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 64, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 80, LwPaint._, _owner);
 
   /// the title of the front panel's window; empty when the window shows the VI's name
   String get windowTitle => _text(address + 24);
@@ -4331,7 +4331,7 @@ final class LwDiagram extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the block diagram, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 64, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 80, LwPaint._, _owner);
 
   /// what the block diagram links to
   List<LwLink> get links => LwSlice<LwLink>._(address + 24, 64, LwLink._, _owner);
@@ -6514,6 +6514,7 @@ final class LwPaintStruct extends Struct {
   external LwRectStruct targetRect;
   @Uint32()
   external int element;
+  external LwSliceStruct text;
   external LwColorStruct color;
 }
 
@@ -6552,12 +6553,18 @@ final class LwPaint extends LwView {
   /// index it shows
   int get element => _u32(address + 48);
 
+  /// of a text row that shows a name the paint list chooses, the name: the class the strip of a property or
+  /// invoke node names, the name of a row's terminal or of the event the row registers, the name of the member
+  /// a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty for any other row,
+  /// whose text its object gives
+  String get text => _text(address + 56);
+
   /// the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
   /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire
   /// carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of
   /// the background of a formula or script node, or of the body of another object; the default where the row
   /// takes none
-  LwColor get color => LwColor._(address + 52, _owner);
+  LwColor get color => LwColor._(address + 72, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -6570,6 +6577,7 @@ final class LwPaint extends LwView {
     ('target', _ref('Object', target)),
     ('target_rect', _ref('Rect', targetRect)),
     ('element', element),
+    ('text', text),
     ('color', _ref('Color', color)),
   ];
 }

@@ -3490,6 +3490,11 @@ struct lw_paint {
   // shows, past the last where it shows none; of the text of the display of an index of such an array, the
   // index it shows
   uint32_t element;
+  // of a text row that shows a name the paint list chooses, the name: the class the strip of a property or
+  // invoke node names, the name of a row's terminal or of the event the row registers, the name of the member
+  // a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty for any other row,
+  // whose text its object gives
+  lw_slice_u8 text;
   // the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
   // letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire
   // carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of
@@ -5646,7 +5651,7 @@ static_assert(offsetof(lw_color, red) == 1, "lw_color.red");
 static_assert(offsetof(lw_color, green) == 2, "lw_color.green");
 static_assert(offsetof(lw_color, blue) == 3, "lw_color.blue");
 static_assert(offsetof(lw_color, index) == 4, "lw_color.index");
-static_assert(sizeof(lw_paint) == 64, "lw_paint");
+static_assert(sizeof(lw_paint) == 80, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
 static_assert(offsetof(lw_paint, part) == 8, "lw_paint.part");
@@ -5657,7 +5662,8 @@ static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");
 static_assert(offsetof(lw_paint, target) == 32, "lw_paint.target");
 static_assert(offsetof(lw_paint, target_rect) == 40, "lw_paint.target_rect");
 static_assert(offsetof(lw_paint, element) == 48, "lw_paint.element");
-static_assert(offsetof(lw_paint, color) == 52, "lw_paint.color");
+static_assert(offsetof(lw_paint, text) == 56, "lw_paint.text");
+static_assert(offsetof(lw_paint, color) == 72, "lw_paint.color");
 static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
 static_assert(alignof(lw_text_record) == 8, "lw_text_record");
 static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");

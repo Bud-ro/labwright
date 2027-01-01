@@ -1305,8 +1305,8 @@ class BdDiagramPainter extends CustomPainter {
           canvas.restore();
           return;
         }
-        if (_rowTextOf(object) case final text?) {
-          _paintRowText(canvas, item, text);
+        if (item.text.isNotEmpty) {
+          _paintRowText(canvas, item, item.text);
         } else if (_showsIndex(object)) {
           final run = _layoutText(
             '${item.element}',
@@ -1543,14 +1543,6 @@ class BdDiagramPainter extends CustomPainter {
       ink,
     );
   }
-
-  /// The text a text row of a node drawn as rows paints: the class its strip names, the name of a row's terminal, or
-  /// the name of the member of the cluster a By Name terminal names.
-  String? _rowTextOf(SceneObject o) =>
-      o.model.terminalHolder?.name ??
-      o.model.propertyNode?.nodeName ??
-      o.model.invokeNode?.nodeName ??
-      (o.cls == LwObjectClass.byNameTerminal ? o.typeName ?? '' : null);
 
   void _paintRowText(Canvas canvas, LwPaint item, String text) {
     final cell = _paintRect(item);

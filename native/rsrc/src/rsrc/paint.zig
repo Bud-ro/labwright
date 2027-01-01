@@ -1579,14 +1579,16 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
     const titled = if (span.pitch != 0) true else class.len != 0 and linkedColor(o) == null;
     const left = if (stripKindGlyph(o)) |g| a.left + g.left + @as(i16, catalog.patterns[catalog.pattern(g.role)].width) else inside.left + linked_end + class_icon;
     const title: Rect = .{ .top = inside.top, .left = left, .bottom = span.first, .right = inside.right - linked_end };
-    if (titled and geometry.isPositive(title)) try out.append(gpa, .{ .object = o, .part = .text, .rect = title, .color = black });
+    if (titled and geometry.isPositive(title)) try out.append(gpa, .{ .object = o, .part = .text, .rect = title, .text = .of(class), .color = black });
     if (span.pitch != 0) {
+        const events = registered(o);
         var at: usize = 0;
         for (o.as.node.terminals.items()) |h| {
             if (!k.shows(h)) continue;
+            defer at += 1;
             const r = RowNode.row(h, at, inside, span);
-            try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = r.top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = r.right - down_column }, .color = black });
-            at += 1;
+            const name = if (at < events.len) catalog.eventName(events[at].code) orelse h.as.terminal_holder.name.items() else h.as.terminal_holder.name.items();
+            if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = r.top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = r.right - down_column }, .text = .of(name), .color = model.Color.of(controlColor(h.as.terminal_holder.dco_ref, .terminal) orelse pure_black).? });
         }
         return;
     }
@@ -1610,8 +1612,20 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
                 break;
             }
         }
-        if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = r, .color = color });
+        if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = r, .text = .of(name), .color = color });
     }
+}
+
+/// DRAFT: The events `o` registers where it is a Register For Events node whose output is an event registration
+/// refnum, one for each of its terminals through which it registers events; none for any other node.
+fn registered(o: *const Object) []const types.Type.Refnum.EventRegistration.Event {
+    if (o.class != .register_for_events) return &.{};
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind != .terminal_holder) continue;
+        const t = heap.typeOf(h.as.terminal_holder.dco_ref orelse continue) orelse continue;
+        if (t.code.shape() == .refnum and t.as.refnum.kind == .event_registration) return t.as.refnum.as.event_registration.events.items();
+    }
+    return &.{};
 }
 
 /// DRAFT: The pale yellow of the cell of the cluster of a Bundle or Unbundle By Name node.
@@ -1672,14 +1686,26 @@ fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) erro
     }
 }
 
-/// DRAFT: The texts of `o`, a Bundle or Unbundle By Name node: the name of the member each of its rows names, across
-/// the row inside its sides, in the color of the member's type, else black.
+/// DRAFT: The texts of `o`, a Bundle or Unbundle By Name node: the name of the member each of its rows names, where it
+/// has one, across the row inside its sides, in the color of the member's type, else black.
 fn byNameTexts(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     for (o.as.node.terminals.items()) |h| {
         const t = byNameArea(h) orelse continue;
         if (height(t) >= height(o.area)) continue;
         const d = h.as.terminal_holder.dco_ref.?;
-        try out.append(gpa, .{ .object = d, .part = .text, .rect = .{ .top = t.top, .left = t.left + 1, .bottom = t.bottom, .right = t.right - 1 }, .color = model.Color.of(controlColor(d, .terminal) orelse 0).? });
+        const name = memberName(d);
+        if (name.len != 0) try out.append(gpa, .{ .object = d, .part = .text, .rect = .{ .top = t.top, .left = t.left + 1, .bottom = t.bottom, .right = t.right - 1 }, .text = .of(name), .color = model.Color.of(controlColor(d, .terminal) orelse 0).? });
+    }
+}
+
+/// DRAFT: The name of the member of a cluster By Name terminal `d` names: the label of its type, or of the first
+/// type through its type definitions that has one, without the spaces at its ends; empty where none has one.
+fn memberName(d: *const Object) []const u8 {
+    var t: *const types.Type = (d.type_desc_index orelse return "").*;
+    while (true) {
+        if (t.label.len != 0) return std.mem.trim(u8, t.label.items(), " \t\r\n");
+        if (t.code.shape() != .typedef) return "";
+        t = t.as.typedef.base;
     }
 }
 
@@ -1990,7 +2016,7 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
         try out.append(gpa, .{ .object = v.holder, .part = .row_arrow, .flags = flags, .rect = .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + x.arrow_height), .right = @intCast(left + x.arrow_width) }, .color = p.color });
     }
     const name: Rect = .{ .top = inside.top, .left = glyph.right, .bottom = inside.bottom, .right = a.right - x.name_right };
-    if (geometry.isPositive(name) and v.holder.as.terminal_holder.name.len != 0) try out.append(gpa, .{ .object = v.holder, .part = .text, .flags = flags, .rect = name, .color = p.color });
+    if (geometry.isPositive(name) and v.holder.as.terminal_holder.name.len != 0) try out.append(gpa, .{ .object = v.holder, .part = .text, .flags = flags, .rect = name, .text = v.holder.as.terminal_holder.name, .color = p.color });
 }
 
 fn inset(r: Rect, by: i16) Rect {
