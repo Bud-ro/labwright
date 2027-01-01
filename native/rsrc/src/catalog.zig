@@ -2098,10 +2098,8 @@ pub const ControlIcon = struct { class: Object.Class, indicator: bool, role: Par
 pub const control_icons = [_]ControlIcon{
     .{ .class = .icon_constant, .indicator = false, .images = &.{-8000}, .png = .of(@embedFile("icons/icon_constant_8000.png")) },
     .{ .class = .icon_constant, .indicator = false, .images = &.{-8001}, .png = .of(@embedFile("icons/icon_constant_8001.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8002}, .png = .of(@embedFile("icons/icon_constant_8002.png")) },
     .{ .class = .icon_constant, .indicator = false, .images = &.{-8003}, .png = .of(@embedFile("icons/icon_constant_8003.png")) },
     .{ .class = .icon_constant, .indicator = false, .images = &.{-8004}, .png = .of(@embedFile("icons/icon_constant_8004.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8024}, .png = .of(@embedFile("icons/icon_constant_8024.png")) },
     .{ .class = .icon_constant, .indicator = false, .images = &.{-8025}, .png = .of(@embedFile("icons/icon_constant_8025.png")) },
     .{ .class = .array, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
     .{ .class = .array, .indicator = true, .images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
