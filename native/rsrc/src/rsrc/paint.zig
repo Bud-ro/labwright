@@ -888,12 +888,8 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.color = model.Color.of(pure_white).?;
             }
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
-            const event_node = if (phase == .solid) EventNode.of(p.object) else null;
             if (row_node) |k| {
                 p.color = model.Color.of(k.look(p.object, major).border).?;
-                p.flags.rows = true;
-            } else if (event_node != null) {
-                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
                 p.flags.rows = true;
             } else if (catalog.growNode(p.object.class) != null) {
                 p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
@@ -925,7 +921,6 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p.object, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
-            if (event_node) |k| try eventRows(gpa, p.object, k, major, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
             if (isTextNode(p.object)) try textNodeBand(gpa, out, p.object);
             if (expressIcon(p.object)) |r| {
@@ -956,7 +951,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (phaseOf(rows, at) == .solid) {
             if (RowNode.of(rows[at].object)) |k| {
-                if (k != .call_library or !rows[at].object.obj_flags.call_library.shows_types) try rowTexts(gpa, rows[at].object, k, out);
+                if (k != .call_library or !rows[at].object.obj_flags.call_library.shows_types) try rowTexts(gpa, rows[at].object, k, major, out);
             }
         }
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
@@ -1250,15 +1245,18 @@ fn arrowFills(gpa: std.mem.Allocator, o: *const Object, ink: model.Color, out: *
     }
 }
 
-/// DRAFT: The kinds of node LabVIEW draws as rows inside a border: property, invoke and constructor nodes, event
-/// data nodes, nodes drawn expanded, whose terminals are shown as rows beneath their icon, and calls of shared
-/// libraries.
+/// DRAFT: The kinds of node LabVIEW draws as a strip above rows inside a border: property, invoke and constructor
+/// nodes, event data nodes, nodes drawn expanded, whose terminals are shown as rows beneath their icon, calls of
+/// shared libraries, and the nodes that register events, Register For Events and Register Event Callback, whose
+/// rows go in threes, an event, the callback VI, and the user parameter.
 const RowNode = enum {
     property,
     invoke,
     event_data,
     expanded,
     call_library,
+    register,
+    callback,
 
     fn of(o: *const Object) ?RowNode {
         return switch (o.class) {
@@ -1266,39 +1264,67 @@ const RowNode = enum {
             .invoke_node, .constructor_node => .invoke,
             .event_data_node => .event_data,
             .call_library => .call_library,
+            .register_for_events => .register,
+            .event_refnum_node => .callback,
             else => if (isExpanded(o)) .expanded else null,
         };
     }
 
-    /// DRAFT: The colors of a node of the kind: its border; the strips above and below its rows; the line atop
-    /// each row and the rest of the row; whether the lowest row is closed by a line too; the arrow its rows draw;
-    /// and whether a handle lies at its left.
-    fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
+    /// DRAFT: How a node of the kind is drawn: the colors of its border, of the strips above and below its rows,
+    /// of the line atop each row and of the rest of the row; whether the lowest row is closed by a line too; the
+    /// arrow its rows draw; whether a handle lies at its left; and the height of a strip that does not reach down
+    /// to its highest terminal, below which its rows share the rest equally, 0 where its rows lie at its terminals.
+    fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool, strip_height: i16 } {
+        const edge = catalog.colorSince(&catalog.node_borders, major);
+        const item = @backingInt(RowFill.item);
         return switch (k) {
-            .property, .invoke => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(stripKind(o)), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
-            .event_data => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
-            .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
-            .call_library => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
+            .property, .invoke => .{ .border = edge, .strip = @backingInt(stripKind(o)), .line = 0, .fill = item, .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false, .strip_height = 0 },
+            .event_data => .{ .border = edge, .strip = item, .line = 0, .fill = item, .closed = false, .arrow = null, .handle = true, .strip_height = 0 },
+            .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = item, .closed = true, .arrow = .expanded, .handle = false, .strip_height = 0 },
+            .call_library => .{ .border = edge, .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
                 .ui => .ui,
                 .any => .any,
-            })), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = false },
+            })), .line = 0, .fill = item, .closed = false, .arrow = null, .handle = false, .strip_height = 0 },
+            .register, .callback => .{ .border = edge, .strip = @backingInt(catalog.StripKind.ordinary), .line = 0, .fill = item, .closed = false, .arrow = .property, .handle = false, .strip_height = event_strip },
         };
     }
 
-    /// DRAFT: The color the row of terminal `h` of a node of the kind is filled in other than the kind's: that of a
-    /// terminal whose part is `shaded`, and of the input of the return value of a call of a shared library, its
-    /// highest row; null for any other.
-    fn rowFill(k: RowNode, h: *const Object, highest: bool) ?u32 {
+    /// DRAFT: The color the row `at` of the rows of a node of the kind, that of terminal `h`, is filled in other than
+    /// the kind's: that of a terminal whose part is `shaded`, of the input of the return value of a call of a
+    /// shared library, its highest row, and of the user parameter of a Register Event Callback node; null for any
+    /// other.
+    fn rowFill(k: RowNode, h: *const Object, at: usize, highest: bool) ?u32 {
         return switch (k) {
             .property, .invoke => if (itemPart(h)) |d| (if (d.obj_flags.terminal.shaded) @backingInt(RowFill.shaded) else null) else null,
             .call_library => if (highest and h.as.terminal_holder.direction == .sink) @backingInt(CallFill.return_input) else null,
-            .event_data, .expanded => null,
+            .callback => if (at % callback_rows == callback_rows - 1) @backingInt(RowFill.parameter) else null,
+            .event_data, .expanded, .register => null,
         };
     }
 
-    /// DRAFT: The top of the highest row of `o`, a node of the kind, and the bottom of the lowest, each cut to
-    /// `inside`; the bottom and the top of `inside` where it shows none.
-    fn span(k: RowNode, o: *const Object, inside: Rect) struct { first: i16, last: i16 } {
+    /// DRAFT: Whether the row `at` of a node of the kind shows a down arrow at its right: each row of a Register For
+    /// Events node, and the row of each event of a Register Event Callback node.
+    fn down(k: RowNode, at: usize) bool {
+        return switch (k) {
+            .register => true,
+            .callback => at % callback_rows == 0,
+            .property, .invoke, .event_data, .expanded, .call_library => false,
+        };
+    }
+
+    /// DRAFT: The rows of `o`, a node of the kind, inside its border `inside`: the top of the highest and the bottom
+    /// of the lowest, and where its strip has a height the height each row takes; where its rows lie at its
+    /// terminals, each cut to `inside`, the bottom and the top of `inside` where it shows none; null where the rows
+    /// of a strip with a height do not fit.
+    fn span(k: RowNode, o: *const Object, inside: Rect, strip_height: i16) ?Span {
+        if (strip_height != 0) {
+            var n: i16 = 0;
+            for (o.as.node.terminals.items()) |h| n += @intFromBool(k.shows(h));
+            const first = inside.top + strip_height;
+            if (n == 0 or inside.bottom - first < n) return null;
+            const pitch = @divTrunc(inside.bottom - first, n);
+            return .{ .first = first, .last = first + pitch * n, .pitch = pitch };
+        }
         var first = inside.bottom;
         var last = inside.top;
         for (o.as.node.terminals.items()) |h| {
@@ -1308,30 +1334,62 @@ const RowNode = enum {
             first = @min(first, @max(t.top, inside.top));
             last = @max(last, @min(t.bottom, inside.bottom));
         }
-        return .{ .first = first, .last = last };
+        return .{ .first = first, .last = last, .pitch = 0 };
+    }
+
+    /// DRAFT: The rect of the row `at` of the rows of `o`, that of terminal `h`, inside its border `inside` as `span`
+    /// places them: the terminal's area cut to `inside`, or the `at`th share below the strip across `inside`.
+    fn row(h: *const Object, at: usize, inside: Rect, rows: Span) Rect {
+        if (rows.pitch != 0) {
+            const top = rows.first + rows.pitch * @as(i16, @intCast(at));
+            return .{ .top = top, .left = inside.left, .bottom = top + rows.pitch, .right = inside.right };
+        }
+        const t = h.as.terminal_holder.area;
+        return .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
     }
 
     /// DRAFT: Whether terminal `h` of a node of the kind is shown as a row: one whose part names a property, a
     /// method or a parameter, other than one `in_header` of a constructor node; one whose part names a member of
-    /// the event data; a node row; or one whose part is a parameter of a call of a shared library.
+    /// the event data; a node row; one whose part is a parameter of a call of a shared library; or an event
+    /// terminal of a node that registers events.
     fn shows(k: RowNode, h: *const Object) bool {
         if (h.kind != .terminal_holder) return false;
+        const d = h.as.terminal_holder.dco_ref;
         return switch (k) {
             .property, .invoke => itemPart(h) != null,
-            .event_data => if (h.as.terminal_holder.dco_ref) |d| d.class == .by_name_terminal else false,
+            .event_data => if (d) |p| p.class == .by_name_terminal else false,
             .expanded => h.obj_flags.terminal_holder.node_row,
-            .call_library => if (h.as.terminal_holder.dco_ref) |d| d.class == .call_library_terminal else false,
+            .call_library => if (d) |p| p.class == .call_library_terminal else false,
+            .register, .callback => if (d) |p| p.class == .register_for_events_terminal or p.class == .event_refnum_terminal else false,
         };
     }
 };
 
-/// DRAFT: The colors LabVIEW fills the parts of a node of rows in: the strips of a property or invoke node, a row,
-/// a row whose part is `shaded`, and the strips and lines of an expanded node.
+/// DRAFT: The top of the highest row of a node drawn as rows, the bottom of the lowest, and the height each takes
+/// where they share the height below its strip equally, else 0.
+const Span = struct { first: i16, last: i16, pitch: i16 };
+
 /// DRAFT: The colors LabVIEW fills the parts of a call of a function of a shared library in: its strip, by the thread
 /// it calls the function in, and the input of the return value, which takes no wire.
 const CallFill = enum(u32) { ui = 0xffaf00, any = 0xffffcc, return_input = 0xcccccc };
 
-const RowFill = enum(u32) { item = 0xffffff, shaded = 0xeeeeee, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
+/// DRAFT: The colors LabVIEW fills the parts of a node of rows in: a row, a row whose part is `shaded`, the row of
+/// the user parameter of a Register Event Callback node, and the strips and lines of an expanded node.
+const RowFill = enum(u32) { item = 0xffffff, shaded = 0xeeeeee, parameter = 0xcccccc, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
+
+/// DRAFT: The rows of a Register Event Callback node that one event takes.
+const callback_rows = 3;
+
+/// DRAFT: The height of the strip of a node that registers events inside its border.
+const event_strip = 17;
+
+/// DRAFT: How many rows below the picture of the reference of a node that registers events that of its error
+/// cluster lies in its strip.
+const event_error_top = 9;
+
+/// DRAFT: The columns a down arrow of a row takes at its right: it lies one column in from them, and the row's text
+/// stops at them.
+const down_column = 11;
 
 /// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border, and
 /// the rows of the band of the bar between them that the control's type colors.
@@ -1414,20 +1472,20 @@ fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r:
     if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .fill, .rect = r, .color = model.Color.of(color).? });
 }
 
-/// DRAFT: The fills of `o`, a node of kind `k`, inside its border: the strips above and below its rows, the bar of a
-/// node linked to a control, the row of each terminal shown as one where its area lies inside the border, its top line where it
-/// begins below the border and its arrow, and the handle of an event data node.
+/// DRAFT: The fills of `o`, a node of kind `k`, inside its border: the strip above its rows and, where they lie at
+/// its terminals, below them, the bar of a node linked to a control, each row where it lies inside the border with
+/// its top line, its arrow and its down arrow, the pictures of the strip, and the handle of an event data node.
 fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
-    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    const inside = inset(a, 1);
     if (!geometry.isPositive(inside)) return;
     const look = k.look(o, major);
-    const span = k.span(o, inside);
+    const span = k.span(o, inside, look.strip_height) orelse return;
     const first = span.first;
     const last = span.last;
     const above: Rect = .{ .top = inside.top, .left = inside.left, .bottom = first, .right = inside.right };
     try fill(gpa, out, o, above, look.strip);
-    if (last > inside.top) try fill(gpa, out, o, .{ .top = last, .left = inside.left, .bottom = inside.bottom, .right = inside.right }, look.strip);
+    if (span.pitch == 0 and last > inside.top) try fill(gpa, out, o, .{ .top = last, .left = inside.left, .bottom = inside.bottom, .right = inside.right }, look.strip);
     if (linkedColor(o)) |c| {
         const bar: Rect = .{ .top = above.top, .left = above.left + linked_end, .bottom = above.bottom, .right = above.right - linked_end };
         if (geometry.isPositive(bar)) {
@@ -1435,15 +1493,21 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             try fill(gpa, out, o, .{ .top = bar.top + band_top, .left = bar.left, .bottom = @min(bar.top + band_bottom, bar.bottom), .right = bar.right }, c);
         }
     }
+    var at: usize = 0;
     for (o.as.node.terminals.items()) |h| {
         if (!k.shows(h)) continue;
-        const t = h.as.terminal_holder.area;
-        const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
+        defer at += 1;
+        const r = RowNode.row(h, at, inside, span);
         if (!geometry.isPositive(r)) continue;
-        try fill(gpa, out, h, r, k.rowFill(h, r.top == first) orelse look.fill);
-        if (t.top >= inside.top) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
+        const lined = span.pitch != 0 or h.as.terminal_holder.area.top >= inside.top;
+        try fill(gpa, out, h, .{ .top = r.top + @intFromBool(lined), .left = r.left, .bottom = r.bottom, .right = r.right }, k.rowFill(h, at, r.top == first) orelse look.fill);
+        if (lined) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
         if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, null, out);
+        if (k.down(at)) {
+            const rows: i32 = catalog.patterns[catalog.pattern(.selector_down)].height();
+            try placed(gpa, out, h, .selector_down, r.right - down_column + 1, r.top + @divTrunc(height(r) - rows, 2), model.Color.of(pure_black).?);
+        }
     }
     if (k == .call_library and o.obj_flags.call_library.shows_types) try typeCells(gpa, o, inside, first, last, out);
     if (k == .expanded) {
@@ -1454,7 +1518,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
         }
     }
-    if (linkedColor(o) == null) try stripGlyphs(gpa, o, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
+    if (linkedColor(o) == null) try stripGlyphs(gpa, o, look.strip_height, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
         try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
@@ -1474,101 +1538,6 @@ fn referenceGlyph(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(
     const role: catalog.Pattern.Role = if (pair.as.border_node_pair.left_border_node == o) .reference_read else .reference_write;
     try placed(gpa, out, o, role, o.area.left + reference_glyph_inset, o.area.top + reference_glyph_inset, model.Color.of(0).?);
 }
-
-/// DRAFT: A node that registers events, drawn as a strip above a row for each of its event terminals, in the order
-/// of its terminals: Register For Events, each of whose rows shows a down arrow, and Register Event Callback, whose
-/// rows go in threes, an event with a down arrow, the callback VI, and the user parameter, shaded.
-const EventNode = enum {
-    register,
-    callback,
-
-    fn of(o: *const Object) ?EventNode {
-        return switch (o.class) {
-            .register_for_events => .register,
-            .event_refnum_node => .callback,
-            else => null,
-        };
-    }
-
-    /// DRAFT: Whether the row at `at` of a node of the kind shows a down arrow, and the color of its fill.
-    fn row(k: EventNode, at: usize) struct { down: bool, fill: u32 } {
-        return switch (k) {
-            .register => .{ .down = true, .fill = @backingInt(RowFill.item) },
-            .callback => .{ .down = at % callback_rows == 0, .fill = if (at % callback_rows == callback_rows - 1) @backingInt(EventFill.parameter) else @backingInt(RowFill.item) },
-        };
-    }
-
-    fn shows(h: *const Object) bool {
-        const d = h.as.terminal_holder.dco_ref orelse return false;
-        return d.class == .register_for_events_terminal or d.class == .event_refnum_terminal;
-    }
-};
-
-/// DRAFT: The rows of a Register Event Callback node that one event takes.
-const callback_rows = 3;
-
-/// DRAFT: The fill of the row of the user parameter of a Register Event Callback node.
-const EventFill = enum(u32) { parameter = 0xcccccc };
-
-/// DRAFT: Where the parts of a node that registers events lie: its strip `event_strip` tall inside its border; the
-/// top of the picture of the error cluster in the strip below the node's top; and the left of the down arrow of a
-/// row in from the node's right.
-const event_strip = 17;
-const event_error_top = 11;
-const event_down_right = 11;
-
-/// DRAFT: The rows of `o`, a node of kind `k` that registers events, inside its border: its strip in the color of an
-/// ordinary strip, with the pictures of its reference and error cluster at its left for its inputs and at its right
-/// for its outputs, that of its kind, and its title; then the rest shared equally by a row for each event terminal:
-/// its top line in black, its fill, its row arrow, its down arrow centered as `EventNode.row` says, and its text.
-fn eventRows(gpa: std.mem.Allocator, o: *const Object, k: EventNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
-    const a = o.area;
-    var n: i16 = 0;
-    for (o.as.node.terminals.items()) |h| {
-        if (h.kind == .terminal_holder and EventNode.shows(h)) n += 1;
-    }
-    const first = a.top + 1 + event_strip;
-    if (n == 0 or a.bottom - 1 - first < n) return;
-    const pitch = @divTrunc(a.bottom - 1 - first, n);
-    const strip: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = first, .right = a.right - 1 };
-    try fill(gpa, out, o, strip, @backingInt(catalog.StripKind.ordinary));
-    const ink = model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?;
-    for (o.as.node.terminals.items()) |h| {
-        if (h.kind != .terminal_holder) continue;
-        const d = h.as.terminal_holder.dco_ref orelse continue;
-        if (d.class != .ref_error_terminal) continue;
-        const t = d.type_desc_index orelse continue;
-        const ink_of = types.inkOf(t.*);
-        const role: catalog.Pattern.Role = if (ink_of == .error_cluster) .strip_error else if (ink_of == .refnum) .strip_reference else continue;
-        const left = if (h.as.terminal_holder.direction == .sink) @as(i32, a.left) + catalog.strip_input_left else @as(i32, a.right) - 1 - linked_end + catalog.strip_output_left;
-        try placed(gpa, out, o, role, left, @as(i32, a.top) + @as(i32, if (role == .strip_error) event_error_top else catalog.strip_terminal_top), ink);
-    }
-    const kind = for (catalog.strip_kind_glyphs) |g| {
-        if (g.class == o.class) break g;
-    } else unreachable;
-    try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, ink);
-    const black = model.Color.of(0).?;
-    const title: Rect = .{ .top = strip.top, .left = a.left + kind.left + @as(i16, catalog.patterns[catalog.pattern(kind.role)].width), .bottom = strip.bottom, .right = a.right - 1 - linked_end };
-    if (geometry.isPositive(title)) try out.append(gpa, .{ .object = o, .part = .text, .rect = title, .color = black });
-    var at: usize = 0;
-    for (o.as.node.terminals.items()) |h| {
-        if (h.kind != .terminal_holder or !EventNode.shows(h)) continue;
-        const top = first + pitch * @as(i16, @intCast(at));
-        const r: Rect = .{ .top = top, .left = a.left + 1, .bottom = top + pitch, .right = a.right - 1 };
-        const look = k.row(at);
-        try fill(gpa, out, h, .{ .top = top + 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.fill);
-        try fill(gpa, out, h, .{ .top = top, .left = r.left, .bottom = top + 1, .right = r.right }, 0);
-        try rowArrow(gpa, h, r, .property, major, null, out);
-        const down = catalog.patterns[catalog.pattern(.selector_down)];
-        const down_rows: i16 = down.height();
-        if (look.down) try placed(gpa, out, h, .selector_down, a.right - event_down_right, top + @divTrunc(pitch - down_rows, 2), black);
-        try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = a.right - event_down_right - 1 }, .color = black });
-        at += 1;
-    }
-}
-
-/// DRAFT: How far in from the left of a row of a node that registers events its text begins, past its row arrow.
-const row_text_inset = 5;
 
 /// DRAFT: The width of the line between the two columns of the cells of a call of a shared library that shows the
 /// types of its parameters.
@@ -1593,20 +1562,40 @@ fn typeCells(gpa: std.mem.Allocator, o: *const Object, inside: Rect, first: i16,
     }
 }
 
-/// DRAFT: The width of the icon of its class a property or invoke node draws in its strip beside the box at its left.
+/// DRAFT: How far in from the left of a row that shares the height below its node's strip its text begins, past
+/// its row arrow.
+const row_text_inset = 5;
+
+/// DRAFT: The width of the icon of its class a node whose class `catalog.strip_kind_glyphs` gives no picture for
+/// draws in its strip beside the box at its left.
 const class_icon = 12;
 
-/// DRAFT: The texts of `o`, a node of kind `k`: the class a property or invoke node linked to no control names, in
-/// black in the strip above its rows between the icon of its class and the box at its right, and the name of each row's terminal across the row, in the color of the type
-/// of the first of the row's terminals whose part has one, else black.
-fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+/// DRAFT: The texts of `o`, a node of kind `k`: its title in black in the strip above its rows from the right of the
+/// picture of its kind, or of the icon of its class, to the box at its right, the class a property or invoke node linked to no control names or
+/// the name of a node that registers events; and the name of each row's terminal, across a row at a terminal in
+/// the color of the type of the first of the row's terminals whose part has one, else black, and in black past the
+/// row arrow and short of the down arrow of a row that shares the height below the strip.
+fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
-    const inside: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 };
+    const inside = inset(a, 1);
     if (!geometry.isPositive(inside)) return;
+    const span = k.span(o, inside, k.look(o, major).strip_height) orelse return;
     const black = model.Color.of(0).?;
     const class: []const u8 = if (o.kind == .property_node) o.as.property_node.node_name.items() else if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else "";
-    const above: Rect = .{ .top = inside.top, .left = inside.left + linked_end + class_icon, .bottom = k.span(o, inside).first, .right = inside.right - linked_end };
-    if (class.len != 0 and linkedColor(o) == null and geometry.isPositive(above)) try out.append(gpa, .{ .object = o, .part = .text, .rect = above, .color = black });
+    const titled = if (span.pitch != 0) true else class.len != 0 and linkedColor(o) == null;
+    const left = if (stripKindGlyph(o)) |g| a.left + g.left + @as(i16, catalog.patterns[catalog.pattern(g.role)].width) else inside.left + linked_end + class_icon;
+    const title: Rect = .{ .top = inside.top, .left = left, .bottom = span.first, .right = inside.right - linked_end };
+    if (titled and geometry.isPositive(title)) try out.append(gpa, .{ .object = o, .part = .text, .rect = title, .color = black });
+    if (span.pitch != 0) {
+        var at: usize = 0;
+        for (o.as.node.terminals.items()) |h| {
+            if (!k.shows(h)) continue;
+            const r = RowNode.row(h, at, inside, span);
+            try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = r.top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = r.right - down_column }, .color = black });
+            at += 1;
+        }
+        return;
+    }
     const terminals = o.as.node.terminals.items();
     for (terminals, 0..) |h, at| {
         if (!k.shows(h)) continue;
@@ -2057,13 +2046,14 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
     }
 }
 
-/// DRAFT: The pictures of the strip of `o`, a property or invoke node linked to no control, in `color`: of each
-/// terminal of its reference, a refnum other than a tag, or its error cluster, in the terminal's area, and of the
-/// node's kind; none for a class `catalog.strip_kind_glyphs` gives no picture for.
-fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, color: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
-    const kind = for (catalog.strip_kind_glyphs) |g| {
-        if (g.class == o.class) break g;
-    } else return;
+/// DRAFT: The pictures of the strip of `o`, a node drawn as rows linked to no control, in `color`: of each terminal
+/// of its reference, a refnum other than a tag, or its error cluster, in the terminal's area, or where its strip has
+/// a height at the left of the node for an input and in the box at its right for an output, the error cluster
+/// `event_error_top` rows below the reference; and of the node's kind; none for a class `catalog.strip_kind_glyphs`
+/// gives no picture for.
+fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, strip_height: i16, color: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const kind = stripKindGlyph(o) orelse return;
+    const a = o.area;
     for (o.as.node.terminals.items()) |h| {
         if (h.kind != .terminal_holder) continue;
         const d = h.as.terminal_holder.dco_ref orelse continue;
@@ -2071,11 +2061,20 @@ fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, color: model.Color, out
         const t = d.type_desc_index orelse continue;
         const ink = types.inkOf(t.*);
         const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum) .strip_reference else continue;
-        const t_area = h.as.terminal_holder.area;
-        const left = @as(i32, t_area.left) + @as(i32, if (h.as.terminal_holder.direction == .sink) catalog.strip_input_left else catalog.strip_output_left);
-        try placed(gpa, out, o, role, left, t_area.top + catalog.strip_terminal_top, color);
+        const sink = h.as.terminal_holder.direction == .sink;
+        const box: Rect = if (strip_height == 0) h.as.terminal_holder.area else .{ .top = if (role == .strip_error) a.top + event_error_top else a.top, .left = if (sink) a.left else a.right - 1 - linked_end };
+        const left = @as(i32, box.left) + @as(i32, if (sink) catalog.strip_input_left else catalog.strip_output_left);
+        try placed(gpa, out, o, role, left, box.top + catalog.strip_terminal_top, color);
     }
-    try placed(gpa, out, o, kind.role, o.area.left + kind.left, o.area.top + kind.top, color);
+    try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, color);
+}
+
+/// DRAFT: The row of `catalog.strip_kind_glyphs` for the class of `o`; null where it has none.
+fn stripKindGlyph(o: *const Object) ?catalog.StripKindGlyph {
+    for (catalog.strip_kind_glyphs) |g| {
+        if (g.class == o.class) return g;
+    }
+    return null;
 }
 
 /// DRAFT: A row of the pattern of `role` drawn once, its size, from `left` and `top`.
