@@ -2250,10 +2250,6 @@ enum LwPaintPart {
   /// the arrow from a label to the object it is attached to
   arrow,
 
-  /// the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
-  /// the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
-  coercionDot,
-
   /// `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
   /// wire, before it, a run of its margin in the background beneath it
   fill,
@@ -2319,19 +2315,13 @@ extension type const LwPaintFlags(int bits) {
   /// a disable structure that shows a disabled frame
   bool get showsDisabled => bits & 64 != 0;
 
-  /// a coercion dot on the top edge of its terminal, pointing down
-  bool get fromTop => bits & 128 != 0;
-
-  /// a coercion dot on the bottom edge of its terminal, pointing up
-  bool get fromBottom => bits & 256 != 0;
-
   /// a row arrow of the shape LabVIEW 2024 and later draws
-  bool get rounded => bits & 512 != 0;
+  bool get rounded => bits & 128 != 0;
 
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 1024 != 0;
-  int get unused11 => bits >> 11 & 2097151;
+  bool get cell => bits & 256 != 0;
+  int get unused9 => bits >> 9 & 8388607;
 }
 
 /// Values not named here are kept as they are.

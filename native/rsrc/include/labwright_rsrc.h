@@ -1575,38 +1575,35 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_TEXT = 2,
   // the arrow from a label to the object it is attached to
   LW_PAINT_PART_ARROW = 3,
-  // the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
-  // the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
-  LW_PAINT_PART_COERCION_DOT = 4,
   // `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
   // wire, before it, a run of its margin in the background beneath it
-  LW_PAINT_PART_FILL = 5,
+  LW_PAINT_PART_FILL = 4,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
   // k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
   // the flags say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w -
   // 1
-  LW_PAINT_PART_ROW_ARROW = 6,
+  LW_PAINT_PART_ROW_ARROW = 5,
   // a further cell in which an array under a constant shows an element, `rect`: the rows of its element
   // control, the object, painted again moved from the element's area to `rect`, those painted in the color of
   // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
   // element of the constant's value
-  LW_PAINT_PART_ELEMENT = 7,
+  LW_PAINT_PART_ELEMENT = 6,
   // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
   // which its express part stores
-  LW_PAINT_PART_ICON = 8,
+  LW_PAINT_PART_ICON = 7,
   // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
   // of its whole row
-  LW_PAINT_PART_FUNCTION_ICON = 9,
+  LW_PAINT_PART_FUNCTION_ICON = 8,
   // the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
   // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
   // Server Reference
-  LW_PAINT_PART_PICTURE = 10,
+  LW_PAINT_PART_PICTURE = 9,
   // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
   // in `color`
-  LW_PAINT_PART_PATTERN = 11,
+  LW_PAINT_PART_PATTERN = 10,
   // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  LW_PAINT_PART_IMAGE = 12,
+  LW_PAINT_PART_IMAGE = 11,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -1625,17 +1622,13 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_LABEL 0x20u
 // a disable structure that shows a disabled frame
 #define LW_PAINT_FLAGS_SHOWS_DISABLED 0x40u
-// a coercion dot on the top edge of its terminal, pointing down
-#define LW_PAINT_FLAGS_FROM_TOP 0x80u
-// a coercion dot on the bottom edge of its terminal, pointing up
-#define LW_PAINT_FLAGS_FROM_BOTTOM 0x100u
 // a row arrow of the shape LabVIEW 2024 and later draws
-#define LW_PAINT_FLAGS_ROUNDED 0x200u
+#define LW_PAINT_FLAGS_ROUNDED 0x80u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x400u
-#define LW_PAINT_FLAGS_UNUSED_11 0xfffff800u
-#define LW_PAINT_FLAGS_UNUSED_11_SHIFT 11
+#define LW_PAINT_FLAGS_CELL 0x100u
+#define LW_PAINT_FLAGS_UNUSED_9 0xfffffe00u
+#define LW_PAINT_FLAGS_UNUSED_9_SHIFT 9
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,

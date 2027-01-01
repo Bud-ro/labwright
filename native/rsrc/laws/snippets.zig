@@ -1031,35 +1031,34 @@ fn coercionDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
     objects.walk(ctx.gpa, doc, f.vi, &v);
 }
 
-/// DRAFT: Whether every pixel of the coercion dot the row `p` paints is `coercion_red` in `pic`.
-fn paintedRed(pic: png.Picture, p: lw.geometry.Paint, ox: i64, oy: i64) bool {
-    const r = p.rect;
-    const vertical = !p.flags.from_top and !p.flags.from_bottom;
-    const depth: i64 = if (vertical) @as(i64, r.right) - r.left else @as(i64, r.bottom) - r.top;
-    const base: i64 = if (vertical) @as(i64, r.bottom) - r.top else @as(i64, r.right) - r.left;
-    var d: i64 = 0;
-    while (d < depth) : (d += 1) {
-        var i: i64 = d;
-        while (i < base - d) : (i += 1) {
-            const x: i64 = if (vertical) r.left + d else r.left + i;
-            const y: i64 = if (vertical) r.top + i else if (p.flags.from_top) r.top + d else r.bottom - 1 - d;
-            if (pic.at(x + ox, y + oy) != coercion_red) return false;
-        }
-    }
-    return true;
+/// DRAFT: Whether `p` is a fill of a coercion dot: a fill of a terminal in `coercion_red`.
+fn coercionFill(p: lw.geometry.Paint) bool {
+    return p.part == .fill and p.object.kind == .terminal_holder and rgbOf(p.color) == coercion_red;
 }
 
 fn coercionPainted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
-    const ox = f.ox;
-    const oy = f.oy;
-    for (paints) |p| {
-        if (p.part != .coercion_dot) continue;
+    var k: usize = 0;
+    while (k < paints.len) : (k += 1) {
+        const p = paints[k];
+        if (!coercionFill(p)) continue;
         const o = p.object;
         ctx.judged += 1;
-        if (!paintedRed(f.pic, p, ox, oy)) ctx.fail("the coercion dot of terminal {d} of class 0x{x}, of a node of class 0x{x}, at {any} lies off red", .{ o.oid, @backingInt(o.class), if (o.as.terminal_holder.node) |n| @backingInt(n.class) else 0, p.rect });
+        var all_red = true;
+        var box = p.rect;
+        while (k < paints.len and coercionFill(paints[k]) and paints[k].object == o) : (k += 1) {
+            const r = paints[k].rect;
+            box = .{ .top = @min(box.top, r.top), .left = @min(box.left, r.left), .bottom = @max(box.bottom, r.bottom), .right = @max(box.right, r.right) };
+            var y: i64 = r.top;
+            while (y < r.bottom) : (y += 1) {
+                var x: i64 = r.left;
+                while (x < r.right) : (x += 1) all_red = all_red and f.pic.at(x + f.ox, y + f.oy) == coercion_red;
+            }
+        }
+        k -= 1;
+        if (!all_red) ctx.fail("the coercion dot of terminal {d} of class 0x{x}, of a node of class 0x{x}, at {any} lies off red", .{ o.oid, @backingInt(o.class), if (o.as.terminal_holder.node) |n| @backingInt(n.class) else 0, box });
     }
 }
 
@@ -1264,7 +1263,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (node_row) |w| {
                     if (borderSide(w, p)) continue;
                 }
-                if (p.flags.glyph or lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.class == .chrome or p.object.class == .formula_node or p.object.class == .matlab_script_node or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array) or (p.object.kind == .control and underConstant(p.object))) continue;
+                if (coercionFill(p) or p.flags.glyph or lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.class == .chrome or p.object.class == .formula_node or p.object.class == .matlab_script_node or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array) or (p.object.kind == .control and underConstant(p.object))) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
                 const drawn = modeOf(ctx.gpa, f.pic, r, f.ox, f.oy, paints[k + 1 .. end]) orelse continue;
@@ -1486,7 +1485,7 @@ fn rowArrowsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
                 if (!arrowAt(f.pic, @as(i64, r.left) + f.ox, @as(i64, r.top) + f.oy, w, h, p.flags.rounded, rgbOf(p.color).?)) ctx.fail("the row arrow of terminal {d} of {t} at {any} is not drawn", .{ p.object.oid, p.object.as.terminal_holder.node.?.class, r });
             },
             .fill => {
-                if (p.object.kind != .terminal_holder or r.bottom - r.top <= 1) continue;
+                if (p.object.kind != .terminal_holder or r.bottom - r.top <= 1 or coercionFill(p)) continue;
                 const has = for (paints) |q| {
                     if (q.part == .row_arrow and q.object == p.object) break true;
                 } else false;
@@ -2290,7 +2289,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, then the sides of its border, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 27, .violations = 35, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
     .{ .name = "snippet_decorations", .statement = "in a snippet whose picture frames its content, each decoration LabVIEW draws with one of its own images is drawn as the fills the paint list gives it compose, in the look `catalog.decorations` gives that image: every pixel of each fill that no later row of another object covers is its color", .check = .{ .file = decorationsDrawn }, .expect = .{ .documents = 2, .violations = 5, .reason = "in one picture the middle ring of a box is drawn in another gray than the background it stores, and in another a few pixels of the outer ring are drawn otherwise, the causes not established" } },
     .{ .name = "snippet_constant_boxes", .statement = "in a snippet whose picture frames its content, each control under a constant outside a disabled frame that the paint list draws with fills and patterns after its whole row, a Boolean control as the pattern of its value in its control part and another as a ring in its color 2 pixels wide inward from its largest chrome part inside its area, or else its area, white inside, with the bar of a string, the glyph of a path, the frame of the display of a ring that shows one and the marker of a numeric in hexadecimal or binary, is drawn as they compose, each color in one color throughout, which is that color but where LabVIEW draws in the colors of another set: every pixel they draw that no later row covers", .check = .{ .file = constantBoxes }, .expect = .{ .documents = 138, .violations = 212, .reason = "controls of another style, a path whose glyph is drawn a row higher in another color, a string drawn with a wider bar and a slash and Boolean buttons with letters; the pictures of refnums, I/O names, classes, variants, waveforms and pictures, which the catalog does not hold; scroll bars of arrays; the corner of a type definition some pictures leave out; colors of another set; and pixels a wire covers" } },
-    .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control, and each icon constant, is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control and the image of its frame part, of an icon constant in the middle of that part, the letters of `catalog.terminal_frames` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 21, .violations = 38, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; types and refnums for which the table gives no glyph; and wires across a terminal or an icon constant" } },
+    .{ .name = "snippet_icon_terminals", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame shown as the icon of its control, and each icon constant, is drawn as the picture its rows of the paint list compose, the picture `catalog.control_icons` holds for its control and the image of its frame part, of an icon constant in the middle of that part, the letters of `catalog.terminal_frames` for its direction and the picture of its type, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel the picture draws that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = iconTerminals }, .expect = .{ .documents = 22, .violations = 39, .reason = "renders that smooth the corners and edges of terminals or draw them in the colors of another set; types and refnums for which the table gives no glyph; and wires across a terminal or an icon constant; and a coercion dot on a panel terminal shown as an icon, which the picture draws elsewhere on it" } },
     .{ .name = "snippet_glyph_nodes", .statement = "in a snippet whose picture frames its content, each local, global or shared variable and VI Server Reference outside a disabled frame for whose class, scope and direction `catalog.glyph_nodes` gives a row and whose name the paint list paints is drawn as the picture its rows of the paint list compose, its border in the color of its whole row, its fills, the glyph of the row, its patterns and its arrow, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area outside the rect of its name that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = glyphNodes }, .expect = .{ .documents = 4, .violations = 4, .reason = "borders a few pixels of which are drawn in another shade or covered by a broken wire's cross" } },
     .{ .name = "snippet_structure_borders", .statement = "in a snippet whose picture frames its content, the border of each structure outside a disabled frame that the paint list draws as rows, and the strip of each selector label, is drawn as its patterns and fills compose it, each pattern repeated from the point its row names, or where `catalog.patterns` says its phase is not stored from the heap's origin moved by the one phase of the picture that agrees best for all such patterns, each color of the border in one color throughout: every pixel the border draws that no later row of the paint list but the frames of the structure covers", .check = .{ .file = structureBorders }, .expect = .{ .documents = 129, .violations = 187, .reason = "pictures of border terminals no row paints, the conditional terminal of a For Loop; renders that smooth lines or draw them a step lighter; renders in the colors of another set; While Loops at the heap's left edge drawn with a top left corner a pixel rounder, and in some renders with the band of the right side a row shorter, the causes not established; the selector of a stacked sequence, which no row paints; strips whose pagers some renders draw a row higher or in gray; and borders a wire or node is drawn across" } },
     .{ .name = "snippet_border_terminal_pictures", .statement = "in a snippet whose picture frames its content, each terminal outside a disabled frame that draws a picture, that no flag hides and no wire terminal covers, on the border of a structure the paint list draws as rows, is painted as its picture exactly where the picture covers the border: where the paint list paints the picture, fewer than half the pixels of the border beneath it that no other later row covers are drawn as the border, and where it does not, half or more are", .check = .{ .file = borderTerminalPictures } },

@@ -513,7 +513,6 @@ final class _SceneBuilder {
       final flags = p.flags;
       if (!flags.wireTerminal &&
           !flags.glyph &&
-          p.part != LwPaintPart.coercionDot &&
           p.part != LwPaintPart.fill &&
           p.part != LwPaintPart.pattern &&
           p.part != LwPaintPart.rowArrow &&

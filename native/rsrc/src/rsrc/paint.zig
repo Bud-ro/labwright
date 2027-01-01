@@ -927,7 +927,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     }
     for (visible) |at| {
         for (rows[at].object.as.wire.terminals.items()) |end| {
-            if (coercionDot(end orelse continue)) |p| try out.append(gpa, p);
+            try coercionDot(gpa, out, end orelse continue);
         }
     }
     for (visible) |at| {
@@ -2708,28 +2708,34 @@ fn wireColor(w: *const Object) model.Color {
 /// node that grows, set in a pixel from the terminal's left edge, else wide.
 const CoercionBase = enum(i16) { wide = 6, narrow = 4 };
 
-/// DRAFT: The row of the coercion dot of `e`, a terminal that a shown wire meets, where it is coerced other than
-/// from a subset of its own elements: centered on its attach, on the top or bottom edge of its area where that lies
-/// on the edge of its node's area and its left edge does not, else on its left edge.
-fn coercionDot(e: *const Object) ?Paint {
-    if (e.kind != .terminal_holder or !e.obj_flags.terminal_holder.coerced or takesSubset(e)) return null;
+const coercion_red = 0xff0000;
+
+/// DRAFT: The fills of the coercion dot of `e`, a terminal that a shown wire meets, where it is coerced other than
+/// from a subset of its own elements: a triangle of `coercion_red` pointing in from its base, each row toward its tip
+/// a pixel shorter at both ends, centered on its attach, on the top or bottom edge of its area where that lies on the
+/// edge of its node's area and its left edge does not, else on its left edge.
+fn coercionDot(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), e: *const Object) error{OutOfMemory}!void {
+    if (e.kind != .terminal_holder or !e.obj_flags.terminal_holder.coerced or takesSubset(e)) return;
     const h = e.as.terminal_holder;
     const a = h.area;
-    if (!geometry.isPositive(a)) return null;
+    if (!geometry.isPositive(a)) return;
     const base: i16 = @backingInt(if (grows(e)) CoercionBase.narrow else CoercionBase.wide);
     const depth = @divExact(base, 2);
     const node = if (h.node) |n| n.area else a;
-    var flags: Flags = .{};
-    if (a.left != node.left) {
-        flags.from_top = a.top == node.top;
-        flags.from_bottom = !flags.from_top and a.bottom == node.bottom;
+    const from_top = a.left != node.left and a.top == node.top;
+    const from_bottom = a.left != node.left and !from_top and a.bottom == node.bottom;
+    const left = h.attach.h - depth;
+    const side = a.left + @intFromBool(base == @backingInt(CoercionBase.narrow));
+    var d: i16 = 0;
+    while (d < depth) : (d += 1) {
+        const r: Rect = if (from_top)
+            .{ .top = a.top + d, .left = left + d, .bottom = a.top + d + 1, .right = left + base - d }
+        else if (from_bottom)
+            .{ .top = a.bottom - 1 - d, .left = left + d, .bottom = a.bottom - d, .right = left + base - d }
+        else
+            .{ .top = h.attach.v - depth + d, .left = side + d, .bottom = h.attach.v - depth + base - d, .right = side + d + 1 };
+        try fill(gpa, out, e, r, coercion_red);
     }
-    const across: Rect = .{ .top = a.top, .left = h.attach.h - depth, .bottom = a.top + depth, .right = h.attach.h - depth + base };
-    const rect: Rect = if (flags.from_top) across else if (flags.from_bottom) .{ .top = a.bottom - depth, .left = across.left, .bottom = a.bottom, .right = across.right } else blk: {
-        const left = a.left + @intFromBool(base == @backingInt(CoercionBase.narrow));
-        break :blk .{ .top = h.attach.v - depth, .left = left, .bottom = h.attach.v - depth + base, .right = left + depth };
-    };
-    return .{ .object = e, .part = .coercion_dot, .flags = flags, .rect = rect };
 }
 
 /// DRAFT: The row of the cross of `w`, a shown wire, where it is broken: its pattern centered on the middle point of
@@ -2815,7 +2821,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .coercion_dot, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
+            .backing, .text, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }
     }
 }

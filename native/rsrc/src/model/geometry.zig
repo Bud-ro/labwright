@@ -143,9 +143,6 @@ pub const Paint = extern struct {
         text,
         /// DRAFT: the arrow from a label to the object it is attached to
         arrow,
-        /// DRAFT: the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`,
-        /// or as the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
-        coercion_dot,
         /// DRAFT: `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or
         /// of a wire, before it, a run of its margin in the background beneath it
         fill,
@@ -192,15 +189,11 @@ pub const Paint = extern struct {
         label: bool = false,
         /// DRAFT: a disable structure that shows a disabled frame
         shows_disabled: bool = false,
-        /// DRAFT: a coercion dot on the top edge of its terminal, pointing down
-        from_top: bool = false,
-        /// DRAFT: a coercion dot on the bottom edge of its terminal, pointing up
-        from_bottom: bool = false,
         /// DRAFT: a row arrow of the shape LabVIEW 2024 and later draws
         rounded: bool = false,
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
         cell: bool = false,
-        unused_11: u21 = 0,
+        unused_9: u23 = 0,
     };
 };

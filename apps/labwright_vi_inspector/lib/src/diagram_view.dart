@@ -354,7 +354,6 @@ const Color kBdPrimitiveNodeFill = Color(0xFFFBEEC2);
 const Color kBdWireColor = Color(0xFF2B2B2B);
 
 const Color kBdTunnelBorder = Color(0xFF444444);
-const Color kBdCoercionRed = Color(0xFFFF0000);
 
 const Color kBdTerminalFill = Color(0xFFFFFFCC);
 
@@ -1327,9 +1326,6 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.arrow:
         _paintAttachmentArrow(canvas, item);
         return;
-      case LwPaintPart.coercionDot:
-        _paintCoercionDot(canvas, item);
-        return;
       case LwPaintPart.fill:
         if (ink(item.color) case final color?) {
           canvas.drawRect(
@@ -1506,23 +1502,6 @@ class BdDiagramPainter extends CustomPainter {
       a.red == b.red &&
       a.green == b.green &&
       a.blue == b.blue;
-
-  void _paintCoercionDot(Canvas canvas, LwPaint item) {
-    final r = sceneRect(item.rect).shift(-origin);
-    final across = item.flags.fromTop || item.flags.fromBottom;
-    final depth = (across ? r.height : r.width).round();
-    final base = across ? r.width : r.height;
-    final ink = _solidNoAa(kBdCoercionRed);
-    for (var d = 0; d < depth; d++) {
-      final row = item.flags.fromBottom ? r.bottom - 1 - d : r.top + d;
-      canvas.drawRect(
-        across
-            ? Rect.fromLTWH(r.left + d, row, base - 2 * d, 1)
-            : Rect.fromLTWH(r.left + d, r.top + d, 1, base - 2 * d),
-        ink,
-      );
-    }
-  }
 
   void _paintWireTerminal(Canvas canvas, LwPaint item) {
     final wire = item.wire;
