@@ -1387,22 +1387,11 @@ class BdDiagramPainter extends CustomPainter {
     }
     final painted = object.structure == null ? ink(item.color) : null;
     if (painted case final border? when flags.rows) {
-      _paintBorder(canvas, item, border);
+      _paintRing(canvas, _paintRect(item), item.object.oid, border);
       return;
     }
-    switch (object.role) {
-      case SceneRole.decoration || SceneRole.wire:
-        break;
-      case SceneRole.structure:
-        break;
-      case SceneRole.unknown ||
-          SceneRole.frame ||
-          SceneRole.node ||
-          SceneRole.terminal ||
-          SceneRole.terminalCluster ||
-          SceneRole.control ||
-          SceneRole.part:
-        _paintSolid(canvas, object, painted);
+    if (object.role == SceneRole.node) {
+      _paintNode(canvas, object, _rectOf(object), painted);
     }
   }
 
@@ -1565,9 +1554,9 @@ class BdDiagramPainter extends CustomPainter {
       ? Color.fromARGB(0xFF, c.red, c.green, c.blue)
       : null;
 
-  void _paintBorder(Canvas canvas, LwPaint item, Color color) {
-    final rect = _paintRect(item);
-    final ink = _solidNoAa(_dimFor(item.object.oid, color));
+  /// The line one pixel wide inside the edges of [rect] in [color], dimmed where [oid] is disabled.
+  void _paintRing(Canvas canvas, Rect rect, int oid, Color color) {
+    final ink = _solidNoAa(_dimFor(oid, color));
     canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ink);
     canvas.drawRect(
       Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
@@ -1666,24 +1655,6 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  void _paintSolid(Canvas canvas, SceneObject object, Color? painted) {
-    final rect = _rectOf(object);
-    switch (object.role) {
-      case SceneRole.node:
-        _paintNode(canvas, object, rect, painted);
-      case SceneRole.terminal ||
-          SceneRole.unknown ||
-          SceneRole.structure ||
-          SceneRole.frame ||
-          SceneRole.terminalCluster ||
-          SceneRole.wire ||
-          SceneRole.decoration ||
-          SceneRole.control ||
-          SceneRole.part:
-        break;
-    }
-  }
-
   void _paintNode(
     Canvas canvas,
     SceneObject object,
@@ -1711,17 +1682,7 @@ class BdDiagramPainter extends CustomPainter {
       );
       canvas.drawRect(rect, Paint()..color = fill);
     }
-    final ring = _solidNoAa(_dimFor(object.oid, Colors.black));
-    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, rect.width, 1), ring);
-    canvas.drawRect(
-      Rect.fromLTWH(rect.left, rect.bottom - 1, rect.width, 1),
-      ring,
-    );
-    canvas.drawRect(Rect.fromLTWH(rect.left, rect.top, 1, rect.height), ring);
-    canvas.drawRect(
-      Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
-      ring,
-    );
+    _paintRing(canvas, rect, object.oid, Colors.black);
   }
 
   void _paintFunctionIcon(
