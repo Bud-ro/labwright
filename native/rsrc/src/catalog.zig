@@ -1579,6 +1579,7 @@ pub const grow_nodes = [_]GrowNode{
     .{ .class = .merge_errors, .fixed_terminals = 1 },
     .{ .class = .replace_array_subset, .fixed_terminals = 2 },
     .{ .class = .reshape_array, .fixed_terminals = 1 },
+    .{ .class = .scan_from_string, .fixed_terminals = 7 },
 };
 
 /// DRAFT: The `grow_nodes` row of `class`; null where it has none.
@@ -1907,6 +1908,46 @@ pub const grow_pieces = [_]GrowPiece{
         "#..............#" ++
         "################" },
     .{ .class = .format_into_string, .at = .row, .glyph = true, .left = 1, .top = 1 },
+    .{ .class = .scan_from_string, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "########   ##   #        ###" ++
+        "## # # #  #  # #          ##" ++
+        "# # # ##  #  # #       # # #" ++
+        "## # # #   ## #      #### ##" ++
+        "# # # ##      # ##     # # #" ++
+        "## # # #     # #  #       ##" ++
+        "# # # ##     # #  #      # #" ++
+        "########    #   ##       ###" ++
+        "                            " ++
+        "                            " ++
+        "                            " ++
+        "  #                      #  " ++
+        " ###    #               ### " ++
+        "  #                      #  " ++
+        "###       #              ###" ++
+        "                            " ++
+        "            #               " ++
+        "                            " ++
+        "              #             " ++
+        " #               #        # " ++
+        " #              ##        # " ++
+        " #             ###        # " ++
+        "                            " ++
+        " #                        # " },
+    .{ .class = .scan_from_string, .at = .row, .left = 3, .top = 1, .width = 6, .letters = "  ##  " ++
+        " #  # " ++
+        "# ## #" ++
+        "# ## #" ++
+        " #  # " ++
+        "  ##  " },
+    .{ .class = .scan_from_string, .at = .row, .left = 16, .width = 16, .letters = "################" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "#..............#" ++
+        "################" },
+    .{ .class = .scan_from_string, .at = .row, .glyph = true, .left = 17, .top = 1 },
     .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = array_piece },
     .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = index_piece },
     .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = hollow_index_piece },
