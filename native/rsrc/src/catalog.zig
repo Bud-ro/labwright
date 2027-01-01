@@ -2982,11 +2982,11 @@ pub fn structureBand(comptime class: Object.Class) u8 {
     unreachable;
 }
 
-/// DRAFT: The parts of the strip of a selector label, in pixels: each pager, the down arrow right of the text, and
-/// the height of the strip, each counting one line at an edge.
-pub const SelectorStrip = struct { pager: u8, down: u8, height: u8 };
+/// DRAFT: The parts of the strip of a selector label, in pixels: each pager and the down arrow right of the text,
+/// each counting one line at an edge.
+pub const SelectorStrip = struct { pager: u8, down: u8 };
 
-pub const selector_strip: SelectorStrip = .{ .pager = 8, .down = 10, .height = 17 };
+pub const selector_strip: SelectorStrip = .{ .pager = 8, .down = 10 };
 
 /// DRAFT: Where the parts of the border of a flat or stacked sequence lie, in pixels: the holes of a band from
 /// `hole_left` in from its left and `hole_top` below its outer edge, each whole that ends `hole_end` columns or more

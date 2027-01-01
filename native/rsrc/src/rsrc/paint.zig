@@ -2355,11 +2355,11 @@ fn disableBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const O
     try patternRing(gpa, out, o, .hatch, o.area, catalog.structureBand(.disable_structure), .{}, model.Color.of(disable_hatch_ink).?, .{ .disabled = flags.disabled });
 }
 
-/// DRAFT: The box of the strip of a selector label whose text lies in `r`: a pager `catalog.selector_strip.pager` wide
-/// at its left, the text and the down arrow `catalog.selector_strip.down` wide right of it, a pager at its right, and a
-/// line at each edge and between them.
+/// DRAFT: The box of the strip of a selector label whose text lies in `r`, as tall as `r`: a pager
+/// `catalog.selector_strip.pager` wide at its left, the text and the down arrow `catalog.selector_strip.down` wide
+/// right of it, a pager at its right, and a line at each edge and between them.
 fn selectorBox(r: Rect) Rect {
-    return .{ .top = r.top, .left = r.left - catalog.selector_strip.pager, .bottom = r.top + catalog.selector_strip.height, .right = r.right + catalog.selector_strip.down + catalog.selector_strip.pager + 1 };
+    return .{ .top = r.top, .left = r.left - catalog.selector_strip.pager, .bottom = r.bottom, .right = r.right + catalog.selector_strip.down + catalog.selector_strip.pager + 1 };
 }
 
 /// DRAFT: The rows of the strip of the selector label `o` in its box `b`, after its white fill: its black lines and
