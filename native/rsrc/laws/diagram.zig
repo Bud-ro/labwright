@@ -238,6 +238,21 @@ const BorderNodes = struct {
     }
 };
 
+/// DRAFT: The width of a call of a shared library that shows the types of its parameters, its border included.
+const type_cells_width = 40;
+
+const CallCells = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *CallCells, o: *const lw.tree.Object) void {
+        if (o.kind != .call_library) return;
+        s.ctx.judged += 1;
+        const narrow = o.area.right - o.area.left == type_cells_width;
+        if (narrow != o.obj_flags.call_library.shows_types) s.ctx.fail("call of a shared library {d}, {d} wide, {s} the types of its parameters", .{ o.oid, o.area.right - o.area.left, if (o.obj_flags.call_library.shows_types) "shows" else "does not show" });
+    }
+};
+
 const Pairs = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -937,6 +952,7 @@ const RunFonts = struct {
 pub const laws = [_]law.Spec{
     .{ .name = "runs_name_fonts", .statement = "every font run names one of the document's fonts, never a predefined one: the font its index names among those after the predefined", .check = .{ .vi = check(RunFonts, false) } },
     .{ .name = "node_terminals_owned", .statement = "every terminal a node lists names that node and its place in the list", .check = .{ .vi = check(NodeTerminals, true) } },
+    .{ .name = "call_library_type_cells_narrow", .statement = "a call of a shared library is 40 pixels wide, its border included, exactly where its obj_flags say it shows the types of its parameters", .check = .{ .vi = check(CallCells, true) } },
     .{ .name = "border_nodes_in_place", .statement = "every border node is held by the frame of an In Place Element structure", .check = .{ .vi = check(BorderNodes, true) } },
     .{ .name = "border_node_pairs_join_border_nodes", .statement = "every border node names a border node pair of which it is the left or the right side, and every border node pair is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Pairs, true) } },
     .{ .name = "variable_terminals_directed", .statement = "every local or global variable node has one terminal; where a wire meets it, the terminal is the wire's source exactly where it is a source, the node reading its variable into every other end of the wire, each a sink, and where it is a sink the node writes the variable", .check = .{ .vi = check(VariableTerminals, true) } },

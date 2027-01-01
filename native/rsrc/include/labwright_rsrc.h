@@ -2025,6 +2025,15 @@ typedef uint32_t lw_property_node_flags;
 #define LW_PROPERTY_NODE_FLAGS_UNKNOWN_18 0xfffc0000u
 #define LW_PROPERTY_NODE_FLAGS_UNKNOWN_18_SHIFT 18
 
+// The obj_flags of a call of a shared library.
+typedef uint32_t lw_call_library_flags;
+#define LW_CALL_LIBRARY_FLAGS_UNKNOWN_0 0x3ffffu
+#define LW_CALL_LIBRARY_FLAGS_UNKNOWN_0_SHIFT 0
+// the node shows each parameter as the picture of its type in a narrow cell, rather than its name
+#define LW_CALL_LIBRARY_FLAGS_SHOWS_TYPES 0x40000u
+#define LW_CALL_LIBRARY_FLAGS_UNKNOWN_19 0xfff80000u
+#define LW_CALL_LIBRARY_FLAGS_UNKNOWN_19_SHIFT 19
+
 typedef enum lw_color_kind : uint8_t {
   // the object or record stores no color: that of its class
   LW_COLOR_KIND_DEFAULT = 0,
@@ -3703,6 +3712,7 @@ union lw_object_flags {
   lw_conditional_terminal_flags conditional_terminal;
   lw_property_node_flags property_node;
   lw_property_node_flags invoke_node;
+  lw_call_library_flags call_library;
 };
 
 // the member `kind` names, the object's members of its kind; a null pointer for kind `other`
@@ -5177,6 +5187,7 @@ static_assert(sizeof(lw_bundle_by_name_flags) == 4, "lw_bundle_by_name_flags");
 static_assert(sizeof(lw_build_array_terminal_flags) == 4, "lw_build_array_terminal_flags");
 static_assert(sizeof(lw_conditional_terminal_flags) == 4, "lw_conditional_terminal_flags");
 static_assert(sizeof(lw_property_node_flags) == 4, "lw_property_node_flags");
+static_assert(sizeof(lw_call_library_flags) == 4, "lw_call_library_flags");
 static_assert(sizeof(lw_color_kind) == 1, "lw_color_kind");
 static_assert(sizeof(lw_compound_arithmetic_operation) == 1, "lw_compound_arithmetic_operation");
 static_assert(sizeof(lw_type_function_parameter_flags) == 4, "lw_type_function_parameter_flags");

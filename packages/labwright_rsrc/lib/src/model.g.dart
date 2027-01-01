@@ -2785,6 +2785,15 @@ extension type const LwPropertyNodeFlags(int bits) {
   int get unknown18 => bits >> 18 & 16383;
 }
 
+/// The obj_flags of a call of a shared library.
+extension type const LwCallLibraryFlags(int bits) {
+  int get unknown0 => bits >> 0 & 262143;
+
+  /// the node shows each parameter as the picture of its type in a narrow cell, rather than its name
+  bool get showsTypes => bits & 262144 != 0;
+  int get unknown19 => bits >> 19 & 8191;
+}
+
 enum LwColorKind {
   /// the object or record stores no color: that of its class
   default$,
@@ -6609,6 +6618,8 @@ final class LwObjectFlagsUnion extends Union {
   external int propertyNode;
   @Uint32()
   external int invokeNode;
+  @Uint32()
+  external int callLibrary;
 }
 
 final class LwObjectAsUnion extends Union {
@@ -6763,6 +6774,9 @@ final class LwObject extends LwView {
   /// Null unless `kind` selects it.
   LwPropertyNodeFlags? get objFlagsInvokeNode =>
       _u8(address + 2) == 10 ? LwPropertyNodeFlags(_u32(address + 40)) : null;
+
+  /// Null unless `kind` selects it.
+  LwCallLibraryFlags? get objFlagsCallLibrary => _u8(address + 2) == 8 ? LwCallLibraryFlags(_u32(address + 40)) : null;
   LwRect get bounds => LwRect._(address + 44, _owner);
 
   /// Computed by parse: its bounds in the coordinates of its heap: moved by the bounds of the objects that hold
@@ -6971,6 +6985,7 @@ final class LwObject extends LwView {
     ('obj_flags_conditional_terminal', objFlagsConditionalTerminal),
     ('obj_flags_property_node', objFlagsPropertyNode),
     ('obj_flags_invoke_node', objFlagsInvokeNode),
+    ('obj_flags_call_library', objFlagsCallLibrary),
     ('bounds', _ref('Rect', bounds)),
     ('area', _ref('Rect', area)),
     ('dsw', dsw),

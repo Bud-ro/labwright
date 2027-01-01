@@ -467,6 +467,7 @@ pub const Object = extern struct {
         conditional_terminal: ConditionalTerminal.Flags,
         property_node: PropertyNode.Flags,
         invoke_node: PropertyNode.Flags,
+        call_library: CallLibrary.Flags,
 
         /// DRAFT: The member of `Flags` that names the bits of an object of `kind`.
         pub fn member(kind: Kind) []const u8 {
@@ -766,6 +767,16 @@ pub const CallLibrary = extern struct {
     thread: Thread = .ui,
 
     pub const Thread = enum(i32) { ui = 0, any = 1 };
+
+    /// DRAFT: The obj_flags of a call of a shared library.
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u18 = 0,
+        /// DRAFT: the node shows each parameter as the picture of its type in a narrow cell, rather than its name
+        shows_types: bool = false,
+        // TODO: not decoded.
+        unknown_19: u13 = 0,
+    };
 };
 
 pub const PropertyNode = extern struct {

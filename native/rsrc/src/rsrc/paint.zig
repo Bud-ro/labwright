@@ -956,7 +956,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
     for (order) |at| {
         if (phaseOf(rows, at) == .solid) {
             if (RowNode.of(rows[at].object)) |k| {
-                if (k != .call_library) try rowTexts(gpa, rows[at].object, k, out);
+                if (k != .call_library or !rows[at].object.obj_flags.call_library.shows_types) try rowTexts(gpa, rows[at].object, k, out);
             }
         }
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
@@ -1448,6 +1448,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
         if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, null, out);
     }
+    if (k == .call_library and o.obj_flags.call_library.shows_types) try typeCells(gpa, o, inside, first, last, out);
     if (k == .expanded) {
         for (o.as.node.terminals.items()) |h| {
             if (h.kind != .terminal_holder or k.shows(h)) continue;
@@ -1571,6 +1572,29 @@ fn eventRows(gpa: std.mem.Allocator, o: *const Object, k: EventNode, major: u8, 
 
 /// DRAFT: How far in from the left of a row of a node that registers events its text begins, past its row arrow.
 const row_text_inset = 5;
+
+/// DRAFT: The width of the line between the two columns of the cells of a call of a shared library that shows the
+/// types of its parameters.
+const cell_line = 2;
+
+/// DRAFT: Of `o`, a call of a shared library that shows the types of its parameters, inside its border `inside`: the
+/// black line between its columns of cells, from the top of its highest row `first` to the bottom of its lowest
+/// `last`, and in each cell but that of the input of its return value the picture of the type of its terminal,
+/// centered in the cell beside the line.
+fn typeCells(gpa: std.mem.Allocator, o: *const Object, inside: Rect, first: i16, last: i16, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const mid: i16 = @intCast(inside.left + @divTrunc(width(inside), 2));
+    try fill(gpa, out, o, .{ .top = first, .left = mid - cell_line / 2, .bottom = last, .right = mid + cell_line / 2 }, 0);
+    for (o.as.node.terminals.items()) |h| {
+        if (!RowNode.call_library.shows(h)) continue;
+        const t = h.as.terminal_holder.area;
+        const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
+        if (!geometry.isPositive(r) or (r.top == first and h.as.terminal_holder.direction == .sink)) continue;
+        const cell: Rect = .{ .top = r.top + 1, .left = if (r.left < mid) r.left else mid + cell_line / 2, .bottom = r.bottom, .right = if (r.left < mid) mid - cell_line / 2 else r.right };
+        const left = @as(i32, cell.left) + @divTrunc(width(cell) - catalog.glyph_width, 2);
+        const top = @as(i32, cell.top) + @divTrunc(height(cell) - catalog.glyph_height, 2);
+        try typeGlyph(gpa, .{ .object = h }, h.as.terminal_holder.dco_ref orelse continue, false, left, top, out);
+    }
+}
 
 /// DRAFT: The width of the icon of its class a property or invoke node draws in its strip beside the box at its left.
 const class_icon = 12;
