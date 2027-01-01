@@ -889,8 +889,12 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.color = model.Color.of(pure_white).?;
             }
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
+            const event_node = if (phase == .solid) EventNode.of(p.object) else null;
             if (row_node) |k| {
                 p.color = model.Color.of(k.look(p.object, major).border).?;
+                p.flags.rows = true;
+            } else if (event_node != null) {
+                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
                 p.flags.rows = true;
             } else if (catalog.growNode(p.object.class) != null) {
                 p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
@@ -922,6 +926,8 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p.object, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
+            if (event_node) |k| try eventRows(gpa, p.object, k, major, out);
+            if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
                 try gripChevron(gpa, p.object, out);
@@ -1458,6 +1464,113 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         try fill(gpa, out, o, .{ .top = inside.top, .left = a.left + handle_width, .bottom = inside.bottom, .right = a.left + handle_width + 1 }, 0);
     }
 }
+
+/// DRAFT: Where the picture of a node on the border of an In Place Element structure by which a data value reference
+/// is read or written lies from the node's top left.
+const reference_glyph_inset = 3;
+
+/// DRAFT: The picture of `o`, a node on the border of an In Place Element structure by which a data value reference
+/// is read where it is the left node of its pair, else written.
+fn referenceGlyph(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const pair = o.as.border_node.border_node_pair orelse return;
+    const role: catalog.Pattern.Role = if (pair.as.border_node_pair.left_border_node == o) .reference_read else .reference_write;
+    try placed(gpa, out, o, role, o.area.left + reference_glyph_inset, o.area.top + reference_glyph_inset, model.Color.of(0).?);
+}
+
+/// DRAFT: A node that registers events, drawn as a strip above a row for each of its event terminals, in the order
+/// of its terminals: Register For Events, each of whose rows shows a down arrow, and Register Event Callback, whose
+/// rows go in threes, an event with a down arrow, the callback VI, and the user parameter, shaded.
+const EventNode = enum {
+    register,
+    callback,
+
+    fn of(o: *const Object) ?EventNode {
+        return switch (o.class) {
+            .register_for_events => .register,
+            .event_refnum_node => .callback,
+            else => null,
+        };
+    }
+
+    /// DRAFT: Whether the row at `at` of a node of the kind shows a down arrow, and the color of its fill.
+    fn row(k: EventNode, at: usize) struct { down: bool, fill: u32 } {
+        return switch (k) {
+            .register => .{ .down = true, .fill = @backingInt(RowFill.item) },
+            .callback => .{ .down = at % callback_rows == 0, .fill = if (at % callback_rows == callback_rows - 1) @backingInt(EventFill.parameter) else @backingInt(RowFill.item) },
+        };
+    }
+
+    fn shows(h: *const Object) bool {
+        const d = h.as.terminal_holder.dco_ref orelse return false;
+        return d.class == .register_for_events_terminal or d.class == .event_refnum_terminal;
+    }
+};
+
+/// DRAFT: The rows of a Register Event Callback node that one event takes.
+const callback_rows = 3;
+
+/// DRAFT: The fill of the row of the user parameter of a Register Event Callback node.
+const EventFill = enum(u32) { parameter = 0xcccccc };
+
+/// DRAFT: Where the parts of a node that registers events lie: its strip `event_strip` tall inside its border; the
+/// top of the picture of the error cluster in the strip below the node's top; and the left of the down arrow of a
+/// row in from the node's right.
+const event_strip = 17;
+const event_error_top = 11;
+const event_down_right = 11;
+
+/// DRAFT: The rows of `o`, a node of kind `k` that registers events, inside its border: its strip in the color of an
+/// ordinary strip, with the pictures of its reference and error cluster at its left for its inputs and at its right
+/// for its outputs, that of its kind, and its title; then the rest shared equally by a row for each event terminal:
+/// its top line in black, its fill, its row arrow, its down arrow centered as `EventNode.row` says, and its text.
+fn eventRows(gpa: std.mem.Allocator, o: *const Object, k: EventNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
+    var n: i16 = 0;
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind == .terminal_holder and EventNode.shows(h)) n += 1;
+    }
+    const first = a.top + 1 + event_strip;
+    if (n == 0 or a.bottom - 1 - first < n) return;
+    const pitch = @divTrunc(a.bottom - 1 - first, n);
+    const strip: Rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = first, .right = a.right - 1 };
+    try fill(gpa, out, o, strip, @backingInt(catalog.StripKind.ordinary));
+    const ink = model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?;
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind != .terminal_holder) continue;
+        const d = h.as.terminal_holder.dco_ref orelse continue;
+        if (d.class != .ref_error_terminal) continue;
+        const t = d.type_desc_index orelse continue;
+        const ink_of = types.inkOf(t.*);
+        const role: catalog.Pattern.Role = if (ink_of == .error_cluster) .strip_error else if (ink_of == .refnum) .strip_reference else continue;
+        const left = if (h.as.terminal_holder.direction == .sink) @as(i32, a.left) + catalog.strip_input_left else @as(i32, a.right) - 1 - linked_end + catalog.strip_output_left;
+        try placed(gpa, out, o, role, left, @as(i32, a.top) + @as(i32, if (role == .strip_error) event_error_top else catalog.strip_terminal_top), ink);
+    }
+    const kind = for (catalog.strip_kind_glyphs) |g| {
+        if (g.class == o.class) break g;
+    } else unreachable;
+    try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, ink);
+    const black = model.Color.of(0).?;
+    const title: Rect = .{ .top = strip.top, .left = a.left + kind.left + @as(i16, catalog.patterns[catalog.pattern(kind.role)].width), .bottom = strip.bottom, .right = a.right - 1 - linked_end };
+    if (geometry.isPositive(title)) try out.append(gpa, .{ .object = o, .part = .text, .rect = title, .color = black });
+    var at: usize = 0;
+    for (o.as.node.terminals.items()) |h| {
+        if (h.kind != .terminal_holder or !EventNode.shows(h)) continue;
+        const top = first + pitch * @as(i16, @intCast(at));
+        const r: Rect = .{ .top = top, .left = a.left + 1, .bottom = top + pitch, .right = a.right - 1 };
+        const look = k.row(at);
+        try fill(gpa, out, h, .{ .top = top + 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.fill);
+        try fill(gpa, out, h, .{ .top = top, .left = r.left, .bottom = top + 1, .right = r.right }, 0);
+        try rowArrow(gpa, h, r, .property, major, null, out);
+        const down = catalog.patterns[catalog.pattern(.selector_down)];
+        const down_rows: i16 = @intCast(down.letters.len / down.width);
+        if (look.down) try placed(gpa, out, h, .selector_down, a.right - event_down_right, top + @divTrunc(pitch - down_rows, 2), black);
+        try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = a.right - event_down_right - 1 }, .color = black });
+        at += 1;
+    }
+}
+
+/// DRAFT: How far in from the left of a row of a node that registers events its text begins, past its row arrow.
+const row_text_inset = 5;
 
 /// DRAFT: The width of the icon of its class a property or invoke node draws in its strip beside the box at its left.
 const class_icon = 12;

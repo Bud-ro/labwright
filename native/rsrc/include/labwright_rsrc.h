@@ -1194,18 +1194,20 @@ typedef enum lw_glyph_node_arrow : uint8_t {
 // What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
 // the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
 // of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
-// of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of the
-// cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its
-// right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left
-// of the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or
-// a disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
-// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a
-// selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds
-// that is small; the increment and decrement buttons of the index of an array under a constant; the timeout
-// and event data terminals on the border of an event structure; the marker of a numeric constant shown in
-// decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the
-// arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a
-// constant holds; the count and iteration terminals of a loop, the count terminal of a loop that stops on a
+// of a terminal of its reference or its error cluster, and the picture of the node's kind, also in the strip
+// of a node that registers events; the pictures of the nodes on the border of an In Place Element structure
+// by which a data value reference is read, on its left, and written, on its right; in the cell of the cluster
+// of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the
+// fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band
+// of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable
+// structure, and of a case structure whose selector carries an error cluster; the badge of a case structure
+// whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
+// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is
+// small; the increment and decrement buttons of the index of an array under a constant; the timeout and event
+// data terminals on the border of an event structure; the marker of a numeric constant shown in decimal,
+// hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the arrows
+// in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant
+// holds; the count and iteration terminals of a loop, the count terminal of a loop that stops on a
 // conditional terminal, and the conditional terminal.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
@@ -1218,37 +1220,40 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_STRIP_ERROR = 7,
   LW_PATTERN_ROLE_STRIP_PROPERTY = 8,
   LW_PATTERN_ROLE_STRIP_METHOD = 9,
-  LW_PATTERN_ROLE_BY_NAME_INPUT = 10,
-  LW_PATTERN_ROLE_BY_NAME_OUTPUT = 11,
-  LW_PATTERN_ROLE_FOR_FOLD = 12,
-  LW_PATTERN_ROLE_WHILE_TOP_LEFT = 13,
-  LW_PATTERN_ROLE_WHILE_TOP_RIGHT = 14,
-  LW_PATTERN_ROLE_WHILE_BOTTOM_LEFT = 15,
-  LW_PATTERN_ROLE_WHILE_ARROW = 16,
-  LW_PATTERN_ROLE_HATCH = 17,
-  LW_PATTERN_ROLE_ERROR_HATCH = 18,
-  LW_PATTERN_ROLE_CASE_INSENSITIVE = 19,
-  LW_PATTERN_ROLE_SELECTOR_LEFT = 20,
-  LW_PATTERN_ROLE_SELECTOR_DOWN = 21,
-  LW_PATTERN_ROLE_SELECTOR_RIGHT = 22,
-  LW_PATTERN_ROLE_EVENT_STRIPES = 23,
-  LW_PATTERN_ROLE_CLUSTER = 24,
-  LW_PATTERN_ROLE_INDEX_UP = 25,
-  LW_PATTERN_ROLE_INDEX_DOWN = 26,
-  LW_PATTERN_ROLE_EVENT_TIMEOUT = 27,
-  LW_PATTERN_ROLE_EVENT_DATA = 28,
-  LW_PATTERN_ROLE_RADIX_DECIMAL = 29,
-  LW_PATTERN_ROLE_RADIX_HEX = 30,
-  LW_PATTERN_ROLE_RADIX_BINARY = 31,
-  LW_PATTERN_ROLE_PATH = 32,
-  LW_PATTERN_ROLE_BOOLEAN_FALSE = 33,
-  LW_PATTERN_ROLE_BOOLEAN_TRUE = 34,
-  LW_PATTERN_ROLE_RING_ARROWS = 35,
-  LW_PATTERN_ROLE_TYPE_DEFINITION_CORNER = 36,
-  LW_PATTERN_ROLE_LOOP_COUNT = 37,
-  LW_PATTERN_ROLE_LOOP_COUNT_STOPS = 38,
-  LW_PATTERN_ROLE_LOOP_ITERATION = 39,
-  LW_PATTERN_ROLE_CONDITIONAL_STOP = 40,
+  LW_PATTERN_ROLE_STRIP_EVENT = 10,
+  LW_PATTERN_ROLE_REFERENCE_READ = 11,
+  LW_PATTERN_ROLE_REFERENCE_WRITE = 12,
+  LW_PATTERN_ROLE_BY_NAME_INPUT = 13,
+  LW_PATTERN_ROLE_BY_NAME_OUTPUT = 14,
+  LW_PATTERN_ROLE_FOR_FOLD = 15,
+  LW_PATTERN_ROLE_WHILE_TOP_LEFT = 16,
+  LW_PATTERN_ROLE_WHILE_TOP_RIGHT = 17,
+  LW_PATTERN_ROLE_WHILE_BOTTOM_LEFT = 18,
+  LW_PATTERN_ROLE_WHILE_ARROW = 19,
+  LW_PATTERN_ROLE_HATCH = 20,
+  LW_PATTERN_ROLE_ERROR_HATCH = 21,
+  LW_PATTERN_ROLE_CASE_INSENSITIVE = 22,
+  LW_PATTERN_ROLE_SELECTOR_LEFT = 23,
+  LW_PATTERN_ROLE_SELECTOR_DOWN = 24,
+  LW_PATTERN_ROLE_SELECTOR_RIGHT = 25,
+  LW_PATTERN_ROLE_EVENT_STRIPES = 26,
+  LW_PATTERN_ROLE_CLUSTER = 27,
+  LW_PATTERN_ROLE_INDEX_UP = 28,
+  LW_PATTERN_ROLE_INDEX_DOWN = 29,
+  LW_PATTERN_ROLE_EVENT_TIMEOUT = 30,
+  LW_PATTERN_ROLE_EVENT_DATA = 31,
+  LW_PATTERN_ROLE_RADIX_DECIMAL = 32,
+  LW_PATTERN_ROLE_RADIX_HEX = 33,
+  LW_PATTERN_ROLE_RADIX_BINARY = 34,
+  LW_PATTERN_ROLE_PATH = 35,
+  LW_PATTERN_ROLE_BOOLEAN_FALSE = 36,
+  LW_PATTERN_ROLE_BOOLEAN_TRUE = 37,
+  LW_PATTERN_ROLE_RING_ARROWS = 38,
+  LW_PATTERN_ROLE_TYPE_DEFINITION_CORNER = 39,
+  LW_PATTERN_ROLE_LOOP_COUNT = 40,
+  LW_PATTERN_ROLE_LOOP_COUNT_STOPS = 41,
+  LW_PATTERN_ROLE_LOOP_ITERATION = 42,
+  LW_PATTERN_ROLE_CONDITIONAL_STOP = 43,
 } lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
@@ -1731,7 +1736,7 @@ typedef enum lw_paint_part : uint8_t {
   // a label's text, or the value of a constant, in the item list or else the numeric display of its control
   // and also in the display of a ring that shows one, or the item of a polymorphic selector; of a node drawn
   // as rows, the class its strip names, in the strip, or the name of the terminal of a row, across the row,
-  // in `color`
+  // in `color`; of a node that registers events, its title in its strip, and the event of each row
   LW_PAINT_PART_TEXT = 2,
   // the arrow from a label to the object it is attached to
   LW_PAINT_PART_ARROW = 3,
@@ -1746,16 +1751,17 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_BROKEN_CROSS = 6,
   // `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event
   // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
-  // inside its border, in the order to paint them; of an in-place element structure, each side of the rings
-  // it draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its
-  // fg_color with its inside in its background_color, then each row of its down arrow; of a control under a
-  // constant, the ring and inside of its box, the bar of a string, the frame of the display of a ring, and of
-  // a ring or an I/O name each row of the down arrow in its arrow part; of an array a constant holds, the
-  // inside and line of each rectangle its shell wraps its elements in and the line around its cells; of a
-  // node that grows, its area inside its border, then after its pieces each side of its border; of a
-  // structure, each line and band of its border; of a selector label, each line of its strip; of a decoration
-  // LabVIEW draws with one of its own images, each ring, line and part of an arrow of its look; of a wire,
-  // before it, each run of its margin in the background beneath it
+  // inside its border, in the order to paint them, and of a node that registers events its strip and each row
+  // and its top line; of an in-place element structure, each side of the rings it draws inward from its
+  // edges; of a polymorphic selector, each of its decorations from the last in its fg_color with its inside
+  // in its background_color, then each row of its down arrow; of a control under a constant, the ring and
+  // inside of its box, the bar of a string, the frame of the display of a ring, and of a ring or an I/O name
+  // each row of the down arrow in its arrow part; of an array a constant holds, the inside and line of each
+  // rectangle its shell wraps its elements in and the line around its cells; of a node that grows, its area
+  // inside its border, then after its pieces each side of its border; of a structure, each line and band of
+  // its border; of a selector label, each line of its strip; of a decoration LabVIEW draws with one of its
+  // own images, each ring, line and part of an arrow of its look; of a wire, before it, each run of its
+  // margin in the background beneath it
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
@@ -2953,9 +2959,10 @@ struct lw_catalog_glyph_node {
   uint8_t arrow_height;
 };
 
-// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.` white,
-// `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
-// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
+// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `k` the
+// gray 0x111111, `.` white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the
+// top left of the row's `target_rect`, or where `unstored_phase` from a point of each picture the file does
+// not store.
 struct lw_catalog_pattern {
   lw_pattern_role role;
   uint8_t width;

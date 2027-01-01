@@ -2236,8 +2236,8 @@ pub fn viServerClass(id: u16) ?[]const u8 {
     return null;
 }
 
-/// DRAFT: A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `.`
-/// white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
+/// DRAFT: A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `k` the
+/// gray 0x111111, `.` white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
 /// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
 pub const Pattern = struct {
     role: Role,
@@ -2252,7 +2252,9 @@ pub const Pattern = struct {
     /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
     /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
     /// the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the
-    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind; in the cell of
+    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind, also in the strip
+    /// of a node that registers events; the pictures of the nodes on the border of an In Place Element structure by
+    /// which a data value reference is read, on its left, and written, on its right; in the cell of
     /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its
     /// right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of
     /// the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a
@@ -2263,7 +2265,7 @@ pub const Pattern = struct {
     /// the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true,
     /// the arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant holds; the count and
     /// iteration terminals of a loop, the count terminal of a loop that stops on a conditional terminal, and the conditional terminal.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, loop_count, loop_count_stops, loop_iteration, conditional_stop };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, loop_count, loop_count_stops, loop_iteration, conditional_stop };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2364,6 +2366,66 @@ pub const patterns = [_]Pattern{
         "        gg  " ++
         "        gg  " ++
         "        g   " },
+    .{ .role = .reference_read, .width = 26, .letters = "   #      k               " ++
+        "  # #    # #              " ++
+        " ##   ## #                " ++
+        "#  ###  #                 " ++
+        "#  # #  # #####k####      " ++
+        " ##   ##  ## # # # ##     " ++
+        "          # # # # ## #    " ++
+        "          ## # # # #  #   " ++
+        "          # # # # ##   #  " ++
+        "          ## # # # #    # " ++
+        "          # # # # ########" ++
+        "          ## # # # # # # #" ++
+        "          # # # # # # # ##" ++
+        "          #              #" ++
+        "          # # ### ### # ##" ++
+        "          # # # # # # #  #" ++
+        "          # # # # # # # #k" ++
+        "          # # ### ### #  #" ++
+        "          #             ##" ++
+        "          # ### # ### #  #" ++
+        "          # # # # # # # ##" ++
+        "          # # # # # # #  #" ++
+        "          # ### # ### # ##" ++
+        "          #              #" ++
+        "          # # # # # # # ##" ++
+        "          ################" },
+    .{ .role = .reference_write, .width = 26, .letters = "        #                 " ++
+        "       # #                " ++
+        "      ##  k               " ++
+        "     # ###                " ++
+        "    #   # k####k####      " ++
+        "   #   #  ## # # # ##     " ++
+        "  #   #   # # # # ## k    " ++
+        "  ## #    ## # # # #  #   " ++
+        " # ##     # # # # #k   #  " ++
+        "###       ## # # # #    # " ++
+        "##        # # k # ########" ++
+        "          #k # # # # # # #" ++
+        "          # # # # # # # ##" ++
+        "          #              #" ++
+        "          # # ### ### # ##" ++
+        "          # # # # # # #  #" ++
+        "          # # # # # # # ##" ++
+        "          # # ### ### #  #" ++
+        "          #             ##" ++
+        "          # ### # ### #  #" ++
+        "          # # # # # # # ##" ++
+        "          # # # # # # #  #" ++
+        "          # ### # ### # ##" ++
+        "          #              #" ++
+        "          # # # # # # # ##" ++
+        "          ################" },
+    .{ .role = .strip_event, .width = 5, .letters = "g gg " ++
+        " g  g" ++
+        "g g g" ++
+        "g  g " ++
+        " ggg " ++
+        "   g " ++
+        "  gg " ++
+        " gggg" },
     .{ .role = .film_cap, .width = 2, .letters = "##" ++
         ".#" ++
         ".#" ++
@@ -2669,13 +2731,15 @@ pub const StripKindGlyph = struct { class: Object.Class, role: Pattern.Role, lef
 pub const strip_kind_glyphs = [_]StripKindGlyph{
     .{ .class = .property_node, .role = .strip_property, .left = 14, .top = 5 },
     .{ .class = .invoke_node, .role = .strip_method, .left = 13, .top = 4 },
+    .{ .class = .register_for_events, .role = .strip_event, .left = 16, .top = 5 },
+    .{ .class = .event_refnum_node, .role = .strip_event, .left = 16, .top = 5 },
 };
 
 test patterns {
     const std = @import("std");
     for (patterns) |p| {
         try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
-        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #.rg", c) != null);
+        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #k.rg", c) != null);
     }
     for (std.enums.values(Pattern.Role)) |r| _ = pattern(r);
 }
@@ -3067,8 +3131,8 @@ pub const IconFill = struct { color: u32, classes: []const Object.Class };
 /// DRAFT: White for global and shared variables and a few nodes, pale yellow for the built-in functions of arrays,
 /// strings and clusters and for VI Server References.
 pub const icon_fills = [_]IconFill{
-    .{ .color = 0xffffff, .classes = &.{ .variable, .shared_variable, .event_refnum_node, .call_by_reference, .decompose_cluster_node, .expression_node, .convert_unit } },
-    .{ .color = 0xffffcc, .classes = &.{ .vi_server_reference, .array_subset, .build_array, .bundle, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .register_for_events, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
+    .{ .color = 0xffffff, .classes = &.{ .variable, .shared_variable, .call_by_reference, .decompose_cluster_node, .expression_node, .convert_unit } },
+    .{ .color = 0xffffcc, .classes = &.{ .vi_server_reference, .array_subset, .build_array, .bundle, .concatenate_strings, .decimate_array, .decompose_array_node, .decompose_data_val_ref_node, .delete_from_array, .feedback_initializer, .feedback_node, .format_into_string, .index_array, .index_bundle_cluster_array, .initialize_array, .insert_into_array, .merge_errors, .node0042, .open_variable_connection, .python_node, .replace_array_subset, .reshape_array, .scan_from_string, .unbundle, .write_variable, .matlab_node, .compound_arithmetic } },
 };
 
 /// DRAFT: The color `icon_fills` gives for `class`; null where it gives none.

@@ -141,7 +141,8 @@ pub const Paint = extern struct {
         /// DRAFT: the box behind a label's text
         backing,
         /// DRAFT: a label's text, or the value of a constant, in the item list or else the numeric display of its control and also in the display of a ring that shows one, or the item of a polymorphic selector; of a node drawn as rows, the class its strip names, in
-        /// the strip, or the name of the terminal of a row, across the row, in `color`
+        /// the strip, or the name of the terminal of a row, across the row, in `color`; of a node that registers events,
+        /// its title in its strip, and the event of each row
         text,
         /// DRAFT: the arrow from a label to the object it is attached to
         arrow,
@@ -156,7 +157,8 @@ pub const Paint = extern struct {
         broken_cross,
         /// DRAFT: `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor,
         /// event data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
-        /// inside its border, in the order to paint them; of an in-place element structure, each side of the rings it
+        /// inside its border, in the order to paint them, and of a node that registers events its strip and each row and
+        /// its top line; of an in-place element structure, each side of the rings it
         /// draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
         /// with its inside in its background_color, then each row of its down arrow; of a control under a constant, the ring and inside of its box, the bar of a string, the frame of
         /// the display of a ring, and of a ring or an I/O name each row of the down arrow in its arrow part;
