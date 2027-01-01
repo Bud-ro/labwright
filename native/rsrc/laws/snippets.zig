@@ -1852,21 +1852,30 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
 /// DRAFT: The letters of a panel terminal shown as a box that the pattern rows `rows` after its whole row compose:
 /// those of its frame, each pixel of its glyph painted in `color` turning to `g` and one painted in another color
 /// to `m`.
-fn boxLetters(rows: []const lw.geometry.Paint, color: u32) [terminal_box_width * terminal_box_height]u8 {
-    var letters: [terminal_box_width * terminal_box_height]u8 = undefined;
+/// DRAFT: The letters of a panel terminal shown as a box as its rows compose them: a pixel of a glyph `g` in the
+/// color of the terminal, else `m`, and a pixel `l` of the frame a later row draws `L`, in the light tone of `light`.
+fn boxLetters(rows: []const lw.geometry.Paint, color: u32) struct { letters: [terminal_box_width * terminal_box_height]u8, light: u32 = 0 } {
+    var out: @typeInfo(@TypeOf(boxLetters)).@"fn".return_type.? = .{ .letters = undefined };
     const frame = rows[0];
-    @memcpy(&letters, lw.catalog.patterns[frame.icon].letters);
+    @memcpy(&out.letters, lw.catalog.patterns[frame.icon].letters);
     for (rows[1..]) |glyph| {
         var y: i64 = glyph.rect.top;
         while (y < glyph.rect.bottom) : (y += 1) {
             var x: i64 = glyph.rect.left;
             while (x < glyph.rect.right) : (x += 1) {
-                if (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.target_rect.left, y - glyph.target_rect.top) != 'g') continue;
-                letters[@intCast((y - frame.rect.top) * terminal_box_width + x - frame.rect.left)] = if (rgbOf(glyph.color) == color) 'g' else 'm';
+                const at: usize = @intCast((y - frame.rect.top) * terminal_box_width + x - frame.rect.left);
+                switch (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.target_rect.left, y - glyph.target_rect.top)) {
+                    'g' => out.letters[at] = if (rgbOf(glyph.color) == color) 'g' else 'm',
+                    'l' => {
+                        out.letters[at] = 'L';
+                        out.light = rgbOf(glyph.color) orelse 0;
+                    },
+                    else => {},
+                }
             }
         }
     }
-    return letters;
+    return out;
 }
 
 fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -1881,12 +1890,14 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         while (end < paints.len and paints[end].part == .pattern and paints[end].object == p.object) end += 1;
         const r = paints[k + 1].rect;
         ctx.judged += 1;
-        for (boxLetters(paints[k + 1 .. end], color), 0..) |letter, n| {
+        const composed = boxLetters(paints[k + 1 .. end], color);
+        for (composed.letters, 0..) |letter, n| {
             const x = @as(i64, r.left) + @as(i64, @intCast(n % terminal_box_width));
             const y = @as(i64, r.top) + @as(i64, @intCast(n / terminal_box_width));
             const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
             if (letter == 'm' or letter == 'l') continue;
-            if (drawn != letterInk(letter, color) orelse white) {
+            const ink = if (letter == 'L') lw.catalog.towardWhite(composed.light, lw.catalog.pattern_light_tenths) else letterInk(letter, color) orelse white;
+            if (drawn != ink) {
                 ctx.fail("panel terminal {d} of a {t} at {any} is drawn {x:0>6} at row {d} column {d}, where its picture holds {c}", .{ p.object.oid, typeCode(p.object), r, drawn, n / terminal_box_width, n % terminal_box_width, letter });
                 break;
             }
@@ -2662,7 +2673,7 @@ fn iconLabels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_icon_labels", .statement = "in a snippet whose picture frames its content, the label of a node drawn as a function icon that does not lie at the top left of the node's area is drawn in the rect of its text row: of the pixels of the label's area and of that area moved as far as the icon lies from the top left of the node's area that no row of another object covers, none outside the rect is dark", .check = .{ .file = iconLabels } },
     .{ .name = "snippet_constant_values", .statement = "in a snippet whose picture frames its content, the value of each numeric or ring constant is drawn in the rect of the text row the paint list gives it, that of the item list of its control where it has one, else of its numeric display, the value of each further cell of an array under a constant in that rect of its element moved to the cell, the item a polymorphic selector chooses in the rect of its item list, and the index an array under a constant shows first in the rect of the display of its index: the rect holds a pixel other than its most common color", .check = .{ .file = constantValues }, .expect = .{ .documents = 3, .violations = 4, .reason = "the numeric display of a constant is drawn all white, the cause not established; and indexes of arrays LabVIEW does not draw" } },
-    .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall that the paint list paints with a frame and a glyph is drawn as they compose, the frame of `catalog.terminal_frames` for its direction and the dimensions of its array and the glyph of `catalog.terminal_glyphs` for its type or that of its elements, in the color the paint list paints it in: every pixel of its letters `g`, `#` and `.`, those of `m` and `l` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 151, .violations = 365, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; graphs of two dimensions draw their glyph otherwise; a control of a type definition is drawn with a black corner; and pixels a wire or a coercion dot covers" } },
+    .{ .name = "snippet_terminal_pictures", .statement = "in a snippet whose picture frames its content, each panel terminal outside a disabled frame drawn as a box 32 pixels wide and 16 tall that the paint list paints with a frame and a glyph is drawn as they compose, the frame of `catalog.terminal_frames` for its direction and the dimensions of its array and the glyph of `catalog.terminal_glyphs` for its type or that of its elements, in the color the paint list paints it in: every pixel of its letters `g`, `#` and `.`, and of the letters `l` of the frame a later row of it draws, in the light tone of that row's color; the other pixels of `m` and `l` aside", .check = .{ .file = terminalPictures }, .expect = .{ .documents = 151, .violations = 365, .reason = "terminals of later versions draw their arrow in the border color of the node; arrays draw the bracket at their right otherwise; terminals are drawn in the colors of another set; graphs of two dimensions draw their glyph otherwise; a control of a type definition is drawn with a black corner; and pixels a wire or a coercion dot covers" } },
     .{ .name = "snippet_function_icons", .statement = "in a snippet whose picture frames its content, each node outside a disabled frame that the paint list paints as a function icon is drawn as the picture `catalog.function_icons` holds at the row it names, at the top left of its rect, each color of the picture in one color throughout, which is that color but where LabVIEW draws the icon in the colors of another version or set: every opaque pixel of the picture that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = functionIcons }, .expect = .{ .documents = 148, .violations = 341, .reason = "renders that smooth the edges of icons or draw parts of them in the colors of another version" } },
     .{ .name = "snippet_grown_icons", .statement = "in a snippet whose picture frames its content, each node that grows outside a disabled frame is drawn as the picture its rows of the paint list compose, its fill, the letters of each piece of `catalog.grow_pieces` and each type glyph of `catalog.type_glyphs` in the color of its row, then the sides of its border, each color of the picture in one color throughout, which is that color but where LabVIEW draws in the colors of another version or set: every pixel of its area that no later row of the paint list covers, its outline apart from the rest", .check = .{ .file = grownIcons }, .expect = .{ .documents = 33, .violations = 42, .reason = "renders that draw the border, the corners or the lines of a node in the colors of another version or set, or smooth them; renders of a later version that draw the piece of a subarray without its lowest rows; an output of more than one dimension in a group of an Index Array node, for which the table holds no piece; and snippets whose picture draws a node away from where it is stored or a wire across it" } },
     .{ .name = "snippet_decorations", .statement = "in a snippet whose picture frames its content, each decoration LabVIEW draws with one of its own images is drawn as the fills the paint list gives it compose, in the look `catalog.decorations` gives that image: every pixel of each fill that no later row of another object covers is its color", .check = .{ .file = decorationsDrawn }, .expect = .{ .documents = 2, .violations = 5, .reason = "in one picture the middle ring of a box is drawn in another gray than the background it stores, and in another a few pixels of the outer ring are drawn otherwise, the causes not established" } },

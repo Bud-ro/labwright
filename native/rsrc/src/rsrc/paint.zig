@@ -2098,7 +2098,8 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
 /// its type or that of its elements, in the glyph's color for the major version `major` where it gives one, a row for each run of a row of the glyph over pixels of the frame that are `.`,
-/// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white.
+/// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white. Of a scalar whose glyph
+/// gives a color other than that of `p`, the frame's pixels `l` are drawn in that color's light tone.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
@@ -2132,6 +2133,19 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(
                 else => null,
             };
             if (ink) |i| try patternFrom(gpa, out, p.object, at, .{ .left = left + @as(i16, @intCast(x)), .top = top + y, .right = left + @as(i16, @intCast(end)), .bottom = top + y + 1 }, origin, model.Color.of(i).?, flags);
+            x = end;
+        }
+    }
+    if (array or colors.len == 0 or c == p.color.stored()) return;
+    const k = catalog.patternOf(catalog.TerminalFrame, frame);
+    y = 0;
+    while (y < box.height()) : (y += 1) {
+        const row = box.letters[@as(usize, @intCast(y)) * box.width ..][0..box.width];
+        var x: usize = 0;
+        while (x < row.len) {
+            var end = x + 1;
+            while (end < row.len and row[end] == row[x]) end += 1;
+            if (row[x] == 'l') try patternFrom(gpa, out, p.object, k, .{ .left = r.left + @as(i16, @intCast(x)), .top = r.top + y, .right = r.left + @as(i16, @intCast(end)), .bottom = r.top + y + 1 }, r, model.Color.of(c).?, flags);
             x = end;
         }
     }
