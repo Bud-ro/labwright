@@ -1736,6 +1736,13 @@ enum LwWireLook {
 
   /// dashes of black, of a broken wire
   dashed,
+
+  /// the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row of
+  /// its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
+  /// last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its
+  /// background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod
+  /// 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
+  pens,
   ;
 
   int get value => index;
@@ -3152,6 +3159,48 @@ final class LwDoc extends LwView {
   ];
 }
 
+final class LwCatalogPenStruct extends Struct {
+  @Uint32()
+  external int foreground;
+  @Uint32()
+  external int background;
+  @Array(8)
+  external Array<Uint8> pattern;
+}
+
+/// A pen LabVIEW draws the wires of a LabVIEW class with: its foreground and its background, 0xRRGGBB, and
+/// the eight rows of its pattern, a bit to a pixel.
+final class LwCatalogPen extends LwView {
+  LwCatalogPen._(super.address, super.owner) : super._();
+
+  int get foreground => _u32(address);
+  int get background => _u32(address + 4);
+  Uint8List get pattern => _u8n(address + 8, 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('foreground', foreground),
+    ('background', background),
+    ('pattern', pattern),
+  ];
+}
+
+final class LwCatalogClassPensStruct extends Struct {
+  external LwCatalogPenStruct core;
+  external LwCatalogPenStruct edge;
+}
+
+/// The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.
+final class LwCatalogClassPens extends LwView {
+  LwCatalogClassPens._(super.address, super.owner) : super._();
+
+  LwCatalogPen get core => LwCatalogPen._(address, _owner);
+  LwCatalogPen get edge => LwCatalogPen._(address + 16, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('core', _ref('CatalogPen', core)), ('edge', _ref('CatalogPen', edge))];
+}
+
 final class LwCatalogStruct extends Struct {
   external LwSliceStruct fields;
   external LwSliceStruct kinds;
@@ -3192,6 +3241,7 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct glyphNodes;
   external LwSliceStruct patterns;
   external LwSliceStruct wireBands;
+  external LwCatalogClassPensStruct defaultPens;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3313,6 +3363,9 @@ final class LwCatalog extends LwView {
   /// the rows across its route each look of wire draws in
   List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 456, 6, LwCatalogWireBand._, _owner);
 
+  /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
+  LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 472, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3348,6 +3401,7 @@ final class LwCatalog extends LwView {
     ('glyph_nodes', _refs('CatalogGlyphNode', glyphNodes)),
     ('patterns', _refs('CatalogPattern', patterns)),
     ('wire_bands', _refs('CatalogWireBand', wireBands)),
+    ('default_pens', _ref('CatalogClassPens', defaultPens)),
   ];
 }
 
@@ -7043,7 +7097,8 @@ final class LwPaint extends LwView {
   LwObject? get target => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
   /// of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
-  /// repeat
+  /// repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws
+  /// in
   LwRect get targetRect => LwRect._(address + 40, _owner);
 
   /// of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
@@ -10430,6 +10485,8 @@ final class LwValueListItem extends LwView {
 
 List<(String, Object?)> _members(String type, int address, _Owner? owner) => switch (type) {
   'Doc' => LwDoc._(address, owner).memberValues,
+  'CatalogPen' => LwCatalogPen._(address, owner).memberValues,
+  'CatalogClassPens' => LwCatalogClassPens._(address, owner).memberValues,
   'Catalog' => LwCatalog._(address, owner).memberValues,
   'Version' => LwVersion._(address, owner).memberValues,
   'Timestamp' => LwTimestamp._(address, owner).memberValues,
@@ -10636,6 +10693,8 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
 Map<String, int> get lwStructSizes => {
   'DocAs': sizeOf<LwDocAsUnion>(),
   'Doc': sizeOf<LwDocStruct>(),
+  'CatalogPen': sizeOf<LwCatalogPenStruct>(),
+  'CatalogClassPens': sizeOf<LwCatalogClassPensStruct>(),
   'Catalog': sizeOf<LwCatalogStruct>(),
   'Version': sizeOf<LwVersionStruct>(),
   'Timestamp': sizeOf<LwTimestampStruct>(),

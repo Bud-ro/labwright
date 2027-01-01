@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart'
-    show BdRaster, BdRegistration, derivePicturePhase, imageToPng;
+    show BdRaster, BdRegistration, derivePictureStyle, imageToPng;
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
@@ -407,22 +407,9 @@ String _beneath(DiagramScene table, int x, int y) {
   return best?.class$.name ?? '-';
 }
 
-/// How far either side of its route LabVIEW draws a wire of a LabVIEW class, whose look the class stores and the VI
-/// does not.
-const _classBand = 2;
-
-/// Whether [t] is a refnum of a LabVIEW class, or an array of them.
-bool _ofClass(LwType? t) {
-  if (t == null) return false;
-  var r = t.resolved;
-  for (var a = r.array; a != null; a = r.array) {
-    r = a.element.resolved;
-  }
-  return r.refnum?.kind == LwRefnumKind.classInstance;
-}
-
-/// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class,
-/// and the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
+/// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class
+/// other than LabVIEW Object, whose pens the class stores and the VI does not, and the rect of each terminal in its
+/// color, and the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
 /// of its icon where the paint list gives one.
 Uint8List _mask(
   List<LwPaint> paint,
@@ -444,15 +431,27 @@ Uint8List _mask(
 
   void fill(LwRect r, int bottom) => box(r.left, r.top, r.right, bottom);
 
+  bool ownPens(LwObject wire) => switch (bdWireClass(wire)?.join(':')) {
+    null || kBdRootClass => false,
+    _ => true,
+  };
   for (final p in paint) {
     if (p.part == LwPaintPart.text) fill(p.rect, p.rect.bottom);
-    if (p.part == LwPaintPart.whole && _ofClass(p.object.wire?.type)) {
+    if (p.part == LwPaintPart.whole &&
+        p.wire != null &&
+        p.object.wire == null &&
+        ownPens(p.wire!))
+      fill(p.rect, p.rect.bottom);
+    if (p.part == LwPaintPart.whole &&
+        p.object.wire != null &&
+        ownPens(p.object)) {
+      final band = p.targetRect;
       for (final g in p.object.wire!.segments) {
         box(
-          math.min(g.from.h, g.to.h) - _classBand,
-          math.min(g.from.v, g.to.v) - _classBand,
-          math.max(g.from.h, g.to.h) + _classBand + 1,
-          math.max(g.from.v, g.to.v) + _classBand + 1,
+          math.min(g.from.h, g.to.h) + band.top,
+          math.min(g.from.v, g.to.v) + band.top,
+          math.max(g.from.h, g.to.h) + band.bottom + 1,
+          math.max(g.from.v, g.to.v) + band.bottom + 1,
         );
       }
     }
@@ -513,17 +512,18 @@ BdRenderStyle? _phaseOf(
       dx: ox.toDouble(),
       dy: oy.toDouble(),
     );
-    final style = BdRenderStyle(
-      picturePhase: derivePicturePhase(
-        scene: scene,
-        raster: raster,
-        registration: registration,
-        referenceRgba: rgba,
-        width: width,
-        height: height,
-      ),
+    final style = derivePictureStyle(
+      scene: scene,
+      raster: raster,
+      registration: registration,
+      referenceRgba: rgba,
+      width: width,
+      height: height,
     );
-    return style.picturePhase == kNoHatchOffset ? null : style;
+    return style.picturePhase == kNoHatchOffset &&
+            style.penPhase == kNoHatchOffset
+        ? null
+        : style;
   } finally {
     scene.dispose();
   }
@@ -1056,10 +1056,10 @@ void main() {
         ),
         (
           '55 610 15 2 5',
-          143221298,
+          143214739,
           5324,
           '14240/21942',
-          283,
+          284,
           '17932/19588',
           6,
           79,

@@ -54,6 +54,8 @@ typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
 typedef struct lw_slice_catalog_glyph_node lw_slice_catalog_glyph_node;
 typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
 typedef struct lw_slice_catalog_wire_band lw_slice_catalog_wire_band;
+typedef struct lw_catalog_pen lw_catalog_pen;
+typedef struct lw_catalog_class_pens lw_catalog_class_pens;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -1279,6 +1281,12 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_WAVEFORM = 14,
   // dashes of black, of a broken wire
   LW_WIRE_LOOK_DASHED = 15,
+  // the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row
+  // of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
+  // last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its
+  // background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod
+  // 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
+  LW_WIRE_LOOK_PENS = 16,
 } lw_wire_look;
 
 // The language of the LabVIEW that saved a file.
@@ -2403,6 +2411,20 @@ struct lw_slice_catalog_wire_band {
   size_t len;
 };
 
+// A pen LabVIEW draws the wires of a LabVIEW class with: its foreground and its background, 0xRRGGBB, and the
+// eight rows of its pattern, a bit to a pixel.
+struct lw_catalog_pen {
+  uint32_t foreground;
+  uint32_t background;
+  uint8_t pattern[8];
+};
+
+// The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.
+struct lw_catalog_class_pens {
+  lw_catalog_pen core;
+  lw_catalog_pen edge;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2472,6 +2494,8 @@ struct lw_catalog {
   lw_slice_catalog_pattern patterns;
   // the rows across its route each look of wire draws in
   lw_slice_catalog_wire_band wire_bands;
+  // the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
+  lw_catalog_class_pens default_pens;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -3788,7 +3812,8 @@ struct lw_paint {
   // of an arrow, the object it points at
   const lw_object *target;
   // of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
-  // repeat
+  // repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it
+  // draws in
   lw_rect target_rect;
   // of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
   // further one, the place in the constant's value, its elements in row-major order, of the element the cell
@@ -5285,7 +5310,16 @@ static_assert(sizeof(lw_slice_catalog_wire_band) == 16, "lw_slice_catalog_wire_b
 static_assert(alignof(lw_slice_catalog_wire_band) == 8, "lw_slice_catalog_wire_band");
 static_assert(offsetof(lw_slice_catalog_wire_band, ptr) == 0, "lw_slice_catalog_wire_band.ptr");
 static_assert(offsetof(lw_slice_catalog_wire_band, len) == 8, "lw_slice_catalog_wire_band.len");
-static_assert(sizeof(lw_catalog) == 472, "lw_catalog");
+static_assert(sizeof(lw_catalog_pen) == 16, "lw_catalog_pen");
+static_assert(alignof(lw_catalog_pen) == 4, "lw_catalog_pen");
+static_assert(offsetof(lw_catalog_pen, foreground) == 0, "lw_catalog_pen.foreground");
+static_assert(offsetof(lw_catalog_pen, background) == 4, "lw_catalog_pen.background");
+static_assert(offsetof(lw_catalog_pen, pattern) == 8, "lw_catalog_pen.pattern");
+static_assert(sizeof(lw_catalog_class_pens) == 32, "lw_catalog_class_pens");
+static_assert(alignof(lw_catalog_class_pens) == 4, "lw_catalog_class_pens");
+static_assert(offsetof(lw_catalog_class_pens, core) == 0, "lw_catalog_class_pens.core");
+static_assert(offsetof(lw_catalog_class_pens, edge) == 16, "lw_catalog_class_pens.edge");
+static_assert(sizeof(lw_catalog) == 504, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5320,6 +5354,7 @@ static_assert(offsetof(lw_catalog, control_icons) == 408, "lw_catalog.control_ic
 static_assert(offsetof(lw_catalog, glyph_nodes) == 424, "lw_catalog.glyph_nodes");
 static_assert(offsetof(lw_catalog, patterns) == 440, "lw_catalog.patterns");
 static_assert(offsetof(lw_catalog, wire_bands) == 456, "lw_catalog.wire_bands");
+static_assert(offsetof(lw_catalog, default_pens) == 472, "lw_catalog.default_pens");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");

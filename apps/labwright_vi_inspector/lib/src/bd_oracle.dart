@@ -44,11 +44,12 @@ class BdRaster {
   );
 }
 
-/// The phase of a picture that the patterns the paint list repeats from a point the file does not store, the dots of
-/// boolean wires, the four-pixel cycles of other wires and the stripes of error clusters' braids share: of the
+/// The phases of a picture. That the patterns the paint list repeats from a point the file does not store, the dots
+/// of boolean wires, the four-pixel cycles of other wires and the stripes of error clusters' braids share: of the
 /// offsets from the heap's origin, the one at which the reference pixels they cover are most often of the color most
-/// pixels of the same pattern and letter, or of the inked and the blank pixels of the same wire look, are.
-GlobalHatchOffset derivePicturePhase({
+/// pixels of the same pattern and letter, or of the inked and the blank pixels of the same wire look, are; and that
+/// of the pens of LabVIEW Object, at which most reference pixels of its wires are the color its pens draw.
+BdRenderStyle derivePictureStyle({
   required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
@@ -86,7 +87,8 @@ GlobalHatchOffset derivePicturePhase({
                 (g.from.h == g.to.h && look != LwWireLook.braid))
               (look, g),
   ];
-  if (rows.isEmpty && runs.isEmpty) return kNoHatchOffset;
+  final penPhase = _penPhase(scene, reference);
+  if (rows.isEmpty && runs.isEmpty) return BdRenderStyle(penPhase: penPhase);
   const period = 4;
   var best = -1;
   var phase = kNoHatchOffset;
@@ -165,6 +167,52 @@ GlobalHatchOffset derivePicturePhase({
       var score = 0;
       for (final counts in held.values) {
         score += counts.values.fold(0, math.max);
+      }
+      if (score > best) {
+        best = score;
+        phase = (x: dx, y: dy);
+      }
+    }
+  }
+  return BdRenderStyle(picturePhase: phase, penPhase: penPhase);
+}
+
+const _penPeriod = 8, _penInset = 3;
+
+GlobalHatchOffset _penPhase(BdScene scene, int? Function(int, int) reference) {
+  final runs = [
+    for (final item in scene.paint)
+      if (item.part == LwPaintPart.whole &&
+          item.object.wire != null &&
+          LwWireLook.of(item.icon) == LwWireLook.pens &&
+          bdWireClass(item.object)?.join(':') == kBdRootClass)
+        for (final g in item.object.wire!.segments) (item.targetRect, g),
+  ];
+  if (runs.isEmpty) return kNoHatchOffset;
+  var best = -1;
+  var phase = kNoHatchOffset;
+  for (var dy = 0; dy < _penPeriod; dy++) {
+    for (var dx = 0; dx < _penPeriod; dx++) {
+      var score = 0;
+      for (final (band, g) in runs) {
+        final horizontal = g.from.v == g.to.v;
+        final (a, b) = horizontal ? (g.from.h, g.to.h) : (g.from.v, g.to.v);
+        for (
+          var t = math.min(a, b) + _penInset;
+          t <= math.max(a, b) - _penInset;
+          t++
+        ) {
+          for (var k = band.top; k <= band.bottom; k++) {
+            final x = horizontal ? t : g.from.h + k;
+            final y = horizontal ? g.from.v + k : t;
+            final pen = k == band.top || k == band.bottom
+                ? kBdDefaultPens.edge
+                : kBdDefaultPens.core;
+            if (reference(x, y) ==
+                bdPenColor(pen, x, y, horizontal, (x: dx, y: dy)))
+              score++;
+          }
+        }
       }
       if (score > best) {
         best = score;
@@ -1387,17 +1435,16 @@ class _BdOracleViewState extends State<BdOracleView>
     );
     var style = const BdRenderStyle();
     if (snippet) {
-      style = BdRenderStyle(
-        picturePhase: derivePicturePhase(
-          scene: scene,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: reference.image.width,
-          height: reference.image.height,
-        ),
+      style = derivePictureStyle(
+        scene: scene,
+        raster: raster,
+        registration: result.registration,
+        referenceRgba: result.referenceRgba,
+        width: reference.image.width,
+        height: reference.image.height,
       );
-      if (style.picturePhase != kNoHatchOffset) {
+      if (style.picturePhase != kNoHatchOffset ||
+          style.penPhase != kNoHatchOffset) {
         final rephased = await render(
           maxDimension: widget.maxDimension,
           scale: 1.0,

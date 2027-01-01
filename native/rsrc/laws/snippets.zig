@@ -379,6 +379,7 @@ fn wireColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     for (paints) |p| {
         const o = p.object;
         if (p.part != .whole or o.kind != .wire or !visible(o) or o.as.wire.broken or o.as.wire.segments.len == 0) continue;
+        if (internal.rsrc.paint.wireClass(o)) |name| if (!rootClass(name)) continue;
         const painted = rgbOf(p.color) orelse continue;
         const drawn = scene.dominant(o, f.ox, f.oy);
         const t = scene.tally(o, f.ox, f.oy, drawn);
@@ -500,6 +501,91 @@ fn acrossWires(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw
                 break;
             }
         }
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
+/// DRAFT: A point of the band of a wire of a LabVIEW class: where it lies, whether on a horizontal run, whether on
+/// the first or the last row of the band, and the color the picture draws there.
+const PenPoint = struct { h: i64, v: i64, horizontal: bool, edge: bool, color: u32 };
+
+const pen_period = 8;
+
+/// DRAFT: Whether `name` is the qualified name of LabVIEW Object, the class every class inherits from.
+fn rootClass(name: []const lw.Slice(u8)) bool {
+    return name.len == 1 and std.mem.eql(u8, name[0].items(), "LabVIEW Object");
+}
+
+/// DRAFT: The color pen `pen` draws at heap point `h`, `v` of a run, at phase `p`, `q`, as `catalog.WireLook.pens`
+/// gives it.
+fn penColor(pen: lw.catalog.Pen, h: i64, v: i64, horizontal: bool, p: i64, q: i64) u32 {
+    const x: u64 = @intCast(@mod(h + p, pen_period));
+    const y: u64 = @intCast(@mod(v + q, pen_period));
+    const row, const bit = if (horizontal) .{ y, x } else .{ x, y };
+    return if (pen.pattern[row] >> @intCast(pen_period - 1 - bit) & 1 != 0) pen.foreground else pen.background;
+}
+
+fn classPens(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var built: Built = .{};
+    defer built.deinit(ctx.gpa);
+    const scene = built.scene(ctx.gpa, f.pic, paints);
+    var root: std.ArrayList(PenPoint) = .empty;
+    defer root.deinit(ctx.gpa);
+    for (paints) |p| {
+        const o = p.object;
+        if (p.part != .whole or o.kind != .wire or !visible(o) or o.as.wire.broken) continue;
+        const name = internal.rsrc.paint.wireClass(o) orelse continue;
+        const band = internal.rsrc.paint.wireBand(o);
+        const is_root = rootClass(name);
+        var samples: u32 = 0;
+        var periodic: u32 = 0;
+        const segments = o.as.wire.segments.items();
+        for (segments, 0..) |g, gk| {
+            const horizontal = g.from.v == g.to.v;
+            const sx: i64 = std.math.sign(@as(i64, g.to.h) - g.from.h);
+            const sy: i64 = std.math.sign(@as(i64, g.to.v) - g.from.v);
+            const length: i64 = @intCast(@max(@abs(@as(i64, g.to.h) - g.from.h), @abs(@as(i64, g.to.v) - g.from.v)));
+            var k: i64 = look_end_gap;
+            while (k <= length - look_end_gap) : (k += 1) {
+                var d = band.top;
+                while (d <= band.bottom) : (d += 1) {
+                    const h = g.from.h + sx * k + if (horizontal) 0 else d;
+                    const v = g.from.v + sy * k + if (horizontal) d else 0;
+                    if (scene.hidden(h, v) or scene.crossed(o, h, v) or nearOwn(segments, gk, h, v)) continue;
+                    const color = f.pic.at(h + f.ox, v + f.oy) orelse continue;
+                    if (is_root) root.append(ctx.gpa, .{ .h = h, .v = v, .horizontal = horizontal, .edge = d == band.top or d == band.bottom, .color = color }) catch law.oom();
+                    if (k + pen_period > length - look_end_gap) continue;
+                    const h8 = h + sx * pen_period;
+                    const v8 = v + sy * pen_period;
+                    if (scene.hidden(h8, v8) or scene.crossed(o, h8, v8) or nearOwn(segments, gk, h8, v8)) continue;
+                    samples += 1;
+                    if (f.pic.at(h8 + f.ox, v8 + f.oy) == color) periodic += 1;
+                }
+            }
+        }
+        if (samples < least_samples) continue;
+        ctx.judged += 1;
+        if (!agrees(periodic, samples)) ctx.fail("wire {d} of a class, at depth {d}, repeats every {d} pixels at {d} of {d} points of its band", .{ o.oid, o.as.wire.last_signal_kind.depth, pen_period, periodic, samples });
+    }
+    if (root.items.len >= least_samples) {
+        ctx.judged += 1;
+        var best: u32 = 0;
+        var q: i64 = 0;
+        while (q < pen_period) : (q += 1) {
+            var p: i64 = 0;
+            while (p < pen_period) : (p += 1) {
+                var hits: u32 = 0;
+                for (root.items) |pt| {
+                    const pen = if (pt.edge) lw.catalog.default_pens.edge else lw.catalog.default_pens.core;
+                    if (penColor(pen, pt.h, pt.v, pt.horizontal, p, q) == pt.color) hits += 1;
+                }
+                best = @max(best, hits);
+            }
+        }
+        if (!agrees(best, @intCast(root.items.len))) ctx.fail("the wires of LabVIEW Object draw the colors of its pens at {d} of {d} points at the best phase", .{ best, root.items.len });
     }
     if (ctx.judged == 0) ctx.skip();
 }
@@ -2314,12 +2400,13 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 37, .violations = 50, .reason = "ends on the strip by which a cluster enters a Bundle or Bundle By Name node, left of its area, where the attach lies left of its middle; ends on terminals of By Name nodes in snippets of the third frame; and ends no run meets" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 12, .violations = 20, .reason = "snippets that draw no coercion dot, or draw it elsewhere on its terminal" } },
     .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
-    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 55, .violations = 139, .reason = "wires of refnums of LabVIEW classes and of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
-    .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 66, .violations = 164, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
+    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 54, .violations = 132, .reason = "wires of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
+    .{ .name = "snippet_class_pens", .statement = "in a snippet whose picture frames its content, each shown wire of a LabVIEW class that is not broken draws each row of the band `paint.wireBand` gives it in a pattern that repeats every 8 pixels along its runs: of the points of its band on its runs 3 pixels or more from their ends that nothing covers and the points 8 pixels further along, where it has 8 such pairs or more, at least 90 percent have one color; and the wires of LabVIEW Object of one picture draw, at one phase, the colors the pens of `catalog.default_pens` give, as `catalog.WireLook.pens` says, at least 90 percent of those points", .check = .{ .file = classPens } },
+    .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 65, .violations = 157, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
     .{ .name = "snippet_node_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of each property or invoke node linked to no control is drawn in the color `catalog.strip_items` gives the kind of its items: the color most of its pixels other than black have, where 8 or more do, is that color, or that color in a palette of six steps a channel", .check = .{ .file = nodeStrips }, .expect = .{ .documents = 21, .violations = 40, .reason = "strips drawn white, of nodes of classes such as those of instrument drivers and of .NET and ActiveX, the cause not established; strips drawn in the yellows of other color sets; and nodes whose items the table does not list, each shown only beside items not shown alone" } },
     .{ .name = "snippet_terminal_picture_pixels", .statement = "in a snippet whose picture frames its content, each picture outside a disabled frame of a terminal on the border of a structure that `catalog.terminal_pictures` composes is drawn as the paint list paints it: of the pixels of its area no later row covers, where there are 8 or more, at least 90 percent have the color its pattern gives them, or the fill where the pattern leaves them, or that color in a palette of six steps a channel", .check = .{ .file = terminalPicturePixels }, .expect = .{ .documents = 20, .violations = 29, .reason = "terminals drawn in the colors of another set; terminals beneath other drawing in the picture, a picture pasted over the structure and drawing at the edge of pictures that crop it" } },
     .{ .name = "snippet_file_images", .statement = "in a snippet whose picture frames its content, each image the paint list draws a decoration with, one the file holds in PNG form, is drawn as the file holds it: of its pixels no later row covers, where there are 8 or more, at least 90 percent have the color of that pixel of the image over white", .check = .{ .file = fileImages } },
     .{ .name = "snippet_wire_lines", .statement = "in a snippet whose picture frames its content, each shown wire drawn along its route over whose margin the paint list paints fills of other colors, the lines and the gray rows of a typed refnum around the look of the value it refers to and the two lines of a waveform, is drawn with them: of the rows of its band at the points `snippet_wire_looks` judges that such a fill paints, at least 90 percent show its color, or that color in a palette of six steps a channel", .check = .{ .file = wireLines }, .expect = .{ .documents = 4, .violations = 18, .reason = "a data value reference to a LabVIEW class, whose rows inside its lines are drawn in the color of a refnum; queues of arrays of numbers drawn in lines of the color of the number, the cause not established; and wires beside which other drawing lies" } },
-    .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 63, .violations = 719, .reason = "wires drawn in the colors of another set; error clusters drawn striped; refnums of LabVIEW classes in colors of their own; queues whose lines are drawn in the color of the value they hold, the cause not established; and others for causes not established" } },
+    .{ .name = "snippet_wire_colors", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route, other than a wire of a LabVIEW class other than LabVIEW Object, whose pens its class holds,, with 8 points or more that nothing covers, is drawn in the color the paint list paints it in: at least 90 percent of those points have that color within one pixel", .check = .{ .file = wireColors }, .expect = .{ .documents = 50, .violations = 651, .reason = "wires drawn in the colors of another set; error clusters drawn striped; queues whose lines are drawn in the color of the value they hold, the cause not established; and others for causes not established" } },
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 14, .violations = 28, .reason = "snippets that draw no coercion dot or draw it elsewhere; terminals of calls of shared libraries; a panel terminal shown as an icon, whose dot is drawn otherwise; and the source side of a case tunnel, which shares the area of its coerced sink side" } },
 };

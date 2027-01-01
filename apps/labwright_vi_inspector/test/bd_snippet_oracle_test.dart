@@ -152,7 +152,7 @@ void main() {
         );
         var raster = await render(const BdRenderStyle());
         var result = await compare(raster);
-        final phase = derivePicturePhase(
+        final style = derivePictureStyle(
           scene: scene,
           raster: raster,
           registration: result.registration,
@@ -160,8 +160,9 @@ void main() {
           width: reference.image.width,
           height: reference.image.height,
         );
-        if (phase != kNoHatchOffset) {
-          raster = await render(BdRenderStyle(picturePhase: phase));
+        if (style.picturePhase != kNoHatchOffset ||
+            style.penPhase != kNoHatchOffset) {
+          raster = await render(style);
           result = await compare(raster);
         }
         reference.image.dispose();
@@ -226,7 +227,7 @@ void main() {
           }
 
           final (raster, result) = await render(const BdRenderStyle());
-          final phase = derivePicturePhase(
+          final style = derivePictureStyle(
             scene: scene,
             raster: raster,
             registration: result.registration,
@@ -234,10 +235,8 @@ void main() {
             width: result.reference.width,
             height: result.reference.height,
           );
-          expect(phase, expected[name], reason: '$name phase');
-          final (raster2, result2) = await render(
-            BdRenderStyle(picturePhase: phase),
-          );
+          expect(style.picturePhase, expected[name], reason: '$name phase');
+          final (raster2, result2) = await render(style);
           final w = result2.reference.width, h = result2.reference.height;
           final refB = result2.referenceRgba;
           final ourB = (await result2.fitted.toByteData())!.buffer

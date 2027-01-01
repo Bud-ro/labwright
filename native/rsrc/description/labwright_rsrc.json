@@ -782,7 +782,8 @@
    {"name":"weave","value":12,"doc":"the pattern LabVIEW draws for a map"},
    {"name":"error_braid","value":13,"doc":"two olive lines with a row striped black and yellow between them, of the error cluster"},
    {"name":"waveform","value":14,"doc":"the middle row of a braid, of a waveform, inside two lines of the color of its terminals"},
-   {"name":"dashed","value":15,"doc":"dashes of black, of a broken wire"}]},
+   {"name":"dashed","value":15,"doc":"dashes of black, of a broken wire"},
+   {"name":"pens","value":16,"doc":"the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture."}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
    {"name":"french","value":1},
@@ -1402,7 +1403,14 @@
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
    {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":472,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"CatalogPen","c_name":"lw_catalog_pen","size":16,"align":4,"doc":"A pen LabVIEW draws the wires of a LabVIEW class with: its foreground and its background, 0xRRGGBB, and the eight rows of its pattern, a bit to a pixel.","members":[
+   {"name":"foreground","type":"u32","offset":0},
+   {"name":"background","type":"u32","offset":4},
+   {"name":"pattern","type":{"array":"u8","len":8},"offset":8}]},
+  {"kind":"struct","name":"CatalogClassPens","c_name":"lw_catalog_class_pens","size":32,"align":4,"doc":"The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.","members":[
+   {"name":"core","type":{"ref":"CatalogPen"},"offset":0},
+   {"name":"edge","type":{"ref":"CatalogPen"},"offset":16}]},
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":504,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1435,7 +1443,8 @@
    {"name":"control_icons","type":{"slice":{"ref":"CatalogControlIcon"}},"offset":408,"doc":"the pictures LabVIEW draws inside panel terminals shown as the icons of their controls"},
    {"name":"glyph_nodes","type":{"slice":{"ref":"CatalogGlyphNode"}},"offset":424,"doc":"how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI Server References"},
    {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":440,"doc":"the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence"},
-   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":456,"doc":"the rows across its route each look of wire draws in"}]},
+   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":456,"doc":"the rows across its route each look of wire draws in"},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":472,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -2083,7 +2092,7 @@
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, the wire whose color it takes; of a wire, or a fill of its margin, the wire"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
-   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters repeat"},
+   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in"},
    {"name":"element","type":"u32","offset":48,"doc":"of the text of the display of a numeric an array under a constant holds as its element, in its cell or a further one, the place in the constant's value, its elements in row-major order, of the element the cell shows, past the last where it shows none; of the text of the display of an index of such an array, the index it shows"},
    {"name":"color","type":{"ref":"Color"},"offset":52,"doc":"the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an object under a constant that of a constant of its type, or of a terminal of the array where it is an array or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text, and of a text in a cell of an array under a constant that shows no element of its value, black taken 6 tenths of the way to white; of a pattern, that of its letters `g`; of a strip, white; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default where the row takes no such color"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[

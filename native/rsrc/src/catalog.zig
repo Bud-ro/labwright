@@ -2948,6 +2948,13 @@ pub const WireLook = enum(u8) {
     waveform,
     /// DRAFT: dashes of black, of a broken wire
     dashed,
+    // TODO: no picture paired with the file of its class has confirmed the rule for pens a class stores.
+    /// DRAFT: the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every
+    /// row of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
+    /// last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its background
+    /// where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod 8 of row
+    /// (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
+    pens,
 };
 
 /// DRAFT: The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom
@@ -2971,11 +2978,29 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .error_braid, .top = -1, .bottom = 1 },
     .{ .look = .waveform, .top = 0, .bottom = 0 },
     .{ .look = .dashed, .top = 0, .bottom = 0 },
+    .{ .look = .pens, .top = -1, .bottom = 1 },
 };
 
 /// DRAFT: The colors of the rows LabVIEW draws a wire of a typed refnum in around the look of the value it refers
 /// to: its outer rows, and the rows between them and a look narrower than the rest.
 pub const RefnumShell = enum(u32) { line = 0x00a0a0, pad = 0xcccccc };
+
+// TODO: the order of the bits of a row, the first pixel in the highest, rests on no pattern whose rows tell it.
+/// DRAFT: A pen LabVIEW draws the wires of a LabVIEW class with: its foreground and its background, 0xRRGGBB,
+/// and the eight rows of its pattern, a bit to a pixel.
+pub const Pen = struct { foreground: u32, background: u32, pattern: [8]u8 };
+
+/// DRAFT: The pens a LabVIEW class stores for its wires, as `WireLook.pens` draws them.
+pub const ClassPens = struct { core: Pen, edge: Pen };
+
+// TODO: the pictures tell the core pen's colors only as the pair they draw, not which is its foreground, and the
+// patterns only up to the phase of the picture.
+/// DRAFT: The pens of LabVIEW Object, which LabVIEW draws the wires of a class with where the class's file is not
+/// at hand.
+pub const default_pens: ClassPens = .{
+    .core = .{ .foreground = 0x000000, .background = 0xcc0066, .pattern = @splat(0xe0) },
+    .edge = .{ .foreground = 0xcc0066, .background = 0xffffff, .pattern = @splat(0xfb) },
+};
 
 test wire_bands {
     const std = @import("std");

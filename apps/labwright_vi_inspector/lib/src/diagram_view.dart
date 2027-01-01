@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
+        LwCatalogPen,
         LwColor,
         LwColorKind,
         LwObjectClass,
@@ -16,6 +17,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaint,
         LwPaintFlags,
         LwPaintPart,
+        LwRefnumKind,
         LwTerminalHolderRole,
         LwWireLook,
         lwCatalog;
@@ -42,6 +44,7 @@ class ViDiagramView extends StatefulWidget {
     this.subViNames = const [],
     this.viImages = const ViImages(),
     this.subViIcons = const {},
+    this.classPens = const {},
   });
 
   final DiagramScene? table;
@@ -54,6 +57,9 @@ class ViDiagramView extends StatefulWidget {
 
   /// The icons of the diagram's sub-VIs by file name, as [resolveSubViIcons] reads them.
   final Map<String, ViIcon> subViIcons;
+
+  /// The pens of the LabVIEW classes the diagram wires, as [resolveClassPens] reads them.
+  final Map<String, BdClassPens> classPens;
 
   @override
   State<ViDiagramView> createState() => _ViDiagramViewState();
@@ -224,6 +230,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           scene: _scene!,
                           origin: content.topLeft,
                           subViIcons: _subViIcons,
+                          classPens: widget.classPens,
                           objectImages: _objectImages,
                           iconFilterQuality: FilterQuality.low,
                           canvasScale: _anchorScale,
@@ -374,6 +381,7 @@ class BdRenderStyle {
   const BdRenderStyle({
     this.booleanGreen = const Color(0xFF007F00),
     this.picturePhase = kNoHatchOffset,
+    this.penPhase = kNoHatchOffset,
   });
 
   final Color booleanGreen;
@@ -382,6 +390,9 @@ class BdRenderStyle {
   /// boolean wire, the four-pixel cycles of other wires and the stripes of an error cluster's braid repeat from in
   /// this picture.
   final GlobalHatchOffset picturePhase;
+
+  /// The offset from the heap's origin that the patterns of the pens of LabVIEW classes repeat from in this picture.
+  final GlobalHatchOffset penPhase;
 
   /// The offset along a run at which the four-pixel cycles of wires repeat at [picturePhase].
   GlobalHatchOffset get wireCycleOffset =>
@@ -448,6 +459,55 @@ const Map<LwWireLook, int> kBdWireCyclePhase = {
 (int, int) bdWireStrokeBand(LwWireLook look) {
   final band = lwCatalog.wireBands[look.index];
   return (band.top, band.bottom);
+}
+
+/// A pen a LabVIEW class draws its wires with, as `catalog.Pen` holds one.
+typedef BdPen = ({int foreground, int background, List<int> pattern});
+
+/// The core and edge pens of a LabVIEW class, as `catalog.ClassPens` holds them.
+typedef BdClassPens = ({BdPen core, BdPen edge});
+
+BdPen _penOf(LwCatalogPen p) => (
+  foreground: p.foreground,
+  background: p.background,
+  pattern: List.of(p.pattern),
+);
+
+/// The pens LabVIEW draws the wires of a class with where the class's file is not at hand.
+final BdClassPens kBdDefaultPens = (
+  core: _penOf(lwCatalog.defaultPens.core),
+  edge: _penOf(lwCatalog.defaultPens.edge),
+);
+
+/// The color, 0xRRGGBB, that [pen] draws at heap point [x], [y] of a run, [horizontal] or not, at [phase].
+int bdPenColor(
+  BdPen pen,
+  int x,
+  int y,
+  bool horizontal,
+  GlobalHatchOffset phase,
+) {
+  final u = x + phase.x, v = y + phase.y;
+  final (row, bit) = horizontal ? (v, u) : (u, v);
+  return pen.pattern[row & 7] >> (7 - (bit & 7)) & 1 != 0
+      ? pen.foreground
+      : pen.background;
+}
+
+/// The qualified name, joined with `:`, of LabVIEW Object, the class every class inherits from.
+const kBdRootClass = 'LabVIEW Object';
+
+/// The qualified name of the LabVIEW class whose refnums, or arrays of them, [wire] carries; null for another wire.
+List<String>? bdWireClass(LwObject wire) {
+  final w = wire.wire!;
+  var t = (w.net?.wire?.type ?? w.type)?.resolved;
+  for (var a = t?.array; a != null; a = t.array) {
+    t = a.element.resolved;
+  }
+  final refnum = t?.refnum;
+  return refnum?.kind == LwRefnumKind.classInstance
+      ? refnum!.class$!.name
+      : null;
 }
 
 String? _primDetail(SceneObject object) => switch (object.primResId) {
@@ -997,9 +1057,13 @@ class BdDiagramPainter extends CustomPainter {
     this.gridLine = kBdGridLine,
     this.gridAxis = kBdGridMajor,
     this.style = const BdRenderStyle(),
+    this.classPens = const {},
   });
 
   final BdScene scene;
+
+  /// The pens of the LabVIEW classes whose files are at hand, by qualified name joined with `:`.
+  final Map<String, BdClassPens> classPens;
 
   /// The letters and rect of the last terminal frame painted, which the glyph painted after it lies over.
   (List<String>, Rect)? _lastFrame;
@@ -2165,7 +2229,12 @@ class BdDiagramPainter extends CustomPainter {
     SceneObject object,
   ) {
     final painted = item.color;
-    var color = painted.kind == LwColorKind.rgb
+    final held = classPens.isEmpty
+        ? null
+        : classPens[bdWireClass(wire)?.join(':')];
+    var color = held != null
+        ? bdDecodedColor(held.edge.foreground)!
+        : painted.kind == LwColorKind.rgb
         ? Color.fromARGB(0xFF, painted.red, painted.green, painted.blue)
         : wire.wire!.broken
         ? kBdBrokenWireColor
@@ -2178,6 +2247,10 @@ class BdDiagramPainter extends CustomPainter {
   void _drawSceneWire(Canvas canvas, LwPaint item, SceneObject object) {
     final wire = item.object;
     final style = LwWireLook.of(item.icon);
+    if (style == LwWireLook.pens) {
+      _drawPens(canvas, item, object);
+      return;
+    }
     final (:color, disabled: _) = _wireInk(item, wire, object);
     final legs = <List<Offset>>[];
     final junctions = {
@@ -2203,6 +2276,51 @@ class BdDiagramPainter extends CustomPainter {
         bdWireStrokeBand(style),
         style: style,
       );
+    }
+  }
+
+  /// Draws wire [item] with the pens of its class, or the default pens where its class's file is not at hand: each
+  /// run across its band, and past an end where another run meets it as far as the band reaches beyond it.
+  void _drawPens(Canvas canvas, LwPaint item, SceneObject object) {
+    final pens =
+        classPens[bdWireClass(item.object)?.join(':')] ?? kBdDefaultPens;
+    final top = item.targetRect.top, bottom = item.targetRect.bottom;
+    final ox = origin.dx.round(), oy = origin.dy.round();
+    final segments = item.object.wire!.segments;
+    final paints = <int, Paint>{};
+    Paint paintOf(int rgb) => paints[rgb] ??= _solidNoAa(
+      object.disabled
+          ? bdDimDisabled(bdDecodedColor(rgb)!)
+          : bdDecodedColor(rgb)!,
+    );
+    for (var k = 0; k < segments.length; k++) {
+      final g = segments[k];
+      final horizontal = g.from.v == g.to.v;
+      if (g.from.h == g.to.h && g.from.v == g.to.v) continue;
+      bool meets(int h, int v) => segments.any(
+        (o) =>
+            o != g &&
+            (o.from.h == h && o.from.v == v || o.to.h == h && o.to.v == v),
+      );
+      final along = horizontal ? (g.from.h, g.to.h) : (g.from.v, g.to.v);
+      final lo = math.min(along.$1, along.$2),
+          hi = math.max(along.$1, along.$2);
+      final loPoint = along.$1 == lo ? g.from : g.to;
+      final hiPoint = along.$1 == lo ? g.to : g.from;
+      final first = lo + (meets(loPoint.h, loPoint.v) ? top : 0);
+      final last = hi + (meets(hiPoint.h, hiPoint.v) ? bottom : 0);
+      final cross = horizontal ? g.from.v : g.from.h;
+      for (var t = first; t <= last; t++) {
+        for (var a = top; a <= bottom; a++) {
+          final x = horizontal ? t : cross + a, y = horizontal ? cross + a : t;
+          final pen = a == top || a == bottom ? pens.edge : pens.core;
+          final rgb = bdPenColor(pen, x, y, horizontal, style.penPhase);
+          canvas.drawRect(
+            Rect.fromLTWH((x - ox).toDouble(), (y - oy).toDouble(), 1, 1),
+            paintOf(rgb),
+          );
+        }
+      }
     }
   }
 
@@ -2737,6 +2855,7 @@ class BdDiagramPainter extends CustomPainter {
   bool shouldRepaint(covariant BdDiagramPainter old) =>
       !identical(old.scene, scene) ||
       !identical(old.subViIcons, subViIcons) ||
+      !identical(old.classPens, classPens) ||
       !identical(old.objectImages, objectImages) ||
       !identical(old.style, style) ||
       old.iconFilterQuality != iconFilterQuality ||

@@ -61,11 +61,17 @@ Future<({Uint8List? bytes, String? error})> _readOffUi(String path) =>
       }
     });
 
-Future<Map<String, ViIcon>> _subViIconsOffUi(
+Future<(Map<String, ViIcon>, Map<String, BdClassPens>)> _projectOffUi(
   String viPath,
   Set<String> wanted,
+  Set<String> classes,
   int levelsUp,
-) => Isolate.run(() => resolveSubViIcons(viPath, wanted, levelsUp: levelsUp));
+) => Isolate.run(
+  () => (
+    resolveSubViIcons(viPath, wanted, levelsUp: levelsUp),
+    resolveClassPens(viPath, classes, levelsUp: levelsUp),
+  ),
+);
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   LwDocument? _doc;
@@ -75,6 +81,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   ViImages _images = const ViImages();
   bool _snippet = false;
   Map<String, ViIcon> _subViIcons = const {};
+  Map<String, BdClassPens> _classPens = const {};
   String? _error;
   String _source = '';
   bool _dragging = false;
@@ -103,6 +110,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     LwDocSource of,
     Map<String, ViIcon> subViIcons, {
     DiagramScene? scene,
+    Map<String, BdClassPens> classPens = const {},
   }) {
     _setDoc(doc);
     final shown = scene ?? DiagramScene.of(doc);
@@ -112,6 +120,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     _images = ViImages.of(doc.doc);
     _snippet = of == LwDocSource.snippet;
     _subViIcons = subViIcons;
+    _classPens = classPens;
     _error = null;
     _source = _snippet ? 'snippet: $source' : source;
     _loadSerial++;
@@ -171,14 +180,17 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     final scene = DiagramScene.of(doc);
     await loadSystemFamilies({for (final o in scene.objects) ?o.labelFontName});
     final wanted = subViWantedNamesOf(scene);
-    final icons = viPath == null || wanted.isEmpty
-        ? const <String, ViIcon>{}
-        : await _subViIconsOffUi(viPath, wanted, levelsUp);
+    final classes = classPensWantedOf(scene);
+    final (icons, pens) = viPath == null || wanted.isEmpty && classes.isEmpty
+        ? (const <String, ViIcon>{}, const <String, BdClassPens>{})
+        : await _projectOffUi(viPath, wanted, classes, levelsUp);
     if (!mounted || ticket != _opening) {
       doc.release();
       return;
     }
-    setState(() => _show(doc, data, source, of, icons, scene: scene));
+    setState(
+      () => _show(doc, data, source, of, icons, scene: scene, classPens: pens),
+    );
   }
 
   void _loadPath(String path) {
@@ -432,6 +444,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                       subViNames: overview.subViNames,
                                       viImages: _images,
                                       subViIcons: _subViIcons,
+                                      classPens: _classPens,
                                     ),
                                     ViTypesView(
                                       key: ValueKey('types:$_loadSerial'),

@@ -824,6 +824,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.color = wireColor(rows[at].object);
         const band = wireBand(rows[at].object);
         p.icon = @backingInt(band.look);
+        p.target_rect = .{ .top = band.top, .bottom = band.bottom };
         try wireMargin(gpa, out, p.object, band);
         try shellRows(gpa, out, p.object, band);
         try out.append(gpa, p);
@@ -2369,11 +2370,12 @@ pub fn wireInk(w: *const Object) catalog.Ink {
     return if (ink == .none) types.inkOfFamily(drawn) else ink;
 }
 
-/// DRAFT: How LabVIEW draws wire `w`: by what it last drew it as, and of a typed refnum the look of the value it
-/// refers to, which `shellRows` encloses.
+/// DRAFT: How LabVIEW draws wire `w`: of a LabVIEW class with its pens, else by what it last drew it as, and of a
+/// typed refnum the look of the value it refers to, which `shellRows` encloses.
 pub fn wireLook(w: *const Object) catalog.WireLook {
     const wire = w.as.wire;
     if (wire.broken) return .dashed;
+    if (wireClass(w) != null) return .pens;
     if (shelled(w)) |s| return lookOf(.of(s.code, s.dims), types.inkOf(s.client));
     return lookOf(wire.last_signal_kind, wireInk(w));
 }
@@ -2392,7 +2394,6 @@ fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
         .cluster => if (dims == 0 and ink == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
         .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
         .picture => if (k.depth == 2) .thick else .thin,
-        // TODO: the braids of refnums of LabVIEW classes take the colors of their class, which the VI does not hold.
         .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
         .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
         .other, .void, .array, .function, .typedef => switch (k.code) {
@@ -2404,6 +2405,17 @@ fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
             .void, .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext, .boolean_u16, .boolean, .string, .path, .picture, .c_string, .pascal_string, .tag, .sub_string, .array, .array_data_pointer, .sub_array, .cluster, .variant, .complex_fixed_point, .fixed_point, .block, .type_block, .void_block, .aligned_block, .repeated_block, .alignment_marker, .refnum, .typed_refnum, .ptr, .ptr_to, .function, .typedef, .poly_vi, .untyped, _ => byDimensions(dims, &.{}),
         },
     };
+}
+
+/// DRAFT: The qualified name of the LabVIEW class whose refnums, or arrays of them, wire `w` carries; null for
+/// another wire.
+pub fn wireClass(w: *const Object) ?[]const Slice(u8) {
+    const wire = w.as.wire;
+    const t = if (wire.net) |n| n.as.wire.type orelse wire.type else wire.type;
+    var r = types.resolved((t orelse return null).*);
+    while (r.code.shape() == .array) r = types.resolved(r.as.array.element);
+    if (r.code.shape() != .refnum or r.as.refnum.kind != .class_instance) return null;
+    return r.as.refnum.as.class.name.items();
 }
 
 /// DRAFT: Of a wire LabVIEW draws as a typed refnum: the value it refers to, the code that value resolves to past
@@ -2425,11 +2437,11 @@ fn shelled(w: *const Object) ?Shelled {
 }
 
 /// DRAFT: The rows across its route LabVIEW draws wire `w` in, with the look it draws inside them: those of the
-/// look, or of a typed refnum or a waveform, as many as the depth it was last drawn at, the look in the middle and
-/// `shellRows` around it.
+/// look, or of a LabVIEW class, a typed refnum or a waveform, as many as the depth it was last drawn at, of a typed
+/// refnum or a waveform the look in the middle and `shellRows` around it.
 pub fn wireBand(w: *const Object) catalog.WireBand {
     const look = wireLook(w);
-    if (shellLine(w) == null) return catalog.wire_bands[@backingInt(look)];
+    if (look != .pens and shellLine(w) == null) return catalog.wire_bands[@backingInt(look)];
     const d: i16 = w.as.wire.last_signal_kind.depth;
     return .{ .look = look, .top = -@divTrunc(d, 2), .bottom = @divTrunc(d - 1, 2) };
 }
@@ -2522,10 +2534,12 @@ fn marginColor(w: *const Object) u32 {
     return diagram_white;
 }
 
-/// DRAFT: The color `catalog.type_colors` gives for the `wireInk` of `w`; the default where `w` is broken or the
-/// table gives none.
+// TODO: the pictures do not tell apart the edge pen's foreground and the core pen's background where both draw it.
+/// DRAFT: The color `catalog.type_colors` gives for the `wireInk` of `w`, and of a LabVIEW class the foreground of
+/// the edge pen of `catalog.default_pens`; the default where `w` is broken or the table gives none.
 fn wireColor(w: *const Object) model.Color {
     if (w.as.wire.broken) return .{};
+    if (wireLook(w) == .pens) return model.Color.of(catalog.default_pens.edge.foreground).?;
     if (shelled(w)) |s| return model.Color.of(catalog.typeColor(types.inkOf(s.client), .wire) orelse return .{}).?;
     return model.Color.of(catalog.typeColor(wireInk(w), .wire) orelse return .{}).?;
 }

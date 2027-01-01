@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc/labwright_rsrc.dart' show LwIconDepth;
+import 'package:labwright_project/labwright_project.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
 
 import '../../../tool/corpus.dart';
@@ -12,6 +14,30 @@ final File _iconViFile = File(
 );
 
 void main() {
+  test('the pens of a class a VI wires are read from the class file', () {
+    final dir = '${corpusVi.path}/vi-corpus/sources/PRIrvin__XY-Utilities/src';
+    final vi = '$dir/User/User (single).vi';
+    final doc = LwDocument.parse(File(vi).readAsBytesSync());
+    addTearDown(doc.release);
+    final wanted = classPensWantedOf(DiagramScene.of(doc));
+    const name = 'User.lvclass';
+    expect(wanted, contains(name));
+    final pens = resolveClassPens(vi, wanted, levelsUp: 1)[name]!;
+    final file = LvLibraryFile.parse(
+      File('$dir/User/User.lvclass').readAsBytesSync(),
+    );
+    for (final (pen, known) in [
+      (pens.core, LvKnownProperty.coreWirePen),
+      (pens.edge, LvKnownProperty.edgeWirePen),
+    ]) {
+      final stored = file.value(known)!;
+      expect(
+        [pen.foreground, pen.background, ...pen.pattern],
+        [stored.foreground, stored.background, ...stored.fillPattern],
+      );
+    }
+  }, tags: 'corpus');
+
   test('decodeViFileIcon reads an icon without inflating heaps', () {
     final icon = decodeViFileIcon(_iconViFile.path);
     expect(icon, isNotNull);

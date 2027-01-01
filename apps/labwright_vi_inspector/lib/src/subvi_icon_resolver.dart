@@ -1,9 +1,15 @@
 import 'dart:io';
 import 'package:labwright_project/labwright_project.dart'
-    show LvProjectIndex, kLvProjectScanDirectoryBudget, resolveViPath;
+    show
+        LvKnownProperty,
+        LvProjectIndex,
+        LvWirePen,
+        kLvProjectScanDirectoryBudget,
+        resolveViPath;
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'diagram_scene.dart';
+import 'diagram_view.dart';
 import 'vi_demo.dart';
 import 'vi_icon.dart';
 
@@ -191,4 +197,48 @@ Map<int, ViIcon> subViIconsByOid(
       if (byName[object.text.trim()] ?? byName[object.subViName]
           case final icon?)
         object.oid: icon,
+};
+
+/// The pens of the LabVIEW classes named in [wanted], qualified names joined with `:`, read from their class files
+/// through the library files under the directory [levelsUp] above the VI at [viPath]; a class whose file is not found
+/// or stores no pens is left out.
+Map<String, BdClassPens> resolveClassPens(
+  String viPath,
+  Set<String> wanted, {
+  int levelsUp = kSubViLevelsUp,
+  int directoryBudget = kLvProjectScanDirectoryBudget,
+}) {
+  if (wanted.isEmpty) return const {};
+  final index = LvProjectIndex.scan(
+    subViSearchRoot(File(viPath).parent.path, levelsUp),
+    directoryBudget: directoryBudget,
+    skipHidden: true,
+  );
+  BdPen pen(LvWirePen p) => (
+    foreground: p.foreground,
+    background: p.background,
+    pattern: p.fillPattern,
+  );
+  return {
+    for (final name in wanted)
+      if (index.libraries[index.fileOf(name.split(':'))] case final library?)
+        if ((
+              library.value(LvKnownProperty.coreWirePen),
+              library.value(LvKnownProperty.edgeWirePen),
+            )
+            case (final core?, final edge?))
+          name: (core: pen(core), edge: pen(edge)),
+  };
+}
+
+/// The qualified names, joined with `:`, of the LabVIEW classes other than LabVIEW Object whose wires [scene] draws
+/// with pens.
+Set<String> classPensWantedOf(DiagramScene scene) => {
+  for (final p in scene.paint)
+    if (p.part == LwPaintPart.whole &&
+        p.object.wire != null &&
+        LwWireLook.of(p.icon) == LwWireLook.pens)
+      if (bdWireClass(p.object)?.join(':') case final name?
+          when name != kBdRootClass)
+        name,
 };

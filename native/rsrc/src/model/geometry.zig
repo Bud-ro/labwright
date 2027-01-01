@@ -122,7 +122,7 @@ pub const Paint = extern struct {
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,
     /// DRAFT: of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
-    /// repeat
+    /// repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in
     target_rect: Rect = .{},
     /// DRAFT: of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
     /// further one, the place in the constant's value, its elements in row-major order, of the element the cell shows,

@@ -894,15 +894,13 @@ void main() {
           table,
           scale: 1.0,
           margin: 2,
-          style: BdRenderStyle(
-            picturePhase: derivePicturePhase(
-              scene: phaseScene,
-              raster: raster,
-              registration: reg,
-              referenceRgba: result.referenceRgba,
-              width: reference.image.width,
-              height: reference.image.height,
-            ),
+          style: derivePictureStyle(
+            scene: phaseScene,
+            raster: raster,
+            registration: reg,
+            referenceRgba: result.referenceRgba,
+            width: reference.image.width,
+            height: reference.image.height,
           ),
         ))!;
         final refPx = (await reference.image.toByteData())!.buffer
