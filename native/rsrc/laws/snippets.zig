@@ -771,8 +771,8 @@ fn terminalPicturePixels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
         if (p.part != .pattern or p.flags.disabled or !p.object.kind.is(lw.tree.Terminal)) continue;
-        const q = for (lw.catalog.terminal_pictures) |t| {
-            if (t.term_bmps == p.object.as.terminal.term_bmps and lw.catalog.pattern(t.role) == p.icon) break t;
+        const q = for (lw.catalog.terminal_pictures, 0..) |t, n| {
+            if (t.term_bmps == p.object.as.terminal.term_bmps and lw.catalog.patternOf(lw.catalog.TerminalPicture, n) == p.icon) break t;
         } else continue;
         const pattern = lw.catalog.patterns[p.icon];
         var seen: u32 = 0;

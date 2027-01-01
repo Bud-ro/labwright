@@ -2252,7 +2252,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, loop_count, loop_count_stops, loop_iteration, conditional_stop, broken_cross };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2271,8 +2271,8 @@ pub const pattern_mid_tenths = 3;
 pub const pattern_light_tenths = 7;
 
 /// DRAFT: Every pattern a paint row draws: those of each role in its order, then the pictures of `grow_pieces`,
-/// `type_glyphs`, `terminal_frames` and `terminal_glyphs`, each in the order of its table.
-pub const patterns = named_patterns.values ++ lettered(GrowPiece, &grow_pieces) ++ lettered(TypeGlyph, &type_glyphs) ++ lettered(TerminalFrame, &terminal_frames) ++ lettered(TerminalGlyph, &terminal_glyphs);
+/// `type_glyphs`, `terminal_frames`, `terminal_glyphs` and `terminal_pictures`, each in the order of its table.
+pub const patterns = named_patterns.values ++ lettered(GrowPiece, &grow_pieces) ++ lettered(TypeGlyph, &type_glyphs) ++ lettered(TerminalFrame, &terminal_frames) ++ lettered(TerminalGlyph, &terminal_glyphs) ++ lettered(TerminalPicture, &terminal_pictures);
 
 /// DRAFT: The pictures of the rows of `rows` that hold one, as patterns.
 fn lettered(T: type, comptime rows: []const T) [pictured(T, rows)]Pattern {
@@ -2294,7 +2294,7 @@ fn pictured(T: type, comptime rows: []const T) usize {
 
 /// DRAFT: The place in `patterns` of the picture of row `k` of `rows`, one of the tables whose pictures it holds.
 pub fn patternOf(T: type, k: usize) u16 {
-    const tables = .{ .{ GrowPiece, &grow_pieces }, .{ TypeGlyph, &type_glyphs }, .{ TerminalFrame, &terminal_frames }, .{ TerminalGlyph, &terminal_glyphs } };
+    const tables = .{ .{ GrowPiece, &grow_pieces }, .{ TypeGlyph, &type_glyphs }, .{ TerminalFrame, &terminal_frames }, .{ TerminalGlyph, &terminal_glyphs }, .{ TerminalPicture, &terminal_pictures } };
     var base: usize = named_patterns.values.len;
     inline for (tables) |t| {
         if (t[0] == T) {
@@ -2323,33 +2323,6 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "#rrr##rrr#" ++
         " #r#  #r# " ++
         "  #    #  " },
-    .event_timeout = .{ .width = 14, .letters = "gggggggggggggg" ++
-        "gggggggggggggg" ++
-        "gg          gg" ++
-        "gg gggggggg gg" ++
-        "gg  g    g  gg" ++
-        "gg  g    g  gg" ++
-        "gg   gggg   gg" ++
-        "gg    gg    gg" ++
-        "gg   g  g   gg" ++
-        "gg  g    g  gg" ++
-        "gg  gggggg  gg" ++
-        "gg gggggggg gg" ++
-        "gg          gg" ++
-        "gggggggggggggg" ++
-        "gggggggggggggg" },
-    .event_data = .{ .width = 14, .letters = "gggggggggggggg" ++
-        "g            g" ++
-        "g g gg       g" ++
-        "g  g  g      g" ++
-        "g g g g   g  g" ++
-        "g g  g  gggg g" ++
-        "g  ggg    g  g" ++
-        "g    g       g" ++
-        "g   gg       g" ++
-        "g  gggg      g" ++
-        "g            g" ++
-        "gggggggggggggg" },
     .by_name_input = .{ .width = 10, .letters = "      g   " ++
         "      gg  " ++
         "ggggggggg " ++
@@ -2570,70 +2543,6 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
-    .loop_count = .{ .width = 16, .letters = "gggggggggggggggg" ++
-        "gggggggggggggggg" ++
-        "gg            gg" ++
-        "gg  g     g   gg" ++
-        "gg  gg    g   gg" ++
-        "gg  ggg   g   gg" ++
-        "gg  gggg  g   gg" ++
-        "gg  g ggg g   gg" ++
-        "gg  g  gggg   gg" ++
-        "gg  g   ggg   gg" ++
-        "gg  g    gg   gg" ++
-        "gg  g     g   gg" ++
-        "gg            gg" ++
-        "gg            gg" ++
-        "gggggggggggggggg" ++
-        "gggggggggggggggg" },
-    .loop_iteration = .{ .width = 16, .letters = "gggggggggggggggg" ++
-        "gggggggggggggggg" ++
-        "gg            gg" ++
-        "gg            gg" ++
-        "gg     gg     gg" ++
-        "gg            gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg     gg     gg" ++
-        "gg            gg" ++
-        "gggggggggggggggg" ++
-        "gggggggggggggggg" },
-    .loop_count_stops = .{ .width = 16, .letters = "gggggggggggggggg" ++
-        "gggggggggggggggg" ++
-        "gg            gg" ++
-        "gg gg   g     gg" ++
-        "gg gg   g     gg" ++
-        "gg g g  g     gg" ++
-        "gg g g  g     gg" ++
-        "gg g  g g#### gg" ++
-        "gg g  g g    #gg" ++
-        "gg g   gg rr  gg" ++
-        "gg     # rrrr gg" ++
-        "gg     # rrrr gg" ++
-        "gg     #  rr  gg" ++
-        "gg      #    #gg" ++
-        "gggggggggggggggg" ++
-        "gggggggggggggggg" },
-    .conditional_stop = .{ .width = 16, .letters = "gggggggggggggggg" ++
-        "g              g" ++
-        "g    ######    g" ++
-        "g   #      #   g" ++
-        "g  #  rrrr  #  g" ++
-        "g #  rrrrrr  # g" ++
-        "g # rrrrrrrr # g" ++
-        "g # rrrrrrrr # g" ++
-        "g # rrrrrrrr # g" ++
-        "g # rrrrrrrr # g" ++
-        "g #  rrrrrr  # g" ++
-        "g  #  rrrr  #  g" ++
-        "g   #      #   g" ++
-        "g    ######    g" ++
-        "g              g" ++
-        "gggggggggggggggg" },
     .type_definition_corner = .{ .width = 9, .letters = "gggggggg." ++
         "ggggggg. " ++
         "gggggg.  " ++
@@ -2708,16 +2617,101 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
 
 /// DRAFT: A picture of a terminal on the border of a structure that the paint list composes, by the term_bmps the
 /// terminal stores and whether its structure `stops` on a conditional terminal: a fill of `fill` over its area inside the ring
-/// `inset` pixels wide the pattern draws at its edges, then the pattern of `role` in `color`.
-pub const TerminalPicture = struct { term_bmps: i32, stops: bool = false, role: Pattern.Role, color: u32, fill: u32, inset: u8 };
+/// `inset` pixels wide its letters draw at its edges, then its letters, rows of `width` from its top left, `g` in `color`.
+pub const TerminalPicture = struct { term_bmps: i32, stops: bool = false, color: u32, fill: u32, inset: u8, width: u8, letters: []const u8 };
 
 pub const terminal_pictures = [_]TerminalPicture{
-    .{ .term_bmps = 1, .role = .loop_iteration, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
-    .{ .term_bmps = 2, .role = .loop_count, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
-    .{ .term_bmps = 2, .stops = true, .role = .loop_count_stops, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
-    .{ .term_bmps = 192, .role = .conditional_stop, .color = 0x007f00, .fill = 0xffffcc, .inset = 1 },
-    .{ .term_bmps = 214, .role = .event_data, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1 },
-    .{ .term_bmps = 215, .role = .event_timeout, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
+    .{ .term_bmps = 1, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg            gg" ++
+        "gg     gg     gg" ++
+        "gg            gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg     gg     gg" ++
+        "gg            gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .term_bmps = 2, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg  g     g   gg" ++
+        "gg  gg    g   gg" ++
+        "gg  ggg   g   gg" ++
+        "gg  gggg  g   gg" ++
+        "gg  g ggg g   gg" ++
+        "gg  g  gggg   gg" ++
+        "gg  g   ggg   gg" ++
+        "gg  g    gg   gg" ++
+        "gg  g     g   gg" ++
+        "gg            gg" ++
+        "gg            gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .term_bmps = 2, .stops = true, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg            gg" ++
+        "gg gg   g     gg" ++
+        "gg gg   g     gg" ++
+        "gg g g  g     gg" ++
+        "gg g g  g     gg" ++
+        "gg g  g g#### gg" ++
+        "gg g  g g    #gg" ++
+        "gg g   gg rr  gg" ++
+        "gg     # rrrr gg" ++
+        "gg     # rrrr gg" ++
+        "gg     #  rr  gg" ++
+        "gg      #    #gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .term_bmps = 192, .color = 0x007f00, .fill = 0xffffcc, .inset = 1, .width = 16, .letters = "gggggggggggggggg" ++
+        "g              g" ++
+        "g    ######    g" ++
+        "g   #      #   g" ++
+        "g  #  rrrr  #  g" ++
+        "g #  rrrrrr  # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g # rrrrrrrr # g" ++
+        "g #  rrrrrr  # g" ++
+        "g  #  rrrr  #  g" ++
+        "g   #      #   g" ++
+        "g    ######    g" ++
+        "g              g" ++
+        "gggggggggggggggg" },
+    .{ .term_bmps = 214, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1, .width = 14, .letters = "gggggggggggggg" ++
+        "g            g" ++
+        "g g gg       g" ++
+        "g  g  g      g" ++
+        "g g g g   g  g" ++
+        "g g  g  gggg g" ++
+        "g  ggg    g  g" ++
+        "g    g       g" ++
+        "g   gg       g" ++
+        "g  gggg      g" ++
+        "g            g" ++
+        "gggggggggggggg" },
+    .{ .term_bmps = 215, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2, .width = 14, .letters = "gggggggggggggg" ++
+        "gggggggggggggg" ++
+        "gg          gg" ++
+        "gg gggggggg gg" ++
+        "gg  g    g  gg" ++
+        "gg  g    g  gg" ++
+        "gg   gggg   gg" ++
+        "gg    gg    gg" ++
+        "gg   g  g   gg" ++
+        "gg  g    g  gg" ++
+        "gg  gggggg  gg" ++
+        "gg gggggggg gg" ++
+        "gg          gg" ++
+        "gggggggggggggg" ++
+        "gggggggggggggg" },
 };
 
 /// DRAFT: The pages LabVIEW draws behind the front page of a For Loop, from the last, each moved this many pixels

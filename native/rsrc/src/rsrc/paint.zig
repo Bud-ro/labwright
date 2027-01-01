@@ -852,15 +852,16 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             const stops = for (rows[at + 1 .. rows[at].end]) |c| {
                 if (c.parent == at and c.object.class == .conditional_terminal) break true;
             } else false;
-            const picture = for (catalog.terminal_pictures) |q| {
-                if (q.term_bmps == t.term_bmps and q.stops == stops) break q;
-            } else for (catalog.terminal_pictures) |q| {
-                if (q.term_bmps == t.term_bmps and !q.stops) break q;
+            const chosen = for (catalog.terminal_pictures, 0..) |q, n| {
+                if (q.term_bmps == t.term_bmps and q.stops == stops) break n;
+            } else for (catalog.terminal_pictures, 0..) |q, n| {
+                if (q.term_bmps == t.term_bmps and !q.stops) break n;
             } else null;
-            if (picture) |q| {
+            if (chosen) |n| {
+                const q = catalog.terminal_pictures[n];
                 const inside: Rect = .{ .top = t.area.top + q.inset, .left = t.area.left + q.inset, .bottom = t.area.bottom - q.inset, .right = t.area.right - q.inset };
                 try out.append(gpa, .{ .object = g.object, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(q.fill).? });
-                try placedAt(gpa, out, g.object, catalog.pattern(q.role), t.area.left, t.area.top, model.Color.of(q.color).?, flags);
+                try placedAt(gpa, out, g.object, catalog.patternOf(catalog.TerminalPicture, n), t.area.left, t.area.top, model.Color.of(q.color).?, flags);
             } else try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = t.area });
         }
     }
