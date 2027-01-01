@@ -3345,8 +3345,8 @@ pub const WireLook = enum(u8) {
 /// DRAFT: The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom
 /// of a horizontal run and the right of a vertical one, its route at 0; the texture they are drawn in, or of an
 /// `edged` band its first and last rows solid and the rows between in the gap color and then the `inner` texture;
-/// and the rectangles of the dot at each junction, the `ring` inside it an edged band draws in the inner texture's
-/// color, and the `center` drawn in the gap color and then the band's inner texture.
+/// and the rectangles of the dot at each junction, the `ring` inside it drawn in the color of the inner texture, the
+/// gap color where an edged band has none, and the `center` drawn in the gap color and then the band's inner texture.
 pub const WireBand = struct { look: WireLook, top: i16, bottom: i16, texture: WireFill = .solid, edged: bool = false, inner: WireFill = .none, dot: WireDot = .plus, ring: WireDot = .none, center: WireDot = .none };
 
 /// DRAFT: Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of
@@ -3393,7 +3393,7 @@ pub const WireInk = enum(u32) { broken = 0x000000, untyped = 0x2b2b2b };
 /// DRAFT: The colors of the braid of the error cluster inside its edges: its stripes and the gap between them.
 pub const ErrorBraid = enum(u32) { ink = 0x000000, gap = 0xffff00 };
 
-// TODO: the dots of dotted_thick, chain_wide, the wide braids, weave, waveform and dashed wires are those drawn
+// TODO: the dots of dotted_thick, chain_wide, the wide braids, weave, the wide waveform and dashed wires are those drawn
 // before the pictures were measured; the pictures of their junctions do not yet agree on one rule.
 pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
@@ -3413,7 +3413,7 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .braid_sparse_wide, .top = -2, .bottom = 1, .edged = true, .inner = .sparse },
     .{ .look = .weave, .top = -1, .bottom = 1, .texture = .weave },
     .{ .look = .error_braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
-    .{ .look = .waveform, .top = 0, .bottom = 0, .texture = .stripe },
+    .{ .look = .waveform, .top = 0, .bottom = 0, .texture = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
     .{ .look = .waveform_wide, .top = -1, .bottom = 0, .texture = .stripe },
     .{ .look = .dashed, .top = 0, .bottom = 0, .texture = .dashed },
     .{ .look = .pens, .top = -1, .bottom = 1 },

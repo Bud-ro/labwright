@@ -2679,8 +2679,9 @@ struct lw_catalog_pattern {
 // The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
 // a horizontal run and the right of a vertical one, its route at 0; the texture they are drawn in, or of an
 // `edged` band its first and last rows solid and the rows between in the gap color and then the `inner`
-// texture; and the rectangles of the dot at each junction, the `ring` inside it an edged band draws in the
-// inner texture's color, and the `center` drawn in the gap color and then the band's inner texture.
+// texture; and the rectangles of the dot at each junction, the `ring` inside it drawn in the color of the
+// inner texture, the gap color where an edged band has none, and the `center` drawn in the gap color and then
+// the band's inner texture.
 struct lw_catalog_wire_band {
   lw_wire_look look;
   int16_t top;
