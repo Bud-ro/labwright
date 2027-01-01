@@ -2306,12 +2306,30 @@ fn borderTerminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseErro
 }
 
 fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    placedPictures(ctx, bytes, parsed, struct {
+        fn of(o: *const Object) bool {
+            return o.kind == .property_node or o.kind == .invoke_node or o.class == .call_library;
+        }
+    }.of);
+}
+
+fn byNamePictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    placedPictures(ctx, bytes, parsed, struct {
+        fn of(o: *const Object) bool {
+            return o.class == .bundle_by_name;
+        }
+    }.of);
+}
+
+/// DRAFT: Judges each pattern row outside a disabled frame of an object `judged` holds for: every pixel of its
+/// letters that no later row covers is drawn in the color of its letter.
+fn placedPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc, judged: fn (*const Object) bool) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
         const o = p.object;
-        if (p.part != .pattern or p.flags.disabled or (o.kind != .property_node and o.kind != .invoke_node and o.class != .call_library)) continue;
+        if (p.part != .pattern or p.flags.disabled or !judged(o)) continue;
         const ink = rgbOf(p.color) orelse continue;
         const pat = lw.catalog.patterns[p.icon];
         ctx.judged += 1;
@@ -2321,7 +2339,7 @@ fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw
             const color = letterInk(letter, ink) orelse continue;
             const x = @as(i64, p.rect.left) + @as(i64, @intCast(n % pat.width));
             const y = @as(i64, p.rect.top) + @as(i64, @intCast(n / pat.width));
-            if (coveredBy(paints[k + 1 ..], x, y)) continue;
+            if (x >= p.rect.right or coveredBy(paints[k + 1 ..], x, y)) continue;
             const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
             if (drawn == color) continue;
             if (wrong == 0) first = .{ .x = x - p.rect.left, .y = y - p.rect.top, .drawn = drawn };
@@ -2548,6 +2566,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_border_terminal_pictures", .statement = "in a snippet whose picture frames its content, each terminal outside a disabled frame that draws a picture, that no flag hides and no wire terminal covers, on the border of a structure the paint list draws as rows, is painted as its picture exactly where the picture covers the border: where the paint list paints the picture, fewer than half the pixels of the border beneath it that no other later row covers are drawn as the border, and where it does not, half or more are", .check = .{ .file = borderTerminalPictures } },
     .{ .name = "snippet_array_indexes", .statement = "in a snippet whose picture frames its content, the index of each array under a constant outside a disabled frame is drawn as its fills and patterns compose it, the lines at the edges of its control and of the frame of its display and the buttons of its increment and decrement parts, in the color of the array: every pixel they draw that no later row covers", .check = .{ .file = arrayIndexes }, .expect = .{ .documents = 5, .violations = 6, .reason = "indexes LabVIEW does not draw, nearly all of whose flags hold bits 2 and 3, which are not decoded; and one drawn a pixel shorter" } },
     .{ .name = "snippet_strip_glyphs", .statement = "in a snippet whose picture frames its content, the strip of each property or invoke node or call of a shared library outside a disabled frame draws the picture of `catalog.patterns` for each terminal of its reference, a refnum or a tag, or its error cluster that neither hides the picture of its part nor sets `unknown_27`, in that terminal's area, and where it is linked to no control for the node's kind, in the color of the node's border, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = stripGlyphs }, .expect = .{ .documents = 21, .violations = 162, .reason = "pictures of a few files of earlier versions drawn in the olive of the border as LabVIEW 2024 and later draws them, and renders in the colors of another set; a call of a shared library of LabVIEW 2012, which draws another picture of its kind; a call whose strip other drawing covers; and a node drawn gray for a cause not established" } },
+    .{ .name = "snippet_by_name_pictures", .statement = "in a snippet whose picture frames its content, each Bundle or Unbundle By Name node outside a disabled frame draws the arrow of its cluster, or the picture of `catalog.patterns` for its analog waveform, digital waveform or digital data, centered in its cell and in the strip above its rows, where the paint list places them: every pixel of their letters that no later row of the paint list covers", .check = .{ .file = byNamePictures }, .expect = .{ .documents = 9, .violations = 13, .reason = "pictures that draw the picture of the strip or the arrow of the output in the olive of the border, as some renders draw the pictures of strips, for a cause not established" } },
     .{ .name = "snippet_express_icons", .statement = "in a snippet whose picture frames its content, the icon of each call of an Express VI drawn expanded fills the square the paint list gives it: every pixel of the ring one pixel outside the square is of one color, and each edge of the square holds a pixel of another", .check = .{ .file = expressIcons } },
     .{ .name = "snippet_icon_fills", .statement = "in a snippet whose picture frames its content, the icon of each node outside a disabled frame that does not grow that the paint list paints in the color `catalog.icon_fills` gives for its class is filled in that color: most pixels of its rectangle inside its outer ring", .check = .{ .file = iconFills } },
     .{ .name = "snippet_panel_terminal_colors", .statement = "in a snippet whose picture frames its content, the border of each panel terminal drawn as a box 32 pixels wide and 16 tall is drawn in the color the paint list paints it in: most pixels of its top row and of its bottom row", .check = .{ .file = panelTerminalColors }, .expect = .{ .documents = 36, .violations = 100, .reason = "snippets of the third frame and some others draw in the colors of another set; and terminals whose top row something else covers" } },
