@@ -1584,15 +1584,13 @@ pub fn growNode(class: Object.Class) ?GrowNode {
 /// sink terminal holders after its fixed ones whose area is this tall.
 pub const grow_row_height = 8;
 
-/// DRAFT: A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in
-/// the color `icon_fills` gives for its class inside its border, which lies over the pieces, in a file of the greatest `from_major` of the
-/// class's pieces that is not past the file's: `width` columns of letters, ` ` leaving the pixel, `#` black, `.`
-/// white and `g` `grow_gray`, drawn `left` pixels from the node's left. Where `at` is `row` it is drawn for each row of
-/// the node, `top` pixels below the top of the row's terminal holder, whose part has the bits of its obj_flags that
-/// `part_flags_mask` holds equal to `part_flags`, whose place among the rows is one of `rows`, and whose type, or
-/// with `of` the type of the output listed last before it, is of `dims`; where `glyph`, the piece is the picture
-/// `type_glyphs` gives for that type, in the color `type_colors` gives for it. A piece is drawn only on a node the
-/// bits of whose obj_flags that `node_flags_mask` holds are equal to `node_flags`.
+/// DRAFT: A piece of the picture LabVIEW composes for a node of a class `grow_nodes` lists, over its area filled in
+/// its `icon_fills` color and under its border, from the greatest `from_major` of the class's pieces not past the
+/// file's: the pattern of `width` and `letters`, `g` in `grow_gray`, or where `glyph` the picture `type_glyphs` gives
+/// for the row's type, `left` pixels from the node's left. Where `at` is `row` it is drawn `top` pixels below the top
+/// of each row whose part has the bits of its obj_flags that `part_flags_mask` holds equal to `part_flags`, whose
+/// place is one of `rows`, and whose type, or with `of` that of the output listed last before it, is of `dims`. It is
+/// drawn only on a node whose obj_flags have the bits `node_flags_mask` holds equal to `node_flags`.
 pub const GrowPiece = struct {
     class: Object.Class,
     from_major: u8 = 0,

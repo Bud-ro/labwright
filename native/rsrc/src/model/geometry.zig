@@ -127,11 +127,10 @@ pub const Paint = extern struct {
     /// further one, the place in the constant's value, its elements in row-major order, of the element the cell shows,
     /// past the last where it shows none; of the text of the display of an index of such an array, the index it shows
     element: u32 = 0,
-    /// DRAFT: the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for
-    /// the value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an object under a constant that of a constant of its type, or of a terminal of the array where it is an array or the array holds it other than as its element, taken 6 tenths of the way to white in the element of an array whose cell shows no element of the constant's value; of a further cell of an array, that of its element there; of a node drawn as rows, that
-    /// of its border, and of another node that `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which fills its interior, and of a formula
-    /// or script node, the background_color behind its text; of a fill, its color, and of the text of a node drawn as rows, that of the text, and of a text in a cell of an array under a constant that shows no element of its value, black taken 6 tenths of the way to white; of a pattern, that of its letters `g`; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the default
-    /// where the row takes no such color
+    /// DRAFT: the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
+    /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of
+    /// a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of
+    /// a formula or script node, or of the body of another object; the default where the row takes none
     color: Color = .{},
 
     pub const Part = enum(u8) {
@@ -139,9 +138,8 @@ pub const Paint = extern struct {
         whole,
         /// DRAFT: the box behind a label's text
         backing,
-        /// DRAFT: a label's text, or the value of a constant, in the item list or else the numeric display of its control and also in the display of a ring that shows one, or the item of a polymorphic selector; of a node drawn as rows, the class its strip names, in
-        /// the strip, or the name of the terminal of a row, across the row, in `color`; of a node that registers events,
-        /// its title in its strip, and the event of each row
+        /// DRAFT: a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a
+        /// strip or a row of a node drawn as rows, in `rect`, in `color` where it is not the default
         text,
         /// DRAFT: the arrow from a label to the object it is attached to
         arrow,
@@ -152,16 +150,8 @@ pub const Paint = extern struct {
         /// columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
         /// then 1 and 6; each pixel it leaves that touches a side of one it covers is black
         broken_cross,
-        /// DRAFT: `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor,
-        /// event data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
-        /// inside its border, in the order to paint them, and of a node that registers events its strip and each row and
-        /// its top line; of an in-place element structure, each side of the rings it
-        /// draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its fg_color
-        /// with its inside in its background_color, then each row of its down arrow; of a control under a constant, the ring and inside of its box, the bar of a string, the frame of
-        /// the display of a ring, and of a ring or an I/O name each row of the down arrow in its arrow part;
-        /// of an array a constant holds, the inside and line of each rectangle its shell wraps its elements in and the line around its cells; of a node that grows, its area inside its border, then after its pieces each side of its border; of a structure, each
-        /// line and band of its border; of a selector label, the box of its strip in white, then each line of it; of a decoration LabVIEW draws with one of its own images, each ring, line and part of an arrow of its look; of a wire, before it, each run of
-        /// its margin in the background beneath it
+        /// DRAFT: `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or
+        /// of a wire, before it, a run of its margin in the background beneath it
         fill,
         /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
         /// terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
