@@ -1316,6 +1316,12 @@ fn frameBackgrounds(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: Whether row `k` of `paints` is the box of the strip of a selector label, its first fill.
+fn selectorStrip(paints: []const lw.geometry.Paint, k: usize) bool {
+    const p = paints[k];
+    return p.part == .fill and p.object.class == .case_selector_label and (k == 0 or paints[k - 1].object != p.object);
+}
+
 fn subdiagramLabelsUnder(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
@@ -1324,7 +1330,7 @@ fn subdiagramLabelsUnder(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError
         if (b.part != .backing or b.object.as.part.part_role != .subdiagram_label or b.flags.disabled) continue;
         const background = rgbOf(b.object.as.part.background_color) orelse continue;
         for (paints, 0..) |p, at| {
-            if (p.part != .strip or p.flags.disabled) continue;
+            if (!selectorStrip(paints, at) or p.flags.disabled) continue;
             const r: Rect = .{ .top = @max(p.rect.top, b.rect.top), .left = @max(p.rect.left, b.rect.left), .bottom = @min(p.rect.bottom, b.rect.bottom), .right = @min(p.rect.right, b.rect.right) };
             if (!positive(r)) continue;
             var seen: u32 = 0;
@@ -1813,7 +1819,7 @@ const BorderPicture = struct {
                 var x: i64 = r.rect.left;
                 while (x < r.rect.right) : (x += 1) {
                     const c: u32 = switch (r.part) {
-                        .fill, .strip => ink,
+                        .fill => ink,
                         .pattern => c: {
                             const p = lw.catalog.patterns[r.icon];
                             const phase = if (p.unstored_phase) phases.at else .{ 0, 0 };
@@ -1952,7 +1958,7 @@ fn structureBorders(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     var phases: ?Phases = null;
     for (paints, 0..) |p, k| {
         const o = p.object;
-        const strip = p.part == .strip;
+        const strip = selectorStrip(paints, k);
         if ((p.part != .whole and !strip) or p.flags.disabled or (!strip and !o.kind.is(lw.tree.Structure))) continue;
         var end = k + 1;
         while (end < paints.len and paints[end].object == o and (paints[end].part == .pattern or paints[end].part == .fill)) end += 1;

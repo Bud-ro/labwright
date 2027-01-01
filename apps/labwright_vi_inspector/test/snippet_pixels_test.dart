@@ -295,12 +295,11 @@ const Set<LwObjectKind> _seesThrough = {
 }
 
 String _rowKey(LwPaint p) => switch (p.part) {
-  LwPaintPart.picture => '${p.object.kind.name}:${p.object.class$.name}',
+  LwPaintPart.picture ||
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon ||
   LwPaintPart.fill ||
-  LwPaintPart.pattern ||
-  LwPaintPart.strip => '${p.part.name}:${p.object.class$.name}',
+  LwPaintPart.pattern => '${p.part.name}:${p.object.class$.name}',
   _ => p.part.name,
 };
 

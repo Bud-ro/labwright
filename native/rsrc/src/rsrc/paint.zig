@@ -883,7 +883,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         for (ranked.items) |x| {
             var p = rowOf(rows[x.at]);
             if (phase == .selector) {
-                p.part = .strip;
+                p.part = .fill;
                 p.rect = selectorBox(p.rect);
                 p.color = model.Color.of(pure_white).?;
             }
@@ -2812,7 +2812,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
+            .backing, .text, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }
     }
 }

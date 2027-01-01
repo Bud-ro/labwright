@@ -43,13 +43,13 @@ fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     const d = &vi.block_diagram;
     if (d.root == null) return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
-        if (p.part != .strip) continue;
-        const owner = p.object.owner orelse return ctx.fail("strip row {d} paints a root", .{k});
+        if (p.part != .fill or p.object.class != .case_selector_label) continue;
+        const owner = p.object.owner orelse return ctx.fail("fill row {d} paints a root", .{k});
         const structure = switch (owner.kind) {
             .structure, .loop, .flat_sequence, .case_structure, .in_place_element_structure => true,
             else => false,
         };
-        if (p.object.class != .case_selector_label or !structure) ctx.fail("strip row {d} paints object {d} of class {t}, held by one of class {t}", .{ k, p.object.oid, p.object.class, owner.class });
+        if (!structure) ctx.fail("fill row {d} paints selector label {d}, held by one of class {t}", .{ k, p.object.oid, owner.class });
     }
 }
 
@@ -158,7 +158,7 @@ fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
     .{ .name = "paint_rows_say_what", .statement = "a row names a wire only when it is a row of a wire terminal, and the whole row of a wire has an empty rect; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
-    .{ .name = "selector_strips_on_structures", .statement = "a strip row paints a selector label a structure holds", .check = .{ .vi = selectorStrips } },
+    .{ .name = "selector_strips_on_structures", .statement = "a fill row paints a selector label only where a structure holds it", .check = .{ .vi = selectorStrips } },
     .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .vi = hiddenLabels } },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .vi = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "arrays, many of them members of cluster constants, whose label and the other objects they hold do not reach their edges" } },
     .{ .name = "diagram_pane_members_inside", .statement = "nothing under a bounded member of a pane of a block diagram, decorations aside, that does not lie inside the pane is painted", .check = .{ .vi = paneMembers } },

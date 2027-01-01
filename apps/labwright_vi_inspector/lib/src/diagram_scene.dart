@@ -515,7 +515,6 @@ final class _SceneBuilder {
           !flags.glyph &&
           p.part != LwPaintPart.coercionDot &&
           p.part != LwPaintPart.fill &&
-          p.part != LwPaintPart.strip &&
           p.part != LwPaintPart.pattern &&
           p.part != LwPaintPart.rowArrow &&
           p.part != LwPaintPart.element &&

@@ -1605,15 +1605,13 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_TEXT = 2,
   // the arrow from a label to the object it is attached to
   LW_PAINT_PART_ARROW = 3,
-  // the strip of a selector label, without its text: its box, `rect`, filled in `color`
-  LW_PAINT_PART_STRIP = 4,
   // the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
   // the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
-  LW_PAINT_PART_COERCION_DOT = 5,
+  LW_PAINT_PART_COERCION_DOT = 4,
   // the red cross on a broken wire, in the box `rect`, 8 pixels square: its rows from the top cover the
   // columns 1 and 6, 0 to 2 and 5 to 7, 1, 2 and 4 to 6, 3 to 5, 2 to 4, 1 to 3, 5 and 6, 0 to 2 and 5 to 7,
   // then 1 and 6; each pixel it leaves that touches a side of one it covers is black
-  LW_PAINT_PART_BROKEN_CROSS = 6,
+  LW_PAINT_PART_BROKEN_CROSS = 5,
   // `rect` filled in `color`: of a node drawn as rows inside a border, a property, invoke, constructor, event
   // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
   // inside its border, in the order to paint them, and of a node that registers events its strip and each row
@@ -1624,36 +1622,36 @@ typedef enum lw_paint_part : uint8_t {
   // each row of the down arrow in its arrow part; of an array a constant holds, the inside and line of each
   // rectangle its shell wraps its elements in and the line around its cells; of a node that grows, its area
   // inside its border, then after its pieces each side of its border; of a structure, each line and band of
-  // its border; of a selector label, each line of its strip; of a decoration LabVIEW draws with one of its
-  // own images, each ring, line and part of an arrow of its look; of a wire, before it, each run of its
-  // margin in the background beneath it
-  LW_PAINT_PART_FILL = 7,
+  // its border; of a selector label, the box of its strip in white, then each line of it; of a decoration
+  // LabVIEW draws with one of its own images, each ring, line and part of an arrow of its look; of a wire,
+  // before it, each run of its margin in the background beneath it
+  LW_PAINT_PART_FILL = 6,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
   // k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
   // the flags say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w -
   // 1
-  LW_PAINT_PART_ROW_ARROW = 8,
+  LW_PAINT_PART_ROW_ARROW = 7,
   // a further cell in which an array under a constant shows an element, `rect`: the rows of its element
   // control, the object, painted again moved from the element's area to `rect`, those painted in the color of
   // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
   // element of the constant's value
-  LW_PAINT_PART_ELEMENT = 9,
+  LW_PAINT_PART_ELEMENT = 8,
   // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
   // which its express part stores
-  LW_PAINT_PART_ICON = 10,
+  LW_PAINT_PART_ICON = 9,
   // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
   // of its whole row
-  LW_PAINT_PART_FUNCTION_ICON = 11,
+  LW_PAINT_PART_FUNCTION_ICON = 10,
   // the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
   // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
   // Server Reference
-  LW_PAINT_PART_PICTURE = 12,
+  LW_PAINT_PART_PICTURE = 11,
   // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
   // in `color`
-  LW_PAINT_PART_PATTERN = 13,
+  LW_PAINT_PART_PATTERN = 12,
   // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  LW_PAINT_PART_IMAGE = 14,
+  LW_PAINT_PART_IMAGE = 13,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -3568,10 +3566,9 @@ struct lw_paint {
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
   // color, and of the text of a node drawn as rows, that of the text, and of a text in a cell of an array
   // under a constant that shows no element of its value, black taken 6 tenths of the way to white; of a
-  // pattern, that of its letters `g`; of a strip, white; of a type glyph, that of a terminal
-  // `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
-  // black, or where it is `rounded` the color of its node's border; the default where the row takes no such
-  // color
+  // pattern, that of its letters `g`; of a type glyph, that of a terminal `catalog.type_colors` gives for the
+  // type; of a terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the
+  // color of its node's border; the default where the row takes no such color
   lw_color color;
 };
 

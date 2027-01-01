@@ -1342,11 +1342,6 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.arrow:
         _paintAttachmentArrow(canvas, item);
         return;
-      case LwPaintPart.strip:
-        if (ink(item.color) case final color?) {
-          canvas.drawRect(_paintRect(item), _solidNoAa(color));
-        }
-        return;
       case LwPaintPart.coercionDot:
         _paintCoercionDot(canvas, item);
         return;

@@ -2283,9 +2283,6 @@ enum LwPaintPart {
   /// the arrow from a label to the object it is attached to
   arrow,
 
-  /// the strip of a selector label, without its text: its box, `rect`, filled in `color`
-  strip,
-
   /// the red triangle at a terminal LabVIEW converts the value of: its base on the left side of `rect`, or as
   /// the flags say its top or bottom side, each row toward its tip a pixel shorter at both ends
   coercionDot,
@@ -2305,9 +2302,9 @@ enum LwPaintPart {
   /// the down arrow in its arrow part; of an array a constant holds, the inside and line of each rectangle its
   /// shell wraps its elements in and the line around its cells; of a node that grows, its area inside its
   /// border, then after its pieces each side of its border; of a structure, each line and band of its border;
-  /// of a selector label, each line of its strip; of a decoration LabVIEW draws with one of its own images,
-  /// each ring, line and part of an arrow of its look; of a wire, before it, each run of its margin in the
-  /// background beneath it
+  /// of a selector label, the box of its strip in white, then each line of it; of a decoration LabVIEW draws
+  /// with one of its own images, each ring, line and part of an arrow of its look; of a wire, before it, each
+  /// run of its margin in the background beneath it
   fill,
 
   /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
@@ -6658,9 +6655,9 @@ final class LwPaint extends LwView {
   /// of a formula or script node, the background_color behind its text; of a fill, its color, and of the text
   /// of a node drawn as rows, that of the text, and of a text in a cell of an array under a constant that shows
   /// no element of its value, black taken 6 tenths of the way to white; of a pattern, that of its letters `g`;
-  /// of a strip, white; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a
-  /// terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of
-  /// its node's border; the default where the row takes no such color
+  /// of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a terminal icon, that of
+  /// its panel terminal; of a row arrow, black, or where it is `rounded` the color of its node's border; the
+  /// default where the row takes no such color
   LwColor get color => LwColor._(address + 52, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
