@@ -1546,7 +1546,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
         }
     }
-    if (linkedColor(o) == null) try stripGlyphs(gpa, o, look.strip_height, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
+    try stripGlyphs(gpa, o, look.strip_height, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
         try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
@@ -2188,27 +2188,27 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
     }
 }
 
-/// DRAFT: The pictures of the strip of `o`, a node drawn as rows linked to no control, in `color`: of each terminal
-/// of its reference, a refnum other than a tag, or its error cluster, in the terminal's area, or where its strip has
+/// DRAFT: The pictures of the strip of `o`, a node drawn as rows, in `color`: of each terminal of its reference, a
+/// refnum or a tag, or its error cluster that does not hide the picture of its part, in the terminal's area, or where its strip has
 /// a height at the left of the node for an input and in the box at its right for an output, the error cluster
-/// `event_error_top` rows below the reference; and of the node's kind; none for a class `catalog.strip_kind_glyphs`
-/// gives no picture for.
+/// `event_error_top` rows below the reference; and of the node's kind where it is linked to no control; none for a
+/// class `catalog.strip_kind_glyphs` gives no picture for.
 fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, strip_height: i16, color: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const kind = stripKindGlyph(o) orelse return;
     const a = o.area;
     for (o.as.node.terminals.items()) |h| {
         if (h.kind != .terminal_holder) continue;
         const d = h.as.terminal_holder.dco_ref orelse continue;
-        if (d.class != .ref_error_terminal) continue;
+        if (d.class != .ref_error_terminal or h.obj_flags.terminal_holder.glyph_hidden) continue;
         const t = d.type_desc_index orelse continue;
         const ink = types.inkOf(t.*);
-        const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum) .strip_reference else continue;
+        const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum or ink == .tag) .strip_reference else continue;
         const sink = h.as.terminal_holder.direction == .sink;
         const box: Rect = if (strip_height == 0) h.as.terminal_holder.area else .{ .top = if (role == .strip_error) a.top + event_error_top else a.top, .left = if (sink) a.left else a.right - 1 - linked_end };
         const left = @as(i32, box.left) + @as(i32, if (sink) kind.input_left else kind.output_left);
         try placed(gpa, out, o, role, left, box.top + kind.terminal_top, color);
     }
-    try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, color);
+    if (linkedColor(o) == null) try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, color);
 }
 
 /// DRAFT: The row of `catalog.strip_kind_glyphs` for the class of `o`; null where it has none.
