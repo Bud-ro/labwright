@@ -379,14 +379,34 @@ String _zoneOf(LwPaint p, int x, int y) {
       : 'inside';
 }
 
-/// The class of the smallest object with an area that holds heap point [x], [y], painted or not; `-` where none
-/// does.
-String _beneath(DiagramScene table, int x, int y) {
+/// What lies under heap point [x], [y] where no row of [paint] does: `arrow line` within 3 pixels of the line from
+/// the middle of the label of an arrow row to the middle of its target; else the smallest object whose area, or
+/// whose terminal's area, holds the point, painted or not, as its class, the class of its owner, where the point lies
+/// in its area as [_zoneOf] names it, and whether any row of [paint] is of it; else the same of the nearest such
+/// object within 8 pixels, its zone `near2` or `near8`; `-` where none is.
+String _beneath(DiagramScene table, List<LwPaint> paint, int x, int y) {
+  for (final p in paint) {
+    if (p.part != LwPaintPart.arrow) continue;
+    final l = p.object.area, t = p.targetRect;
+    final ax = (l.left + l.right) / 2, ay = (l.top + l.bottom) / 2;
+    final bx = (t.left + t.right) / 2, by = (t.top + t.bottom) / 2;
+    final dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+    if (len == 0) continue;
+    final u = (((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / len).clamp(
+      0.0,
+      1.0,
+    );
+    final ex = ax + u * dx - x - 0.5, ey = ay + u * dy - y - 0.5;
+    if (ex * ex + ey * ey <= 9) return 'arrow line';
+  }
   LwObject? best;
   var least = 1 << 62;
+  LwRect areaOf(LwObject o) => switch (o.terminalHolder?.area) {
+    final t? when t.right > t.left && t.bottom > t.top => t,
+    _ => o.area,
+  };
   for (final o in table.objects) {
-    if (o.bounds == null) continue;
-    final a = o.model.area;
+    final a = areaOf(o.model);
     if (x < a.left || x >= a.right || y < a.top || y >= a.bottom) continue;
     final size = (a.right - a.left) * (a.bottom - a.top);
     if (size < least) {
@@ -394,7 +414,36 @@ String _beneath(DiagramScene table, int x, int y) {
       best = o.model;
     }
   }
-  return best?.class$.name ?? '-';
+  if (best == null) {
+    var near = 1 << 30;
+    for (final o in table.objects) {
+      final a = areaOf(o.model);
+      if (a.right <= a.left || a.bottom <= a.top) continue;
+      final dx = x < a.left ? a.left - x : (x >= a.right ? x - a.right + 1 : 0);
+      final dy = y < a.top ? a.top - y : (y >= a.bottom ? y - a.bottom + 1 : 0);
+      final d = math.max(dx, dy);
+      if (d < near) {
+        near = d;
+        best = o.model;
+      }
+    }
+    if (best == null || near > 8) return '-';
+    return '${best.class$.name}<${best.owner?.class$.name ?? '-'}/near${near <= 2 ? 2 : 8}/${paint.any((p) => p.object == best) ? 'painted' : 'unpainted'}';
+  }
+  final a = areaOf(best);
+  final d = math.min(
+    math.min(x - a.left, a.right - 1 - x),
+    math.min(y - a.top, a.bottom - 1 - y),
+  );
+  final zone = d <= 0
+      ? 'edge'
+      : d <= 2
+      ? 'rim'
+      : d <= 7
+      ? 'band'
+      : 'inside';
+  final painted = paint.any((p) => p.object == best) ? 'painted' : 'unpainted';
+  return '${best.class$.name}<${best.owner?.class$.name ?? '-'}/$zone/$painted';
 }
 
 /// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class
@@ -738,7 +787,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             key,
             row?.part.name ?? '-',
             row == null
-                ? _beneath(table, x - ox, y - oy)
+                ? _beneath(table, paint, x - ox, y - oy)
                 : row.part == LwPaintPart.pattern &&
                       row.object.class$ == LwObjectClass.panelTerminal
                 ? (row.rect.right - row.rect.left == 32
