@@ -1679,11 +1679,19 @@ fn lessTop(_: void, a: Rect, b: Rect) bool {
     return a.top < b.top;
 }
 
+/// DRAFT: How far the picture of a waveform lies in from the left of a Bundle By Name node of a waveform, in the
+/// strip above its rows where its input is drawn.
+const waveform_strip_left = 3;
+
+/// DRAFT: How far the top of the picture of a waveform lies above the middle of the cell or strip it is drawn in.
+const waveform_above_middle = 2;
+
 /// DRAFT: The rows that draw `p`, the whole row of a Bundle or Unbundle By Name node: its border in the color of `p`,
 /// inside it its area filled white, a
 /// black line below each of its rows that the next row meets, and the cell of its cluster, a terminal as tall as the
 /// node, filled pale yellow between black lines with the arrow of its input at the node's left, or of its output
-/// from the right of its highest row.
+/// from the right of its highest row. Of a waveform the cell draws the picture of a waveform in place of the arrow,
+/// and the input of a Bundle By Name node is a strip above its rows, filled pale yellow over a black line.
 fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
@@ -1693,9 +1701,19 @@ fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) erro
     defer rows.deinit(gpa);
     var cells: std.ArrayList(Rect) = .empty;
     defer cells.deinit(gpa);
+    var waveform = false;
+    var strip = false;
     for (o.as.node.terminals.items()) |h| {
         const t = byNameArea(h) orelse continue;
-        try (if (height(t) >= height(a)) &cells else &rows).append(gpa, t);
+        const cell = height(t) >= height(a);
+        if (cell) if (h.as.terminal_holder.dco_ref.?.type_desc_index) |ty| {
+            if (types.inkOf(ty.*) == .waveform) waveform = true;
+        };
+        if (cell and waveform and !o.obj_flags.bundle_by_name.unbundle and h.as.terminal_holder.direction == .sink) {
+            strip = true;
+            continue;
+        }
+        try (if (cell) &cells else &rows).append(gpa, t);
     }
     std.mem.sortUnstable(Rect, rows.items, {}, lessTop);
     for (rows.items[0..rows.items.len -| 1], rows.items[@min(1, rows.items.len)..]) |r, next| {
@@ -1703,21 +1721,31 @@ fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) erro
     }
     const middle = a.top + @divTrunc(height(a), 2);
     const black = model.Color.of(0).?;
+    if (strip and rows.items.len != 0) {
+        const first = rows.items[0];
+        try fill(gpa, out, o, .{ .top = a.top + 1, .left = a.left + 1, .bottom = first.top, .right = first.right - 1 }, by_name_cell);
+        try fill(gpa, out, o, .{ .top = first.top, .left = a.left + 1, .bottom = first.top + 1, .right = first.right - 1 }, 0);
+    }
     for (cells.items) |c| {
         const top = a.top + 1;
         const bottom = a.bottom - 1;
         if (c.left - a.left < a.right - c.right) {
             try fill(gpa, out, o, .{ .top = top, .left = a.left + 1, .bottom = bottom, .right = c.right }, by_name_cell);
             try fill(gpa, out, o, .{ .top = top, .left = c.right, .bottom = bottom, .right = c.right + 1 }, 0);
-            try placed(gpa, out, o, .by_name_input, a.left + 1, middle - 3, black);
+            if (waveform) {
+                try placed(gpa, out, o, .by_name_waveform, a.left + 2, middle - waveform_above_middle, black);
+            } else try placed(gpa, out, o, .by_name_input, a.left + 1, middle - 3, black);
         } else {
             const left = if (rows.items.len != 0) rows.items[0].right else c.left;
             try fill(gpa, out, o, .{ .top = top, .left = left, .bottom = bottom, .right = c.right - 1 }, by_name_cell);
             try fill(gpa, out, o, .{ .top = top, .left = left - 1, .bottom = bottom, .right = left }, 0);
             try fill(gpa, out, o, .{ .top = top, .left = c.left - 1, .bottom = bottom, .right = c.left }, 0);
-            try placed(gpa, out, o, .by_name_output, left, middle - 3, black);
+            if (waveform) {
+                try placed(gpa, out, o, .by_name_waveform, left + 2, middle - waveform_above_middle, black);
+            } else try placed(gpa, out, o, .by_name_output, left, middle - 3, black);
         }
     }
+    if (strip and rows.items.len != 0) try placed(gpa, out, o, .by_name_waveform, a.left + waveform_strip_left, a.top + @divTrunc(rows.items[0].top - a.top, 2) - waveform_above_middle, black);
 }
 
 /// DRAFT: The texts of `o`, a Bundle or Unbundle By Name node: the name of the member each of its rows names, where it
