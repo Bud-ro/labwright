@@ -793,6 +793,7 @@ fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, ou
             if (r.rect == null and r.constant != none) r.rect = geometry.body(r.object);
         }
         if (r.disabled) r.flags.disabled = true;
+        if (r.object.class == .text_label) r.rect = iconLabel(r.object, major) orelse r.rect;
     }
     try glyphs(gpa, all);
     const order = try byDepth(gpa, all, kept);
@@ -1781,6 +1782,17 @@ fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, m
 /// `major`, and the rect it draws it in: along each axis `catalog.icon_offsets` gives for it from the node's top or
 /// left, else centered in its area, a pixel nearer its bottom right where that leaves an odd count of pixels. Null
 /// where no row has its facts.
+/// DRAFT: Where label `l` of a node drawn as a function icon lies: its area moved by as far as the icon lies from the
+/// top left of the node's area; null for the label of any other object.
+fn iconLabel(l: *const Object, major: u8) ?Rect {
+    const owner = l.owner orelse return null;
+    const icon = functionIcon(owner, major) orelse return null;
+    const dx = icon.rect.left - owner.area.left;
+    const dy = icon.rect.top - owner.area.top;
+    const a = l.area;
+    return .{ .top = a.top + dy, .left = a.left + dx, .bottom = a.bottom + dy, .right = a.right + dx };
+}
+
 fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
     if (o.kind != .primitive) return null;
     const function = o.as.primitive.prim_res_id;
