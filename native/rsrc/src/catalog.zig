@@ -2635,6 +2635,7 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "gggggggg  g" ++
         "ggggggg    " ++
         "gggggggg  g" ++
+        "       ggg " ++
         "       ggg " },
     .strip_method = .{ .width = 12, .letters = "        g   " ++
         "        gg  " ++
