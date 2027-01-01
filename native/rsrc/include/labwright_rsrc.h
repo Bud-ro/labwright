@@ -2990,6 +2990,8 @@ struct lw_slice_type_refnum_event_registration_event {
 
 struct lw_type_refnum_event_registration {
   uint16_t unknown_lead;
+  // the events registered, one for each terminal of the registering node through which events are registered,
+  // in the order of those terminals
   lw_slice_type_refnum_event_registration_event events;
 };
 
@@ -4632,10 +4634,12 @@ struct lw_class_ancestor {
   lw_slice_target members;
 };
 
+// An event registered: its code, which `catalog.event_names` names where it lists it, and the place in the
+// VI's list of types of the type of the terminal it is registered through.
 struct lw_type_refnum_event_registration_event {
   uint16_t unknown_0;
-  uint32_t unknown_2;
-  uint16_t unknown_6;
+  uint32_t code;
+  uint16_t source;
 };
 
 // A straight run of a wire between two points of the heap's coordinates.
@@ -6364,8 +6368,8 @@ static_assert(offsetof(lw_class_ancestor, members) == 40, "lw_class_ancestor.mem
 static_assert(sizeof(lw_type_refnum_event_registration_event) == 12, "lw_type_refnum_event_registration_event");
 static_assert(alignof(lw_type_refnum_event_registration_event) == 4, "lw_type_refnum_event_registration_event");
 static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_0) == 0, "lw_type_refnum_event_registration_event.unknown_0");
-static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_2) == 4, "lw_type_refnum_event_registration_event.unknown_2");
-static_assert(offsetof(lw_type_refnum_event_registration_event, unknown_6) == 8, "lw_type_refnum_event_registration_event.unknown_6");
+static_assert(offsetof(lw_type_refnum_event_registration_event, code) == 4, "lw_type_refnum_event_registration_event.code");
+static_assert(offsetof(lw_type_refnum_event_registration_event, source) == 8, "lw_type_refnum_event_registration_event.source");
 static_assert(sizeof(lw_segment) == 10, "lw_segment");
 static_assert(alignof(lw_segment) == 2, "lw_segment");
 static_assert(offsetof(lw_segment, from) == 0, "lw_segment.from");

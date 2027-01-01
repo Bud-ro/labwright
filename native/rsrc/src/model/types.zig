@@ -189,10 +189,18 @@ pub const Type = extern struct {
         pub const EventRegistration = extern struct {
             // TODO: what the half-word means is not known.
             unknown_lead: u16,
+            /// DRAFT: the events registered, one for each terminal of the registering node through which events
+            /// are registered, in the order of those terminals
             events: Slice(Event),
 
-            // TODO: what the three parts mean is not known.
-            pub const Event = extern struct { unknown_0: u16, unknown_2: u32, unknown_6: u16 };
+            /// DRAFT: An event registered: its code, which `catalog.event_names` names where it lists it, and the
+            /// place in the VI's list of types of the type of the terminal it is registered through.
+            pub const Event = extern struct {
+                // TODO: what the half-word means is not known.
+                unknown_0: u16,
+                code: u32,
+                source: u16,
+            };
         };
 
         pub const DotNet = extern struct {

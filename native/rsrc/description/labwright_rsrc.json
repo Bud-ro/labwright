@@ -1639,7 +1639,7 @@
    {"name":"name","type":{"slice":"text"},"offset":0,"doc":"the parts of the qualified name of the LabVIEW class"}]},
   {"kind":"struct","name":"TypeRefnumEventRegistration","c_name":"lw_type_refnum_event_registration","size":24,"align":8,"members":[
    {"name":"unknown_lead","type":"u16","offset":0},
-   {"name":"events","type":{"slice":{"ref":"TypeRefnumEventRegistrationEvent"}},"offset":8}]},
+   {"name":"events","type":{"slice":{"ref":"TypeRefnumEventRegistrationEvent"}},"offset":8,"doc":"the events registered, one for each terminal of the registering node through which events are registered, in the order of those terminals"}]},
   {"kind":"struct","name":"TypeRefnumDotNet","c_name":"lw_type_refnum_dot_net","size":24,"align":8,"members":[
    {"name":"unknown_lead","type":"u32","offset":0},
    {"name":"type_name","type":"text","offset":8}]},
@@ -2484,10 +2484,10 @@
    {"name":"name","type":{"slice":"text"},"offset":0},
    {"name":"path","type":{"ref":"Path"},"offset":16},
    {"name":"members","type":{"slice":{"ref":"Target"}},"offset":40}]},
-  {"kind":"struct","name":"TypeRefnumEventRegistrationEvent","c_name":"lw_type_refnum_event_registration_event","size":12,"align":4,"members":[
+  {"kind":"struct","name":"TypeRefnumEventRegistrationEvent","c_name":"lw_type_refnum_event_registration_event","size":12,"align":4,"doc":"An event registered: its code, which `catalog.event_names` names where it lists it, and the place in the VI's list of types of the type of the terminal it is registered through.","members":[
    {"name":"unknown_0","type":"u16","offset":0},
-   {"name":"unknown_2","type":"u32","offset":4},
-   {"name":"unknown_6","type":"u16","offset":8}]},
+   {"name":"code","type":"u32","offset":4},
+   {"name":"source","type":"u16","offset":8}]},
   {"kind":"struct","name":"Segment","c_name":"lw_segment","size":10,"align":2,"doc":"A straight run of a wire between two points of the heap's coordinates.","members":[
    {"name":"from","type":{"ref":"Point"},"offset":0},
    {"name":"to","type":{"ref":"Point"},"offset":4},

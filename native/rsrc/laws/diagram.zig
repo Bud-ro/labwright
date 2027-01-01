@@ -121,6 +121,36 @@ const ViServerReferences = struct {
     }
 };
 
+const EventSources = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *EventSources, o: *const lw.tree.Object) void {
+        if (o.class != .register_for_events) return;
+        var refnum: ?*const lw.types.Type = null;
+        var sources: usize = 0;
+        for (o.as.node.terminals.items()) |h| {
+            const d = h.as.terminal_holder.dco_ref orelse continue;
+            const t = heap.typeOf(d) orelse continue;
+            if (d.class == .register_for_events_terminal) sources += 1;
+            if (t.code.shape() == .refnum and t.as.refnum.kind == .event_registration) refnum = t;
+        }
+        const events = (refnum orelse return).as.refnum.as.event_registration.events.items();
+        if (events.len != sources) return s.ctx.fail("Register For Events {d} registers {d} events through {d} terminals", .{ o.oid, events.len, sources });
+        const list = s.vi.types.list.items();
+        var k: usize = 0;
+        for (o.as.node.terminals.items()) |h| {
+            const d = h.as.terminal_holder.dco_ref orelse continue;
+            if (d.class != .register_for_events_terminal) continue;
+            defer k += 1;
+            s.ctx.judged += 1;
+            const t = (d.type_desc_index orelse continue).*;
+            const source = events[k].source;
+            if (source >= list.len or &list[source] != t) s.ctx.fail("event {d} of Register For Events {d} names type {d} as its source, not that of its terminal", .{ k, o.oid, source });
+        }
+    }
+};
+
 const ClassNames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -957,6 +987,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "border_node_pairs_join_border_nodes", .statement = "every border node names a border node pair of which it is the left or the right side, and every border node pair is held by an In Place Element structure and names as its two sides border nodes of one class held by that structure's frames", .check = .{ .vi = check(Pairs, true) } },
     .{ .name = "variable_terminals_directed", .statement = "every local or global variable node has one terminal; where a wire meets it, the terminal is the wire's source exactly where it is a source, the node reading its variable into every other end of the wire, each a sink, and where it is a sink the node writes the variable", .check = .{ .vi = check(VariableTerminals, true) } },
     .{ .name = "variables_global_by_link", .statement = "a variable node that links to anything links to the VI that holds its variable as a VI it uses: a global variable, drawn with a globe; one that links to nothing is a local variable, drawn with a house", .check = .{ .vi = check(VariableScopes, true) } },
+    .{ .name = "event_sources_typed", .statement = "every Register For Events node whose output is an event registration refnum registers one event through each of its terminals that take events, in their order, and each event names as its source the place in the VI's list of types of the type of its terminal", .check = .{ .vi = check(EventSources, true) } },
     .{ .name = "vi_server_references_typed", .statement = "every VI Server Reference has one terminal, a source whose part is a control refnum; the reference refers to a control or pane of its front panel exactly when the VI Server class of the refnum is neither that of the VI nor that of the application", .check = .{ .vi = check(ViServerReferences, true) }, .expect = .{ .documents = 3, .violations = 3, .reason = "references in the facade VI of an XControl, of a class that is neither, that refer to no control; what they refer to is not established" } },
     .{ .name = "vi_server_class_names", .statement = "a property or invoke node of a document saved in the US region that shows long names, whose reference is a control refnum of a built-in class, stores as the name of its class the name `catalog.vi_server_classes` gives the refnum's class, followed by \" (strict)\" where the refnum is strictly typed", .check = .{ .vi = classNames } },
     .{ .name = "subdiagram_labels", .statement = "a label among the objects of a frame is a free label, of part_role 0, or the label of the frame's subdiagram, of part_role subdiagram_label; a frame holds at most one subdiagram label, and only a frame of a structure does", .check = .{ .vi = check(SubdiagramLabels, true) } },

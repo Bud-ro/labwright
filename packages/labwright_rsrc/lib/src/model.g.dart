@@ -4814,6 +4814,9 @@ final class LwTypeRefnumEventRegistration extends LwView {
   LwTypeRefnumEventRegistration._(super.address, super.owner) : super._();
 
   int get unknownLead => _u16(address);
+
+  /// the events registered, one for each terminal of the registering node through which events are registered,
+  /// in the order of those terminals
   List<LwTypeRefnumEventRegistrationEvent> get events =>
       LwSlice<LwTypeRefnumEventRegistrationEvent>._(address + 8, 12, LwTypeRefnumEventRegistrationEvent._, _owner);
 
@@ -9660,24 +9663,22 @@ final class LwTypeRefnumEventRegistrationEventStruct extends Struct {
   @Uint16()
   external int unknown0;
   @Uint32()
-  external int unknown2;
+  external int code;
   @Uint16()
-  external int unknown6;
+  external int source;
 }
 
+/// An event registered: its code, which `catalog.event_names` names where it lists it, and the place in the
+/// VI's list of types of the type of the terminal it is registered through.
 final class LwTypeRefnumEventRegistrationEvent extends LwView {
   LwTypeRefnumEventRegistrationEvent._(super.address, super.owner) : super._();
 
   int get unknown0 => _u16(address);
-  int get unknown2 => _u32(address + 4);
-  int get unknown6 => _u16(address + 8);
+  int get code => _u32(address + 4);
+  int get source => _u16(address + 8);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [
-    ('unknown_0', unknown0),
-    ('unknown_2', unknown2),
-    ('unknown_6', unknown6),
-  ];
+  List<(String, Object?)> get memberValues => [('unknown_0', unknown0), ('code', code), ('source', source)];
 }
 
 final class LwSegmentStruct extends Struct {

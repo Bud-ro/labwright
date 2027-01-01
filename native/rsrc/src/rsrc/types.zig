@@ -223,8 +223,8 @@ fn parameterRef(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
 
 fn event(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
     try c.int(u16, &v.unknown_0);
-    try c.int(u32, &v.unknown_2);
-    try c.int(u16, &v.unknown_6);
+    try c.int(u32, &v.code);
+    try c.int(u16, &v.source);
 }
 
 fn words(c: anytype, v: anytype) @TypeOf(c.*).Error!void {
