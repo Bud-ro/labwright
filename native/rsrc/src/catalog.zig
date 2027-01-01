@@ -2093,17 +2093,109 @@ test grow_pieces {
 
 pub const control_icon_at = 4;
 
+/// DRAFT: What LabVIEW draws for an icon constant whose frame part is drawn with LabVIEW's own image `image`: a frame 2
+/// pixels wide in the color of the constant's type around a box in `fill`, and over the box rows of `width` letters, `g`
+/// in the color of the type. The box lies in the middle of the constant's chrome part.
+pub const IconConstant = struct { image: i32, fill: u32, width: u8, letters: []const u8 };
+
+// TODO: the fill is white for the image of pi and 0xFFFFCC for the others held; which stored field or rule decides it
+// is not established.
+pub const icon_constants = [_]IconConstant{
+    .{ .image = -8000, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+        "        ggg " ++
+        "     g  g g " ++
+        "    gg  g g " ++
+        "   g g  g g " ++
+        "  g  gggg g " ++
+        " g        g " ++
+        "  g  gggggg " ++
+        "   g g      " ++
+        "    gg      " ++
+        "     g      " ++
+        "            " },
+    .{ .image = -8001, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+        "     ggg    " ++
+        "     g g    " ++
+        "     g g    " ++
+        "     g g    " ++
+        "     g g    " ++
+        "  gggg gggg " ++
+        "   g     g  " ++
+        "    g   g   " ++
+        "     g g    " ++
+        "      g     " ++
+        "            " },
+    .{ .image = -8003, .fill = 0xffffcc, .width = 14, .letters = "              " ++
+        " gg gg  gg gg " ++
+        " gg gg  gg gg " ++
+        " g  g    g  g " ++
+        "  g  g  g  g  " ++
+        "              " ++
+        "              " ++
+        "              " ++
+        "              " ++
+        "              " ++
+        "              " ++
+        "              " },
+    .{ .image = -8004, .fill = 0xffffff, .width = 12, .letters = "            " ++
+        "            " ++
+        "         g  " ++
+        "   gggggg   " ++
+        "  g g  g    " ++
+        "    g  g    " ++
+        "    g  g    " ++
+        "    g  g    " ++
+        "    g  g    " ++
+        "            " ++
+        "            " ++
+        "            " },
+    .{ .image = -8024, .fill = 0xffffcc, .width = 13, .letters = "             " ++
+        "             " ++
+        "  ggg     g  " ++
+        "  g g    g   " ++
+        "  ggg   g    " ++
+        "     g g     " ++
+        "      g      " ++
+        "     g g     " ++
+        "    g   ggg  " ++
+        "   g    g g  " ++
+        "  g     ggg  " ++
+        "             " ++
+        "             " },
+    .{ .image = -8025, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+        "  gg      g " ++
+        "  gg     g  " ++
+        "  gg    g   " ++
+        "gggggg g    " ++
+        " gggg g  gg " ++
+        "  gg g g gg " ++
+        "    g gg gg " ++
+        "   g gggggg " ++
+        "  g  gggggg " ++
+        " g    gg    " ++
+        "       g    " },
+    .{ .image = -8026, .fill = 0xffffcc, .width = 14, .letters = "              " ++
+        "              " ++
+        "   ggggg   g  " ++
+        "   g   gg g   " ++
+        "   g   g g    " ++
+        "   g   gggg   " ++
+        "   g   g  g   " ++
+        "   g  g   g   " ++
+        "   g g    g   " ++
+        "   gg     g   " ++
+        "   g      g   " ++
+        "  ggggggggg   " ++
+        " g            " ++
+        "              " },
+};
+
 /// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant, for a
 /// control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
 /// LabVIEW's own images `images` lists, which set the control's style. A PNG file, 30 pixels square for a panel terminal.
 pub const ControlIcon = struct { class: Object.Class, indicator: bool, role: PartRole = .frame, images: []const i32, png: Bytes };
 
 pub const control_icons = [_]ControlIcon{
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8000}, .png = .of(@embedFile("icons/icon_constant_8000.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8001}, .png = .of(@embedFile("icons/icon_constant_8001.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8003}, .png = .of(@embedFile("icons/icon_constant_8003.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8004}, .png = .of(@embedFile("icons/icon_constant_8004.png")) },
-    .{ .class = .icon_constant, .indicator = false, .images = &.{-8025}, .png = .of(@embedFile("icons/icon_constant_8025.png")) },
     .{ .class = .array, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
     .{ .class = .array, .indicator = true, .images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
     .{ .class = .cluster, .indicator = false, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_control.png")) },
@@ -2278,8 +2370,9 @@ pub const pattern_mid_tenths = 3;
 pub const pattern_light_tenths = 7;
 
 /// DRAFT: Every pattern a paint row draws: those of each role in its order, then the pictures of `grow_pieces`,
-/// `type_glyphs`, `terminal_frames`, `terminal_glyphs` and `terminal_pictures`, each in the order of its table.
-pub const patterns = named_patterns.values ++ lettered(GrowPiece, &grow_pieces) ++ lettered(TypeGlyph, &type_glyphs) ++ lettered(TerminalFrame, &terminal_frames) ++ lettered(TerminalGlyph, &terminal_glyphs) ++ lettered(TerminalPicture, &terminal_pictures);
+/// `type_glyphs`, `terminal_frames`, `terminal_glyphs`, `terminal_pictures` and `icon_constants`, each in the order of
+/// its table.
+pub const patterns = named_patterns.values ++ lettered(GrowPiece, &grow_pieces) ++ lettered(TypeGlyph, &type_glyphs) ++ lettered(TerminalFrame, &terminal_frames) ++ lettered(TerminalGlyph, &terminal_glyphs) ++ lettered(TerminalPicture, &terminal_pictures) ++ lettered(IconConstant, &icon_constants);
 
 /// DRAFT: The pictures of the rows of `rows` that hold one, as patterns.
 fn lettered(T: type, comptime rows: []const T) [pictured(T, rows)]Pattern {
@@ -2301,7 +2394,7 @@ fn pictured(T: type, comptime rows: []const T) usize {
 
 /// DRAFT: The place in `patterns` of the picture of row `k` of `rows`, one of the tables whose pictures it holds.
 pub fn patternOf(T: type, k: usize) u16 {
-    const tables = .{ .{ GrowPiece, &grow_pieces }, .{ TypeGlyph, &type_glyphs }, .{ TerminalFrame, &terminal_frames }, .{ TerminalGlyph, &terminal_glyphs }, .{ TerminalPicture, &terminal_pictures } };
+    const tables = .{ .{ GrowPiece, &grow_pieces }, .{ TypeGlyph, &type_glyphs }, .{ TerminalFrame, &terminal_frames }, .{ TerminalGlyph, &terminal_glyphs }, .{ TerminalPicture, &terminal_pictures }, .{ IconConstant, &icon_constants } };
     var base: usize = named_patterns.values.len;
     inline for (tables) |t| {
         if (t[0] == T) {

@@ -1146,7 +1146,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     const c = color.stored() orelse return;
     switch (o.class) {
         .array, .cluster, .type_definition => return,
-        .icon_constant => return iconConstant(gpa, out, o),
+        .icon_constant => return iconConstant(gpa, out, o, color),
         else => {},
     }
     if (o.owner) |a| if (a.class == .array and isIndex(a, o)) return;
@@ -1188,22 +1188,30 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     }
 }
 
-/// DRAFT: The row of icon constant `o` that draws the picture of `catalog.control_icons` for the image of its chrome
-/// part in the middle of that part, a pixel it cannot split left on its right and on its top; none where the picture is not held.
-fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+/// DRAFT: The rows of icon constant `o` that draw what `catalog.icon_constants` gives for the image of its frame part,
+/// in the middle of its chrome part, in `color`, the color of its type: its frame, its box and its letters.
+fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, color: model.Color) error{OutOfMemory}!void {
+    const image = partImage(o, .frame);
+    const n = for (catalog.icon_constants, 0..) |x, k| {
+        if (x.image == image) break k;
+    } else return;
+    const x = catalog.icon_constants[n];
     for (o.as.control.parts.items()) |q| {
         if (q.class != .chrome or !bounded(q)) continue;
-        for (catalog.control_icons, 0..) |x, k| {
-            if (x.class != o.class or std.mem.findScalar(i32, x.images, partImage(o, x.role)) == null) continue;
-            const size = png.size(x.png.items()).?;
-            const w: i16 = @intCast(size.width);
-            const h: i16 = @intCast(size.height);
-            const left: i16 = @intCast(q.area.left + @divTrunc(width(q.area) - w, 2));
-            const bottom: i16 = @intCast(q.area.bottom - @divTrunc(height(q.area) - h, 2));
-            return out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(k), .rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom } });
-        }
+        const k = catalog.patternOf(catalog.IconConstant, n);
+        const glyph = catalog.patterns[k];
+        const w: i16 = glyph.width + 2 * icon_constant_frame;
+        const h: i16 = glyph.height() + 2 * icon_constant_frame;
+        const left: i16 = @intCast(q.area.left + @divTrunc(width(q.area) - w, 2));
+        const bottom: i16 = @intCast(q.area.bottom - @divTrunc(height(q.area) - h, 2));
+        const box: Rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom };
+        try fill(gpa, out, o, box, color.stored() orelse return);
+        try fill(gpa, out, o, inset(box, icon_constant_frame), x.fill);
+        return placedAt(gpa, out, o, k, left + icon_constant_frame, bottom - h + icon_constant_frame, color, .{});
     }
 }
+
+const icon_constant_frame = 2;
 
 /// DRAFT: The value a constant gives control `o`: the constant's value where the constant holds it, else the member
 /// of the value of the cluster whose member list names it, in its place there.
