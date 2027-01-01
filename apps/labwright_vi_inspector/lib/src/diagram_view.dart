@@ -348,8 +348,6 @@ const Color kBdPrimitiveNodeFill = Color(0xFFFBEEC2);
 const Color kBdTextNodeBand = Color(0xFF7F7F7F);
 const double kBdTextNodeEdge = 7;
 
-const Color kBdUnknownTerminalFill = Color(0xFFD8D8D8);
-
 const Color kBdWireColor = Color(0xFF2B2B2B);
 
 const Color kBdTunnelBorder = Color(0xFF444444);
@@ -413,11 +411,6 @@ bool bdErrorStripe(int x, int y, int phase) {
   return m == 1 || m == 2;
 }
 
-final Map<int, String> _terminalTexts = {
-  for (final row in lwCatalog.typeCodes)
-    if (row.terminalText.isNotEmpty) row.code.value: row.terminalText,
-};
-
 int _dimChannel(int c) => math.min(_channelMax, _disabledFloor + (c >> 1));
 
 Color bdDimDisabled(Color color) {
@@ -456,13 +449,6 @@ const Map<LwWireLook, int> kBdWireCyclePhase = {
   final band = lwCatalog.wireBands[look.index];
   return (band.top, band.bottom);
 }
-
-const Map<String, (int, int, List<String>)> kBdRadixMarkerGlyphs = {
-  'x': (1, 5, ['#..#', '.##.', '.##.', '#..#']),
-  'X': (1, 5, ['#..#', '.##.', '.##.', '#..#']),
-  'b': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
-  'B': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
-};
 
 String? _primDetail(SceneObject object) => switch (object.primResId) {
   null => null,
@@ -1246,20 +1232,15 @@ class BdDiagramPainter extends CustomPainter {
       _drawAlignmentGrid(canvas, size, spacing);
     }
 
-    final arrayShellOids = {
-      for (final o in objects)
-        if (o.cls == LwObjectClass.numeric && o.parentOid != null) o.parentOid!,
-    };
     final stampedIcons = <({Rect dst, int row})>[];
     for (final item in scene.paint) {
-      _paintItem(canvas, item, arrayShellOids, stampedIcons);
+      _paintItem(canvas, item, stampedIcons);
     }
   }
 
   void _paintItem(
     Canvas canvas,
     LwPaint item,
-    Set<int> arrayShellOids,
     List<({Rect dst, int row})> stampedIcons, {
     (LwColor, Color)? recolor,
   }) {
@@ -1272,6 +1253,10 @@ class BdDiagramPainter extends CustomPainter {
         _paintLabelBacking(canvas, object);
         return;
       case LwPaintPart.text:
+        if (_constantValueOf(object, item) case final value?) {
+          _paintConstantValue(canvas, item, value);
+          return;
+        }
         if (flags.cell) {
           if (object.cls != LwObjectClass.textLabel) return;
           final area = item.object.area;
@@ -1280,15 +1265,15 @@ class BdDiagramPainter extends CustomPainter {
             (item.rect.left - area.left).toDouble(),
             (item.rect.top - area.top).toDouble(),
           );
-          _paintCaption(canvas, object);
+          _paintCaption(canvas, object, _rgbOf(item.color));
           canvas.restore();
           return;
         }
         if (_rowTextOf(object) case final text?) {
           _paintRowText(canvas, item, text);
-        } else if (_indexShown(object) case final index?) {
+        } else if (_showsIndex(object)) {
           final run = _layoutText(
-            '$index',
+            '${item.element}',
             color: _dimFor(object.oid, Colors.black),
             maxLines: 1,
           );
@@ -1299,7 +1284,7 @@ class BdDiagramPainter extends CustomPainter {
             Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
           );
         } else {
-          _paintCaption(canvas, object);
+          _paintCaption(canvas, object, _rgbOf(item.color));
         }
         return;
       case LwPaintPart.arrow:
@@ -1328,7 +1313,7 @@ class BdDiagramPainter extends CustomPainter {
         _paintRowArrow(canvas, item);
         return;
       case LwPaintPart.element:
-        _paintElementCell(canvas, item, arrayShellOids, stampedIcons);
+        _paintElementCell(canvas, item, stampedIcons);
         return;
       case LwPaintPart.icon:
         if (subViIcons[object.oid] case final icon?) {
@@ -1439,7 +1424,6 @@ class BdDiagramPainter extends CustomPainter {
         return;
       case LwPaintPart.whole:
     }
-    if (flags.shellWrap) return;
     if (flags.glyph) {
       _paintGlyph(canvas, item);
       return;
@@ -1466,12 +1450,7 @@ class BdDiagramPainter extends CustomPainter {
       case SceneRole.decoration || SceneRole.wire:
         break;
       case SceneRole.structure:
-        _paintStructure(
-          canvas,
-          object,
-          painted,
-          arrayShellOids: arrayShellOids,
-        );
+        break;
       case SceneRole.unknown ||
           SceneRole.frame ||
           SceneRole.node ||
@@ -1549,11 +1528,9 @@ class BdDiagramPainter extends CustomPainter {
   void _paintElementCell(
     Canvas canvas,
     LwPaint cell,
-    Set<int> arrayShellOids,
     List<({Rect dst, int row})> stampedIcons,
   ) {
     final element = scene.table.of(cell.object)!;
-    if (element.cls == LwObjectClass.numeric) return;
     bool under(SceneObject? o) {
       for (; o != null; o = scene.table.parentOf(o)) {
         if (identical(o, element)) return true;
@@ -1580,7 +1557,6 @@ class BdDiagramPainter extends CustomPainter {
       _paintItem(
         canvas,
         p,
-        arrayShellOids,
         stampedIcons,
         recolor: own == null || color == null ? null : (own, color),
       );
@@ -1657,18 +1633,6 @@ class BdDiagramPainter extends CustomPainter {
       item.flags,
       item.flags.disabled && !wireDisabled ? bdDimDisabled(color) : color,
     );
-  }
-
-  void _paintStructure(
-    Canvas canvas,
-    SceneObject object,
-    Color? painted, {
-    required Set<int> arrayShellOids,
-  }) {
-    if (object.cls == LwObjectClass.array &&
-        arrayShellOids.contains(object.oid)) {
-      _drawArrayConstantShell(canvas, object, painted);
-    }
   }
 
   Rect _paintRect(LwPaint item) => Rect.fromLTRB(
@@ -1757,6 +1721,41 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
+  /// The value the display [object] of a numeric under a constant shows in the cell of [row]: the element of the
+  /// constant's array the row names, the default of the type past its last, or the constant's number.
+  num? _constantValueOf(SceneObject object, LwPaint row) {
+    if (object.cls != LwObjectClass.numericDisplay || _showsIndex(object)) {
+      return null;
+    }
+    SceneConstant? constant;
+    for (SceneObject? o = object; o != null; o = scene.table.parentOf(o)) {
+      if (o.constant case final c?) {
+        constant = c;
+        break;
+      }
+    }
+    if (constant == null) return null;
+    if (sceneArrayNumbers(constant) case final values?) {
+      return row.element < values.length ? values[row.element] : 0;
+    }
+    return constant.numeric;
+  }
+
+  void _paintConstantValue(Canvas canvas, LwPaint item, num value) {
+    final rect = _paintRect(item);
+    final run = _layoutText(
+      formatConstantValue(value, item.object.part?.formatStyle),
+      color: _dimFor(item.object.oid, _rgbOf(item.color) ?? Colors.black),
+      maxLines: 1,
+    );
+    _paintText(
+      canvas,
+      run,
+      Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
+      clip: rect,
+    );
+  }
+
   void _paintLabelBacking(Canvas canvas, SceneObject object) {
     final rect = _rectOf(object);
     final backing = bdDecodedColor(object.background!);
@@ -1771,11 +1770,10 @@ class BdDiagramPainter extends CustomPainter {
   void _paintSolid(Canvas canvas, SceneObject object, Color? painted) {
     final rect = _rectOf(object);
     switch (object.role) {
-      case SceneRole.terminal:
-        _paintTerminal(canvas, object, rect, painted);
       case SceneRole.node:
         _paintNode(canvas, object, rect, painted);
-      case SceneRole.unknown ||
+      case SceneRole.terminal ||
+          SceneRole.unknown ||
           SceneRole.structure ||
           SceneRole.frame ||
           SceneRole.terminalCluster ||
@@ -1784,205 +1782,6 @@ class BdDiagramPainter extends CustomPainter {
           SceneRole.control ||
           SceneRole.part:
         break;
-    }
-  }
-
-  String? _constValueText(SceneObject object) {
-    if (object.role != SceneRole.terminal) return null;
-    final bounds = object.bounds;
-    if (bounds == null || bounds.width <= 0 || bounds.height <= 0) return null;
-    final constant = scene.table.parentOf(object)?.constant;
-    final value = constant?.numeric;
-    return value == null ? null : formatConstantValue(value, constant!.format);
-  }
-
-  /// A terminal box, drawn in the color [painted] the paint list gives it where it gives one.
-  void _paintTerminal(
-    Canvas canvas,
-    SceneObject object,
-    Rect rect,
-    Color? painted,
-  ) {
-    final isIndicator = object.indicator;
-    final constValue = _constValueText(object);
-    final box = rect;
-    final shellParent = scene.table.parentOf(object);
-    final boolValue = shellParent?.constant?.boolean;
-    if (boolValue != null && box.width == 16 && box.height == 14) {
-      _drawBoolConstant(
-        canvas,
-        box,
-        boolValue,
-        disabled: disabledOids.contains(object.oid),
-      );
-      return;
-    }
-    final typed = painted != null || object.foreground != null;
-    final tint = _dimFor(
-      object.oid,
-      painted ?? bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill,
-    );
-    final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
-    if (object.cls == LwObjectClass.numeric &&
-        shellParent?.cls == LwObjectClass.array) {
-      return;
-    }
-    if (isIndicator == true) {
-      canvas.drawRect(
-        box,
-        Paint()
-          ..color = border
-          ..isAntiAlias = false,
-      );
-      canvas.drawRect(
-        box.deflate(1),
-        Paint()
-          ..color = Colors.white
-          ..isAntiAlias = false,
-      );
-    } else {
-      canvas.drawRect(box, Paint()..color = Colors.white);
-      canvas.drawRect(
-        box.deflate(1),
-        Paint()
-          ..color = border
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-      if (object.cls == LwObjectClass.string && box.width > 8) {
-        canvas.drawRect(
-          Rect.fromLTWH(box.left, box.top, 4, box.height),
-          _solidNoAa(border),
-        );
-      }
-      if (object.cls == LwObjectClass.path &&
-          box.width > 14 &&
-          box.height >= 17) {
-        const glyphRows = [
-          '####..',
-          '#..#..',
-          '#..#..',
-          '####..',
-          '...#..',
-          '...#..',
-          '..####',
-          '..#..#',
-          '..#..#',
-          '..####',
-        ];
-        final ink = _solidNoAa(border);
-        for (var r = 0; r < glyphRows.length; r++) {
-          for (var c = 0; c < glyphRows[r].length; c++) {
-            if (glyphRows[r].codeUnitAt(c) != 0x23) continue;
-            canvas.drawRect(
-              Rect.fromLTWH(box.left + 3 + c, box.top + 4 + r, 1, 1),
-              ink,
-            );
-          }
-        }
-      }
-    }
-    final isConstant =
-        constValue != null || shellParent?.cls == LwObjectClass.constant;
-    if (isIndicator != true &&
-        !isConstant &&
-        box.width > 10 &&
-        box.height > 10) {
-      canvas.drawRect(
-        box.deflate(3.5),
-        Paint()
-          ..color = border
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0,
-      );
-    }
-    if (isIndicator != null && box.height >= 12 && box.width >= 12) {
-      final indicator = isIndicator == true;
-      final cy = box.center.dy;
-      final double tipX;
-      if (indicator) {
-        tipX = box.left + 7;
-      } else {
-        tipX = box.right - 3;
-      }
-      final shade = Rect.fromLTRB(
-        indicator ? box.left + 3 : box.right - 10,
-        box.top + 4,
-        indicator ? box.left + 10 : box.right - 3,
-        box.bottom - 4,
-      );
-      canvas.drawRect(shade, Paint()..color = tint.withValues(alpha: 0.25));
-      final tri = Path()
-        ..moveTo(tipX - 3, cy - 3.5)
-        ..lineTo(tipX, cy)
-        ..lineTo(tipX - 3, cy + 3.5)
-        ..close();
-      canvas.drawPath(
-        tri,
-        Paint()
-          ..color = _dimFor(object.oid, Colors.black).withValues(alpha: 0.87),
-      );
-    }
-    var hasRadixMarker = false;
-    if (constValue != null) {
-      final marker =
-          kBdRadixMarkerGlyphs[formatConversion(shellParent?.constant?.format)];
-      final radixPart = marker == null
-          ? null
-          : scene.table
-                .childrenOf(object)
-                .where(
-                  (part) =>
-                      part.cls == LwObjectClass.controlPart &&
-                      part.bounds != null,
-                )
-                .firstOrNull;
-      if (marker != null && radixPart != null) {
-        final (dx, dy, rows) = marker;
-        final corner = radixPart.bounds!.shift(-origin).topLeft;
-        hasRadixMarker = true;
-        final ink = _solidNoAa(tint);
-        for (var r = 0; r < rows.length; r++) {
-          for (var c = 0; c < rows[r].length; c++) {
-            if (rows[r].codeUnitAt(c) != 0x23) continue;
-            canvas.drawRect(
-              Rect.fromLTWH(corner.dx + dx + c, corner.dy + dy + r, 1, 1),
-              ink,
-            );
-          }
-        }
-      }
-    }
-    if (constValue != null && box.width >= 12 && box.height >= 12) {
-      final run = _layoutText(
-        constValue,
-        color: _dimFor(object.oid, Colors.black),
-        maxLines: 1,
-      );
-      _paintText(
-        canvas,
-        run,
-        Offset(box.right - 4 - run.width, bdCenteredTextTop(box, run.height)),
-        clip: box.deflate(hasRadixMarker ? 2 : 1),
-      );
-    }
-    final glyph =
-        constValue != null ||
-            object.typeCode == null ||
-            (shellParent?.cls == LwObjectClass.constant &&
-                sceneDrawnConstText(shellParent) != null)
-        ? null
-        : _terminalTexts[object.typeCode!];
-    if (glyph != null &&
-        box.width >= 6.0 * glyph.length + 10 &&
-        box.height >= 13) {
-      final run = _layoutText(
-        glyph,
-        color: border,
-        fontSize: 8.5,
-        fontWeight: FontWeight.w700,
-      );
-      _paintText(canvas, run, bdCenteredTextAnchor(box, run.size));
     }
   }
 
@@ -2193,19 +1992,16 @@ class BdDiagramPainter extends CustomPainter {
     return distance.isFinite ? distance : null;
   }
 
-  /// The index of the element an array under a constant shows first, where [object] is the display of its index.
-  int? _indexShown(SceneObject object) {
+  /// Whether [object] is the display of an index of an array.
+  bool _showsIndex(SceneObject object) {
     final index = scene.table.parentOf(object);
     final array = index == null ? null : scene.table.parentOf(index);
-    if (object.cls != LwObjectClass.numericDisplay ||
-        array?.cls != LwObjectClass.array ||
-        array!.model.control?.ddoRef == index!.model) {
-      return null;
-    }
-    return scene.table.parentOf(array)?.constant?.firstShown ?? 0;
+    return object.cls == LwObjectClass.numericDisplay &&
+        array?.cls == LwObjectClass.array &&
+        array!.model.control?.ddoRef != index!.model;
   }
 
-  void _paintCaption(Canvas canvas, SceneObject object) {
+  void _paintCaption(Canvas canvas, SceneObject object, Color? ink) {
     {
       final selector = object.cls == LwObjectClass.caseSelectorLabel;
       if (selector || object.cls == LwObjectClass.textLabel) {
@@ -2247,7 +2043,7 @@ class BdDiagramPainter extends CustomPainter {
           text,
           color: _dimFor(
             object.oid,
-            bdDecodedColor(object.foreground) ?? Colors.black,
+            ink ?? bdDecodedColor(object.foreground) ?? Colors.black,
           ),
           fontSize: fontSize,
           fontWeight: object.labelBold ? FontWeight.w700 : FontWeight.w400,
@@ -2295,7 +2091,7 @@ class BdDiagramPainter extends CustomPainter {
       if (rect.width < 26 || rect.height < 11) return;
       final textColor = _dimFor(
         object.oid,
-        bdDecodedColor(object.foreground) ?? Colors.black,
+        ink ?? bdDecodedColor(object.foreground) ?? Colors.black,
       );
       final run = _layoutText(text, color: textColor, maxLines: 1);
       _paintText(
@@ -2492,193 +2288,6 @@ class BdDiagramPainter extends CustomPainter {
         _strokeRun(canvas, fill, style, horizontal, runLo, runHi, cross);
       }
     }
-  }
-
-  void _drawArrayConstantShell(
-    Canvas canvas,
-    SceneObject shell,
-    Color? painted,
-  ) {
-    final children = scene.table.childrenOf(shell).toList();
-    SceneObject? element;
-    for (final c in children) {
-      if (c.cls != LwObjectClass.numeric) continue;
-      if (c.bounds != null &&
-          (element == null || c.bounds!.right > element.bounds!.right)) {
-        element = c;
-      }
-    }
-    final tint = _dimFor(shell.oid, painted ?? Colors.black);
-    final fill = _solidNoAa(tint);
-    void border(Rect b) {
-      final l = b.left - origin.dx;
-      final t = b.top - origin.dy;
-      final w = b.width;
-      final h = b.height;
-      if (w <= 0 || h <= 0) return;
-      canvas.drawRect(Rect.fromLTWH(l, t, w, 1), fill);
-      canvas.drawRect(Rect.fromLTWH(l, t + h - 1, w, 1), fill);
-      canvas.drawRect(Rect.fromLTWH(l, t, 1, h), fill);
-      canvas.drawRect(Rect.fromLTWH(l + w - 1, t, 1, h), fill);
-    }
-
-    final firstShown = scene.table.parentOf(shell)?.constant?.firstShown ?? 0;
-    final white = _solidNoAa(Colors.white);
-    for (final b in scene.table.shellWraps[shell.oid] ?? const <Rect>[]) {
-      canvas.drawRect(b.shift(-origin), white);
-      border(b);
-    }
-    if (element == null) return;
-    final cell = element.bounds!;
-    final cellW = cell.width.toInt(), cellH = cell.height.toInt();
-    if (cellW <= 0 || cellH <= 0) return;
-    final cells = <(Rect, Color?)>[];
-    for (final p in scene.paint) {
-      if (p.object != element.model) continue;
-      if (p.part == LwPaintPart.element) {
-        cells.add((sceneRect(p.rect), _rgbOf(p.color)));
-      } else if (p.part == LwPaintPart.whole) {
-        cells.add((cell, _rgbOf(p.color)));
-      }
-    }
-    if (cells.isEmpty) return;
-    final left = cells.map((c) => c.$1.left).reduce(math.min);
-    final top = cells.map((c) => c.$1.top).reduce(math.min);
-    final constant = scene.table.parentOf(shell)?.constant;
-    final values = sceneArrayNumbers(constant);
-    final dims = sceneArrayDims(constant);
-    final format = constant?.format;
-    final marker = kBdRadixMarkerGlyphs[formatConversion(format)];
-    var radixDx = 2, radixDy = 3;
-    for (final part in scene.table.childrenOf(element)) {
-      if (part.cls == LwObjectClass.controlPart && part.bounds != null) {
-        radixDx = (part.bounds!.left - cell.left).toInt();
-        radixDy = (part.bounds!.top - cell.top).toInt();
-      }
-    }
-    final windowStart = dims != null && dims.length >= 2 ? 0 : firstShown;
-    for (final (rect, color) in cells) {
-      final i = (rect.left - left).toInt() ~/ cellW;
-      final j = (rect.top - top).toInt() ~/ cellH;
-      final index = dims != null && dims.length >= 2
-          ? j * dims.last + i
-          : windowStart + i + j;
-      final value =
-          values != null &&
-              index < values.length &&
-              (dims == null || dims.length < 2 || i < dims.last)
-          ? values[index]
-          : null;
-      _drawArrayCell(
-        canvas,
-        shellOid: shell.oid,
-        cell: rect.shift(-origin),
-        tint: tint,
-        ring: _dimFor(shell.oid, color ?? tint),
-        value: value,
-        empty: values != null && value == null,
-        format: format,
-        marker: marker,
-        radixDx: radixDx,
-        radixDy: radixDy,
-      );
-    }
-  }
-
-  void _drawArrayCell(
-    Canvas canvas, {
-    required int shellOid,
-    required Rect cell,
-    required Color tint,
-    required Color ring,
-    required num? value,
-    required bool empty,
-    required String? format,
-    required (int, int, List<String>)? marker,
-    required int radixDx,
-    required int radixDy,
-  }) {
-    final outer = Rect.fromLTRB(
-      cell.left - 1,
-      cell.top - 1,
-      cell.right + 1,
-      cell.bottom + 1,
-    );
-    canvas.drawRect(outer, Paint()..color = Colors.white);
-    final ringFill = _solidNoAa(ring);
-    canvas.drawRect(
-      Rect.fromLTWH(outer.left, outer.top, outer.width, 3),
-      ringFill,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(outer.left, outer.bottom - 3, outer.width, 3),
-      ringFill,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(outer.left, outer.top, 3, outer.height),
-      ringFill,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(outer.right - 3, outer.top, 3, outer.height),
-      ringFill,
-    );
-    if (empty) {
-      final pure = _solidNoAa(tint);
-      canvas.drawRect(
-        Rect.fromLTWH(outer.left, outer.top, outer.width, 1),
-        pure,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(outer.left, outer.bottom - 1, outer.width, 1),
-        pure,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(outer.left, outer.top, 1, outer.height),
-        pure,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(outer.right - 1, outer.top, 1, outer.height),
-        pure,
-      );
-    }
-    if (marker != null && (value != null || empty)) {
-      final (gx, gy, glyphRows) = marker;
-      final ink = _solidNoAa(ring);
-      for (var r = 0; r < glyphRows.length; r++) {
-        for (var c = 0; c < glyphRows[r].length; c++) {
-          if (glyphRows[r].codeUnitAt(c) != 0x23) continue;
-          canvas.drawRect(
-            Rect.fromLTWH(
-              cell.left + radixDx + gx + c,
-              cell.top + radixDy + gy + r,
-              1,
-              1,
-            ),
-            ink,
-          );
-        }
-      }
-    }
-    final text = value != null
-        ? formatConstantValue(value, format)
-        : empty
-        ? '0'
-        : null;
-    if (text == null || cell.width < 10 || cell.height < 12) return;
-    final ink = _dimFor(
-      shellOid,
-      empty ? bdDimDisabled(Colors.black) : Colors.black,
-    );
-    final run = _layoutText(text, color: ink, maxLines: 1);
-    _paintText(
-      canvas,
-      run,
-      Offset(
-        cell.left + (marker != null ? 9 : 3),
-        bdCenteredTextTop(cell, run.height),
-      ),
-      clip: cell,
-    );
   }
 
   void _drawWireJunctionDot(
@@ -3148,56 +2757,6 @@ class BdDiagramPainter extends CustomPainter {
         on: letter,
       );
     }
-  }
-
-  static const _boolFalseBlock = [
-    '################',
-    '################',
-    '##............##',
-    '##............##',
-    '##....#####...##',
-    '##....##......##',
-    '##....####....##',
-    '##....##......##',
-    '##....##......##',
-    '##....##......##',
-    '##............##',
-    '##............##',
-    '################',
-    '################',
-  ];
-  static const _boolTrueBlock = [
-    '################',
-    '################',
-    '##............##',
-    '##.##########.##',
-    '##.##......##.##',
-    '##.####..####.##',
-    '##.####..####.##',
-    '##.####..####.##',
-    '##.####..####.##',
-    '##.####..####.##',
-    '##.##########.##',
-    '##............##',
-    '################',
-    '################',
-  ];
-
-  void _drawBoolConstant(
-    Canvas canvas,
-    Rect box,
-    bool value, {
-    bool disabled = false,
-  }) {
-    Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    canvas.drawRect(box, _solidNoAa(dim(Colors.white)));
-    _stampBitmap(
-      canvas,
-      _solidNoAa(dim(style.booleanGreen)),
-      value ? _boolTrueBlock : _boolFalseBlock,
-      box.left,
-      box.top,
-    );
   }
 
   void _drawLoopGlyphTerminal(

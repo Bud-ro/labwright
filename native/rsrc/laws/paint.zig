@@ -85,7 +85,7 @@ fn constantBodies(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     if (d.root == null) return ctx.skip();
     for (d.paint.items(), 0..) |p, k| {
         const o = p.object;
-        if (p.part != .whole or p.flags.shell_wrap or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.tree.Rect{}) or !underConstant(o)) continue;
+        if (p.part != .whole or p.flags.glyph or p.flags.wire_terminal or std.meta.eql(o.bounds, lw.tree.Rect{}) or !underConstant(o)) continue;
         var found: ?*const lw.tree.Object = null;
         heap.eachChild(o, &found, firstLabel);
         const label = found orelse continue;

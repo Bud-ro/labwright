@@ -2090,12 +2090,19 @@ pub const control_icon_at = 4;
 pub const icon_glyph_left = 12;
 pub const icon_glyph_top = 30;
 
-/// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-/// front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
-/// LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.
+/// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant, for a
+/// control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
+/// LabVIEW's own images `images` lists, which set the control's style. A PNG file, 30 pixels square for a panel terminal.
 pub const ControlIcon = struct { class: Object.Class, indicator: bool, role: PartRole = .frame, images: []const i32, png: Bytes };
 
 pub const control_icons = [_]ControlIcon{
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8000}, .png = .of(@embedFile("icons/icon_constant_8000.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8001}, .png = .of(@embedFile("icons/icon_constant_8001.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8002}, .png = .of(@embedFile("icons/icon_constant_8002.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8003}, .png = .of(@embedFile("icons/icon_constant_8003.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8004}, .png = .of(@embedFile("icons/icon_constant_8004.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8024}, .png = .of(@embedFile("icons/icon_constant_8024.png")) },
+    .{ .class = .icon_constant, .indicator = false, .images = &.{-8025}, .png = .of(@embedFile("icons/icon_constant_8025.png")) },
     .{ .class = .array, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
     .{ .class = .array, .indicator = true, .images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
     .{ .class = .cluster, .indicator = false, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_control.png")) },
@@ -2254,8 +2261,10 @@ pub const Pattern = struct {
     /// disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
     /// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
     /// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and
-    /// decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data };
+    /// decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure;
+    /// the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true,
+    /// the arrows in the lesser chrome part of a ring constant, and the corner of the control of a type definition a constant holds.
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2454,6 +2463,76 @@ pub const patterns = [_]Pattern{
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
+    .{ .role = .type_definition_corner, .width = 9, .letters = "gggggggg." ++
+        "ggggggg. " ++
+        "gggggg.  " ++
+        "ggggg.   " ++
+        "gggg.    " ++
+        "ggg.     " ++
+        "gg.      " ++
+        "g.       " ++
+        ".        " },
+    .{ .role = .ring_arrows, .width = 9, .letters = "         " ++
+        "   g g   " ++
+        "  gg gg  " ++
+        " ggg ggg " ++
+        "  gg gg  " ++
+        "   g g   " ++
+        "         " },
+    .{ .role = .radix_hex, .width = 4, .letters = "g  g" ++
+        " gg " ++
+        " gg " ++
+        "g  g" },
+    .{ .role = .radix_decimal, .width = 4, .letters = "   g" ++
+        "   g" ++
+        " ggg" ++
+        "g  g" ++
+        "g  g" ++
+        " ggg" },
+    .{ .role = .radix_binary, .width = 4, .letters = "g   " ++
+        "g   " ++
+        "ggg " ++
+        "g  g" ++
+        "g  g" ++
+        "ggg " },
+    .{ .role = .path, .width = 6, .letters = "gggg  " ++
+        "g  g  " ++
+        "g  g  " ++
+        "gggg  " ++
+        "   g  " ++
+        "   g  " ++
+        "  gggg" ++
+        "  g  g" ++
+        "  g  g" ++
+        "  gggg" },
+    .{ .role = .boolean_false, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg............gg" ++
+        "gg............gg" ++
+        "gg....ggggg...gg" ++
+        "gg....gg......gg" ++
+        "gg....gggg....gg" ++
+        "gg....gg......gg" ++
+        "gg....gg......gg" ++
+        "gg....gg......gg" ++
+        "gg............gg" ++
+        "gg............gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
+    .{ .role = .boolean_true, .width = 16, .letters = "gggggggggggggggg" ++
+        "gggggggggggggggg" ++
+        "gg............gg" ++
+        "gg.gggggggggg.gg" ++
+        "gg.gg......gg.gg" ++
+        "gg.gggg..gggg.gg" ++
+        "gg.gggg..gggg.gg" ++
+        "gg.gggg..gggg.gg" ++
+        "gg.gggg..gggg.gg" ++
+        "gg.gggg..gggg.gg" ++
+        "gg.gggggggggg.gg" ++
+        "gg............gg" ++
+        "gggggggggggggggg" ++
+        "gggggggggggggggg" },
 };
 
 /// DRAFT: The row of `patterns` that plays `role`.
@@ -2472,6 +2551,12 @@ pub fn pattern(role: Pattern.Role) u16 {
         if (p.role == role) return @intCast(k);
     }
     unreachable;
+}
+
+/// DRAFT: The rows of the pattern that plays `role`.
+pub fn patternHeight(role: Pattern.Role) i32 {
+    const p = patterns[pattern(role)];
+    return @intCast(p.letters.len / p.width);
 }
 
 /// DRAFT: The pages LabVIEW draws behind the front page of a For Loop, from the last, each moved this many pixels

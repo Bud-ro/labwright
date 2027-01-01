@@ -709,6 +709,15 @@ fn targetRect(o: *const Object) Rect {
 
 /// DRAFT: The part of `o`, a control under a constant, that shows its value: its item list where it has one, else
 /// its numeric display; null where it has neither.
+/// DRAFT: The display of ring `o` where it shows one, its numeric display lying inside its area.
+fn ringDisplay(o: *const Object) ?*const Object {
+    if (o.class != .enum_ring) return null;
+    for (o.as.control.parts.items()) |q| {
+        if (q.class == .numeric_display and bounded(q) and contains(o.area, q.area)) return q;
+    }
+    return null;
+}
+
 fn valueShown(o: *const Object) ?*const Object {
     var display: ?*const Object = null;
     for (o.as.control.parts.items()) |p| {
@@ -731,9 +740,11 @@ fn isNode(o: *const Object) bool {
     return o.kind.is(model.Node);
 }
 
-/// DRAFT: The rectangles an array shell wraps its elements in: the decorations of the array that no other of its
-/// decorations holds wholly and that hold no numeric of a smaller box than the largest decoration holding it.
-fn shellWraps(rows: []const Row, at: u32, disabled: bool, out: *std.ArrayList(Paint), gpa: std.mem.Allocator) error{OutOfMemory}!void {
+/// DRAFT: The fills of the rectangles an array shell wraps its elements in, white inside a line in `color`: the decorations
+/// of the array that no other of its decorations holds wholly and that hold no numeric of a smaller box than the largest
+/// decoration holding it.
+fn shellWraps(rows: []const Row, at: u32, color: model.Color, out: *std.ArrayList(Paint), gpa: std.mem.Allocator) error{OutOfMemory}!void {
+    const c = color.stored() orelse return;
     const row = rows[at];
     wraps: for (rows[at + 1 .. row.end], at + 1..) |w, wi| {
         if (w.parent != at or w.object.class != .chrome or !bounded(w.object)) continue;
@@ -744,7 +755,8 @@ fn shellWraps(rows: []const Row, at: u32, disabled: bool, out: *std.ArrayList(Pa
             if (ki != wi and k.object.class == .chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
             if (k.object.class == .numeric and contains(wrap, b) and area(wrap) < largestHolder(rows, at, b)) continue :wraps;
         }
-        try out.append(gpa, .{ .object = row.object, .flags = .{ .disabled = disabled, .shell_wrap = true }, .rect = wrap });
+        try fill(gpa, out, row.object, wrap, pure_white);
+        try ring(gpa, out, row.object, wrap, 1, c);
     }
 }
 
@@ -822,7 +834,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         p.color = if (rows[at].constant != none) constantColor(p.object) else frameBackground(p.object);
         try out.append(gpa, p);
         if (rows[at].object.class == .array) {
-            try shellWraps(rows, at, rows[at].flags.disabled, out, gpa);
+            try shellWraps(rows, at, p.color, out, gpa);
             try elementCells(gpa, out, p.object, rows[at].flags.disabled);
             if (rows[at].constant != none) try arrayIndexes(gpa, out, p.object, p.color);
         }
@@ -909,6 +921,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 try gripChevron(gpa, p.object, out);
             }
             if (p.object.class == .polymorphic_selector) try selectorFills(gpa, p.object, out);
+            if (rows[x.at].constant != none and p.object.kind == .control) try constantBox(gpa, out, p.object, p.color);
             if (rows[x.at].constant != none and (p.object.class == .enum_ring or p.object.class == .io_name)) try arrowFills(gpa, p.object, p.color, out);
         }
     }
@@ -936,13 +949,19 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         }
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
         if (rows[at].constant != none and rows[at].object.kind == .control) {
-            if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
+            const off: Flags = .{ .disabled = rows[at].flags.disabled };
+            if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area, .element = elementShown(rows[at].object) });
+            if (ringDisplay(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area });
             if (rows[at].object.class == .array and phaseOf(rows, at) == .structure) {
                 const a = rows[at].object;
+                const first = a.as.control.index_values.items();
+                var dim: usize = 0;
                 for (a.as.control.parts.items()) |index| {
                     if (!isIndex(a, index)) continue;
+                    const shown: u32 = if (dim < first.len) @intCast(@max(first[dim], 0)) else 0;
+                    dim += 1;
                     for (index.as.control.parts.items()) |d| {
-                        if (d.class == .numeric_display) try out.append(gpa, .{ .object = d, .part = .text, .rect = d.area });
+                        if (d.class == .numeric_display) try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area, .element = shown });
                     }
                 }
             }
@@ -959,10 +978,20 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
         try out.append(gpa, p);
     }
     const end = out.items.len;
+    var dropped: std.ArrayList(usize) = .empty;
+    defer dropped.deinit(gpa);
     for (order) |at| {
         if (rows[at].constant == none or rows[at].object.class != .array or phaseOf(rows, at) != .structure) continue;
-        try cellTexts(gpa, out, rows[at].object, texts, end);
+        try cellTexts(gpa, out, rows[at].object, texts, end, &dropped);
     }
+    std.mem.sortUnstable(usize, dropped.items, {}, std.sort.asc(usize));
+    var unique: usize = 0;
+    for (dropped.items) |k| {
+        if (unique > 0 and dropped.items[unique - 1] == k) continue;
+        dropped.items[unique] = k;
+        unique += 1;
+    }
+    out.orderedRemoveMany(dropped.items[0..unique]);
 }
 
 /// DRAFT: The backing rows of the labels of `order` that draw one, the larger first: of the labels of subdiagrams
@@ -982,13 +1011,15 @@ fn backings(gpa: std.mem.Allocator, rows: []const Row, order: []const u32, subdi
     }
 }
 
-/// DRAFT: For each cell of array `a` under a constant but the one its element lies in, a copy of each text row of
-/// `out` from `from` to `to` of an object its element holds or the element itself, moved from the element's cell to
-/// that cell.
-fn cellTexts(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, from: usize, to: usize) error{OutOfMemory}!void {
+/// DRAFT: For each cell of array `a` under a constant, each text row of `out` from `from` to `to` of an object its
+/// element holds or the element itself, moved from the element's cell to that cell, the row itself in the element's
+/// cell: where the cell shows no element of the constant's value, none of the text of a string's value, the place of
+/// such a row in the element's cell added to `dropped`, and another in black taken 6 tenths of the way to white.
+fn cellTexts(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, from: usize, to: usize, dropped: *std.ArrayList(usize)) error{OutOfMemory}!void {
     if (a.kind != .control) return;
     const cells = Cells.of(a) orelse return;
     const element = a.as.control.ddo_ref.?;
+    const faint = pale(model.Color.of(pure_black).?);
     for (from..to) |k| {
         const t = out.items[k];
         if (t.part != .text) continue;
@@ -996,12 +1027,24 @@ fn cellTexts(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Objec
         while (at) |x| : (at = x.owner) {
             if (x == element) break;
         } else continue;
+        const value = t.object.owner != null and t.object.owner.?.class == .string and !isCaption(t.object);
         for (0..@intCast(cells.down)) |row| {
             for (0..@intCast(cells.across)) |col| {
                 const c: Cells.Cell = .{ .col = @intCast(col), .row = @intCast(row) };
-                if (std.meta.eql(c, cells.own)) continue;
                 const r = cells.rect(c);
                 var moved = t;
+                if (cells.past(c)) {
+                    if (value) {
+                        if (std.meta.eql(c, cells.own)) try dropped.append(gpa, k);
+                        continue;
+                    }
+                    moved.color = faint;
+                }
+                moved.element = cells.index(c);
+                if (std.meta.eql(c, cells.own)) {
+                    out.items[k] = moved;
+                    continue;
+                }
                 moved.flags.cell = true;
                 moved.rect = geometry.shift(t.rect, .{ .h = r.left - cells.element.left, .v = r.top - cells.element.top });
                 try out.append(gpa, moved);
@@ -1009,6 +1052,158 @@ fn cellTexts(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Objec
         }
     }
 }
+
+/// DRAFT: Whether text label `t` is the label of the control that holds it.
+fn isCaption(t: *const Object) bool {
+    const c = t.owner orelse return true;
+    return c.kind != .control or c.as.control.label == t;
+}
+
+/// DRAFT: Of control `o` under a constant, the place in the constant's value of the element the cell of the array
+/// whose element it is shows; 0 where no such array holds it.
+fn elementShown(o: *const Object) u32 {
+    const a = o.owner orelse return 0;
+    if (a.class != .array or a.kind != .control or a.as.control.ddo_ref != o) return 0;
+    const cells = Cells.of(a) orelse return 0;
+    return cells.index(cells.own);
+}
+
+/// DRAFT: The width of the bar a string constant draws at the left of its box.
+const string_bar = 4;
+/// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it.
+const path_glyph_left = 3;
+
+/// DRAFT: The marker a numeric constant whose radix part shows draws by the conversion of the format of its display,
+/// a number of an integer type shown as a fraction being shown in decimal, and where it lies from the top left of its radix part.
+const RadixMarker = enum {
+    decimal,
+    hex,
+    binary,
+
+    fn of(conversion: u8) ?RadixMarker {
+        return switch (conversion) {
+            'd', 'u', 'f' => .decimal,
+            'x', 'X' => .hex,
+            'b', 'B' => .binary,
+            else => null,
+        };
+    }
+
+    fn role(m: RadixMarker) catalog.Pattern.Role {
+        return switch (m) {
+            .decimal => .radix_decimal,
+            .hex => .radix_hex,
+            .binary => .radix_binary,
+        };
+    }
+
+    fn at(m: RadixMarker) model.Point {
+        return switch (m) {
+            .hex => .{ .h = 1, .v = 5 },
+            .decimal, .binary => .{ .h = 1, .v = 3 },
+        };
+    }
+};
+
+/// DRAFT: The conversion letter of a format such as `%#x`: the first letter past its flags, width and precision;
+/// `d` of no format.
+fn conversionOf(format: []const u8) ?u8 {
+    if (format.len == 0) return 'd';
+    if (format[0] != '%') return null;
+    for (format[1..]) |c| {
+        if (std.ascii.isAlphabetic(c)) return c;
+        if (!std.ascii.isDigit(c) and std.mem.findScalar(u8, "-+ #0._", c) == null) return null;
+    }
+    return null;
+}
+
+/// DRAFT: The rows of control `o` under a constant, in `color`, the color of its whole row, in its box, the largest of the parts that lie
+/// inside its area, its control parts of a Boolean and else its chrome parts, or else its area: of a Boolean control whose box is 16 pixels
+/// wide and 14 tall and whose value the constant gives, the pattern of that value; of an icon constant, its picture; else a ring 2 pixels wide inward from the edges of the box, white inside, with a bar at its left of a string, the glyph of a path centered down it, the frame of the display of a ring that lies inside its area, and the marker
+/// of a numeric shown in decimal, hexadecimal or binary at its radix part where that lies inside the box.
+fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, color: model.Color) error{OutOfMemory}!void {
+    const c = color.stored() orelse return;
+    switch (o.class) {
+        .array, .cluster, .type_definition => return,
+        .icon_constant => return iconConstant(gpa, out, o),
+        else => {},
+    }
+    if (o.owner) |a| if (a.class == .array and isIndex(a, o)) return;
+    const parts = o.as.control.parts.items();
+    var largest: ?Rect = null;
+    for (parts) |q| {
+        const boxed = if (o.class == .boolean) q.class == .control_part else q.class == .chrome;
+        if (boxed and bounded(q) and contains(o.area, q.area) and (largest == null or area(q.area) > area(largest.?))) largest = q.area;
+    }
+    const chrome = largest orelse o.area;
+    if (o.class == .boolean and width(chrome) == boolean_width and height(chrome) == boolean_height) if (valueOf(o)) |v| if (v.kind == .boolean) {
+        return placed(gpa, out, o, if (v.as.boolean) .boolean_true else .boolean_false, chrome.left, chrome.top, color);
+    };
+    try ring(gpa, out, o, chrome, 2, c);
+    try fill(gpa, out, o, inset(chrome, 2), pure_white);
+    switch (o.class) {
+        .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
+        .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patternHeight(.path), 2), color),
+        else => {},
+    }
+    if (ringDisplay(o)) |d| {
+        try ring(gpa, out, o, d.area, 1, pure_black);
+        try fill(gpa, out, o, inset(d.area, 1), pure_white);
+    }
+    for (parts) |q| {
+        if (o.class == .enum_ring and q.class == .chrome and bounded(q) and contains(chrome, q.area) and !std.meta.eql(q.area, chrome)) try placed(gpa, out, o, .ring_arrows, q.area.left, q.area.top, color);
+        if (o.class == .enum_ring or q.class != .numeric_display or !bounded(q) or !contains(o.area, q.area)) continue;
+        const marker = RadixMarker.of(conversionOf(q.as.part.format_style.items()) orelse continue) orelse continue;
+        const radix = for (parts) |r| {
+            if (r.class == .control_part and bounded(r) and contains(chrome, r.area)) break r.area;
+        } else continue;
+        try placed(gpa, out, o, marker.role(), radix.left + marker.at().h, radix.top + marker.at().v, color);
+    }
+    const t = o.owner orelse return;
+    if (t.class != .type_definition) return;
+    for (t.as.control.parts.items()) |q| {
+        if (q.class == .chrome and bounded(q)) try placed(gpa, out, o, .type_definition_corner, q.area.left, q.area.top, q.as.part.fg_color);
+    }
+}
+
+/// DRAFT: The row of icon constant `o` that draws the picture of `catalog.control_icons` for the image of its chrome
+/// part in the middle of that part, a pixel it cannot split left on its right and on its top; none where the picture is not held.
+fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+    for (o.as.control.parts.items()) |q| {
+        if (q.class != .chrome or !bounded(q)) continue;
+        for (catalog.control_icons, 0..) |x, k| {
+            if (x.class != o.class or std.mem.findScalar(i32, x.images, partImage(o, x.role)) == null) continue;
+            const size = png.size(x.png.items()).?;
+            const w: i16 = @intCast(size.width);
+            const h: i16 = @intCast(size.height);
+            const left: i16 = @intCast(q.area.left + @divTrunc(width(q.area) - w, 2));
+            const bottom: i16 = @intCast(q.area.bottom - @divTrunc(height(q.area) - h, 2));
+            return out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom } });
+        }
+    }
+}
+
+/// DRAFT: The value a constant gives control `o`: the constant's value where the constant holds it, else the member
+/// of the value of the cluster whose member list names it, in its place there.
+fn valueOf(o: *const Object) ?types.Data {
+    const holder = o.owner orelse return null;
+    if (holder.class == .constant) return holder.as.constant.const_value;
+    const cluster = holder.owner orelse return null;
+    if (cluster.kind != .control or cluster.class != .cluster) return null;
+    const v = valueOf(cluster) orelse return null;
+    if (v.kind != .cluster) return null;
+    const members = cluster.as.control.member_list.items();
+    const values = v.as.cluster.items();
+    if (members.len != values.len) return null;
+    for (members, values) |m, x| {
+        if (m == o) return x;
+    }
+    return null;
+}
+
+/// DRAFT: The size of the Boolean control a Boolean constant shows.
+const boolean_width = 16;
+const boolean_height = 14;
 
 /// DRAFT: The width of the top row of the down arrow a polymorphic selector, a ring or an I/O name draws at the middle
 /// of its arrow part, rounded up and to the left: row k from the top 2k pixels narrower, down to a row 1 pixel wide.
@@ -1567,7 +1762,7 @@ const box_height = 16;
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph
-/// `catalog.terminal_glyphs` gives for its type or that of its elements; none where either is not held.
+/// `catalog.terminal_glyphs` gives for its type or that of its elements, where each is held.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     if (width(r) != box_width or height(r) != box_height) return;
@@ -1576,11 +1771,11 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) err
     const array = t.code == .array;
     const code = if (array) types.resolved(t.as.array.element).code else t.code;
     const frame = catalog.terminalFrame(.box, if (array) t.as.array.dimensions.len else 0, p.object.as.terminal_holder.direction == .sink) orelse return;
-    const glyph = catalog.terminalGlyph(code) orelse return;
     const flags: Flags = .{ .disabled = p.flags.disabled };
     const left = r.left + catalog.terminal_glyph_left;
     const top = r.top + catalog.terminal_glyph_top;
     try out.append(gpa, .{ .object = p.object, .part = .terminal_frame, .icon = frame, .flags = flags, .rect = r, .color = p.color });
+    const glyph = catalog.terminalGlyph(code) orelse return;
     try out.append(gpa, .{ .object = p.object, .part = .terminal_glyph, .icon = glyph, .flags = flags, .rect = .{ .left = left, .top = top, .right = left + catalog.terminal_glyph_width, .bottom = top + catalog.terminal_glyph_height }, .color = p.color });
 }
 
@@ -2056,6 +2251,33 @@ const Cells = struct {
         return .{ .array = a, .element = e, .own = own, .across = own.col + @divTrunc(g.right - e.left, w), .down = own.row + @divTrunc(g.bottom - e.top, h) };
     }
 
+    fn bounds(c: Cells) Rect {
+        return .{ .left = c.rect(.{ .col = 0, .row = 0 }).left, .top = c.rect(.{ .col = 0, .row = 0 }).top, .right = c.rect(.{ .col = c.across - 1, .row = c.down - 1 }).right, .bottom = c.rect(.{ .col = c.across - 1, .row = c.down - 1 }).bottom };
+    }
+
+    /// DRAFT: The place in the value of the constant that holds the array of the element cell `at` shows, its
+    /// elements in row-major order: past the last where the cell shows none; 0 where the value is not known.
+    fn index(c: Cells, at: Cell) u32 {
+        const k = c.array.owner orelse return 0;
+        if (k.class != .constant) return 0;
+        const v = k.as.constant.const_value;
+        if (v.kind != .array) return 0;
+        const dims = v.as.array.dimensions.items();
+        const first = c.array.as.control.index_values.items();
+        const n = dims.len;
+        if (n == 0 or first.len != n) return 0;
+        var flat: u64 = 0;
+        var total: u64 = 1;
+        for (dims) |d| total *= @max(d, 0);
+        for (dims, first, 0..) |d, f, i| {
+            const step = if (n == 1) at.row * c.across + at.col else if (i == n - 1) at.col else if (i == n - 2) at.row else 0;
+            const place = @as(i64, f) + step;
+            if (place < 0 or place >= d) return @intCast(@min(total, std.math.maxInt(u32)));
+            flat = flat * @as(u64, @intCast(d)) + @as(u64, @intCast(place));
+        }
+        return @intCast(@min(flat, std.math.maxInt(u32)));
+    }
+
     fn rect(c: Cells, at: Cell) Rect {
         return geometry.shift(c.element, .{ .h = @intCast((at.col - c.own.col) * width(c.element)), .v = @intCast((at.row - c.own.row) * height(c.element)) });
     }
@@ -2103,10 +2325,12 @@ fn arrayIndexes(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Ob
     }
 }
 
-/// DRAFT: A row `element` for each cell of array `a` under a constant but the one its element lies in.
+/// DRAFT: A line around the cells of array `a` that a constant holds, in the color of a constant of its type, then a row `element`
+/// for each cell of array `a` under a constant but the one its element lies in.
 fn elementCells(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, disabled: bool) error{OutOfMemory}!void {
     if (a.kind != .control) return;
     const cells = Cells.of(a) orelse return;
+    if (a.owner != null and a.owner.?.class == .constant) if (typeColor(a, .constant).stored()) |c| try ring(gpa, out, a, inset(cells.bounds(), -1), 1, c);
     for (0..@intCast(cells.down)) |row| {
         for (0..@intCast(cells.across)) |col| {
             const at: Cells.Cell = .{ .col = @intCast(col), .row = @intCast(row) };

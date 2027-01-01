@@ -1200,7 +1200,10 @@ typedef enum lw_glyph_node_arrow : uint8_t {
 // structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a
 // selector label; the stripes of the band of an event structure; the picture of a cluster a constant holds
 // that is small; the increment and decrement buttons of the index of an array under a constant; the timeout
-// and event data terminals on the border of an event structure.
+// and event data terminals on the border of an event structure; the marker of a numeric constant shown in
+// decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the
+// arrows in the lesser chrome part of a ring constant, and the corner of the control of a type definition a
+// constant holds.
 typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_FILM_BAND = 0,
   LW_PATTERN_ROLE_FILM_HOLES = 1,
@@ -1231,6 +1234,14 @@ typedef enum lw_pattern_role : uint8_t {
   LW_PATTERN_ROLE_INDEX_DOWN = 26,
   LW_PATTERN_ROLE_EVENT_TIMEOUT = 27,
   LW_PATTERN_ROLE_EVENT_DATA = 28,
+  LW_PATTERN_ROLE_RADIX_DECIMAL = 29,
+  LW_PATTERN_ROLE_RADIX_HEX = 30,
+  LW_PATTERN_ROLE_RADIX_BINARY = 31,
+  LW_PATTERN_ROLE_PATH = 32,
+  LW_PATTERN_ROLE_BOOLEAN_FALSE = 33,
+  LW_PATTERN_ROLE_BOOLEAN_TRUE = 34,
+  LW_PATTERN_ROLE_RING_ARROWS = 35,
+  LW_PATTERN_ROLE_TYPE_DEFINITION_CORNER = 36,
 } lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
@@ -1704,9 +1715,10 @@ typedef enum lw_paint_part : uint8_t {
   LW_PAINT_PART_WHOLE = 0,
   // the box behind a label's text
   LW_PAINT_PART_BACKING = 1,
-  // a label's text, or the value of a constant, in the item list or else the numeric display of its control,
-  // or the item of a polymorphic selector; of a node drawn as rows, the class its strip names, in the strip,
-  // or the name of the terminal of a row, across the row, in `color`
+  // a label's text, or the value of a constant, in the item list or else the numeric display of its control
+  // and also in the display of a ring that shows one, or the item of a polymorphic selector; of a node drawn
+  // as rows, the class its strip names, in the strip, or the name of the terminal of a row, across the row,
+  // in `color`
   LW_PAINT_PART_TEXT = 2,
   // the arrow from a label to the object it is attached to
   LW_PAINT_PART_ARROW = 3,
@@ -1723,12 +1735,14 @@ typedef enum lw_paint_part : uint8_t {
   // data or expanded node or a call of a shared library, each strip, row, line, bar and handle it draws
   // inside its border, in the order to paint them; of an in-place element structure, each side of the rings
   // it draws inward from its edges; of a polymorphic selector, each of its decorations from the last in its
-  // fg_color with its inside in its background_color, then each row of its down arrow; of a ring or an I/O
-  // name under a constant, each row of the down arrow in its arrow part; of a node that grows, its area
-  // inside its border, then after its pieces each side of its border; of a structure, each line and band of
-  // its border; of a selector label, each line of its strip; of a decoration LabVIEW draws with one of its
-  // own images, each ring, line and part of an arrow of its look; of a wire, before it, each run of its
-  // margin in the background beneath it
+  // fg_color with its inside in its background_color, then each row of its down arrow; of a control under a
+  // constant, the ring and inside of its box, the bar of a string, the frame of the display of a ring, and of
+  // a ring or an I/O name each row of the down arrow in its arrow part; of an array a constant holds, the
+  // inside and line of each rectangle its shell wraps its elements in and the line around its cells; of a
+  // node that grows, its area inside its border, then after its pieces each side of its border; of a
+  // structure, each line and band of its border; of a selector label, each line of its strip; of a decoration
+  // LabVIEW draws with one of its own images, each ring, line and part of an arrow of its look; of a wire,
+  // before it, each run of its margin in the background beneath it
   LW_PAINT_PART_FILL = 7,
   // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
   // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
@@ -1758,8 +1772,8 @@ typedef enum lw_paint_part : uint8_t {
   // the glyph of the type of a panel terminal shown as a box, the letters of `icon` of
   // `catalog.terminal_glyphs` drawn from the top left of `rect` over its frame in `color`
   LW_PAINT_PART_TERMINAL_GLYPH = 15,
-  // the picture of the control of a panel terminal shown as its icon, `icon` of `catalog.control_icons` at
-  // the top left of `rect`
+  // the picture of the control of a panel terminal shown as its icon, or of an icon constant, `icon` of
+  // `catalog.control_icons` at the top left of `rect`
   LW_PAINT_PART_CONTROL_ICON = 16,
   // the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon` of
   // `catalog.glyph_nodes` at the top left of `rect`
@@ -1781,8 +1795,7 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_WIRE_TERMINAL 0x8u
 // a terminal on a structure's border painted as the picture its term_bmps names
 #define LW_PAINT_FLAGS_GLYPH 0x10u
-// one of the boxes in which an array shell wraps its elements; `rect` is the box
-#define LW_PAINT_FLAGS_SHELL_WRAP 0x20u
+#define LW_PAINT_FLAGS_UNUSED_5 0x20u
 // a label of a front panel, whose text the row of the whole paints
 #define LW_PAINT_FLAGS_LABEL 0x40u
 // a disable structure that shows a disabled frame
@@ -2872,9 +2885,10 @@ struct lw_slice_i32 {
   size_t len;
 };
 
-// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-// front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with
-// one of LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.
+// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant,
+// for a control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with
+// one of LabVIEW's own images `images` lists, which set the control's style. A PNG file, 30 pixels square for
+// a panel terminal.
 struct lw_catalog_control_icon {
   lw_object_class class_;
   bool indicator;
@@ -3770,6 +3784,11 @@ struct lw_paint {
   // of an arrow, where the object it points at lies; of a pattern, the rect from whose top left its letters
   // repeat
   lw_rect target_rect;
+  // of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
+  // further one, the place in the constant's value, its elements in row-major order, of the element the cell
+  // shows, past the last where it shows none; of the text of the display of an index of such an array, the
+  // index it shows
+  uint32_t element;
   // the color the row paints in: of a wire, or of a wire terminal, that `catalog.type_colors` gives for the
   // value its wire carries, of a panel terminal that of a terminal of the type of its control, and of an
   // object under a constant that of a constant of its type, or of a terminal of the array where it is an
@@ -3778,10 +3797,12 @@ struct lw_paint {
   // its element there; of a node drawn as rows, that of its border, and of another node that
   // `catalog.icon_fills` gives for its class; of a structure, the background of the frame it shows, which
   // fills its interior, and of a formula or script node, the background_color behind its text; of a fill, its
-  // color, and of the text of a node drawn as rows, that of the text; of a pattern, that of its letters `g`;
-  // of a strip, white; of a type glyph, that of a terminal `catalog.type_colors` gives for the type; of a
-  // terminal icon, that of its panel terminal; of a row arrow, black, or where it is `rounded` the color of
-  // its node's border; the default where the row takes no such color
+  // color, and of the text of a node drawn as rows, that of the text, and of a text in a cell of an array
+  // under a constant that shows no element of its value, black taken 6 tenths of the way to white; of a
+  // pattern, that of its letters `g`; of a strip, white; of a type glyph, that of a terminal
+  // `catalog.type_colors` gives for the type; of a terminal icon, that of its panel terminal; of a row arrow,
+  // black, or where it is `rounded` the color of its node's border; the default where the row takes no such
+  // color
   lw_color color;
 };
 
@@ -6029,7 +6050,7 @@ static_assert(offsetof(lw_color, red) == 1, "lw_color.red");
 static_assert(offsetof(lw_color, green) == 2, "lw_color.green");
 static_assert(offsetof(lw_color, blue) == 3, "lw_color.blue");
 static_assert(offsetof(lw_color, index) == 4, "lw_color.index");
-static_assert(sizeof(lw_paint) == 56, "lw_paint");
+static_assert(sizeof(lw_paint) == 64, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
 static_assert(offsetof(lw_paint, part) == 8, "lw_paint.part");
@@ -6039,7 +6060,8 @@ static_assert(offsetof(lw_paint, rect) == 16, "lw_paint.rect");
 static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");
 static_assert(offsetof(lw_paint, target) == 32, "lw_paint.target");
 static_assert(offsetof(lw_paint, target_rect) == 40, "lw_paint.target_rect");
-static_assert(offsetof(lw_paint, color) == 48, "lw_paint.color");
+static_assert(offsetof(lw_paint, element) == 48, "lw_paint.element");
+static_assert(offsetof(lw_paint, color) == 52, "lw_paint.color");
 static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
 static_assert(alignof(lw_text_record) == 8, "lw_text_record");
 static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");

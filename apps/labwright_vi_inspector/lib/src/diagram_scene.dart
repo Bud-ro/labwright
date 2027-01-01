@@ -177,12 +177,10 @@ final Map<int, LwTypeNumber> _numberOf = {
 };
 
 final class SceneConstant {
-  SceneConstant._(this.value, this.type, {this.format, this.firstShown = 0});
+  SceneConstant._(this.value, this.type);
 
   final LwData value;
   final LwType? type;
-  final String? format;
-  final int firstShown;
 
   late final LwType? _resolved = type?.resolved;
 
@@ -427,18 +425,10 @@ final class DiagramScene {
     this.objects,
     this.drawn,
     this.paint,
-    this.shellWraps,
     this.versionMajor,
   ) : _index = {for (final o in objects) o.model: o.index};
 
-  static final empty = DiagramScene._(
-    null,
-    const [],
-    const [],
-    const [],
-    const {},
-    0,
-  );
+  static final empty = DiagramScene._(null, const [], const [], const [], 0);
 
   factory DiagramScene.of(LwDocument document) {
     final diagram = document.doc.vi?.blockDiagram;
@@ -451,7 +441,6 @@ final class DiagramScene {
   final List<SceneObject> objects;
   final List<SceneObject> drawn;
   final List<LwPaint> paint;
-  final Map<int, List<Rect>> shellWraps;
   final int versionMajor;
   final Map<LwObject, int> _index;
 
@@ -516,16 +505,13 @@ final class _SceneBuilder {
   DiagramScene build() {
     _walk(root, null);
     final drawn = <SceneObject>[];
-    final shellWraps = <int, List<Rect>>{};
     final paint = heapPaint;
     for (final p in paint) {
       final at = _index[p.object];
       if (at == null) continue;
       final o = _objects[at];
       final flags = p.flags;
-      if (flags.shellWrap) {
-        (shellWraps[o.oid] ??= []).add(sceneRect(p.rect));
-      } else if (!flags.wireTerminal &&
+      if (!flags.wireTerminal &&
           !flags.glyph &&
           p.part != LwPaintPart.coercionDot &&
           p.part != LwPaintPart.fill &&
@@ -542,12 +528,7 @@ final class _SceneBuilder {
     for (final o in _objects) {
       _structure(o);
       if (o.model.constant case final c?) {
-        final value = SceneConstant._(
-          c.constValue,
-          o.model.typeDescIndex,
-          format: _format(o.model),
-          firstShown: _firstShown(o.model),
-        );
+        final value = SceneConstant._(c.constValue, o.model.typeDescIndex);
         o.constant = value;
         _members(o.index, value);
       }
@@ -557,7 +538,6 @@ final class _SceneBuilder {
       _objects,
       drawn,
       paint,
-      shellWraps,
       document.doc.vi?.version?.major ?? 0,
     );
   }
@@ -617,37 +597,6 @@ final class _SceneBuilder {
       _objects[m].constant = values[k];
       _members(m, values[k]);
     }
-  }
-
-  static String? _format(LwObject c) {
-    for (final t in c.children) {
-      for (final p in t.children) {
-        if (p.class$ != LwObjectClass.numericDisplay) continue;
-        final f = p.part?.formatStyle ?? '';
-        if (f.isNotEmpty) return f;
-      }
-    }
-    String? last;
-    void walk(LwObject o) {
-      for (final ch in o.children) {
-        if (ch.class$ == LwObjectClass.numericDisplay) {
-          final f = ch.part?.formatStyle ?? '';
-          if (f.isNotEmpty) last = f;
-        }
-        walk(ch);
-      }
-    }
-
-    walk(c);
-    return last;
-  }
-
-  static int _firstShown(LwObject c) {
-    for (final shell in c.children) {
-      if (shell.class$ != LwObjectClass.array) continue;
-      return shell.control?.indexValues.firstOrNull ?? 0;
-    }
-    return 0;
   }
 }
 

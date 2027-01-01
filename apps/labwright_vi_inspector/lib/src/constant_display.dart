@@ -1,5 +1,4 @@
-import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwTypeFamily, LwTypeCode;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTypeFamily;
 
 import 'diagram_scene.dart';
 import 'type_kind.dart';
@@ -10,11 +9,7 @@ const int _hexRadix = 16;
 const int _octalRadix = 8;
 const int _binaryRadix = 2;
 
-final RegExp _conversion = RegExp(r'^%[-+ #0]*\d*(?:\.\d+)?([a-zA-Z])');
 final RegExp _formatParts = RegExp(r'^%([-+ #0]*)(\d*)(?:\.\d+)?([a-zA-Z])');
-
-String? formatConversion(String? format) =>
-    format == null ? null : _conversion.firstMatch(format)?.group(1);
 
 String formatConstantValue(num value, String? format) {
   if (value is double && !value.isFinite) {
@@ -64,11 +59,3 @@ bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
   LwTypeFamily.float => true,
   LwTypeFamily.other || LwTypeFamily.void$ || _ => false,
 };
-
-List<int>? sceneArrayDims(SceneConstant? constant) =>
-    sceneArrayNumbers(constant) != null ||
-        (constant != null &&
-            constant.isArray &&
-            constant.elementCode == LwTypeCode.string.value)
-    ? constant!.dims
-    : null;
