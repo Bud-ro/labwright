@@ -1386,10 +1386,6 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final painted = object.structure == null ? ink(item.color) : null;
-    if (painted case final border? when flags.rows) {
-      _paintRing(canvas, _paintRect(item), item.object.oid, border);
-      return;
-    }
     if (object.role == SceneRole.node) {
       _paintNode(canvas, object, _rectOf(object), painted);
     }

@@ -198,11 +198,9 @@ pub const Paint = extern struct {
         from_bottom: bool = false,
         /// DRAFT: a row arrow of the shape LabVIEW 2024 and later draws
         rounded: bool = false,
-        /// DRAFT: a node drawn as rows inside a border, in `color`
-        rows: bool = false,
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
         cell: bool = false,
-        unused_12: u20 = 0,
+        unused_11: u21 = 0,
     };
 };

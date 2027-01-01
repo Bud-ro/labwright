@@ -890,23 +890,15 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
             if (row_node) |k| {
                 p.color = model.Color.of(k.look(p.object, major).border).?;
-                p.flags.rows = true;
             } else if (catalog.growNode(p.object.class) != null) {
                 p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
-                p.flags.rows = true;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
             const glyph_node = glyphNode(p.object);
-            if (glyph_node) |v| {
-                p.color = typeColor(v.typed, .terminal);
-                p.flags.rows = true;
-            }
+            if (glyph_node) |v| p.color = typeColor(v.typed, .terminal);
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = if (p.object.as.node.background_color.kind == .rgb) p.object.as.node.background_color else model.Color.of(pure_white).?;
-            if (p.object.class == .bundle_by_name) {
-                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
-                p.flags.rows = true;
-            }
+            if (p.object.class == .bundle_by_name) p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
             if (functionIcon(p.object, major)) |icon| {
                 p.part = .function_icon;
                 p.icon = icon.row;
@@ -919,7 +911,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
-            if (p.object.class == .bundle_by_name) try byNameRows(gpa, p.object, out);
+            if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
             if (isTextNode(p.object)) try textNodeBand(gpa, out, p.object);
@@ -1472,14 +1464,15 @@ fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r:
     if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .fill, .rect = r, .color = model.Color.of(color).? });
 }
 
-/// DRAFT: The fills of `o`, a node of kind `k`, inside its border: the strip above its rows and, where they lie at
+/// DRAFT: The fills of `o`, a node of kind `k`: its border, and inside it the strip above its rows and, where they lie at
 /// its terminals, below them, the bar of a node linked to a control, each row where it lies inside the border with
 /// its top line, its arrow and its down arrow, the pictures of the strip, and the handle of an event data node.
 fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
+    const look = k.look(o, major);
+    try ring(gpa, out, o, a, 1, look.border);
     const inside = inset(a, 1);
     if (!geometry.isPositive(inside)) return;
-    const look = k.look(o, major);
     const span = k.span(o, inside, look.strip_height) orelse return;
     const first = span.first;
     const last = span.last;
@@ -1637,12 +1630,15 @@ fn lessTop(_: void, a: Rect, b: Rect) bool {
     return a.top < b.top;
 }
 
-/// DRAFT: The rows that draw `o`, a Bundle or Unbundle By Name node, inside its border: its area filled white, a
+/// DRAFT: The rows that draw `p`, the whole row of a Bundle or Unbundle By Name node: its border in the color of `p`,
+/// inside it its area filled white, a
 /// black line below each of its rows that the next row meets, and the cell of its cluster, a terminal as tall as the
 /// node, filled pale yellow between black lines with the arrow of its input at the node's left, or of its output
 /// from the right of its highest row.
-fn byNameRows(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const o = p.object;
     const a = o.area;
+    if (p.color.stored()) |c| try ring(gpa, out, o, a, 1, c);
     try fill(gpa, out, o, inset(a, 1), @backingInt(RowFill.item));
     var rows: std.ArrayList(Rect) = .empty;
     defer rows.deinit(gpa);
@@ -1957,12 +1953,14 @@ fn glyphNode(o: *const Object) ?GlyphNode {
     return null;
 }
 
-/// DRAFT: The rows that draw `p`, the whole row of a node that `v` draws, inside its border: the rest of its border and its fill, its inner box, its glyph, its error marks, its arrow and its name.
+/// DRAFT: The rows that draw `p`, the whole row of a node that `v` draws: its border in the color of `p`, inside it the
+/// rest of its border and its fill, its inner box, its glyph, its error marks, its arrow and its name.
 fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const x = catalog.glyph_nodes[v.row];
     const a = o.area;
     const flags: Flags = .{ .disabled = p.flags.disabled };
+    if (p.color.stored()) |c| try ring(gpa, out, o, a, 1, c);
     var k: i16 = 1;
     while (k < x.border) : (k += 1) try fill(gpa, out, o, inset(a, k), p.color.stored() orelse continue);
     const inside = inset(a, x.border);

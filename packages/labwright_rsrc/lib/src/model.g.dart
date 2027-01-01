@@ -2328,13 +2328,10 @@ extension type const LwPaintFlags(int bits) {
   /// a row arrow of the shape LabVIEW 2024 and later draws
   bool get rounded => bits & 512 != 0;
 
-  /// a node drawn as rows inside a border, in `color`
-  bool get rows => bits & 1024 != 0;
-
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 2048 != 0;
-  int get unused12 => bits >> 12 & 1048575;
+  bool get cell => bits & 1024 != 0;
+  int get unused11 => bits >> 11 & 2097151;
 }
 
 /// Values not named here are kept as they are.

@@ -1059,9 +1059,8 @@
    {"name":"from_top","bit":7,"type":"bool","doc":"a coercion dot on the top edge of its terminal, pointing down"},
    {"name":"from_bottom","bit":8,"type":"bool","doc":"a coercion dot on the bottom edge of its terminal, pointing up"},
    {"name":"rounded","bit":9,"type":"bool","doc":"a row arrow of the shape LabVIEW 2024 and later draws"},
-   {"name":"rows","bit":10,"type":"bool","doc":"a node drawn as rows inside a border, in `color`"},
-   {"name":"cell","bit":11,"type":"bool","doc":"a text row of an object an element of an array under a constant holds, copied into a further cell of the array: `rect` is moved from the element's cell to that cell"},
-   {"name":"unused_12","bit":12,"type":"u20"}]},
+   {"name":"cell","bit":10,"type":"bool","doc":"a text row of an object an element of an array under a constant holds, copied into a further cell of the array: `rect` is moved from the element's cell to that cell"},
+   {"name":"unused_11","bit":11,"type":"u21"}]},
   {"kind":"enum","name":"FontWeight","c_name":"lw_font_weight","backing":"u16","bits":16,"open":true,"values":[
    {"name":"normal","value":0},
    {"name":"bold","value":1000},

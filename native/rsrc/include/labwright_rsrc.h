@@ -1631,13 +1631,11 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_FROM_BOTTOM 0x100u
 // a row arrow of the shape LabVIEW 2024 and later draws
 #define LW_PAINT_FLAGS_ROUNDED 0x200u
-// a node drawn as rows inside a border, in `color`
-#define LW_PAINT_FLAGS_ROWS 0x400u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x800u
-#define LW_PAINT_FLAGS_UNUSED_12 0xfffff000u
-#define LW_PAINT_FLAGS_UNUSED_12_SHIFT 12
+#define LW_PAINT_FLAGS_CELL 0x400u
+#define LW_PAINT_FLAGS_UNUSED_11 0xfffff800u
+#define LW_PAINT_FLAGS_UNUSED_11_SHIFT 11
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,

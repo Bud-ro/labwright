@@ -645,9 +645,14 @@ fn eventNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
+    var node_row: ?lw.geometry.Paint = null;
     for (paints, 0..) |p, k| {
         const o = p.object;
         const node = if (eventNodeClass(o.class)) o else if (o.owner) |w| (if (eventNodeClass(w.class)) w else continue) else continue;
+        if (p.part == .whole and o == node) node_row = p;
+        if (node_row) |w| {
+            if (borderSide(w, p)) continue;
+        }
         if (p.flags.disabled or (p.part != .fill and p.part != .pattern)) continue;
         const pat = if (p.part == .pattern) lw.catalog.patterns[p.icon] else null;
         var seen: u32 = 0;
@@ -1238,12 +1243,14 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
+    var node_row: ?lw.geometry.Paint = null;
     for (paints, 0..) |p, k| {
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         switch (p.part) {
             .whole => {
-                if (!p.flags.rows) continue;
+                if (!bordered(paints[k + 1 ..], p)) continue;
+                node_row = p;
                 ctx.judged += 1;
                 if (p.object.class != .event_data_node) {
                     if (!ringIs(f.pic, r, f.ox, f.oy, color)) ctx.fail("the border of {t} {d} at {any} is not drawn {x:0>6}", .{ p.object.class, p.object.oid, r, color });
@@ -1254,6 +1261,9 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
                 if (top != color or right != color) ctx.fail("the top and right of event data node {d} at {any} are drawn {x:0>6} and {x:0>6} but painted {x:0>6}", .{ p.object.oid, r, top orelse 0, right orelse 0, color });
             },
             .fill => {
+                if (node_row) |w| {
+                    if (borderSide(w, p)) continue;
+                }
                 if (p.flags.glyph or lw.catalog.growNode(p.object.class) != null or (p.object.kind.is(lw.tree.Structure) and p.object.class != .in_place_element_structure) or p.object.class == .case_selector_label or p.object.class == .chrome or p.object.class == .formula_node or p.object.class == .matlab_script_node or p.object.kind == .wire or (p.object.owner != null and p.object.owner.?.class == .array) or (p.object.kind == .control and underConstant(p.object))) continue;
                 var end = k + 1;
                 while (end < paints.len and (paints[end].part == .fill or paints[end].part == .row_arrow)) end += 1;
@@ -1266,6 +1276,33 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
         }
     }
     if (ctx.judged == 0) ctx.skip();
+}
+
+/// DRAFT: Whether `p`, the whole row of a node, is that of a node drawn as rows: one of `later`, the rows after it, is
+/// a fill of its object along the top of its rect in its color, the border of such a node.
+fn bordered(later: []const lw.geometry.Paint, p: lw.geometry.Paint) bool {
+    if (p.part != .whole or p.color.kind != .rgb or !p.object.kind.is(lw.tree.Node)) return false;
+    const top: Rect = .{ .top = p.rect.top, .left = p.rect.left, .bottom = p.rect.top + 1, .right = p.rect.right };
+    for (later) |q| {
+        if (q.object == p.object and q.part == .fill and std.meta.eql(q.rect, top) and std.meta.eql(q.color, p.color)) return true;
+    }
+    return false;
+}
+
+/// DRAFT: Whether `q`, a fill, is a side of the border of a node drawn as rows whose whole row is `p`.
+fn borderSide(p: lw.geometry.Paint, q: lw.geometry.Paint) bool {
+    if (q.object != p.object or q.part != .fill or !std.meta.eql(q.color, p.color)) return false;
+    const a = p.rect;
+    const sides = [_]Rect{
+        .{ .top = a.top, .left = a.left, .bottom = a.top + 1, .right = a.right },
+        .{ .top = a.bottom - 1, .left = a.left, .bottom = a.bottom, .right = a.right },
+        .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + 1 },
+        .{ .top = a.top + 1, .left = a.right - 1, .bottom = a.bottom - 1, .right = a.right },
+    };
+    for (sides) |s| {
+        if (std.meta.eql(q.rect, s)) return true;
+    }
+    return false;
 }
 
 fn decorationsDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -1588,8 +1625,9 @@ fn constantColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const
 fn iconFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     if (f.frame == .none) return ctx.skip();
-    for (f.vi.block_diagram.paint.items()) |p| {
-        if (p.part != .whole or p.flags.rows or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null or lw.catalog.growNode(p.object.class) != null) continue;
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |p, k| {
+        if (p.part != .whole or bordered(paints[k + 1 ..], p) or p.flags.disabled or lw.catalog.iconFill(p.object.class) == null or lw.catalog.growNode(p.object.class) != null) continue;
         const color = rgbOf(p.color) orelse continue;
         const r = p.rect;
         const drawn = modeOf(ctx.gpa, f.pic, .{ .top = r.top + 1, .left = r.left + 1, .bottom = r.bottom - 1, .right = r.right - 1 }, f.ox, f.oy, &.{}) orelse continue;
