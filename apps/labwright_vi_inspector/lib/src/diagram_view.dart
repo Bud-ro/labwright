@@ -907,6 +907,7 @@ typedef BdRunKey = (
   FontStyle? fontStyle,
   int lineCount,
   String fontFamily,
+  int wrapWidth,
 );
 
 typedef BdGlyphKey = (
@@ -1078,27 +1079,59 @@ class BdDiagramPainter extends CustomPainter {
     FontStyle? fontStyle,
     String? fontFamily,
     int? maxLines,
+    int wrapWidth = 0,
   }) {
     final family = fontFamily ?? bdTextFontFamily;
-    var lineCount = 1;
-    for (var i = 0; i < text.length; i++) {
-      if (text.codeUnitAt(i) == 0x0a) lineCount++;
-    }
-    if (maxLines != null && maxLines < lineCount) lineCount = maxLines;
     final key = (
       text,
       color.toARGB32(),
       fontSize,
       fontWeight,
       fontStyle,
-      lineCount,
+      maxLines ?? 0,
       family,
+      wrapWidth,
     );
     final cached = scene.textLayoutCache[key];
     if (cached != null) return cached;
-
+    BdGlyph glyphOf(int rune) => _glyph(
+      String.fromCharCode(rune),
+      color,
+      fontSize,
+      fontWeight,
+      fontStyle,
+      family,
+    );
+    final lines = <List<int>>[];
+    for (final line in text.split('\n')) {
+      final runes = line.runes.toList();
+      if (wrapWidth <= 0) {
+        lines.add(runes);
+        continue;
+      }
+      var start = 0, x = 0, space = -1;
+      for (var i = 0; i < runes.length; i++) {
+        if (runes[i] == 0x20) space = i;
+        x += glyphOf(runes[i]).advance;
+        if (x <= wrapWidth || runes[i] == 0x20) continue;
+        final end = space > start ? space : (i > start ? i : i + 1);
+        lines.add(runes.sublist(start, end));
+        start = end;
+        while (start < runes.length && runes[start] == 0x20) {
+          start++;
+        }
+        space = -1;
+        x = 0;
+        for (var k = start; k <= i; k++) {
+          x += glyphOf(runes[k]).advance;
+        }
+      }
+      lines.add(runes.sublist(math.min(start, runes.length)));
+    }
+    final lineCount = maxLines == null
+        ? lines.length
+        : math.min(maxLines, lines.length);
     final lineHeight = bdLineBox(fontSize);
-    final lines = text.split('\n');
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     var width = 0.0;
@@ -1106,15 +1139,8 @@ class BdDiagramPainter extends CustomPainter {
       var lineTop = 0.0;
       for (var line = 0; line < lineCount; line++) {
         var x = 0.0;
-        for (final rune in lines[line].runes) {
-          final slot = _glyph(
-            String.fromCharCode(rune),
-            color,
-            fontSize,
-            fontWeight,
-            fontStyle,
-            family,
-          );
+        for (final rune in lines[line]) {
+          final slot = glyphOf(rune);
           final pen = Offset(
             x,
             lineTop + slot.baseline.roundToDouble() - slot.baseline,
@@ -2220,6 +2246,7 @@ class BdDiagramPainter extends CustomPainter {
             : faceSize < kBdUnsetFontSize
             ? bdEmForCellHeight(faceSize)
             : kBdTextSize;
+        final lines = math.max(1, (rect.height / bdLineBox(fontSize)).round());
         final run = _layoutText(
           text,
           color: _dimFor(
@@ -2229,7 +2256,10 @@ class BdDiagramPainter extends CustomPainter {
           fontSize: fontSize,
           fontWeight: object.labelBold ? FontWeight.w700 : FontWeight.w400,
           fontFamily: family,
-          maxLines: math.max(1, (rect.height / bdLineBox(fontSize)).round()),
+          maxLines: lines,
+          wrapWidth: lines > 1
+              ? rect.width.toInt() - 2 * object.labelInset - 1
+              : 0,
         );
         final centered = !selector && object.labelCentered;
         _paintText(
