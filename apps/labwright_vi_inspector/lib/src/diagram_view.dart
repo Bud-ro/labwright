@@ -351,10 +351,6 @@ const Color kBdSubViNodeFill = Color(0xFFECECEC);
 
 const Color kBdPrimitiveNodeFill = Color(0xFFFBEEC2);
 
-/// The gray of the band of a formula or script node, and how far in from its edges its interior begins.
-const Color kBdTextNodeBand = Color(0xFF7F7F7F);
-const double kBdTextNodeEdge = 7;
-
 const Color kBdWireColor = Color(0xFF2B2B2B);
 
 const Color kBdTunnelBorder = Color(0xFF444444);
@@ -1390,11 +1386,6 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final painted = object.structure == null ? ink(item.color) : null;
-    if (object.cls == LwObjectClass.formulaNode ||
-        object.cls == LwObjectClass.matlabScriptNode) {
-      _paintTextNode(canvas, item, painted);
-      return;
-    }
     if (painted case final border? when flags.rows) {
       _paintBorder(canvas, item, border);
       return;
@@ -1586,26 +1577,6 @@ class BdDiagramPainter extends CustomPainter {
     canvas.drawRect(
       Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
       ink,
-    );
-  }
-
-  /// A formula or script node: its interior in [background], inside a black line, a band 5 pixels wide of
-  /// [kBdTextNodeBand] and a black line.
-  void _paintTextNode(Canvas canvas, LwPaint item, Color? background) {
-    final rect = _paintRect(item);
-    final oid = item.object.oid;
-    if (rect.width < 2 * kBdTextNodeEdge || rect.height < 2 * kBdTextNodeEdge) {
-      return;
-    }
-    canvas.drawRect(rect, _solidNoAa(_dimFor(oid, Colors.black)));
-    canvas.drawRect(rect.deflate(1), _solidNoAa(_dimFor(oid, kBdTextNodeBand)));
-    canvas.drawRect(
-      rect.deflate(kBdTextNodeEdge - 1),
-      _solidNoAa(_dimFor(oid, Colors.black)),
-    );
-    canvas.drawRect(
-      rect.deflate(kBdTextNodeEdge),
-      _solidNoAa(_dimFor(oid, background ?? Colors.white)),
     );
   }
 

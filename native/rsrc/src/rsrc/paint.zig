@@ -906,7 +906,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
                 p.flags.rows = true;
             }
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
-            if (isTextNode(p.object)) p.color = p.object.as.node.background_color;
+            if (isTextNode(p.object)) p.color = if (p.object.as.node.background_color.kind == .rgb) p.object.as.node.background_color else model.Color.of(pure_white).?;
             if (p.object.class == .bundle_by_name) {
                 p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
                 p.flags.rows = true;
@@ -927,6 +927,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (event_node) |k| try eventRows(gpa, p.object, k, major, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
+            if (isTextNode(p.object)) try textNodeBand(gpa, out, p.object);
             if (expressIcon(p.object)) |r| {
                 try out.append(gpa, .{ .object = p.object, .part = .icon, .rect = r });
                 try gripChevron(gpa, p.object, out);
@@ -1707,6 +1708,16 @@ const grip_right = 6;
 /// DRAFT: Whether `o` is a formula node or a MATLAB script node, a node whose text the background_color fills behind.
 fn isTextNode(o: *const Object) bool {
     return o.class == .formula_node or o.class == .matlab_script_node;
+}
+
+/// DRAFT: The gray band `text_node_band` wide LabVIEW draws inside the black edge of a formula or script node, and
+/// the black line inside it.
+const text_node_band = 5;
+const text_node_gray = 0x7f7f7f;
+
+fn textNodeBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
+    try ring(gpa, out, o, inset(o.area, 1), text_node_band, text_node_gray);
+    try ring(gpa, out, o, inset(o.area, 1 + text_node_band), 1, pure_black);
 }
 
 /// DRAFT: Of a structure, the background of the frame it shows, or of its one frame where it names none it shows;
