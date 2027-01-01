@@ -599,16 +599,16 @@ fn decorationFills(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const
             try ring(gpa, out, o, inset(a, 1), 1, shape.background_color.stored() orelse pure_black);
             try ring(gpa, out, o, inset(a, 2), 1, ink);
         },
-        .line => if (width(a) == catalog.line_width or height(a) == catalog.line_width) try fill(gpa, out, o, a, ink),
-        .arrow => {
-            const down = width(a) == catalog.arrow_side;
-            if (!down and height(a) != catalog.arrow_side) return;
+        .line => |l| if (width(a) == l.across or height(a) == l.across) try fill(gpa, out, o, a, ink),
+        .arrow => |x| {
+            const down = width(a) == x.across;
+            if (!down and height(a) != x.across) return;
             const length: i16 = @intCast(if (down) height(a) else width(a));
-            const base = length - @as(i16, catalog.arrow_head.len);
-            try fill(gpa, out, o, arrowPart(a, down, (catalog.arrow_side - catalog.arrow_shaft) / 2, catalog.arrow_shaft, 0, base), ink);
-            for (catalog.arrow_head, 0..) |w, k| {
+            const base = length - @as(i16, @intCast(x.head.len));
+            try fill(gpa, out, o, arrowPart(a, down, (x.across - x.shaft) / 2, x.shaft, 0, base), ink);
+            for (x.head, 0..) |w, k| {
                 const at = base + @as(i16, @intCast(k));
-                try fill(gpa, out, o, arrowPart(a, down, (catalog.arrow_side - w) / 2, w, at, at + 1), ink);
+                try fill(gpa, out, o, arrowPart(a, down, (x.across - w) / 2, w, at, at + 1), ink);
             }
         },
     }
@@ -1557,7 +1557,7 @@ fn typeCells(gpa: std.mem.Allocator, o: *const Object, inside: Rect, first: i16,
         if (!geometry.isPositive(r) or (r.top == first and h.as.terminal_holder.direction == .sink)) continue;
         const cell: Rect = .{ .top = r.top + 1, .left = if (r.left < mid) r.left else mid + cell_line / 2, .bottom = r.bottom, .right = if (r.left < mid) mid - cell_line / 2 else r.right };
         const left = @as(i32, cell.left) + @divTrunc(width(cell) - catalog.TypeGlyph.width, 2);
-        const top = @as(i32, cell.top) + @divTrunc(height(cell) - catalog.glyph_height, 2);
+        const top = @as(i32, cell.top) + @divTrunc(height(cell) - catalog.TypeGlyph.height, 2);
         try typeGlyph(gpa, .{ .object = h }, h.as.terminal_holder.dco_ref orelse continue, false, left, top, out);
     }
 }
@@ -1861,7 +1861,8 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     const o = p.object;
     const a = o.area;
     const indicator = o.as.terminal_holder.direction == .sink;
-    const frame = catalog.patternOf(catalog.TerminalFrame, catalog.terminalFrame(.icon, 0, indicator) orelse return);
+    const frame_row = catalog.terminalFrame(.icon, 0, indicator) orelse return;
+    const frame = catalog.patternOf(catalog.TerminalFrame, frame_row);
     if (width(a) != catalog.patterns[frame].width or height(a) != catalog.patterns[frame].height()) return;
     const control = o.as.terminal_holder.dco_ref orelse return;
     if (control.kind != .dco) return;
@@ -1877,7 +1878,7 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
         break;
     }
     try placedAt(gpa, out, o, frame, a.left, a.top, p.color, flags);
-    try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
+    try typeGlyph(gpa, p, control, true, a.left + catalog.terminal_frames[frame_row].glyph_left, a.top + catalog.terminal_frames[frame_row].glyph_top, out);
 }
 
 /// DRAFT: The id of the image LabVIEW draws the part of `role` of `control` with, one of its own images, which sets
@@ -1914,12 +1915,12 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) err
     const c = p.color.stored() orelse return;
     const letters = catalog.terminal_frames[frame];
     const at = catalog.patternOf(catalog.TerminalGlyph, glyph);
-    const left = r.left + catalog.terminal_glyph_left;
-    const top = r.top + catalog.terminal_glyph_top;
-    const origin: Rect = .{ .left = left, .top = top, .right = left + catalog.TerminalGlyph.width, .bottom = top + catalog.terminal_glyph_height };
+    const left = r.left + letters.glyph_left;
+    const top = r.top + letters.glyph_top;
+    const origin: Rect = .{ .left = left, .top = top, .right = left + catalog.TerminalGlyph.width, .bottom = top + catalog.TerminalGlyph.height };
     var y: i16 = 0;
-    while (y < catalog.terminal_glyph_height) : (y += 1) {
-        const row = letters.letters[@intCast((catalog.terminal_glyph_top + y) * letters.width + catalog.terminal_glyph_left)..][0..catalog.TerminalGlyph.width];
+    while (y < catalog.TerminalGlyph.height) : (y += 1) {
+        const row = letters.letters[@intCast((letters.glyph_top + y) * letters.width + letters.glyph_left)..][0..catalog.TerminalGlyph.width];
         var x: usize = 0;
         while (x < row.len) {
             const under = row[x];
@@ -1976,13 +1977,13 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
     const size = png.size(x.png.items()).?;
     const glyph = centered(a, a.left + x.glyph_left, @intCast(size.width), @intCast(size.height));
     try out.append(gpa, .{ .object = o, .part = .picture, .icon = @intCast(catalog.control_icons.len + v.row), .flags = flags, .rect = glyph });
-    if (x.error_marks) {
+    if (x.error_mark_inset != 0) {
         const marks = catalog.patterns[catalog.pattern(.strip_error)];
         const rows: i32 = marks.height();
         const ink = model.Color.of(catalog.typeColor(.error_cluster, .terminal).?).?;
-        const top = a.bottom - catalog.error_mark_inset - rows;
-        try placed(gpa, out, o, .strip_error, a.left + catalog.error_mark_inset, top, ink);
-        try placed(gpa, out, o, .strip_error, a.right - catalog.error_mark_inset - @as(i32, marks.width), top, ink);
+        const top = a.bottom - x.error_mark_inset - rows;
+        try placed(gpa, out, o, .strip_error, a.left + x.error_mark_inset, top, ink);
+        try placed(gpa, out, o, .strip_error, a.right - x.error_mark_inset - @as(i32, marks.width), top, ink);
     }
     if (x.arrow != .none) {
         const left = if (x.arrow == .left) a.left + x.arrow_inset else a.right - x.arrow_inset - x.arrow_width;
@@ -2015,7 +2016,7 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
     const band: i16 = @intCast(catalog.patterns[catalog.pattern(.film_band)].letters.len);
     for ([_]i16{ a.top, a.bottom - band }) |top| try pattern(gpa, out, o, catalog.pattern(.film_band), .{ .top = top, .left = a.left, .bottom = top + band, .right = a.right }, color, flags);
     const inner: Rect = .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.right };
-    const side = catalog.film_side;
+    const side: i16 = catalog.patterns[catalog.pattern(.film_left)].width;
     if (inner.bottom > inner.top) {
         try pattern(gpa, out, o, catalog.pattern(.film_left), .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + side }, color, flags);
         try pattern(gpa, out, o, catalog.pattern(.film_right), .{ .top = a.top + 1, .left = a.right - side, .bottom = a.bottom - 1, .right = a.right }, color, flags);
@@ -2023,26 +2024,26 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
         try fill(gpa, out, o, .{ .top = inner.top, .left = a.right - side - 1, .bottom = inner.bottom, .right = a.right - side }, line);
         const cap = catalog.patterns[catalog.pattern(.film_cap)];
         const rows: i16 = cap.height();
-        for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - rows }) |top| try pattern(gpa, out, o, catalog.pattern(.film_cap), .{ .top = top, .left = a.left + catalog.film_cap_left, .bottom = top + rows, .right = a.left + catalog.film_cap_left + cap.width }, color, flags);
+        for ([_]i16{ a.top + catalog.film.hole_top, a.bottom - catalog.film.hole_top - rows }) |top| try pattern(gpa, out, o, catalog.pattern(.film_cap), .{ .top = top, .left = a.left + catalog.film.cap_left, .bottom = top + rows, .right = a.left + catalog.film.cap_left + cap.width }, color, flags);
     }
     const holes = catalog.patterns[catalog.pattern(.film_holes)];
     const hole_rows: i16 = holes.height();
     const pitch: i16 = holes.width;
     const hole_width: i16 = @intCast(std.mem.findScalar(u8, holes.letters, ' ') orelse holes.width);
-    const end = a.right - catalog.film_hole_end;
-    const whole = @max(0, @divFloor(end - a.left - catalog.film_hole_left - hole_width, pitch) + 1);
-    const cut = a.left + catalog.film_hole_left + whole * pitch;
-    for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - hole_rows }) |top| {
-        if (whole > 0) try pattern(gpa, out, o, catalog.pattern(.film_holes), .{ .top = top, .left = a.left + catalog.film_hole_left, .bottom = top + hole_rows, .right = cut - (pitch - hole_width) }, color, flags);
-        if (cut + catalog.film_hole_end <= end) try pattern(gpa, out, o, catalog.pattern(.film_hole_end), .{ .top = top, .left = cut, .bottom = top + hole_rows, .right = end + 1 }, color, flags);
+    const end = a.right - catalog.film.hole_end;
+    const whole = @max(0, @divFloor(end - a.left - catalog.film.hole_left - hole_width, pitch) + 1);
+    const cut = a.left + catalog.film.hole_left + whole * pitch;
+    for ([_]i16{ a.top + catalog.film.hole_top, a.bottom - catalog.film.hole_top - hole_rows }) |top| {
+        if (whole > 0) try pattern(gpa, out, o, catalog.pattern(.film_holes), .{ .top = top, .left = a.left + catalog.film.hole_left, .bottom = top + hole_rows, .right = cut - (pitch - hole_width) }, color, flags);
+        if (cut + catalog.film.hole_end <= end) try pattern(gpa, out, o, catalog.pattern(.film_hole_end), .{ .top = top, .left = cut, .bottom = top + hole_rows, .right = end + 1 }, color, flags);
     }
     if (o.class != .flat_sequence or inner.bottom <= inner.top) return;
     const frames = o.as.flat_sequence.sequence_frames.items();
     for (frames[@min(1, frames.len)..]) |f| {
         const x = f.area.left - 1;
         try fill(gpa, out, o, .{ .top = inner.top, .left = x, .bottom = inner.bottom, .right = x + 1 }, line);
-        if (color.stored()) |c| try fill(gpa, out, o, .{ .top = inner.top - 1, .left = x + 1, .bottom = inner.bottom + 1, .right = x + 1 + catalog.film_separator }, c);
-        try fill(gpa, out, o, .{ .top = inner.top, .left = x + 1 + catalog.film_separator, .bottom = inner.bottom, .right = x + 2 + catalog.film_separator }, line);
+        if (color.stored()) |c| try fill(gpa, out, o, .{ .top = inner.top - 1, .left = x + 1, .bottom = inner.bottom + 1, .right = x + 1 + catalog.film.separator }, c);
+        try fill(gpa, out, o, .{ .top = inner.top, .left = x + 1 + catalog.film.separator, .bottom = inner.bottom, .right = x + 2 + catalog.film.separator }, line);
     }
 }
 
@@ -2063,8 +2064,8 @@ fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, strip_height: i16, colo
         const role: catalog.Pattern.Role = if (ink == .error_cluster) .strip_error else if (ink == .refnum) .strip_reference else continue;
         const sink = h.as.terminal_holder.direction == .sink;
         const box: Rect = if (strip_height == 0) h.as.terminal_holder.area else .{ .top = if (role == .strip_error) a.top + event_error_top else a.top, .left = if (sink) a.left else a.right - 1 - linked_end };
-        const left = @as(i32, box.left) + @as(i32, if (sink) catalog.strip_input_left else catalog.strip_output_left);
-        try placed(gpa, out, o, role, left, box.top + catalog.strip_terminal_top, color);
+        const left = @as(i32, box.left) + @as(i32, if (sink) kind.input_left else kind.output_left);
+        try placed(gpa, out, o, role, left, box.top + kind.terminal_top, color);
     }
     try placed(gpa, out, o, kind.role, a.left + kind.left, a.top + kind.top, color);
 }
@@ -2143,7 +2144,7 @@ fn carriesNoError(f: *const Object) bool {
 }
 
 /// DRAFT: The rows of the border of `o`, a case structure: a black line at its edges, inside it a band
-/// `catalog.hatch_band` wide hatched in black, or where its selector carries an error cluster a field
+/// `catalog.structureBand(.case_structure)` wide hatched in black, or where its selector carries an error cluster a field
 /// with stripes in the colors of `ErrorBand`, and where it matches strings ignoring case its badge at its bottom left.
 fn caseBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     const a = o.area;
@@ -2151,9 +2152,9 @@ fn caseBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obje
     const band = inset(a, 1);
     if (errorSelector(o)) {
         const no_error = if (o.as.structure.shown) |f| carriesNoError(f) else true;
-        try ring(gpa, out, o, band, catalog.hatch_band, @backingInt(if (no_error) ErrorBand.no_error_field else ErrorBand.error_field));
-        try patternRing(gpa, out, o, .error_hatch, band, catalog.hatch_band, .{}, model.Color.of(@backingInt(if (no_error) ErrorBand.no_error_stripe else ErrorBand.error_stripe)).?, flags);
-    } else try patternRing(gpa, out, o, .hatch, band, catalog.hatch_band, .{}, model.Color.of(pure_black).?, flags);
+        try ring(gpa, out, o, band, catalog.structureBand(.case_structure), @backingInt(if (no_error) ErrorBand.no_error_field else ErrorBand.error_field));
+        try patternRing(gpa, out, o, .error_hatch, band, catalog.structureBand(.case_structure), .{}, model.Color.of(@backingInt(if (no_error) ErrorBand.no_error_stripe else ErrorBand.error_stripe)).?, flags);
+    } else try patternRing(gpa, out, o, .hatch, band, catalog.structureBand(.case_structure), .{}, model.Color.of(pure_black).?, flags);
     if (o.obj_flags.case_structure.case_insensitive) {
         const badge = catalog.patterns[catalog.pattern(.case_insensitive)];
         try placedAt(gpa, out, o, catalog.pattern(.case_insensitive), a.left + 1, a.bottom - 1 - badge.height(), model.Color.of(case_insensitive_ink).?, flags);
@@ -2164,10 +2165,10 @@ fn caseBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obje
 const EventBand = enum(u32) { field = 0xffffe5, stripe = 0xd8d8c2 };
 
 /// DRAFT: The rows of the border of `o`, an event structure: a black line at its edges and one inside a band
-/// `catalog.event_band` wide, its field striped from its top left in the colors of `EventBand`.
+/// `catalog.structureBand(.event_structure)` wide, its field striped from its top left in the colors of `EventBand`.
 fn eventBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     const a = o.area;
-    const band = catalog.event_band;
+    const band = catalog.structureBand(.event_structure);
     if (width(a) <= 2 * band + 2 or height(a) <= 2 * band + 2) return;
     try ring(gpa, out, o, a, 1, pure_black);
     try ring(gpa, out, o, inset(a, 1), band, @backingInt(EventBand.field));
@@ -2179,27 +2180,27 @@ const shown_disabled_ink = 0x999999;
 const disable_hatch_ink = 0x7f7f7f;
 
 /// DRAFT: The rows of the border of `o`, a disable structure: a gray line at its edges where it shows a disabled
-/// frame, else a band `catalog.disable_band` wide hatched in gray.
+/// frame, else a band `catalog.structureBand(.disable_structure)` wide hatched in gray.
 fn disableBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     if (flags.shows_disabled) return ring(gpa, out, o, o.area, 1, shown_disabled_ink);
-    try patternRing(gpa, out, o, .hatch, o.area, catalog.disable_band, .{}, model.Color.of(disable_hatch_ink).?, .{ .disabled = flags.disabled });
+    try patternRing(gpa, out, o, .hatch, o.area, catalog.structureBand(.disable_structure), .{}, model.Color.of(disable_hatch_ink).?, .{ .disabled = flags.disabled });
 }
 
-/// DRAFT: The box of the strip of a selector label whose text lies in `r`: a pager `catalog.selector_pager` wide
-/// at its left, the text and the down arrow `catalog.selector_down` wide right of it, a pager at its right, and a
+/// DRAFT: The box of the strip of a selector label whose text lies in `r`: a pager `catalog.selector_strip.pager` wide
+/// at its left, the text and the down arrow `catalog.selector_strip.down` wide right of it, a pager at its right, and a
 /// line at each edge and between them.
 fn selectorBox(r: Rect) Rect {
-    return .{ .top = r.top, .left = r.left - catalog.selector_pager, .bottom = r.top + catalog.selector_height, .right = r.right + catalog.selector_down + catalog.selector_pager + 1 };
+    return .{ .top = r.top, .left = r.left - catalog.selector_strip.pager, .bottom = r.top + catalog.selector_strip.height, .right = r.right + catalog.selector_strip.down + catalog.selector_strip.pager + 1 };
 }
 
 /// DRAFT: The rows of the strip of the selector label `o` in its box `b`, after its white fill: its black lines and
 /// the pictures of its pagers and down arrow, each at the left of its part, centered in its height.
 fn selectorStrip(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, b: Rect) error{OutOfMemory}!void {
     try ring(gpa, out, o, b, 1, pure_black);
-    const text_left = b.left + catalog.selector_pager;
-    const down_left = b.right - 1 - catalog.selector_pager - catalog.selector_down;
-    for ([_]i32{ text_left, down_left + catalog.selector_down }) |x| try fill(gpa, out, o, .{ .top = b.top, .left = @intCast(x), .bottom = b.bottom, .right = @intCast(x + 1) }, pure_black);
-    for ([_]struct { role: catalog.Pattern.Role, left: i32 }{ .{ .role = .selector_left, .left = b.left + 1 }, .{ .role = .selector_down, .left = down_left + 1 }, .{ .role = .selector_right, .left = down_left + catalog.selector_down + 1 } }) |g| {
+    const text_left = b.left + catalog.selector_strip.pager;
+    const down_left = b.right - 1 - catalog.selector_strip.pager - catalog.selector_strip.down;
+    for ([_]i32{ text_left, down_left + catalog.selector_strip.down }) |x| try fill(gpa, out, o, .{ .top = b.top, .left = @intCast(x), .bottom = b.bottom, .right = @intCast(x + 1) }, pure_black);
+    for ([_]struct { role: catalog.Pattern.Role, left: i32 }{ .{ .role = .selector_left, .left = b.left + 1 }, .{ .role = .selector_down, .left = down_left + 1 }, .{ .role = .selector_right, .left = down_left + catalog.selector_strip.down + 1 } }) |g| {
         const p = catalog.patterns[catalog.pattern(g.role)];
         const rows: i32 = p.height();
         try placed(gpa, out, o, g.role, g.left, b.top + 1 + @divFloor(height(b) - 2 - rows, 2), .{});
@@ -2208,11 +2209,11 @@ fn selectorStrip(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const O
 
 /// DRAFT: The rows of the border of `o`, a For Loop: its pages behind it from the last, each a strip along its right
 /// and bottom in the background of the frame it shows, or white, with a black line at its edge and the ends of its
-/// top and left edges; then the lines of the front page, which stops `catalog.for_back` pixels from the right and
-/// bottom of its area, and its fold.
+/// top and left edges, the last page's right and bottom edges those of its area; then the lines of the front page and
+/// its fold.
 fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     const a = o.area;
-    const back = catalog.for_back;
+    const back = std.mem.max(i16, &catalog.for_pages) + 1;
     const page = frameBackground(o).stored() orelse pure_white;
     for (catalog.for_pages) |d| {
         const right = a.right - back + d;

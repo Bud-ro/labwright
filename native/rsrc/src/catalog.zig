@@ -1915,7 +1915,7 @@ pub const grow_pieces = [_]GrowPiece{
 
 /// DRAFT: The picture LabVIEW draws in the row of an input of a node that grows for a value of type code `code`
 /// that `type_colors` colors as `ink`, or of an array of `dims` dimensions whatever its element: `width`
-/// columns and `glyph_height` rows of letters, `g` in the color of the type.
+/// columns and `height` rows of letters, `g` in the color of the type.
 pub const TypeGlyph = struct {
     code: TypeCode,
     ink: Ink,
@@ -1923,9 +1923,8 @@ pub const TypeGlyph = struct {
     letters: []const u8,
 
     pub const width = 14;
+    pub const height = 7;
 };
-
-pub const glyph_height = 7;
 
 const enum_glyph = "              " ++
     "     g  g     " ++
@@ -2082,12 +2081,10 @@ test grow_pieces {
         try std.testing.expect(growNode(p.class) != null);
         try std.testing.expectEqual(p.glyph, p.letters.len == 0);
     }
-    for (type_glyphs) |g| try std.testing.expectEqual(TypeGlyph.width * glyph_height, g.letters.len);
+    for (type_glyphs) |g| try std.testing.expectEqual(TypeGlyph.width * TypeGlyph.height, g.letters.len);
 }
 
 pub const control_icon_at = 4;
-pub const icon_glyph_left = 12;
-pub const icon_glyph_top = 30;
 
 /// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, or of an icon constant, for a
 /// control of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
@@ -2126,36 +2123,35 @@ pub const control_icons = [_]ControlIcon{
 
 // TODO: a line or an arrow whose area is wider across runs from corner to corner; which corners, and which end of an
 // arrow holds its head where it runs up or left, are not established.
-/// DRAFT: How LabVIEW draws a decoration of a block diagram that it draws with its own image `image`: as `rings`,
-/// one pixel each inward from its edges, in its foreground, its background and its foreground; as a `line` across an
-/// area `line_width` pixels across, filled in its foreground; or as an `arrow` in its foreground along an area
-/// `arrow_side` pixels across, its shaft `arrow_shaft` pixels thick through its middle and its head at its right or
-/// bottom end as wide as each width of `arrow_head` in turn toward its tip.
+/// DRAFT: How LabVIEW draws a decoration of a block diagram that it draws with its own image `image`, in its look.
 pub const Decoration = struct {
     image: i32,
     look: Look,
 
-    pub const Look = enum(u8) { rings, line, arrow };
+    /// DRAFT: A look of a decoration: `rings`, one pixel each inward from its edges, in its foreground, its background
+    /// and its foreground; a `line` across an area `across` pixels across, filled in its foreground; or an `arrow` in
+    /// its foreground along an area `across` pixels across, its shaft `shaft` pixels thick through its middle and its
+    /// head at its right or bottom end as wide as each width of `head` in turn toward its tip.
+    pub const Look = union(enum) {
+        rings,
+        line: struct { across: u8 },
+        arrow: struct { across: u8, shaft: u8, head: []const u8 },
+    };
 };
 
 pub const decorations = [_]Decoration{
     .{ .image = -35, .look = .rings },
-    .{ .image = -235, .look = .line },
-    .{ .image = -502, .look = .arrow },
+    .{ .image = -235, .look = .{ .line = .{ .across = 3 } } },
+    .{ .image = -502, .look = .{ .arrow = .{ .across = 9, .shaft = 3, .head = &.{ 9, 9, 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1 } } } },
 };
-
-pub const line_width = 3;
-pub const arrow_side = 9;
-pub const arrow_shaft = 3;
-pub const arrow_head = [_]u8{ 9, 9, 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1 };
 
 /// DRAFT: How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,
 /// which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border `border`
 /// pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left`
 /// is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color,
 /// its glyph `png`, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right`
-/// pixels from its right, where `error_marks` says the pattern of an error cluster in the color of its terminals
-/// `error_mark_inset` pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by
+/// pixels from its right, where `error_mark_inset` is not 0 the pattern of an error cluster in the color of its
+/// terminals that many pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by
 /// `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.
 pub const GlyphNode = struct {
     class: Object.Class,
@@ -2167,7 +2163,7 @@ pub const GlyphNode = struct {
     png: Bytes,
     glyph_left: u8,
     name_right: u8,
-    error_marks: bool = false,
+    error_mark_inset: u8 = 0,
     arrow: Arrow,
     arrow_inset: u8,
     arrow_width: u8 = 0,
@@ -2176,8 +2172,6 @@ pub const GlyphNode = struct {
     /// DRAFT: The side of the node its arrow lies at, or none where it draws no arrow.
     pub const Arrow = enum(u8) { none, left, right };
 };
-
-pub const error_mark_inset = 4;
 
 const reference_glyph: Bytes = .of(@embedFile("icons/vi_server_reference.png"));
 const local_glyph: Bytes = .of(@embedFile("icons/local_variable.png"));
@@ -2190,8 +2184,8 @@ pub const glyph_nodes = [_]GlyphNode{
     .{ .class = .variable, .writes = false, .global = true, .border = 2, .png = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
     .{ .class = .variable, .writes = true, .global = false, .border = 1, .png = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
     .{ .class = .variable, .writes = true, .global = true, .border = 1, .png = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .right, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
-    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_marks = true, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .right, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
 };
 
 /// DRAFT: Every picture held as a PNG file that a paint row draws whole: those of `control_icons`, then those of
@@ -2727,50 +2721,53 @@ pub const terminal_pictures = [_]TerminalPicture{
 };
 
 /// DRAFT: The pages LabVIEW draws behind the front page of a For Loop, from the last, each moved this many pixels
-/// right and down from it; the front page stops `for_back` pixels short of the right and bottom of the loop's area.
+/// right and down from it; the last reaches the right and bottom of the loop's area.
 pub const for_pages = [_]i16{ 4, 2 };
-pub const for_back = 5;
 
-/// DRAFT: The widths of the bands inside the edge line of a case structure and of an event structure, and of the
-/// band of a disable structure, in pixels.
-pub const hatch_band = 5;
-pub const event_band = 7;
-pub const disable_band = 3;
+/// DRAFT: The width in pixels of the band of the border of a structure of `class`: inside the edge line of a case
+/// structure and of an event structure, and at the edge of a disable structure.
+pub const StructureBand = struct { class: Object.Class, width: u8 };
+
+pub const structure_bands = [_]StructureBand{
+    .{ .class = .case_structure, .width = 5 },
+    .{ .class = .event_structure, .width = 7 },
+    .{ .class = .disable_structure, .width = 3 },
+};
+
+/// DRAFT: The width of the band of the border of a structure of `class`, which `structure_bands` lists.
+pub fn structureBand(comptime class: Object.Class) u8 {
+    for (structure_bands) |b| {
+        if (b.class == class) return b.width;
+    }
+    unreachable;
+}
 
 /// DRAFT: The parts of the strip of a selector label, in pixels: each pager, the down arrow right of the text, and
 /// the height of the strip, each counting one line at an edge.
-pub const selector_pager = 8;
-pub const selector_down = 10;
-pub const selector_height = 17;
+pub const SelectorStrip = struct { pager: u8, down: u8, height: u8 };
+
+pub const selector_strip: SelectorStrip = .{ .pager = 8, .down = 10, .height = 17 };
 
 /// DRAFT: Where the parts of the border of a flat or stacked sequence lie, in pixels: the holes of a band from
-/// `film_hole_left` in from its left and `film_hole_top` below its outer edge, each whole that ends `film_hole_end`
-/// columns or more in from the right, then one cut short where it begins `film_hole_end` + 2 columns or more in; the
-/// caps of the left side as far from the outer edges, `film_cap_left` in from the left; the sides `film_side` wide
-/// inside a black line; and the separators between the frames of a flat sequence, a black line each side of
-/// `film_separator` columns.
-pub const film_hole_left = 9;
-pub const film_hole_top = 2;
-pub const film_hole_end = 2;
-pub const film_cap_left = 1;
-pub const film_side = 5;
-pub const film_separator = 5;
+/// `hole_left` in from its left and `hole_top` below its outer edge, each whole that ends `hole_end` columns or more
+/// in from the right, then one cut short where it begins `hole_end` + 2 columns or more in; the caps of the left side
+/// as far from the outer edges, `cap_left` in from the left; the sides, their patterns wide, inside a black line; and
+/// the separators between the frames of a flat sequence, a black line each side of `separator` columns.
+pub const Film = struct { hole_left: u8, hole_top: u8, hole_end: u8, cap_left: u8, separator: u8 };
 
-/// DRAFT: Where the pictures of the strip of a property or invoke node linked to no control lie, in pixels: that of
-/// a terminal of its reference, a refnum other than a tag, or of its error cluster `strip_terminal_top` below the top of the terminal's area and
-/// `strip_input_left` in from its left, or for an output `strip_output_left`; that of the node's kind as its row of
-/// `strip_kind_glyphs` places it from the node's top left.
-pub const strip_terminal_top = 2;
-pub const strip_input_left = 4;
-pub const strip_output_left = 5;
+pub const film: Film = .{ .hole_left = 9, .hole_top = 2, .hole_end = 2, .cap_left = 1, .separator = 5 };
 
-pub const StripKindGlyph = struct { class: Object.Class, role: Pattern.Role, left: u8, top: u8 };
+/// DRAFT: Where the pictures of the strip of a node of `class` drawn as rows and linked to no control lie, in pixels:
+/// that of its kind, of `role`, `left` and `top` from the node's top left; that of a terminal of its reference, a
+/// refnum other than a tag, or of its error cluster `terminal_top` below the top of the terminal and `input_left` in
+/// from its left, or for an output `output_left`.
+pub const StripKindGlyph = struct { class: Object.Class, role: Pattern.Role, left: u8, top: u8, terminal_top: u8, input_left: u8, output_left: u8 };
 
 pub const strip_kind_glyphs = [_]StripKindGlyph{
-    .{ .class = .property_node, .role = .strip_property, .left = 14, .top = 5 },
-    .{ .class = .invoke_node, .role = .strip_method, .left = 13, .top = 4 },
-    .{ .class = .register_for_events, .role = .strip_event, .left = 16, .top = 5 },
-    .{ .class = .event_refnum_node, .role = .strip_event, .left = 16, .top = 5 },
+    .{ .class = .property_node, .role = .strip_property, .left = 14, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
+    .{ .class = .invoke_node, .role = .strip_method, .left = 13, .top = 4, .terminal_top = 2, .input_left = 4, .output_left = 5 },
+    .{ .class = .register_for_events, .role = .strip_event, .left = 16, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
+    .{ .class = .event_refnum_node, .role = .strip_event, .left = 16, .top = 5, .terminal_top = 2, .input_left = 4, .output_left = 5 },
 };
 
 test patterns {
@@ -2778,7 +2775,7 @@ test patterns {
         try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
         for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #k.rgml", c) != null);
     }
-    for (terminal_glyphs) |g| try std.testing.expectEqual(TerminalGlyph.width * terminal_glyph_height, g.letters.len);
+    for (terminal_glyphs) |g| try std.testing.expectEqual(TerminalGlyph.width * TerminalGlyph.height, g.letters.len);
     try std.testing.expectEqual(patterns[patternOf(TerminalGlyph, 1)].letters, terminal_glyphs[1].letters);
 }
 
@@ -3173,11 +3170,14 @@ pub fn iconFill(class: Object.Class) ?u32 {
 /// DRAFT: The frame LabVIEW draws a panel terminal in, by whether its control is an indicator, by its `look` and, of a
 /// box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `g` in the color
 /// of its type. A box takes the glyph `terminal_glyphs` gives for its type or that of its elements, an icon the
-/// picture `control_icons` gives for its control and the one `type_glyphs` gives.
+/// picture `control_icons` gives for its control and the one `type_glyphs` gives, the glyph `glyph_left` and
+/// `glyph_top` pixels in from its top left.
 pub const TerminalFrame = struct {
     indicator: bool,
     look: Look,
     dims: u8,
+    glyph_left: u8,
+    glyph_top: u8,
     width: u8,
     letters: []const u8,
 
@@ -3186,7 +3186,7 @@ pub const TerminalFrame = struct {
 };
 
 pub const terminal_frames = [_]TerminalFrame{
-    .{ .indicator = false, .look = .box, .dims = 0, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg.gggggggggggggggggggmmmmmmmlmm" ++
@@ -3202,7 +3202,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .box, .dims = 0, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllmmmmmmmggggggggggggggggggg..g" ++
@@ -3218,7 +3218,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "mlllllllll.....................g" ++
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = false, .look = .box, .dims = 1, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg...ggg..............llmmmlllmm" ++
@@ -3234,7 +3234,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .box, .dims = 1, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllllmmmll..............ggg....g" ++
@@ -3251,7 +3251,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = false, .look = .box, .dims = 2, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg...ggg..............llmmmlllmm" ++
@@ -3268,7 +3268,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = true, .look = .box, .dims = 2, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllllmmmll..............ggg....g" ++
@@ -3285,7 +3285,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = false, .look = .box, .dims = 3, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 3, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg..gggg..............llmmmlllmm" ++
@@ -3301,7 +3301,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = false, .look = .icon, .dims = 0, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .icon, .dims = 0, .glyph_left = 12, .glyph_top = 30, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggggggggg" ++
         "gg..................................gg" ++
         "gg.gggggggggggggggggggggggggggggggg.gg" ++
@@ -3339,7 +3339,7 @@ pub const terminal_frames = [_]TerminalFrame{
         "gg..................................gg" ++
         "gggggggggggg..............gggggggggggg" ++
         "gggggggggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .icon, .dims = 0, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .icon, .dims = 0, .glyph_left = 12, .glyph_top = 30, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
         "g....................................g" ++
         "g....................................g" ++
         "g..gggggggggggggggggggggggggggggggg..g" ++
@@ -3388,18 +3388,15 @@ pub fn terminalFrame(look: TerminalFrame.Look, dims: usize, indicator: bool) ?u1
 }
 
 /// DRAFT: The bold glyph LabVIEW draws in the box of a panel terminal for a value of type code `code`, over its frame
-/// `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of `width` letters, a
+/// where the frame's row places its glyph: `height` rows of `width` letters, a
 /// `g` turning a pixel of the frame that is `.` to the color of the terminal and one that is `l` to `m`.
 pub const TerminalGlyph = struct {
     code: TypeCode,
     letters: []const u8,
 
     pub const width = 16;
+    pub const height = 7;
 };
-
-pub const terminal_glyph_left = 8;
-pub const terminal_glyph_top = 4;
-pub const terminal_glyph_height = 7;
 
 const enum_terminal_glyph = "                " ++
     "      g   g     " ++
