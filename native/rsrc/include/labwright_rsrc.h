@@ -1738,8 +1738,10 @@ typedef uint32_t lw_terminal_flags;
 #define LW_TERMINAL_FLAGS_UNKNOWN_1_SHIFT 1
 // a constructor node draws no row of its own for the part, which lies in its header
 #define LW_TERMINAL_FLAGS_IN_HEADER 0x8u
-#define LW_TERMINAL_FLAGS_UNKNOWN_4 0x3fff0u
+#define LW_TERMINAL_FLAGS_UNKNOWN_4 0xfff0u
 #define LW_TERMINAL_FLAGS_UNKNOWN_4_SHIFT 4
+#define LW_TERMINAL_FLAGS_UNKNOWN_16 0x10000u
+#define LW_TERMINAL_FLAGS_UNKNOWN_17 0x20000u
 #define LW_TERMINAL_FLAGS_SHADED 0x40000u
 #define LW_TERMINAL_FLAGS_UNKNOWN_19 0xfff80000u
 #define LW_TERMINAL_FLAGS_UNKNOWN_19_SHIFT 19

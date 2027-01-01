@@ -1135,7 +1135,11 @@ pub const Terminal = extern struct {
         /// DRAFT: a constructor node draws no row of its own for the part, which lies in its header
         in_header: bool = false,
         // TODO: not decoded.
-        unknown_4: u14 = 0,
+        unknown_4: u12 = 0,
+        // TODO: on an index terminal of Index Array, Replace Array Subset, Insert Into Array and Delete From Array, LabVIEW draws the index hollow; set on most terminals of many other classes; meaning not established.
+        unknown_16: bool = false,
+        // TODO: not decoded.
+        unknown_17: bool = false,
         // TODO: named from its use: on a terminal of an invoke node, LabVIEW draws its row gray.
         shaded: bool = false,
         // TODO: not decoded.

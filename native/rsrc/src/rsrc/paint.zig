@@ -1962,7 +1962,20 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
     for (holders, 0..) |h, k| {
         if (k >= g.fixed_terminals and isGrowRow(h)) count += 1;
     }
-    for ([_]catalog.GrowPiece.At{ .top, .row, .middle }) |at| {
+    for ([_]catalog.GrowPiece.At{ .top, .terminal, .row, .middle }) |at| {
+        if (at == .terminal) {
+            for (catalog.grow_pieces, 0..) |x, k| {
+                if (x.at != .terminal or !drawsOn(x, o, since)) continue;
+                for (holders) |h| {
+                    if (h.kind != .terminal_holder) continue;
+                    const held = h.as.terminal_holder.dco_ref orelse continue;
+                    if (held.obj_flags.word & x.part_flags_mask != x.part_flags or !ofDims(x.dims, dimensionsOf(held))) continue;
+                    const t = h.as.terminal_holder.area;
+                    try piece(gpa, p, k, a.left + x.left, t.top + @divTrunc(height(t), 2) - @divTrunc(@as(i32, @intCast(x.letters.len / x.width)) - 1, 2), out);
+                }
+            }
+            continue;
+        }
         if (at != .row) {
             for (catalog.grow_pieces, 0..) |x, k| {
                 if (x.at != at or !drawsOn(x, o, since)) continue;
@@ -1990,13 +2003,7 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
                 if (@as(u8, @bitCast(x.rows)) & @as(u8, @bitCast(rows)) == 0) continue;
                 if (held.obj_flags.word & x.part_flags_mask != x.part_flags) continue;
                 const judged = if (x.of == .row) held else (output orelse continue).as.terminal_holder.dco_ref orelse continue;
-                const dims = dimensionsOf(judged);
-                switch (x.dims) {
-                    .any => {},
-                    .scalar => if (dims != 0) continue,
-                    .array => if (dims == 0) continue,
-                    .one => if (dims != 1) continue,
-                }
+                if (!ofDims(x.dims, dimensionsOf(judged))) continue;
                 const top = h.as.terminal_holder.area.top + x.top;
                 if (x.glyph) {
                     try typeGlyph(gpa, p, held, false, a.left + x.left, top, out);
@@ -2431,6 +2438,15 @@ fn isGrowRow(h: *const Object) bool {
     if (h.kind != .terminal_holder) return false;
     const th = h.as.terminal_holder;
     return th.direction == .sink and height(th.area) == catalog.grow_row_height;
+}
+
+fn ofDims(d: catalog.GrowPiece.Dims, dims: u32) bool {
+    return switch (d) {
+        .any => true,
+        .scalar => dims == 0,
+        .array => dims != 0,
+        .one => dims == 1,
+    };
 }
 
 fn drawsOn(x: catalog.GrowPiece, o: *const Object, since: u8) bool {

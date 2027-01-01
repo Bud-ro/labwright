@@ -1119,7 +1119,9 @@
    {"name":"indicator","bit":0,"type":"bool","doc":"the terminal that owns the part gives its wire a value"},
    {"name":"unknown_1","bit":1,"type":"u2"},
    {"name":"in_header","bit":3,"type":"bool","doc":"a constructor node draws no row of its own for the part, which lies in its header"},
-   {"name":"unknown_4","bit":4,"type":"u14"},
+   {"name":"unknown_4","bit":4,"type":"u12"},
+   {"name":"unknown_16","bit":16,"type":"bool"},
+   {"name":"unknown_17","bit":17,"type":"bool"},
    {"name":"shaded","bit":18,"type":"bool"},
    {"name":"unknown_19","bit":19,"type":"u13"}]},
   {"kind":"flags","name":"TunnelFlags","c_name":"lw_tunnel_flags","backing":"u32","fields":[

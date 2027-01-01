@@ -2462,7 +2462,9 @@ extension type const LwTerminalFlags(int bits) {
 
   /// a constructor node draws no row of its own for the part, which lies in its header
   bool get inHeader => bits & 8 != 0;
-  int get unknown4 => bits >> 4 & 16383;
+  int get unknown4 => bits >> 4 & 4095;
+  bool get unknown16 => bits & 65536 != 0;
+  bool get unknown17 => bits & 131072 != 0;
   bool get shaded => bits & 262144 != 0;
   int get unknown19 => bits >> 19 & 8191;
 }
