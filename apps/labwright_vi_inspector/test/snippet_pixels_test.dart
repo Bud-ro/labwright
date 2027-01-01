@@ -19,6 +19,8 @@ import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
 import 'util.dart';
 
+enum _Scored { right, wrong, masked }
+
 enum TextLook { bilevel, clearType, grayscale, blended, none }
 
 /// How the ink of a label's text in our drawing compares with the picture's: the bounding boxes of the pixels other
@@ -38,6 +40,7 @@ const int _wireReach = 2;
 const String _noRow = 'no row';
 const int _layoutSlack = 2;
 const int _goalPercent = 95;
+const int _wrongListed = 100;
 const bool _systemFonts = bool.fromEnvironment('PIXEL_SYSTEM_FONTS');
 final String _textRow = LwPaintPart.text.name;
 
@@ -74,6 +77,7 @@ final class Measured {
   /// The wrong pixels outside the mask under the equivalences, by the row that paints them, its part and the zone
   /// of its rect, and the pair of colors LabVIEW drew and the viewer drew.
   final Map<(String, String, String, int, int), int> causes = {};
+  final List<String> wrong = [];
   int major = 0;
 }
 
@@ -653,6 +657,7 @@ Future<ui.Image> _render(
 Future<ui.Image> _sideBySide(
   Uint32List pic,
   Uint32List ours,
+  List<_Scored> scored,
   int width,
   int height,
   ui.Rect box,
@@ -676,7 +681,11 @@ Future<ui.Image> _sideBySide(
       put(x, y, a);
       put(x + w, y, b);
       final gray = 0xc0 + ((_r(a) + _g(a) + _b(a)) ~/ 3 >> 2);
-      put(x + 2 * w, y, a == b ? gray << 16 | gray << 8 | gray : 0xff0000);
+      put(x + 2 * w, y, switch (scored[(y + t) * width + x + l]) {
+        _Scored.right => gray << 16 | gray << 8 | gray,
+        _Scored.wrong => 0xff0000,
+        _Scored.masked => gray << 16 | gray << 8 | 0xff,
+      });
     }
   }
   return imageFromRgba(out, w * 3, h);
@@ -781,6 +790,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           ..phase = style
           ..major = vi.version?.major ?? 0;
     final sets = colorSetsOf(pic, phasedOurs, mask, width, box);
+    final scored = List.filled(width * height, _Scored.right);
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
         final i = y * width + x;
@@ -800,7 +810,10 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         } else {
           m.misses[key] = (m.misses[key] ?? 0) + 1;
         }
-        if (mask[i] != 0) continue;
+        if (mask[i] != 0) {
+          scored[i] = _Scored.masked;
+          continue;
+        }
         m.masked++;
         if (key == _hatchRow) {
           m.hatch++;
@@ -832,6 +845,13 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             miss.$3,
           );
           m.causes[cause] = (m.causes[cause] ?? 0) + 1;
+          scored[i] = _Scored.wrong;
+          if (dump != null && m.wrong.length < _wrongListed) {
+            m.wrong.add(
+              '${x - box.left.toInt()}\t${y - box.top.toInt()}\t${cause.$1}\t${cause.$2}\t${cause.$3}\t'
+              '${cause.$4.toRadixString(16).padLeft(6, '0')}\t${cause.$5.toRadixString(16).padLeft(6, '0')}',
+            );
+          }
         }
       }
     }
@@ -893,7 +913,14 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
       if (row) m.rowLayouts[layout] = (m.rowLayouts[layout] ?? 0) + 1;
     }
     if (dump != null) {
-      final out = await _sideBySide(pic, ours, width, height, box);
+      final out = await _sideBySide(
+        pic,
+        phasedOurs,
+        scored,
+        width,
+        height,
+        box,
+      );
       File(
         '${dump.path}/${name.replaceAll('/', '__')}',
       ).writeAsBytesSync(await imageToPng(out));
@@ -1083,6 +1110,12 @@ void main() {
             for (final m in results)
               for (final e in m.causes.entries)
                 '${m.name}\t${e.key.$1}\t${e.key.$2}\t${e.key.$3}\t${hex(e.key.$4)}\t${hex(e.key.$5)}\t${e.value}\t${m.maskedMatched}\t${m.masked}\t${m.major}',
+          ].join('\n'),
+        );
+        File('${dump.path}/wrong.tsv').writeAsStringSync(
+          [
+            for (final m in results)
+              for (final w in m.wrong) '${m.name}\t$w',
           ].join('\n'),
         );
         File('${dump.path}/snippets.tsv').writeAsStringSync(
