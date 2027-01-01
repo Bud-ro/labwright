@@ -1118,21 +1118,38 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_BRAID_WIDE = 9,
   LW_WIRE_LOOK_BRAID_DENSE = 10,
   LW_WIRE_LOOK_BRAID_DENSE_WIDE = 11,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDER = 12,
+  // two lines with every fourth pixel between them, of a time stamp
+  LW_WIRE_LOOK_BRAID_SPARSE = 13,
+  LW_WIRE_LOOK_BRAID_SPARSE_WIDE = 14,
   // the pattern LabVIEW draws for a map
-  LW_WIRE_LOOK_WEAVE = 12,
+  LW_WIRE_LOOK_WEAVE = 15,
   // two olive lines with a row striped black and yellow between them, of the error cluster
-  LW_WIRE_LOOK_ERROR_BRAID = 13,
+  LW_WIRE_LOOK_ERROR_BRAID = 16,
   // the middle row of a braid, of a waveform, inside two lines of the color of its terminals
-  LW_WIRE_LOOK_WAVEFORM = 14,
+  LW_WIRE_LOOK_WAVEFORM = 17,
+  LW_WIRE_LOOK_WAVEFORM_WIDE = 18,
   // dashes of black, of a broken wire
-  LW_WIRE_LOOK_DASHED = 15,
+  LW_WIRE_LOOK_DASHED = 19,
   // the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row
   // of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
   // last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its
   // background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod
   // 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
-  LW_WIRE_LOOK_PENS = 16,
+  LW_WIRE_LOOK_PENS = 20,
 } lw_wire_look;
+
+// Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
+// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in
+// every row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is
+// even in a `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle
+// row of the error cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
+typedef enum lw_wire_fill : uint8_t {
+  LW_WIRE_FILL_NONE = 0,
+  LW_WIRE_FILL_STRIPE = 1,
+  LW_WIRE_FILL_CHECKER = 2,
+  LW_WIRE_FILL_SPARSE = 3,
+} lw_wire_fill;
 
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
@@ -2638,11 +2655,12 @@ struct lw_catalog_pattern {
 };
 
 // The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
-// a horizontal run and the right of a vertical one, its route at 0.
+// a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
 struct lw_catalog_wire_band {
   lw_wire_look look;
   int16_t top;
   int16_t bottom;
+  lw_wire_fill inner;
 };
 
 struct lw_slice_stamp {
@@ -4802,6 +4820,7 @@ static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
 static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
+static_assert(sizeof(lw_wire_fill) == 1, "lw_wire_fill");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -5199,11 +5218,12 @@ static_assert(offsetof(lw_catalog_pattern, width) == 0, "lw_catalog_pattern.widt
 static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
 static_assert(offsetof(lw_catalog_pattern, slant) == 24, "lw_catalog_pattern.slant");
 static_assert(offsetof(lw_catalog_pattern, unstored_phase) == 25, "lw_catalog_pattern.unstored_phase");
-static_assert(sizeof(lw_catalog_wire_band) == 6, "lw_catalog_wire_band");
+static_assert(sizeof(lw_catalog_wire_band) == 8, "lw_catalog_wire_band");
 static_assert(alignof(lw_catalog_wire_band) == 2, "lw_catalog_wire_band");
 static_assert(offsetof(lw_catalog_wire_band, look) == 0, "lw_catalog_wire_band.look");
 static_assert(offsetof(lw_catalog_wire_band, top) == 2, "lw_catalog_wire_band.top");
 static_assert(offsetof(lw_catalog_wire_band, bottom) == 4, "lw_catalog_wire_band.bottom");
+static_assert(offsetof(lw_catalog_wire_band, inner) == 6, "lw_catalog_wire_band.inner");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

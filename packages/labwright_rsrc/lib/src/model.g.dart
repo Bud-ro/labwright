@@ -1533,6 +1533,11 @@ enum LwWireLook {
   braidWide,
   braidDense,
   braidDenseWide,
+  braidDenseWider,
+
+  /// two lines with every fourth pixel between them, of a time stamp
+  braidSparse,
+  braidSparseWide,
 
   /// the pattern LabVIEW draws for a map
   weave,
@@ -1542,6 +1547,7 @@ enum LwWireLook {
 
   /// the middle row of a braid, of a waveform, inside two lines of the color of its terminals
   waveform,
+  waveformWide,
 
   /// dashes of black, of a broken wire
   dashed,
@@ -1557,6 +1563,23 @@ enum LwWireLook {
   int get value => index;
 
   static LwWireLook of(int value) => values[value];
+}
+
+/// Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
+/// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in
+/// every row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is
+/// even in a `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle
+/// row of the error cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
+enum LwWireFill {
+  none,
+  stripe,
+  checker,
+  sparse,
+  ;
+
+  int get value => index;
+
+  static LwWireFill of(int value) => values[value];
 }
 
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
@@ -3121,7 +3144,7 @@ final class LwCatalog extends LwView {
   int get patternLightTenths => _u32(address + 332);
 
   /// the rows across its route each look of wire draws in
-  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 6, LwCatalogWireBand._, _owner);
+  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 8, LwCatalogWireBand._, _owner);
 
   /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
   LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 352, _owner);
@@ -4084,19 +4107,22 @@ final class LwCatalogWireBandStruct extends Struct {
   external int top;
   @Int16()
   external int bottom;
+  @Uint8()
+  external int inner;
 }
 
 /// The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom of
-/// a horizontal run and the right of a vertical one, its route at 0.
+/// a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
 final class LwCatalogWireBand extends LwView {
   LwCatalogWireBand._(super.address, super.owner) : super._();
 
   LwWireLook get look => LwWireLook.of(_u8(address));
   int get top => _i16(address + 2);
   int get bottom => _i16(address + 4);
+  LwWireFill get inner => LwWireFill.of(_u8(address + 6));
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('look', look), ('top', top), ('bottom', bottom)];
+  List<(String, Object?)> get memberValues => [('look', look), ('top', top), ('bottom', bottom), ('inner', inner)];
 }
 
 final class LwSettingsStruct extends Struct {

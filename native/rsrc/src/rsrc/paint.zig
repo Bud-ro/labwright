@@ -2675,9 +2675,9 @@ pub fn wireLook(w: *const Object) catalog.WireLook {
 }
 
 /// DRAFT: How LabVIEW draws a wire it last drew as `k`, of ink `ink`: a number, a boolean, a string or path, and a
-/// cluster, a measure or a variant by the dimensions of the arrays around it, the error cluster and a waveform as
-/// braids of their own, a picture as a thick line, a refnum and a tag by its depth, a map at depth 3 as a weave, and
-/// another value as a number.
+/// cluster, a measure or a variant by the dimensions of the arrays around it, a waveform and a time stamp by theirs
+/// in looks of their own, the error cluster as a braid of its own, a picture as a thick line, a refnum and a tag by
+/// its depth, a map at depth 3 as a weave, and another value as a number.
 fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
     const dims = k.dimensions();
     return switch (k.code.family()) {
@@ -2686,13 +2686,17 @@ fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
         .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick }),
         .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),
         .cluster => if (dims == 0 and ink == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
-        .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
+        .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide, .braid_dense_wider }),
         .picture => if (k.depth == 2) .thick else .thin,
         .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
         .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
         .other, .void, .array, .function, .typedef => switch (k.code) {
-            .cluster_variant => byDimensions(dims, &.{ .braid, .braid_dense_wide }),
-            .measure_data => if (dims == 0 and ink == .waveform) .waveform else byDimensions(dims, &.{ .braid, .braid_wide }),
+            .cluster_variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
+            .measure_data => byDimensions(dims, switch (ink) {
+                .waveform => &.{ .waveform, .waveform_wide },
+                .time_stamp => &.{ .braid_sparse, .braid_sparse_wide },
+                .none, .float, .integer, .boolean, .string, .path, .refnum, .tag, .error_cluster, .numeric_cluster, .cluster, .variant, .fixed_point, .picture, .digital, .dynamic_data => &.{ .braid, .braid_wide },
+            }),
             // TODO: the pattern inside the braid of a set is not yet transcribed.
             .set => if (k.depth == 3) .braid else .thin,
             .map => if (k.depth == 3) .weave else .thin,
@@ -2745,7 +2749,8 @@ pub fn wireBand(w: *const Object) catalog.WireBand {
 fn shellLine(w: *const Object) ?u32 {
     if (w.as.wire.broken) return null;
     if (shelled(w) != null) return @backingInt(catalog.RefnumShell.line);
-    if (wireLook(w) == .waveform) return catalog.typeColor(.waveform, .terminal).?;
+    const look = wireLook(w);
+    if (look == .waveform or look == .waveform_wide) return catalog.typeColor(.waveform, .terminal).?;
     return null;
 }
 

@@ -20,6 +20,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwPaintPart,
         LwRefnumKind,
         LwTerminalHolderRole,
+        LwWireFill,
         LwWireLook,
         lwCatalog;
 import 'package:material_ui/material_ui.dart';
@@ -401,10 +402,16 @@ const int _redShift = 16;
 const int _greenShift = 8;
 const int _opaque = 0xFF000000;
 
-/// Whether the middle row of an error cluster's braid is black at [x], [y], whose stripes lie [phase] pixels along.
-bool bdErrorStripe(int x, int y, int phase) {
-  final m = (x + y + phase) % 4;
-  return m == 1 || m == 2;
+/// Whether [fill] draws at [x], [y], at the phase [phase] of the stripes of the error cluster's braid, as
+/// `catalog.WireFill` says.
+bool bdFillDraws(LwWireFill fill, int x, int y, int phase) {
+  final t = (x + y + phase) % 4;
+  return switch (fill) {
+    LwWireFill.none => false,
+    LwWireFill.stripe => t == 1 || t == 2,
+    LwWireFill.checker => t.isEven,
+    LwWireFill.sparse => t == 0,
+  };
 }
 
 int _dimChannel(int c) => math.min(_channelMax, _disabledFloor + (c >> 1));
@@ -426,17 +433,13 @@ const Map<LwWireLook, List<int>> kBdWireStrokeCycles = {
   LwWireLook.zigzag: [0x02, 0x06, 0x04, 0x06],
   LwWireLook.chain: [0x04, 0x0e, 0x0a, 0x0e],
   LwWireLook.chainWide: [0x05, 0x0f, 0x0a, 0x0f],
-  LwWireLook.braid: [0x0a, 0x0a, 0x0e, 0x0e],
   LwWireLook.braidWide: [0x09, 0x0d, 0x0f, 0x0b],
-  LwWireLook.braidDense: [0x0a, 0x0e],
-  LwWireLook.braidDenseWide: [0x0b, 0x0d],
   LwWireLook.weave: [0x02, 0x0a, 0x02, 0x0e, 0x08, 0x0a, 0x08, 0x0e],
 };
 
 const Map<LwWireLook, int> kBdWireCyclePhase = {
   LwWireLook.zigzag: 0,
   LwWireLook.chain: 2,
-  LwWireLook.braid: 0,
   LwWireLook.braidWide: 1,
 };
 
@@ -2224,7 +2227,12 @@ class BdDiagramPainter extends CustomPainter {
                 ? olive
                 : ch == '#'
                 ? black
-                : (bdErrorStripe(x, y, this.style.errorBraidPhase)
+                : (bdFillDraws(
+                        LwWireFill.stripe,
+                        x,
+                        y,
+                        this.style.errorBraidPhase,
+                      )
                       ? black
                       : yellow);
             canvas.drawRect(Rect.fromLTWH(cx - 2 + c, cy - 2 + r, 1, 1), paint);
@@ -2360,11 +2368,25 @@ class BdDiagramPainter extends CustomPainter {
     bool stringTextureInk(int x, int y) =>
         (x + ((y & 1) << 1) + captureX) % 4 != 0;
 
-    bool braidTextureInk(int x, int y) {
-      final m = (x + y) % 4;
-      return m == 1 || m == 2;
+    final band = lwCatalog.wireBands[style.index];
+    if (band.inner != LwWireFill.none) {
+      final edged = band.bottom - band.top >= 2;
+      if (edged) {
+        canvas.drawRect(span(band.top, band.top), fill);
+        canvas.drawRect(span(band.bottom, band.bottom), fill);
+      }
+      final first = edged ? band.top + 1 : band.top;
+      final last = edged ? band.bottom - 1 : band.bottom;
+      for (var v = lo; v <= hi; v++) {
+        for (var row = first; row <= last; row++) {
+          final (x, y) = abs(v, row);
+          if (bdFillDraws(band.inner, x, y, this.style.errorBraidPhase)) {
+            canvas.drawRect(px(v, row), fill);
+          }
+        }
+      }
+      return;
     }
-
     switch (style) {
       case LwWireLook.thin:
         canvas.drawRect(span(0, 0), fill);
@@ -2414,29 +2436,10 @@ class BdDiagramPainter extends CustomPainter {
           final (x, y) = abs(v, 0);
           canvas.drawRect(
             px(v, 0),
-            bdErrorStripe(x, y, this.style.errorBraidPhase) ? black : yellow,
+            bdFillDraws(LwWireFill.stripe, x, y, this.style.errorBraidPhase)
+                ? black
+                : yellow,
           );
-        }
-      case LwWireLook.braid || LwWireLook.waveform:
-        if (style == LwWireLook.braid) {
-          canvas.drawRect(span(-1, -1), fill);
-          canvas.drawRect(span(1, 1), fill);
-        }
-        for (var v = lo; v <= hi; v++) {
-          final (x, y) = abs(v, 0);
-          final ink = horizontal
-              ? (x + ((y & 1) << 1) + captureX) % 4 >= 2
-              : braidTextureInk(x, y);
-          if (ink) canvas.drawRect(px(v, 0), fill);
-        }
-      case LwWireLook.braidWide:
-        canvas.drawRect(span(-2, -2), fill);
-        canvas.drawRect(span(1, 1), fill);
-        for (var v = lo; v <= hi; v++) {
-          for (final band in const [-1, 0]) {
-            final (x, y) = abs(v, band);
-            if (braidTextureInk(x, y)) canvas.drawRect(px(v, band), fill);
-          }
         }
       default:
         final cycle = horizontal ? kBdWireStrokeCycles[style] : null;

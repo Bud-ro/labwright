@@ -606,6 +606,109 @@ fn classPens(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: A point of a row of a wire's band drawn by its fill, of the wire that `FillWire` numbers.
+const FillPoint = struct { h: i64, v: i64, color: u32 };
+
+/// DRAFT: A wire whose band draws a fill, its points those of `FillPoint` from `start` to `end`.
+const FillWire = struct { o: *const Object, fill: lw.catalog.WireFill, start: usize, end: usize };
+
+const fill_period = 4;
+const fill_tally_colors = 8;
+
+/// DRAFT: Whether `fill` draws the wire's color at heap point `h`, `v` at phase `p`, as `catalog.WireFill` says.
+fn fillDraws(fill: lw.catalog.WireFill, h: i64, v: i64, p: i64) bool {
+    const t = @mod(h + v + p, fill_period);
+    return switch (fill) {
+        .none => false,
+        .stripe => t == 1 or t == 2,
+        .checker => @mod(t, 2) == 0,
+        .sparse => t == 0,
+    };
+}
+
+/// DRAFT: Of the points of `w` at phase `p`, how many are drawn in the color most of those the fill draws are, or in
+/// the other color most of the rest are, where those two colors differ.
+fn fillAgreement(w: FillWire, points: []const FillPoint, p: i64) u32 {
+    var colors: [2][fill_tally_colors]struct { color: u32 = 0, n: u32 = 0 } = @splat(@splat(.{}));
+    for (points[w.start..w.end]) |q| {
+        const side = colors[@intFromBool(fillDraws(w.fill, q.h, q.v, p))][0..];
+        for (side) |*c| {
+            if (c.n != 0 and c.color != q.color) continue;
+            c.* = .{ .color = q.color, .n = c.n + 1 };
+            break;
+        }
+    }
+    var best: [2]struct { color: u32 = 0, n: u32 = 0 } = .{ .{}, .{} };
+    for (colors, 0..) |side, k| {
+        for (side) |c| if (c.n > best[k].n) {
+            best[k] = .{ .color = c.color, .n = c.n };
+        };
+    }
+    if (best[0].n != 0 and best[1].n != 0 and best[0].color == best[1].color) return @max(best[0].n, best[1].n);
+    return best[0].n + best[1].n;
+}
+
+fn wireFills(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    var built: Built = .{};
+    defer built.deinit(ctx.gpa);
+    const scene = built.scene(ctx.gpa, f.pic, paints);
+    var points: std.ArrayList(FillPoint) = .empty;
+    defer points.deinit(ctx.gpa);
+    var wires: std.ArrayList(FillWire) = .empty;
+    defer wires.deinit(ctx.gpa);
+    for (paints) |p| {
+        const o = p.object;
+        if (p.part != .whole or o.kind != .wire or !visible(o) or o.as.wire.broken) continue;
+        const drawn = internal.rsrc.paint.wireLook(o);
+        const band = lw.catalog.wire_bands[@backingInt(drawn)];
+        const fill: lw.catalog.WireFill = if (drawn == .error_braid) .stripe else band.inner;
+        if (fill == .none) continue;
+        const edged = band.bottom - band.top >= 2;
+        const first = if (edged) band.top + 1 else band.top;
+        const last = if (edged) band.bottom - 1 else band.bottom;
+        const start = points.items.len;
+        const segments = o.as.wire.segments.items();
+        for (segments, 0..) |g, gk| {
+            const horizontal = g.from.v == g.to.v;
+            const sx: i64 = std.math.sign(@as(i64, g.to.h) - g.from.h);
+            const sy: i64 = std.math.sign(@as(i64, g.to.v) - g.from.v);
+            const length: i64 = @intCast(@max(@abs(@as(i64, g.to.h) - g.from.h), @abs(@as(i64, g.to.v) - g.from.v)));
+            var k: i64 = look_end_gap;
+            while (k <= length - look_end_gap) : (k += 1) {
+                var d: i64 = first;
+                while (d <= last) : (d += 1) {
+                    const h = g.from.h + sx * k + if (horizontal) 0 else d;
+                    const v = g.from.v + sy * k + if (horizontal) d else 0;
+                    if (scene.hidden(h, v) or scene.crossed(o, h, v) or nearOwn(segments, gk, h, v)) continue;
+                    const color = f.pic.at(h + f.ox, v + f.oy) orelse continue;
+                    points.append(ctx.gpa, .{ .h = h, .v = v, .color = color }) catch law.oom();
+                }
+            }
+        }
+        if (points.items.len - start >= least_samples) wires.append(ctx.gpa, .{ .o = o, .fill = fill, .start = start, .end = points.items.len }) catch law.oom();
+    }
+    if (wires.items.len == 0) return ctx.skip();
+    var phase: i64 = 0;
+    var most: u64 = 0;
+    var p: i64 = 0;
+    while (p < fill_period) : (p += 1) {
+        var total: u64 = 0;
+        for (wires.items) |w| total += fillAgreement(w, points.items, p);
+        if (total > most) {
+            most = total;
+            phase = p;
+        }
+    }
+    for (wires.items) |w| {
+        ctx.judged += 1;
+        const agree = fillAgreement(w, points.items, phase);
+        if (!agrees(agree, @intCast(w.end - w.start))) ctx.fail("wire {d} at depth {d}, drawn {t}, draws its {t} fill at {d} of {d} points at phase {d}", .{ w.o.oid, w.o.as.wire.last_signal_kind.depth, internal.rsrc.paint.wireLook(w.o), w.fill, agree, w.end - w.start, phase });
+    }
+}
+
 /// DRAFT: Whether a node of class `c` is one `eventNodes` judges: a node that registers events, or a node on the
 /// border of an In Place Element structure by which a data value reference is read or written.
 fn eventNodeClass(c: lw.tree.Object.Class) bool {
@@ -2468,9 +2571,10 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 37, .violations = 50, .reason = "ends on the strip by which a cluster enters a Bundle or Bundle By Name node, left of its area, where the attach lies left of its middle; ends on terminals of By Name nodes in snippets of the third frame; and ends no run meets" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 12, .violations = 20, .reason = "snippets that draw no coercion dot, or draw it elsewhere on its terminal" } },
     .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
-    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 54, .violations = 132, .reason = "wires of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
+    .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 50, .violations = 125, .reason = "wires of arrays nested deeply, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
+    .{ .name = "snippet_wire_fills", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken whose band `catalog.wire_bands` gives a fill, and the middle row of each braid of the error cluster, whose black is a stripe, draws the pixels `catalog.WireFill` says in one color and the rest of those rows in another, at one phase for the whole picture: of the points of those rows on its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, at least 90 percent", .check = .{ .file = wireFills }, .expect = .{ .documents = 13, .violations = 24, .reason = "braids of the error cluster whose middle row the picture draws otherwise, the cause not established; a picture that draws the wires of a cluster of numbers as those of another cluster; and a braid of an array of clusters drawn in another pattern, the cause not established" } },
     .{ .name = "snippet_class_pens", .statement = "in a snippet whose picture frames its content, each shown wire of a LabVIEW class that is not broken draws each row of the band `paint.wireBand` gives it in a pattern that repeats every 8 pixels along its runs: of the points of its band on its runs 3 pixels or more from their ends that nothing covers and the points 8 pixels further along, where it has 8 such pairs or more, at least 90 percent have one color; and the wires of LabVIEW Object of one picture draw, at one phase, the colors the pens of `catalog.default_pens` give, as `catalog.WireLook.pens` says, at least 90 percent of those points", .check = .{ .file = classPens } },
-    .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 65, .violations = 157, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
+    .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 60, .violations = 150, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
     .{ .name = "snippet_event_nodes", .statement = "in a snippet whose picture frames its content, each node that registers events and each node on the border of an In Place Element structure by which a data value reference is read or written, outside a disabled frame, is drawn as the paint list paints it: of each fill of it or of its terminals, where 8 or more of its pixels lie under no later row but a fill of the same node, at least 90 percent have its color, and of each pattern every pixel of its letters under no such row has the letter's color, either or that color in a palette of six steps a channel", .check = .{ .file = eventNodes } },
     .{ .name = "snippet_call_library_cells", .statement = "in a snippet whose picture frames its content, each call of a shared library outside a disabled frame that shows the types of its parameters draws the line between its columns of cells and the picture `catalog.type_glyphs` gives for the type of each cell's terminal where the paint list paints them: every pixel of the line, and of the letters of each picture, under no later row, in its color or that color in a palette of six steps a channel", .check = .{ .file = callCells }, .expect = .{ .documents = 2, .violations = 26, .reason = "pictures of types drawn in the letters of another version, with a light yellow line on either side of the line between the columns; and a picture whose nodes lie away from where the file places them" } },
     .{ .name = "snippet_node_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of each property or invoke node linked to no control is drawn in the color `catalog.strip_items` gives the kind of its items: the color most of its pixels other than black have, where 8 or more do, is that color, or that color in a palette of six steps a channel", .check = .{ .file = nodeStrips }, .expect = .{ .documents = 21, .violations = 40, .reason = "strips drawn white, of nodes of classes such as those of instrument drivers and of .NET and ActiveX, the cause not established; strips drawn in the yellows of other color sets; and nodes whose items the table does not list, each shown only beside items not shown alone" } },

@@ -3186,12 +3186,17 @@ pub const WireLook = enum(u8) {
     braid_wide,
     braid_dense,
     braid_dense_wide,
+    braid_dense_wider,
+    /// DRAFT: two lines with every fourth pixel between them, of a time stamp
+    braid_sparse,
+    braid_sparse_wide,
     /// DRAFT: the pattern LabVIEW draws for a map
     weave,
     /// DRAFT: two olive lines with a row striped black and yellow between them, of the error cluster
     error_braid,
     /// DRAFT: the middle row of a braid, of a waveform, inside two lines of the color of its terminals
     waveform,
+    waveform_wide,
     /// DRAFT: dashes of black, of a broken wire
     dashed,
     // TODO: no picture paired with the file of its class has confirmed the rule for pens a class stores.
@@ -3204,8 +3209,15 @@ pub const WireLook = enum(u8) {
 };
 
 /// DRAFT: The rows across its route that a wire of `look` draws in, `top` to `bottom`, counting toward the bottom
-/// of a horizontal run and the right of a vertical one, its route at 0.
-pub const WireBand = struct { look: WireLook, top: i16, bottom: i16 };
+/// of a horizontal run and the right of a vertical one, its route at 0, and the fill of its inner rows.
+pub const WireBand = struct { look: WireLook, top: i16, bottom: i16, inner: WireFill = .none };
+
+/// DRAFT: Which pixels of a band LabVIEW draws in the wire's color: of a band of three rows or more every pixel of
+/// its first and last rows and those of the fill in the rows between, of a narrower band those of the fill in every
+/// row. A pixel at heap point x, y is of the fill where (x + y + p) mod 4 is 1 or 2 in a `stripe`, is even in a
+/// `checker` and is 0 in a `sparse` fill, with the one phase p of the picture at which the middle row of the error
+/// cluster's braid is black where (x + y + p) mod 4 is 1 or 2.
+pub const WireFill = enum(u8) { none, stripe, checker, sparse };
 
 pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
@@ -3216,13 +3228,17 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .zigzag, .top = -1, .bottom = 0 },
     .{ .look = .chain, .top = -1, .bottom = 1 },
     .{ .look = .chain_wide, .top = -2, .bottom = 1 },
-    .{ .look = .braid, .top = -1, .bottom = 1 },
-    .{ .look = .braid_wide, .top = -2, .bottom = 1 },
-    .{ .look = .braid_dense, .top = -1, .bottom = 1 },
-    .{ .look = .braid_dense_wide, .top = -2, .bottom = 1 },
+    .{ .look = .braid, .top = -1, .bottom = 1, .inner = .stripe },
+    .{ .look = .braid_wide, .top = -2, .bottom = 1, .inner = .stripe },
+    .{ .look = .braid_dense, .top = -1, .bottom = 1, .inner = .checker },
+    .{ .look = .braid_dense_wide, .top = -2, .bottom = 1, .inner = .checker },
+    .{ .look = .braid_dense_wider, .top = -2, .bottom = 2, .inner = .checker },
+    .{ .look = .braid_sparse, .top = -1, .bottom = 1, .inner = .sparse },
+    .{ .look = .braid_sparse_wide, .top = -2, .bottom = 1, .inner = .sparse },
     .{ .look = .weave, .top = -1, .bottom = 1 },
     .{ .look = .error_braid, .top = -1, .bottom = 1 },
-    .{ .look = .waveform, .top = 0, .bottom = 0 },
+    .{ .look = .waveform, .top = 0, .bottom = 0, .inner = .stripe },
+    .{ .look = .waveform_wide, .top = -1, .bottom = 0, .inner = .stripe },
     .{ .look = .dashed, .top = 0, .bottom = 0 },
     .{ .look = .pens, .top = -1, .bottom = 1 },
 };

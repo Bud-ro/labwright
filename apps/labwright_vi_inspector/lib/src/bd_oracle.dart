@@ -14,6 +14,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwDocument,
         LwException,
         LwPaintPart,
+        LwWireFill,
         LwWireLook,
         lwCatalog;
 
@@ -83,9 +84,7 @@ BdRenderStyle derivePictureStyle({
       if (item.part == LwPaintPart.whole && item.object.wire != null)
         if (_phased(LwWireLook.of(item.icon)) case final look?)
           for (final g in item.object.wire!.segments)
-            if (g.from.v == g.to.v ||
-                (g.from.h == g.to.h && look != LwWireLook.braid))
-              (look, g),
+            if (g.from.v == g.to.v || g.from.h == g.to.h) (look, g),
   ];
   final penPhase = _penPhase(scene, reference);
   if (rows.isEmpty && runs.isEmpty) return BdRenderStyle(penPhase: penPhase);
@@ -132,10 +131,14 @@ BdRenderStyle derivePictureStyle({
               horizontal ? g.to.h : g.to.v,
             ) -
             3;
+        final fill = lwCatalog.wireBands[look.index];
+        final edged = fill.bottom - fill.top >= 2;
         final (bandLo, bandHi) = switch (look) {
           LwWireLook.zigzag => (-1, 0),
           LwWireLook.chain => (-1, 1),
           LwWireLook.chainWide => (-2, 1),
+          _ when fill.inner != LwWireFill.none =>
+            edged ? (fill.top + 1, fill.bottom - 1) : (fill.top, fill.bottom),
           _ => (0, 0),
         };
         for (var t = lo; t <= hi; t++) {
@@ -145,12 +148,18 @@ BdRenderStyle derivePictureStyle({
             final cycle = x + ((y & 1) << 1) + style.wireCycleOffset.x;
             final inked = switch (look) {
               LwWireLook.dotted => (x + y + dx + dy).isEven,
-              LwWireLook.errorBraid => bdErrorStripe(
+              LwWireLook.errorBraid => bdFillDraws(
+                LwWireFill.stripe,
                 x,
                 y,
                 style.errorBraidPhase,
               ),
-              LwWireLook.braid => cycle % 4 >= 2,
+              _ when fill.inner != LwWireFill.none => bdFillDraws(
+                fill.inner,
+                x,
+                y,
+                style.errorBraidPhase,
+              ),
               _ => cycle % 4 != 0,
             };
             final c = reference(x, y);
@@ -225,15 +234,15 @@ GlobalHatchOffset _penPhase(BdScene scene, int? Function(int, int) reference) {
 
 const _black = 0x000000, _yellow = 0xffff00, _white = 0xffffff;
 
-/// The looks of wire whose pixels along a run repeat at the phase of the picture, of a braid only along a
-/// horizontal run; null for another look.
+/// The looks of wire whose pixels along a run repeat at the phase of the picture, those whose band has a fill among
+/// them; null for another look.
 LwWireLook? _phased(LwWireLook look) => switch (look) {
   LwWireLook.dotted ||
   LwWireLook.errorBraid ||
-  LwWireLook.braid ||
   LwWireLook.zigzag ||
   LwWireLook.chain ||
   LwWireLook.chainWide => look,
+  _ when lwCatalog.wireBands[look.index].inner != LwWireFill.none => look,
   _ => null,
 };
 
