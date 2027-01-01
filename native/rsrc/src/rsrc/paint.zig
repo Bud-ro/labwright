@@ -2897,7 +2897,8 @@ fn runRect(segments: []const Segment, g: Segment, near: i32, far: i32, past_hi: 
 
 /// DRAFT: The rows LabVIEW draws wire `w` with in `color`, as `catalog.WireBand` gives them for its look: along each
 /// run, past an end where another run meets it as far as the same rows of that run reach, first the rows of the
-/// band in its texture, or of an edged band solid, and the dot of each junction; then of an edged band the inner
+/// band in its texture, over the gap color where `shellRows` draws lines around it, or of an edged band solid, and
+/// the dot of each junction; then of an edged band the inner
 /// rows in the gap color and the inner texture; then the ring and center of each junction. A wire broken or of no type color draws in the color
 /// `catalog.WireInk` gives it. Of the error cluster the inner texture draws in the black and the
 /// gap in the yellow of `catalog.ErrorBraid`, of another wire in its color over its margin.
@@ -2909,7 +2910,11 @@ fn wireRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object
     const gap = model.Color.of(if (error_braid) @backingInt(catalog.ErrorBraid.gap) else marginColor(w)).?;
     const segments = w.as.wire.segments.items();
     const junctions = w.as.wire.junctions.items();
-    for (segments) |g| try runRows(gpa, out, w, g, b.top, b.bottom, if (b.edged) .solid else b.texture, color);
+    const lined = shellLine(w) != null and !b.edged and b.texture != .solid;
+    for (segments) |g| {
+        if (lined) try runRows(gpa, out, w, g, b.top, b.bottom, .solid, gap);
+        try runRows(gpa, out, w, g, b.top, b.bottom, if (b.edged) .solid else b.texture, color);
+    }
     for (junctions) |j| try aroundRows(gpa, out, w, j, b.dot, .solid, color);
     if (b.edged) {
         for (segments) |g| {
