@@ -45,11 +45,7 @@ typedef struct lw_slice_catalog_produced lw_slice_catalog_produced;
 typedef struct lw_slice_catalog_icon_palette lw_slice_catalog_icon_palette;
 typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
 typedef struct lw_slice_catalog_type_color lw_slice_catalog_type_color;
-typedef struct lw_slice_catalog_terminal_frame lw_slice_catalog_terminal_frame;
-typedef struct lw_slice_catalog_terminal_glyph lw_slice_catalog_terminal_glyph;
 typedef struct lw_slice_catalog_function_icon lw_slice_catalog_function_icon;
-typedef struct lw_slice_catalog_grow_piece lw_slice_catalog_grow_piece;
-typedef struct lw_slice_catalog_type_glyph lw_slice_catalog_type_glyph;
 typedef struct lw_slice_catalog_control_icon lw_slice_catalog_control_icon;
 typedef struct lw_slice_catalog_glyph_node lw_slice_catalog_glyph_node;
 typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
@@ -98,11 +94,7 @@ typedef struct lw_slice_u32 lw_slice_u32;
 typedef struct lw_catalog_icon_palette lw_catalog_icon_palette;
 typedef struct lw_catalog_system_color lw_catalog_system_color;
 typedef struct lw_catalog_type_color lw_catalog_type_color;
-typedef struct lw_catalog_terminal_frame lw_catalog_terminal_frame;
-typedef struct lw_catalog_terminal_glyph lw_catalog_terminal_glyph;
 typedef struct lw_catalog_function_icon lw_catalog_function_icon;
-typedef struct lw_catalog_grow_piece lw_catalog_grow_piece;
-typedef struct lw_catalog_type_glyph lw_catalog_type_glyph;
 typedef struct lw_slice_i32 lw_slice_i32;
 typedef struct lw_catalog_control_icon lw_catalog_control_icon;
 typedef struct lw_catalog_glyph_node lw_catalog_glyph_node;
@@ -1133,41 +1125,6 @@ typedef enum lw_ink : uint8_t {
   LW_INK_DYNAMIC_DATA = 17,
 } lw_ink;
 
-// How a panel terminal is shown: as a box, or as the icon of its control.
-typedef enum lw_terminal_frame_look : uint8_t {
-  LW_TERMINAL_FRAME_LOOK_BOX = 0,
-  LW_TERMINAL_FRAME_LOOK_ICON = 1,
-} lw_terminal_frame_look;
-
-// Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the place
-// that centers the piece in the node's height, a pixel nearer its bottom where that leaves an odd count.
-typedef enum lw_grow_piece_at : uint8_t {
-  LW_GROW_PIECE_AT_TOP = 0,
-  LW_GROW_PIECE_AT_ROW = 1,
-  LW_GROW_PIECE_AT_MIDDLE = 2,
-} lw_grow_piece_at;
-
-// The places among a node's rows: its one row, or of more its first, a row between, or its last.
-typedef uint8_t lw_grow_piece_rows;
-#define LW_GROW_PIECE_ROWS_ONLY 0x1u
-#define LW_GROW_PIECE_ROWS_FIRST 0x2u
-#define LW_GROW_PIECE_ROWS_MIDDLE 0x4u
-#define LW_GROW_PIECE_ROWS_LAST 0x8u
-
-// Whatever the dimensions of the type; none, as of a scalar; one or more; or one.
-typedef enum lw_grow_piece_dims : uint8_t {
-  LW_GROW_PIECE_DIMS_ANY = 0,
-  LW_GROW_PIECE_DIMS_SCALAR = 1,
-  LW_GROW_PIECE_DIMS_ARRAY = 2,
-  LW_GROW_PIECE_DIMS_ONE = 3,
-} lw_grow_piece_dims;
-
-// Whose type `dims` judges: the row's terminal, or the output listed last before it.
-typedef enum lw_grow_piece_of : uint8_t {
-  LW_GROW_PIECE_OF_ROW = 0,
-  LW_GROW_PIECE_OF_OUTPUT = 1,
-} lw_grow_piece_of;
-
 // What a part, a control or a scale draws of the object that holds it.
 typedef enum lw_part_role : int32_t {
   LW_PART_ROLE_UNKNOWN_7 = 7,
@@ -1190,71 +1147,6 @@ typedef enum lw_glyph_node_arrow : uint8_t {
   LW_GLYPH_NODE_ARROW_LEFT = 1,
   LW_GLYPH_NODE_ARROW_RIGHT = 2,
 } lw_glyph_node_arrow;
-
-// What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the bottom,
-// the holes in each band and the hole that the right side cuts short, its left and right sides and the caps
-// of the holes of its left side; in the strip of a property or invoke node linked to no control, the picture
-// of a terminal of its reference or its error cluster, and the picture of the node's kind, also in the strip
-// of a node that registers events; the pictures of the nodes on the border of an In Place Element structure
-// by which a data value reference is read, on its left, and written, on its right; in the cell of the cluster
-// of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its right; the
-// fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of the band
-// of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a disable
-// structure, and of a case structure whose selector carries an error cluster; the badge of a case structure
-// whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
-// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is
-// small; the increment and decrement buttons of the index of an array under a constant; the timeout and event
-// data terminals on the border of an event structure; the marker of a numeric constant shown in decimal,
-// hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true, the arrows
-// in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant
-// holds; the count and iteration terminals of a loop, the count terminal of a loop that stops on a
-// conditional terminal, and the conditional terminal.
-typedef enum lw_pattern_role : uint8_t {
-  LW_PATTERN_ROLE_FILM_BAND = 0,
-  LW_PATTERN_ROLE_FILM_HOLES = 1,
-  LW_PATTERN_ROLE_FILM_HOLE_END = 2,
-  LW_PATTERN_ROLE_FILM_LEFT = 3,
-  LW_PATTERN_ROLE_FILM_RIGHT = 4,
-  LW_PATTERN_ROLE_FILM_CAP = 5,
-  LW_PATTERN_ROLE_STRIP_REFERENCE = 6,
-  LW_PATTERN_ROLE_STRIP_ERROR = 7,
-  LW_PATTERN_ROLE_STRIP_PROPERTY = 8,
-  LW_PATTERN_ROLE_STRIP_METHOD = 9,
-  LW_PATTERN_ROLE_STRIP_EVENT = 10,
-  LW_PATTERN_ROLE_REFERENCE_READ = 11,
-  LW_PATTERN_ROLE_REFERENCE_WRITE = 12,
-  LW_PATTERN_ROLE_BY_NAME_INPUT = 13,
-  LW_PATTERN_ROLE_BY_NAME_OUTPUT = 14,
-  LW_PATTERN_ROLE_FOR_FOLD = 15,
-  LW_PATTERN_ROLE_WHILE_TOP_LEFT = 16,
-  LW_PATTERN_ROLE_WHILE_TOP_RIGHT = 17,
-  LW_PATTERN_ROLE_WHILE_BOTTOM_LEFT = 18,
-  LW_PATTERN_ROLE_WHILE_ARROW = 19,
-  LW_PATTERN_ROLE_HATCH = 20,
-  LW_PATTERN_ROLE_ERROR_HATCH = 21,
-  LW_PATTERN_ROLE_CASE_INSENSITIVE = 22,
-  LW_PATTERN_ROLE_SELECTOR_LEFT = 23,
-  LW_PATTERN_ROLE_SELECTOR_DOWN = 24,
-  LW_PATTERN_ROLE_SELECTOR_RIGHT = 25,
-  LW_PATTERN_ROLE_EVENT_STRIPES = 26,
-  LW_PATTERN_ROLE_CLUSTER = 27,
-  LW_PATTERN_ROLE_INDEX_UP = 28,
-  LW_PATTERN_ROLE_INDEX_DOWN = 29,
-  LW_PATTERN_ROLE_EVENT_TIMEOUT = 30,
-  LW_PATTERN_ROLE_EVENT_DATA = 31,
-  LW_PATTERN_ROLE_RADIX_DECIMAL = 32,
-  LW_PATTERN_ROLE_RADIX_HEX = 33,
-  LW_PATTERN_ROLE_RADIX_BINARY = 34,
-  LW_PATTERN_ROLE_PATH = 35,
-  LW_PATTERN_ROLE_BOOLEAN_FALSE = 36,
-  LW_PATTERN_ROLE_BOOLEAN_TRUE = 37,
-  LW_PATTERN_ROLE_RING_ARROWS = 38,
-  LW_PATTERN_ROLE_TYPE_DEFINITION_CORNER = 39,
-  LW_PATTERN_ROLE_LOOP_COUNT = 40,
-  LW_PATTERN_ROLE_LOOP_COUNT_STOPS = 41,
-  LW_PATTERN_ROLE_LOOP_ITERATION = 42,
-  LW_PATTERN_ROLE_CONDITIONAL_STOP = 43,
-} lw_pattern_role;
 
 // How LabVIEW draws a wire, by the kind and the dimensions of the value it carries.
 typedef enum lw_wire_look : uint8_t {
@@ -1780,27 +1672,17 @@ typedef enum lw_paint_part : uint8_t {
   // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
   // of its whole row
   LW_PAINT_PART_FUNCTION_ICON = 11,
-  // a piece of the picture of a node that grows, the letters of `icon` drawn from the top left of `rect`
-  LW_PAINT_PART_PIECE = 12,
-  // the picture of the type of the terminal of a row of a node that grows, or of a panel terminal shown as
-  // the icon of its control, the letters of `icon` drawn from the top left of `rect` in `color`
-  LW_PAINT_PART_TYPE_GLYPH = 13,
-  // the frame of a panel terminal, the letters of `icon` of `catalog.terminal_frames` drawn from the top left
-  // of `rect`, `B` in `color`
-  LW_PAINT_PART_TERMINAL_FRAME = 14,
-  // the glyph of the type of a panel terminal shown as a box, the letters of `icon` of
-  // `catalog.terminal_glyphs` drawn from the top left of `rect` over its frame in `color`
-  LW_PAINT_PART_TERMINAL_GLYPH = 15,
   // the picture of the control of a panel terminal shown as its icon, or of an icon constant, `icon` of
   // `catalog.control_icons` at the top left of `rect`
-  LW_PAINT_PART_CONTROL_ICON = 16,
+  LW_PAINT_PART_CONTROL_ICON = 12,
   // the picture of the kind of a local or global variable or a VI Server Reference, the glyph of `icon` of
   // `catalog.glyph_nodes` at the top left of `rect`
-  LW_PAINT_PART_NODE_GLYPH = 17,
-  // the letters of `icon` of `catalog.patterns` repeated over `rect`, `g` in `color`
-  LW_PAINT_PART_PATTERN = 18,
+  LW_PAINT_PART_NODE_GLYPH = 13,
+  // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
+  // in `color`
+  LW_PAINT_PART_PATTERN = 14,
   // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  LW_PAINT_PART_IMAGE = 19,
+  LW_PAINT_PART_IMAGE = 15,
 } lw_paint_part;
 
 typedef uint32_t lw_paint_flags;
@@ -2380,28 +2262,8 @@ struct lw_slice_catalog_type_color {
   size_t len;
 };
 
-struct lw_slice_catalog_terminal_frame {
-  const lw_catalog_terminal_frame *ptr;
-  size_t len;
-};
-
-struct lw_slice_catalog_terminal_glyph {
-  const lw_catalog_terminal_glyph *ptr;
-  size_t len;
-};
-
 struct lw_slice_catalog_function_icon {
   const lw_catalog_function_icon *ptr;
-  size_t len;
-};
-
-struct lw_slice_catalog_grow_piece {
-  const lw_catalog_grow_piece *ptr;
-  size_t len;
-};
-
-struct lw_slice_catalog_type_glyph {
-  const lw_catalog_type_glyph *ptr;
   size_t len;
 };
 
@@ -2480,32 +2342,18 @@ struct lw_catalog {
   lw_slice_catalog_system_color system_colors;
   // the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
   lw_slice_catalog_type_color type_colors;
-  // the frames LabVIEW draws panel terminals in, by how they are shown and their direction
-  lw_slice_catalog_terminal_frame terminal_frames;
-  // the glyphs LabVIEW draws in the boxes of panel terminals, by type, `terminal_glyph_width` letters to a
-  // row
-  lw_slice_catalog_terminal_glyph terminal_glyphs;
-  uint32_t terminal_glyph_width;
-  // how many tenths of the way to white the letters `M` and `L` of a frame take the color of its terminal
-  uint32_t terminal_mid_tenths;
-  uint32_t terminal_light_tenths;
   // the pictures LabVIEW draws for built-in functions, by the facts of their nodes
   lw_slice_catalog_function_icon function_icons;
-  // the pieces of the pictures LabVIEW composes for nodes that grow
-  lw_slice_catalog_grow_piece grow_pieces;
-  // the color of the letter `g` of the pictures of the pieces
-  uint32_t grow_gray;
-  // the pictures LabVIEW draws in the rows of the inputs of nodes that grow, by their types
-  lw_slice_catalog_type_glyph type_glyphs;
-  // the count of the columns of the letters of each picture of `type_glyphs`
-  uint32_t glyph_width;
   // the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
   lw_slice_catalog_control_icon control_icons;
   // how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
   // Server References
   lw_slice_catalog_glyph_node glyph_nodes;
-  // the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
+  // the pictures of letters paint rows draw, such as the parts of the border of a sequence
   lw_slice_catalog_pattern patterns;
+  // how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
+  uint32_t pattern_mid_tenths;
+  uint32_t pattern_light_tenths;
   // the rows across its route each look of wire draws in
   lw_slice_catalog_wire_band wire_bands;
   // the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -2852,29 +2700,6 @@ struct lw_catalog_type_color {
   uint32_t constant;
 };
 
-// The frame LabVIEW draws a panel terminal in, by whether its control is an indicator, by its `look` and, of
-// a box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `B` in
-// the color of its type, `M` and `L` in that color taken `terminal_mid_tenths` and `terminal_light_tenths`
-// tenths of the way to white, `#` black, `.` white and ` ` leaving what lies under it. A box takes the glyph
-// `terminal_glyphs` gives for its type or that of its elements, an icon the picture `control_icons` gives for
-// its control and the one `type_glyphs` gives.
-struct lw_catalog_terminal_frame {
-  bool indicator;
-  lw_terminal_frame_look look;
-  uint8_t dims;
-  uint8_t width;
-  lw_slice_u8 rows;
-};
-
-// The bold glyph LabVIEW draws in the box of a panel terminal for a value of type code `code`, over its frame
-// `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of
-// `terminal_glyph_width` letters, a `B` turning a white pixel of the frame to the color of the terminal and
-// an `L` pixel to `M`.
-struct lw_catalog_terminal_glyph {
-  lw_type_code code;
-  lw_slice_u8 picture;
-};
-
 // The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the
 // prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a
 // file of `from_major` or later. A PNG file, transparent outside the picture.
@@ -2884,44 +2709,6 @@ struct lw_catalog_function_icon {
   uint32_t obj_flags_mask;
   uint8_t from_major;
   lw_slice_u8 png;
-};
-
-// A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in the
-// color `icon_fills` gives for its class inside its border, which lies over the pieces, in a file of the
-// greatest `from_major` of the class's pieces that is not past the file's: `width` columns of letters, ` `
-// leaving the pixel, `#` black, `.` white and `g` `grow_gray`, `left` pixels from the node's left. Where `at`
-// is `row` it is drawn for each row of the node, `top` pixels below the top of the row's terminal holder,
-// whose part has the bits of its obj_flags that `part_flags_mask` holds equal to `part_flags`, whose place
-// among the rows is one of `rows`, and whose type, or with `of` the type of the output listed last before it,
-// is of `dims`; where `glyph`, the piece is the picture `type_glyphs` gives for that type, in the color
-// `type_colors` gives for it. A piece is drawn only on a node the bits of whose obj_flags that
-// `node_flags_mask` holds are equal to `node_flags`.
-struct lw_catalog_grow_piece {
-  lw_object_class class_;
-  uint8_t from_major;
-  lw_grow_piece_at at;
-  lw_grow_piece_rows rows;
-  uint32_t part_flags;
-  uint32_t part_flags_mask;
-  uint32_t node_flags;
-  uint32_t node_flags_mask;
-  lw_grow_piece_dims dims;
-  lw_grow_piece_of of;
-  bool glyph;
-  uint8_t left;
-  int16_t top;
-  uint8_t width;
-  lw_slice_u8 picture;
-};
-
-// The picture LabVIEW draws in the row of an input of a node that grows for a value of type code `code` that
-// `type_colors` colors as `ink`, or of an array of `dims` dimensions whatever its element: `glyph_width`
-// columns and `glyph_height` rows of letters, `B` in the color of the type and ` ` leaving the pixel.
-struct lw_catalog_type_glyph {
-  lw_type_code code;
-  lw_ink ink;
-  uint8_t dims;
-  lw_slice_u8 picture;
 };
 
 struct lw_slice_i32 {
@@ -2967,12 +2754,12 @@ struct lw_catalog_glyph_node {
   uint8_t arrow_height;
 };
 
-// A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `k` the
-// gray 0x111111, `.` white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the
-// top left of the row's `target_rect`, or where `unstored_phase` from a point of each picture the file does
-// not store.
+// A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
+// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
+// black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color
+// taken `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the
+// pixel.
 struct lw_catalog_pattern {
-  lw_pattern_role role;
   uint8_t width;
   lw_slice_u8 letters;
   // one row of letters, each row of pixels below another taking it from a column further right
@@ -3813,10 +3600,8 @@ struct lw_color {
 struct lw_paint {
   const lw_object *object;
   lw_paint_part part;
-  // of a function icon, the row of `catalog.function_icons` it draws; of a piece, that of
-  // `catalog.grow_pieces`; of a type glyph, that of `catalog.type_glyphs`; of a terminal icon, that of
-  // `catalog.terminal_frames`; of a terminal glyph, that of `catalog.terminal_glyphs`; of a control icon,
-  // that of `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
+  // of a function icon, the row of `catalog.function_icons` it draws; of a control icon, that of
+  // `catalog.control_icons`; of a node glyph, that of `catalog.glyph_nodes`; of a pattern, that of
   // `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in
   uint16_t icon;
   lw_paint_flags flags;
@@ -5134,14 +4919,8 @@ static_assert(sizeof(lw_refnum_kind) == 2, "lw_refnum_kind");
 static_assert(sizeof(lw_refnum_layout_member) == 1, "lw_refnum_layout_member");
 static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
 static_assert(sizeof(lw_ink) == 1, "lw_ink");
-static_assert(sizeof(lw_terminal_frame_look) == 1, "lw_terminal_frame_look");
-static_assert(sizeof(lw_grow_piece_at) == 1, "lw_grow_piece_at");
-static_assert(sizeof(lw_grow_piece_rows) == 1, "lw_grow_piece_rows");
-static_assert(sizeof(lw_grow_piece_dims) == 1, "lw_grow_piece_dims");
-static_assert(sizeof(lw_grow_piece_of) == 1, "lw_grow_piece_of");
 static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_glyph_node_arrow) == 1, "lw_glyph_node_arrow");
-static_assert(sizeof(lw_pattern_role) == 1, "lw_pattern_role");
 static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
@@ -5291,26 +5070,10 @@ static_assert(sizeof(lw_slice_catalog_type_color) == 16, "lw_slice_catalog_type_
 static_assert(alignof(lw_slice_catalog_type_color) == 8, "lw_slice_catalog_type_color");
 static_assert(offsetof(lw_slice_catalog_type_color, ptr) == 0, "lw_slice_catalog_type_color.ptr");
 static_assert(offsetof(lw_slice_catalog_type_color, len) == 8, "lw_slice_catalog_type_color.len");
-static_assert(sizeof(lw_slice_catalog_terminal_frame) == 16, "lw_slice_catalog_terminal_frame");
-static_assert(alignof(lw_slice_catalog_terminal_frame) == 8, "lw_slice_catalog_terminal_frame");
-static_assert(offsetof(lw_slice_catalog_terminal_frame, ptr) == 0, "lw_slice_catalog_terminal_frame.ptr");
-static_assert(offsetof(lw_slice_catalog_terminal_frame, len) == 8, "lw_slice_catalog_terminal_frame.len");
-static_assert(sizeof(lw_slice_catalog_terminal_glyph) == 16, "lw_slice_catalog_terminal_glyph");
-static_assert(alignof(lw_slice_catalog_terminal_glyph) == 8, "lw_slice_catalog_terminal_glyph");
-static_assert(offsetof(lw_slice_catalog_terminal_glyph, ptr) == 0, "lw_slice_catalog_terminal_glyph.ptr");
-static_assert(offsetof(lw_slice_catalog_terminal_glyph, len) == 8, "lw_slice_catalog_terminal_glyph.len");
 static_assert(sizeof(lw_slice_catalog_function_icon) == 16, "lw_slice_catalog_function_icon");
 static_assert(alignof(lw_slice_catalog_function_icon) == 8, "lw_slice_catalog_function_icon");
 static_assert(offsetof(lw_slice_catalog_function_icon, ptr) == 0, "lw_slice_catalog_function_icon.ptr");
 static_assert(offsetof(lw_slice_catalog_function_icon, len) == 8, "lw_slice_catalog_function_icon.len");
-static_assert(sizeof(lw_slice_catalog_grow_piece) == 16, "lw_slice_catalog_grow_piece");
-static_assert(alignof(lw_slice_catalog_grow_piece) == 8, "lw_slice_catalog_grow_piece");
-static_assert(offsetof(lw_slice_catalog_grow_piece, ptr) == 0, "lw_slice_catalog_grow_piece.ptr");
-static_assert(offsetof(lw_slice_catalog_grow_piece, len) == 8, "lw_slice_catalog_grow_piece.len");
-static_assert(sizeof(lw_slice_catalog_type_glyph) == 16, "lw_slice_catalog_type_glyph");
-static_assert(alignof(lw_slice_catalog_type_glyph) == 8, "lw_slice_catalog_type_glyph");
-static_assert(offsetof(lw_slice_catalog_type_glyph, ptr) == 0, "lw_slice_catalog_type_glyph.ptr");
-static_assert(offsetof(lw_slice_catalog_type_glyph, len) == 8, "lw_slice_catalog_type_glyph.len");
 static_assert(sizeof(lw_slice_catalog_control_icon) == 16, "lw_slice_catalog_control_icon");
 static_assert(alignof(lw_slice_catalog_control_icon) == 8, "lw_slice_catalog_control_icon");
 static_assert(offsetof(lw_slice_catalog_control_icon, ptr) == 0, "lw_slice_catalog_control_icon.ptr");
@@ -5336,7 +5099,7 @@ static_assert(sizeof(lw_catalog_class_pens) == 32, "lw_catalog_class_pens");
 static_assert(alignof(lw_catalog_class_pens) == 4, "lw_catalog_class_pens");
 static_assert(offsetof(lw_catalog_class_pens, core) == 0, "lw_catalog_class_pens.core");
 static_assert(offsetof(lw_catalog_class_pens, edge) == 16, "lw_catalog_class_pens.edge");
-static_assert(sizeof(lw_catalog) == 504, "lw_catalog");
+static_assert(sizeof(lw_catalog) == 416, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5357,21 +5120,14 @@ static_assert(offsetof(lw_catalog, produced) == 232, "lw_catalog.produced");
 static_assert(offsetof(lw_catalog, icon_palettes) == 248, "lw_catalog.icon_palettes");
 static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_colors");
 static_assert(offsetof(lw_catalog, type_colors) == 280, "lw_catalog.type_colors");
-static_assert(offsetof(lw_catalog, terminal_frames) == 296, "lw_catalog.terminal_frames");
-static_assert(offsetof(lw_catalog, terminal_glyphs) == 312, "lw_catalog.terminal_glyphs");
-static_assert(offsetof(lw_catalog, terminal_glyph_width) == 328, "lw_catalog.terminal_glyph_width");
-static_assert(offsetof(lw_catalog, terminal_mid_tenths) == 332, "lw_catalog.terminal_mid_tenths");
-static_assert(offsetof(lw_catalog, terminal_light_tenths) == 336, "lw_catalog.terminal_light_tenths");
-static_assert(offsetof(lw_catalog, function_icons) == 344, "lw_catalog.function_icons");
-static_assert(offsetof(lw_catalog, grow_pieces) == 360, "lw_catalog.grow_pieces");
-static_assert(offsetof(lw_catalog, grow_gray) == 376, "lw_catalog.grow_gray");
-static_assert(offsetof(lw_catalog, type_glyphs) == 384, "lw_catalog.type_glyphs");
-static_assert(offsetof(lw_catalog, glyph_width) == 400, "lw_catalog.glyph_width");
-static_assert(offsetof(lw_catalog, control_icons) == 408, "lw_catalog.control_icons");
-static_assert(offsetof(lw_catalog, glyph_nodes) == 424, "lw_catalog.glyph_nodes");
-static_assert(offsetof(lw_catalog, patterns) == 440, "lw_catalog.patterns");
-static_assert(offsetof(lw_catalog, wire_bands) == 456, "lw_catalog.wire_bands");
-static_assert(offsetof(lw_catalog, default_pens) == 472, "lw_catalog.default_pens");
+static_assert(offsetof(lw_catalog, function_icons) == 296, "lw_catalog.function_icons");
+static_assert(offsetof(lw_catalog, control_icons) == 312, "lw_catalog.control_icons");
+static_assert(offsetof(lw_catalog, glyph_nodes) == 328, "lw_catalog.glyph_nodes");
+static_assert(offsetof(lw_catalog, patterns) == 344, "lw_catalog.patterns");
+static_assert(offsetof(lw_catalog, pattern_mid_tenths) == 360, "lw_catalog.pattern_mid_tenths");
+static_assert(offsetof(lw_catalog, pattern_light_tenths) == 364, "lw_catalog.pattern_light_tenths");
+static_assert(offsetof(lw_catalog, wire_bands) == 368, "lw_catalog.wire_bands");
+static_assert(offsetof(lw_catalog, default_pens) == 384, "lw_catalog.default_pens");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5569,17 +5325,6 @@ static_assert(offsetof(lw_catalog_type_color, ink) == 0, "lw_catalog_type_color.
 static_assert(offsetof(lw_catalog_type_color, wire) == 4, "lw_catalog_type_color.wire");
 static_assert(offsetof(lw_catalog_type_color, terminal) == 8, "lw_catalog_type_color.terminal");
 static_assert(offsetof(lw_catalog_type_color, constant) == 12, "lw_catalog_type_color.constant");
-static_assert(sizeof(lw_catalog_terminal_frame) == 24, "lw_catalog_terminal_frame");
-static_assert(alignof(lw_catalog_terminal_frame) == 8, "lw_catalog_terminal_frame");
-static_assert(offsetof(lw_catalog_terminal_frame, indicator) == 0, "lw_catalog_terminal_frame.indicator");
-static_assert(offsetof(lw_catalog_terminal_frame, look) == 1, "lw_catalog_terminal_frame.look");
-static_assert(offsetof(lw_catalog_terminal_frame, dims) == 2, "lw_catalog_terminal_frame.dims");
-static_assert(offsetof(lw_catalog_terminal_frame, width) == 3, "lw_catalog_terminal_frame.width");
-static_assert(offsetof(lw_catalog_terminal_frame, rows) == 8, "lw_catalog_terminal_frame.rows");
-static_assert(sizeof(lw_catalog_terminal_glyph) == 24, "lw_catalog_terminal_glyph");
-static_assert(alignof(lw_catalog_terminal_glyph) == 8, "lw_catalog_terminal_glyph");
-static_assert(offsetof(lw_catalog_terminal_glyph, code) == 0, "lw_catalog_terminal_glyph.code");
-static_assert(offsetof(lw_catalog_terminal_glyph, picture) == 8, "lw_catalog_terminal_glyph.picture");
 static_assert(sizeof(lw_catalog_function_icon) == 32, "lw_catalog_function_icon");
 static_assert(alignof(lw_catalog_function_icon) == 8, "lw_catalog_function_icon");
 static_assert(offsetof(lw_catalog_function_icon, function) == 0, "lw_catalog_function_icon.function");
@@ -5587,29 +5332,6 @@ static_assert(offsetof(lw_catalog_function_icon, obj_flags) == 4, "lw_catalog_fu
 static_assert(offsetof(lw_catalog_function_icon, obj_flags_mask) == 8, "lw_catalog_function_icon.obj_flags_mask");
 static_assert(offsetof(lw_catalog_function_icon, from_major) == 12, "lw_catalog_function_icon.from_major");
 static_assert(offsetof(lw_catalog_function_icon, png) == 16, "lw_catalog_function_icon.png");
-static_assert(sizeof(lw_catalog_grow_piece) == 48, "lw_catalog_grow_piece");
-static_assert(alignof(lw_catalog_grow_piece) == 8, "lw_catalog_grow_piece");
-static_assert(offsetof(lw_catalog_grow_piece, class_) == 0, "lw_catalog_grow_piece.class");
-static_assert(offsetof(lw_catalog_grow_piece, from_major) == 2, "lw_catalog_grow_piece.from_major");
-static_assert(offsetof(lw_catalog_grow_piece, at) == 3, "lw_catalog_grow_piece.at");
-static_assert(offsetof(lw_catalog_grow_piece, rows) == 4, "lw_catalog_grow_piece.rows");
-static_assert(offsetof(lw_catalog_grow_piece, part_flags) == 8, "lw_catalog_grow_piece.part_flags");
-static_assert(offsetof(lw_catalog_grow_piece, part_flags_mask) == 12, "lw_catalog_grow_piece.part_flags_mask");
-static_assert(offsetof(lw_catalog_grow_piece, node_flags) == 16, "lw_catalog_grow_piece.node_flags");
-static_assert(offsetof(lw_catalog_grow_piece, node_flags_mask) == 20, "lw_catalog_grow_piece.node_flags_mask");
-static_assert(offsetof(lw_catalog_grow_piece, dims) == 24, "lw_catalog_grow_piece.dims");
-static_assert(offsetof(lw_catalog_grow_piece, of) == 25, "lw_catalog_grow_piece.of");
-static_assert(offsetof(lw_catalog_grow_piece, glyph) == 26, "lw_catalog_grow_piece.glyph");
-static_assert(offsetof(lw_catalog_grow_piece, left) == 27, "lw_catalog_grow_piece.left");
-static_assert(offsetof(lw_catalog_grow_piece, top) == 28, "lw_catalog_grow_piece.top");
-static_assert(offsetof(lw_catalog_grow_piece, width) == 30, "lw_catalog_grow_piece.width");
-static_assert(offsetof(lw_catalog_grow_piece, picture) == 32, "lw_catalog_grow_piece.picture");
-static_assert(sizeof(lw_catalog_type_glyph) == 24, "lw_catalog_type_glyph");
-static_assert(alignof(lw_catalog_type_glyph) == 8, "lw_catalog_type_glyph");
-static_assert(offsetof(lw_catalog_type_glyph, code) == 0, "lw_catalog_type_glyph.code");
-static_assert(offsetof(lw_catalog_type_glyph, ink) == 1, "lw_catalog_type_glyph.ink");
-static_assert(offsetof(lw_catalog_type_glyph, dims) == 2, "lw_catalog_type_glyph.dims");
-static_assert(offsetof(lw_catalog_type_glyph, picture) == 8, "lw_catalog_type_glyph.picture");
 static_assert(sizeof(lw_slice_i32) == 16, "lw_slice_i32");
 static_assert(alignof(lw_slice_i32) == 8, "lw_slice_i32");
 static_assert(offsetof(lw_slice_i32, ptr) == 0, "lw_slice_i32.ptr");
@@ -5639,8 +5361,7 @@ static_assert(offsetof(lw_catalog_glyph_node, arrow_width) == 29, "lw_catalog_gl
 static_assert(offsetof(lw_catalog_glyph_node, arrow_height) == 30, "lw_catalog_glyph_node.arrow_height");
 static_assert(sizeof(lw_catalog_pattern) == 32, "lw_catalog_pattern");
 static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
-static_assert(offsetof(lw_catalog_pattern, role) == 0, "lw_catalog_pattern.role");
-static_assert(offsetof(lw_catalog_pattern, width) == 1, "lw_catalog_pattern.width");
+static_assert(offsetof(lw_catalog_pattern, width) == 0, "lw_catalog_pattern.width");
 static_assert(offsetof(lw_catalog_pattern, letters) == 8, "lw_catalog_pattern.letters");
 static_assert(offsetof(lw_catalog_pattern, slant) == 24, "lw_catalog_pattern.slant");
 static_assert(offsetof(lw_catalog_pattern, unstored_phase) == 25, "lw_catalog_pattern.unstored_phase");

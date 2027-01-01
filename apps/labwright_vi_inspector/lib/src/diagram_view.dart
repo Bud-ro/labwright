@@ -637,15 +637,6 @@ class FunctionIconArt {
   }();
 }
 
-final Map<String, List<String>> _letterRowsOf = {};
-
-/// The rows of [picture], letters [width] to a row, as the catalog's pictures of letters hold them.
-List<String> _letterRows(String picture, int width) =>
-    _letterRowsOf[picture] ??= [
-      for (var i = 0; i < picture.length; i += width)
-        picture.substring(i, i + width),
-    ];
-
 final Map<int, FunctionIconArt> _functionIconArt = {};
 
 final Map<int, FunctionIconArt> _controlIconArt = {};
@@ -1065,9 +1056,6 @@ class BdDiagramPainter extends CustomPainter {
   /// The pens of the LabVIEW classes whose files are at hand, by qualified name joined with `:`.
   final Map<String, BdClassPens> classPens;
 
-  /// The letters and rect of the last terminal frame painted, which the glyph painted after it lies over.
-  (List<String>, Rect)? _lastFrame;
-
   BdGlyph _glyph(
     String glyph,
     Color color,
@@ -1388,73 +1376,6 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.functionIcon:
         _paintFunctionIcon(canvas, item, object, stampedIcons);
         return;
-      case LwPaintPart.piece:
-        final piece = lwCatalog.growPieces[item.icon];
-        final gray = Color(0xFF000000 | lwCatalog.growGray);
-        for (final (letter, color) in [
-          ('#', Colors.black),
-          ('.', Colors.white),
-          ('g', gray),
-        ]) {
-          _stampBitmap(
-            canvas,
-            _solidNoAa(_dimFor(item.object.oid, color)),
-            _letterRows(piece.picture, piece.width),
-            _paintRect(item).left,
-            _paintRect(item).top,
-            on: letter,
-          );
-        }
-        return;
-      case LwPaintPart.typeGlyph:
-        if (ink(item.color) case final color?) {
-          _stampBitmap(
-            canvas,
-            _solidNoAa(_dimFor(item.object.oid, color)),
-            _letterRows(
-              lwCatalog.typeGlyphs[item.icon].picture,
-              lwCatalog.glyphWidth,
-            ),
-            _paintRect(item).left,
-            _paintRect(item).top,
-            on: 'B',
-          );
-        }
-        return;
-      case LwPaintPart.terminalFrame:
-        final frame = lwCatalog.terminalFrames[item.icon];
-        final rows = _letterRows(frame.rows, frame.width);
-        _lastFrame = (rows, _paintRect(item));
-        if (ink(item.color) case final color?) {
-          _stampLetters(canvas, item.object.oid, rows, _paintRect(item), color);
-        }
-        return;
-      case LwPaintPart.terminalGlyph:
-        final (frameRows, frameRect) = _lastFrame!;
-        final glyph = _letterRows(
-          lwCatalog.terminalGlyphs[item.icon].picture,
-          lwCatalog.terminalGlyphWidth,
-        );
-        final at = _paintRect(item);
-        final dx = (at.left - frameRect.left).toInt();
-        final dy = (at.top - frameRect.top).toInt();
-        final composed = [
-          for (var y = 0; y < glyph.length; y++)
-            String.fromCharCodes([
-              for (var x = 0; x < glyph[y].length; x++)
-                glyph[y][x] != 'B'
-                    ? 0x20
-                    : switch (frameRows[y + dy][x + dx]) {
-                        '.' => 0x42,
-                        'L' => 0x4d,
-                        _ => 0x20,
-                      },
-            ]),
-        ];
-        if (ink(item.color) case final color?) {
-          _stampLetters(canvas, item.object.oid, composed, at, color);
-        }
-        return;
       case LwPaintPart.controlIcon:
         _paintPicture(
           canvas,
@@ -1540,13 +1461,19 @@ class BdDiagramPainter extends CustomPainter {
       'k' => _solidNoAa(_dimFor(oid, const Color(0xFF111111))),
       '.' => _solidNoAa(_dimFor(oid, Colors.white)),
       'r' => _solidNoAa(_dimFor(oid, const Color(0xFFFF0000))),
-      'g' => switch (_rgbOf(item.color)) {
-        final color? => _solidNoAa(_dimFor(oid, color)),
+      'g' || 'm' || 'l' => switch (_rgbOf(item.color)) {
+        final color? => _solidNoAa(
+          _dimFor(oid, switch (c) {
+            'm' => bdTerminalMid(color),
+            'l' => bdTerminalLight(color),
+            _ => color,
+          }),
+        ),
         null => null,
       },
       _ => null,
     };
-    final inks = {for (final c in ' #k.rg'.split('')) c: ink(c)};
+    final inks = {for (final c in ' #k.rgml'.split('')) c: ink(c)};
     for (var y = r.top; y < r.bottom; y++) {
       final row = (y - ay) % rows * width;
       final shift = pattern.slant ? y - ay : 0;
@@ -2770,32 +2697,6 @@ class BdDiagramPainter extends CustomPainter {
           _stampBitmap(canvas, noAa, glyph, t.left + 1, t.top + 1, on: 'x');
         }
       }
-    }
-  }
-
-  /// Stamps [rows] at the top left of [at]: B in [base], M and L in its tones toward white, # black and . white.
-  void _stampLetters(
-    Canvas canvas,
-    int oid,
-    List<String> rows,
-    Rect at,
-    Color base,
-  ) {
-    for (final (letter, color) in [
-      ('B', base),
-      ('M', bdTerminalMid(base)),
-      ('L', bdTerminalLight(base)),
-      ('#', Colors.black),
-      ('.', Colors.white),
-    ]) {
-      _stampBitmap(
-        canvas,
-        _solidNoAa(_dimFor(oid, color)),
-        rows,
-        at.left,
-        at.top,
-        on: letter,
-      );
     }
   }
 

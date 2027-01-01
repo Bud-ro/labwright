@@ -604,7 +604,7 @@ fn callCells(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     if (f.frame == .none) return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
-        const node = (if (p.part == .type_glyph) p.object.owner else if (p.part == .fill and p.object.kind == .call_library) p.object else null) orelse continue;
+        const node = (if (p.part == .pattern) p.object.owner else if (p.part == .fill and p.object.kind == .call_library) p.object else null) orelse continue;
         if (node.kind != .call_library or !node.obj_flags.call_library.shows_types or p.flags.disabled) continue;
         if (p.part == .fill and (p.rect.right - p.rect.left != 2 or p.rect.top == node.area.top + 1)) continue;
         var seen: u32 = 0;
@@ -616,7 +616,7 @@ fn callCells(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
                 for (paints[k + 1 ..]) |q| {
                     if (x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :px;
                 }
-                const want = if (p.part == .fill) rgbOf(p.color) orelse continue else if (lw.catalog.type_glyphs[p.icon].picture[@intCast((y - p.rect.top) * lw.catalog.glyph_width + x - p.rect.left)] == 'B') rgbOf(p.color) orelse continue else continue;
+                const want = if (p.part == .fill) rgbOf(p.color) orelse continue else if (lw.catalog.patterns[p.icon].letterAt(x - p.target_rect.left, y - p.target_rect.top) == 'g') rgbOf(p.color) orelse continue else continue;
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -1491,28 +1491,29 @@ fn panelTerminalColors(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*
     if (ctx.judged == 0) ctx.skip();
 }
 
-/// DRAFT: The letters of a panel terminal shown as a box that its rows `frame` and `glyph` of the paint list compose:
-/// those of its frame, each pixel of its glyph turning `.` to `B` and `L` to `M`.
-fn boxLetters(frame: lw.geometry.Paint, glyph: lw.geometry.Paint) [terminal_box_width * terminal_box_height]u8 {
+/// DRAFT: The letters of a panel terminal shown as a box that the pattern rows `rows` after its whole row compose:
+/// those of its frame, each pixel of its glyph painted in `color` turning to `B` and one painted in another color
+/// to `M`.
+fn boxLetters(rows: []const lw.geometry.Paint, color: u32) [terminal_box_width * terminal_box_height]u8 {
     var letters: [terminal_box_width * terminal_box_height]u8 = undefined;
-    @memcpy(&letters, lw.catalog.terminal_frames[frame.icon].rows);
-    for (lw.catalog.terminal_glyphs[glyph.icon].picture, 0..) |c, n| {
-        if (c != 'B') continue;
-        const x = glyph.rect.left - frame.rect.left + @as(i64, @intCast(n % lw.catalog.terminal_glyph_width));
-        const y = glyph.rect.top - frame.rect.top + @as(i64, @intCast(n / lw.catalog.terminal_glyph_width));
-        const at: usize = @intCast(y * terminal_box_width + x);
-        letters[at] = switch (letters[at]) {
-            '.' => 'B',
-            'L' => 'M',
-            else => letters[at],
-        };
+    const frame = rows[0];
+    @memcpy(&letters, lw.catalog.patterns[frame.icon].letters);
+    for (rows[1..]) |glyph| {
+        var y: i64 = glyph.rect.top;
+        while (y < glyph.rect.bottom) : (y += 1) {
+            var x: i64 = glyph.rect.left;
+            while (x < glyph.rect.right) : (x += 1) {
+                if (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.target_rect.left, y - glyph.target_rect.top) != 'g') continue;
+                letters[@intCast((y - frame.rect.top) * terminal_box_width + x - frame.rect.left)] = if (rgbOf(glyph.color) == color) 'B' else 'M';
+            }
+        }
     }
     return letters;
 }
 
 fn letterColor(letter: u8, color: u32) u32 {
     return switch (letter) {
-        'B' => color,
+        'B', 'g' => color,
         '#' => black,
         else => white,
     };
@@ -1524,15 +1525,17 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     const paints = f.vi.block_diagram.paint.items();
     for (paints, 0..) |p, k| {
         if (p.part != .whole or p.object.class != .panel_terminal or p.flags.disabled or k + 2 >= paints.len) continue;
-        if (paints[k + 1].part != .terminal_frame or paints[k + 2].part != .terminal_glyph) continue;
+        if (paints[k + 1].part != .pattern or paints[k + 2].part != .pattern or paints[k + 2].object != p.object or lw.catalog.patterns[paints[k + 1].icon].letters.len != terminal_box_width * terminal_box_height) continue;
         const color = rgbOf(p.color) orelse continue;
+        var end = k + 2;
+        while (end < paints.len and paints[end].part == .pattern and paints[end].object == p.object) end += 1;
         const r = paints[k + 1].rect;
         ctx.judged += 1;
-        for (boxLetters(paints[k + 1], paints[k + 2]), 0..) |letter, n| {
+        for (boxLetters(paints[k + 1 .. end], color), 0..) |letter, n| {
             const x = @as(i64, r.left) + @as(i64, @intCast(n % terminal_box_width));
             const y = @as(i64, r.top) + @as(i64, @intCast(n / terminal_box_width));
             const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
-            if (letter == 'M' or letter == 'L') continue;
+            if (letter == 'M' or letter == 'm' or letter == 'l') continue;
             if (drawn != letterColor(letter, color)) {
                 ctx.fail("panel terminal {d} of a {t} at {any} is drawn {x:0>6} at row {d} column {d}, where its picture holds {c}", .{ p.object.oid, typeCode(p.object), r, drawn, n / terminal_box_width, n % terminal_box_width, letter });
                 break;
@@ -1686,21 +1689,17 @@ const GrownPicture = struct {
         const g: GrownPicture = .{ .pixels = gpa.alloc(u32, @intCast(@as(i64, a.right - a.left) * (a.bottom - a.top))) catch law.oom(), .w = a.right - a.left, .h = a.bottom - a.top };
         @memset(g.pixels, rows[0].color.stored() orelse black);
         for (rows[1..]) |r| {
-            const picture: []const u8, const columns: usize = switch (r.part) {
-                .fill => {
-                    g.box(r.rect, a, r.color.stored() orelse black);
-                    continue;
-                },
-                .piece => .{ lw.catalog.grow_pieces[r.icon].picture, lw.catalog.grow_pieces[r.icon].width },
-                .type_glyph => .{ lw.catalog.type_glyphs[r.icon].picture, lw.catalog.glyph_width },
-                else => continue,
-            };
-            for (picture, 0..) |c, n| {
+            if (r.part == .fill) {
+                g.box(r.rect, a, r.color.stored() orelse black);
+                continue;
+            }
+            const pat = lw.catalog.patterns[r.icon];
+            const columns: usize = pat.width;
+            for (pat.letters, 0..) |c, n| {
                 const ink: u32 = switch (c) {
                     '#' => black,
                     '.' => white,
-                    'g' => lw.catalog.grow_gray,
-                    'B' => r.color.stored() orelse black,
+                    'g' => r.color.stored() orelse black,
                     else => continue,
                 };
                 const x = r.rect.left - a.left + @as(i64, @intCast(n % columns));
@@ -2130,7 +2129,7 @@ fn stripGlyphs(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw
             if (wrong == 0) first = .{ .x = x - p.rect.left, .y = y - p.rect.top, .drawn = drawn };
             wrong += 1;
         }
-        if (wrong > 0) ctx.fail("the {t} picture of {t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d}", .{ pat.role, o.class, o.oid, p.rect, wrong, first.drawn, first.x, first.y });
+        if (wrong > 0) ctx.fail("the {?t} picture of {t} {d} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d}", .{ std.enums.fromInt(lw.catalog.Pattern.Role, p.icon), o.class, o.oid, p.rect, wrong, first.drawn, first.x, first.y });
     }
     if (ctx.judged == 0) ctx.skip();
 }
@@ -2286,17 +2285,17 @@ const IconTerminalPicture = struct {
                         while (x < pic.width) : (x += 1) t.set(x0 + x, y0 + y, pic.at(x, y).?);
                     }
                 },
-                .terminal_frame => for (lw.catalog.terminal_frames[r.icon].rows, 0..) |c, n| {
-                    const ink: u32 = switch (c) {
-                        'B' => r.color.stored() orelse black,
-                        '.' => white,
-                        '#' => black,
-                        else => continue,
-                    };
-                    t.set(x0 + @as(i64, @intCast(n % side)), y0 + @as(i64, @intCast(n / side)), ink);
-                },
-                .type_glyph => for (lw.catalog.type_glyphs[r.icon].picture, 0..) |c, n| {
-                    if (c == 'B') t.set(x0 + @as(i64, @intCast(n % lw.catalog.glyph_width)), y0 + @as(i64, @intCast(n / lw.catalog.glyph_width)), r.color.stored() orelse black);
+                .pattern => {
+                    const pat = lw.catalog.patterns[r.icon];
+                    for (pat.letters, 0..) |c, n| {
+                        const ink: u32 = switch (c) {
+                            'g' => r.color.stored() orelse black,
+                            '.' => white,
+                            '#' => black,
+                            else => continue,
+                        };
+                        t.set(x0 + @as(i64, @intCast(n % pat.width)), y0 + @as(i64, @intCast(n / pat.width)), ink);
+                    }
                 },
                 else => {},
             }
@@ -2338,7 +2337,7 @@ fn iconTerminals(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     for (paints, 0..) |p, k| {
         if (p.part != .whole or p.flags.disabled or !(p.object.class == .icon_constant or p.object.class == .panel_terminal and p.object.obj_flags.terminal_holder.view_as_icon)) continue;
         var end = k + 1;
-        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .control_icon or paints[end].part == .terminal_frame or paints[end].part == .type_glyph)) end += 1;
+        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .control_icon or paints[end].part == .pattern)) end += 1;
         if (end == k + 1) continue;
         const picture: IconTerminalPicture = .of(ctx, &inflater, paints[k..end]);
         ctx.judged += 1;
@@ -2430,7 +2429,7 @@ fn grownIcons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     for (paints, 0..) |p, k| {
         if (p.part != .whole or p.flags.disabled or lw.catalog.growNode(p.object.class) == null) continue;
         var end = k + 1;
-        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .fill or paints[end].part == .piece or paints[end].part == .type_glyph)) end += 1;
+        while (end < paints.len and paints[end].object == p.object and (paints[end].part == .fill or paints[end].part == .pattern)) end += 1;
         const picture: GrownPicture = .of(ctx.gpa, paints[k..end]);
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;

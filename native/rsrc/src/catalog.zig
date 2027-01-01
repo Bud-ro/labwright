@@ -2,6 +2,8 @@
 //! diagram heaps, how a field is written, the kind of each class of object, the type codes, the built-in
 //! functions and the tags of resources.
 
+const std = @import("std");
+
 const Bytes = @import("model/slice.zig").Bytes;
 const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
@@ -1539,7 +1541,6 @@ pub const function_icons = [_]FunctionIcon{
 
 test function_icons {
     const png = @import("rsrc/png.zig");
-    const std = @import("std");
     const zlib = @import("rsrc/zlib.zig");
     var inflater: zlib.Inflater = .{};
     defer inflater.deinit();
@@ -1586,7 +1587,7 @@ pub const grow_row_height = 8;
 /// DRAFT: A piece of the picture LabVIEW draws for a node of a class `grow_nodes` lists, over its area filled in
 /// the color `icon_fills` gives for its class inside its border, which lies over the pieces, in a file of the greatest `from_major` of the
 /// class's pieces that is not past the file's: `width` columns of letters, ` ` leaving the pixel, `#` black, `.`
-/// white and `g` `grow_gray`, `left` pixels from the node's left. Where `at` is `row` it is drawn for each row of
+/// white and `g` `grow_gray`, drawn `left` pixels from the node's left. Where `at` is `row` it is drawn for each row of
 /// the node, `top` pixels below the top of the row's terminal holder, whose part has the bits of its obj_flags that
 /// `part_flags_mask` holds equal to `part_flags`, whose place among the rows is one of `rows`, and whose type, or
 /// with `of` the type of the output listed last before it, is of `dims`; where `glyph`, the piece is the picture
@@ -1607,7 +1608,7 @@ pub const GrowPiece = struct {
     left: u8,
     top: i16 = 0,
     width: u8 = 0,
-    picture: []const u8 = "",
+    letters: []const u8 = "",
 
     /// DRAFT: Where the top of a piece counts from: the node's top; the top of each row's terminal holder; or the
     /// place that centers the piece in the node's height, a pixel nearer its bottom where that leaves an odd count.
@@ -1637,28 +1638,28 @@ pub const grow_gray = 0x666666;
 /// DRAFT: In the order to draw them: of each class those at its top, then those of each row in the order of its
 /// terminal holders, then those at its middle.
 pub const grow_pieces = [_]GrowPiece{
-    .{ .class = .build_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 13, .picture = "#####        " ++
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 13, .letters = "#####        " ++
         "#   #      # " ++
         "#   # # # ###" ++
         "#   #      # " ++
         "#####        " },
-    .{ .class = .build_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 2, .top = 2, .width = 14, .picture = "#########     " ++
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 2, .top = 2, .width = 14, .letters = "#########     " ++
         "#   #   #   # " ++
         "# # # # ## ###" ++
         "#   #   #   # " ++
         "#########     " },
-    .{ .class = .build_array, .at = .row, .rows = .{ .only = true }, .left = 20, .top = 2, .width = 9, .picture = "#########" ++
+    .{ .class = .build_array, .at = .row, .rows = .{ .only = true }, .left = 20, .top = 2, .width = 9, .letters = "#########" ++
         "#       #" ++
         "#   #   #" ++
         "#       #" ++
         "#########" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .first = true }, .left = 17, .top = 2, .width = 12, .picture = " # #########" ++
+    .{ .class = .build_array, .at = .row, .rows = .{ .first = true }, .left = 17, .top = 2, .width = 12, .letters = " # #########" ++
         "#  #   #   #" ++
         "#  #   #   #" ++
         "#  #   #   #" ++
         "#  #########" ++
         "#  #   #   #" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .picture = "#  #       #" ++
+    .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .letters = "#  #       #" ++
         "#  #   #   #" ++
         "#  #########" ++
         "#  #   #   #" ++
@@ -1666,35 +1667,35 @@ pub const grow_pieces = [_]GrowPiece{
         "#  #   #   #" ++
         "#  #########" ++
         "#  #   #   #" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .picture = "#  #       #" ++
+    .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .letters = "#  #       #" ++
         "#  #   #   #" ++
         "#  #########" ++
         "#  #   #   #" ++
         "#  #   #   #" ++
         "#  #   #   #" ++
         " # #########" },
-    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .only = true, .first = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .only = true, .first = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
         "#######   #   #" ++
         "#     #   ##  #" ++
         "#     # ##### #" ++
         "#     #   ##  #" ++
         "#######   #   #" ++
         "              #" },
-    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .middle = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .middle = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
         "#######   #   #" ++
         "# # # #   ##  #" ++
         "## # ## ##### #" ++
         "# # # #   ##  #" ++
         "#######   #   #" ++
         "              #" },
-    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .last = true }, .left = 2, .top = 1, .width = 15, .picture = "              #" ++
+    .{ .class = .concatenate_strings, .at = .row, .rows = .{ .last = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
         "#######   #   #" ++
         "##  # #   ##  #" ++
         "#  #  # ##### #" ++
         "# #  ##   ##  #" ++
         "#######   #   #" ++
         "              #" },
-    .{ .class = .concatenate_strings, .at = .row, .left = 16, .width = 1, .picture = "#" ++
+    .{ .class = .concatenate_strings, .at = .row, .left = 16, .width = 1, .letters = "#" ++
         "#" ++
         "#" ++
         "#" ++
@@ -1703,13 +1704,13 @@ pub const grow_pieces = [_]GrowPiece{
         "#" ++
         "#" ++
         "#" },
-    .{ .class = .concatenate_strings, .at = .middle, .left = 18, .width = 11, .picture = "###########" ++
+    .{ .class = .concatenate_strings, .at = .middle, .left = 18, .width = 11, .letters = "###########" ++
         "#  ## ##  #" ++
         "#  # ##  # " ++
         "#  ## # #  " ++
         "#  # ###  #" ++
         "###########" },
-    .{ .class = .compound_arithmetic, .at = .row, .left = 0, .width = 13, .picture = "            #" ++
+    .{ .class = .compound_arithmetic, .at = .row, .left = 0, .width = 13, .letters = "            #" ++
         "            #" ++
         "            #" ++
         "            #" ++
@@ -1718,35 +1719,35 @@ pub const grow_pieces = [_]GrowPiece{
         "            #" ++
         "            #" ++
         "#############" },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00000000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "  #  " ++
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00000000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "  #  " ++
         "  #  " ++
         "#####" ++
         "  #  " ++
         "  #  " },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00010000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "#   #" ++
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00010000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "#   #" ++
         " # # " ++
         "  #  " ++
         " # # " ++
         "#   #" },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00020000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "  #  " ++
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00020000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "  #  " ++
         " ### " ++
         " # # " ++
         "## ##" ++
         "#   #" ++
         "#   #" },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00030000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .picture = "#   #" ++
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00030000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "#   #" ++
         "#   #" ++
         "## ##" ++
         " # # " ++
         " ### " ++
         "  #  " },
-    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 13, .picture = "## ##     #  " ++
+    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 13, .letters = "## ##     #  " ++
         " # ##     ## " ++
         "## ##  ######" ++
         "#  ##     ## " ++
         "          #  " ++
         "#  ##        " },
-    .{ .class = .merge_errors, .at = .row, .left = 20, .top = -1, .width = 1, .picture = "#" ++
+    .{ .class = .merge_errors, .at = .row, .left = 20, .top = -1, .width = 1, .letters = "#" ++
         "#" ++
         "#" ++
         "#" ++
@@ -1755,25 +1756,25 @@ pub const grow_pieces = [_]GrowPiece{
         "#" ++
         "#" ++
         "#" },
-    .{ .class = .merge_errors, .at = .middle, .left = 23, .width = 5, .picture = "## ##" ++
+    .{ .class = .merge_errors, .at = .middle, .left = 23, .width = 5, .letters = "## ##" ++
         " # ##" ++
         "## ##" ++
         "#  ##" ++
         "     " ++
         "#  ##" },
-    .{ .class = .merge_errors, .from_major = 20, .at = .row, .left = 3, .top = 1, .width = 5, .picture = "### #" ++
+    .{ .class = .merge_errors, .from_major = 20, .at = .row, .left = 3, .top = 1, .width = 5, .letters = "### #" ++
         "  # #" ++
         " ## #" ++
         " #  #" ++
         "     " ++
         " #  #" },
-    .{ .class = .merge_errors, .from_major = 20, .at = .middle, .left = 16, .width = 12, .picture = "   #   ### #" ++
+    .{ .class = .merge_errors, .from_major = 20, .at = .middle, .left = 16, .width = 12, .letters = "   #   ### #" ++
         "   ##    # #" ++
         "######  ## #" ++
         "   ##   #  #" ++
         "   #        " ++
         "        #  #" },
-    .{ .class = .bundle, .at = .row, .left = 0, .width = 16, .picture = "################" ++
+    .{ .class = .bundle, .at = .row, .left = 0, .width = 16, .letters = "################" ++
         "#..............#" ++
         "#..............#" ++
         "#..............#" ++
@@ -1782,7 +1783,7 @@ pub const grow_pieces = [_]GrowPiece{
         "#..............#" ++
         "#..............#" ++
         "################" },
-    .{ .class = .bundle, .at = .row, .left = 23, .width = 1, .picture = "#" ++
+    .{ .class = .bundle, .at = .row, .left = 23, .width = 1, .letters = "#" ++
         "#" ++
         "#" ++
         "#" ++
@@ -1792,14 +1793,14 @@ pub const grow_pieces = [_]GrowPiece{
         "#" ++
         "#" },
     .{ .class = .bundle, .at = .row, .glyph = true, .left = 1, .top = 1 },
-    .{ .class = .bundle, .at = .middle, .left = 15, .width = 17, .picture = "#       #   #   #" ++
+    .{ .class = .bundle, .at = .middle, .left = 15, .width = 17, .letters = "#       #   #   #" ++
         "#  ######   ##  #" ++
         "### ########### #" ++
         "### #############" ++
         "### ########### #" ++
         "#  ######   ##  #" ++
         "#       #   #   #" },
-    .{ .class = .format_into_string, .at = .top, .left = 2, .top = 2, .width = 28, .picture = "###       ##   #    ########" ++
+    .{ .class = .format_into_string, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "###       ##   #    ########" ++
         "# #      #  # #     ## # # #" ++
         "##   #   #  # #     # # # ##" ++
         "# #####   ## #      ## # # #" ++
@@ -1816,7 +1817,7 @@ pub const grow_pieces = [_]GrowPiece{
         "                #           " ++
         " #                        # " ++
         "              #             " },
-    .{ .class = .format_into_string, .at = .row, .left = 0, .width = 16, .picture = "################" ++
+    .{ .class = .format_into_string, .at = .row, .left = 0, .width = 16, .letters = "################" ++
         "#..............#" ++
         "#..............#" ++
         "#..............#" ++
@@ -1826,7 +1827,7 @@ pub const grow_pieces = [_]GrowPiece{
         "#..............#" ++
         "################" },
     .{ .class = .format_into_string, .at = .row, .glyph = true, .left = 1, .top = 1 },
-    .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .picture = "#########  " ++
+    .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = "#########  " ++
         "#   #   #  " ++
         "#   #   ###" ++
         "#   #   # #" ++
@@ -1841,28 +1842,28 @@ pub const grow_pieces = [_]GrowPiece{
         "######### #" ++
         "  #   #   #" ++
         "  #########" },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = "        # " ++
         "       ###" ++
         "####    # " ++
         "#### # ## " ++
         "####      " },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = "        # " ++
         "       ###" ++
         "####    # " ++
         "#  # # ## " ++
         "####      " },
-    .{ .class = .index_array, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .left = 1, .top = 1, .width = 15, .picture = "ggggggggggggggg" },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00600000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 2, .width = 5, .picture = "#####" ++
+    .{ .class = .index_array, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .left = 1, .top = 1, .width = 15, .letters = "ggggggggggggggg" },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00600000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 2, .width = 5, .letters = "#####" ++
         "#   #" ++
         "#   #" ++
         "#   #" ++
         "#####" },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 6, .width = 5, .picture = "#####" ++
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 6, .width = 5, .letters = "#####" ++
         "#   #" ++
         "#   #" ++
         "#   #" ++
         "#####" },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00200000, .dims = .one, .of = .output, .left = 16, .top = 2, .width = 13, .picture = "  #########  " ++
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00200000, .dims = .one, .of = .output, .left = 16, .top = 2, .width = 13, .letters = "  #########  " ++
         "  #   #   #  " ++
         "  #   #   ###" ++
         "  #   #   # #" ++
@@ -1876,7 +1877,7 @@ pub const grow_pieces = [_]GrowPiece{
         "             " ++
         "#   #        " ++
         "#            " },
-    .{ .class = .replace_array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .picture = "#########        #########  " ++
+    .{ .class = .replace_array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "#########        #########  " ++
         "#   #   #        #   #   #  " ++
         "#   #   ###      #   #   ###" ++
         "#   #   # #      #   #   # #" ++
@@ -1891,23 +1892,23 @@ pub const grow_pieces = [_]GrowPiece{
         "######### #      ######### #" ++
         "  #   #   #        #   #   #" ++
         "  #########        #########" },
-    .{ .class = .replace_array_subset, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00240000, .left = 1, .top = 1, .width = 15, .picture = "ggggggggggggggg" },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+    .{ .class = .replace_array_subset, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00240000, .left = 1, .top = 1, .width = 15, .letters = "ggggggggggggggg" },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .letters = "        # " ++
         "       ###" ++
         "####    # " ++
         "#### # ## " ++
         "####      " },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .picture = "        # " ++
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .letters = "        # " ++
         "       ###" ++
         "####    # " ++
         "#  # # ## " ++
         "####      " },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .scalar, .left = 4, .top = 1, .width = 5, .picture = "#####" ++
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .scalar, .left = 4, .top = 1, .width = 5, .letters = "#####" ++
         "#   #" ++
         "#   #" ++
         "#   #" ++
         "#####" },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .array, .left = 3, .top = 1, .width = 9, .picture = "#########" ++
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .array, .left = 3, .top = 1, .width = 9, .letters = "#########" ++
         "#   #   #" ++
         "#   #   #" ++
         "#   #   #" ++
@@ -1915,175 +1916,175 @@ pub const grow_pieces = [_]GrowPiece{
 };
 
 /// DRAFT: The picture LabVIEW draws in the row of an input of a node that grows for a value of type code `code`
-/// that `type_colors` colors as `ink`, or of an array of `dims` dimensions whatever its element: `glyph_width`
-/// columns and `glyph_height` rows of letters, `B` in the color of the type and ` ` leaving the pixel.
-pub const TypeGlyph = struct { code: TypeCode, ink: Ink, dims: u8 = 0, picture: []const u8 };
+/// that `type_colors` colors as `ink`, or of an array of `dims` dimensions whatever its element: `width`
+/// columns and `glyph_height` rows of letters, `g` in the color of the type.
+pub const TypeGlyph = struct {
+    code: TypeCode,
+    ink: Ink,
+    dims: u8 = 0,
+    letters: []const u8,
 
-pub const glyph_width = 14;
+    pub const width = 14;
+};
+
 pub const glyph_height = 7;
 
 const enum_glyph = "              " ++
-    "     B  B     " ++
-    "    BB  BB    " ++
-    "   BBB  BBB   " ++
-    "    BB  BB    " ++
-    "     B  B     " ++
+    "     g  g     " ++
+    "    gg  gg    " ++
+    "   ggg  ggg   " ++
+    "    gg  gg    " ++
+    "     g  g     " ++
     "              ";
 
 const cluster_glyph = "              " ++
-    "BBBBB BBB  BB " ++
-    "B   B      BB " ++
-    "BBBBB         " ++
-    "     BBBB  BBB" ++
-    " BB  BBBB  B B" ++
-    " BB  BBBB  BBB";
+    "ggggg ggg  gg " ++
+    "g   g      gg " ++
+    "ggggg         " ++
+    "     gggg  ggg" ++
+    " gg  gggg  g g" ++
+    " gg  gggg  ggg";
 
 pub const type_glyphs = [_]TypeGlyph{
-    .{ .code = .i16, .ink = .integer, .picture = "              " ++
-        "  BBB  B B    " ++
-        "   B   B B    " ++
-        "   B   B BBB  " ++
-        "   B   B B B  " ++
-        "  BBB  B BBB  " ++
+    .{ .code = .i16, .ink = .integer, .letters = "              " ++
+        "  ggg  g g    " ++
+        "   g   g g    " ++
+        "   g   g ggg  " ++
+        "   g   g g g  " ++
+        "  ggg  g ggg  " ++
         "              " },
-    .{ .code = .i32, .ink = .integer, .picture = "              " ++
-        "  BBB  BB BB  " ++
-        "   B    B  B  " ++
-        "   B   BB BB  " ++
-        "   B    B B   " ++
-        "  BBB  BB BB  " ++
+    .{ .code = .i32, .ink = .integer, .letters = "              " ++
+        "  ggg  gg gg  " ++
+        "   g    g  g  " ++
+        "   g   gg gg  " ++
+        "   g    g g   " ++
+        "  ggg  gg gg  " ++
         "              " },
-    .{ .code = .u8, .ink = .integer, .picture = "              " ++
-        "   B  B BBB   " ++
-        "   B  B B B   " ++
-        "   B  B BBB   " ++
-        "   B  B B B   " ++
-        "    BB  BBB   " ++
+    .{ .code = .u8, .ink = .integer, .letters = "              " ++
+        "   g  g ggg   " ++
+        "   g  g g g   " ++
+        "   g  g ggg   " ++
+        "   g  g g g   " ++
+        "    gg  ggg   " ++
         "              " },
-    .{ .code = .u32, .ink = .integer, .picture = "              " ++
-        "  B  B BB BB  " ++
-        "  B  B  B  B  " ++
-        "  B  B BB BB  " ++
-        "  B  B  B B   " ++
-        "   BB  BB BB  " ++
+    .{ .code = .u32, .ink = .integer, .letters = "              " ++
+        "  g  g gg gg  " ++
+        "  g  g  g  g  " ++
+        "  g  g gg gg  " ++
+        "  g  g  g g   " ++
+        "   gg  gg gg  " ++
         "              " },
-    .{ .code = .u64, .ink = .integer, .picture = "              " ++
-        " B  B B   B B " ++
-        " B  B B   B B " ++
-        " B  B BBB BBB " ++
-        " B  B B B   B " ++
-        "  BB  BBB   B " ++
+    .{ .code = .u64, .ink = .integer, .letters = "              " ++
+        " g  g g   g g " ++
+        " g  g g   g g " ++
+        " g  g ggg ggg " ++
+        " g  g g g   g " ++
+        "  gg  ggg   g " ++
         "              " },
-    .{ .code = .u16, .ink = .integer, .picture = "              " ++
-        "  B  B B B    " ++
-        "  B  B B B    " ++
-        "  B  B B BBB  " ++
-        "  B  B B B B  " ++
-        "   BB  B BBB  " ++
+    .{ .code = .u16, .ink = .integer, .letters = "              " ++
+        "  g  g g g    " ++
+        "  g  g g g    " ++
+        "  g  g g ggg  " ++
+        "  g  g g g g  " ++
+        "   gg  g ggg  " ++
         "              " },
-    .{ .code = .dbl, .ink = .float, .picture = "              " ++
-        " BBB  BBB  B  " ++
-        " B  B B  B B  " ++
-        " B  B BBB  B  " ++
-        " B  B B  B B  " ++
-        " BBB  BBB  BBB" ++
+    .{ .code = .dbl, .ink = .float, .letters = "              " ++
+        " ggg  ggg  g  " ++
+        " g  g g  g g  " ++
+        " g  g ggg  g  " ++
+        " g  g g  g g  " ++
+        " ggg  ggg  ggg" ++
         "              " },
-    .{ .code = .sgl, .ink = .float, .picture = "              " ++
-        "  BB   BB  B  " ++
-        " B    B    B  " ++
-        "  BB  B BB B  " ++
-        "    B B  B B  " ++
-        " BBB   BB  BBB" ++
+    .{ .code = .sgl, .ink = .float, .letters = "              " ++
+        "  gg   gg  g  " ++
+        " g    g    g  " ++
+        "  gg  g gg g  " ++
+        "    g g  g g  " ++
+        " ggg   gg  ggg" ++
         "              " },
-    .{ .code = .ext, .ink = .float, .picture = "              " ++
-        " BBBB B B BBB " ++
-        " B    B B  B  " ++
-        " BBB   B   B  " ++
-        " B    B B  B  " ++
-        " BBBB B B  B  " ++
+    .{ .code = .ext, .ink = .float, .letters = "              " ++
+        " gggg g g ggg " ++
+        " g    g g  g  " ++
+        " ggg   g   g  " ++
+        " g    g g  g  " ++
+        " gggg g g  g  " ++
         "              " },
-    .{ .code = .enum_u8, .ink = .integer, .picture = enum_glyph },
-    .{ .code = .enum_u16, .ink = .integer, .picture = enum_glyph },
-    .{ .code = .enum_u32, .ink = .integer, .picture = enum_glyph },
-    .{ .code = .boolean, .ink = .boolean, .picture = "              " ++
-        " BBBBB  BBBB  " ++
-        "   B    B     " ++
-        "   B    BBB   " ++
-        "   B    B     " ++
-        "   B    B     " ++
+    .{ .code = .enum_u8, .ink = .integer, .letters = enum_glyph },
+    .{ .code = .enum_u16, .ink = .integer, .letters = enum_glyph },
+    .{ .code = .enum_u32, .ink = .integer, .letters = enum_glyph },
+    .{ .code = .boolean, .ink = .boolean, .letters = "              " ++
+        " ggggg  gggg  " ++
+        "   g    g     " ++
+        "   g    ggg   " ++
+        "   g    g     " ++
+        "   g    g     " ++
         "              " },
-    .{ .code = .string, .ink = .string, .picture = "              " ++
-        " BB  B        " ++
-        "   B BBB   BB " ++
-        " BBB B  B B   " ++
-        "B  B B  B B   " ++
-        " BBB BBB   BB " ++
+    .{ .code = .string, .ink = .string, .letters = "              " ++
+        " gg  g        " ++
+        "   g ggg   gg " ++
+        " ggg g  g g   " ++
+        "g  g g  g g   " ++
+        " ggg ggg   gg " ++
         "              " },
-    .{ .code = .path, .ink = .path, .picture = "              " ++
-        "   BBB        " ++
-        "   B B        " ++
-        "   BBBBBBBB   " ++
-        "        B B   " ++
-        "        BBB   " ++
+    .{ .code = .path, .ink = .path, .letters = "              " ++
+        "   ggg        " ++
+        "   g g        " ++
+        "   gggggggg   " ++
+        "        g g   " ++
+        "        ggg   " ++
         "              " },
-    .{ .code = .cluster, .ink = .numeric_cluster, .picture = "              " ++
-        " BBBBB BBB BBB" ++
-        " B   B B B    " ++
-        " BBBBB B B BBB" ++
-        "       B B B B" ++
-        "  BBB  BBB BBB" ++
+    .{ .code = .cluster, .ink = .numeric_cluster, .letters = "              " ++
+        " ggggg ggg ggg" ++
+        " g   g g g    " ++
+        " ggggg g g ggg" ++
+        "       g g g g" ++
+        "  ggg  ggg ggg" ++
         "              " },
-    .{ .code = .cluster, .ink = .cluster, .picture = cluster_glyph },
-    .{ .code = .cluster, .ink = .error_cluster, .picture = cluster_glyph },
-    .{ .code = .tag, .ink = .tag, .picture = "              " ++
-        " BBB   B  B   " ++
-        "  B    B B B  " ++
-        "  B   B  B B  " ++
-        "  B  B   B B  " ++
-        " BBB B    B   " ++
+    .{ .code = .cluster, .ink = .cluster, .letters = cluster_glyph },
+    .{ .code = .cluster, .ink = .error_cluster, .letters = cluster_glyph },
+    .{ .code = .tag, .ink = .tag, .letters = "              " ++
+        " ggg   g  g   " ++
+        "  g    g g g  " ++
+        "  g   g  g g  " ++
+        "  g  g   g g  " ++
+        " ggg g    g   " ++
         "              " },
-    .{ .code = .variant, .ink = .variant, .picture = "              " ++
-        "    BBBBB     " ++
-        "    B   B     " ++
-        "   BB   BB    " ++
-        "    B   B     " ++
-        "    BBBBB     " ++
+    .{ .code = .variant, .ink = .variant, .letters = "              " ++
+        "    ggggg     " ++
+        "    g   g     " ++
+        "   gg   gg    " ++
+        "    g   g     " ++
+        "    ggggg     " ++
         "              " },
-    .{ .code = .refnum, .ink = .refnum, .picture = "              " ++
-        "    BBB       " ++
-        "    B BB      " ++
-        "    B BBB     " ++
-        "    B   B     " ++
-        "    BBBBB     " ++
+    .{ .code = .refnum, .ink = .refnum, .letters = "              " ++
+        "    ggg       " ++
+        "    g gg      " ++
+        "    g ggg     " ++
+        "    g   g     " ++
+        "    ggggg     " ++
         "              " },
-    .{ .code = .array, .ink = .none, .dims = 1, .picture = "              " ++
+    .{ .code = .array, .ink = .none, .dims = 1, .letters = "              " ++
         "              " ++
-        "   BBB  BBB   " ++
-        "   B      B   " ++
-        "   B      B   " ++
-        "   BBB  BBB   " ++
+        "   ggg  ggg   " ++
+        "   g      g   " ++
+        "   g      g   " ++
+        "   ggg  ggg   " ++
         "              " },
-    .{ .code = .array, .ink = .none, .dims = 2, .picture = "              " ++
+    .{ .code = .array, .ink = .none, .dims = 2, .letters = "              " ++
         "              " ++
-        "   BBB  BBB   " ++
-        "   BB    BB   " ++
-        "   BB    BB   " ++
-        "   BBB  BBB   " ++
+        "   ggg  ggg   " ++
+        "   gg    gg   " ++
+        "   gg    gg   " ++
+        "   ggg  ggg   " ++
         "              " },
 };
 
 test grow_pieces {
-    const std = @import("std");
     for (grow_pieces) |p| {
         try std.testing.expect(growNode(p.class) != null);
-        if (p.glyph) continue;
-        try std.testing.expect(p.width > 0 and p.picture.len % p.width == 0);
-        for (p.picture) |c| try std.testing.expect(std.mem.findScalar(u8, " #.g", c) != null);
+        try std.testing.expectEqual(p.glyph, p.letters.len == 0);
     }
-    for (type_glyphs) |g| {
-        try std.testing.expectEqual(glyph_width * glyph_height, g.picture.len);
-        for (g.picture) |c| try std.testing.expect(c == ' ' or c == 'B');
-    }
+    for (type_glyphs) |g| try std.testing.expectEqual(TypeGlyph.width * glyph_height, g.letters.len);
 }
 
 pub const control_icon_at = 4;
@@ -2236,11 +2237,11 @@ pub fn viServerClass(id: u16) ?[]const u8 {
     return null;
 }
 
-/// DRAFT: A picture LabVIEW repeats over an area, the `role` it plays: rows of `width` letters, `#` black, `k` the
-/// gray 0x111111, `.` white, `r` red, `g` in the color of its row and ` ` leaving the pixel, repeated from the top left of the row's
-/// `target_rect`, or where `unstored_phase` from a point of each picture the file does not store.
+/// DRAFT: A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
+/// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black,
+/// `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken
+/// `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the pixel.
 pub const Pattern = struct {
-    role: Role,
     width: u8,
     letters: []const u8,
     /// DRAFT: one row of letters, each row of pixels below another taking it from a column further right
@@ -2249,35 +2250,70 @@ pub const Pattern = struct {
     /// the same for every such pattern and for the dots of a boolean wire
     unstored_phase: bool = false,
 
-    /// DRAFT: What a pattern draws: of the border of a flat or stacked sequence, its band at the top and at the
-    /// bottom, the holes in each band and the hole that the right side cuts short, its left and right sides and
-    /// the caps of the holes of its left side; in the strip of a property or invoke node linked to no control, the
-    /// picture of a terminal of its reference or its error cluster, and the picture of the node's kind, also in the strip
-    /// of a node that registers events; the pictures of the nodes on the border of an In Place Element structure by
-    /// which a data value reference is read, on its left, and written, on its right; in the cell of
-    /// the cluster of a Bundle or Unbundle By Name node, the arrow of its input at its left or of its output at its
-    /// right; the fold at the bottom right of a For Loop; the corners at the top left, top right and bottom left of
-    /// the band of a While Loop and the arrow at its bottom right; the hatch of the band of a case structure or a
-    /// disable structure, and of a case structure whose selector carries an error cluster; the badge of a case
-    /// structure whose selector matches strings ignoring case; the pagers and the down arrow of the strip of a selector
-    /// label; the stripes of the band of an event structure; the picture of a cluster a constant holds that is small; the increment and
-    /// decrement buttons of the index of an array under a constant; the timeout and event data terminals on the border of an event structure;
-    /// the marker of a numeric constant shown in decimal, hexadecimal or binary, the glyph of a path constant, a Boolean constant that is false or true,
-    /// the arrows in the lesser chrome part of a ring constant, the corner of the control of a type definition a constant holds; the count and
-    /// iteration terminals of a loop, the count terminal of a loop that stops on a conditional terminal, and the conditional terminal.
+    /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
+    /// structure, node, terminal or constant it draws.
     pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, for_fold, while_top_left, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, event_timeout, event_data, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, loop_count, loop_count_stops, loop_iteration, conditional_stop };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
         const w: i64 = p.width;
         if (p.slant) return p.letters[@intCast(@mod(dx + dy, w))];
-        const rows: i64 = @intCast(p.letters.len / p.width);
-        return p.letters[@intCast(@mod(dy, rows) * w + @mod(dx, w))];
+        return p.letters[@intCast(@mod(dy, p.height()) * w + @mod(dx, w))];
+    }
+
+    /// DRAFT: The count of the rows of letters of `p`.
+    pub fn height(p: Pattern) i16 {
+        return @intCast(p.letters.len / p.width);
     }
 };
 
-pub const patterns = [_]Pattern{
-    .{ .role = .event_timeout, .width = 14, .letters = "gggggggggggggg" ++
+pub const pattern_mid_tenths = 3;
+pub const pattern_light_tenths = 7;
+
+/// DRAFT: Every pattern a paint row draws: those of each role in its order, then the pictures of `grow_pieces`,
+/// `type_glyphs`, `terminal_frames` and `terminal_glyphs`, each in the order of its table.
+pub const patterns = named_patterns.values ++ lettered(GrowPiece, &grow_pieces) ++ lettered(TypeGlyph, &type_glyphs) ++ lettered(TerminalFrame, &terminal_frames) ++ lettered(TerminalGlyph, &terminal_glyphs);
+
+/// DRAFT: The pictures of the rows of `rows` that hold one, as patterns.
+fn lettered(T: type, comptime rows: []const T) [pictured(T, rows)]Pattern {
+    var out: [pictured(T, rows)]Pattern = undefined;
+    var n: usize = 0;
+    for (rows) |r| {
+        if (r.letters.len == 0) continue;
+        out[n] = .{ .width = if (@hasField(T, "width")) r.width else T.width, .letters = r.letters };
+        n += 1;
+    }
+    return out;
+}
+
+fn pictured(T: type, comptime rows: []const T) usize {
+    var n: usize = 0;
+    for (rows) |r| n += @intFromBool(r.letters.len != 0);
+    return n;
+}
+
+/// DRAFT: The place in `patterns` of the picture of row `k` of `rows`, one of the tables whose pictures it holds.
+pub fn patternOf(T: type, k: usize) u16 {
+    const tables = .{ .{ GrowPiece, &grow_pieces }, .{ TypeGlyph, &type_glyphs }, .{ TerminalFrame, &terminal_frames }, .{ TerminalGlyph, &terminal_glyphs } };
+    var base: usize = named_patterns.values.len;
+    inline for (tables) |t| {
+        if (t[0] == T) {
+            var n = base;
+            for (t[1][0..k]) |r| n += @intFromBool(r.letters.len != 0);
+            return @intCast(n);
+        }
+        base += pictured(t[0], t[1]);
+    }
+    unreachable;
+}
+
+/// DRAFT: The place in `patterns` of the pattern of `role`.
+pub fn pattern(role: Pattern.Role) u16 {
+    return @backingInt(role);
+}
+
+const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
+    .event_timeout = .{ .width = 14, .letters = "gggggggggggggg" ++
         "gggggggggggggg" ++
         "gg          gg" ++
         "gg gggggggg gg" ++
@@ -2292,7 +2328,7 @@ pub const patterns = [_]Pattern{
         "gg          gg" ++
         "gggggggggggggg" ++
         "gggggggggggggg" },
-    .{ .role = .event_data, .width = 14, .letters = "gggggggggggggg" ++
+    .event_data = .{ .width = 14, .letters = "gggggggggggggg" ++
         "g            g" ++
         "g g gg       g" ++
         "g  g  g      g" ++
@@ -2304,60 +2340,60 @@ pub const patterns = [_]Pattern{
         "g  gggg      g" ++
         "g            g" ++
         "gggggggggggggg" },
-    .{ .role = .by_name_input, .width = 10, .letters = "      g   " ++
+    .by_name_input = .{ .width = 10, .letters = "      g   " ++
         "      gg  " ++
         "ggggggggg " ++
         "gggggggggg" ++
         "ggggggggg " ++
         "      gg  " ++
         "      g   " },
-    .{ .role = .by_name_output, .width = 15, .letters = "           g   " ++
+    .by_name_output = .{ .width = 15, .letters = "           g   " ++
         " ggggg     gg  " ++
         "g gggggggggggg " ++
         "g ggggggggggggg" ++
         "g gggggggggggg " ++
         " ggggg     gg  " ++
         "           g   " },
-    .{ .role = .film_band, .width = 1, .letters = "#gggggggg#" },
-    .{ .role = .film_holes, .width = 12, .letters = "######      " ++
+    .film_band = .{ .width = 1, .letters = "#gggggggg#" },
+    .film_holes = .{ .width = 12, .letters = "######      " ++
         "#....#      " ++
         "#....#      " ++
         "#....#      " ++
         "#....#      " ++
         "######      " },
-    .{ .role = .film_hole_end, .width = 6, .letters = "######" ++
+    .film_hole_end = .{ .width = 6, .letters = "######" ++
         "#....." ++
         "#....." ++
         "#....." ++
         "#....." ++
         "######" },
-    .{ .role = .film_left, .width = 5, .letters = "#gggg" ++
+    .film_left = .{ .width = 5, .letters = "#gggg" ++
         "g#ggg" ++
         "g#ggg" ++
         "#gggg" },
-    .{ .role = .film_right, .width = 5, .letters = "gggg#" ++
+    .film_right = .{ .width = 5, .letters = "gggg#" ++
         "ggg#g" ++
         "ggg#g" ++
         "gggg#" },
-    .{ .role = .strip_reference, .width = 5, .letters = "ggg  " ++
+    .strip_reference = .{ .width = 5, .letters = "ggg  " ++
         "g gg " ++
         "g ggg" ++
         "g   g" ++
         "g   g" ++
         "ggggg" },
-    .{ .role = .strip_error, .width = 5, .letters = "gg gg" ++
+    .strip_error = .{ .width = 5, .letters = "gg gg" ++
         " g gg" ++
         "gg gg" ++
         "g  gg" ++
         "     " ++
         "g  gg" },
-    .{ .role = .strip_property, .width = 11, .letters = "       ggg " ++
+    .strip_property = .{ .width = 11, .letters = "       ggg " ++
         "       ggg " ++
         "gggggggg  g" ++
         "ggggggg    " ++
         "gggggggg  g" ++
         "       ggg " },
-    .{ .role = .strip_method, .width = 12, .letters = "        g   " ++
+    .strip_method = .{ .width = 12, .letters = "        g   " ++
         "        gg  " ++
         "        gg  " ++
         "g gg gggggg " ++
@@ -2366,7 +2402,7 @@ pub const patterns = [_]Pattern{
         "        gg  " ++
         "        gg  " ++
         "        g   " },
-    .{ .role = .reference_read, .width = 26, .letters = "   #      k               " ++
+    .reference_read = .{ .width = 26, .letters = "   #      k               " ++
         "  # #    # #              " ++
         " ##   ## #                " ++
         "#  ###  #                 " ++
@@ -2392,7 +2428,7 @@ pub const patterns = [_]Pattern{
         "          #              #" ++
         "          # # # # # # # ##" ++
         "          ################" },
-    .{ .role = .reference_write, .width = 26, .letters = "        #                 " ++
+    .reference_write = .{ .width = 26, .letters = "        #                 " ++
         "       # #                " ++
         "      ##  k               " ++
         "     # ###                " ++
@@ -2418,7 +2454,7 @@ pub const patterns = [_]Pattern{
         "          #              #" ++
         "          # # # # # # # ##" ++
         "          ################" },
-    .{ .role = .strip_event, .width = 5, .letters = "g gg " ++
+    .strip_event = .{ .width = 5, .letters = "g gg " ++
         " g  g" ++
         "g g g" ++
         "g  g " ++
@@ -2426,13 +2462,13 @@ pub const patterns = [_]Pattern{
         "   g " ++
         "  gg " ++
         " gggg" },
-    .{ .role = .film_cap, .width = 2, .letters = "##" ++
+    .film_cap = .{ .width = 2, .letters = "##" ++
         ".#" ++
         ".#" ++
         ".#" ++
         ".#" ++
         "##" },
-    .{ .role = .for_fold, .width = 9, .letters = "#########" ++
+    .for_fold = .{ .width = 9, .letters = "#########" ++
         "#gggggg#g" ++
         "#ggggg#gg" ++
         "#gggg#ggg" ++
@@ -2441,25 +2477,25 @@ pub const patterns = [_]Pattern{
         "#g#gggggg" ++
         "##ggggggg" ++
         "#gggggggg" },
-    .{ .role = .while_top_left, .width = 6, .letters = "     g" ++
+    .while_top_left = .{ .width = 6, .letters = "     g" ++
         "  gggg" ++
         " ggggg" ++
         " ggggg" ++
         " ggggg" ++
         "gggggg" },
-    .{ .role = .while_top_right, .width = 6, .letters = "gg    " ++
+    .while_top_right = .{ .width = 6, .letters = "gg    " ++
         "ggg   " ++
         "ggggg " ++
         "ggggg " ++
         "ggggg " ++
         "gggggg" },
-    .{ .role = .while_bottom_left, .width = 6, .letters = "gggggg" ++
+    .while_bottom_left = .{ .width = 6, .letters = "gggggg" ++
         "gggggg" ++
         " ggggg" ++
         "  gggg" ++
         "  gggg" ++
         "     g" },
-    .{ .role = .while_arrow, .width = 9, .letters = "         " ++
+    .while_arrow = .{ .width = 9, .letters = "         " ++
         "         " ++
         " gggggggg" ++
         "  ggggggg" ++
@@ -2469,12 +2505,12 @@ pub const patterns = [_]Pattern{
         "ggggggggg" ++
         "ggggggggg" ++
         "ggggg   g" },
-    .{ .role = .hatch, .width = 4, .unstored_phase = true, .letters = ".g.g" ++
+    .hatch = .{ .width = 4, .unstored_phase = true, .letters = ".g.g" ++
         "g.g." ++
         "gg.." ++
         "..gg" },
-    .{ .role = .error_hatch, .width = 4, .slant = true, .unstored_phase = true, .letters = "  g " },
-    .{ .role = .case_insensitive, .width = 21, .letters = "....................." ++
+    .error_hatch = .{ .width = 4, .slant = true, .unstored_phase = true, .letters = "  g " },
+    .case_insensitive = .{ .width = 21, .letters = "....................." ++
         "..gggg..............." ++
         ".gg..gg.............." ++
         ".gg..gg.......ggg...." ++
@@ -2483,26 +2519,26 @@ pub const patterns = [_]Pattern{
         ".gg..gg.gggg.gg.gg..." ++
         ".gg..gg.......ggggg.." ++
         "....................." },
-    .{ .role = .selector_left, .width = 6, .letters = "     #" ++
+    .selector_left = .{ .width = 6, .letters = "     #" ++
         "   ###" ++
         " #####" ++
         "######" ++
         " #####" ++
         "   ###" ++
         "     #" },
-    .{ .role = .selector_down, .width = 7, .letters = "#######" ++
+    .selector_down = .{ .width = 7, .letters = "#######" ++
         " ##### " ++
         "  ###  " ++
         "   #   " },
-    .{ .role = .selector_right, .width = 6, .letters = "#     " ++
+    .selector_right = .{ .width = 6, .letters = "#     " ++
         "###   " ++
         "##### " ++
         "######" ++
         "##### " ++
         "###   " ++
         "#     " },
-    .{ .role = .event_stripes, .width = 18, .slant = true, .letters = "      gggggggg    " },
-    .{ .role = .index_up, .width = 7, .letters = "ggggggg" ++
+    .event_stripes = .{ .width = 18, .slant = true, .letters = "      gggggggg    " },
+    .index_up = .{ .width = 7, .letters = "ggggggg" ++
         "g     g" ++
         "g  g  g" ++
         "g ggg g" ++
@@ -2510,7 +2546,7 @@ pub const patterns = [_]Pattern{
         "ggggggg" ++
         "g     g" ++
         "ggggggg" },
-    .{ .role = .index_down, .width = 7, .letters = "ggggggg" ++
+    .index_down = .{ .width = 7, .letters = "ggggggg" ++
         "g     g" ++
         "ggggggg" ++
         "g ggg g" ++
@@ -2519,12 +2555,12 @@ pub const patterns = [_]Pattern{
         "g     g" ++
         "g     g" ++
         "ggggggg" },
-    .{ .role = .cluster, .width = 13, .letters = "ggggg ggg ggg" ++
+    .cluster = .{ .width = 13, .letters = "ggggg ggg ggg" ++
         "g   g g g    " ++
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
-    .{ .role = .loop_count, .width = 16, .letters = "gggggggggggggggg" ++
+    .loop_count = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "gggggggggggggggg" ++
         "gg            gg" ++
         "gg  g     g   gg" ++
@@ -2540,7 +2576,7 @@ pub const patterns = [_]Pattern{
         "gg            gg" ++
         "gggggggggggggggg" ++
         "gggggggggggggggg" },
-    .{ .role = .loop_iteration, .width = 16, .letters = "gggggggggggggggg" ++
+    .loop_iteration = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "gggggggggggggggg" ++
         "gg            gg" ++
         "gg            gg" ++
@@ -2556,7 +2592,7 @@ pub const patterns = [_]Pattern{
         "gg            gg" ++
         "gggggggggggggggg" ++
         "gggggggggggggggg" },
-    .{ .role = .loop_count_stops, .width = 16, .letters = "gggggggggggggggg" ++
+    .loop_count_stops = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "gggggggggggggggg" ++
         "gg            gg" ++
         "gg gg   g     gg" ++
@@ -2572,7 +2608,7 @@ pub const patterns = [_]Pattern{
         "gg      #    #gg" ++
         "gggggggggggggggg" ++
         "gggggggggggggggg" },
-    .{ .role = .conditional_stop, .width = 16, .letters = "gggggggggggggggg" ++
+    .conditional_stop = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "g              g" ++
         "g    ######    g" ++
         "g   #      #   g" ++
@@ -2588,7 +2624,7 @@ pub const patterns = [_]Pattern{
         "g    ######    g" ++
         "g              g" ++
         "gggggggggggggggg" },
-    .{ .role = .type_definition_corner, .width = 9, .letters = "gggggggg." ++
+    .type_definition_corner = .{ .width = 9, .letters = "gggggggg." ++
         "ggggggg. " ++
         "gggggg.  " ++
         "ggggg.   " ++
@@ -2597,30 +2633,30 @@ pub const patterns = [_]Pattern{
         "gg.      " ++
         "g.       " ++
         ".        " },
-    .{ .role = .ring_arrows, .width = 9, .letters = "         " ++
+    .ring_arrows = .{ .width = 9, .letters = "         " ++
         "   g g   " ++
         "  gg gg  " ++
         " ggg ggg " ++
         "  gg gg  " ++
         "   g g   " ++
         "         " },
-    .{ .role = .radix_hex, .width = 4, .letters = "g  g" ++
+    .radix_hex = .{ .width = 4, .letters = "g  g" ++
         " gg " ++
         " gg " ++
         "g  g" },
-    .{ .role = .radix_decimal, .width = 4, .letters = "   g" ++
+    .radix_decimal = .{ .width = 4, .letters = "   g" ++
         "   g" ++
         " ggg" ++
         "g  g" ++
         "g  g" ++
         " ggg" },
-    .{ .role = .radix_binary, .width = 4, .letters = "g   " ++
+    .radix_binary = .{ .width = 4, .letters = "g   " ++
         "g   " ++
         "ggg " ++
         "g  g" ++
         "g  g" ++
         "ggg " },
-    .{ .role = .path, .width = 6, .letters = "gggg  " ++
+    .path = .{ .width = 6, .letters = "gggg  " ++
         "g  g  " ++
         "g  g  " ++
         "gggg  " ++
@@ -2630,7 +2666,7 @@ pub const patterns = [_]Pattern{
         "  g  g" ++
         "  g  g" ++
         "  gggg" },
-    .{ .role = .boolean_false, .width = 16, .letters = "gggggggggggggggg" ++
+    .boolean_false = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "gggggggggggggggg" ++
         "gg............gg" ++
         "gg............gg" ++
@@ -2644,7 +2680,7 @@ pub const patterns = [_]Pattern{
         "gg............gg" ++
         "gggggggggggggggg" ++
         "gggggggggggggggg" },
-    .{ .role = .boolean_true, .width = 16, .letters = "gggggggggggggggg" ++
+    .boolean_true = .{ .width = 16, .letters = "gggggggggggggggg" ++
         "gggggggggggggggg" ++
         "gg............gg" ++
         "gg.gggggggggg.gg" ++
@@ -2658,9 +2694,8 @@ pub const patterns = [_]Pattern{
         "gg............gg" ++
         "gggggggggggggggg" ++
         "gggggggggggggggg" },
-};
+});
 
-/// DRAFT: The row of `patterns` that plays `role`.
 /// DRAFT: A picture of a terminal on the border of a structure that the paint list composes, by the term_bmps the
 /// terminal stores and whether its structure `stops` on a conditional terminal: a fill of `fill` over its area inside the ring
 /// `inset` pixels wide the pattern draws at its edges, then the pattern of `role` in `color`.
@@ -2674,19 +2709,6 @@ pub const terminal_pictures = [_]TerminalPicture{
     .{ .term_bmps = 214, .role = .event_data, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1 },
     .{ .term_bmps = 215, .role = .event_timeout, .color = 0x0000ff, .fill = 0xffffcc, .inset = 2 },
 };
-
-pub fn pattern(role: Pattern.Role) u16 {
-    for (patterns, 0..) |p, k| {
-        if (p.role == role) return @intCast(k);
-    }
-    unreachable;
-}
-
-/// DRAFT: The rows of the pattern that plays `role`.
-pub fn patternHeight(role: Pattern.Role) i32 {
-    const p = patterns[pattern(role)];
-    return @intCast(p.letters.len / p.width);
-}
 
 /// DRAFT: The pages LabVIEW draws behind the front page of a For Loop, from the last, each moved this many pixels
 /// right and down from it; the front page stops `for_back` pixels short of the right and bottom of the loop's area.
@@ -2736,24 +2758,12 @@ pub const strip_kind_glyphs = [_]StripKindGlyph{
 };
 
 test patterns {
-    const std = @import("std");
     for (patterns) |p| {
         try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
-        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #k.rg", c) != null);
+        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #k.rgml", c) != null);
     }
-    for (std.enums.values(Pattern.Role)) |r| _ = pattern(r);
-}
-
-test terminal_frames {
-    const std = @import("std");
-    for (terminal_frames) |t| {
-        try std.testing.expect(t.rows.len % t.width == 0);
-        for (t.rows) |c| try std.testing.expect(std.mem.findScalar(u8, "BML#. ", c) != null);
-    }
-    for (terminal_glyphs) |g| {
-        try std.testing.expectEqual(terminal_glyph_width * terminal_glyph_height, g.picture.len);
-        for (g.picture) |c| try std.testing.expect(c == ' ' or c == 'B');
-    }
+    for (terminal_glyphs) |g| try std.testing.expectEqual(TerminalGlyph.width * terminal_glyph_height, g.letters.len);
+    try std.testing.expectEqual(patterns[patternOf(TerminalGlyph, 1)].letters, terminal_glyphs[1].letters);
 }
 
 /// DRAFT: A resource tag and what its resources hold, in words a tool can show for a resource it does not decode.
@@ -3067,7 +3077,6 @@ pub const default_pens: ClassPens = .{
 };
 
 test wire_bands {
-    const std = @import("std");
     for (wire_bands, 0..) |b, k| try std.testing.expectEqual(k, @backingInt(b.look));
 }
 
@@ -3145,218 +3154,213 @@ pub fn iconFill(class: Object.Class) ?u32 {
     return null;
 }
 
-pub const terminal_mid_tenths = 3;
-pub const terminal_light_tenths = 7;
-
 /// DRAFT: The frame LabVIEW draws a panel terminal in, by whether its control is an indicator, by its `look` and, of a
-/// box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `B` in the color
-/// of its type, `M` and `L` in that color taken `terminal_mid_tenths` and `terminal_light_tenths` tenths of the way to
-/// white, `#` black, `.` white and ` ` leaving what lies under it. A box takes the glyph `terminal_glyphs` gives for
-/// its type or that of its elements, an icon the picture `control_icons` gives for its control and the one
-/// `type_glyphs` gives.
+/// box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `g` in the color
+/// of its type. A box takes the glyph `terminal_glyphs` gives for its type or that of its elements, an icon the
+/// picture `control_icons` gives for its control and the one `type_glyphs` gives.
 pub const TerminalFrame = struct {
     indicator: bool,
     look: Look,
     dims: u8,
     width: u8,
-    rows: []const u8,
+    letters: []const u8,
 
     /// DRAFT: How a panel terminal is shown: as a box, or as the icon of its control.
     pub const Look = enum(u8) { box, icon };
 };
 
 pub const terminal_frames = [_]TerminalFrame{
-    .{ .indicator = false, .look = .box, .dims = 0, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.B..................LLLLL#MLMM" ++
-        "BB.B..................LLLLL##LMM" ++
-        "BB.B..................LLLLL###MM" ++
-        "BB.B..................LLLLL###MM" ++
-        "BB.B..................LLLLL##LMM" ++
-        "BB.B..................LLLLL#MLMM" ++
-        "BB.B..................LLLLLLMLMM" ++
-        "BB.BBBBBBBBBBBBBBBBBBBMMMMMMMLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = true, .look = .box, .dims = 0, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLM#LLLLL..................B..B" ++
-        "MLLM##LLLL..................B..B" ++
-        "MLLM###LLL..................B..B" ++
-        "MLLM###LLL..................B..B" ++
-        "MLLM##LLLL..................B..B" ++
-        "MLLM#LLLLL..................B..B" ++
-        "MLLMLLLLLL..................B..B" ++
-        "MLLMMMMMMMBBBBBBBBBBBBBBBBBBB..B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = false, .look = .box, .dims = 1, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...B................LLLLM#LLMM" ++
-        "BB...B................LLLLM##LMM" ++
-        "BB...B................LLLLM###MM" ++
-        "BB...B................LLLLM###MM" ++
-        "BB...B................LLLLM##LMM" ++
-        "BB...B................LLLLM#LLMM" ++
-        "BB...B................LLLLMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = true, .look = .box, .dims = 1, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLL#MLLLL................B....B" ++
-        "MLLL##LLLL................B....B" ++
-        "MLLL###LLL................B....B" ++
-        "MLLL###LLL................B....B" ++
-        "MLLL##LLLL................B....B" ++
-        "MLLL#MLLLL................B....B" ++
-        "MLLLLMLLLL................B....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = false, .look = .box, .dims = 0, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gg....................llllllllmm" ++
+        "gg.gggggggggggggggggggmmmmmmmlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................lllll#mlmm" ++
+        "gg.g..................lllll##lmm" ++
+        "gg.g..................lllll###mm" ++
+        "gg.g..................lllll###mm" ++
+        "gg.g..................lllll##lmm" ++
+        "gg.g..................lllll#mlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.gggggggggggggggggggmmmmmmmlmm" ++
+        "gg....................llllllllmm" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" },
+    .{ .indicator = true, .look = .box, .dims = 0, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "g..............................g" ++
+        "mlllllllll.....................g" ++
+        "mllmmmmmmmggggggggggggggggggg..g" ++
+        "mllmllllll..................g..g" ++
+        "mllm#lllll..................g..g" ++
+        "mllm##llll..................g..g" ++
+        "mllm###lll..................g..g" ++
+        "mllm###lll..................g..g" ++
+        "mllm##llll..................g..g" ++
+        "mllm#lllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmmmmmmmggggggggggggggggggg..g" ++
+        "mlllllllll.....................g" ++
+        "g..............................g" ++
+        "gggggggggggggggggggggggggggggggg" },
+    .{ .indicator = false, .look = .box, .dims = 1, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gg....................llllllllmm" ++
+        "gg...ggg..............llmmmlllmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllm#llmm" ++
+        "gg...g................llllm##lmm" ++
+        "gg...g................llllm###mm" ++
+        "gg...g................llllm###mm" ++
+        "gg...g................llllm##lmm" ++
+        "gg...g................llllm#llmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...ggg..............llmmmlllmm" ++
+        "gg....................llllllllmm" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" },
+    .{ .indicator = true, .look = .box, .dims = 1, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "g..............................g" ++
+        "mlllllllll.....................g" ++
+        "mllllmmmll..............ggg....g" ++
+        "mllllmllll................g....g" ++
+        "mlll#mllll................g....g" ++
+        "mlll##llll................g....g" ++
+        "mlll###lll................g....g" ++
+        "mlll###lll................g....g" ++
+        "mlll##llll................g....g" ++
+        "mlll#mllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmmmll..............ggg....g" ++
+        "mlllllllll.....................g" ++
+        "g..............................g" ++
+        "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = false, .look = .box, .dims = 2, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB...BB...............LLLLMLLLMM" ++
-        "BB...BB...............LLLLM#LLMM" ++
-        "BB...BB...............LLLLM##LMM" ++
-        "BB...BB...............LLLLM###MM" ++
-        "BB...BB...............LLLLM###MM" ++
-        "BB...BB...............LLLLM##LMM" ++
-        "BB...BB...............LLLLM#LLMM" ++
-        "BB...BB...............LLLLMLLLMM" ++
-        "BB...BBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = false, .look = .box, .dims = 2, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gg....................llllllllmm" ++
+        "gg...ggg..............llmmmlllmm" ++
+        "gg...gg...............llllmlllmm" ++
+        "gg...gg...............llllm#llmm" ++
+        "gg...gg...............llllm##lmm" ++
+        "gg...gg...............llllm###mm" ++
+        "gg...gg...............llllm###mm" ++
+        "gg...gg...............llllm##lmm" ++
+        "gg...gg...............llllm#llmm" ++
+        "gg...gg...............llllmlllmm" ++
+        "gg...ggg..............llmmmlllmm" ++
+        "gg....................llllllllmm" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = true, .look = .box, .dims = 2, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B..............................B" ++
-        "MLLLLLLLLL.....................B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLMLLLL...............BB....B" ++
-        "MLLL#MLLLL...............BB....B" ++
-        "MLLL##LLLL...............BB....B" ++
-        "MLLL###LLL...............BB....B" ++
-        "MLLL###LLL...............BB....B" ++
-        "MLLL##LLLL...............BB....B" ++
-        "MLLL#MLLLL...............BB....B" ++
-        "MLLLLMLLLL...............BB....B" ++
-        "MLLLLMMMLL..............BBB....B" ++
-        "MLLLLLLLLL.....................B" ++
-        "B..............................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = true, .look = .box, .dims = 2, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "g..............................g" ++
+        "mlllllllll.....................g" ++
+        "mllllmmmll..............ggg....g" ++
+        "mllllmllll...............gg....g" ++
+        "mlll#mllll...............gg....g" ++
+        "mlll##llll...............gg....g" ++
+        "mlll###lll...............gg....g" ++
+        "mlll###lll...............gg....g" ++
+        "mlll##llll...............gg....g" ++
+        "mlll#mllll...............gg....g" ++
+        "mllllmllll...............gg....g" ++
+        "mllllmmmll..............ggg....g" ++
+        "mlllllllll.....................g" ++
+        "g..............................g" ++
+        "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = false, .look = .box, .dims = 3, .width = 32, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB....................LLLLLLLLMM" ++
-        "BB..BBBB..............LLMMMLLLMM" ++
-        "BB..BBB...............LLLLMLLLMM" ++
-        "BB..BBB...............LLLLM#LLMM" ++
-        "BB..BBB...............LLLLM##LMM" ++
-        "BB..BBB...............LLLLM###MM" ++
-        "BB..BBB...............LLLLM###MM" ++
-        "BB..BBB...............LLLLM##LMM" ++
-        "BB..BBB...............LLLLM#LLMM" ++
-        "BB..BBB...............LLLLMLLLMM" ++
-        "BB..BBBB..............LLMMMLLLMM" ++
-        "BB....................LLLLLLLLMM" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = false, .look = .icon, .dims = 0, .width = 38, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "BB..................................BB" ++
-        "BB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              #.BB" ++
-        "BB.B                              .#BB" ++
-        "BB.B                              ..#B" ++
-        "BB.B                              .#BB" ++
-        "BB.B                              #.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B                              B.BB" ++
-        "BB.B       BBBBBBBBBBBBBBBB       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.B       B..............B       B.BB" ++
-        "BB.BBBBBBBBB..............BBBBBBBBB.BB" ++
-        "BB..................................BB" ++
-        "BBBBBBBBBBBB..............BBBBBBBBBBBB" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
-    .{ .indicator = true, .look = .icon, .dims = 0, .width = 38, .rows = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ++
-        "B....................................B" ++
-        "B....................................B" ++
-        "B..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B.#B                              B..B" ++
-        "B.##                              B..B" ++
-        "B.#.#                             B..B" ++
-        "B.#..#                            B..B" ++
-        "B.#...#                           B..B" ++
-        "B.#..#                            B..B" ++
-        "B.#.#                             B..B" ++
-        "B.##                              B..B" ++
-        "B.#B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B                              B..B" ++
-        "B..B       BBBBBBBBBBBBBBBB       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..B       B..............B       B..B" ++
-        "B..BBBBBBBBB..............BBBBBBBBB..B" ++
-        "B....................................B" ++
-        "B....................................B" ++
-        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" },
+    .{ .indicator = false, .look = .box, .dims = 3, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gg....................llllllllmm" ++
+        "gg..gggg..............llmmmlllmm" ++
+        "gg..ggg...............llllmlllmm" ++
+        "gg..ggg...............llllm#llmm" ++
+        "gg..ggg...............llllm##lmm" ++
+        "gg..ggg...............llllm###mm" ++
+        "gg..ggg...............llllm###mm" ++
+        "gg..ggg...............llllm##lmm" ++
+        "gg..ggg...............llllm#llmm" ++
+        "gg..ggg...............llllmlllmm" ++
+        "gg..gggg..............llmmmlllmm" ++
+        "gg....................llllllllmm" ++
+        "gggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggg" },
+    .{ .indicator = false, .look = .icon, .dims = 0, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
+        "gggggggggggggggggggggggggggggggggggggg" ++
+        "gg..................................gg" ++
+        "gg.gggggggggggggggggggggggggggggggg.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              #.gg" ++
+        "gg.g                              .#gg" ++
+        "gg.g                              ..#g" ++
+        "gg.g                              .#gg" ++
+        "gg.g                              #.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g                              g.gg" ++
+        "gg.g       gggggggggggggggg       g.gg" ++
+        "gg.g       g..............g       g.gg" ++
+        "gg.g       g..............g       g.gg" ++
+        "gg.g       g..............g       g.gg" ++
+        "gg.g       g..............g       g.gg" ++
+        "gg.ggggggggg..............ggggggggg.gg" ++
+        "gg..................................gg" ++
+        "gggggggggggg..............gggggggggggg" ++
+        "gggggggggggggggggggggggggggggggggggggg" },
+    .{ .indicator = true, .look = .icon, .dims = 0, .width = 38, .letters = "gggggggggggggggggggggggggggggggggggggg" ++
+        "g....................................g" ++
+        "g....................................g" ++
+        "g..gggggggggggggggggggggggggggggggg..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g.#g                              g..g" ++
+        "g.##                              g..g" ++
+        "g.#.#                             g..g" ++
+        "g.#..#                            g..g" ++
+        "g.#...#                           g..g" ++
+        "g.#..#                            g..g" ++
+        "g.#.#                             g..g" ++
+        "g.##                              g..g" ++
+        "g.#g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g                              g..g" ++
+        "g..g       gggggggggggggggg       g..g" ++
+        "g..g       g..............g       g..g" ++
+        "g..g       g..............g       g..g" ++
+        "g..g       g..............g       g..g" ++
+        "g..g       g..............g       g..g" ++
+        "g..ggggggggg..............ggggggggg..g" ++
+        "g....................................g" ++
+        "g....................................g" ++
+        "gggggggggggggggggggggggggggggggggggggg" },
 };
 
 /// DRAFT: The frame `terminal_frames` gives for `look`, `dims` and `indicator`; null where it gives none.
@@ -3368,140 +3372,144 @@ pub fn terminalFrame(look: TerminalFrame.Look, dims: usize, indicator: bool) ?u1
 }
 
 /// DRAFT: The bold glyph LabVIEW draws in the box of a panel terminal for a value of type code `code`, over its frame
-/// `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of `terminal_glyph_width`
-/// letters, a `B` turning a white pixel of the frame to the color of the terminal and an `L` pixel to `M`.
-pub const TerminalGlyph = struct { code: TypeCode, picture: []const u8 };
+/// `terminal_glyph_left` and `terminal_glyph_top` pixels in: `terminal_glyph_height` rows of `width` letters, a
+/// `g` turning a pixel of the frame that is `.` to the color of the terminal and one that is `l` to `m`.
+pub const TerminalGlyph = struct {
+    code: TypeCode,
+    letters: []const u8,
+
+    pub const width = 16;
+};
 
 pub const terminal_glyph_left = 8;
 pub const terminal_glyph_top = 4;
-pub const terminal_glyph_width = 16;
 pub const terminal_glyph_height = 7;
 
 const enum_terminal_glyph = "                " ++
-    "      B   B     " ++
-    "     BB   BB    " ++
-    "    BBB   BBB   " ++
-    "    BBB   BBB   " ++
-    "     BB   BB    " ++
-    "      B   B     ";
+    "      g   g     " ++
+    "     gg   gg    " ++
+    "    ggg   ggg   " ++
+    "    ggg   ggg   " ++
+    "     gg   gg    " ++
+    "      g   g     ";
 
 pub const terminal_glyphs = [_]TerminalGlyph{
-    .{ .code = .boolean, .picture = "                " ++
-        "  BBBBBB  BBBBB " ++
-        "    BB    BB    " ++
-        "    BB    BB    " ++
-        "    BB    BBBB  " ++
-        "    BB    BB    " ++
-        "    BB    BB    " },
-    .{ .code = .cluster, .picture = "             BB " ++
-        " BBBBB  BBB  BB " ++
-        " B   B          " ++
-        " BBBBB          " ++
-        "      BBBB   BBB" ++
-        "BBB   BBBB   B B" ++
-        "BBB   BBBB   BBB" },
+    .{ .code = .boolean, .letters = "                " ++
+        "  gggggg  ggggg " ++
+        "    gg    gg    " ++
+        "    gg    gg    " ++
+        "    gg    gggg  " ++
+        "    gg    gg    " ++
+        "    gg    gg    " },
+    .{ .code = .cluster, .letters = "             gg " ++
+        " ggggg  ggg  gg " ++
+        " g   g          " ++
+        " ggggg          " ++
+        "      gggg   ggg" ++
+        "ggg   gggg   g g" ++
+        "ggg   gggg   ggg" },
     // TODO: seen only on an array of two dimensions, whose frame the table does not hold.
-    .{ .code = .complex_dbl, .picture = "                " ++
-        " BB  BBBB  BBBB " ++
-        "BB B BB BB BB BB" ++
-        "BB   BB BB BBBB " ++
-        "BB   BB BB BB BB" ++
-        "BB B BB BB BB BB" ++
-        " BB  BBBB  BBBB " },
-    .{ .code = .dbl, .picture = "                " ++
-        "BBBB  BBBB  BB  " ++
-        "BB BB BB BB BB  " ++
-        "BB BB BBBB  BB  " ++
-        "BB BB BB BB BB  " ++
-        "BB BB BB BB BB  " ++
-        "BBBB  BBBB  BBBB" },
-    .{ .code = .enum_u8, .picture = enum_terminal_glyph },
-    .{ .code = .enum_u16, .picture = enum_terminal_glyph },
-    .{ .code = .enum_u32, .picture = enum_terminal_glyph },
-    .{ .code = .i32, .picture = "                " ++
-        "BBBB  BBB   BBB " ++
-        " BB  BB BB B  BB" ++
-        " BB    BB     BB" ++
-        " BB     BB   BB " ++
-        " BB  BB BB  BB  " ++
-        "BBBB  BBB  BBBBB" },
-    .{ .code = .path, .picture = "                " ++
-        " BBB            " ++
-        " B BB           " ++
-        " BBB BBB        " ++
-        "        BBB BBB " ++
-        "           BB B " ++
-        "            BBB " },
-    .{ .code = .picture, .picture = "                " ++
-        "    B           " ++
-        "   B B    BBBBBB" ++
-        "  B   B   B B BB" ++
-        " B     B  BB B B" ++
-        "BBBBBBBBB B B BB" ++
-        "          BBBBBB" },
-    .{ .code = .refnum, .picture = "                " ++
-        "     BBBB       " ++
-        "     B  BB      " ++
-        "     B  BBB     " ++
-        "     B    B     " ++
-        "     B    B     " ++
-        "     BBBBBB     " },
-    .{ .code = .sgl, .picture = "                " ++
-        " BBB   BBB  BB  " ++
-        "BB    BB BB BB  " ++
-        " BBB  BB    BB  " ++
-        "   BB BB BB BB  " ++
-        "BB BB BB BB BB  " ++
-        " BBB   BBBB BBBB" },
-    .{ .code = .string, .picture = "                " ++
-        "      BB        " ++
-        " BB   BB        " ++
-        "  BB  BBBB   BBB" ++
-        " BBB  BB BB BB  " ++
-        "B BB  BB BB BB  " ++
-        " BBBB BBBB   BBB" },
-    .{ .code = .tag, .picture = "                " ++
-        " BBB    B   BB  " ++
-        "  B     B  B  B " ++
-        "  B    B   B  B " ++
-        "  B    B   B  B " ++
-        "  B   B    B  B " ++
-        " BBB  B     BB  " },
-    .{ .code = .u16, .picture = "                " ++
-        " BB BB  BB  BBB " ++
-        " BB BB BBB BB   " ++
-        " BB BB  BB BBBB " ++
-        " BB BB  BB BB BB" ++
-        " BB BB  BB BB BB" ++
-        "  BBB  BBBB BBB " },
-    .{ .code = .u32, .picture = "                " ++
-        "BB BB  BBB  BBB " ++
-        "BB BB BB BBB  BB" ++
-        "BB BB   BB    BB" ++
-        "BB BB    BB  BB " ++
-        "BB BB BB BB BB  " ++
-        " BBB   BBB BBBBB" },
-    .{ .code = .u64, .picture = "                " ++
-        "BB BB  BBB BB BB" ++
-        "BB BB BB   BB BB" ++
-        "BB BB BBBB BB BB" ++
-        "BB BB BB BBBBBBB" ++
-        "BB BB BB BB   BB" ++
-        " BBB   BBB    BB" },
-    .{ .code = .u8, .picture = "                " ++
-        "   BB BB  BBB   " ++
-        "   BB BB BB BB  " ++
-        "   BB BB  BBB   " ++
-        "   BB BB BB BB  " ++
-        "   BB BB BB BB  " ++
-        "    BBB   BBB   " },
-    .{ .code = .variant, .picture = "                " ++
-        "     BBBBBBB    " ++
-        "     B     B    " ++
-        "   BBB     BBB  " ++
-        "   BBB     BBB  " ++
-        "     B     B    " ++
-        "     BBBBBBB    " },
+    .{ .code = .complex_dbl, .letters = "                " ++
+        " gg  gggg  gggg " ++
+        "gg g gg gg gg gg" ++
+        "gg   gg gg gggg " ++
+        "gg   gg gg gg gg" ++
+        "gg g gg gg gg gg" ++
+        " gg  gggg  gggg " },
+    .{ .code = .dbl, .letters = "                " ++
+        "gggg  gggg  gg  " ++
+        "gg gg gg gg gg  " ++
+        "gg gg gggg  gg  " ++
+        "gg gg gg gg gg  " ++
+        "gg gg gg gg gg  " ++
+        "gggg  gggg  gggg" },
+    .{ .code = .enum_u8, .letters = enum_terminal_glyph },
+    .{ .code = .enum_u16, .letters = enum_terminal_glyph },
+    .{ .code = .enum_u32, .letters = enum_terminal_glyph },
+    .{ .code = .i32, .letters = "                " ++
+        "gggg  ggg   ggg " ++
+        " gg  gg gg g  gg" ++
+        " gg    gg     gg" ++
+        " gg     gg   gg " ++
+        " gg  gg gg  gg  " ++
+        "gggg  ggg  ggggg" },
+    .{ .code = .path, .letters = "                " ++
+        " ggg            " ++
+        " g gg           " ++
+        " ggg ggg        " ++
+        "        ggg ggg " ++
+        "           gg g " ++
+        "            ggg " },
+    .{ .code = .picture, .letters = "                " ++
+        "    g           " ++
+        "   g g    gggggg" ++
+        "  g   g   g g gg" ++
+        " g     g  gg g g" ++
+        "ggggggggg g g gg" ++
+        "          gggggg" },
+    .{ .code = .refnum, .letters = "                " ++
+        "     gggg       " ++
+        "     g  gg      " ++
+        "     g  ggg     " ++
+        "     g    g     " ++
+        "     g    g     " ++
+        "     gggggg     " },
+    .{ .code = .sgl, .letters = "                " ++
+        " ggg   ggg  gg  " ++
+        "gg    gg gg gg  " ++
+        " ggg  gg    gg  " ++
+        "   gg gg gg gg  " ++
+        "gg gg gg gg gg  " ++
+        " ggg   gggg gggg" },
+    .{ .code = .string, .letters = "                " ++
+        "      gg        " ++
+        " gg   gg        " ++
+        "  gg  gggg   ggg" ++
+        " ggg  gg gg gg  " ++
+        "g gg  gg gg gg  " ++
+        " gggg gggg   ggg" },
+    .{ .code = .tag, .letters = "                " ++
+        " ggg    g   gg  " ++
+        "  g     g  g  g " ++
+        "  g    g   g  g " ++
+        "  g    g   g  g " ++
+        "  g   g    g  g " ++
+        " ggg  g     gg  " },
+    .{ .code = .u16, .letters = "                " ++
+        " gg gg  gg  ggg " ++
+        " gg gg ggg gg   " ++
+        " gg gg  gg gggg " ++
+        " gg gg  gg gg gg" ++
+        " gg gg  gg gg gg" ++
+        "  ggg  gggg ggg " },
+    .{ .code = .u32, .letters = "                " ++
+        "gg gg  ggg  ggg " ++
+        "gg gg gg ggg  gg" ++
+        "gg gg   gg    gg" ++
+        "gg gg    gg  gg " ++
+        "gg gg gg gg gg  " ++
+        " ggg   ggg ggggg" },
+    .{ .code = .u64, .letters = "                " ++
+        "gg gg  ggg gg gg" ++
+        "gg gg gg   gg gg" ++
+        "gg gg gggg gg gg" ++
+        "gg gg gg ggggggg" ++
+        "gg gg gg gg   gg" ++
+        " ggg   ggg    gg" },
+    .{ .code = .u8, .letters = "                " ++
+        "   gg gg  ggg   " ++
+        "   gg gg gg gg  " ++
+        "   gg gg  ggg   " ++
+        "   gg gg gg gg  " ++
+        "   gg gg gg gg  " ++
+        "    ggg   ggg   " },
+    .{ .code = .variant, .letters = "                " ++
+        "     ggggggg    " ++
+        "     g     g    " ++
+        "   ggg     ggg  " ++
+        "   ggg     ggg  " ++
+        "     g     g    " ++
+        "     ggggggg    " },
 };
 
 /// DRAFT: The glyph `terminal_glyphs` gives for `code`; null where it gives none.
@@ -3569,7 +3577,6 @@ const mac_eight_bit = palette: {
 };
 
 test icon_palettes {
-    const std = @import("std");
     const eight = icon_palettes[2].colors;
     try std.testing.expectEqual(0xffffff, eight[0]);
     try std.testing.expectEqual(0xffff00, eight[5]);

@@ -74,31 +74,18 @@ pub const Catalog = extern struct {
     system_colors: Slice(Row(catalog.SystemColor)),
     /// DRAFT: the colors LabVIEW draws a wire, a terminal and a constant of each kind of value in
     type_colors: Slice(Row(catalog.TypeColor)),
-    /// DRAFT: the frames LabVIEW draws panel terminals in, by how they are shown and their direction
-    terminal_frames: Slice(Row(catalog.TerminalFrame)),
-    /// DRAFT: the glyphs LabVIEW draws in the boxes of panel terminals, by type, `terminal_glyph_width` letters to a row
-    terminal_glyphs: Slice(Row(catalog.TerminalGlyph)),
-    terminal_glyph_width: u32,
-    /// DRAFT: how many tenths of the way to white the letters `M` and `L` of a frame take the color of its terminal
-    terminal_mid_tenths: u32,
-    terminal_light_tenths: u32,
     /// DRAFT: the pictures LabVIEW draws for built-in functions, by the facts of their nodes
     function_icons: Slice(Row(catalog.FunctionIcon)),
-    /// DRAFT: the pieces of the pictures LabVIEW composes for nodes that grow
-    grow_pieces: Slice(Row(catalog.GrowPiece)),
-    /// DRAFT: the color of the letter `g` of the pictures of the pieces
-    grow_gray: u32,
-    /// DRAFT: the pictures LabVIEW draws in the rows of the inputs of nodes that grow, by their types
-    type_glyphs: Slice(Row(catalog.TypeGlyph)),
-    /// DRAFT: the count of the columns of the letters of each picture of `type_glyphs`
-    glyph_width: u32,
     /// DRAFT: the pictures LabVIEW draws inside panel terminals shown as the icons of their controls
     control_icons: Slice(Row(catalog.ControlIcon)),
     /// DRAFT: how LabVIEW draws the nodes that show a glyph and a name in a box: local and global variables and VI
     /// Server References
     glyph_nodes: Slice(Row(catalog.GlyphNode)),
-    /// DRAFT: the pictures LabVIEW repeats over areas, such as the parts of the border of a sequence
+    /// DRAFT: the pictures of letters paint rows draw, such as the parts of the border of a sequence
     patterns: Slice(Row(catalog.Pattern)),
+    /// DRAFT: how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
+    pattern_mid_tenths: u32,
+    pattern_light_tenths: u32,
     /// DRAFT: the rows across its route each look of wire draws in
     wire_bands: Slice(Row(catalog.WireBand)),
     /// DRAFT: the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -130,7 +117,7 @@ pub const Catalog = extern struct {
 };
 
 /// DRAFT: The catalog's row types, which the C interface gives as `Row` of each.
-pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.TerminalFrame, catalog.TerminalGlyph, catalog.FunctionIcon, catalog.GrowPiece, catalog.TypeGlyph, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens };
+pub const row_sources = [_]type{ catalog.Field, catalog.KindOf, catalog.Release, catalog.Always, catalog.Replacement, catalog.DataSpaceHeld, catalog.Placement, catalog.RecordField, catalog.Primitive, catalog.IconOffset, catalog.TagName, catalog.Produced, catalog.IconPalette, catalog.SystemColor, catalog.TypeColor, catalog.FunctionIcon, catalog.ControlIcon, catalog.GlyphNode, catalog.Pattern, catalog.WireBand, catalog.Pen, catalog.ClassPens };
 
 /// DRAFT: `T` laid out for C: each slice a `Slice`, each struct of `row_sources` its `Row`.
 pub fn Row(T: type) type {
@@ -202,19 +189,12 @@ const the_catalog: Catalog = blk: {
         .icon_palettes = rows(catalog.IconPalette, &catalog.icon_palettes),
         .system_colors = rows(catalog.SystemColor, &catalog.system_colors),
         .type_colors = rows(catalog.TypeColor, &catalog.type_colors),
-        .terminal_frames = rows(catalog.TerminalFrame, &catalog.terminal_frames),
-        .terminal_glyphs = rows(catalog.TerminalGlyph, &catalog.terminal_glyphs),
-        .terminal_glyph_width = catalog.terminal_glyph_width,
-        .terminal_mid_tenths = catalog.terminal_mid_tenths,
-        .terminal_light_tenths = catalog.terminal_light_tenths,
         .function_icons = rows(catalog.FunctionIcon, &catalog.function_icons),
-        .grow_pieces = rows(catalog.GrowPiece, &catalog.grow_pieces),
-        .grow_gray = catalog.grow_gray,
-        .type_glyphs = rows(catalog.TypeGlyph, &catalog.type_glyphs),
-        .glyph_width = catalog.glyph_width,
         .control_icons = rows(catalog.ControlIcon, &catalog.control_icons),
         .glyph_nodes = rows(catalog.GlyphNode, &catalog.glyph_nodes),
         .patterns = rows(catalog.Pattern, &catalog.patterns),
+        .pattern_mid_tenths = catalog.pattern_mid_tenths,
+        .pattern_light_tenths = catalog.pattern_light_tenths,
         .wire_bands = rows(catalog.WireBand, &catalog.wire_bands),
         .default_pens = rowOf(catalog.ClassPens, catalog.default_pens),
     };

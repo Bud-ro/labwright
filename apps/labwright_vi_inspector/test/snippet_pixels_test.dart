@@ -294,17 +294,9 @@ const Set<LwObjectKind> _seesThrough = {
   );
 }
 
-final Set<LwObjectClass> _grown = {
-  for (final p in lwCatalog.growPieces) p.class$,
-};
-
 String _rowKey(LwPaint p) => switch (p.part) {
-  _ when _grown.contains(p.object.class$) => 'grown:${p.object.class$.name}',
-  LwPaintPart.terminalFrame ||
-  LwPaintPart.terminalGlyph ||
   LwPaintPart.controlIcon ||
-  LwPaintPart.nodeGlyph ||
-  LwPaintPart.typeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
+  LwPaintPart.nodeGlyph => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.whole => '${p.object.kind.name}:${p.object.class$.name}',
   LwPaintPart.functionIcon ||
   LwPaintPart.fill ||
@@ -749,7 +741,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
             row?.part.name ?? '-',
             row == null
                 ? _beneath(table, x - ox, y - oy)
-                : row.part == LwPaintPart.terminalFrame
+                : row.part == LwPaintPart.pattern &&
+                      row.object.class$ == LwObjectClass.panelTerminal
                 ? (row.rect.right - row.rect.left == 32
                       ? 'box'
                       : iconed.contains(row.object)

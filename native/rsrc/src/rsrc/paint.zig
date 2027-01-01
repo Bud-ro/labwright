@@ -861,7 +861,7 @@ fn layOut(gpa: std.mem.Allocator, rows: []const Row, visible: []const u32, order
             if (picture) |q| {
                 const inside: Rect = .{ .top = t.area.top + q.inset, .left = t.area.left + q.inset, .bottom = t.area.bottom - q.inset, .right = t.area.right - q.inset };
                 try out.append(gpa, .{ .object = g.object, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(q.fill).? });
-                try placedAt(gpa, out, g.object, q.role, t.area.left, t.area.top, model.Color.of(q.color).?, flags);
+                try placedAt(gpa, out, g.object, catalog.pattern(q.role), t.area.left, t.area.top, model.Color.of(q.color).?, flags);
             } else try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = t.area });
         }
     }
@@ -1155,7 +1155,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try fill(gpa, out, o, inset(chrome, 2), pure_white);
     switch (o.class) {
         .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
-        .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patternHeight(.path), 2), color),
+        .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
         else => {},
     }
     if (ringDisplay(o)) |d| {
@@ -1563,7 +1563,7 @@ fn eventRows(gpa: std.mem.Allocator, o: *const Object, k: EventNode, major: u8, 
         try fill(gpa, out, h, .{ .top = top, .left = r.left, .bottom = top + 1, .right = r.right }, 0);
         try rowArrow(gpa, h, r, .property, major, null, out);
         const down = catalog.patterns[catalog.pattern(.selector_down)];
-        const down_rows: i16 = @intCast(down.letters.len / down.width);
+        const down_rows: i16 = down.height();
         if (look.down) try placed(gpa, out, h, .selector_down, a.right - event_down_right, top + @divTrunc(pitch - down_rows, 2), black);
         try out.append(gpa, .{ .object = h, .part = .text, .rect = .{ .top = top + 1, .left = r.left + row_text_inset, .bottom = r.bottom, .right = a.right - event_down_right - 1 }, .color = black });
         at += 1;
@@ -1590,7 +1590,7 @@ fn typeCells(gpa: std.mem.Allocator, o: *const Object, inside: Rect, first: i16,
         const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
         if (!geometry.isPositive(r) or (r.top == first and h.as.terminal_holder.direction == .sink)) continue;
         const cell: Rect = .{ .top = r.top + 1, .left = if (r.left < mid) r.left else mid + cell_line / 2, .bottom = r.bottom, .right = if (r.left < mid) mid - cell_line / 2 else r.right };
-        const left = @as(i32, cell.left) + @divTrunc(width(cell) - catalog.glyph_width, 2);
+        const left = @as(i32, cell.left) + @divTrunc(width(cell) - catalog.TypeGlyph.width, 2);
         const top = @as(i32, cell.top) + @divTrunc(height(cell) - catalog.glyph_height, 2);
         try typeGlyph(gpa, .{ .object = h }, h.as.terminal_holder.dco_ref orelse continue, false, left, top, out);
     }
@@ -1812,7 +1812,7 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: 
         if (at != .row) {
             for (catalog.grow_pieces, 0..) |x, k| {
                 if (x.at != at or !drawsOn(x, o, since)) continue;
-                const top = if (at == .top) a.top + x.top else a.top + @divFloor(height(a) - @as(i32, @intCast(x.picture.len / x.width)) + 1, 2);
+                const top = if (at == .top) a.top + x.top else a.top + @divFloor(height(a) - @as(i32, @intCast(x.letters.len / x.width)) + 1, 2);
                 try piece(gpa, p, k, a.left + x.left, top, out);
             }
             continue;
@@ -1880,7 +1880,7 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
         try out.append(gpa, .{ .object = o, .part = .control_icon, .icon = @intCast(k), .flags = flags, .rect = .{ .left = left, .top = top, .right = left + @as(i16, @intCast(size.width)), .bottom = top + @as(i16, @intCast(size.height)) } });
         break;
     }
-    if (catalog.terminalFrame(.icon, 0, indicator)) |k| try out.append(gpa, .{ .object = o, .part = .terminal_frame, .icon = k, .flags = flags, .rect = a, .color = p.color });
+    if (catalog.terminalFrame(.icon, 0, indicator)) |k| try placedAt(gpa, out, o, catalog.patternOf(catalog.TerminalFrame, k), a.left, a.top, p.color, flags);
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
 }
 
@@ -1904,8 +1904,9 @@ const box_width = 32;
 const box_height = 16;
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
-/// gives for its direction and the dimensions of its array, and over it the glyph
-/// `catalog.terminal_glyphs` gives for its type or that of its elements, where each is held.
+/// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
+/// its type or that of its elements, a row for each run of a row of the glyph over pixels of the frame that are `.`,
+/// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     if (width(r) != box_width or height(r) != box_height) return;
@@ -1915,11 +1916,31 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) err
     const code = if (array) types.resolved(t.as.array.element).code else t.code;
     const frame = catalog.terminalFrame(.box, if (array) t.as.array.dimensions.len else 0, p.object.as.terminal_holder.direction == .sink) orelse return;
     const flags: Flags = .{ .disabled = p.flags.disabled };
+    try placedAt(gpa, out, p.object, catalog.patternOf(catalog.TerminalFrame, frame), r.left, r.top, p.color, flags);
+    const glyph = catalog.terminalGlyph(code) orelse return;
+    const c = p.color.stored() orelse return;
+    const letters = catalog.terminal_frames[frame];
+    const at = catalog.patternOf(catalog.TerminalGlyph, glyph);
     const left = r.left + catalog.terminal_glyph_left;
     const top = r.top + catalog.terminal_glyph_top;
-    try out.append(gpa, .{ .object = p.object, .part = .terminal_frame, .icon = frame, .flags = flags, .rect = r, .color = p.color });
-    const glyph = catalog.terminalGlyph(code) orelse return;
-    try out.append(gpa, .{ .object = p.object, .part = .terminal_glyph, .icon = glyph, .flags = flags, .rect = .{ .left = left, .top = top, .right = left + catalog.terminal_glyph_width, .bottom = top + catalog.terminal_glyph_height }, .color = p.color });
+    const origin: Rect = .{ .left = left, .top = top, .right = left + catalog.TerminalGlyph.width, .bottom = top + catalog.terminal_glyph_height };
+    var y: i16 = 0;
+    while (y < catalog.terminal_glyph_height) : (y += 1) {
+        const row = letters.letters[@intCast((catalog.terminal_glyph_top + y) * letters.width + catalog.terminal_glyph_left)..][0..catalog.TerminalGlyph.width];
+        var x: usize = 0;
+        while (x < row.len) {
+            const under = row[x];
+            var end = x + 1;
+            while (end < row.len and row[end] == under) end += 1;
+            const ink: ?u32 = switch (under) {
+                '.' => c,
+                'l' => catalog.towardWhite(c, catalog.pattern_mid_tenths),
+                else => null,
+            };
+            if (ink) |i| try patternFrom(gpa, out, p.object, at, .{ .left = left + @as(i16, @intCast(x)), .top = top + y, .right = left + @as(i16, @intCast(end)), .bottom = top + y + 1 }, origin, model.Color.of(i).?, flags);
+            x = end;
+        }
+    }
 }
 
 /// DRAFT: The row of `catalog.glyph_nodes` that draws a node, its terminal and the object whose type colors it: the
@@ -1964,7 +1985,7 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
     try out.append(gpa, .{ .object = o, .part = .node_glyph, .icon = v.row, .flags = flags, .rect = glyph });
     if (x.error_marks) {
         const marks = catalog.patterns[catalog.pattern(.strip_error)];
-        const rows: i32 = @intCast(marks.letters.len / marks.width);
+        const rows: i32 = marks.height();
         const ink = model.Color.of(catalog.error_mark_color).?;
         const top = a.bottom - catalog.error_mark_inset - rows;
         try placed(gpa, out, o, .strip_error, a.left + catalog.error_mark_inset, top, ink);
@@ -1999,28 +2020,28 @@ fn film(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, di
     const flags: Flags = .{ .disabled = disabled };
     const line = 0x000000;
     const band: i16 = @intCast(catalog.patterns[catalog.pattern(.film_band)].letters.len);
-    for ([_]i16{ a.top, a.bottom - band }) |top| try pattern(gpa, out, o, .film_band, .{ .top = top, .left = a.left, .bottom = top + band, .right = a.right }, color, flags);
+    for ([_]i16{ a.top, a.bottom - band }) |top| try pattern(gpa, out, o, catalog.pattern(.film_band), .{ .top = top, .left = a.left, .bottom = top + band, .right = a.right }, color, flags);
     const inner: Rect = .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.right };
     const side = catalog.film_side;
     if (inner.bottom > inner.top) {
-        try pattern(gpa, out, o, .film_left, .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + side }, color, flags);
-        try pattern(gpa, out, o, .film_right, .{ .top = a.top + 1, .left = a.right - side, .bottom = a.bottom - 1, .right = a.right }, color, flags);
+        try pattern(gpa, out, o, catalog.pattern(.film_left), .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + side }, color, flags);
+        try pattern(gpa, out, o, catalog.pattern(.film_right), .{ .top = a.top + 1, .left = a.right - side, .bottom = a.bottom - 1, .right = a.right }, color, flags);
         try fill(gpa, out, o, .{ .top = inner.top, .left = a.left + side, .bottom = inner.bottom, .right = a.left + side + 1 }, line);
         try fill(gpa, out, o, .{ .top = inner.top, .left = a.right - side - 1, .bottom = inner.bottom, .right = a.right - side }, line);
         const cap = catalog.patterns[catalog.pattern(.film_cap)];
-        const rows: i16 = @intCast(cap.letters.len / cap.width);
-        for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - rows }) |top| try pattern(gpa, out, o, .film_cap, .{ .top = top, .left = a.left + catalog.film_cap_left, .bottom = top + rows, .right = a.left + catalog.film_cap_left + cap.width }, color, flags);
+        const rows: i16 = cap.height();
+        for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - rows }) |top| try pattern(gpa, out, o, catalog.pattern(.film_cap), .{ .top = top, .left = a.left + catalog.film_cap_left, .bottom = top + rows, .right = a.left + catalog.film_cap_left + cap.width }, color, flags);
     }
     const holes = catalog.patterns[catalog.pattern(.film_holes)];
-    const hole_rows: i16 = @intCast(holes.letters.len / holes.width);
+    const hole_rows: i16 = holes.height();
     const pitch: i16 = holes.width;
     const hole_width: i16 = @intCast(std.mem.findScalar(u8, holes.letters, ' ') orelse holes.width);
     const end = a.right - catalog.film_hole_end;
     const whole = @max(0, @divFloor(end - a.left - catalog.film_hole_left - hole_width, pitch) + 1);
     const cut = a.left + catalog.film_hole_left + whole * pitch;
     for ([_]i16{ a.top + catalog.film_hole_top, a.bottom - catalog.film_hole_top - hole_rows }) |top| {
-        if (whole > 0) try pattern(gpa, out, o, .film_holes, .{ .top = top, .left = a.left + catalog.film_hole_left, .bottom = top + hole_rows, .right = cut - (pitch - hole_width) }, color, flags);
-        if (cut + catalog.film_hole_end <= end) try pattern(gpa, out, o, .film_hole_end, .{ .top = top, .left = cut, .bottom = top + hole_rows, .right = end + 1 }, color, flags);
+        if (whole > 0) try pattern(gpa, out, o, catalog.pattern(.film_holes), .{ .top = top, .left = a.left + catalog.film_hole_left, .bottom = top + hole_rows, .right = cut - (pitch - hole_width) }, color, flags);
+        if (cut + catalog.film_hole_end <= end) try pattern(gpa, out, o, catalog.pattern(.film_hole_end), .{ .top = top, .left = cut, .bottom = top + hole_rows, .right = end + 1 }, color, flags);
     }
     if (o.class != .flat_sequence or inner.bottom <= inner.top) return;
     const frames = o.as.flat_sequence.sequence_frames.items();
@@ -2055,29 +2076,30 @@ fn stripGlyphs(gpa: std.mem.Allocator, o: *const Object, color: model.Color, out
 
 /// DRAFT: A row of the pattern of `role` drawn once, its size, from `left` and `top`.
 fn placed(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, left: i32, top: i32, color: model.Color) error{OutOfMemory}!void {
-    try placedAt(gpa, out, o, role, left, top, color, .{});
+    try placedAt(gpa, out, o, catalog.pattern(role), left, top, color, .{});
 }
 
-fn placedAt(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, left: i32, top: i32, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    const p = catalog.patterns[catalog.pattern(role)];
-    const rows: i32 = @intCast(p.letters.len / p.width);
-    try pattern(gpa, out, o, role, .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + rows), .right = @intCast(left + p.width) }, color, flags);
+/// DRAFT: A row of the pattern at `k` of `catalog.patterns` drawn once, its size, from `left` and `top`.
+fn placedAt(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, left: i32, top: i32, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    const p = catalog.patterns[k];
+    try pattern(gpa, out, o, k, .{ .top = @intCast(top), .left = @intCast(left), .bottom = @intCast(top + p.height()), .right = @intCast(left + p.width) }, color, flags);
 }
 
-fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    try patternFrom(gpa, out, o, role, r, if (catalog.patterns[catalog.pattern(role)].unstored_phase) .{} else r, color, flags);
+fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    try patternFrom(gpa, out, o, k, r, if (catalog.patterns[k].unstored_phase) .{} else r, color, flags);
 }
 
-fn patternFrom(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, r: Rect, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = catalog.pattern(role), .flags = flags, .rect = r, .target_rect = origin, .color = color });
+fn patternFrom(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, r: Rect, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = k, .flags = flags, .rect = r, .target_rect = origin, .color = color });
 }
 
 /// DRAFT: The rows of a ring `w` pixels wide inward from the edges of `a` drawing the pattern of `role` from `origin`.
 fn patternRing(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, a: Rect, w: i16, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, origin, color, flags);
-    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, origin, color, flags);
-    try patternFrom(gpa, out, o, role, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, origin, color, flags);
-    try patternFrom(gpa, out, o, role, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, origin, color, flags);
+    const k = catalog.pattern(role);
+    try patternFrom(gpa, out, o, k, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, origin, color, flags);
+    try patternFrom(gpa, out, o, k, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, origin, color, flags);
+    try patternFrom(gpa, out, o, k, .{ .left = a.left, .top = a.top + w, .right = a.left + w, .bottom = a.bottom - w }, origin, color, flags);
+    try patternFrom(gpa, out, o, k, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, origin, color, flags);
 }
 
 /// DRAFT: The rows that draw the border of `o`, a structure whose whole row has `flags`; none for a class whose
@@ -2131,7 +2153,7 @@ fn caseBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obje
     } else try patternRing(gpa, out, o, .hatch, band, catalog.hatch_band, .{}, model.Color.of(pure_black).?, flags);
     if (o.obj_flags.case_structure.case_insensitive) {
         const badge = catalog.patterns[catalog.pattern(.case_insensitive)];
-        try placedAt(gpa, out, o, .case_insensitive, a.left + 1, a.bottom - 1 - @as(i32, @intCast(badge.letters.len / badge.width)), model.Color.of(case_insensitive_ink).?, flags);
+        try placedAt(gpa, out, o, catalog.pattern(.case_insensitive), a.left + 1, a.bottom - 1 - badge.height(), model.Color.of(case_insensitive_ink).?, flags);
     }
 }
 
@@ -2176,7 +2198,7 @@ fn selectorStrip(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const O
     for ([_]i32{ text_left, down_left + catalog.selector_down }) |x| try fill(gpa, out, o, .{ .top = b.top, .left = @intCast(x), .bottom = b.bottom, .right = @intCast(x + 1) }, pure_black);
     for ([_]struct { role: catalog.Pattern.Role, left: i32 }{ .{ .role = .selector_left, .left = b.left + 1 }, .{ .role = .selector_down, .left = down_left + 1 }, .{ .role = .selector_right, .left = down_left + catalog.selector_down + 1 } }) |g| {
         const p = catalog.patterns[catalog.pattern(g.role)];
-        const rows: i32 = @intCast(p.letters.len / p.width);
+        const rows: i32 = p.height();
         try placed(gpa, out, o, g.role, g.left, b.top + 1 + @divFloor(height(b) - 2 - rows, 2), .{});
     }
 }
@@ -2207,7 +2229,7 @@ fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Objec
     try fill(gpa, out, o, .{ .top = a.top, .left = a.left, .bottom = bottom + 1, .right = a.left + 1 }, pure_black);
     try fill(gpa, out, o, .{ .top = a.top, .left = right, .bottom = bottom - side + 2, .right = right + 1 }, pure_black);
     try fill(gpa, out, o, .{ .top = bottom, .left = a.left, .bottom = bottom + 1, .right = right - side + 2 }, pure_black);
-    try pattern(gpa, out, o, .for_fold, .{ .top = bottom - side + 1, .left = right - side + 1, .bottom = bottom + 1, .right = right + 1 }, model.Color.of(page).?, flags);
+    try pattern(gpa, out, o, catalog.pattern(.for_fold), .{ .top = bottom - side + 1, .left = right - side + 1, .bottom = bottom + 1, .right = right + 1 }, model.Color.of(page).?, flags);
 }
 
 /// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners, its
@@ -2220,15 +2242,15 @@ fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     const band: i16 = catalog.patterns[catalog.pattern(.while_top_left)].width;
     const arrow = catalog.patterns[catalog.pattern(.while_arrow)];
     const aw: i16 = arrow.width;
-    const ah: i16 = @intCast(arrow.letters.len / arrow.width);
+    const ah: i16 = arrow.height();
     try fill(gpa, out, o, .{ .top = a.top, .left = a.left + band, .bottom = a.top + band, .right = a.right - band }, c);
     try fill(gpa, out, o, .{ .top = a.top + band, .left = a.left, .bottom = a.bottom - band, .right = a.left + band }, c);
     try fill(gpa, out, o, .{ .top = a.bottom - band, .left = a.left + band, .bottom = a.bottom, .right = a.right - aw }, c);
     try fill(gpa, out, o, .{ .top = a.top + band, .left = a.right - band, .bottom = a.bottom - ah, .right = a.right }, c);
-    try placedAt(gpa, out, o, .while_top_left, a.left, a.top, color, flags);
-    try placedAt(gpa, out, o, .while_top_right, a.right - band, a.top, color, flags);
-    try placedAt(gpa, out, o, .while_bottom_left, a.left, a.bottom - band, color, flags);
-    try placedAt(gpa, out, o, .while_arrow, a.right - aw, a.bottom - ah, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(.while_top_left), a.left, a.top, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(.while_top_right), a.right - band, a.top, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(.while_bottom_left), a.left, a.bottom - band, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(.while_arrow), a.right - aw, a.bottom - ah, color, flags);
 }
 
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
@@ -2243,9 +2265,7 @@ fn drawsOn(x: catalog.GrowPiece, o: *const Object, since: u8) bool {
 }
 
 fn piece(gpa: std.mem.Allocator, p: Paint, k: usize, left: i32, top: i32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
-    const x = catalog.grow_pieces[k];
-    const rows: i32 = @intCast(x.picture.len / x.width);
-    try out.append(gpa, .{ .object = p.object, .part = .piece, .icon = @intCast(k), .flags = .{ .disabled = p.flags.disabled }, .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + x.width), .bottom = @intCast(top + rows) } });
+    try placedAt(gpa, out, p.object, catalog.patternOf(catalog.GrowPiece, k), left, top, model.Color.of(catalog.grow_gray).?, .{ .disabled = p.flags.disabled });
 }
 
 /// DRAFT: The row of the picture `catalog.type_glyphs` gives for the type of `control`, or with `elements` for the
@@ -2264,7 +2284,7 @@ fn typeGlyph(gpa: std.mem.Allocator, p: Paint, control: *const Object, elements:
     const k = for (catalog.type_glyphs, 0..) |x, k| {
         if (if (dims != 0) x.code == .array and x.dims == dims else x.code == code and x.ink == ink) break k;
     } else return;
-    try out.append(gpa, .{ .object = p.object, .part = .type_glyph, .icon = @intCast(k), .flags = .{ .disabled = p.flags.disabled }, .rect = .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + catalog.glyph_width), .bottom = @intCast(top + catalog.glyph_height) }, .color = model.Color.of(color).? });
+    try placedAt(gpa, out, p.object, catalog.patternOf(catalog.TypeGlyph, k), left, top, model.Color.of(color).?, .{ .disabled = p.flags.disabled });
 }
 
 /// DRAFT: The count of the dimensions of the type of `control`, through arrays of arrays; 0 where it is no array or
@@ -2793,7 +2813,7 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
                 p.target = t;
                 p.target_rect = targetRect(t);
             },
-            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .piece, .type_glyph, .terminal_frame, .control_icon, .node_glyph, .pattern, .terminal_glyph, .image => {},
+            .backing, .text, .strip, .coercion_dot, .broken_cross, .fill, .row_arrow, .element, .icon, .function_icon, .control_icon, .node_glyph, .pattern, .image => {},
         }
     }
 }
@@ -2892,8 +2912,10 @@ test Layout {
     try std.testing.expectEqual(t.node.area, rows[1].rect);
     try std.testing.expectEqual(Paint.Part.fill, rows[2].part);
     try std.testing.expectEqual(Rect{ .top = 111, .left = 221, .bottom = 141, .right = 251 }, rows[2].rect);
-    try std.testing.expectEqual(Paint.Part.piece, rows[3].part);
-    const middle = catalog.grow_pieces[rows[3].icon];
+    try std.testing.expectEqual(Paint.Part.pattern, rows[3].part);
+    const middle = for (catalog.grow_pieces, 0..) |x, k| {
+        if (!x.glyph and catalog.patternOf(catalog.GrowPiece, k) == rows[3].icon) break x;
+    } else unreachable;
     try std.testing.expectEqual(catalog.GrowPiece.At.middle, middle.at);
     try std.testing.expectEqual(Object.Class.bundle, middle.class);
     try std.testing.expectEqual(Rect{ .top = 123, .left = 235, .bottom = 130, .right = 252 }, rows[3].rect);
