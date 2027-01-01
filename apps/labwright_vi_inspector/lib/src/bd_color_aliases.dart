@@ -164,7 +164,10 @@ enum BdColorSet {
   }),
 
   /// The light gray of the picture of a control on a terminal shown as its icon, drawn a step darker.
-  darkerGray({0xE2E2E2: 0xB3B3B3});
+  darkerGray({0xE2E2E2: 0xB3B3B3}),
+
+  /// The middle gray of decorations and glyphs, drawn a step darker.
+  darkerMiddleGray({0xB3B3B3: 0xAAAAAA});
 
   const BdColorSet(this.drawn);
 
