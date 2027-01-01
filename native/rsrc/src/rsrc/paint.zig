@@ -1015,7 +1015,7 @@ const RowNode = enum {
     /// and whether a handle lies at its left.
     fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool } {
         return switch (k) {
-            .property, .invoke => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(RowFill.header), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
+            .property, .invoke => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(stripKind(o)), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false },
             .event_data => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(RowFill.item), .line = 0, .fill = @backingInt(RowFill.item), .closed = false, .arrow = null, .handle = true },
             .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = @backingInt(RowFill.item), .closed = true, .arrow = .expanded, .handle = false },
             .call_library => .{ .border = catalog.colorSince(&catalog.node_borders, major), .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
@@ -1071,13 +1071,34 @@ const RowNode = enum {
 /// it calls the function in, and the input of the return value, which takes no wire.
 const CallFill = enum(u32) { ui = 0xffaf00, any = 0xffffcc, return_input = 0xcccccc };
 
-const RowFill = enum(u32) { header = 0xffffcc, item = 0xffffff, shaded = 0xeeeeee, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
+const RowFill = enum(u32) { item = 0xffffff, shaded = 0xeeeeee, expanded_strip = 0xcce8ff, expanded_line = 0x3366ff };
 
 /// DRAFT: The width of the box at either end of the strip of a node linked to a control, inside its border, and
 /// the rows of the band of the bar between them that the control's type colors.
 const linked_end = 12;
 const band_top = 1;
 const band_bottom = 6;
+
+/// DRAFT: The kind of the strip of `o`, a property or invoke node: that `catalog.strip_items` gives its method or the
+/// first of the properties of its terminals it lists, else ordinary.
+pub fn stripKind(o: *const Object) catalog.StripKind {
+    const class = if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else o.as.property_node.node_name.items();
+    const method = if (o.kind == .invoke_node) o.as.invoke_node.method_name.items() else "";
+    for (catalog.strip_items) |s| {
+        if (!std.mem.eql(u8, s.class, class)) continue;
+        if (s.item.len == 0 and method.len != 0 and std.mem.eql(u8, s.method, method)) return s.kind;
+        if (s.item.len == 0) continue;
+        for (o.as.node.terminals.items()) |h| {
+            const d = h.as.terminal_holder.dco_ref orelse continue;
+            if (!d.kind.is(model.Terminal)) continue;
+            for (d.as.terminal.property_items.items()) |i| {
+                const item = i.as.property_item;
+                if (item.prop_item_code == s.code and std.mem.eql(u8, item.prop_item_name.items(), s.item)) return s.kind;
+            }
+        }
+    }
+    return .ordinary;
+}
 
 /// DRAFT: The part of a terminal of a property or invoke node whose row the node draws: one that names a property,
 /// a method or a parameter, other than one `in_header` of a constructor node.

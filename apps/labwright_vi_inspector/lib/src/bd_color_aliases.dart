@@ -24,6 +24,9 @@ enum BdColorAlias {
   /// The outer lines of the wire of a typed refnum.
   refnumShellTeal(0x00A0A0, {}),
 
+  /// The tan strip of a property or invoke node of some items.
+  stripTan(0xD1BB80, {}),
+
   /// The while loop's band gray: 0x7F7F7F or 0x777777, 0x7B7B7B in the 2011 and 2015 renders of two sources.
   whileBandGray(0x7F7F7F, {}),
 

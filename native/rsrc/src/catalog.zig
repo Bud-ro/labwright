@@ -2759,6 +2759,34 @@ test wire_bands {
 /// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the major version `since` of the LabVIEW that draws it on.
 pub const NodeBorder = struct { since: u8, color: u32 };
 
+// TODO: which kinds of item LabVIEW draws each color for is not established; the kinds are named by color.
+/// DRAFT: The kinds of item of a property or invoke node by which LabVIEW colors the strip above the node's rows,
+/// each in its color 0xRRGGBB.
+pub const StripKind = enum(u32) { ordinary = 0xffffcc, tan = 0xd1bb80, cyan = 0xccffff };
+
+/// DRAFT: An item of a property or invoke node whose strip LabVIEW colors other than an ordinary one: of the class
+/// `class` the node names, the property `item` of code `code`, or where `item` is empty the method `method`.
+pub const StripItem = struct { class: []const u8, item: []const u8 = "", code: i32 = 0, method: []const u8 = "", kind: StripKind };
+
+// TODO: incomplete; it holds only the items that pictures show alone in a node or beside items shown ordinary.
+/// DRAFT: The items the pictures of snippets show in a strip other than an ordinary one; an item not listed is
+/// ordinary.
+pub const strip_items = [_]StripItem{
+    .{ .class = "App", .item = "App.LVTarget", .code = 131, .kind = .tan },
+    .{ .class = "App", .item = "App.SearchPaths", .code = 88, .kind = .tan },
+    .{ .class = "Library", .item = "PackedLibrary", .code = 901069882, .kind = .tan },
+    .{ .class = "App", .method = "Get Pal Menu Info", .kind = .tan },
+    .{ .class = "Project", .method = "Populate Provider Tree", .kind = .tan },
+    .{ .class = "LVTarget", .method = "ResolveSymbolicPaths", .kind = .tan },
+    .{ .class = "VI", .method = "Fake Exec State", .kind = .tan },
+    .{ .class = "TopLvlDiag", .item = "Color", .code = 104290304, .kind = .cyan },
+    .{ .class = "VI", .item = "Diagram", .code = 572, .kind = .cyan },
+    .{ .class = "FLoop", .item = "Bounds Rect", .code = 103983114, .kind = .cyan },
+    .{ .class = "Ctl", .item = "Locals", .code = 104013834, .kind = .cyan },
+    .{ .class = "Lcl", .item = "CtrlName", .code = 104158208, .kind = .cyan },
+    .{ .class = "Wire", .item = "Joints[]", .code = 104271877, .kind = .cyan },
+};
+
 /// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
 /// version is 16, and a dark olive gray from it on.
 pub const node_borders = [_]NodeBorder{
