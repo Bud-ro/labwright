@@ -2754,7 +2754,7 @@ pub fn wireLook(w: *const Object) catalog.WireLook {
 
 /// DRAFT: How LabVIEW draws a wire it last drew as `k`, of ink `ink`: a number, a boolean, a string or path, and a
 /// cluster, a measure or a variant by the dimensions of the arrays around it, a waveform and a time stamp by theirs
-/// in looks of their own, the error cluster as a braid of its own, a picture as a thick line, a refnum and a tag by
+/// in looks of their own, the error cluster as a braid of its own, a picture at depth 2 as a zigzag, a refnum and a tag by
 /// its depth, a map at depth 3 as a weave, and another value as a number.
 fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
     const dims = k.dimensions();
@@ -2765,7 +2765,7 @@ fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
         .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),
         .cluster => if (dims == 0 and ink == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
         .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide, .braid_dense_wider }),
-        .picture => if (k.depth == 2) .thick else .thin,
+        .picture => if (k.depth == 2) .zigzag else .thin,
         .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
         .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
         .other, .void, .array, .function, .typedef => switch (k.code) {
