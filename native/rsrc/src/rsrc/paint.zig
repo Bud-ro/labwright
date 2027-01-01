@@ -2105,7 +2105,7 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(control) orelse return;
     const array = t.code == .array;
-    const code = if (array) types.resolved(t.as.array.element).code else t.code;
+    const code = glyphCode(if (array) types.resolved(t.as.array.element) else t);
     const frame = catalog.terminalFrame(.box, if (array) t.as.array.dimensions.len else 0, p.object.as.terminal_holder.direction == .sink) orelse return;
     const box = catalog.patterns[catalog.patternOf(catalog.TerminalFrame, frame)];
     if (width(r) != box.width or height(r) != box.height()) return;
@@ -2149,6 +2149,13 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(
             x = end;
         }
     }
+}
+
+/// DRAFT: The code whose glyph of `catalog.terminal_glyphs` a panel terminal shown as a box draws for a value of
+/// type `t`: that of a tag for a refnum of a VISA or IVI resource, else its own.
+fn glyphCode(t: *const types.Type) catalog.TypeCode {
+    if (t.code == .refnum and (t.as.refnum.kind == .visa or t.as.refnum.kind == .ivi)) return .tag;
+    return t.code;
 }
 
 /// DRAFT: The row of `catalog.glyph_nodes` that draws a node, its terminal and the object whose type colors it: the
