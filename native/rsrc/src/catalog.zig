@@ -2093,15 +2093,12 @@ test grow_pieces {
 
 pub const control_icon_at = 4;
 
-/// DRAFT: What LabVIEW draws for an icon constant whose frame part is drawn with LabVIEW's own image `image`: a frame 2
-/// pixels wide in the color of the constant's type around a box in `fill`, and over the box rows of `width` letters, `g`
-/// in the color of the type. The box lies in the middle of the constant's chrome part.
-pub const IconConstant = struct { image: i32, fill: u32, width: u8, letters: []const u8 };
+/// DRAFT: The glyph LabVIEW draws for an icon constant whose frame part is drawn with LabVIEW's own image `image`: rows
+/// of `width` letters over the box inside the constant's frame, `g` in the foreground color of its chrome part.
+pub const IconConstant = struct { image: i32, width: u8, letters: []const u8 };
 
-// TODO: the fill is white for the image of pi and 0xFFFFCC for the others held; which stored field or rule decides it
-// is not established.
 pub const icon_constants = [_]IconConstant{
-    .{ .image = -8000, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+    .{ .image = -8000, .width = 12, .letters = "            " ++
         "        ggg " ++
         "     g  g g " ++
         "    gg  g g " ++
@@ -2113,7 +2110,7 @@ pub const icon_constants = [_]IconConstant{
         "    gg      " ++
         "     g      " ++
         "            " },
-    .{ .image = -8001, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+    .{ .image = -8001, .width = 12, .letters = "            " ++
         "     ggg    " ++
         "     g g    " ++
         "     g g    " ++
@@ -2125,7 +2122,7 @@ pub const icon_constants = [_]IconConstant{
         "     g g    " ++
         "      g     " ++
         "            " },
-    .{ .image = -8003, .fill = 0xffffcc, .width = 14, .letters = "              " ++
+    .{ .image = -8003, .width = 14, .letters = "              " ++
         " gg gg  gg gg " ++
         " gg gg  gg gg " ++
         " g  g    g  g " ++
@@ -2137,7 +2134,7 @@ pub const icon_constants = [_]IconConstant{
         "              " ++
         "              " ++
         "              " },
-    .{ .image = -8004, .fill = 0xffffff, .width = 12, .letters = "            " ++
+    .{ .image = -8004, .width = 12, .letters = "            " ++
         "            " ++
         "         g  " ++
         "   gggggg   " ++
@@ -2149,7 +2146,7 @@ pub const icon_constants = [_]IconConstant{
         "            " ++
         "            " ++
         "            " },
-    .{ .image = -8024, .fill = 0xffffcc, .width = 13, .letters = "             " ++
+    .{ .image = -8024, .width = 13, .letters = "             " ++
         "             " ++
         "  ggg     g  " ++
         "  g g    g   " ++
@@ -2162,7 +2159,7 @@ pub const icon_constants = [_]IconConstant{
         "  g     ggg  " ++
         "             " ++
         "             " },
-    .{ .image = -8025, .fill = 0xffffcc, .width = 12, .letters = "            " ++
+    .{ .image = -8025, .width = 12, .letters = "            " ++
         "  gg      g " ++
         "  gg     g  " ++
         "  gg    g   " ++
@@ -2174,7 +2171,7 @@ pub const icon_constants = [_]IconConstant{
         "  g  gggggg " ++
         " g    gg    " ++
         "       g    " },
-    .{ .image = -8026, .fill = 0xffffcc, .width = 14, .letters = "              " ++
+    .{ .image = -8026, .width = 14, .letters = "              " ++
         "              " ++
         "   ggggg   g  " ++
         "   g   gg g   " ++

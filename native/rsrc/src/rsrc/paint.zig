@@ -1146,7 +1146,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     const c = color.stored() orelse return;
     switch (o.class) {
         .array, .cluster, .type_definition => return,
-        .icon_constant => return iconConstant(gpa, out, o, color),
+        .icon_constant => return iconConstant(gpa, out, o),
         else => {},
     }
     if (o.owner) |a| if (a.class == .array and isIndex(a, o)) return;
@@ -1188,16 +1188,17 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     }
 }
 
-/// DRAFT: The rows of icon constant `o` that draw what `catalog.icon_constants` gives for the image of its frame part,
-/// in the middle of its chrome part, in `color`, the color of its type: its frame, its box and its letters.
-fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, color: model.Color) error{OutOfMemory}!void {
+/// DRAFT: The rows of icon constant `o` that its chrome part draws in the middle of itself: a frame
+/// `icon_constant_frame` pixels wide in its foreground color around a box in its background color, and over the box the
+/// letters `catalog.icon_constants` gives for the image of the constant's frame part in its foreground color.
+fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object) error{OutOfMemory}!void {
     const image = partImage(o, .frame);
     const n = for (catalog.icon_constants, 0..) |x, k| {
         if (x.image == image) break k;
     } else return;
-    const x = catalog.icon_constants[n];
     for (o.as.control.parts.items()) |q| {
         if (q.class != .chrome or !bounded(q)) continue;
+        const ink = q.as.part.fg_color.stored() orelse return;
         const k = catalog.patternOf(catalog.IconConstant, n);
         const glyph = catalog.patterns[k];
         const w: i16 = glyph.width + 2 * icon_constant_frame;
@@ -1205,9 +1206,9 @@ fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
         const left: i16 = @intCast(q.area.left + @divTrunc(width(q.area) - w, 2));
         const bottom: i16 = @intCast(q.area.bottom - @divTrunc(height(q.area) - h, 2));
         const box: Rect = .{ .left = left, .top = bottom - h, .right = left + w, .bottom = bottom };
-        try fill(gpa, out, o, box, color.stored() orelse return);
-        try fill(gpa, out, o, inset(box, icon_constant_frame), x.fill);
-        return placedAt(gpa, out, o, k, left + icon_constant_frame, bottom - h + icon_constant_frame, color, .{});
+        try fill(gpa, out, o, box, ink);
+        if (q.as.part.background_color.stored()) |back| try fill(gpa, out, o, inset(box, icon_constant_frame), back);
+        return placedAt(gpa, out, o, k, left + icon_constant_frame, bottom - h + icon_constant_frame, q.as.part.fg_color, .{});
     }
 }
 
