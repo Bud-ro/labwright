@@ -930,7 +930,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             if (phase == .selector) try selectorStrip(gpa, out, p.object, p.rect);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
             if (p.object.class == .panel_terminal) {
-                if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
+                if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, major, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
@@ -2097,9 +2097,9 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
-/// its type or that of its elements, a row for each run of a row of the glyph over pixels of the frame that are `.`,
+/// its type or that of its elements, in the glyph's color for the major version `major` where it gives one, a row for each run of a row of the glyph over pixels of the frame that are `.`,
 /// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white.
-fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(control) orelse return;
@@ -2110,8 +2110,9 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) err
     if (width(r) != box.width or height(r) != box.height()) return;
     const flags: Flags = .{ .disabled = p.flags.disabled };
     try placedAt(gpa, out, p.object, catalog.patternOf(catalog.TerminalFrame, frame), r.left, r.top, p.color, flags);
-    const glyph = catalog.terminalGlyph(code) orelse return;
-    const c = p.color.stored() orelse return;
+    const glyph = catalog.terminalGlyph(code, types.inkOf(t)) orelse return;
+    const colors = catalog.terminal_glyphs[glyph].colors;
+    const c = if (colors.len != 0) catalog.colorSince(colors, major) else p.color.stored() orelse return;
     const letters = catalog.terminal_frames[frame];
     const at = catalog.patternOf(catalog.TerminalGlyph, glyph);
     const left = r.left + letters.glyph_left;

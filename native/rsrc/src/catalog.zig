@@ -3741,6 +3741,10 @@ pub fn terminalFrame(look: TerminalFrame.Look, dims: usize, indicator: bool) ?u1
 /// `g` turning a pixel of the frame that is `.` to the color of the terminal and one that is `l` to `m`.
 pub const TerminalGlyph = struct {
     code: TypeCode,
+    /// DRAFT: the kind of value the type draws as that the glyph is of; any where none
+    ink: Ink = .none,
+    /// DRAFT: the colors it draws in from each major version on; the terminal's color where none
+    colors: []const NodeBorder = &.{},
     letters: []const u8,
 
     pub const width = 16;
@@ -3756,6 +3760,13 @@ const enum_terminal_glyph = "                " ++
     "      g   g     ";
 
 pub const terminal_glyphs = [_]TerminalGlyph{
+    .{ .code = .measure_data, .ink = .waveform, .colors = &.{ .{ .since = 0, .color = 0x990000 }, .{ .since = 18, .color = 0x993300 } }, .letters = "                " ++
+        "    g           " ++
+        "   g g   g      " ++
+        "  g   g g g   g " ++
+        "  g   g g g   g " ++
+        "       g   g g  " ++
+        "            g   " },
     .{ .code = .boolean, .letters = "                " ++
         "  gggggg  ggggg " ++
         "    gg    gg    " ++
@@ -3874,10 +3885,10 @@ pub const terminal_glyphs = [_]TerminalGlyph{
         "     ggggggg    " },
 };
 
-/// DRAFT: The glyph `terminal_glyphs` gives for `code`; null where it gives none.
-pub fn terminalGlyph(code: TypeCode) ?u16 {
+/// DRAFT: The first glyph `terminal_glyphs` gives for `code` and for `ink` or any; null where it gives none.
+pub fn terminalGlyph(code: TypeCode, ink: Ink) ?u16 {
     for (terminal_glyphs, 0..) |g, k| {
-        if (g.code == code) return @intCast(k);
+        if (g.code == code and (g.ink == .none or g.ink == ink)) return @intCast(k);
     }
     return null;
 }
