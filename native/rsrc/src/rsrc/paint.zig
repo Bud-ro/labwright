@@ -1484,9 +1484,8 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     if (shown.class == .type_definition or shown.class == .xcontrol) return;
     const indicator = o.as.terminal_holder.direction == .sink;
     const flags: Flags = .{ .disabled = p.flags.disabled };
-    const frame = frameImage(shown);
     for (catalog.control_icons, 0..) |x, k| {
-        if (x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.frame_images, frame) == null) continue;
+        if (x.class != shown.class or x.indicator != indicator or std.mem.findScalar(i32, x.images, partImage(shown, x.role)) == null) continue;
         const size = png.size(x.png.items()).?;
         const left = a.left + catalog.control_icon_at;
         const top = a.top + catalog.control_icon_at;
@@ -1497,13 +1496,18 @@ fn iconTerminal(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) er
     try typeGlyph(gpa, p, control, true, a.left + catalog.icon_glyph_left, a.top + catalog.icon_glyph_top, out);
 }
 
-/// DRAFT: The id of the image LabVIEW draws the frame part of `control` with, one of its own images, which sets the
-/// control's style; 0 where it has no frame part.
-fn frameImage(control: *const Object) i32 {
+/// DRAFT: The id of the image LabVIEW draws the part of `role` of `control` with, one of its own images, which sets
+/// the control's style: of a picture item part, that of its first item; 0 where it has no such part.
+fn partImage(control: *const Object, role: model.PartRole) i32 {
     if (control.kind != .control) return 0;
-    for (control.as.control.parts.items()) |p| {
-        if (p.kind == .part and p.as.part.part_role == .frame) return p.as.part.graphic.image_res_id.image_res_id;
-    }
+    for (control.as.control.parts.items()) |p| switch (p.kind) {
+        .part => if (p.as.part.part_role == role) return p.as.part.graphic.image_res_id.image_res_id,
+        .picture_item_part => if (p.as.picture_item_part.part.part_role == role) {
+            const items = p.as.picture_item_part.images.items();
+            return if (items.len == 0) 0 else items[0].image.image_res_id;
+        },
+        else => {},
+    };
     return 0;
 }
 

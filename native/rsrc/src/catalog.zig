@@ -5,6 +5,7 @@
 const Bytes = @import("model/slice.zig").Bytes;
 const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
+const PartRole = @import("model/tree.zig").PartRole;
 const Type = @import("model/types.zig").Type;
 
 /// DRAFT: The id of a field of an object.
@@ -2090,22 +2091,33 @@ pub const icon_glyph_left = 12;
 pub const icon_glyph_top = 30;
 
 /// DRAFT: The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-/// front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one of
-/// LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.
-pub const ControlIcon = struct { class: Object.Class, indicator: bool, frame_images: []const i32, png: Bytes };
+/// front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of
+/// LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.
+pub const ControlIcon = struct { class: Object.Class, indicator: bool, role: PartRole = .frame, images: []const i32, png: Bytes };
 
 pub const control_icons = [_]ControlIcon{
-    .{ .class = .array, .indicator = false, .frame_images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
-    .{ .class = .array, .indicator = true, .frame_images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
-    .{ .class = .cluster, .indicator = false, .frame_images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_control.png")) },
-    .{ .class = .cluster, .indicator = true, .frame_images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_indicator.png")) },
-    .{ .class = .image, .indicator = true, .frame_images = &.{ -450, -766 }, .png = .of(@embedFile("icons/image_indicator.png")) },
-    .{ .class = .numeric, .indicator = false, .frame_images = &.{-412}, .png = .of(@embedFile("icons/numeric_control.png")) },
-    .{ .class = .numeric, .indicator = true, .frame_images = &.{ -412, -766 }, .png = .of(@embedFile("icons/numeric_indicator.png")) },
-    .{ .class = .path, .indicator = false, .frame_images = &.{ -412, -766 }, .png = .of(@embedFile("icons/path_control.png")) },
-    .{ .class = .string, .indicator = false, .frame_images = &.{ -412, -766 }, .png = .of(@embedFile("icons/string_control.png")) },
-    .{ .class = .string, .indicator = true, .frame_images = &.{-412}, .png = .of(@embedFile("icons/string_indicator.png")) },
-    .{ .class = .string, .indicator = true, .frame_images = &.{-9}, .png = .of(@embedFile("icons/string_indicator_image9.png")) },
+    .{ .class = .array, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/array_control.png")) },
+    .{ .class = .array, .indicator = true, .images = &.{ -412, -766, -33 }, .png = .of(@embedFile("icons/array_indicator.png")) },
+    .{ .class = .cluster, .indicator = false, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_control.png")) },
+    .{ .class = .cluster, .indicator = true, .images = &.{ -412, -766, -238 }, .png = .of(@embedFile("icons/cluster_indicator.png")) },
+    .{ .class = .image, .indicator = true, .images = &.{ -450, -766 }, .png = .of(@embedFile("icons/image_indicator.png")) },
+    .{ .class = .numeric, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/numeric_control.png")) },
+    .{ .class = .numeric, .indicator = true, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/numeric_indicator.png")) },
+    .{ .class = .path, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/path_control.png")) },
+    .{ .class = .string, .indicator = false, .images = &.{ -412, -766 }, .png = .of(@embedFile("icons/string_control.png")) },
+    .{ .class = .string, .indicator = true, .images = &.{-412}, .png = .of(@embedFile("icons/string_indicator.png")) },
+    .{ .class = .string, .indicator = true, .images = &.{-9}, .png = .of(@embedFile("icons/string_indicator_image9.png")) },
+    .{ .class = .numeric, .indicator = true, .images = &.{-786}, .png = .of(@embedFile("icons/numeric_indicator_image786.png")) },
+    .{ .class = .object_refnum, .indicator = false, .images = &.{-3000}, .png = .of(@embedFile("icons/object_refnum_control.png")) },
+    .{ .class = .tree_control, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/tree_control_control.png")) },
+    .{ .class = .combo_box, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/combo_box_control.png")) },
+    // TODO: whether an I/O name of another kind of refnum shows another picture is not established.
+    .{ .class = .io_name, .indicator = false, .images = &.{-412}, .png = .of(@embedFile("icons/io_name_control.png")) },
+    .{ .class = .boolean, .indicator = true, .role = .button, .images = &.{-404}, .png = .of(@embedFile("icons/boolean_indicator_image404.png")) },
+    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-407}, .png = .of(@embedFile("icons/boolean_control_image407.png")) },
+    .{ .class = .boolean, .indicator = false, .role = .button, .images = &.{-766}, .png = .of(@embedFile("icons/boolean_control_image766.png")) },
+    .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-446}, .png = .of(@embedFile("icons/slide_control_image446.png")) },
+    .{ .class = .slide, .indicator = false, .role = .unknown_7, .images = &.{-453}, .png = .of(@embedFile("icons/slide_control_image453.png")) },
 };
 
 /// DRAFT: How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable,

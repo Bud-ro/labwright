@@ -1350,10 +1350,15 @@ pub const Part = extern struct {
 
 /// DRAFT: What a part, a control or a scale draws of the object that holds it.
 pub const PartRole = enum(i32) {
+    // TODO: of a slide, a part whose image differs between slides drawn across and slides drawn upright; what it
+    // draws is not established.
+    unknown_7 = 7,
     /// DRAFT: the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
     frame = 9,
     /// DRAFT: the label of the object that holds it
     label = 16,
+    /// DRAFT: the button of a Boolean, a picture item part whose items are the pictures of its states
+    button = 21,
     /// DRAFT: the caption of the object that holds it
     caption = 82,
     /// DRAFT: the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure

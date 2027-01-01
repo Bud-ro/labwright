@@ -713,6 +713,13 @@
   {"kind":"enum","name":"GrowPieceOf","c_name":"lw_grow_piece_of","backing":"u8","bits":8,"doc":"Whose type `dims` judges: the row's terminal, or the output listed last before it.","values":[
    {"name":"row","value":0},
    {"name":"output","value":1}]},
+  {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
+   {"name":"unknown_7","value":7},
+   {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
+   {"name":"label","value":16,"doc":"the label of the object that holds it"},
+   {"name":"button","value":21,"doc":"the button of a Boolean, a picture item part whose items are the pictures of its states"},
+   {"name":"caption","value":82,"doc":"the caption of the object that holds it"},
+   {"name":"subdiagram_label","value":8024,"doc":"the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and under the structure's selector"}]},
   {"kind":"enum","name":"GlyphNodeArrow","c_name":"lw_glyph_node_arrow","backing":"u8","bits":8,"doc":"The side of the node its arrow lies at, or none where it draws no arrow.","values":[
    {"name":"none","value":0},
    {"name":"left","value":1},
@@ -1306,11 +1313,6 @@
   {"kind":"enum","name":"TunnelMode","c_name":"lw_tunnel_mode","backing":"i32","bits":32,"open":true,"doc":"How a loop tunnel passes values through the loop, as the pictures of snippets draw it.","values":[
    {"name":"unstored","value":0,"doc":"the file stores no type: drawn as a solid square, unless bit 22 of the tunnel's obj_flags says it indexes"},
    {"name":"indexing","value":1,"doc":"indexes an array per iteration, drawn with brackets"}]},
-  {"kind":"enum","name":"PartRole","c_name":"lw_part_role","backing":"i32","bits":32,"open":true,"doc":"What a part, a control or a scale draws of the object that holds it.","values":[
-   {"name":"frame","value":9,"doc":"the frame of the value a control shows, at whose middle a wire meets the terminal of a constant"},
-   {"name":"label","value":16,"doc":"the label of the object that holds it"},
-   {"name":"caption","value":82,"doc":"the caption of the object that holds it"},
-   {"name":"subdiagram_label","value":8024,"doc":"the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and under the structure's selector"}]},
   {"kind":"enum","name":"ValueKind","c_name":"lw_value_kind","backing":"u32","bits":32,"values":[
    {"name":"number","value":0},
    {"name":"boolean","value":1},
@@ -1611,10 +1613,11 @@
    {"name":"ink","type":{"ref":"Ink"},"offset":1},
    {"name":"dims","type":"u8","offset":2},
    {"name":"picture","type":"text","offset":8}]},
-  {"kind":"struct","name":"CatalogControlIcon","c_name":"lw_catalog_control_icon","size":40,"align":8,"doc":"The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one of LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.","members":[
+  {"kind":"struct","name":"CatalogControlIcon","c_name":"lw_catalog_control_icon","size":40,"align":8,"doc":"The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with one of LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},
    {"name":"indicator","type":"bool","offset":2},
-   {"name":"frame_images","type":{"slice":"i32"},"offset":8},
+   {"name":"role","type":{"ref":"PartRole"},"offset":4},
+   {"name":"images","type":{"slice":"i32"},"offset":8},
    {"name":"png","type":{"slice":"u8"},"offset":24}]},
   {"kind":"struct","name":"CatalogGlyphNode","c_name":"lw_catalog_glyph_node","size":32,"align":8,"doc":"How LabVIEW draws a node of `class` that shows a glyph and a name in a box: a local or global variable, which `global` and `writes` tell apart, a shared variable, or a VI Server Reference. Inside a border `border` pixels thick in the color of a terminal of its type, filled in its `icon_fills` color, it draws where `inner_left` is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color, `glyph`, a PNG file, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right` pixels from its right, where `error_marks` says the pattern of an error cluster in `error_mark_color` `error_mark_inset` pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.","members":[
    {"name":"class","c_name":"class_","type":{"ref":"ObjectClass"},"offset":0},

@@ -1585,6 +1585,39 @@ enum LwGrowPieceOf {
   static LwGrowPieceOf of(int value) => values[value];
 }
 
+/// What a part, a control or a scale draws of the object that holds it. Values not named here are kept as
+/// they are.
+extension type const LwPartRole(int value) {
+  static const unknown7 = LwPartRole(7);
+
+  /// the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
+  static const frame = LwPartRole(9);
+
+  /// the label of the object that holds it
+  static const label = LwPartRole(16);
+
+  /// the button of a Boolean, a picture item part whose items are the pictures of its states
+  static const button = LwPartRole(21);
+
+  /// the caption of the object that holds it
+  static const caption = LwPartRole(82);
+
+  /// the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and
+  /// under the structure's selector
+  static const subdiagramLabel = LwPartRole(8024);
+
+  /// The name of the value, or null for a value not named here.
+  String? get name => switch (value) {
+    7 => 'unknown7',
+    9 => 'frame',
+    16 => 'label',
+    21 => 'button',
+    82 => 'caption',
+    8024 => 'subdiagramLabel',
+    _ => null,
+  };
+}
+
 /// The side of the node its arrow lies at, or none where it draws no arrow.
 enum LwGlyphNodeArrow {
   none,
@@ -2877,32 +2910,6 @@ extension type const LwTunnelMode(int value) {
   String? get name => switch (value) {
     0 => 'unstored',
     1 => 'indexing',
-    _ => null,
-  };
-}
-
-/// What a part, a control or a scale draws of the object that holds it. Values not named here are kept as
-/// they are.
-extension type const LwPartRole(int value) {
-  /// the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
-  static const frame = LwPartRole(9);
-
-  /// the label of the object that holds it
-  static const label = LwPartRole(16);
-
-  /// the caption of the object that holds it
-  static const caption = LwPartRole(82);
-
-  /// the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure and
-  /// under the structure's selector
-  static const subdiagramLabel = LwPartRole(8024);
-
-  /// The name of the value, or null for a value not named here.
-  String? get name => switch (value) {
-    9 => 'frame',
-    16 => 'label',
-    82 => 'caption',
-    8024 => 'subdiagramLabel',
     _ => null,
   };
 }
@@ -4402,26 +4409,30 @@ final class LwCatalogControlIconStruct extends Struct {
   external int class$;
   @Bool()
   external bool indicator;
-  external LwSliceStruct frameImages;
+  @Int32()
+  external int role;
+  external LwSliceStruct images;
   external LwSliceStruct png;
 }
 
 /// The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-/// front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one
-/// of LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.
+/// front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with
+/// one of LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.
 final class LwCatalogControlIcon extends LwView {
   LwCatalogControlIcon._(super.address, super.owner) : super._();
 
   LwObjectClass get class$ => LwObjectClass(_u16(address));
   bool get indicator => _u8(address + 2) != 0;
-  Int32List get frameImages => _i32s(address + 8, _owner);
+  LwPartRole get role => LwPartRole(_i32(address + 4));
+  Int32List get images => _i32s(address + 8, _owner);
   Uint8List get png => _u8s(address + 24, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('class', class$),
     ('indicator', indicator),
-    ('frame_images', frameImages),
+    ('role', role),
+    ('images', images),
     ('png', png),
   ];
 }

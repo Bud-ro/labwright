@@ -1166,6 +1166,22 @@ typedef enum lw_grow_piece_of : uint8_t {
   LW_GROW_PIECE_OF_OUTPUT = 1,
 } lw_grow_piece_of;
 
+// What a part, a control or a scale draws of the object that holds it.
+typedef enum lw_part_role : int32_t {
+  LW_PART_ROLE_UNKNOWN_7 = 7,
+  // the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
+  LW_PART_ROLE_FRAME = 9,
+  // the label of the object that holds it
+  LW_PART_ROLE_LABEL = 16,
+  // the button of a Boolean, a picture item part whose items are the pictures of its states
+  LW_PART_ROLE_BUTTON = 21,
+  // the caption of the object that holds it
+  LW_PART_ROLE_CAPTION = 82,
+  // the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure
+  // and under the structure's selector
+  LW_PART_ROLE_SUBDIAGRAM_LABEL = 8024,
+} lw_part_role;
+
 // The side of the node its arrow lies at, or none where it draws no arrow.
 typedef enum lw_glyph_node_arrow : uint8_t {
   LW_GLYPH_NODE_ARROW_NONE = 0,
@@ -2087,19 +2103,6 @@ typedef enum lw_tunnel_mode : int32_t {
   LW_TUNNEL_MODE_INDEXING = 1,
 } lw_tunnel_mode;
 
-// What a part, a control or a scale draws of the object that holds it.
-typedef enum lw_part_role : int32_t {
-  // the frame of the value a control shows, at whose middle a wire meets the terminal of a constant
-  LW_PART_ROLE_FRAME = 9,
-  // the label of the object that holds it
-  LW_PART_ROLE_LABEL = 16,
-  // the caption of the object that holds it
-  LW_PART_ROLE_CAPTION = 82,
-  // the label of the subdiagram of the frame that holds it, which LabVIEW draws over the frame's structure
-  // and under the structure's selector
-  LW_PART_ROLE_SUBDIAGRAM_LABEL = 8024,
-} lw_part_role;
-
 typedef enum lw_value_kind : uint32_t {
   LW_VALUE_KIND_NUMBER = 0,
   LW_VALUE_KIND_BOOLEAN = 1,
@@ -2867,12 +2870,13 @@ struct lw_slice_i32 {
 };
 
 // The picture LabVIEW draws inside a panel terminal shown as the icon of its control, for a control on the
-// front panel of `class` that is an indicator where `indicator` says and whose frame part is drawn with one
-// of LabVIEW's own images `frame_images` lists, which set the control's style. A PNG file 30 pixels square.
+// front panel of `class` that is an indicator where `indicator` says and whose part of `role` is drawn with
+// one of LabVIEW's own images `images` lists, which set the control's style. A PNG file 30 pixels square.
 struct lw_catalog_control_icon {
   lw_object_class class_;
   bool indicator;
-  lw_slice_i32 frame_images;
+  lw_part_role role;
+  lw_slice_i32 images;
   lw_slice_u8 png;
 };
 
@@ -5064,6 +5068,7 @@ static_assert(sizeof(lw_grow_piece_at) == 1, "lw_grow_piece_at");
 static_assert(sizeof(lw_grow_piece_rows) == 1, "lw_grow_piece_rows");
 static_assert(sizeof(lw_grow_piece_dims) == 1, "lw_grow_piece_dims");
 static_assert(sizeof(lw_grow_piece_of) == 1, "lw_grow_piece_of");
+static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_glyph_node_arrow) == 1, "lw_glyph_node_arrow");
 static_assert(sizeof(lw_pattern_role) == 1, "lw_pattern_role");
 static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
@@ -5119,7 +5124,6 @@ static_assert(sizeof(lw_call_library_thread) == 4, "lw_call_library_thread");
 static_assert(sizeof(lw_terminal_holder_direction) == 1, "lw_terminal_holder_direction");
 static_assert(sizeof(lw_terminal_holder_role) == 1, "lw_terminal_holder_role");
 static_assert(sizeof(lw_tunnel_mode) == 4, "lw_tunnel_mode");
-static_assert(sizeof(lw_part_role) == 4, "lw_part_role");
 static_assert(sizeof(lw_value_kind) == 4, "lw_value_kind");
 static_assert(sizeof(lw_route_shape) == 1, "lw_route_shape");
 static_assert(sizeof(lw_headings) == 1, "lw_headings");
@@ -5532,7 +5536,8 @@ static_assert(sizeof(lw_catalog_control_icon) == 40, "lw_catalog_control_icon");
 static_assert(alignof(lw_catalog_control_icon) == 8, "lw_catalog_control_icon");
 static_assert(offsetof(lw_catalog_control_icon, class_) == 0, "lw_catalog_control_icon.class");
 static_assert(offsetof(lw_catalog_control_icon, indicator) == 2, "lw_catalog_control_icon.indicator");
-static_assert(offsetof(lw_catalog_control_icon, frame_images) == 8, "lw_catalog_control_icon.frame_images");
+static_assert(offsetof(lw_catalog_control_icon, role) == 4, "lw_catalog_control_icon.role");
+static_assert(offsetof(lw_catalog_control_icon, images) == 8, "lw_catalog_control_icon.images");
 static_assert(offsetof(lw_catalog_control_icon, png) == 24, "lw_catalog_control_icon.png");
 static_assert(sizeof(lw_catalog_glyph_node) == 32, "lw_catalog_glyph_node");
 static_assert(alignof(lw_catalog_glyph_node) == 8, "lw_catalog_glyph_node");
