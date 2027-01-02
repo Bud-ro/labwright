@@ -347,6 +347,9 @@ const int kBdGridMajorEvery = 5;
 
 const int kBdGridMajorMost = 10;
 
+/// How many pixels along each line of the grid through the origin the two leave to the bevel where they meet.
+const int kBdGridBevel = 5;
+
 const Color kBdSubViNodeFill = Color(0xFFECECEC);
 
 const Color kBdPrimitiveNodeFill = Color(0xFFFBEEC2);
@@ -1900,19 +1903,45 @@ class BdDiagramPainter extends CustomPainter {
     } else {
       final line = _solidNoAa(gridLine), axis = _solidNoAa(gridAxis);
       for (var x = left; x < origin.dx + size.width; x += spacing) {
+        if (x == 0) continue;
         canvas.drawRect(
           Rect.fromLTWH(x - origin.dx, 0, 1, size.height),
           isMajor(x) ? axis : line,
         );
       }
       for (var y = top; y < origin.dy + size.height; y += spacing) {
+        if (y == 0) continue;
         canvas.drawRect(
           Rect.fromLTWH(0, y - origin.dy, size.width, 1),
           isMajor(y) ? axis : line,
         );
       }
+      _drawGridAxes(canvas, size, line, axis);
     }
     canvas.restore();
+  }
+
+  /// Draws the lines of the grid through the origin over the others, meeting in a bevel of [kBdGridBevel] pixels
+  /// toward the bottom right: the pixels nearer the origin in [line], the bevel's diagonal in [axis].
+  void _drawGridAxes(Canvas canvas, Size size, Paint line, Paint axis) {
+    final ox = -origin.dx, oy = -origin.dy;
+    canvas.drawRect(
+      Rect.fromLTWH(ox + kBdGridBevel, oy, size.width - ox, 1),
+      axis,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(ox, oy + kBdGridBevel, 1, size.height - oy),
+      axis,
+    );
+    if (ox > 0) canvas.drawRect(Rect.fromLTWH(0, oy, ox, 1), axis);
+    if (oy > 0) canvas.drawRect(Rect.fromLTWH(ox, 0, 1, oy), axis);
+    for (var k = 0; k < kBdGridBevel; k++) {
+      canvas.drawRect(
+        Rect.fromLTWH(ox, oy + k, (kBdGridBevel - k).toDouble(), 1),
+        line,
+      );
+      canvas.drawRect(Rect.fromLTWH(ox + kBdGridBevel - k, oy + k, 1, 1), axis);
+    }
   }
 
   void _drawDotGrid(Canvas canvas, Size size) {

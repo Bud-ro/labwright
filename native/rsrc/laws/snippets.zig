@@ -1449,6 +1449,7 @@ const grid_wire_reach = 3;
 const grid_least = 20;
 const grid_border = 10;
 const grid_percent = 50;
+const grid_bevel = 5;
 
 /// DRAFT: Of the columns or rows of a snippet's content, the uncovered pixels of each, how many of them are of the
 /// grid's colors and how many of its darker color.
@@ -1536,10 +1537,29 @@ fn gridOnMultiples(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*cons
             const at = @as(i64, @intCast(i)) + start;
             if (free < grid_least or gray * 100 <= free * grid_percent) continue;
             if (@mod(at, spacing) != 0) ctx.fail("a grid line lies on {s} {d}, off the multiples of {d}", .{ name, at, spacing });
-            const major = at == 0 or (spacing <= grid_major_most and @mod(at, spacing * grid_major) == 0);
-            if ((dark * 2 > gray) != major) ctx.fail("the grid line on {s} {d} of a grid of {d} is drawn {s}", .{ name, at, spacing, if (dark * 2 > gray) "darker" else "lighter" });
+            if ((dark * 2 > gray) != gridMajor(at, spacing)) ctx.fail("the grid line on {s} {d} of a grid of {d} is drawn {s}", .{ name, at, spacing, if (dark * 2 > gray) "darker" else "lighter" });
         }
     }
+    for (0..h) |y| {
+        for (0..w) |x| {
+            if (mask[y * w + x]) continue;
+            const hh = @as(i64, @intCast(x)) + f.box.left;
+            const vv = @as(i64, @intCast(y)) + f.box.top;
+            const want: u32 = if (hh >= 0 and vv >= 0 and hh + vv < grid_bevel) grid_line else if (hh >= 0 and vv >= 0 and hh + vv == grid_bevel and hh < grid_bevel) grid_cross else crossing: {
+                if (@mod(hh, spacing) != 0 or @mod(vv, spacing) != 0) continue;
+                break :crossing if (hh == 0 or gridMajor(vv, spacing)) grid_cross else grid_line;
+            };
+            const px = f.pic.at(hh + f.ox, vv + f.oy) orelse continue;
+            if (px != grid_line and px != grid_cross and px != white) continue;
+            ctx.judged += 1;
+            if (px != want) ctx.fail("the grid at {d},{d} is drawn {x:0>6} where {x:0>6} is", .{ hh, vv, px, want });
+        }
+    }
+}
+
+/// DRAFT: Whether the grid line on column or row `at` of a grid of `spacing` is drawn in the darker gray.
+fn gridMajor(at: i64, spacing: i64) bool {
+    return at == 0 or (spacing <= grid_major_most and @mod(at, spacing * grid_major) == 0);
 }
 
 /// DRAFT: How many pixels of a region of a picture have each color.
@@ -3066,7 +3086,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "wires whose signal_state says broken but that have one source and are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 37, .violations = 50, .reason = "ends on the strip by which a cluster enters a Bundle or Bundle By Name node, left of its area, where the attach lies left of its middle; ends on terminals of By Name nodes in snippets of the third frame; and ends no run meets" } },
     .{ .name = "snippet_coercion_dots_painted", .statement = "in a snippet whose picture frames its content, every pixel of each coercion dot the paint list paints is red", .check = .{ .file = coercionPainted }, .expect = .{ .documents = 12, .violations = 20, .reason = "snippets that draw no coercion dot, or draw it elsewhere on its terminal" } },
-    .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
+    .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2; and of the pixels so judged that are of the two grays or white, each where a column crosses a row is the gray of the row, or on column 0 c9c9c9, but that at the origin the two lines 0 leave the 5 pixels nearest it along each of them for a bevel: each pixel right of and below the origin whose column and row sum to less than 5 is e2e2e2, and those whose sum is 5, up to column 4, c9c9c9", .check = .{ .file = gridOnMultiples } },
     .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 42, .violations = 116, .reason = "wires of typed refnums and of measures other than waveforms inside arrays, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
     .{ .name = "snippet_wire_fills", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken whose band `catalog.wire_bands` gives a stripe, checker or sparse texture, inside the edges of an edged band, the black of the error cluster's braid a stripe, draws the pixels its pattern of `catalog.patterns` draws in one color and the rest of those rows in another, at one phase for the whole picture: of the points of those rows on its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, at least 90 percent", .check = .{ .file = wireFills }, .expect = .{ .documents = 19, .violations = 31, .reason = "braids of the error cluster whose middle row the picture draws otherwise, the cause not established; a picture that draws the wires of a cluster of numbers as those of another cluster; and a braid of an array of clusters drawn in another pattern, the cause not established; and boolean wires whose dots a few pictures draw otherwise, at a few points or along a run, the cause not established" } },
     .{ .name = "snippet_wire_turns", .statement = "in a snippet whose picture frames its content, at each point where two runs of a shown thin wire turn, each reaching 4 pixels or further from it, in the square 4 pixels on every side of it that nothing covers, no other wire crosses and no other run of the wire comes near, the picture draws the point as the last fill of the wire over it paints it, or in another way `catalog.known_colors` gives", .check = .{ .file = wireTurns } },
