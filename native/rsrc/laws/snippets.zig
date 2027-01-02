@@ -2670,6 +2670,43 @@ fn iconLabels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     if (ctx.judged == 0) ctx.skip();
 }
 
+/// DRAFT: How many pixels of a fill drawn in another color and covered by no later row make it a fill the picture
+/// draws text in.
+const inked_least = 6;
+
+fn rowTextsStated(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints, 0..) |p, k| {
+        if (p.part != .fill or p.object.kind != .terminal_holder or p.flags.disabled) continue;
+        const color = rgbOf(p.color) orelse continue;
+        const r = p.rect;
+        var inked: u32 = 0;
+        var inside: u32 = 0;
+        var y: i64 = r.top + 1;
+        while (y < r.bottom - 1) : (y += 1) {
+            var x: i64 = r.left + 1;
+            pixels: while (x < r.right - 1) : (x += 1) {
+                const px = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                inside += 1;
+                if (px == color) continue;
+                for (paints[k + 1 ..]) |q| {
+                    if (q.part != .text and q.part != .whole and x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :pixels;
+                }
+                inked += 1;
+            }
+        }
+        if (inked < inked_least or 2 * inked >= inside) continue;
+        ctx.judged += 1;
+        const stated = for (paints) |q| {
+            if (q.part == .text and q.rect.left < r.right and q.rect.right > r.left and q.rect.top < r.bottom and q.rect.bottom > r.top) break true;
+        } else false;
+        if (!stated) ctx.fail("the picture draws {d} pixels in the fill of terminal {d} at {any} that no text row states", .{ inked, p.object.oid, r });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 pub const laws = [_]law.Spec{
     .{ .name = "snippet_tunnel_conditions", .statement = "in a snippet whose picture frames its content, the box of the terminal that decides whether a loop tunnel outside a disabled frame takes an iteration's value is drawn as its rows of the paint list compose, the tunnel's box drawn on below it over the terminal's area and the question mark of `tunnel_condition`, each color of the picture in one color throughout, its outline apart from the rest: every pixel that no later row covers", .check = .{ .file = tunnelConditions }, .expect = .{ .documents = 1, .violations = 1, .reason = "a box whose lower corners the picture draws black where its border is otherwise the olive gray, the cause not established" } },
     .{ .name = "snippet_attachment_arrows", .statement = "in a snippet whose picture frames its content, each attachment arrow the paint list paints is drawn within the outline `catalog.attachment_arrow` gives it between the two pixels the row states: of the pixels up to 2 outside its outline that nothing else covers and no wire crosses, each the outline covers wholly is a gray darker than half, and none it does not cover at all is a gray darker than white other than those of the grid", .check = .{ .file = attachmentArrows }, .expect = .{ .documents = 79, .violations = 187, .reason = "renders that smooth arrows past the outline, a faint pixel or more beside it or past its ends, the exact outline and ends LabVIEW draws not established; and a few arrows whose wholly covered pixels the picture draws lighter, over other drawing or where the stated ends lie off the picture's" } },
@@ -2695,6 +2732,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_text_node_code", .statement = "in a snippet whose picture frames its content, the code of each formula or script node outside a disabled frame is drawn in the bounds it stores, inset from the node's area: every pixel inside the black line of its border other than in its code's background color, away from its terminals and its label, lies in them, and some does", .check = .{ .file = textNodeCode }, .expect = .{ .documents = 1, .violations = 1, .reason = "the title a MATLAB script node draws over the middle of its top edge, which no stored field gives and the paint list does not paint" } },
     .{ .name = "snippet_while_corners", .statement = "in a snippet whose picture frames its content, the top left corner of each While Loop outside a disabled frame is drawn in the letters of the pattern the paint list paints there, the rounder one where the loop lies at the heap's left edge: where each pixel of the corner is drawn either in the color of its band just below the corner or in that of its top left pixel, the pixels of its letters `g` are drawn in the first and the others in the second", .check = .{ .file = whileCorners }, .expect = .{ .documents = 2, .violations = 2, .reason = "a loop away from the heap's left edge drawn with the rounder corner, and one at it drawn with a corner between the two, the causes not established" } },
     .{ .name = "snippet_text_node_borders", .statement = "in a snippet whose picture frames its content, each fill of a formula or script node or of one of its terminals outside a disabled frame, the gray band and black line of its border, the frame of the title box `catalog.text_node_titles` gives its class, the ground of its code and the frame and ground of each terminal, is drawn mostly in its color, of the pixels of its rect that no later fill or text of the node or its terminals covers", .check = .{ .file = textNodeBorders } },
+    .{ .name = "snippet_row_texts_stated", .statement = "in a snippet whose picture frames its content, each fill of a terminal outside a disabled frame in which the picture draws text, `inked_least` pixels or more and fewer than half of those inside its edges in a color other than its own that no later row but a text row covers, lies under a text row of the paint list", .check = .{ .file = rowTextsStated }, .expect = .{ .documents = 1, .violations = 5, .reason = "a picture that draws a call of a shared library with other parameters and another label than its file stores" } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws, each Bundle or Unbundle By Name node, each node that registers events and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure and a polymorphic selector, mostly in its color, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 85, .violations = 371, .reason = "borders, lines and strips drawn in the colors of other versions or sets, or in colors no stored field is found to give; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures and polymorphic selectors drawn in colors of other versions or for causes not established" } },
     .{ .name = "snippet_subdiagram_labels_under", .statement = "in a snippet whose picture frames its content, the selector of a structure outside a disabled frame that overlaps the backing of the label of a subdiagram is painted after it and drawn over it: fewer than half the pixels of the overlap are of the label's background", .check = .{ .file = subdiagramLabelsUnder } },
     .{ .name = "snippet_cluster_constant_shells", .statement = "in a snippet whose picture frames its content, each line the paint list paints around the elements of a cluster under a constant outside a disabled frame, at its edges and 2 pixels in from them, and of a cluster no wider than 40 pixels and no taller than 24 the white between and inside them, is drawn in its color: most of its pixels that no later row covers; and the picture of a cluster such a cluster a constant holds shows is drawn in its color: every pixel of its letters `g` that no later row covers", .check = .{ .file = clusterShells }, .expect = .{ .documents = 2, .violations = 17, .reason = "a snippet that draws a shell one step darker in a channel, and one that draws a cluster of an error in the olive of another set" } },

@@ -1660,8 +1660,8 @@ const class_icon = 12;
 
 /// DRAFT: The texts of `o`, a node of kind `k`: its title in black in the strip above its rows from the right of the
 /// picture of its kind, or of the icon of its class, to the box at its right, the class a property or invoke node linked to no control names or
-/// the name of a node that registers events; and the name of each row's terminal, across a row at a terminal in
-/// the color of the type of the first of the row's terminals whose part has one, else black, and in black past the
+/// the name of a node that registers events; and the name of each row's terminal, across a row at a terminal whose
+/// area lies inside the node, in the color of the type of the first of the row's terminals whose part has one, else black, and in black past the
 /// row arrow and short of the down arrow of a row that shares the height below the strip.
 fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
@@ -1687,19 +1687,19 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         return;
     }
     const terminals = o.as.node.terminals.items();
+    const cells: Rect = if (k.look(o, major).handle) .{ .top = inside.top, .left = a.left + handle_width + 1, .bottom = inside.bottom, .right = inside.right } else inside;
     for (terminals, 0..) |h, at| {
         if (!k.shows(h)) continue;
-        const t = h.as.terminal_holder.area;
-        const r: Rect = .{ .top = @max(t.top, inside.top), .left = inside.left, .bottom = @min(t.bottom, inside.bottom), .right = inside.right };
+        const r = rowAcross(h, cells);
         if (!geometry.isPositive(r)) continue;
         const shared = for (terminals[0..at]) |e| {
-            if (k.shows(e) and @max(e.as.terminal_holder.area.top, inside.top) == r.top) break true;
+            if (k.shows(e) and geometry.isPositive(rowAcross(e, cells)) and rowAcross(e, cells).top == r.top) break true;
         } else false;
         if (shared) continue;
         var color = black;
         var name = h.as.terminal_holder.name.items();
         for (terminals[at..]) |e| {
-            if (!k.shows(e) or @max(e.as.terminal_holder.area.top, inside.top) != r.top) continue;
+            if (!k.shows(e) or !geometry.isPositive(rowAcross(e, cells)) or rowAcross(e, cells).top != r.top) continue;
             if (name.len == 0) name = e.as.terminal_holder.name.items();
             if (controlColor(e.as.terminal_holder.dco_ref, .terminal)) |c| {
                 color = model.Color.of(c).?;
@@ -1708,6 +1708,12 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         }
         if (name.len != 0) try out.append(gpa, .{ .object = h, .part = .text, .rect = r, .text = .of(name), .color = color });
     }
+}
+
+/// DRAFT: The row across `inside` at the height of terminal `h`, cut to `inside`.
+fn rowAcross(h: *const Object, inside: Rect) Rect {
+    const t = h.as.terminal_holder.area;
+    return .{ .top = @max(t.top, inside.top), .left = inside.left, .bottom = @min(t.bottom, inside.bottom), .right = inside.right };
 }
 
 /// DRAFT: The events `o` registers where it is a Register For Events node whose output is an event registration
