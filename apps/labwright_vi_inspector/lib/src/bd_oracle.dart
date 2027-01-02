@@ -600,11 +600,6 @@ DiagramScene? tablesOfPng(Uint8List? png) {
   return document == null ? null : DiagramScene.of(document);
 }
 
-Future<Uint8List> imageToPng(ui.Image image) async {
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  return data!.buffer.asUint8List();
-}
-
 Future<Uint8List> _rgbaOf(ui.Image image) async {
   final data = await image.toByteData();
   return data!.buffer.asUint8List();

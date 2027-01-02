@@ -12,6 +12,8 @@ import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
+import '../test/util.dart' show imageToPng;
+
 const _viPath = String.fromEnvironment('BD_VI');
 const _referencePath = String.fromEnvironment('BD_REFERENCE');
 

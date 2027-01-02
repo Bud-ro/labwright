@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,11 @@ import 'rsrc_fixture.dart';
 import '../../../tool/corpus.dart';
 
 export '../../../tool/corpus.dart';
+
+Future<Uint8List> imageToPng(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
+}
 
 List<File> snippetCorpusPngs() => [
   for (final file in corpusFiles(corpusVi, '.png'))
