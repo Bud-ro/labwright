@@ -4268,7 +4268,8 @@ struct lw_structure {
   lw_slice_object_ptr tunnels;
   // the color of its border
   lw_color struct_color;
-  // Computed by parse: the frame the diagram shows, which d_idx names; null where it names none
+  // Computed by parse: the frame the diagram shows, which d_idx, its high bit aside, names counting around
+  // its frames from the first; null where it has none
   const lw_object *shown;
   // of an XNode or a timed loop node, the id of the image it is drawn with
   int32_t image_res_id;

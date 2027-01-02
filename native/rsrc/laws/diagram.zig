@@ -674,6 +674,25 @@ const Shown = struct {
     }
 };
 
+const EventLabels = struct {
+    ctx: *Ctx,
+    vi: *const lw.Vi,
+
+    pub fn object(s: *EventLabels, o: *const lw.tree.Object) void {
+        if (o.class != .event_structure) return;
+        const st = o.as.structure;
+        const l = st.selector_label orelse return;
+        const shown = st.shown orelse return;
+        if (l.kind != .label and l.kind != .part) return;
+        const text = std.mem.trim(u8, l.as.part.text_rec_field.text.items(), &std.ascii.whitespace);
+        if (text.len < 2 or text[0] != '[') return;
+        const close = std.mem.findScalar(u8, text, ']') orelse return;
+        const named = std.fmt.parseInt(u32, text[1..close], 10) catch return;
+        s.ctx.judged += 1;
+        if (named != shown.as.frame.index) s.ctx.fail("event structure {d} of {d} frames with d_idx {d} shows frame {d}, but its label names frame {d}", .{ o.oid, st.frames.len, st.d_idx, shown.as.frame.index, named });
+    }
+};
+
 const PanelNames = struct {
     ctx: *Ctx,
     vi: *const lw.Vi,
@@ -1107,6 +1126,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "nets_rooted", .statement = "every wire with a source has a net, a wire that is its own net, and, in a document whose heaps name the types of their objects, a type", .check = .{ .vi = check(Nets, true) } },
     .{ .name = "structure_frames_owned", .statement = "the frames of a structure are its own, each at its place, and the frames it shows and defaults to are its own", .check = .{ .vi = check(Frames, true) } },
     .{ .name = "frame_source_nodes", .statement = "the source_nodes of a frame begin with a source node it holds as its own; each after it is a node that the frame holds as its own there, or one its objects hold or a frame of a flat sequence its objects hold, to which it refers", .check = .{ .vi = check(SourceNodes, true) } },
+    .{ .name = "event_labels_name_shown_frames", .statement = "the selector label of an event structure names, by the index in brackets that opens it, the frame the structure shows: the one its d_idx, the high bit aside, names counting around its frames from the first", .check = .{ .vi = check(EventLabels, true) }, .expect = .{ .documents = 2, .violations = 2, .reason = "a label a snippet keeps from another frame, whose picture shows the frame d_idx names; and a heap in the split form, whose d_idx is not established" } },
     .{ .name = "shown_frames_named", .statement = "the d_idx of a structure with frames, its high bit aside, names one of them", .check = .{ .vi = check(Shown, true) }, .expect = .{ .documents = 47, .violations = 137, .reason = "structures of snippets whose d_idx names a frame they do not hold; and structures of heaps in the split form, whose d_idx names no frame they hold, often one past their td_offset: what it names in that form is not established" } },
     .{ .name = "top_frames_are_diagrams", .statement = "the root of every block diagram is an object of class root whose root is a frame", .check = .{ .vi = topFrames } },
     .{ .name = "case_frames_reachable", .statement = "a case structure holds its ranges in select_range_list or select_range_list_2, never both; every range names one of its frames and, of a selector of strings, strings of its list; where it has ranges, every frame has some or is the default", .check = .{ .vi = check(CaseRanges, true) } },

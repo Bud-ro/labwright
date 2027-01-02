@@ -8524,7 +8524,8 @@ final class LwStructure extends LwView {
   /// the color of its border
   LwColor get structColor => LwColor._(address + 280, _owner);
 
-  /// Computed by parse: the frame the diagram shows, which d_idx names; null where it names none
+  /// Computed by parse: the frame the diagram shows, which d_idx, its high bit aside, names counting around its
+  /// frames from the first; null where it has none
   LwObject? get shown => _maybe(_ptr(address + 288), (p) => LwObject._(p, _owner));
 
   /// of an XNode or a timed loop node, the id of the image it is drawn with

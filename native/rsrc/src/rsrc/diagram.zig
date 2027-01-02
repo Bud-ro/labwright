@@ -422,7 +422,7 @@ fn structure(arena: std.mem.Allocator, o: *const Object) error{OutOfMemory}!void
     const frames = s.frames.items();
     for (frames, 0..) |f, k| f.as.frame.index = @intCast(k);
     // TODO: the high bit of d_idx is masked; what it means is not established.
-    s.shown = frameAt(frames, s.d_idx & shown_mask);
+    s.shown = if (frames.len == 0) null else frames[@intCast(@mod(s.d_idx & shown_mask, @as(i32, @intCast(frames.len))))];
     if (o.kind != .case_structure) return;
     const c = o.as.case_structure;
     c.default_frame = frameAt(frames, c.select_default_case);

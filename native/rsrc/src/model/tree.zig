@@ -878,7 +878,8 @@ pub const Structure = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Structure){ .shown, .image };
     node: Node = .{},
     frames: Slice(*const Object) = .empty,
-    // TODO: the frame a structure shows; not established.
+    // TODO: names the frame a structure shows, counting around its frames; why it exceeds their count in some heaps
+    // is not established.
     d_idx: i32 = 0,
     /// DRAFT: the terminal that chooses the frame that runs: a case structure's selector, an event structure's
     /// event data
@@ -889,7 +890,8 @@ pub const Structure = extern struct {
     tunnels: Slice(*const Object) = .empty,
     /// DRAFT: the color of its border
     struct_color: Color = .{},
-    /// DRAFT: the frame the diagram shows, which d_idx names; null where it names none
+    /// DRAFT: the frame the diagram shows, which d_idx, its high bit aside, names counting around its frames from
+    /// the first; null where it has none
     shown: ?*const Object = null,
     /// DRAFT: of an XNode or a timed loop node, the id of the image it is drawn with
     image_res_id: i32 = 0,

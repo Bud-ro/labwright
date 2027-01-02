@@ -2309,7 +2309,7 @@
    {"name":"selector_label","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":256,"doc":"the label that names the frame shown, on a case, disable or event structure"},
    {"name":"tunnels","type":{"slice":{"pointer":{"ref":"Object"}}},"offset":264,"doc":"the tunnels on the structure's border"},
    {"name":"struct_color","type":{"ref":"Color"},"offset":280,"doc":"the color of its border"},
-   {"name":"shown","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":288,"computed":true,"doc":"the frame the diagram shows, which d_idx names; null where it names none"},
+   {"name":"shown","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":288,"computed":true,"doc":"the frame the diagram shows, which d_idx, its high bit aside, names counting around its frames from the first; null where it has none"},
    {"name":"image_res_id","type":"i32","offset":296,"doc":"of an XNode or a timed loop node, the id of the image it is drawn with"},
    {"name":"image","type":{"pointer":{"ref":"Image"},"nullable":true},"offset":304,"computed":true,"doc":"the image of `Doc.images` that image_res_id names; null where none is named or found"}]},
   {"kind":"struct","name":"Loop","c_name":"lw_loop","size":384,"align":8,"doc":"A For Loop or a While Loop.","members":[

@@ -252,8 +252,7 @@ fn hide(rows: []Row) void {
                 const st = o.as.structure;
                 const frames = st.frames.items();
                 if (frames.len >= 2 and isFramed(o) and geometry.isPositive(o.area)) {
-                    // TODO: where d_idx names no frame, which frame LabVIEW shows is not established; the first is.
-                    const shown = st.shown orelse frames[0];
+                    const shown = st.shown.?;
                     for (rows[k + 1 .. row.end], k + 1..) |r, at| {
                         if (r.parent == k and r.object.class == .frame and r.object != shown) hideSubtree(rows, @intCast(at));
                     }
