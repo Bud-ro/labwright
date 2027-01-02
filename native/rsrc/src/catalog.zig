@@ -2216,6 +2216,13 @@ pub const type_glyphs = [_]TypeGlyph{
         "    g   g     " ++
         "    ggggg     " ++
         "              " },
+    .{ .code = .measure_data, .ink = .time_stamp, .letters = "   ggggggg    " ++
+        "    g   g     " ++
+        "     g g      " ++
+        "     ggg      " ++
+        "    ggggg     " ++
+        "   ggggggg    " ++
+        "   ggggggg    " },
     .{ .code = .array, .ink = .none, .dims = 1, .letters = "              " ++
         "              " ++
         "   ggg  ggg   " ++
