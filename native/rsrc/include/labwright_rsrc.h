@@ -52,6 +52,8 @@ typedef struct lw_slice_catalog_wire_band lw_slice_catalog_wire_band;
 typedef struct lw_catalog_pen lw_catalog_pen;
 typedef struct lw_catalog_class_pens lw_catalog_class_pens;
 typedef struct lw_catalog_attachment_arrow lw_catalog_attachment_arrow;
+typedef struct lw_slice_catalog_known_color lw_slice_catalog_known_color;
+typedef struct lw_slice_catalog_form lw_slice_catalog_form;
 typedef struct lw_catalog lw_catalog;
 typedef struct lw_version lw_version;
 typedef struct lw_slice_type lw_slice_type;
@@ -95,6 +97,8 @@ typedef struct lw_catalog_system_color lw_catalog_system_color;
 typedef struct lw_catalog_function_icon lw_catalog_function_icon;
 typedef struct lw_catalog_pattern lw_catalog_pattern;
 typedef struct lw_catalog_wire_band lw_catalog_wire_band;
+typedef struct lw_catalog_known_color lw_catalog_known_color;
+typedef struct lw_catalog_form lw_catalog_form;
 typedef struct lw_slice_stamp lw_slice_stamp;
 typedef struct lw_settings lw_settings;
 typedef struct lw_vi_types lw_vi_types;
@@ -1184,6 +1188,41 @@ typedef enum lw_wire_dot : uint8_t {
   LW_WIRE_DOT_ZIGZAG_CENTER = 6,
 } lw_wire_dot;
 
+typedef enum lw_paint_part : uint8_t {
+  // all of the object that no other row of it paints
+  LW_PAINT_PART_WHOLE = 0,
+  // the box behind a label's text
+  LW_PAINT_PART_BACKING = 1,
+  // a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a strip or
+  // a row of a node drawn as rows, in `rect`, in `color` where it is not the default
+  LW_PAINT_PART_TEXT = 2,
+  // the arrow from a label to the object it is attached to
+  LW_PAINT_PART_ARROW = 3,
+  // `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
+  // wire, before it, a run of its margin in the background beneath it
+  LW_PAINT_PART_FILL = 4,
+  // a further cell in which an array under a constant shows an element, `rect`: the rows of its element
+  // control, the object, painted again moved from the element's area to `rect`, those painted in the color of
+  // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
+  // element of the constant's value
+  LW_PAINT_PART_ELEMENT = 5,
+  // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
+  // which its express part stores
+  LW_PAINT_PART_ICON = 6,
+  // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
+  // of its whole row
+  LW_PAINT_PART_FUNCTION_ICON = 7,
+  // the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
+  // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
+  // Server Reference
+  LW_PAINT_PART_PICTURE = 8,
+  // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
+  // in `color`
+  LW_PAINT_PART_PATTERN = 9,
+  // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+  LW_PAINT_PART_IMAGE = 10,
+} lw_paint_part;
+
 // The language of the LabVIEW that saved a file.
 typedef enum lw_region : uint16_t {
   LW_REGION_US = 0,
@@ -1618,47 +1657,6 @@ typedef uint32_t lw_data_space_flags;
 #define LW_DATA_SPACE_FLAGS_HIGH 0x7fff0000u
 #define LW_DATA_SPACE_FLAGS_HIGH_SHIFT 16
 
-typedef enum lw_paint_part : uint8_t {
-  // all of the object that no other row of it paints
-  LW_PAINT_PART_WHOLE = 0,
-  // the box behind a label's text
-  LW_PAINT_PART_BACKING = 1,
-  // a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a strip or
-  // a row of a node drawn as rows, in `rect`, in `color` where it is not the default
-  LW_PAINT_PART_TEXT = 2,
-  // the arrow from a label to the object it is attached to
-  LW_PAINT_PART_ARROW = 3,
-  // `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
-  // wire, before it, a run of its margin in the background beneath it
-  LW_PAINT_PART_FILL = 4,
-  // the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-  // terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row
-  // k of its h rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where
-  // the flags say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w -
-  // 1
-  LW_PAINT_PART_ROW_ARROW = 5,
-  // a further cell in which an array under a constant shows an element, `rect`: the rows of its element
-  // control, the object, painted again moved from the element's area to `rect`, those painted in the color of
-  // the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
-  // element of the constant's value
-  LW_PAINT_PART_ELEMENT = 6,
-  // the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
-  // which its express part stores
-  LW_PAINT_PART_ICON = 7,
-  // a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
-  // of its whole row
-  LW_PAINT_PART_FUNCTION_ICON = 8,
-  // the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
-  // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
-  // Server Reference
-  LW_PAINT_PART_PICTURE = 9,
-  // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
-  // in `color`
-  LW_PAINT_PART_PATTERN = 10,
-  // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  LW_PAINT_PART_IMAGE = 11,
-} lw_paint_part;
-
 typedef uint32_t lw_paint_flags;
 // inside the frame a disable structure shows disabled
 #define LW_PAINT_FLAGS_DISABLED 0x1u
@@ -1671,16 +1669,14 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_LABEL 0x8u
 // a disable structure that shows a disabled frame
 #define LW_PAINT_FLAGS_SHOWS_DISABLED 0x10u
-// a row arrow of the shape version 23.3 of LabVIEW and later draw
-#define LW_PAINT_FLAGS_ROUNDED 0x20u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x40u
+#define LW_PAINT_FLAGS_CELL 0x20u
 // a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one
 // line centered in it, as the code of a formula or script node
-#define LW_PAINT_FLAGS_LINES 0x80u
-#define LW_PAINT_FLAGS_UNUSED_8 0xffffff00u
-#define LW_PAINT_FLAGS_UNUSED_8_SHIFT 8
+#define LW_PAINT_FLAGS_LINES 0x40u
+#define LW_PAINT_FLAGS_UNUSED_7 0xffffff80u
+#define LW_PAINT_FLAGS_UNUSED_7_SHIFT 7
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -2310,6 +2306,16 @@ struct lw_catalog_attachment_arrow {
   int16_t head_notch;
 };
 
+struct lw_slice_catalog_known_color {
+  const lw_catalog_known_color *ptr;
+  size_t len;
+};
+
+struct lw_slice_catalog_form {
+  const lw_catalog_form *ptr;
+  size_t len;
+};
+
 // The catalog's rows, each a struct with the members of the catalog's row type.
 struct lw_catalog {
   // the fields of objects that hold other than numbers written in the fewest bytes
@@ -2365,6 +2371,10 @@ struct lw_catalog {
   lw_catalog_class_pens default_pens;
   // the outline of the arrow from a label to what it is attached to
   lw_catalog_attachment_arrow attachment_arrow;
+  // the colors the paint list paints that pictures also show drawn in other colors, with those colors
+  lw_slice_catalog_known_color known_colors;
+  // the other forms pictures show rows of the paint list in
+  lw_slice_catalog_form forms;
 };
 
 // A LabVIEW version, as LabVIEW numbers its builds.
@@ -2696,13 +2706,12 @@ struct lw_catalog_system_color {
 };
 
 // The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the
-// prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a
-// file of `from_major` or later. A PNG file, transparent outside the picture.
+// prim_res_id `function`, and the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`. A
+// PNG file, transparent outside the picture.
 struct lw_catalog_function_icon {
   uint32_t function;
   uint32_t obj_flags;
   uint32_t obj_flags_mask;
-  uint8_t from_major;
   lw_slice_u8 png;
 };
 
@@ -2736,6 +2745,24 @@ struct lw_catalog_wire_band {
   lw_wire_dot dot;
   lw_wire_dot ring;
   lw_wire_dot center;
+};
+
+// A color, 0xRRGGBB, the paint list paints that pictures also show drawn in each color of `drawn`; a color
+// may have more than one row.
+struct lw_catalog_known_color {
+  uint32_t color;
+  lw_slice_u32 drawn;
+};
+
+// Another form pictures show a row of the paint list in, of the row whose `part`, `pattern` or
+// `function_icon`, and `icon` are those given: the row `other` of `patterns` for a pattern, of `pictures` for
+// a function icon, placed `left` and `top` pixels from the top left of the row's rect.
+struct lw_catalog_form {
+  lw_paint_part part;
+  uint16_t icon;
+  uint16_t other;
+  int16_t left;
+  int16_t top;
 };
 
 struct lw_slice_stamp {
@@ -3596,11 +3623,10 @@ struct lw_paint {
   // registers, the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes`
   // draws; empty where the row shows the value of a constant, or where the label names no text
   lw_slice_u8 text;
-  // the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
-  // letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire
-  // carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of
-  // the background of a formula or script node, or of the body of another object; the default where the row
-  // takes none
+  // the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its letters `g`; of
+  // a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole
+  // row, that of the border of a node drawn as rows, of the interior of a structure, of the background of a
+  // formula or script node, or of the body of another object; the default where the row takes none
   lw_color color;
 };
 
@@ -4903,6 +4929,7 @@ static_assert(sizeof(lw_icon_offset_axis) == 1, "lw_icon_offset_axis");
 static_assert(sizeof(lw_wire_look) == 1, "lw_wire_look");
 static_assert(sizeof(lw_wire_fill) == 1, "lw_wire_fill");
 static_assert(sizeof(lw_wire_dot) == 1, "lw_wire_dot");
+static_assert(sizeof(lw_paint_part) == 1, "lw_paint_part");
 static_assert(sizeof(lw_region) == 2, "lw_region");
 static_assert(sizeof(lw_vi_heap_form) == 4, "lw_vi_heap_form");
 static_assert(sizeof(lw_version_stage) == 1, "lw_version_stage");
@@ -4925,7 +4952,6 @@ static_assert(sizeof(lw_link_kind) == 4, "lw_link_kind");
 static_assert(sizeof(lw_llb_member_kind) == 4, "lw_llb_member_kind");
 static_assert(sizeof(lw_measure_flavor) == 2, "lw_measure_flavor");
 static_assert(sizeof(lw_data_space_flags) == 4, "lw_data_space_flags");
-static_assert(sizeof(lw_paint_part) == 1, "lw_paint_part");
 static_assert(sizeof(lw_paint_flags) == 4, "lw_paint_flags");
 static_assert(sizeof(lw_font_weight) == 2, "lw_font_weight");
 static_assert(sizeof(lw_type_function_connector) == 2, "lw_type_function_connector");
@@ -5085,7 +5111,15 @@ static_assert(offsetof(lw_catalog_attachment_arrow, shaft_stop) == 2, "lw_catalo
 static_assert(offsetof(lw_catalog_attachment_arrow, head_length) == 4, "lw_catalog_attachment_arrow.head_length");
 static_assert(offsetof(lw_catalog_attachment_arrow, head_half_width) == 6, "lw_catalog_attachment_arrow.head_half_width");
 static_assert(offsetof(lw_catalog_attachment_arrow, head_notch) == 8, "lw_catalog_attachment_arrow.head_notch");
-static_assert(sizeof(lw_catalog) == 408, "lw_catalog");
+static_assert(sizeof(lw_slice_catalog_known_color) == 16, "lw_slice_catalog_known_color");
+static_assert(alignof(lw_slice_catalog_known_color) == 8, "lw_slice_catalog_known_color");
+static_assert(offsetof(lw_slice_catalog_known_color, ptr) == 0, "lw_slice_catalog_known_color.ptr");
+static_assert(offsetof(lw_slice_catalog_known_color, len) == 8, "lw_slice_catalog_known_color.len");
+static_assert(sizeof(lw_slice_catalog_form) == 16, "lw_slice_catalog_form");
+static_assert(alignof(lw_slice_catalog_form) == 8, "lw_slice_catalog_form");
+static_assert(offsetof(lw_slice_catalog_form, ptr) == 0, "lw_slice_catalog_form.ptr");
+static_assert(offsetof(lw_slice_catalog_form, len) == 8, "lw_slice_catalog_form.len");
+static_assert(sizeof(lw_catalog) == 440, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5113,6 +5147,8 @@ static_assert(offsetof(lw_catalog, pattern_light_tone) == 336, "lw_catalog.patte
 static_assert(offsetof(lw_catalog, wire_bands) == 344, "lw_catalog.wire_bands");
 static_assert(offsetof(lw_catalog, default_pens) == 360, "lw_catalog.default_pens");
 static_assert(offsetof(lw_catalog, attachment_arrow) == 392, "lw_catalog.attachment_arrow");
+static_assert(offsetof(lw_catalog, known_colors) == 408, "lw_catalog.known_colors");
+static_assert(offsetof(lw_catalog, forms) == 424, "lw_catalog.forms");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");
@@ -5305,7 +5341,6 @@ static_assert(alignof(lw_catalog_function_icon) == 8, "lw_catalog_function_icon"
 static_assert(offsetof(lw_catalog_function_icon, function) == 0, "lw_catalog_function_icon.function");
 static_assert(offsetof(lw_catalog_function_icon, obj_flags) == 4, "lw_catalog_function_icon.obj_flags");
 static_assert(offsetof(lw_catalog_function_icon, obj_flags_mask) == 8, "lw_catalog_function_icon.obj_flags_mask");
-static_assert(offsetof(lw_catalog_function_icon, from_major) == 12, "lw_catalog_function_icon.from_major");
 static_assert(offsetof(lw_catalog_function_icon, png) == 16, "lw_catalog_function_icon.png");
 static_assert(sizeof(lw_catalog_pattern) == 32, "lw_catalog_pattern");
 static_assert(alignof(lw_catalog_pattern) == 8, "lw_catalog_pattern");
@@ -5324,6 +5359,17 @@ static_assert(offsetof(lw_catalog_wire_band, inner) == 8, "lw_catalog_wire_band.
 static_assert(offsetof(lw_catalog_wire_band, dot) == 9, "lw_catalog_wire_band.dot");
 static_assert(offsetof(lw_catalog_wire_band, ring) == 10, "lw_catalog_wire_band.ring");
 static_assert(offsetof(lw_catalog_wire_band, center) == 11, "lw_catalog_wire_band.center");
+static_assert(sizeof(lw_catalog_known_color) == 24, "lw_catalog_known_color");
+static_assert(alignof(lw_catalog_known_color) == 8, "lw_catalog_known_color");
+static_assert(offsetof(lw_catalog_known_color, color) == 0, "lw_catalog_known_color.color");
+static_assert(offsetof(lw_catalog_known_color, drawn) == 8, "lw_catalog_known_color.drawn");
+static_assert(sizeof(lw_catalog_form) == 10, "lw_catalog_form");
+static_assert(alignof(lw_catalog_form) == 2, "lw_catalog_form");
+static_assert(offsetof(lw_catalog_form, part) == 0, "lw_catalog_form.part");
+static_assert(offsetof(lw_catalog_form, icon) == 2, "lw_catalog_form.icon");
+static_assert(offsetof(lw_catalog_form, other) == 4, "lw_catalog_form.other");
+static_assert(offsetof(lw_catalog_form, left) == 6, "lw_catalog_form.left");
+static_assert(offsetof(lw_catalog_form, top) == 8, "lw_catalog_form.top");
 static_assert(sizeof(lw_slice_stamp) == 16, "lw_slice_stamp");
 static_assert(alignof(lw_slice_stamp) == 8, "lw_slice_stamp");
 static_assert(offsetof(lw_slice_stamp, ptr) == 0, "lw_slice_stamp.ptr");

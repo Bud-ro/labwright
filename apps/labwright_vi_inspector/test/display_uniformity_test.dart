@@ -1100,6 +1100,6 @@ void main() {
 }
 
 String _canonical(int r, int g, int b) {
-  final c = BdColorAlias.canonicalRgb(r << 16 | g << 8 | b);
+  final c = BdColors.canonicalRgb(r << 16 | g << 8 | b);
   return '${c >> 16 & 0xff},${c >> 8 & 0xff},${c & 0xff}';
 }

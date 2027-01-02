@@ -77,7 +77,7 @@ fn labels(comptime check: LabelCheck) fn (*Ctx, []const u8, lw.Doc.ParseError!*c
     return struct {
         fn run(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
             const f = snippets.framed(ctx, bytes, parsed) orelse return ctx.skip();
-            const paints = f.vi.block_diagram.paint.items();
+            const paints = f.paints;
             if (f.frame == .none) return ctx.skip();
             const ox = f.ox;
             const oy = f.oy;

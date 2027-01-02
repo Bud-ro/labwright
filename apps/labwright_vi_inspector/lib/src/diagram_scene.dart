@@ -515,7 +515,6 @@ final class _SceneBuilder {
           !flags.glyph &&
           p.part != LwPaintPart.fill &&
           p.part != LwPaintPart.pattern &&
-          p.part != LwPaintPart.rowArrow &&
           p.part != LwPaintPart.element &&
           o.drawRect == null) {
         o.drawRect = sceneRect(p.rect);

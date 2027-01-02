@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -165,22 +166,30 @@ void main() {
           raster = await render(style);
           result = await compare(raster);
         }
+        final formed = await compare(await render(style.withOtherForms()));
         reference.image.dispose();
         final reg = result.registration;
         final w = result.reference.width;
         final refB = result.referenceRgba;
-        final ourB = (await result.fitted.toByteData())!.buffer.asUint8List();
+        final renders = [
+          for (final r in [result, formed])
+            (await r.fitted.toByteData())!.buffer.asUint8List(),
+        ];
         for (final (label, x0, y0, bw, bh) in expected[name]!) {
-          var diff = 0;
-          for (var y = y0; y < y0 + bh; y++) {
-            for (var x = x0; x < x0 + bw; x++) {
-              final rx = (x - raster.content.left + reg.dx).round();
-              final ry = (y - raster.content.top + reg.dy).round();
-              final i = (ry * w + rx) * 4;
-              final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
-              final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
-              if (!BdColorAlias.sameColor(ref, our)) diff++;
+          var diff = 1 << 30;
+          for (final ourB in renders) {
+            var d = 0;
+            for (var y = y0; y < y0 + bh; y++) {
+              for (var x = x0; x < x0 + bw; x++) {
+                final rx = (x - raster.content.left + reg.dx).round();
+                final ry = (y - raster.content.top + reg.dy).round();
+                final i = (ry * w + rx) * 4;
+                final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
+                final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
+                if (!BdColors.sameColor(ref, our)) d++;
+              }
             }
+            diff = math.min(diff, d);
           }
           expect(diff, 0, reason: name + ' ' + label + ' chrome');
         }
@@ -258,7 +267,7 @@ void main() {
                 if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
                 final i = (ry * w + rx) * 4;
                 total++;
-                if (BdColorAlias.sameColor(rgb(refB, i), rgb(ourB, i))) same++;
+                if (BdColors.sameColor(rgb(refB, i), rgb(ourB, i))) same++;
               }
             }
           }
@@ -294,25 +303,35 @@ void main() {
         final bytes = f.readAsBytesSync();
         final table = tablesOfPng(bytes)!;
         final scene = BdScene(table);
-        final raster = (await rasterizeBlockDiagram(
-          table,
-          scale: 1.0,
-          margin: 2,
-          scene: scene,
-        ))!;
+        Future<BdRaster> render(BdRenderStyle style) async =>
+            (await rasterizeBlockDiagram(
+              table,
+              scale: 1.0,
+              margin: 2,
+              scene: scene,
+              style: style,
+            ))!;
+        final raster = await render(const BdRenderStyle());
         final reference = await decodeReferenceImage(bytes);
-        final result = await compareToReference(
-          raster.image,
+        Future<BdOracleResult> compare(BdRaster r) => compareToReference(
+          r.image,
           reference.image,
-          lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(scene, raster),
-          exactRects: bdFunctionIconRects(scene, raster),
+          lockScale: 1.0 / r.scale,
+          anchorRects: bdStructureAnchorRects(scene, r),
+          exactRects: bdFunctionIconRects(scene, r),
+        );
+        final result = await compare(raster);
+        final formed = await compare(
+          await render(const BdRenderStyle().withOtherForms()),
         );
         reference.image.dispose();
         final reg = result.registration;
         final w = result.reference.width;
         final refB = result.referenceRgba;
-        final ourB = (await result.fitted.toByteData())!.buffer.asUint8List();
+        final renders = [
+          for (final r in [result, formed])
+            (await r.fitted.toByteData())!.buffer.asUint8List(),
+        ];
         for (final (dataType, indicator) in expected[name]!) {
           var bestDiff = 1 << 30;
           for (final o in scene.drawable) {
@@ -327,18 +346,22 @@ void main() {
               continue;
             }
             final top = b.top.toInt(), left = b.left.toInt();
-            var diff = 0;
-            for (var y = top; y < top + _terminalArtHeight; y++) {
-              for (var x = left; x < left + _terminalArtWidth; x++) {
-                final rx = (x - raster.content.left + reg.dx).round();
-                final ry = (y - raster.content.top + reg.dy).round();
-                final i = (ry * w + rx) * 4;
-                final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
-                final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
-                if (!BdColorAlias.sameColor(ref, our)) diff++;
+            for (final ourB in renders) {
+              var diff = 0;
+              for (var y = top; y < top + _terminalArtHeight; y++) {
+                for (var x = left; x < left + _terminalArtWidth; x++) {
+                  final rx = (x - raster.content.left + reg.dx).round();
+                  final ry = (y - raster.content.top + reg.dy).round();
+                  final i = (ry * w + rx) * 4;
+                  final ref =
+                      (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
+                  final our =
+                      (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
+                  if (!BdColors.sameColor(ref, our)) diff++;
+                }
               }
+              if (diff < bestDiff) bestDiff = diff;
             }
-            if (diff < bestDiff) bestDiff = diff;
           }
           expect(
             bestDiff,

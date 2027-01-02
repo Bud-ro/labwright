@@ -1628,6 +1628,56 @@ enum LwWireDot {
   static LwWireDot of(int value) => values[value];
 }
 
+enum LwPaintPart {
+  /// all of the object that no other row of it paints
+  whole,
+
+  /// the box behind a label's text
+  backing,
+
+  /// a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a strip or
+  /// a row of a node drawn as rows, in `rect`, in `color` where it is not the default
+  text,
+
+  /// the arrow from a label to the object it is attached to
+  arrow,
+
+  /// `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
+  /// wire, before it, a run of its margin in the background beneath it
+  fill,
+
+  /// a further cell in which an array under a constant shows an element, `rect`: the rows of its element
+  /// control, the object, painted again moved from the element's area to `rect`, those painted in the color of
+  /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
+  /// element of the constant's value
+  element,
+
+  /// the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
+  /// which its express part stores
+  icon,
+
+  /// a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
+  /// of its whole row
+  functionIcon,
+
+  /// the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
+  /// terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
+  /// Server Reference
+  picture,
+
+  /// the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
+  /// in `color`
+  pattern,
+
+  /// the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+  image,
+  ;
+
+  int get value => index;
+
+  static LwPaintPart of(int value) => values[value];
+}
+
 /// The language of the LabVIEW that saved a file. Values not named here are kept as they are.
 extension type const LwRegion(int value) {
   static const us = LwRegion(0);
@@ -2311,62 +2361,6 @@ extension type const LwDataSpaceFlags(int bits) {
   int get high => bits >> 16 & 32767;
 }
 
-enum LwPaintPart {
-  /// all of the object that no other row of it paints
-  whole,
-
-  /// the box behind a label's text
-  backing,
-
-  /// a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a strip or
-  /// a row of a node drawn as rows, in `rect`, in `color` where it is not the default
-  text,
-
-  /// the arrow from a label to the object it is attached to
-  arrow,
-
-  /// `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or of a
-  /// wire, before it, a run of its margin in the background beneath it
-  fill,
-
-  /// the arrow pointing right that a row of a property, invoke or expanded node draws at the end its terminal's
-  /// wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row k of its h
-  /// rows from the top min(k + 1, h - k, w) pixels wide from its left, w the width of `rect`; where the flags
-  /// say `rounded`, its middle row w pixels wide, its top and bottom rows 1 and the rows between w - 1
-  rowArrow,
-
-  /// a further cell in which an array under a constant shows an element, `rect`: the rows of its element
-  /// control, the object, painted again moved from the element's area to `rect`, those painted in the color of
-  /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
-  /// element of the constant's value
-  element,
-
-  /// the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`,
-  /// which its express part stores
-  icon,
-
-  /// a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place
-  /// of its whole row
-  functionIcon,
-
-  /// the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
-  /// terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
-  /// Server Reference
-  picture,
-
-  /// the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
-  /// in `color`
-  pattern,
-
-  /// the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
-  image,
-  ;
-
-  int get value => index;
-
-  static LwPaintPart of(int value) => values[value];
-}
-
 extension type const LwPaintFlags(int bits) {
   /// inside the frame a disable structure shows disabled
   bool get disabled => bits & 1 != 0;
@@ -2385,17 +2379,14 @@ extension type const LwPaintFlags(int bits) {
   /// a disable structure that shows a disabled frame
   bool get showsDisabled => bits & 16 != 0;
 
-  /// a row arrow of the shape version 23.3 of LabVIEW and later draw
-  bool get rounded => bits & 32 != 0;
-
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 64 != 0;
+  bool get cell => bits & 32 != 0;
 
   /// a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one
   /// line centered in it, as the code of a formula or script node
-  bool get lines => bits & 128 != 0;
-  int get unused8 => bits >> 8 & 16777215;
+  bool get lines => bits & 64 != 0;
+  int get unused7 => bits >> 7 & 33554431;
 }
 
 /// Values not named here are kept as they are.
@@ -3170,6 +3161,8 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct wireBands;
   external LwCatalogClassPensStruct defaultPens;
   external LwCatalogAttachmentArrowStruct attachmentArrow;
+  external LwSliceStruct knownColors;
+  external LwSliceStruct forms;
 }
 
 /// The catalog's rows, each a struct with the members of the catalog's row type.
@@ -3265,6 +3258,13 @@ final class LwCatalog extends LwView {
   /// the outline of the arrow from a label to what it is attached to
   LwCatalogAttachmentArrow get attachmentArrow => LwCatalogAttachmentArrow._(address + 392, _owner);
 
+  /// the colors the paint list paints that pictures also show drawn in other colors, with those colors
+  List<LwCatalogKnownColor> get knownColors =>
+      LwSlice<LwCatalogKnownColor>._(address + 408, 24, LwCatalogKnownColor._, _owner);
+
+  /// the other forms pictures show rows of the paint list in
+  List<LwCatalogForm> get forms => LwSlice<LwCatalogForm>._(address + 424, 10, LwCatalogForm._, _owner);
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('fields', _refs('CatalogField', fields)),
@@ -3293,6 +3293,8 @@ final class LwCatalog extends LwView {
     ('wire_bands', _refs('CatalogWireBand', wireBands)),
     ('default_pens', _ref('CatalogClassPens', defaultPens)),
     ('attachment_arrow', _ref('CatalogAttachmentArrow', attachmentArrow)),
+    ('known_colors', _refs('CatalogKnownColor', knownColors)),
+    ('forms', _refs('CatalogForm', forms)),
   ];
 }
 
@@ -4153,21 +4155,18 @@ final class LwCatalogFunctionIconStruct extends Struct {
   external int objFlags;
   @Uint32()
   external int objFlagsMask;
-  @Uint8()
-  external int fromMajor;
   external LwSliceStruct png;
 }
 
 /// The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the
-/// prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a
-/// file of `from_major` or later. A PNG file, transparent outside the picture.
+/// prim_res_id `function`, and the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`. A
+/// PNG file, transparent outside the picture.
 final class LwCatalogFunctionIcon extends LwView {
   LwCatalogFunctionIcon._(super.address, super.owner) : super._();
 
   int get function => _u32(address);
   int get objFlags => _u32(address + 4);
   int get objFlagsMask => _u32(address + 8);
-  int get fromMajor => _u8(address + 12);
   Uint8List get png => _u8s(address + 16, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -4175,7 +4174,6 @@ final class LwCatalogFunctionIcon extends LwView {
     ('function', function),
     ('obj_flags', objFlags),
     ('obj_flags_mask', objFlagsMask),
-    ('from_major', fromMajor),
     ('png', png),
   ];
 }
@@ -4268,6 +4266,59 @@ final class LwCatalogWireBand extends LwView {
     ('dot', dot),
     ('ring', ring),
     ('center', center),
+  ];
+}
+
+final class LwCatalogKnownColorStruct extends Struct {
+  @Uint32()
+  external int color;
+  external LwSliceStruct drawn;
+}
+
+/// A color, 0xRRGGBB, the paint list paints that pictures also show drawn in each color of `drawn`; a color
+/// may have more than one row.
+final class LwCatalogKnownColor extends LwView {
+  LwCatalogKnownColor._(super.address, super.owner) : super._();
+
+  int get color => _u32(address);
+  Uint32List get drawn => _u32s(address + 8, _owner);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('color', color), ('drawn', drawn)];
+}
+
+final class LwCatalogFormStruct extends Struct {
+  @Uint8()
+  external int part;
+  @Uint16()
+  external int icon;
+  @Uint16()
+  external int other;
+  @Int16()
+  external int left;
+  @Int16()
+  external int top;
+}
+
+/// Another form pictures show a row of the paint list in, of the row whose `part`, `pattern` or
+/// `function_icon`, and `icon` are those given: the row `other` of `patterns` for a pattern, of `pictures`
+/// for a function icon, placed `left` and `top` pixels from the top left of the row's rect.
+final class LwCatalogForm extends LwView {
+  LwCatalogForm._(super.address, super.owner) : super._();
+
+  LwPaintPart get part => LwPaintPart.of(_u8(address));
+  int get icon => _u16(address + 2);
+  int get other => _u16(address + 4);
+  int get left => _i16(address + 6);
+  int get top => _i16(address + 8);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [
+    ('part', part),
+    ('icon', icon),
+    ('other', other),
+    ('left', left),
+    ('top', top),
   ];
 }
 
@@ -6748,11 +6799,10 @@ final class LwPaint extends LwView {
   /// where the row shows the value of a constant, or where the label names no text
   String get text => _text(address + 56);
 
-  /// the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
-  /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire
-  /// carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of
-  /// the background of a formula or script node, or of the body of another object; the default where the row
-  /// takes none
+  /// the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its letters `g`; of a
+  /// wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole row,
+  /// that of the border of a node drawn as rows, of the interior of a structure, of the background of a formula
+  /// or script node, or of the body of another object; the default where the row takes none
   LwColor get color => LwColor._(address + 72, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
@@ -10180,6 +10230,8 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'CatalogFunctionIcon' => LwCatalogFunctionIcon._(address, owner).memberValues,
   'CatalogPattern' => LwCatalogPattern._(address, owner).memberValues,
   'CatalogWireBand' => LwCatalogWireBand._(address, owner).memberValues,
+  'CatalogKnownColor' => LwCatalogKnownColor._(address, owner).memberValues,
+  'CatalogForm' => LwCatalogForm._(address, owner).memberValues,
   'Settings' => LwSettings._(address, owner).memberValues,
   'ViTypes' => LwViTypes._(address, owner).memberValues,
   'Panel' => LwPanel._(address, owner).memberValues,
@@ -10385,6 +10437,8 @@ Map<String, int> get lwStructSizes => {
   'CatalogFunctionIcon': sizeOf<LwCatalogFunctionIconStruct>(),
   'CatalogPattern': sizeOf<LwCatalogPatternStruct>(),
   'CatalogWireBand': sizeOf<LwCatalogWireBandStruct>(),
+  'CatalogKnownColor': sizeOf<LwCatalogKnownColorStruct>(),
+  'CatalogForm': sizeOf<LwCatalogFormStruct>(),
   'Settings': sizeOf<LwSettingsStruct>(),
   'ViTypes': sizeOf<LwViTypesStruct>(),
   'Panel': sizeOf<LwPanelStruct>(),

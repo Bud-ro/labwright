@@ -280,9 +280,9 @@ ImageComparison compareRgba(Uint8List a, Uint8List b, int width, int height) {
     final dg = (a[i + 1] - b[i + 1]).abs();
     final db = (a[i + 2] - b[i + 2]).abs();
     sum += dr + dg + db;
-    if (!BdColorAlias.sameColor(
-      (a[i] << 16) | (a[i + 1] << 8) | a[i + 2],
+    if (!BdColors.sameColor(
       (b[i] << 16) | (b[i + 1] << 8) | b[i + 2],
+      (a[i] << 16) | (a[i + 1] << 8) | a[i + 2],
     )) {
       changed++;
     }
@@ -1133,7 +1133,7 @@ extension _InkSnap on BdRegistration {
         if (rgb == 0xffffff) continue;
         allCount++;
         if (exact != null && exact[y * renderWidth + x] != 0) exactCount++;
-        if (BdColorAlias.canonicalRgb(rgb) == BdColorAlias.nodeInk.canonical) {
+        if (BdColors.canonicalRgb(rgb) == BdColors.nodeInk) {
           blackCount++;
         }
       }
@@ -1160,10 +1160,10 @@ extension _InkSnap on BdRegistration {
             (renderRgba[i + 1] << 8) |
             renderRgba[i + 2];
         if (rgb == 0xffffff) continue;
-        final canonical = BdColorAlias.canonicalRgb(rgb);
+        final canonical = BdColors.canonicalRgb(rgb);
         final take = switch (tier) {
           _InkSnapTier.exact => exact![y * renderWidth + x] != 0,
-          _InkSnapTier.black => canonical == BdColorAlias.nodeInk.canonical,
+          _InkSnapTier.black => canonical == BdColors.nodeInk,
           _InkSnapTier.all => true,
         };
         if (!take) continue;
@@ -1185,7 +1185,7 @@ extension _InkSnap on BdRegistration {
             (referenceRgba[r] << 16) |
             (referenceRgba[r + 1] << 8) |
             referenceRgba[r + 2];
-        if (BdColorAlias.canonicalRgb(rgb) == colors[c]) hits++;
+        if (BdColors.canonicalRgb(rgb) == colors[c]) hits++;
       }
       return hits;
     }

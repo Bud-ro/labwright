@@ -7,8 +7,8 @@ const std = @import("std");
 const Bytes = @import("model/slice.zig").Bytes;
 const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
+const Paint = @import("model/geometry.zig").Paint;
 const Type = @import("model/types.zig").Type;
-const Version = @import("model/versions.zig").Version;
 
 /// DRAFT: The id of a field of an object.
 pub const FieldId = enum(u16) {
@@ -1264,18 +1264,17 @@ pub const icon_offsets = [_]IconOffset{
 };
 
 /// DRAFT: The picture LabVIEW draws for the nodes of a built-in function that have the facts of the row: the
-/// prim_res_id `function`; the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`; and a file
-/// of `from_major` or later. A PNG file, transparent outside the picture.
+/// prim_res_id `function`, and the bits of its obj_flags that `obj_flags_mask` holds equal to `obj_flags`. A PNG
+/// file, transparent outside the picture.
 pub const FunctionIcon = struct {
     function: u32,
     obj_flags: u32 = 0,
     obj_flags_mask: u32 = 0,
-    from_major: u8 = 0,
     png: Bytes,
 };
 
-/// DRAFT: Of the rows whose facts a node has, LabVIEW draws that of the most bits in `obj_flags_mask`, then of the
-/// greatest `from_major`.
+/// DRAFT: Of the rows whose facts a node has, LabVIEW draws that of the most bits in `obj_flags_mask`, the last of
+/// those.
 pub const function_icons = [_]FunctionIcon{
     .{ .function = 1045, .png = .of(@embedFile("icons/1045.png")) },
     .{ .function = 1046, .png = .of(@embedFile("icons/1046.png")) },
@@ -1392,7 +1391,6 @@ pub const function_icons = [_]FunctionIcon{
     .{ .function = 1533, .png = .of(@embedFile("icons/1533.png")) },
     .{ .function = 1534, .png = .of(@embedFile("icons/1534.png")) },
     .{ .function = 1535, .png = .of(@embedFile("icons/1535.png")) },
-    .{ .function = 1535, .from_major = 18, .png = .of(@embedFile("icons/1535_from18.png")) },
     .{ .function = 1537, .png = .of(@embedFile("icons/1537.png")) },
     .{ .function = 1538, .png = .of(@embedFile("icons/1538.png")) },
     .{ .function = 1539, .png = .of(@embedFile("icons/1539.png")) },
@@ -1490,7 +1488,6 @@ pub const function_icons = [_]FunctionIcon{
     .{ .function = 8065, .png = .of(@embedFile("icons/8065.png")) },
     .{ .function = 8068, .png = .of(@embedFile("icons/8068.png")) },
     .{ .function = 8070, .png = .of(@embedFile("icons/8070.png")) },
-    .{ .function = 8070, .from_major = 13, .png = .of(@embedFile("icons/8070_from13.png")) },
     .{ .function = 8070, .obj_flags = 0x04000000, .obj_flags_mask = 0x04000000, .png = .of(@embedFile("icons/8070_read_lines.png")) },
     .{ .function = 8073, .png = .of(@embedFile("icons/8073.png")) },
     .{ .function = 8074, .png = .of(@embedFile("icons/8074.png")) },
@@ -1596,8 +1593,7 @@ pub fn growNode(class: Object.Class) ?GrowNode {
 pub const grow_row_height = 8;
 
 /// DRAFT: A piece of the picture LabVIEW composes for a node of a class `grow_nodes` lists, over its area filled in
-/// its `icon_fills` color and under its border, from the greatest `from_major` of the class's pieces not past the
-/// file's: the pattern of `width` and `letters`, `g` in `grow_gray`, or where `glyph` the picture `type_glyphs` gives
+/// its `icon_fills` color and under its border: the pattern of `width` and `letters`, `g` in `grow_gray`, or where `glyph` the picture `type_glyphs` gives
 /// for the row's type, `left` pixels from the node's left. Where `at` is `row` it is drawn `top` pixels below the top
 /// of each row whose part has the bits of its obj_flags that `part_flags_mask` holds equal to `part_flags`, whose
 /// place is one of `rows`, and whose type, or with `of` that of the output listed last before it, is of `dims`; where
@@ -1605,7 +1601,6 @@ pub const grow_row_height = 8;
 /// only on a node whose obj_flags have the bits `node_flags_mask` holds equal to `node_flags`.
 pub const GrowPiece = struct {
     class: Object.Class,
-    from_major: u8 = 0,
     at: At,
     rows: Rows = .all,
     part_flags: u32 = 0,
@@ -1823,34 +1818,13 @@ pub const grow_pieces = [_]GrowPiece{
         " # # " ++
         " ### " ++
         "  #  " },
-    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 13, .letters = "## ##     #  " ++
-        " # ##     ## " ++
-        "## ##  ######" ++
-        "#  ##     ## " ++
-        "          #  " ++
-        "#  ##        " },
-    .{ .class = .merge_errors, .at = .row, .left = 20, .top = -1, .width = 1, .letters = "#" ++
-        "#" ++
-        "#" ++
-        "#" ++
-        "#" ++
-        "#" ++
-        "#" ++
-        "#" ++
-        "#" },
-    .{ .class = .merge_errors, .at = .middle, .left = 23, .width = 5, .letters = "## ##" ++
-        " # ##" ++
-        "## ##" ++
-        "#  ##" ++
-        "     " ++
-        "#  ##" },
-    .{ .class = .merge_errors, .from_major = 20, .at = .row, .left = 3, .top = 1, .width = 5, .letters = "### #" ++
+    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 5, .letters = "### #" ++
         "  # #" ++
         " ## #" ++
         " #  #" ++
         "     " ++
         " #  #" },
-    .{ .class = .merge_errors, .from_major = 20, .at = .middle, .left = 16, .width = 12, .letters = "   #   ### #" ++
+    .{ .class = .merge_errors, .at = .middle, .left = 16, .width = 12, .letters = "   #   ### #" ++
         "   ##    # #" ++
         "######  ## #" ++
         "   ##   #  #" ++
@@ -2404,8 +2378,8 @@ pub const decorations = [_]Decoration{
 /// is not 0 a box `inner_left` pixels in from its sides and `inner_top` from its top and bottom in its border color,
 /// its glyph `png`, `glyph_left` pixels in and centered in its height, its name from the glyph to `name_right`
 /// pixels from its right, where `error_mark_inset` is not 0 the pattern of an error cluster in the color of its
-/// terminals that many pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, an arrow pointing right `arrow_width` by
-/// `arrow_height` in its border color, centered on the attach of its terminal, a pixel nearer the top.
+/// terminals that many pixels in from its bottom corners, and where `arrow` says, `arrow_inset` pixels in, the arrow
+/// `arrow_pattern` in its border color, centered on the attach of its terminal, a pixel nearer the top.
 pub const GlyphNode = struct {
     class: Object.Class,
     writes: bool,
@@ -2419,8 +2393,7 @@ pub const GlyphNode = struct {
     error_mark_inset: u8 = 0,
     arrow: Arrow,
     arrow_inset: u8,
-    arrow_width: u8 = 0,
-    arrow_height: u8 = 0,
+    arrow_pattern: Pattern.Role = .variable_arrow,
 
     /// DRAFT: The side of the node its arrow lies at, or none where it draws no arrow.
     pub const Arrow = enum(u8) { none, left, right };
@@ -2433,12 +2406,12 @@ const shared_glyph: Bytes = .of(@embedFile("icons/shared_variable.png"));
 
 pub const glyph_nodes = [_]GlyphNode{
     .{ .class = .vi_server_reference, .writes = false, .global = false, .border = 2, .png = reference_glyph, .glyph_left = 4, .name_right = 2, .arrow = .none, .arrow_inset = 0 },
-    .{ .class = .variable, .writes = false, .global = false, .border = 2, .png = local_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = false, .global = true, .border = 2, .png = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = true, .global = false, .border = 1, .png = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .variable, .writes = true, .global = true, .border = 1, .png = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5, .arrow_width = 4, .arrow_height = 7 },
-    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .right, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
-    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .left, .arrow_inset = 4, .arrow_width = 5, .arrow_height = 9 },
+    .{ .class = .variable, .writes = false, .global = false, .border = 2, .png = local_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = false, .global = true, .border = 2, .png = global_glyph, .glyph_left = 5, .name_right = 9, .arrow = .right, .arrow_inset = 4 },
+    .{ .class = .variable, .writes = true, .global = false, .border = 1, .png = local_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+    .{ .class = .variable, .writes = true, .global = true, .border = 1, .png = global_glyph, .glyph_left = 11, .name_right = 1, .arrow = .left, .arrow_inset = 5 },
+    .{ .class = .shared_variable, .writes = false, .global = false, .border = 2, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .right, .arrow_inset = 4, .arrow_pattern = .shared_variable_arrow },
+    .{ .class = .shared_variable, .writes = true, .global = false, .border = 1, .inner_left = 11, .inner_top = 3, .png = shared_glyph, .glyph_left = 15, .name_right = 12, .error_mark_inset = 4, .arrow = .left, .arrow_inset = 4, .arrow_pattern = .shared_variable_arrow },
 };
 
 /// DRAFT: The box LabVIEW draws over the top edge of a script node of `class`, which no stored field gives: `width` by
@@ -2469,14 +2442,18 @@ pub const ClassConstantFrame = struct { width: u8, height: u8, icon_left: u8, ic
 pub const class_constant_frame: ClassConstantFrame = .{ .width = 48, .height = 48, .icon_left = 4, .icon_top = 12, .png = .of(@embedFile("icons/class_constant_frame.png")) };
 
 /// DRAFT: Every picture held as a PNG file that a paint row draws whole: those of `control_icons`, then those of
-/// `glyph_nodes`, each in the order of its table, then `class_constant_frame`.
+/// `glyph_nodes`, each in the order of its table, then `class_constant_frame`, then the other forms of function icons.
 pub const pictures = blk: {
-    var out: [control_icons.len + glyph_nodes.len + 1]Bytes = undefined;
+    var out: [control_icons.len + glyph_nodes.len + 1 + earlier_icons.len]Bytes = undefined;
     for (control_icons, 0..) |x, k| out[k] = x.png;
     for (glyph_nodes, control_icons.len..) |x, k| out[k] = x.png;
-    out[out.len - 1] = class_constant_frame.png;
+    out[class_constant_picture] = class_constant_frame.png;
+    for (earlier_icons, class_constant_picture + 1..) |x, k| out[k] = x;
     break :blk out;
 };
+
+/// DRAFT: The place of `class_constant_frame` in `pictures`.
+pub const class_constant_picture = control_icons.len + glyph_nodes.len;
 
 /// DRAFT: The long name LabVIEW gives the VI Server class it numbers `id`: the name a VI Server Reference to a
 /// control of the class shows, and that a property or invoke node showing long names stores, where a short name
@@ -2533,7 +2510,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, while_arrow_tall, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, terminal_arrow, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition, tunnel_brackets, tunnel_bars, tunnel_default, tunnel_linked_input, tunnel_linked_output, shift_left_arrow, shift_right_arrow, selector_question, io_name, vi_server_refnum };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, short_while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, arrow, pointed_arrow, invoke_arrow, pointed_invoke_arrow, expanded_arrow, variable_arrow, shared_variable_arrow, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition, tunnel_brackets, tunnel_bars, tunnel_default, tunnel_linked_input, tunnel_linked_output, shift_left_arrow, shift_right_arrow, selector_question, io_name, vi_server_refnum, earlier_merge_errors_row, earlier_merge_errors_middle, none };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2631,6 +2608,22 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "      ggg ggg" ++
         "      ggg g g" ++
         "      ggg ggg" },
+    .earlier_merge_errors_row = .{ .width = 18, .letters = "                 #" ++
+        "                 #" ++
+        "## ##     #      #" ++
+        " # ##     ##     #" ++
+        "## ##  ######    #" ++
+        "#  ##     ##     #" ++
+        "          #      #" ++
+        "#  ##            #" ++
+        "                 #" },
+    .earlier_merge_errors_middle = .{ .width = 5, .letters = "## ##" ++
+        " # ##" ++
+        "## ##" ++
+        "#  ##" ++
+        "     " ++
+        "#  ##" },
+    .none = .{ .width = 1, .letters = " " },
     .tunnel_brackets = .{ .width = 7, .letters = "       " ++
         " gg gg " ++
         " g   g " ++
@@ -2896,6 +2889,7 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "     g" },
     .while_arrow = .{ .width = 9, .letters = "         " ++
         "         " ++
+        "ggggggggg" ++
         " gggggggg" ++
         "  ggggggg" ++
         "ggggggggg" ++
@@ -2904,9 +2898,9 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "ggggggggg" ++
         "ggggggggg" ++
         "ggggg   g" },
-    .while_arrow_tall = .{ .width = 9, .letters = "         " ++
+    .short_while_arrow = .{ .width = 9, .letters = "   gggggg" ++
         "         " ++
-        "ggggggggg" ++
+        "         " ++
         " gggggggg" ++
         "  ggggggg" ++
         "ggggggggg" ++
@@ -2979,13 +2973,49 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
-    .terminal_arrow = .{ .width = 3, .letters = "g  " ++
+    .arrow = .{ .width = 3, .letters = "g  " ++
         "gg " ++
         "gg " ++
         "ggg" ++
         "gg " ++
         "gg " ++
         "g  " },
+    .pointed_arrow = .{ .width = 3, .letters = "g  " ++
+        "gg " ++
+        "ggg" ++
+        "ggg" ++
+        "gg " ++
+        "g  " },
+    .pointed_invoke_arrow = .{ .width = 2, .letters = "g " ++
+        "gg" ++
+        "gg" ++
+        "g " },
+    .invoke_arrow = .{ .width = 2, .letters = "g " ++
+        "g " ++
+        "gg" ++
+        "g " ++
+        "g " },
+    .expanded_arrow = .{ .width = 3, .letters = "g  " ++
+        "gg " ++
+        "ggg" ++
+        "gg " ++
+        "g  " },
+    .variable_arrow = .{ .width = 4, .letters = "g   " ++
+        "gg  " ++
+        "ggg " ++
+        "gggg" ++
+        "ggg " ++
+        "gg  " ++
+        "g   " },
+    .shared_variable_arrow = .{ .width = 5, .letters = "g    " ++
+        "gg   " ++
+        "ggg  " ++
+        "gggg " ++
+        "ggggg" ++
+        "gggg " ++
+        "ggg  " ++
+        "gg   " ++
+        "g    " },
     .type_definition_corner = .{ .width = 9, .letters = "gggggggg." ++
         "ggggggg. " ++
         "gggggg.  " ++
@@ -3653,21 +3683,6 @@ test wire_bands {
     for (wire_bands, 0..) |b, k| try std.testing.expectEqual(k, @backingInt(b.look));
 }
 
-/// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the version `since` of the LabVIEW that draws it on, its major
-/// and minor version.
-pub const NodeBorder = struct { since: Since, color: u32 };
-
-/// DRAFT: A version of LabVIEW, its major and minor version, from which it draws something.
-pub const Since = struct {
-    major: u8,
-    minor: u8 = 0,
-
-    /// DRAFT: Whether `v` is this version or later.
-    pub fn reached(s: Since, v: Version) bool {
-        return v.atLeast(s.major, s.minor);
-    }
-};
-
 // TODO: which kinds of item LabVIEW draws each color for is not established; the kinds are named by color.
 /// DRAFT: The kinds of item of a property or invoke node by which LabVIEW colors the strip above the node's rows,
 /// each in its color 0xRRGGBB.
@@ -3701,7 +3716,7 @@ pub const strip_items = [_]StripItem{
 pub const tunnel_fill = 0xffffcc;
 
 /// DRAFT: The box LabVIEW draws a terminal of one of `classes` on a structure's border in where a shown wire meets
-/// it: a border `border` pixels wide, in the border color of `node_borders` where `node_ink` and else in the color of
+/// it: a border `border` pixels wide, in `node_border` where `node_ink` and else in the color of
 /// the value, around its inside.
 pub const BorderBox = struct { border: u8, node_ink: bool, classes: []const Object.Class };
 
@@ -3721,41 +3736,88 @@ pub fn borderBox(class: Object.Class) ?BorderBox {
     return null;
 }
 
-/// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
-/// version is 16, and a dark olive gray from it on.
-pub const node_borders = [_]NodeBorder{
-    .{ .since = .{ .major = 0 }, .color = 0x000000 },
-    .{ .since = .{ .major = 16 }, .color = 0x4c4c3d },
+/// DRAFT: The dark olive gray LabVIEW draws the border of a property or invoke node or a node that grows in, the
+/// pictures of the strip of a property or invoke node, the arrows of its rows and of a panel terminal shown as a box,
+/// and the boxes of the tunnels of loops, case, sequence and disable structures.
+pub const node_border = 0x4c4c3d;
+
+/// DRAFT: A color, 0xRRGGBB, the paint list paints that pictures also show drawn in each color of `drawn`; a color
+/// may have more than one row.
+pub const KnownColor = struct { color: u32, drawn: []const u32 };
+
+pub const known_colors = [_]KnownColor{
+    .{ .color = node_border, .drawn = &.{ 0x000000, 0x444444 } },
+    .{ .color = 0x000000, .drawn = &.{ node_border, 0x444444, 0x474747 } },
+    .{ .color = 0x993300, .drawn = &.{0x990000} },
+    .{ .color = 0x7f007f, .drawn = &.{0x660066} },
+    .{ .color = 0xffffcc, .drawn = &.{0xffffd7} },
+    .{ .color = 0xffffd7, .drawn = &.{0xffffcc} },
+    .{ .color = 0x4c4cff, .drawn = &.{0x3232ff} },
+    .{ .color = 0xb2b2ff, .drawn = &.{0xcbcbff} },
+    .{ .color = 0xff4cff, .drawn = &.{0xff32ff} },
+    .{ .color = 0xffb2ff, .drawn = &.{0xffcbff} },
+    .{ .color = 0x4ca54c, .drawn = &.{0x329832} },
+    .{ .color = 0xb2d8b2, .drawn = &.{0xcbe5cb} },
+    .{ .color = 0x4ca5a5, .drawn = &.{0x329898} },
+    .{ .color = 0xb2d8d8, .drawn = &.{0xcbe5e5} },
+    .{ .color = 0xa5a54c, .drawn = &.{0x989832} },
+    .{ .color = 0xd8d8b2, .drawn = &.{0xe5e5cb} },
+    .{ .color = 0xa54ca5, .drawn = &.{0x983298} },
+    .{ .color = 0xd8b2d8, .drawn = &.{0xe5cbe5} },
+    .{ .color = 0xffa54c, .drawn = &.{0xff9832} },
+    .{ .color = 0xffd8b2, .drawn = &.{0xffe5cb} },
+    .{ .color = 0xe0c1b2, .drawn = &.{0xe0b2b2} },
+    // TODO: these mid and light tones lie a step off the share of the way to white in a channel or two; whether
+    // LabVIEW draws them or a capture rounds them is not established.
+    .{ .color = 0x4c4cff, .drawn = &.{0x4b4bff} },
+    .{ .color = 0xff4cff, .drawn = &.{0xff4bff} },
+    .{ .color = 0x4ca54c, .drawn = &.{0x4ba44b} },
+    .{ .color = 0xb2d8b2, .drawn = &.{0xb2d9b2} },
+    .{ .color = 0x4ca5a5, .drawn = &.{0x4ba4a4} },
+    .{ .color = 0xb2d8d8, .drawn = &.{0xb2d9d9} },
+    .{ .color = 0xa5a54c, .drawn = &.{0xa4a44b} },
+    .{ .color = 0xd8d8b2, .drawn = &.{0xd9d9b2} },
+    .{ .color = 0xa54ca5, .drawn = &.{0xa44ba4} },
+    .{ .color = 0xd8b2d8, .drawn = &.{0xd9b2d9} },
+    .{ .color = 0xffa54c, .drawn = &.{0xffa44b} },
+    .{ .color = 0xffd8b2, .drawn = &.{0xffd9b2} },
+    .{ .color = 0xb7704c, .drawn = &.{ 0xb76f4c, 0xb7704b, 0xb8704c } },
+    .{ .color = 0xe0c1b2, .drawn = &.{0xe0c2b2} },
 };
 
-/// DRAFT: The pictures of the strip of a property or invoke node: black before version 23.3 of LabVIEW and the dark
-/// olive gray of its border from it on.
-pub const strip_glyph_colors = [_]NodeBorder{
-    .{ .since = .{ .major = 0 }, .color = 0x000000 },
-    .{ .since = .{ .major = 23, .minor = 3 }, .color = 0x4c4c3d },
+/// DRAFT: Another form pictures show a row of the paint list in, of the row whose `part`, `pattern` or
+/// `function_icon`, and `icon` are those given: the row `other` of `patterns` for a pattern, of `pictures` for a
+/// function icon, placed `left` and `top` pixels from the top left of the row's rect.
+pub const Form = struct { part: Paint.Part, icon: u16, other: u16, left: i16 = 0, top: i16 = 0 };
+
+pub const forms = [_]Form{
+    .{ .part = .pattern, .icon = pattern(.arrow), .other = pattern(.pointed_arrow) },
+    .{ .part = .pattern, .icon = pattern(.invoke_arrow), .other = pattern(.pointed_invoke_arrow) },
+    .{ .part = .pattern, .icon = pattern(.while_arrow), .other = pattern(.short_while_arrow) },
+    .{ .part = .pattern, .icon = growPiece(.merge_errors, .row), .other = pattern(.earlier_merge_errors_row), .top = -2 },
+    .{ .part = .pattern, .icon = growPiece(.merge_errors, .middle), .other = pattern(.earlier_merge_errors_middle), .left = 7 },
+    .{ .part = .pattern, .icon = pattern(.type_definition_corner), .other = pattern(.none) },
+    .{ .part = .function_icon, .icon = functionIcon(1535), .other = class_constant_picture + 1 },
+    .{ .part = .function_icon, .icon = functionIcon(8070), .other = class_constant_picture + 2 },
 };
 
-/// DRAFT: The arrow of the frame of a panel terminal shown as a box: drawn as the letters `#` of its frame before
-/// version 23.3 of LabVIEW, and from it on as the pattern `terminal_arrow`, one row longer, in the dark olive gray of
-/// the border of a node, a letter `#` it leaves out in the tone of the nearest letter of the frame above it.
-pub const terminal_arrows = [_]NodeBorder{
-    .{ .since = .{ .major = 0 }, .color = 0x000000 },
-    .{ .since = .{ .major = 23, .minor = 3 }, .color = 0x4c4c3d },
-};
+/// DRAFT: The pictures of the other forms of function icons `forms` gives, in its order.
+const earlier_icons = [_]Bytes{ .of(@embedFile("icons/1535_earlier.png")), .of(@embedFile("icons/8070_earlier.png")) };
 
-// TODO: pictures of LabVIEW 2011 and 2012 draw no such terminal; whether they draw the corner is not established.
-/// DRAFT: The first major version whose pictures draw the corner of a type definition, in black, over the box of a
-/// panel terminal whose control is a type definition.
-pub const terminal_definition_corner_since = 13;
-
-/// DRAFT: The color `table`, one of `node_borders`, `strip_glyph_colors` and `terminal_arrows` or the colors of a
-/// terminal glyph, gives for version `drawn`.
-pub fn colorSince(table: []const NodeBorder, drawn: Version) u32 {
-    var color = table[0].color;
-    for (table) |b| {
-        if (b.since.reached(drawn)) color = b.color;
+/// DRAFT: The place in `patterns` of the first piece of `grow_pieces` of `class` drawn `at`.
+fn growPiece(class: Object.Class, at: GrowPiece.At) u16 {
+    for (grow_pieces, 0..) |x, k| {
+        if (x.class == class and x.at == at) return patternOf(GrowPiece, k);
     }
-    return color;
+    unreachable;
+}
+
+/// DRAFT: The row of `function_icons` of `function` that holds no bit of its obj_flags.
+fn functionIcon(function: u32) u16 {
+    for (function_icons, 0..) |x, k| {
+        if (x.function == function and x.obj_flags_mask == 0) return k;
+    }
+    unreachable;
 }
 
 /// DRAFT: The color, 0xRRGGBB, in which LabVIEW fills the icon of a node of each class behind its picture.
@@ -3782,13 +3844,15 @@ pub fn iconFill(class: Object.Class) ?u32 {
 /// box, by the dimensions of its array, 0 for a scalar: rows of `width` letters from its top left, `g` in the color
 /// of its type. A box takes the glyph `terminal_glyphs` gives for its type or that of its elements, an icon the
 /// picture `control_icons` gives for its control and the one `type_glyphs` gives, the glyph `glyph_left` and
-/// `glyph_top` pixels in from its top left.
+/// `glyph_top` pixels in from its top left; a box its arrow `arrow_left` and `arrow_top` pixels in.
 pub const TerminalFrame = struct {
     indicator: bool,
     look: Look,
     dims: u8,
     glyph_left: u8,
     glyph_top: u8,
+    arrow_left: u8 = 0,
+    arrow_top: u8 = 0,
     width: u8,
     letters: []const u8,
 
@@ -3797,114 +3861,114 @@ pub const TerminalFrame = struct {
 };
 
 pub const terminal_frames = [_]TerminalFrame{
-    .{ .indicator = false, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .arrow_left = 27, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg.gggggggggggggggggggmmmmmmmlmm" ++
         "gg.g..................llllllmlmm" ++
-        "gg.g..................lllll#mlmm" ++
-        "gg.g..................lllll##lmm" ++
-        "gg.g..................lllll###mm" ++
-        "gg.g..................lllll###mm" ++
-        "gg.g..................lllll##lmm" ++
-        "gg.g..................lllll#mlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................llllllmlmm" ++
+        "gg.g..................llllllmlmm" ++
         "gg.g..................llllllmlmm" ++
         "gg.gggggggggggggggggggmmmmmmmlmm" ++
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 0, .glyph_left = 8, .glyph_top = 4, .arrow_left = 4, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllmmmmmmmggggggggggggggggggg..g" ++
         "mllmllllll..................g..g" ++
-        "mllm#lllll..................g..g" ++
-        "mllm##llll..................g..g" ++
-        "mllm###lll..................g..g" ++
-        "mllm###lll..................g..g" ++
-        "mllm##llll..................g..g" ++
-        "mllm#lllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmllllll..................g..g" ++
+        "mllmllllll..................g..g" ++
         "mllmllllll..................g..g" ++
         "mllmmmmmmmggggggggggggggggggg..g" ++
         "mlllllllll.....................g" ++
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = false, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .arrow_left = 27, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg...ggg..............llmmmlllmm" ++
         "gg...g................llllmlllmm" ++
-        "gg...g................llllm#llmm" ++
-        "gg...g................llllm##lmm" ++
-        "gg...g................llllm###mm" ++
-        "gg...g................llllm###mm" ++
-        "gg...g................llllm##lmm" ++
-        "gg...g................llllm#llmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllmlllmm" ++
+        "gg...g................llllmlllmm" ++
         "gg...g................llllmlllmm" ++
         "gg...ggg..............llmmmlllmm" ++
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 1, .glyph_left = 8, .glyph_top = 4, .arrow_left = 4, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllllmmmll..............ggg....g" ++
         "mllllmllll................g....g" ++
-        "mlll#mllll................g....g" ++
-        "mlll##llll................g....g" ++
-        "mlll###lll................g....g" ++
-        "mlll###lll................g....g" ++
-        "mlll##llll................g....g" ++
-        "mlll#mllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmllll................g....g" ++
+        "mllllmllll................g....g" ++
         "mllllmllll................g....g" ++
         "mllllmmmll..............ggg....g" ++
         "mlllllllll.....................g" ++
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
     // TODO: the letters M and L are those of an array of one dimension; no picture judged proves them.
-    .{ .indicator = false, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .arrow_left = 27, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg...ggg..............llmmmlllmm" ++
         "gg...gg...............lllmmlllmm" ++
-        "gg...gg...............lllmm#llmm" ++
-        "gg...gg...............lllmm##lmm" ++
-        "gg...gg...............lllmm###mm" ++
-        "gg...gg...............lllmm###mm" ++
-        "gg...gg...............lllmm##lmm" ++
-        "gg...gg...............lllmm#llmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
+        "gg...gg...............lllmmlllmm" ++
         "gg...gg...............lllmmlllmm" ++
         "gg...ggg..............llmmmlllmm" ++
         "gg....................llllllllmm" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = true, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = true, .look = .box, .dims = 2, .glyph_left = 8, .glyph_top = 4, .arrow_left = 4, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "g..............................g" ++
         "mlllllllll.....................g" ++
         "mllllmmmll..............ggg....g" ++
         "mllllmmlll...............gg....g" ++
-        "mlll#mmlll...............gg....g" ++
-        "mlll##mlll...............gg....g" ++
-        "mlll###lll...............gg....g" ++
-        "mlll###lll...............gg....g" ++
-        "mlll##mlll...............gg....g" ++
-        "mlll#mmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
+        "mllllmmlll...............gg....g" ++
         "mllllmmlll...............gg....g" ++
         "mllllmmmll..............ggg....g" ++
         "mlllllllll.....................g" ++
         "g..............................g" ++
         "gggggggggggggggggggggggggggggggg" },
-    .{ .indicator = false, .look = .box, .dims = 3, .glyph_left = 8, .glyph_top = 4, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
+    .{ .indicator = false, .look = .box, .dims = 3, .glyph_left = 8, .glyph_top = 4, .arrow_left = 27, .arrow_top = 5, .width = 32, .letters = "gggggggggggggggggggggggggggggggg" ++
         "gggggggggggggggggggggggggggggggg" ++
         "gg....................llllllllmm" ++
         "gg..gggg..............llmmmmllmm" ++
         "gg..ggg...............lllmmmllmm" ++
-        "gg..ggg...............lllmm#llmm" ++
-        "gg..ggg...............lllmm##lmm" ++
-        "gg..ggg...............lllmm###mm" ++
-        "gg..ggg...............lllmm###mm" ++
-        "gg..ggg...............lllmm##lmm" ++
-        "gg..ggg...............lllmm#llmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
+        "gg..ggg...............lllmmmllmm" ++
         "gg..ggg...............lllmmmllmm" ++
         "gg..gggg..............llmmmmllmm" ++
         "gg....................llllllllmm" ++
@@ -4003,8 +4067,6 @@ pub const TerminalGlyph = struct {
     code: TypeCode,
     /// DRAFT: the kind of value the type draws as that the glyph is of; any where none
     ink: Ink = .none,
-    /// DRAFT: the colors it draws in from each major version on; the terminal's color where none
-    colors: []const NodeBorder = &.{},
     letters: []const u8,
 
     pub const width = 16;
@@ -4027,7 +4089,7 @@ pub const terminal_glyphs = [_]TerminalGlyph{
         "  ggggg g g ggg " ++
         "        g g g g " ++
         "   ggg  ggg ggg " },
-    .{ .code = .measure_data, .ink = .waveform, .colors = &.{ .{ .since = .{ .major = 0 }, .color = 0x990000 }, .{ .since = .{ .major = 18 }, .color = 0x993300 } }, .letters = "                " ++
+    .{ .code = .measure_data, .ink = .waveform, .letters = "                " ++
         "    g           " ++
         "   g g   g      " ++
         "  g   g g g   g " ++

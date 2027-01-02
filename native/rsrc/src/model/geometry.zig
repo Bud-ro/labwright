@@ -133,7 +133,7 @@ pub const Paint = extern struct {
     /// the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where
     /// the row shows the value of a constant, or where the label names no text
     text: Slice(u8) = .empty,
-    /// DRAFT: the color the row paints in: of a fill, a row arrow or a text, its ink, and of a pattern, that of its
+    /// DRAFT: the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its
     /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of
     /// a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of
     /// a formula or script node, or of the body of another object; the default where the row takes none
@@ -152,11 +152,6 @@ pub const Paint = extern struct {
         /// DRAFT: `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or
         /// of a wire, before it, a run of its margin in the background beneath it
         fill,
-        /// DRAFT: the arrow pointing right that a row of a property, invoke or expanded node draws at the end its
-        /// terminal's wire meets, or a node `catalog.glyph_nodes` draws beside its name, in `rect`, in `color`: row k of its h rows from the top min(k + 1, h - k, w) pixels
-        /// wide from its left, w the width of `rect`; where the flags say `rounded`, its middle row w pixels wide, its
-        /// top and bottom rows 1 and the rows between w - 1
-        row_arrow,
         /// DRAFT: a further cell in which an array under a constant shows an element, `rect`: the rows of its element
         /// control, the object, painted again moved from the element's area to `rect`, those painted in the color of
         /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
@@ -192,14 +187,12 @@ pub const Paint = extern struct {
         label: bool = false,
         /// DRAFT: a disable structure that shows a disabled frame
         shows_disabled: bool = false,
-        /// DRAFT: a row arrow of the shape version 23.3 of LabVIEW and later draw
-        rounded: bool = false,
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
         cell: bool = false,
         /// DRAFT: a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on
         /// one line centered in it, as the code of a formula or script node
         lines: bool = false,
-        unused_8: u24 = 0,
+        unused_7: u25 = 0,
     };
 };

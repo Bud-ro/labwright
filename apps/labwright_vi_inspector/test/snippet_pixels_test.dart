@@ -683,7 +683,7 @@ int _modeOf(Uint32List px, int width, int l, int t, int r, int b) {
   final counts = <int, int>{};
   for (var y = t; y < b; y++) {
     for (var x = l; x < r; x++) {
-      final c = BdColorAlias.canonicalRgb(px[y * width + x]);
+      final c = BdColors.canonicalRgb(px[y * width + x]);
       counts[c] = (counts[c] ?? 0) + 1;
     }
   }
@@ -816,6 +816,83 @@ Future<ui.Image> _sideBySide(
   return imageFromRgba(out, w * 3, h);
 }
 
+/// The rect of the heap row [p] paints in its other form [form].
+ui.Rect _otherRect(LwPaint p, LwCatalogForm form) {
+  final left = (p.rect.left + form.left).toDouble(),
+      top = (p.rect.top + form.top).toDouble();
+  if (form.part == LwPaintPart.pattern) {
+    final t = lwCatalog.patterns[form.other];
+    return ui.Rect.fromLTWH(
+      left,
+      top,
+      t.width.toDouble(),
+      (t.letters.length ~/ t.width).toDouble(),
+    );
+  }
+  final png = ByteData.sublistView(lwCatalog.pictures[form.other]);
+  return ui.Rect.fromLTWH(
+    left,
+    top,
+    png.getUint32(_pngWidthAt).toDouble(),
+    png.getUint32(_pngWidthAt + 4).toDouble(),
+  );
+}
+
+const _pngWidthAt = 16;
+
+/// [ours], the render of the rows as painted, with each row the catalog gives another form taken from [formed], the
+/// render of the rows in those forms, where of the pixels its two forms cover that the two renders draw differently
+/// and [mask] leaves, the picture [pic] agrees with [formed] at some and with [ours] at none.
+Uint32List _inDrawnForms(
+  List<LwPaint> paint,
+  Uint32List pic,
+  Uint32List ours,
+  Uint32List formed,
+  Uint8List mask,
+  List<BdColorSet> sets,
+  int width,
+  int height,
+  int ox,
+  int oy,
+) {
+  final regions = [
+    for (final p in paint)
+      if (bdOtherForm(p) case final form? when !p.flags.disabled)
+        ui.Rect.fromLTRB(
+          p.rect.left.toDouble(),
+          p.rect.top.toDouble(),
+          p.rect.right.toDouble(),
+          p.rect.bottom.toDouble(),
+        ).expandToInclude(_otherRect(p, form)),
+  ];
+  var out = ours;
+  bool shownFormed(ui.Rect r) {
+    var formedAgrees = false;
+    for (var y = r.top.toInt() + oy; y < r.bottom.toInt() + oy; y++) {
+      for (var x = r.left.toInt() + ox; x < r.right.toInt() + ox; x++) {
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        final i = y * width + x;
+        if (mask[i] != 0 || ours[i] == formed[i]) continue;
+        if (sameInSets(pic[i], ours[i], sets)) return false;
+        formedAgrees = formedAgrees || sameInSets(pic[i], formed[i], sets);
+      }
+    }
+    return formedAgrees;
+  }
+
+  for (final r in regions) {
+    if (!shownFormed(r)) continue;
+    if (identical(out, ours)) out = Uint32List.fromList(ours);
+    for (var y = r.top.toInt() + oy; y < r.bottom.toInt() + oy; y++) {
+      for (var x = r.left.toInt() + ox; x < r.right.toInt() + ox; x++) {
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        out[y * width + x] = formed[y * width + x];
+      }
+    }
+  }
+  return out;
+}
+
 Future<Measured?> measure(File file, {Directory? dump}) async {
   final bytes = file.readAsBytesSync();
   final LwDocument document;
@@ -922,6 +999,35 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
           ..phase = style
           ..major = vi.version?.major ?? 0;
     final sets = colorSetsOf(pic, phasedOurs, mask, width, box);
+    if (paint.any((p) => bdOtherForm(p) != null)) {
+      final other = await _render(
+        table,
+        width,
+        height,
+        ox,
+        oy,
+        subViIcons,
+        grid.shown ? vi.settings.diagramGrid : null,
+        gridMarks: grid.marks,
+        gridLine: grid.line,
+        gridAxis: grid.axis,
+        style: (style ?? const BdRenderStyle()).withOtherForms(),
+      );
+      final formed = _pixels((await other.toByteData())!, width, height);
+      other.dispose();
+      phasedOurs = _inDrawnForms(
+        paint,
+        pic,
+        phasedOurs,
+        formed,
+        mask,
+        sets,
+        width,
+        height,
+        ox,
+        oy,
+      );
+    }
     final scored = List.filled(width * height, _Scored.right);
     for (var y = box.top.toInt(); y < box.bottom.toInt(); y++) {
       for (var x = box.left.toInt(); x < box.right.toInt(); x++) {
@@ -956,8 +1062,8 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
         } else {
           final miss = (
             key,
-            BdColorAlias.canonicalRgb(pic[i]),
-            BdColorAlias.canonicalRgb(phasedOurs[i]),
+            BdColors.canonicalRgb(pic[i]),
+            BdColors.canonicalRgb(phasedOurs[i]),
           );
           m.maskedMisses[miss] = (m.maskedMisses[miss] ?? 0) + 1;
           final cause = (
@@ -1294,13 +1400,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143638361,
+          143474819,
           5480,
           '14240/21942',
           269,
           '18256/19588',
           3,
-          277,
+          280,
           '5960/5999',
         ),
       );

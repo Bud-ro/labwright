@@ -39,13 +39,15 @@ pub const State = struct {
 };
 
 /// DRAFT: What the laws of one document share: its inflated emission and the parse of it, and of a snippet its
-/// picture decoded, made on first use in `arena`.
+/// picture decoded and its paint list as the picture draws it, made on first use in `arena`.
 pub const Memo = struct {
     arena: std.heap.ArenaAllocator,
     doc: *const lw.Doc,
     emitted: ?[]u8 = null,
     reparsed: ?lw.Doc = null,
     decoded: ?PictureError!internal.rsrc.png.Picture = null,
+    /// DRAFT: the block diagram's paint list with each row in the form the snippet's picture shows it in
+    drawn: ?[]const lw.geometry.Paint = null,
 
     pub const PictureError = error{ NotPng, Damaged, Unsupported };
 
@@ -122,6 +124,16 @@ pub fn parse(gpa: std.mem.Allocator, arena: std.mem.Allocator, bytes: []const u8
         error.OutOfMemory => oom(),
         error.NotRsrc, error.Damaged, error.Unsupported => null,
     };
+}
+
+/// DRAFT: Whether a picture's pixel `drawn` shows `color`, as the paint list paints it or in another way
+/// `catalog.known_colors` gives.
+pub fn shows(drawn: u32, color: u32) bool {
+    if (drawn == color) return true;
+    for (lw.catalog.known_colors) |k| {
+        if (k.color == color and std.mem.findScalar(u32, k.drawn, drawn) != null) return true;
+    }
+    return false;
 }
 
 pub fn oom() noreturn {

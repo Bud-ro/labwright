@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
+        LwCatalogForm,
         LwCatalogPen,
         LwColor,
         LwColorKind,
@@ -359,6 +360,7 @@ class BdRenderStyle {
     this.booleanGreen = const Color(0xFF007F00),
     this.picturePhase = kNoHatchOffset,
     this.penPhase = kNoHatchOffset,
+    this.otherForms = false,
   });
 
   final Color booleanGreen;
@@ -369,7 +371,25 @@ class BdRenderStyle {
 
   /// The offset from the heap's origin that the patterns of the pens of LabVIEW classes repeat from in this picture.
   final GlobalHatchOffset penPhase;
+
+  /// Whether each row the catalog gives another form is painted in that form.
+  final bool otherForms;
+
+  /// This style with rows in their other forms where [otherForms].
+  BdRenderStyle withOtherForms() => BdRenderStyle(
+    booleanGreen: booleanGreen,
+    picturePhase: picturePhase,
+    penPhase: penPhase,
+    otherForms: true,
+  );
 }
+
+/// The other form the catalog gives the paint row [p]; null where it gives none.
+LwCatalogForm? bdOtherForm(LwPaint p) => _otherForms[(p.part, p.icon)];
+
+final Map<(LwPaintPart, int), LwCatalogForm> _otherForms = {
+  for (final f in lwCatalog.forms.reversed) (f.part, f.icon): f,
+};
 
 Color? bdDecodedColor(int? rgb) =>
     rgb == null ? null : Color(0xFF000000 | (rgb & 0xFFFFFF));
@@ -1176,6 +1196,12 @@ class BdDiagramPainter extends CustomPainter {
     (LwColor, Color)? recolor,
   }) {
     final object = scene.table.of(item.object)!;
+    if (style.otherForms) {
+      if (bdOtherForm(item) case final form?) {
+        _paintOtherForm(canvas, item, object, form);
+        return;
+      }
+    }
     final flags = item.flags;
     Color? ink(LwColor c) =>
         recolor != null && _sameColor(c, recolor.$1) ? recolor.$2 : _rgbOf(c);
@@ -1242,9 +1268,6 @@ class BdDiagramPainter extends CustomPainter {
           );
         }
         return;
-      case LwPaintPart.rowArrow:
-        _paintRowArrow(canvas, item);
-        return;
       case LwPaintPart.element:
         _paintElementCell(canvas, item, stampedIcons);
         return;
@@ -1295,13 +1318,73 @@ class BdDiagramPainter extends CustomPainter {
   /// The letters of a pattern repeated over the rect of [item] from the top left of its target rect, moved by the
   /// phase [style] gives where the file stores none, each row drawn as runs of one color.
   void _paintPattern(Canvas canvas, LwPaint item) {
-    final pattern = lwCatalog.patterns[item.icon];
+    final r = item.rect, t = item.targetRect;
+    _paintLetters(
+      canvas,
+      item,
+      item.icon,
+      Rect.fromLTRB(
+        r.left.toDouble(),
+        r.top.toDouble(),
+        r.right.toDouble(),
+        r.bottom.toDouble(),
+      ),
+      t.left,
+      t.top,
+    );
+  }
+
+  /// Row [item] in its other form [form]: the pattern or picture it names at the top left of the row's rect moved
+  /// by the form's offset, at its size.
+  void _paintOtherForm(
+    Canvas canvas,
+    LwPaint item,
+    SceneObject object,
+    LwCatalogForm form,
+  ) {
+    final left = item.rect.left + form.left, top = item.rect.top + form.top;
+    if (form.part == LwPaintPart.pattern) {
+      final pattern = lwCatalog.patterns[form.other];
+      final rect = Rect.fromLTWH(
+        left.toDouble(),
+        top.toDouble(),
+        pattern.width.toDouble(),
+        (pattern.letters.length ~/ pattern.width).toDouble(),
+      );
+      _paintLetters(canvas, item, form.other, rect, left, top);
+      return;
+    }
+    final art = _pictureArt[form.other] ??= FunctionIconArt.of(
+      lwCatalog.pictures[form.other],
+    );
+    final image = disabledOids.contains(object.oid) ? art.gray : art.image;
+    canvas.drawImage(
+      image,
+      Offset(left.toDouble(), top.toDouble()) - origin,
+      Paint()..filterQuality = FilterQuality.none,
+    );
+  }
+
+  /// The letters of pattern [icon] repeated over [rect] of the heap from [left], [top] in the colors of [item].
+  void _paintLetters(
+    Canvas canvas,
+    LwPaint item,
+    int icon,
+    Rect rect,
+    int left,
+    int top,
+  ) {
+    final pattern = lwCatalog.patterns[icon];
     final letters = pattern.letters, width = pattern.width;
     final rows = pattern.slant ? 1 : letters.length ~/ width;
-    final r = item.rect;
+    final r = (
+      left: rect.left.toInt(),
+      top: rect.top.toInt(),
+      right: rect.right.toInt(),
+      bottom: rect.bottom.toInt(),
+    );
     final phase = pattern.unstoredPhase ? style.picturePhase : kNoHatchOffset;
-    final ax = item.targetRect.left - phase.x,
-        ay = item.targetRect.top - phase.y;
+    final ax = left - phase.x, ay = top - phase.y;
     final oid = item.object.oid;
     Paint? ink(String c) => switch (c) {
       '#' => _solidNoAa(_dimFor(oid, Colors.black)),
@@ -1458,28 +1541,6 @@ class BdDiagramPainter extends CustomPainter {
           : bdCenteredTextAnchor(cell, run.size),
       clip: cell,
     );
-  }
-
-  /// The arrow of a row of a node, as [LwPaintPart.rowArrow] describes it.
-  void _paintRowArrow(Canvas canvas, LwPaint item) {
-    final rect = _paintRect(item);
-    final ink = _solidNoAa(
-      _dimFor(item.object.oid, _rgbOf(item.color) ?? Colors.black),
-    );
-    final w = rect.width.round(), h = rect.height.round();
-    for (var k = 0; k < h; k++) {
-      final width = !item.flags.rounded
-          ? math.min(math.min(k + 1, h - k), w)
-          : k == 0 || k == h - 1
-          ? 1
-          : k * 2 + 1 == h
-          ? w
-          : w - 1;
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left, rect.top + k, width.toDouble(), 1),
-        ink,
-      );
-    }
   }
 
   /// The value the display [object] of a numeric under a constant shows in the cell of [row]: the element of the
