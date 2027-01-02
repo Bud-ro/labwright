@@ -1675,7 +1675,7 @@ const row_text_inset = 5;
 const class_icon = 12;
 
 /// DRAFT: The texts of `o`, a node of kind `k`: its title in black in the strip above its rows from the right of the
-/// picture of its kind, or of the icon of its class, to the box at its right, the class a property or invoke node linked to no control names or
+/// picture of its kind, or of the icon of its class, to the box at its right, the class a property or invoke node linked to no control names, the function a call of a shared library calls or
 /// the name of a node that registers events; and the name of each row's terminal, across a row at a terminal whose
 /// area lies inside the node, in the color of the type of the first of the row's terminals whose part has one, else black, and in black past the
 /// row arrow and short of the down arrow of a row that shares the height below the strip.
@@ -1685,7 +1685,7 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
     if (!geometry.isPositive(inside)) return;
     const span = k.span(o, inside, k.look(o, major).strip_height) orelse return;
     const black = model.Color.of(0).?;
-    const class: []const u8 = if (o.kind == .property_node) o.as.property_node.node_name.items() else if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else "";
+    const class: []const u8 = if (o.kind == .property_node) o.as.property_node.node_name.items() else if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else if (o.kind == .call_library) o.as.call_library.node_name.items() else "";
     const titled = if (span.pitch != 0) true else class.len != 0 and linkedColor(o) == null;
     const left = if (stripKindGlyph(o)) |g| a.left + g.left + @as(i16, catalog.patterns[catalog.pattern(g.role)].width) else inside.left + linked_end + class_icon;
     const title: Rect = .{ .top = inside.top, .left = left, .bottom = span.first, .right = inside.right - linked_end };
