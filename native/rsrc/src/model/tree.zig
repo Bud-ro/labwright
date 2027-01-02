@@ -1450,7 +1450,7 @@ pub const Constant = extern struct {
 };
 
 pub const Control = extern struct {
-    pub const computed = [_]std.meta.FieldEnum(Control){.label};
+    pub const computed = [_]std.meta.FieldEnum(Control){ .label, .link };
 
     graphic: Graphic = .{},
     parts: Slice(*const Object) = .empty,
@@ -1498,12 +1498,21 @@ pub const Control = extern struct {
     browse_options: BrowseOptions = .{},
     /// DRAFT: the label of the control, the first of its parts that is a text label of part_role label
     label: ?*const Object = null,
+    /// DRAFT: of a control of the block diagram, the link of the block diagram to the type definition or the LabVIEW
+    /// class that defines it, where one link of such a kind names it among its users; null elsewhere
+    link: ?*const Link = null,
 
     pub const Flags = packed struct(u32) {
         /// DRAFT: the control shows a value and takes none
         indicator: bool = false,
         // TODO: not decoded.
-        unknown_1: u31 = 0,
+        unknown_1: u27 = 0,
+        // TODO: set too on clusters under constants of files without pictures that are larger than either icon; what it says there, and on a control other than a cluster, is not established.
+        /// DRAFT: of a cluster, it is shown as an icon: that of the type definition that holds it, else the picture
+        /// of a cluster
+        icon_view: bool = false,
+        // TODO: not decoded.
+        unknown_29: u3 = 0,
     };
 };
 

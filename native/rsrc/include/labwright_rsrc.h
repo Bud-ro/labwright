@@ -1815,8 +1815,13 @@ typedef uint32_t lw_label_flags;
 typedef uint32_t lw_control_flags;
 // the control shows a value and takes none
 #define LW_CONTROL_FLAGS_INDICATOR 0x1u
-#define LW_CONTROL_FLAGS_UNKNOWN_1 0xfffffffeu
+#define LW_CONTROL_FLAGS_UNKNOWN_1 0xffffffeu
 #define LW_CONTROL_FLAGS_UNKNOWN_1_SHIFT 1
+// of a cluster, it is shown as an icon: that of the type definition that holds it, else the picture of a
+// cluster
+#define LW_CONTROL_FLAGS_ICON_VIEW 0x10000000u
+#define LW_CONTROL_FLAGS_UNKNOWN_29 0xe0000000u
+#define LW_CONTROL_FLAGS_UNKNOWN_29_SHIFT 29
 
 typedef uint32_t lw_dco_flags;
 // the control shows a value and takes none
@@ -4524,6 +4529,10 @@ struct lw_control {
   // Computed by parse: the label of the control, the first of its parts that is a text label of part_role
   // label
   const lw_object *label;
+  // Computed by parse: of a control of the block diagram, the link of the block diagram to the type
+  // definition or the LabVIEW class that defines it, where one link of such a kind names it among its users;
+  // null elsewhere
+  const lw_link *link;
 };
 
 // The object of a front panel that holds a control's data: the control that shows it, and its place on the
@@ -6322,7 +6331,7 @@ static_assert(offsetof(lw_browse_options, selection_mode) == 32, "lw_browse_opti
 static_assert(offsetof(lw_browse_options, start_path) == 40, "lw_browse_options.start_path");
 static_assert(offsetof(lw_browse_options, pattern_label) == 64, "lw_browse_options.pattern_label");
 static_assert(offsetof(lw_browse_options, button_text) == 80, "lw_browse_options.button_text");
-static_assert(sizeof(lw_control) == 384, "lw_control");
+static_assert(sizeof(lw_control) == 392, "lw_control");
 static_assert(alignof(lw_control) == 8, "lw_control");
 static_assert(offsetof(lw_control, graphic) == 0, "lw_control.graphic");
 static_assert(offsetof(lw_control, parts) == 32, "lw_control.parts");
@@ -6347,6 +6356,7 @@ static_assert(offsetof(lw_control, saved_size) == 256, "lw_control.saved_size");
 static_assert(offsetof(lw_control, ring_values) == 264, "lw_control.ring_values");
 static_assert(offsetof(lw_control, browse_options) == 280, "lw_control.browse_options");
 static_assert(offsetof(lw_control, label) == 376, "lw_control.label");
+static_assert(offsetof(lw_control, link) == 384, "lw_control.link");
 static_assert(sizeof(lw_dco) == 48, "lw_dco");
 static_assert(alignof(lw_dco) == 8, "lw_dco");
 static_assert(offsetof(lw_dco, ddo_ref) == 0, "lw_dco.ddo_ref");

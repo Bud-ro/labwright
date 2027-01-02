@@ -2460,12 +2460,20 @@ pub fn textNodeTitle(class: Object.Class) ?TextNodeTitle {
     return null;
 }
 
+/// DRAFT: The box LabVIEW draws a constant of a LabVIEW class as, `width` by `height`, transparent outside it and
+/// over the 32 pixel square `icon_left` and `icon_top` in from its top left where it draws the class's icon. A PNG file.
+pub const ClassConstantFrame = struct { width: u8, height: u8, icon_left: u8, icon_top: u8, png: Bytes };
+
+// TODO: every class constant judged belongs to a class drawn in the default pens; whether a class that stores pens of its own draws the box in them is not established.
+pub const class_constant_frame: ClassConstantFrame = .{ .width = 48, .height = 48, .icon_left = 4, .icon_top = 12, .png = .of(@embedFile("icons/class_constant_frame.png")) };
+
 /// DRAFT: Every picture held as a PNG file that a paint row draws whole: those of `control_icons`, then those of
-/// `glyph_nodes`, each in the order of its table.
+/// `glyph_nodes`, each in the order of its table, then `class_constant_frame`.
 pub const pictures = blk: {
-    var out: [control_icons.len + glyph_nodes.len]Bytes = undefined;
+    var out: [control_icons.len + glyph_nodes.len + 1]Bytes = undefined;
     for (control_icons, 0..) |x, k| out[k] = x.png;
     for (glyph_nodes, control_icons.len..) |x, k| out[k] = x.png;
+    out[out.len - 1] = class_constant_frame.png;
     break :blk out;
 };
 

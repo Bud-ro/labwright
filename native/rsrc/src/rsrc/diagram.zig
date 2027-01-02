@@ -89,6 +89,7 @@ pub fn compute(arena: std.mem.Allocator, gpa: std.mem.Allocator, roots: [2]?*con
     for (g.structures.items) |o| image(o, images);
     try links(gpa, g.calls.items, diagram_links);
     for (g.controls.items) |o| control(o);
+    definitions(diagram_links);
     for (g.libraries.items) |o| o.as.call_library.library = try library(gpa, arena, page, o.as.call_library.path.items());
     for (g.texts.items) |o| textRecord(o, text_records);
     for (g.holders.items) |o| panelName(o);
@@ -531,6 +532,21 @@ fn control(o: *const Object) void {
         if (p.kind == .label and p.as.part.part_role == .label) {
             o.as.control.label = p;
             return;
+        }
+    }
+}
+
+/// DRAFT: Points each control at the link of kind `tdcc` or `fppi` of `all` whose users name it, where exactly one
+/// does.
+fn definitions(all: []const Link) void {
+    for (all, 0..) |*l, k| {
+        if (l.kind != .tdcc and l.kind != .fppi) continue;
+        for (l.users()) |u| {
+            if (u.kind != .control) continue;
+            const named = for (all[0..k]) |*e| {
+                if ((e.kind == .tdcc or e.kind == .fppi) and std.mem.findScalar(*const Object, e.users(), u) != null) break true;
+            } else false;
+            u.as.control.link = if (named) null else l;
         }
     }
 }

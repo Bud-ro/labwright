@@ -11,6 +11,7 @@ const heap = @import("heap.zig");
 const Image = @import("../model/pictures.zig").Image;
 const model = @import("../model/tree.zig");
 const Paint = @import("../model/geometry.zig").Paint;
+const pictures = @import("../model/pictures.zig");
 const png = @import("png.zig");
 const Segment = @import("../model/geometry.zig").Segment;
 const Slice = @import("../model/slice.zig").Slice;
@@ -1226,6 +1227,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     switch (o.class) {
         .array, .cluster, .type_definition => return,
         .icon_constant => return iconConstant(gpa, out, o),
+        .object_refnum => if (classConstant(o)) |r| return classFrame(gpa, out, o, r),
         else => {},
     }
     if (o.owner) |a| if (a.class == .array and isIndex(a, o)) return;
@@ -1262,7 +1264,12 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
         try placed(gpa, out, o, marker.role(), radix.left + marker.at().h, radix.top + marker.at().v, color);
     }
     const t = o.owner orelse return;
-    if (t.class != .type_definition) return;
+    if (t.class == .type_definition) try definitionCorner(gpa, out, o, t);
+}
+
+/// DRAFT: The corner of type definition `t` drawn over control `o` it holds: at the top left of each bounded chrome
+/// part of `t`, in its foreground color.
+fn definitionCorner(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, t: *const Object) error{OutOfMemory}!void {
     for (t.as.control.parts.items()) |q| {
         if (q.class == .chrome and bounded(q)) try placed(gpa, out, o, .type_definition_corner, q.area.left, q.area.top, q.as.part.fg_color);
     }
@@ -1293,6 +1300,27 @@ fn iconConstant(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
 }
 
 const icon_constant_frame = 2;
+
+/// DRAFT: The box of `o`, an object refnum under a constant, beside its label, where it has the size of
+/// `catalog.class_constant_frame`; null otherwise.
+fn classConstant(o: *const Object) ?Rect {
+    const f = catalog.class_constant_frame;
+    const r = geometry.body(o);
+    return if (width(r) == f.width and height(r) == f.height) r else null;
+}
+
+/// DRAFT: The rows of a constant of a LabVIEW class at `r`: the box of `catalog.class_constant_frame`, and over its
+/// square the icon of the class its link names.
+fn classFrame(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect) error{OutOfMemory}!void {
+    const f = catalog.class_constant_frame;
+    try out.append(gpa, .{ .object = o, .part = .picture, .icon = catalog.pictures.len - 1, .rect = r });
+    try out.append(gpa, .{ .object = o, .part = .icon, .rect = iconSquare(r.left + f.icon_left, r.top + f.icon_top) });
+}
+
+/// DRAFT: The square of an icon whose top left is at `left`, `top`.
+fn iconSquare(left: i32, top: i32) Rect {
+    return .{ .left = @intCast(left), .top = @intCast(top), .right = @intCast(left + pictures.Icon.side), .bottom = @intCast(top + pictures.Icon.side) };
+}
 
 /// DRAFT: The value a constant gives control `o`: the constant's value where the constant holds it, else the member
 /// of the value of the cluster whose member list names it, in its place there.
@@ -1553,6 +1581,7 @@ const cluster_glyph_top = 6;
 
 fn clusterShell(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r: Rect, color: model.Color) error{OutOfMemory}!void {
     const c = color.stored() orelse return;
+    if (o.obj_flags.control.icon_view) if (o.owner) |t| if (t.class == .type_definition) return definitionIcon(gpa, out, o, t, r, color);
     const small = width(r) <= shell_width and height(r) <= shell_height;
     try ring(gpa, out, o, r, 1, c);
     if (small) try ring(gpa, out, o, inset(r, 1), 1, pure_white);
@@ -1560,6 +1589,32 @@ fn clusterShell(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
     if (!small) return;
     try fill(gpa, out, o, inset(r, cluster_inner_line + 1), pure_white);
     if (o.owner != null and o.owner.?.class == .constant) try placed(gpa, out, o, .cluster, r.left + cluster_glyph_left, r.top + cluster_glyph_top, color);
+}
+
+/// DRAFT: Where a cluster of a type definition shown as an icon draws the icon of the type definition, in from its top
+/// left, and the tab over the bottom of the icon that holds the picture of a cluster, with that picture.
+const definition_icon_inset = 3;
+const definition_tab: Rect = .{ .left = 11, .top = 30, .right = 28, .bottom = 36 };
+const definition_glyph_left = 13;
+const definition_glyph_top = 32;
+
+/// DRAFT: The rows of cluster `o` of type definition `t` under a constant, shown as an icon at `r`: lines at its edges
+/// and 2 pixels in from them in `color` with white between and inside, over that the icon of the type definition its
+/// link names and the corner of a type definition, and the tab, in `color` around white, holding the picture of a
+/// cluster.
+fn definitionIcon(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, t: *const Object, r: Rect, color: model.Color) error{OutOfMemory}!void {
+    const c = color.stored() orelse return;
+    try ring(gpa, out, o, r, 1, c);
+    try ring(gpa, out, o, inset(r, 1), 1, pure_white);
+    try ring(gpa, out, o, inset(r, cluster_inner_line), 1, c);
+    const inside = inset(r, definition_icon_inset);
+    try fill(gpa, out, o, inside, pure_white);
+    try out.append(gpa, .{ .object = t, .part = .icon, .rect = iconSquare(inside.left, inside.top) });
+    try definitionCorner(gpa, out, o, t);
+    const tab: Rect = .{ .left = r.left + definition_tab.left, .top = r.top + definition_tab.top, .right = r.left + definition_tab.right, .bottom = r.top + definition_tab.bottom };
+    try fill(gpa, out, o, tab, c);
+    try fill(gpa, out, o, .{ .left = tab.left + 1, .top = tab.top + 1, .right = tab.right - 1, .bottom = tab.bottom + 1 }, pure_white);
+    try placed(gpa, out, o, .cluster, r.left + definition_glyph_left, r.top + definition_glyph_top, color);
 }
 
 /// DRAFT: The fills of a ring `w` pixels wide inward from the edges of `a` in `color`: its top, bottom, left and right

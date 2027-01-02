@@ -453,7 +453,8 @@ String _beneath(DiagramScene table, List<LwPaint> paint, int x, int y) {
 /// The pixels left out of the masked score: the rect of every text row, the band of every wire of a LabVIEW class
 /// other than LabVIEW Object, whose pens the class stores and the VI does not, and the rect of each terminal in its
 /// color, the rect of each call of a VI whose icon is not resolved, above the rows its node draws, or only the square
-/// of its icon where the paint list gives one, and the pixels the outline of an attachment arrow covers only in part.
+/// of its icon where the paint list gives one, the square of each other icon row whose icon is not resolved, and the
+/// pixels the outline of an attachment arrow covers only in part.
 Uint8List _mask(
   List<LwPaint> paint,
   Map<int, ViIcon> subViIcons,
@@ -498,6 +499,11 @@ Uint8List _mask(
       }
     }
     if (p.part == LwPaintPart.text) fill(p.rect, p.rect.bottom);
+    if (p.part == LwPaintPart.icon &&
+        !subViIcons.containsKey(
+          table.objects.firstWhere((o) => o.model == p.object).oid,
+        ))
+      fill(p.rect, p.rect.bottom);
     if (p.part == LwPaintPart.whole &&
         p.wire != null &&
         p.object.wire == null &&
@@ -1075,7 +1081,8 @@ void main() {
       await tester.runAsync(() async {
         if (_systemFonts) await loadSystemUiFont();
         for (final file in corpusFiles(corpusVi, '.png')) {
-          if (only.isNotEmpty && !file.path.contains(only)) continue;
+          if (only.isNotEmpty && !only.split(',').any(file.path.contains))
+            continue;
           if (await measure(file, dump: dump) case final m?) {
             results.add(m);
           }
@@ -1287,13 +1294,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143572052,
+          143580512,
           5480,
           '14240/21942',
-          270,
+          269,
           '18256/19588',
           3,
-          236,
+          238,
           '5960/5999',
         ),
       );

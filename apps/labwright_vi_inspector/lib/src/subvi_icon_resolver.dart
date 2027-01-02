@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:labwright_project/labwright_project.dart'
     show
         LvKnownProperty,
+        LvLibraryFile,
         LvProjectIndex,
         LvWirePen,
         kLvProjectScanDirectoryBudget,
@@ -159,6 +160,7 @@ int _searchRing(
 }
 
 ViIcon? decodeViFileIcon(String path) {
+  if (path.toLowerCase().endsWith(_classSuffix)) return _classIcon(path);
   try {
     final doc = LwDocument.parse(File(path).readAsBytesSync());
     try {
@@ -172,22 +174,49 @@ ViIcon? decodeViFileIcon(String path) {
   }
 }
 
-const List<String> _viFileSuffixes = ['.vi', '.vim'];
-
-bool _isViFileName(String name) {
-  final lower = name.toLowerCase();
-  return _viFileSuffixes.any(lower.endsWith);
+/// The color icon a LabVIEW class file at [path] stores, as a [ViIcon]; null where it stores none or does not read.
+ViIcon? _classIcon(String path) {
+  try {
+    final image = LvLibraryFile.parse(
+      File(path).readAsBytesSync(),
+    ).value(LvKnownProperty.libIcon)?.color;
+    if (image == null) return null;
+    final depth = LwIconDepth.values
+        .where((d) => d.value == image.depth)
+        .firstOrNull;
+    return depth == LwIconDepth.eight ? ViIcon(depth!, image.image) : null;
+  } catch (_) {
+    return null;
+  }
 }
+
+const String _classSuffix = '.lvclass';
+
+const List<String> _iconFileSuffixes = ['.vi', '.vim', '.ctl', _classSuffix];
+
+bool _isIconFileName(String name) {
+  final lower = name.toLowerCase();
+  return _iconFileSuffixes.any(lower.endsWith);
+}
+
+/// The file name of the link whose target's icon the icon row [p] draws: the VI a call calls, or the type definition
+/// or class of a control; null where the row names none.
+String? iconRowFileName(LwPaint p) =>
+    (p.object.subVi?.link ?? p.object.control?.link)?.name.lastOrNull;
 
 Set<String> subViWantedNamesOf(DiagramScene scene) => {
   for (final o in scene.objects)
     if (o.isSubVi) ...[
-      if (o.text.trim() case final label when _isViFileName(label)) label,
-      if (o.subViName case final name? when _isViFileName(name)) name,
+      if (o.text.trim() case final label when _isIconFileName(label)) label,
+      if (o.subViName case final name? when _isIconFileName(name)) name,
     ],
+  for (final p in scene.paint)
+    if (p.part == LwPaintPart.icon)
+      if (iconRowFileName(p) case final name? when _isIconFileName(name)) name,
 };
 
-/// The icons of [byName], as [resolveSubViIcons] gives them, by the oid of each sub-VI call of [scene] that names one.
+/// The icons of [byName], as [resolveSubViIcons] gives them, by the oid of each sub-VI call of [scene] that names one
+/// and of each object an icon row of [scene] draws whose link names one.
 Map<int, ViIcon> subViIconsByOid(
   DiagramScene scene,
   Map<String, ViIcon> byName,
@@ -196,6 +225,13 @@ Map<int, ViIcon> subViIconsByOid(
     if (object.isSubVi)
       if (byName[object.text.trim()] ?? byName[object.subViName]
           case final icon?)
+        object.oid: icon,
+  for (final p in scene.paint)
+    if (p.part == LwPaintPart.icon)
+      if ((byName[iconRowFileName(p)], scene.of(p.object)) case (
+        final icon?,
+        final object?,
+      ))
         object.oid: icon,
 };
 

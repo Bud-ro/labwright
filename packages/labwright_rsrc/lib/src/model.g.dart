@@ -2551,7 +2551,12 @@ extension type const LwLabelFlags(int bits) {
 extension type const LwControlFlags(int bits) {
   /// the control shows a value and takes none
   bool get indicator => bits & 1 != 0;
-  int get unknown1 => bits >> 1 & 2147483647;
+  int get unknown1 => bits >> 1 & 134217727;
+
+  /// of a cluster, it is shown as an icon: that of the type definition that holds it, else the picture of a
+  /// cluster
+  bool get iconView => bits & 268435456 != 0;
+  int get unknown29 => bits >> 29 & 7;
 }
 
 extension type const LwDcoFlags(int bits) {
@@ -9152,6 +9157,7 @@ final class LwControlStruct extends Struct {
   external LwSliceStruct ringValues;
   external LwBrowseOptionsStruct browseOptions;
   external Pointer<LwObjectStruct> label;
+  external Pointer<LwLinkStruct> link;
 }
 
 final class LwControl extends LwView {
@@ -9211,6 +9217,11 @@ final class LwControl extends LwView {
   /// label
   LwObject? get label => _maybe(_ptr(address + 376), (p) => LwObject._(p, _owner));
 
+  /// Computed by parse: of a control of the block diagram, the link of the block diagram to the type definition
+  /// or the LabVIEW class that defines it, where one link of such a kind names it among its users; null
+  /// elsewhere
+  LwLink? get link => _maybe(_ptr(address + 384), (p) => LwLink._(p, _owner));
+
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
     ('graphic', _ref('Graphic', graphic)),
@@ -9236,6 +9247,7 @@ final class LwControl extends LwView {
     ('ring_values', _refs('Data', ringValues)),
     ('browse_options', _ref('BrowseOptions', browseOptions)),
     ('label', _ref('Object', label)),
+    ('link', _ref('Link', link)),
   ];
 }
 
