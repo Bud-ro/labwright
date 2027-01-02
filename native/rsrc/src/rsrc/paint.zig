@@ -1083,7 +1083,8 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             }
             if (p.object.class == .polymorphic_selector) try selectorFills(gpa, p.object, out);
             if (rows[x.at].constant != none and p.object.kind == .control) try constantBox(gpa, out, p.object, p.color);
-            if (rows[x.at].constant != none and (p.object.class == .enum_ring or p.object.class == .io_name)) try arrowFills(gpa, p.object, p.color, out);
+            if (rows[x.at].constant != none and p.object.class == .enum_ring) try arrowFills(gpa, p.object, p.color, out);
+            if (rows[x.at].constant != none) try browseFills(gpa, p.object, p.color, out);
         }
     }
     for (visible) |at| {
@@ -1426,10 +1427,23 @@ fn selectorFills(gpa: std.mem.Allocator, o: *const Object, out: *std.ArrayList(P
     try arrowFills(gpa, o, ink, out);
 }
 
-/// DRAFT: The rows of the down arrow in `ink` in each arrow part of control `o`.
+/// DRAFT: Of `o`, an I/O name or a refnum that holds one, the rows of the browse button of the I/O name in `ink`:
+/// in each of its arrow parts that is not hidden a line down its left edge and the down arrow.
+fn browseFills(gpa: std.mem.Allocator, o: *const Object, ink: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const name = if (o.class == .io_name) o else if (o.class == .refnum) for (o.children.items()) |c| {
+        if (c.class == .io_name) break c;
+    } else return else return;
+    for (name.as.control.parts.items()) |c| {
+        if (c.class != .control_part or !bounded(c) or c.obj_flags.part.hidden) continue;
+        try out.append(gpa, .{ .object = o, .part = .fill, .rect = .{ .top = c.area.top, .left = c.area.left, .bottom = c.area.bottom, .right = c.area.left + 1 }, .color = ink });
+    }
+    try arrowFills(gpa, name, ink, out);
+}
+
+/// DRAFT: The rows of the down arrow in `ink` in each arrow part of control `o` that is not hidden.
 fn arrowFills(gpa: std.mem.Allocator, o: *const Object, ink: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     for (o.as.control.parts.items()) |c| {
-        if (c.class != .control_part or !bounded(c)) continue;
+        if (c.class != .control_part or !bounded(c) or c.obj_flags.part.hidden) continue;
         const a = c.area;
         var w: i16 = arrow_width;
         var at: model.Point = .{ .v = @intCast(a.top + @divTrunc(height(a) - @divTrunc(w + 1, 2), 2)), .h = @intCast(a.left + @divTrunc(width(a) - w, 2)) };

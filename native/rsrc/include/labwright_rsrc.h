@@ -1809,6 +1809,14 @@ typedef uint32_t lw_label_flags;
 #define LW_LABEL_FLAGS_UNKNOWN_14 0xffffc000u
 #define LW_LABEL_FLAGS_UNKNOWN_14_SHIFT 14
 
+typedef uint32_t lw_part_flags;
+#define LW_PART_FLAGS_UNKNOWN_0 0x7u
+#define LW_PART_FLAGS_UNKNOWN_0_SHIFT 0
+// the part is not drawn
+#define LW_PART_FLAGS_HIDDEN 0x8u
+#define LW_PART_FLAGS_UNKNOWN_4 0xfffffff0u
+#define LW_PART_FLAGS_UNKNOWN_4_SHIFT 4
+
 typedef uint32_t lw_control_flags;
 // the control shows a value and takes none
 #define LW_CONTROL_FLAGS_INDICATOR 0x1u
@@ -3449,6 +3457,7 @@ union lw_object_flags {
   lw_tunnel_flags tunnel;
   lw_shift_register_flags shift_register;
   lw_label_flags label;
+  lw_part_flags part;
   lw_control_flags control;
   lw_dco_flags dco;
   lw_compound_arithmetic_flags compound_arithmetic;
@@ -4929,6 +4938,7 @@ static_assert(sizeof(lw_terminal_flags) == 4, "lw_terminal_flags");
 static_assert(sizeof(lw_tunnel_flags) == 4, "lw_tunnel_flags");
 static_assert(sizeof(lw_shift_register_flags) == 4, "lw_shift_register_flags");
 static_assert(sizeof(lw_label_flags) == 4, "lw_label_flags");
+static_assert(sizeof(lw_part_flags) == 4, "lw_part_flags");
 static_assert(sizeof(lw_control_flags) == 4, "lw_control_flags");
 static_assert(sizeof(lw_dco_flags) == 4, "lw_dco_flags");
 static_assert(sizeof(lw_compound_arithmetic_flags) == 4, "lw_compound_arithmetic_flags");

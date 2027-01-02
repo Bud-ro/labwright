@@ -1172,6 +1172,38 @@ fn whileCorners(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const l
     if (ctx.judged == 0) ctx.skip();
 }
 
+fn browseButtons(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.vi.block_diagram.paint.items();
+    for (paints) |p| {
+        if (p.part != .whole or p.object.class != .control_part or p.flags.disabled) continue;
+        const name = p.object.owner orelse continue;
+        if (name.class != .io_name) continue;
+        const a = p.object.area;
+        const painted = for (paints) |q| {
+            if (q.part == .fill and q.rect.left == a.left and q.rect.right == a.left + 1 and q.rect.top == a.top and q.rect.bottom == a.bottom) break true;
+        } else false;
+        var line: i64 = 0;
+        var clear: i64 = 0;
+        var y: i64 = a.top + 2;
+        while (y < a.bottom - 2) : (y += 1) {
+            const ring = f.pic.at(a.right - 1 + f.ox, y + f.oy) orelse break;
+            const inner = f.pic.at(a.right - 2 + f.ox, y + f.oy) orelse break;
+            if (ring == inner) break;
+            const edge = f.pic.at(a.left + f.ox, y + f.oy) orelse break;
+            const beside = f.pic.at(a.left + 1 + f.ox, y + f.oy) orelse break;
+            if (edge == ring and beside != ring) line += 1 else if (edge == beside) clear += 1;
+        } else {
+            const rows = a.bottom - a.top - 4;
+            if (line != rows and clear != rows) continue;
+            ctx.judged += 1;
+            if (painted != (line == rows)) ctx.fail("the browse button of I/O name {d} at {d},{d} is {s} by the picture but {s} by the paint list", .{ name.oid, a.left, a.top, if (line == rows) "drawn" else "not drawn", if (painted) "painted" else "not painted" });
+        }
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 /// DRAFT: The color LabVIEW draws a coercion dot in, and the lengths of the edge of the terminal along which it
 /// draws one: a triangle whose rows, from that edge inward, are 2 shorter at each end than the row before.
 const coercion_red = 0xff0000;
@@ -2853,6 +2885,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_constant_colors", .statement = "in a snippet whose picture frames its content, each object under a constant that the paint list paints in a color, that `catalog.type_colors` gives for a constant of its type, or for a terminal of the array's where it is an array or an array holds it, of the array's constant where it is that array's element, taken 6 tenths of the way to white in the element of an array whose cell holds no element of the constant's value, and each further cell of an array under a constant, in the color the paint list gives it, 4 pixels or more wide and tall and outside the frame a disable structure shows disabled, is drawn in that color: most pixels of its top row but its corners", .check = .{ .file = constantColors }, .expect = .{ .documents = 61, .violations = 110, .reason = "constants drawn in the colors of another set; constants with a white top row; a waveform constant of another style; cells taken toward white drawn one step darker in a channel, or drawn taken toward white where they are painted in their color; object refnums, and a few constants of other colors, for a cause not established" } },
     .{ .name = "snippet_xnode_rasters", .statement = "in a snippet whose picture frames its content, each XNode outside a disabled frame drawn with an image that is a raster of depth 32 the size of its bounds is drawn as the raster, each pixel four bytes, a zero byte then its red, green and blue: at least 90 percent of the pixels no later row of the paint list covers", .check = .{ .file = xnodeRasters } },
     .{ .name = "snippet_text_node_code", .statement = "in a snippet whose picture frames its content, the code of each formula or script node outside a disabled frame is drawn in the bounds it stores, inset from the node's area: every pixel inside the black line of its border other than in its code's background color, away from its terminals and its label, lies in them, and some does", .check = .{ .file = textNodeCode }, .expect = .{ .documents = 1, .violations = 1, .reason = "the title a MATLAB script node draws over the middle of its top edge, which no stored field gives and the paint list does not paint" } },
+    .{ .name = "snippet_browse_buttons", .statement = "in a snippet whose picture frames its content, the arrow part of each I/O name outside a disabled frame whose box the picture draws beside the part, its right edge in another color than the inside, is drawn with a line down its left edge in the color of that edge exactly where the paint list paints that line: a part is judged where every row of it inside the box draws the line or leaves its left edge in the color beside it", .check = .{ .file = browseButtons } },
     .{ .name = "snippet_while_corners", .statement = "in a snippet whose picture frames its content, each corner and arrow of a While Loop outside a disabled frame is drawn in the letters of the pattern the paint list paints there: where the pixels of its rectangle take two colors, the pixels of its letters `g` are drawn in one and the others in the other", .check = .{ .file = whileCorners }, .expect = .{ .documents = 10, .violations = 12, .reason = "pictures of files saved for an earlier version, drawn with the arrow of version 23.3 and later; a loop away from the heap's left edge drawn with the rounder corner, and one at it drawn with rounder corners throughout, the causes not established; and a picture that draws a wire where its file places the corner of a loop" } },
     .{ .name = "snippet_text_node_borders", .statement = "in a snippet whose picture frames its content, each fill of a formula or script node or of one of its terminals outside a disabled frame, the gray band and black line of its border, the frame of the title box `catalog.text_node_titles` gives its class, the ground of its code and the frame and ground of each terminal, is drawn mostly in its color, of the pixels of its rect that no later fill or text of the node or its terminals covers", .check = .{ .file = textNodeBorders } },
     .{ .name = "snippet_row_texts_stated", .statement = "in a snippet whose picture frames its content, each fill of a terminal or of a call of a shared library outside a disabled frame in which the picture draws text, `inked_least` pixels or more and fewer than half of those inside its edges in a color other than its own that no later row but a text row covers, lies under a text row of the paint list", .check = .{ .file = rowTextsStated }, .expect = .{ .documents = 2, .violations = 6, .reason = "a picture that draws a call of a shared library with other parameters and another label than its file stores; and the cell of the return value of a call drawn gray, which the paint list fills white" } },

@@ -458,6 +458,7 @@ pub const Object = extern struct {
         tunnel: Tunnel.Flags,
         shift_register: ShiftRegister.Flags,
         label: Label.Flags,
+        part: Part.Flags,
         control: Control.Flags,
         dco: Dco.Flags,
         compound_arithmetic: CompoundArithmetic.Flags,
@@ -1356,6 +1357,17 @@ pub const Label = extern struct {
 /// DRAFT: A part of a control, which draws some of it.
 pub const Part = extern struct {
     pub const computed = [_]std.meta.FieldEnum(Part){.text_record};
+
+    pub const Flags = packed struct(u32) {
+        // TODO: not decoded.
+        unknown_0: u3 = 0,
+        // TODO: named from how it is drawn: the browse button of an I/O name is drawn exactly where it is clear.
+        /// DRAFT: the part is not drawn
+        hidden: bool = false,
+        // TODO: not decoded.
+        unknown_4: u28 = 0,
+    };
+
     graphic: Graphic = .{},
     part_role: PartRole = @fromBackingInt(@intCast(0)),
     fg_color: Color = .{},

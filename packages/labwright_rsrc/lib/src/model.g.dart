@@ -2543,6 +2543,14 @@ extension type const LwLabelFlags(int bits) {
   int get unknown14 => bits >> 14 & 262143;
 }
 
+extension type const LwPartFlags(int bits) {
+  int get unknown0 => bits >> 0 & 7;
+
+  /// the part is not drawn
+  bool get hidden => bits & 8 != 0;
+  int get unknown4 => bits >> 4 & 268435455;
+}
+
 extension type const LwControlFlags(int bits) {
   /// the control shows a value and takes none
   bool get indicator => bits & 1 != 0;
@@ -6200,6 +6208,8 @@ final class LwObjectFlagsUnion extends Union {
   @Uint32()
   external int label;
   @Uint32()
+  external int part;
+  @Uint32()
   external int control;
   @Uint32()
   external int dco;
@@ -6339,6 +6349,9 @@ final class LwObject extends LwView {
 
   /// Null unless `kind` selects it.
   LwLabelFlags? get objFlagsLabel => _u8(address + 2) == 20 ? LwLabelFlags(_u32(address + 40)) : null;
+
+  /// Null unless `kind` selects it.
+  LwPartFlags? get objFlagsPart => _u8(address + 2) == 21 ? LwPartFlags(_u32(address + 40)) : null;
 
   /// Null unless `kind` selects it.
   LwControlFlags? get objFlagsControl => _u8(address + 2) == 25 ? LwControlFlags(_u32(address + 40)) : null;
@@ -6575,6 +6588,7 @@ final class LwObject extends LwView {
     ('obj_flags_tunnel', objFlagsTunnel),
     ('obj_flags_shift_register', objFlagsShiftRegister),
     ('obj_flags_label', objFlagsLabel),
+    ('obj_flags_part', objFlagsPart),
     ('obj_flags_control', objFlagsControl),
     ('obj_flags_dco', objFlagsDco),
     ('obj_flags_compound_arithmetic', objFlagsCompoundArithmetic),
