@@ -995,7 +995,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
         }
         if (rows[at].object.class == .in_place_element_structure) try inPlaceBand(gpa, out, p.object, p.rect);
         if (rows[at].object.class == .cluster and rows[at].constant != none) try clusterShell(gpa, out, p.object, p.rect, p.color);
-        try border(gpa, out, p.object, rows[at].flags);
+        try border(gpa, out, p.object, rows[at].flags, drawn);
         for (glyph_rows.items) |gk| {
             const g = rows[gk];
             if (g.glyph_of != at) continue;
@@ -2575,14 +2575,14 @@ fn patternRing(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try patternFrom(gpa, out, o, k, .{ .left = a.right - w, .top = a.top + w, .right = a.right, .bottom = a.bottom - w }, origin, color, flags);
 }
 
-/// DRAFT: The rows that draw the border of `o`, a structure whose whole row has `flags`; none for a class whose
-/// border is not drawn as rows.
-fn border(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+/// DRAFT: The rows that draw the border of `o`, a structure whose whole row has `flags`, as the LabVIEW of version
+/// `drawn` draws it; none for a class whose border is not drawn as rows.
+fn border(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags, drawn: Version) error{OutOfMemory}!void {
     const f: Flags = .{ .disabled = flags.disabled };
     switch (o.class) {
         .flat_sequence, .stacked_sequence => try film(gpa, out, o, flags.disabled),
         .for_loop => try forBorder(gpa, out, o, f),
-        .while_loop => try whileBorder(gpa, out, o, f),
+        .while_loop => try whileBorder(gpa, out, o, f, drawn),
         .case_structure => try caseBorder(gpa, out, o, f),
         .event_structure => try eventBorder(gpa, out, o, f),
         .disable_structure => try disableBorder(gpa, out, o, flags),
@@ -2705,15 +2705,20 @@ fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Objec
     try pattern(gpa, out, o, catalog.pattern(.for_fold), .{ .top = bottom - side + 1, .left = right - side + 1, .bottom = bottom + 1, .right = right + 1 }, model.Color.of(page).?, flags);
 }
 
-/// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners, its
-/// corners at the top left, rounder where it lies at the heap's left edge, top right and bottom left, and the arrow at its bottom right, which the band stops short
-/// of; none where it stores no struct_color.
-fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+/// DRAFT: The version of the LabVIEW that draws the arrow of a While Loop as `while_arrow_tall` from it on.
+const while_arrow_tall_since: catalog.Since = .{ .major = 23, .minor = 3 };
+
+/// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color as the LabVIEW of version `drawn` draws
+/// it: a band the width of its corners, its corners at the top left, rounder where it lies at the heap's left edge,
+/// top right and bottom left, and the arrow at its bottom right, which the band stops short of; none where it stores
+/// no struct_color.
+fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags, drawn: Version) error{OutOfMemory}!void {
     const a = o.area;
     const color = o.as.structure.struct_color;
     const c = color.stored() orelse return;
     const band: i16 = catalog.patterns[catalog.pattern(.while_top_left)].width;
-    const arrow = catalog.patterns[catalog.pattern(.while_arrow)];
+    const arrow_role: catalog.Pattern.Role = if (while_arrow_tall_since.reached(drawn)) .while_arrow_tall else .while_arrow;
+    const arrow = catalog.patterns[catalog.pattern(arrow_role)];
     const aw: i16 = arrow.width;
     const ah: i16 = arrow.height();
     try fill(gpa, out, o, .{ .top = a.top, .left = a.left + band, .bottom = a.top + band, .right = a.right - band }, c);
@@ -2723,7 +2728,7 @@ fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try placedAt(gpa, out, o, catalog.pattern(if (a.left == 0) .while_top_left_edge else .while_top_left), a.left, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_top_right), a.right - band, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_bottom_left), a.left, a.bottom - band, color, flags);
-    try placedAt(gpa, out, o, catalog.pattern(.while_arrow), a.right - aw, a.bottom - ah, color, flags);
+    try placedAt(gpa, out, o, catalog.pattern(arrow_role), a.right - aw, a.bottom - ah, color, flags);
 }
 
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
