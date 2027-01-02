@@ -1706,9 +1706,9 @@ fn inPlaceBand(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
 }
 
 /// DRAFT: The lines LabVIEW draws around the elements of a cluster under a constant in the cluster's color, at its
-/// edges and `cluster_inner_line` pixels in from them, with white between them over any wire under it; of a cluster
-/// no wider than `shell_width` and no taller than `shell_height`, white inside them, and where a constant holds it the
-/// picture of a cluster `cluster_glyph_left` and `cluster_glyph_top` in from its top left.
+/// edges and `cluster_inner_line` pixels in from them, with white between them and inside them over any wire under it;
+/// of a cluster no wider than `shell_width` and no taller than `shell_height` where a constant holds it, the picture of
+/// a cluster `cluster_glyph_left` and `cluster_glyph_top` in from its top left.
 const cluster_inner_line = 2;
 const cluster_glyph_left = 5;
 const cluster_glyph_top = 6;
@@ -1720,8 +1720,8 @@ fn clusterShell(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Ob
     try ring(gpa, out, o, r, 1, c);
     try ring(gpa, out, o, inset(r, 1), 1, pure_white);
     try ring(gpa, out, o, inset(r, cluster_inner_line), 1, c);
-    if (!small) return;
     try fill(gpa, out, o, inset(r, cluster_inner_line + 1), pure_white);
+    if (!small) return;
     if (o.owner != null and o.owner.?.class == .constant) try placed(gpa, out, o, .cluster, r.left + cluster_glyph_left, r.top + cluster_glyph_top, color);
 }
 
