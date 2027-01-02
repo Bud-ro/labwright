@@ -1245,8 +1245,25 @@ fn elementShown(o: *const Object) u32 {
     return cells.index(cells.own);
 }
 
-/// DRAFT: The width of the bar a string constant draws at the left of its box.
+/// DRAFT: The width of the bar a string constant draws at the left of its box, and how far the bar reaches right of
+/// the part of the control that it draws a backslash in where that part is not hidden.
 const string_bar = 4;
+const string_bar_beyond = 2;
+
+/// DRAFT: The rows of the bar at the left of `chrome`, the box of `o`, a string constant, in `color`: `string_bar`
+/// wide, or where a control part of `o` is not hidden, to `string_bar_beyond` right of that part, which draws a
+/// backslash centered in it.
+fn stringBar(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, chrome: Rect, color: model.Color) error{OutOfMemory}!void {
+    const c = color.stored() orelse return;
+    for (o.as.control.parts.items()) |q| {
+        if (q.class != .control_part or q.obj_flags.part.hidden) continue;
+        try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = q.area.right + string_bar_beyond, .bottom = chrome.bottom }, c);
+        const glyph = catalog.patterns[catalog.pattern(.backslash)];
+        return placed(gpa, out, o, .backslash, q.area.left + @divTrunc(width(q.area) - glyph.width, 2), q.area.top + @divTrunc(height(q.area) - glyph.height(), 2), color);
+    }
+    try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c);
+}
+
 /// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it, that of an
 /// I/O name constant or of a refnum constant that holds an I/O name, centered down it a pixel nearer its bottom
 /// where that leaves an odd count, and that of a VI Server refnum constant, `vi_server_glyph_top` below its top.
@@ -1330,7 +1347,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try ring(gpa, out, o, chrome, 2, c);
     try fill(gpa, out, o, inset(chrome, 2), ground);
     switch (o.class) {
-        .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
+        .string => try stringBar(gpa, out, o, chrome, color),
         .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
         .io_name => try ioNameGlyph(gpa, out, o, chrome, color),
         .refnum => if (controlRefnum(o)) {
