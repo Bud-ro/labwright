@@ -705,7 +705,7 @@ void main() {
           if (oursAt(x, y) == woAt(x, y)) continue;
           mask.add((y - ct) * raster.image.width + (x - cl));
           maskCount++;
-          if (oursAt(x, y) != refAt(x, y)) maskMismatched++;
+          if (!_shows(refAt(x, y), oursAt(x, y))) maskMismatched++;
         }
       }
       // ignore: avoid_print
@@ -714,7 +714,7 @@ void main() {
       expect(
         maskMismatched,
         0,
-        reason: 'every drawn oid1988 wire pixel must equal the reference',
+        reason: 'every drawn oid1988 wire pixel must agree with the reference',
       );
       final wireColor = refAt((rp[0].x + rp[1].x) ~/ 2, rp[0].y);
       expect(wireColor, isNot(canvasWhite), reason: 'the wire leg is inked');
@@ -1097,6 +1097,12 @@ void main() {
     expect(minified, isNot(same(ss)));
     expect((minified!.width, minified.height), (3, 3), reason: '30 px / 9');
   });
+}
+
+bool _shows(String drawn, String painted) {
+  int rgb(String c) =>
+      c.split(',').map(int.parse).fold(0, (v, channel) => v << 8 | channel);
+  return BdColors.sameColor(rgb(drawn), rgb(painted));
 }
 
 String _canonical(int r, int g, int b) {

@@ -51,6 +51,9 @@ abstract final class BdColors {
     return out;
   }();
 
+  /// The other colors pictures are known to draw in where [painted] (0xRRGGBB) is painted.
+  static List<int> drawnFor(int painted) => _known[painted] ?? const [];
+
   static int _dimmed(int rgb) =>
       bdDimDisabled(Color(0xFF000000 | rgb)).toARGB32() & 0xFFFFFF;
 
@@ -62,7 +65,7 @@ abstract final class BdColors {
   };
 
   static final Map<int, int> _paintedOf = () {
-    final out = {..._quantizedOf};
+    final out = {..._quantizedOf, for (final c in kWireInkPalette) c: c};
     for (final k in lwCatalog.knownColors) {
       final to = out[k.color] ?? k.color;
       for (final d in k.drawn) {
@@ -167,9 +170,14 @@ enum BdColorSet {
 }
 
 /// Whether a reference pixel [labview] agrees with the pixel [ours] painted there, as [BdColors.sameColor] tells or
-/// under one of [sets], the color sets the picture draws in.
+/// under one of [sets], the color sets the picture draws in, of the color painted or another it is known to be drawn in.
 bool sameInSets(int labview, int ours, Iterable<BdColorSet> sets) =>
-    BdColors.sameColor(labview, ours) || sets.any((s) => s.same(labview, ours));
+    BdColors.sameColor(labview, ours) ||
+    sets.any(
+      (s) =>
+          s.same(labview, ours) ||
+          BdColors.drawnFor(ours).any((c) => s.same(labview, c)),
+    );
 
 /// Whether a reference pixel [labview] of the picture of a control on a terminal shown as its icon agrees with the
 /// pixel [ours] painted there, as [sameInSets] tells, or as a render made at 5 bits a channel draws it.

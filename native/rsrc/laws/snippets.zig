@@ -949,6 +949,37 @@ fn wireJoins(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
     }
 }
 
+fn wireTurns(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.paints;
+    var built: Built = .{};
+    defer built.deinit(ctx.gpa);
+    const scene = built.scene(ctx.gpa, f.pic, paints);
+    for (paints, 0..) |p, k| {
+        const o = p.object;
+        if (p.part != .whole or o.kind != .wire or !visible(o) or internal.rsrc.paint.wireLook(o) != .thin) continue;
+        const segments = o.as.wire.segments.items();
+        for (segments, 0..) |g, gk| {
+            for ([2]lw.tree.Point{ g.from, g.to }, 0..) |at, e| {
+                if (e == 1 and gk + 1 < segments.len and std.meta.eql(segments[gk + 1].from, at)) continue;
+                if (joinAt(segments, at) != .turn) continue;
+                const window: Rect = .{ .left = @intCast(at.h - join_reach), .top = @intCast(at.v - join_reach), .right = @intCast(at.h + join_reach + 1), .bottom = @intCast(at.v + join_reach + 1) };
+                if (!clearAround(scene, o, window)) continue;
+                var want: ?u32 = null;
+                for (paints[k + 1 ..]) |q| {
+                    if (q.object != o) break;
+                    if (q.part == .fill and at.h >= q.rect.left and at.h < q.rect.right and at.v >= q.rect.top and at.v < q.rect.bottom) want = rgbOf(q.color);
+                }
+                const drawn = f.pic.at(at.h + f.ox, at.v + f.oy) orelse continue;
+                ctx.judged += 1;
+                if (!law.shows(drawn, want orelse continue)) ctx.fail("wire {d} turns at {d},{d} drawn {x:0>6} where {x:0>6} is painted", .{ o.oid, at.h, at.v, drawn, want.? });
+            }
+        }
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 /// DRAFT: How runs of a wire meet at a point: two at a turn, or three or more at a fork.
 const Join = enum { turn, fork };
 
@@ -3038,6 +3069,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_grid_on_multiples", .statement = "in a snippet whose picture frames its content and shows the block diagram's grid, every grid line lies on a multiple of the diagram_grid of its settings in the coordinates of the heap: of the columns and rows of the content with 20 pixels or more outside every node, terminal and label, the band 3 pixels around each run of a wire and the outer 10 pixels of each structure and frame, those whose pixels are mostly e2e2e2 or c9c9c9; a picture shows the grid where at least half of the columns and rows so judged at the multiples are such lines; and of those lines, line 0 and, where the diagram_grid is 10 or less, those on the multiples of 5 times it are mostly c9c9c9 of the two grays and the others mostly e2e2e2", .check = .{ .file = gridOnMultiples } },
     .{ .name = "snippet_wire_looks", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken is drawn in the look the paint list gives it: where it is drawn along its route as `snippet_wire_colors` judges, of the points of its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, where the pixels 4 rows to either side are of one color, the first and the last row across the runs of its band, as `paint.wireBand` gives it, draw a color other than that one, white and the two grays of the grid at more than a quarter of them, and no row up to 3 pixels outside them does", .check = .{ .file = wireLooks }, .expect = .{ .documents = 42, .violations = 116, .reason = "wires of typed refnums and of measures other than waveforms inside arrays, in looks not yet transcribed; and wires beside which other drawing the paint list does not cover lies, such as the terminals on the borders of event structures" } },
     .{ .name = "snippet_wire_fills", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken whose band `catalog.wire_bands` gives a stripe, checker or sparse texture, inside the edges of an edged band, the black of the error cluster's braid a stripe, draws the pixels its pattern of `catalog.patterns` draws in one color and the rest of those rows in another, at one phase for the whole picture: of the points of those rows on its runs 3 pixels or more from their ends that nothing covers, where it has 8 such points or more, at least 90 percent", .check = .{ .file = wireFills }, .expect = .{ .documents = 19, .violations = 31, .reason = "braids of the error cluster whose middle row the picture draws otherwise, the cause not established; a picture that draws the wires of a cluster of numbers as those of another cluster; and a braid of an array of clusters drawn in another pattern, the cause not established; and boolean wires whose dots a few pictures draw otherwise, at a few points or along a run, the cause not established" } },
+    .{ .name = "snippet_wire_turns", .statement = "in a snippet whose picture frames its content, at each point where two runs of a shown thin wire turn, each reaching 4 pixels or further from it, in the square 4 pixels on every side of it that nothing covers, no other wire crosses and no other run of the wire comes near, the picture draws the point as the last fill of the wire over it paints it, or in another way `catalog.known_colors` gives", .check = .{ .file = wireTurns } },
     .{ .name = "snippet_wire_joins", .statement = "in a snippet whose picture frames its content, around each point where runs of a shown wire that is not broken and not of a LabVIEW class turn or fork, each run reaching 4 pixels or further from it, in the square 4 pixels on every side of it that nothing covers, no other wire crosses and no other run of the wire comes near, the wire is drawn as the rows the paint list paints of it compose, each pattern at the one phase of the picture: every pixel they draw is their color, or a color `near` it", .check = .{ .file = wireJoins }, .expect = .{ .documents = 83, .violations = 352, .reason = "renders that smooth wires or draw them in shades no color set gives; pictures that draw no dot at the junctions of some looks, and boolean wires whose dot a few pictures draw all in the checker, the stored field that tells these apart not established; the dots of dotted_thick, chain_wide, wide waveform and wide braided wires and of a waveform wire forking from an upright run, whose rules are not established; and wires drawn a pixel or more from their route or beside drawing no row paints" } },
     .{ .name = "snippet_class_pens", .statement = "in a snippet whose picture frames its content, each shown wire of a LabVIEW class that is not broken draws each row of the band `paint.wireBand` gives it in a pattern that repeats every 8 pixels along its runs: of the points of its band on its runs 3 pixels or more from their ends that nothing covers and the points 8 pixels further along, where it has 8 such pairs or more, at least 90 percent have one color; and the wires of LabVIEW Object of one picture draw, at one phase, the colors the pens of `catalog.default_pens` give, as `catalog.WireLook.pens` says, at least 90 percent of those points", .check = .{ .file = classPens } },
     .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 50, .violations = 130, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },

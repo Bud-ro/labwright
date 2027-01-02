@@ -3651,6 +3651,20 @@ pub const WireDot = enum(u8) {
 /// DRAFT: The color of a wire broken, whose dashes are black, and of a wire whose type the table gives no color.
 pub const WireInk = enum(u32) { broken = 0x000000, untyped = 0x2b2b2b };
 
+/// DRAFT: How much nearer white than its wire LabVIEW draws the pixel where a thin wire turns, in 256ths of each
+/// channel's distance from white with the rest truncated, by whether the upright run leaves the turn down or up.
+pub const TurnShare = enum(u16) {
+    down = 24,
+    up = 8,
+
+    /// DRAFT: The color LabVIEW draws the turn of a thin wire of `color`, 0xRRGGBB, in.
+    pub fn of(share: TurnShare, color: u32) u32 {
+        var out: u32 = 0;
+        for ([_]u5{ 16, 8, 0 }) |shift| out |= (0xff - ((0xff - (color >> shift & 0xff)) * (0x100 - @as(u32, @backingInt(share))) >> 8)) << shift;
+        return out;
+    }
+};
+
 /// DRAFT: The colors of the braid of the error cluster inside its edges: its stripes and the gap between them.
 pub const ErrorBraid = enum(u32) { ink = 0x000000, gap = 0xffff00 };
 
@@ -3783,7 +3797,24 @@ pub const node_border = 0x4c4c3d;
 /// may have more than one row.
 pub const KnownColor = struct { color: u32, drawn: []const u32 };
 
-pub const known_colors = [_]KnownColor{
+pub const known_colors = drawn_colors ++ crisp_turns;
+
+/// DRAFT: The turns of thin wires in each wire color, which pictures also show drawn in the color of the wire.
+const crisp_turns = turns: {
+    const wires = [_]u32{ @backingInt(WireInk.broken), @backingInt(WireInk.untyped) };
+    var out: [2 * (type_colors.len + wires.len)]KnownColor = undefined;
+    for (type_colors, 0..) |t, k| {
+        out[2 * k] = .{ .color = TurnShare.down.of(t.wire), .drawn = &.{t.wire} };
+        out[2 * k + 1] = .{ .color = TurnShare.up.of(t.wire), .drawn = &.{t.wire} };
+    }
+    for (wires, type_colors.len..) |c, k| {
+        out[2 * k] = .{ .color = TurnShare.down.of(c), .drawn = &.{c} };
+        out[2 * k + 1] = .{ .color = TurnShare.up.of(c), .drawn = &.{c} };
+    }
+    break :turns out;
+};
+
+const drawn_colors = [_]KnownColor{
     .{ .color = node_border, .drawn = &.{ 0x000000, 0x444444 } },
     .{ .color = 0x000000, .drawn = &.{ 0x444444, 0x474747 } },
     .{ .color = 0x993300, .drawn = &.{0x990000} },

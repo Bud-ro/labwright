@@ -3210,12 +3210,39 @@ fn wireRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object
             try runRows(gpa, out, w, g, b.top + 1, b.bottom - 1, b.inner, ink);
         }
     }
+    if (b.look == .thin) try turnRows(gpa, out, w, color);
     const inside = if (b.edged) b.inner else b.texture;
     for (junctions) |j| {
         try aroundRows(gpa, out, w, j, b.ring, .solid, if (b.edged and b.inner == .none) gap else ink);
         if (inside == .solid) continue;
         try aroundRows(gpa, out, w, j, b.center, .solid, gap);
         try aroundRows(gpa, out, w, j, b.center, inside, ink);
+    }
+}
+
+/// DRAFT: The pixel of each turn of thin wire `w` of `color`, where the ends of two runs alone meet, one across and
+/// one upright, in the color `catalog.TurnShare` gives it.
+fn turnRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, color: model.Color) error{OutOfMemory}!void {
+    if (color.kind != .rgb) return;
+    const rgb = color.stored().?;
+    const segments = w.as.wire.segments.items();
+    for (segments) |g| {
+        if (g.from.v != g.to.v or g.from.h == g.to.h) continue;
+        for ([2]model.Point{ g.from, g.to }) |at| {
+            var upright: ?Segment = null;
+            var ends: u32 = 0;
+            for (segments) |o| {
+                if (std.meta.eql(o.from, o.to)) continue;
+                const meets = std.meta.eql(o.from, at) or std.meta.eql(o.to, at);
+                ends += @intFromBool(meets);
+                if (meets and o.from.h == o.to.h) upright = o;
+            }
+            const u = upright orelse continue;
+            if (ends != 2) continue;
+            const down = @max(u.from.v, u.to.v) > at.v;
+            const turn = model.Color.of((if (down) catalog.TurnShare.down else catalog.TurnShare.up).of(rgb)).?;
+            try out.append(gpa, .{ .object = w, .part = .fill, .rect = .{ .left = at.h, .top = at.v, .right = at.h + 1, .bottom = at.v + 1 }, .color = turn });
+        }
     }
 }
 
