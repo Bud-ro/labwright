@@ -364,6 +364,7 @@ class BdRenderStyle {
     this.picturePhase = kNoHatchOffset,
     this.penPhase = kNoHatchOffset,
     this.otherForms = false,
+    this.clipText = false,
   });
 
   final Color booleanGreen;
@@ -378,12 +379,25 @@ class BdRenderStyle {
   /// Whether each row the catalog gives another form is painted in that form.
   final bool otherForms;
 
+  /// Whether each text is drawn clipped to the rect its paint row states.
+  final bool clipText;
+
   /// This style with rows in their other forms where [otherForms].
   BdRenderStyle withOtherForms() => BdRenderStyle(
     booleanGreen: booleanGreen,
     picturePhase: picturePhase,
     penPhase: penPhase,
     otherForms: true,
+    clipText: clipText,
+  );
+
+  /// This style with each text clipped to the rect its paint row states.
+  BdRenderStyle withClippedText() => BdRenderStyle(
+    booleanGreen: booleanGreen,
+    picturePhase: picturePhase,
+    penPhase: penPhase,
+    otherForms: otherForms,
+    clipText: true,
   );
 }
 
@@ -1213,52 +1227,12 @@ class BdDiagramPainter extends CustomPainter {
         _paintLabelBacking(canvas, object);
         return;
       case LwPaintPart.text:
-        if (_constantValueOf(object, item) case final value?) {
-          _paintConstantValue(canvas, item, value);
-          return;
-        }
-        if (flags.cell) {
-          if (object.cls != LwObjectClass.textLabel) return;
-          final area = item.object.area;
-          canvas.save();
-          canvas.translate(
-            (item.rect.left - area.left).toDouble(),
-            (item.rect.top - area.top).toDouble(),
-          );
-          _paintCaption(
-            canvas,
-            object,
-            sceneText(item.text),
-            _rgbOf(item.color),
-          );
-          canvas.restore();
-          return;
-        }
-        final caption =
-            item.object.kind == LwObjectKind.label ||
-            item.object.kind == LwObjectKind.part;
-        if (item.text.isNotEmpty && !caption) {
-          _paintRowText(canvas, item, item.text);
-        } else if (_showsIndex(object)) {
-          final run = _layoutText(
-            '${item.element}',
-            color: _dimFor(object.oid, Colors.black),
-            maxLines: 1,
-          );
-          final rect = _paintRect(item);
-          _paintText(
-            canvas,
-            run,
-            Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
-          );
-        } else {
-          _paintCaption(
-            canvas,
-            object,
-            sceneText(item.text),
-            _rgbOf(item.color),
-          );
-        }
+        if (!style.clipText) return _paintTextRow(canvas, item, object);
+        canvas
+          ..save()
+          ..clipRect(_paintRect(item));
+        _paintTextRow(canvas, item, object);
+        canvas.restore();
         return;
       case LwPaintPart.arrow:
         _paintAttachmentArrow(canvas, item);
@@ -1527,6 +1501,45 @@ class BdDiagramPainter extends CustomPainter {
       Rect.fromLTWH(rect.right - 1, rect.top, 1, rect.height),
       ink,
     );
+  }
+
+  void _paintTextRow(Canvas canvas, LwPaint item, SceneObject object) {
+    if (_constantValueOf(object, item) case final value?) {
+      _paintConstantValue(canvas, item, value);
+      return;
+    }
+    if (item.flags.cell) {
+      if (object.cls != LwObjectClass.textLabel) return;
+      final area = item.object.area;
+      canvas.save();
+      canvas.translate(
+        (item.rect.left - area.left).toDouble(),
+        (item.rect.top - area.top).toDouble(),
+      );
+      _paintCaption(canvas, object, sceneText(item.text), _rgbOf(item.color));
+      canvas.restore();
+      return;
+    }
+    final caption =
+        item.object.kind == LwObjectKind.label ||
+        item.object.kind == LwObjectKind.part;
+    if (item.text.isNotEmpty && !caption) {
+      _paintRowText(canvas, item, item.text);
+    } else if (_showsIndex(object)) {
+      final run = _layoutText(
+        '${item.element}',
+        color: _dimFor(object.oid, Colors.black),
+        maxLines: 1,
+      );
+      final rect = _paintRect(item);
+      _paintText(
+        canvas,
+        run,
+        Offset(rect.left + 2, bdCenteredTextTop(rect, run.height)),
+      );
+    } else {
+      _paintCaption(canvas, object, sceneText(item.text), _rgbOf(item.color));
+    }
   }
 
   void _paintRowText(Canvas canvas, LwPaint item, String text) {

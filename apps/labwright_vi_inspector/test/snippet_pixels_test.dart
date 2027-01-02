@@ -761,7 +761,7 @@ Future<ui.Image> _render(
     gridMarks: gridMarks,
     gridLine: gridLine,
     gridAxis: gridAxis,
-    style: style,
+    style: style.withClippedText(),
   ).paint(canvas, ui.Size(width.toDouble(), height.toDouble()));
   final picture = recorder.endRecording();
   try {
@@ -1396,13 +1396,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143397761,
-          5480,
+          143404660,
+          5484,
           '14240/21942',
           268,
           '18256/19588',
           2,
-          300,
+          327,
           '5961/5999',
         ),
       );
