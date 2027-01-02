@@ -3361,11 +3361,17 @@ pub const WireLook = enum(u8) {
     dotted,
     /// DRAFT: two dotted lines, of an array of booleans
     dotted_thick,
+    /// DRAFT: three rows of every other pixel, of an array of two dimensions of booleans
+    dotted_wide,
+    /// DRAFT: four rows of every other pixel, of an array of three dimensions of booleans
+    dotted_wider,
     /// DRAFT: two rows of three pixels in every four, of a string, a path or a tag
     zigzag,
     /// DRAFT: the zigzag between two lines, of an array of strings or paths
     chain,
     chain_wide,
+    /// DRAFT: five rows of the zigzag, of an array of three dimensions of strings or paths
+    chain_wider,
     /// DRAFT: two lines with every other pair of pixels between them, of a cluster
     braid,
     braid_wide,
@@ -3382,6 +3388,8 @@ pub const WireLook = enum(u8) {
     /// DRAFT: the middle row of a braid, of a waveform, inside two lines of the color of its terminals
     waveform,
     waveform_wide,
+    /// DRAFT: three rows of the middle of a braid inside the two lines, of an array of two dimensions of waveforms
+    waveform_wider,
     /// DRAFT: dashes of black, of a broken wire
     dashed,
     // TODO: no picture paired with the file of its class has confirmed the rule for pens a class stores.
@@ -3444,7 +3452,7 @@ pub const WireInk = enum(u32) { broken = 0x000000, untyped = 0x2b2b2b };
 /// DRAFT: The colors of the braid of the error cluster inside its edges: its stripes and the gap between them.
 pub const ErrorBraid = enum(u32) { ink = 0x000000, gap = 0xffff00 };
 
-// TODO: the dots of dotted_thick, chain_wide, the wide braids, weave, the wide waveform and dashed wires are those drawn
+// TODO: the dots of dotted_thick, dotted_wide, dotted_wider, chain_wide, chain_wider, the wide braids, weave, the wide waveforms and dashed wires are those drawn
 // before the pictures were measured; the pictures of their junctions do not yet agree on one rule.
 pub const wire_bands = [_]WireBand{
     .{ .look = .thin, .top = 0, .bottom = 0 },
@@ -3455,9 +3463,12 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .double_line_wider, .top = -2, .bottom = 2, .edged = true },
     .{ .look = .dotted, .top = 0, .bottom = 0, .texture = .checker, .center = .square_3 },
     .{ .look = .dotted_thick, .top = -1, .bottom = 0, .texture = .checker, .center = .plus },
+    .{ .look = .dotted_wide, .top = -1, .bottom = 1, .texture = .checker },
+    .{ .look = .dotted_wider, .top = -2, .bottom = 1, .texture = .checker },
     .{ .look = .zigzag, .top = -1, .bottom = 0, .texture = .zigzag, .dot = .diamond, .center = .zigzag_center },
     .{ .look = .chain, .top = -1, .bottom = 1, .texture = .zigzag, .dot = .octagon, .center = .square_5 },
     .{ .look = .chain_wide, .top = -2, .bottom = 1, .texture = .zigzag },
+    .{ .look = .chain_wider, .top = -2, .bottom = 2, .texture = .zigzag },
     .{ .look = .braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
     .{ .look = .braid_wide, .top = -2, .bottom = 1, .edged = true, .inner = .stripe },
     .{ .look = .braid_dense, .top = -1, .bottom = 1, .edged = true, .inner = .checker, .dot = .octagon, .ring = .plus, .center = .square_3 },
@@ -3469,6 +3480,7 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .error_braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
     .{ .look = .waveform, .top = 0, .bottom = 0, .texture = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },
     .{ .look = .waveform_wide, .top = -1, .bottom = 0, .texture = .stripe },
+    .{ .look = .waveform_wider, .top = -1, .bottom = 1, .texture = .stripe },
     .{ .look = .dashed, .top = 0, .bottom = 0, .texture = .dashed },
     .{ .look = .pens, .top = -1, .bottom = 1 },
 };

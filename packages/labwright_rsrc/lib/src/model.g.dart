@@ -1527,12 +1527,21 @@ enum LwWireLook {
   /// two dotted lines, of an array of booleans
   dottedThick,
 
+  /// three rows of every other pixel, of an array of two dimensions of booleans
+  dottedWide,
+
+  /// four rows of every other pixel, of an array of three dimensions of booleans
+  dottedWider,
+
   /// two rows of three pixels in every four, of a string, a path or a tag
   zigzag,
 
   /// the zigzag between two lines, of an array of strings or paths
   chain,
   chainWide,
+
+  /// five rows of the zigzag, of an array of three dimensions of strings or paths
+  chainWider,
 
   /// two lines with every other pair of pixels between them, of a cluster
   braid,
@@ -1554,6 +1563,9 @@ enum LwWireLook {
   /// the middle row of a braid, of a waveform, inside two lines of the color of its terminals
   waveform,
   waveformWide,
+
+  /// three rows of the middle of a braid inside the two lines, of an array of two dimensions of waveforms
+  waveformWider,
 
   /// dashes of black, of a broken wire
   dashed,

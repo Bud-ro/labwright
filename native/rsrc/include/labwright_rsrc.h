@@ -1113,35 +1113,43 @@ typedef enum lw_wire_look : uint8_t {
   LW_WIRE_LOOK_DOTTED = 5,
   // two dotted lines, of an array of booleans
   LW_WIRE_LOOK_DOTTED_THICK = 6,
+  // three rows of every other pixel, of an array of two dimensions of booleans
+  LW_WIRE_LOOK_DOTTED_WIDE = 7,
+  // four rows of every other pixel, of an array of three dimensions of booleans
+  LW_WIRE_LOOK_DOTTED_WIDER = 8,
   // two rows of three pixels in every four, of a string, a path or a tag
-  LW_WIRE_LOOK_ZIGZAG = 7,
+  LW_WIRE_LOOK_ZIGZAG = 9,
   // the zigzag between two lines, of an array of strings or paths
-  LW_WIRE_LOOK_CHAIN = 8,
-  LW_WIRE_LOOK_CHAIN_WIDE = 9,
+  LW_WIRE_LOOK_CHAIN = 10,
+  LW_WIRE_LOOK_CHAIN_WIDE = 11,
+  // five rows of the zigzag, of an array of three dimensions of strings or paths
+  LW_WIRE_LOOK_CHAIN_WIDER = 12,
   // two lines with every other pair of pixels between them, of a cluster
-  LW_WIRE_LOOK_BRAID = 10,
-  LW_WIRE_LOOK_BRAID_WIDE = 11,
-  LW_WIRE_LOOK_BRAID_DENSE = 12,
-  LW_WIRE_LOOK_BRAID_DENSE_WIDE = 13,
-  LW_WIRE_LOOK_BRAID_DENSE_WIDER = 14,
+  LW_WIRE_LOOK_BRAID = 13,
+  LW_WIRE_LOOK_BRAID_WIDE = 14,
+  LW_WIRE_LOOK_BRAID_DENSE = 15,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDE = 16,
+  LW_WIRE_LOOK_BRAID_DENSE_WIDER = 17,
   // two lines with every fourth pixel between them, of a time stamp
-  LW_WIRE_LOOK_BRAID_SPARSE = 15,
-  LW_WIRE_LOOK_BRAID_SPARSE_WIDE = 16,
+  LW_WIRE_LOOK_BRAID_SPARSE = 18,
+  LW_WIRE_LOOK_BRAID_SPARSE_WIDE = 19,
   // the pattern LabVIEW draws for a map
-  LW_WIRE_LOOK_WEAVE = 17,
+  LW_WIRE_LOOK_WEAVE = 20,
   // two olive lines with a row striped black and yellow between them, of the error cluster
-  LW_WIRE_LOOK_ERROR_BRAID = 18,
+  LW_WIRE_LOOK_ERROR_BRAID = 21,
   // the middle row of a braid, of a waveform, inside two lines of the color of its terminals
-  LW_WIRE_LOOK_WAVEFORM = 19,
-  LW_WIRE_LOOK_WAVEFORM_WIDE = 20,
+  LW_WIRE_LOOK_WAVEFORM = 22,
+  LW_WIRE_LOOK_WAVEFORM_WIDE = 23,
+  // three rows of the middle of a braid inside the two lines, of an array of two dimensions of waveforms
+  LW_WIRE_LOOK_WAVEFORM_WIDER = 24,
   // dashes of black, of a broken wire
-  LW_WIRE_LOOK_DASHED = 21,
+  LW_WIRE_LOOK_DASHED = 25,
   // the pens of a LabVIEW class, of a refnum of the class or an array of them: the edge pen fills every row
   // of its band, as many as the depth it was last drawn at, and the core pen every row but the first and the
   // last. A pixel at heap point x, y draws its pen's foreground where the pattern's bit is set and its
   // background where it is clear: bit (x + p) mod 8 of row (y + q) mod 8 on a horizontal run, bit (y + q) mod
   // 8 of row (x + p) mod 8 on a vertical one, with one phase p, q for the picture.
-  LW_WIRE_LOOK_PENS = 22,
+  LW_WIRE_LOOK_PENS = 26,
 } lw_wire_look;
 
 // Which pixels of a run's rows LabVIEW draws in the ink: every one, none, or those of the pattern of

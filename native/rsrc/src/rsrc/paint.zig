@@ -2840,18 +2840,17 @@ fn lookOf(k: model.Wire.SignalKind, ink: catalog.Ink) catalog.WireLook {
     const dims = k.dimensions();
     return switch (k.code.family()) {
         .integer, .float, .complex, .enumeration, .fixed_point => byDimensions(dims, &.{ .thin, .thick, .double_line, .double_line_wide, .double_line_wider }),
-        // TODO: a boolean array of two dimensions is drawn 3 pixels wide in a pattern not yet transcribed.
-        .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick }),
-        .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide }),
+        .boolean => byDimensions(dims, &.{ .dotted, .dotted_thick, .dotted_wide, .dotted_wider }),
+        .string, .path => byDimensions(dims, &.{ .zigzag, .chain, .chain_wide, .chain_wider }),
         .cluster => if (dims == 0 and ink == .error_cluster) .error_braid else byDimensions(dims, &.{ .braid, .braid_wide }),
         .variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide, .braid_dense_wider }),
         .picture => if (k.depth == 2) .zigzag else .thin,
         .refnum => lookOfDepth(k.depth, &.{ .thin, .thick, .braid, .braid_wide }),
-        .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain }),
+        .tag => lookOfDepth(k.depth, &.{ .thin, .zigzag, .chain, .chain_wide }),
         .other, .void, .array, .function, .typedef => switch (k.code) {
-            .cluster_variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide }),
+            .cluster_variant => byDimensions(dims, &.{ .braid_dense, .braid_dense_wide, .braid_dense_wider }),
             .measure_data => byDimensions(dims, switch (ink) {
-                .waveform => &.{ .waveform, .waveform_wide },
+                .waveform => &.{ .waveform, .waveform_wide, .waveform_wider },
                 .time_stamp => &.{ .braid_sparse, .braid_sparse_wide },
                 .none, .float, .integer, .boolean, .string, .path, .refnum, .tag, .error_cluster, .numeric_cluster, .cluster, .variant, .fixed_point, .picture, .digital, .dynamic_data => &.{ .braid, .braid_wide },
             }),
@@ -2908,7 +2907,7 @@ fn shellLine(w: *const Object) ?u32 {
     if (w.as.wire.broken) return null;
     if (shelled(w) != null) return @backingInt(catalog.RefnumShell.line);
     const look = wireLook(w);
-    if (look == .waveform or look == .waveform_wide) return catalog.typeColor(.waveform, .terminal).?;
+    if (look == .waveform or look == .waveform_wide or look == .waveform_wider) return catalog.typeColor(.waveform, .terminal).?;
     return null;
 }
 
