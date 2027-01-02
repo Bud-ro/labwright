@@ -490,6 +490,20 @@ fn continues(o: *const Object) bool {
     return o.class == .conditional_terminal and !o.obj_flags.conditional_terminal.stop_if_true;
 }
 
+/// DRAFT: Whether `t` is a conditional terminal that a shown wire of the error cluster meets, whose picture LabVIEW
+/// draws in the error cluster's color.
+fn errorWired(rows: []const Row, visible: []const u32, t: *const Object) bool {
+    if (t.class != .conditional_terminal) return false;
+    for (visible) |at| {
+        const w = rows[at].object;
+        if (wireInk(w) != .error_cluster) continue;
+        for (w.as.wire.ends.items()) |e| {
+            if (e.terminal.kind == .terminal_holder and e.terminal.as.terminal_holder.dco_ref == t) return true;
+        }
+    }
+    return false;
+}
+
 /// DRAFT: Of each terminal on the border of a structure that `drawsGlyphs` that draws a picture and that no wire
 /// terminal covers, the row of the structure it is painted after.
 fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
@@ -1030,7 +1044,8 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
                 const q = catalog.terminal_pictures[n];
                 const inside: Rect = .{ .top = t.area.top + q.inset, .left = t.area.left + q.inset, .bottom = t.area.bottom - q.inset, .right = t.area.right - q.inset };
                 try out.append(gpa, .{ .object = g.object, .part = .fill, .flags = flags, .rect = inside, .color = model.Color.of(q.fill).? });
-                try placedAt(gpa, out, g.object, catalog.patternOf(catalog.TerminalPicture, n), t.area.left, t.area.top, model.Color.of(q.color).?, flags);
+                const ink = if (errorWired(rows, visible, g.object)) catalog.typeColor(.error_cluster, .terminal).? else q.color;
+                try placedAt(gpa, out, g.object, catalog.patternOf(catalog.TerminalPicture, n), t.area.left, t.area.top, model.Color.of(ink).?, flags);
             } else try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = t.area });
         }
         if (rows[at].object.class == .while_loop) try whileArrow(gpa, out, p.object, .{ .disabled = rows[at].flags.disabled });
