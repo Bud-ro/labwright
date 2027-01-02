@@ -2237,6 +2237,52 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
 /// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white. Of a scalar whose glyph
 /// gives a color other than that of `p`, the frame's pixels `l` are drawn in that color's light tone.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const from = out.items.len;
+    try boxRows(gpa, p, major, out);
+    if (out.items.len == from) return;
+    const frame = out.items[from];
+    try terminalMarks(gpa, out, p, catalog.patterns[frame.icon], major);
+}
+
+/// DRAFT: Over the box of panel terminal `p`, whose frame is `box`: from `catalog.terminal_arrows` on, its arrow drawn
+/// as `terminal_arrow` in the color that table gives, a letter `#` of the frame it leaves out in the tone of the
+/// nearest letter of the frame above it that is no `#`, and where its control is a type definition, from
+/// `catalog.terminal_definition_corner_since` on, the corner of a type definition in black at its top left.
+fn terminalMarks(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), p: Paint, box: catalog.Pattern, major: u8) error{OutOfMemory}!void {
+    const r = p.rect;
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    const ink = catalog.colorSince(&catalog.terminal_arrows, major);
+    if (ink != catalog.terminal_arrows[0].color) if (std.mem.findScalar(u8, box.letters, '#')) |n| {
+        const w: usize = @intCast(box.width);
+        const left = r.left + @as(i32, @intCast(n % w));
+        const top = r.top + @as(i32, @intCast(n / w));
+        const arrow = catalog.patterns[catalog.pattern(.terminal_arrow)];
+        const color = p.color.stored() orelse return;
+        for (box.letters, 0..) |c, m| {
+            if (c != '#') continue;
+            const dx: i32 = @as(i32, @intCast(m % w)) + r.left - left;
+            const dy: i32 = @as(i32, @intCast(m / w)) + r.top - top;
+            if (dx >= 0 and dx < arrow.width and dy >= 0 and dy < arrow.height() and arrow.letterAt(dx, dy) == 'g') continue;
+            var above = m;
+            while (above >= w and box.letters[above] == '#') above -= w;
+            const tone: u32 = switch (box.letters[above]) {
+                'l' => catalog.towardWhite(color, catalog.pattern_light_tenths),
+                'm' => catalog.towardWhite(color, catalog.pattern_mid_tenths),
+                'g' => color,
+                else => pure_white,
+            };
+            try fill(gpa, out, p.object, .{ .left = @intCast(left + dx), .top = @intCast(top + dy), .right = @intCast(left + dx + 1), .bottom = @intCast(top + dy + 1) }, tone);
+        }
+        try placedAt(gpa, out, p.object, catalog.pattern(.terminal_arrow), left, top, model.Color.of(ink).?, flags);
+    };
+    if (major < catalog.terminal_definition_corner_since) return;
+    const control = p.object.as.terminal_holder.dco_ref orelse return;
+    if (control.kind != .dco) return;
+    const shown = control.as.dco.ddo_ref orelse return;
+    if (shown.class == .type_definition) try placedAt(gpa, out, p.object, catalog.pattern(.type_definition_corner), r.left, r.top, model.Color.of(pure_black).?, flags);
+}
+
+fn boxRows(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(control) orelse return;
@@ -2290,7 +2336,7 @@ fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(
 /// DRAFT: The code whose glyph of `catalog.terminal_glyphs` a panel terminal shown as a box draws for a value of
 /// type `t`: that of a tag for a refnum of a VISA or IVI resource, else its own.
 fn glyphCode(t: *const types.Type) catalog.TypeCode {
-    if (t.code == .refnum and (t.as.refnum.kind == .visa or t.as.refnum.kind == .ivi)) return .tag;
+    if (t.code == .refnum and (t.as.refnum.kind == .visa or t.as.refnum.kind == .ivi or t.as.refnum.kind == .user_defined_tag)) return .tag;
     return t.code;
 }
 

@@ -2532,7 +2532,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, terminal_arrow, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2876,6 +2876,13 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "ggggg g g ggg" ++
         "      g g g g" ++
         " ggg  ggg ggg" },
+    .terminal_arrow = .{ .width = 3, .letters = "g  " ++
+        "gg " ++
+        "gg " ++
+        "ggg" ++
+        "gg " ++
+        "gg " ++
+        "g  " },
     .type_definition_corner = .{ .width = 9, .letters = "gggggggg." ++
         "ggggggg. " ++
         "gggggg.  " ++
@@ -3575,7 +3582,21 @@ pub const strip_glyph_colors = [_]NodeBorder{
     .{ .since = 24, .color = 0x4c4c3d },
 };
 
-/// DRAFT: The color `table`, one of `node_borders` and `strip_glyph_colors`, gives for the major version `major`.
+/// DRAFT: The arrow of the frame of a panel terminal shown as a box: drawn as the letters `#` of its frame before
+/// LabVIEW 2024, and from it on as the pattern `terminal_arrow`, one row longer, in the dark olive gray of the border
+/// of a node, a letter `#` it leaves out in the tone of the nearest letter of the frame above it.
+pub const terminal_arrows = [_]NodeBorder{
+    .{ .since = 0, .color = 0x000000 },
+    .{ .since = 24, .color = 0x4c4c3d },
+};
+
+// TODO: pictures of LabVIEW 2011 and 2012 draw no such terminal; whether they draw the corner is not established.
+/// DRAFT: The first major version whose pictures draw the corner of a type definition, in black, over the box of a
+/// panel terminal whose control is a type definition.
+pub const terminal_definition_corner_since = 13;
+
+/// DRAFT: The color `table`, one of `node_borders`, `strip_glyph_colors` and `terminal_arrows`, gives for the major
+/// version `major`.
 pub fn colorSince(table: []const NodeBorder, major: u8) u32 {
     var color = table[0].color;
     for (table) |b| {
@@ -3846,6 +3867,13 @@ const enum_terminal_glyph = "                " ++
     "      g   g     ";
 
 pub const terminal_glyphs = [_]TerminalGlyph{
+    .{ .code = .cluster, .ink = .numeric_cluster, .letters = "                " ++
+        "                " ++
+        "  ggggg ggg ggg " ++
+        "  g   g g g     " ++
+        "  ggggg g g ggg " ++
+        "        g g g g " ++
+        "   ggg  ggg ggg " },
     .{ .code = .measure_data, .ink = .waveform, .colors = &.{ .{ .since = 0, .color = 0x990000 }, .{ .since = 18, .color = 0x993300 } }, .letters = "                " ++
         "    g           " ++
         "   g g   g      " ++
