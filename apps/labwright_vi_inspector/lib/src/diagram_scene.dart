@@ -420,15 +420,10 @@ final class SceneObject {
 }
 
 final class DiagramScene {
-  DiagramScene._(
-    this.document,
-    this.objects,
-    this.drawn,
-    this.paint,
-    this.versionMajor,
-  ) : _index = {for (final o in objects) o.model: o.index};
+  DiagramScene._(this.document, this.objects, this.drawn, this.paint)
+    : _index = {for (final o in objects) o.model: o.index};
 
-  static final empty = DiagramScene._(null, const [], const [], const [], 0);
+  static final empty = DiagramScene._(null, const [], const [], const []);
 
   factory DiagramScene.of(LwDocument document) {
     final diagram = document.doc.vi?.blockDiagram;
@@ -441,7 +436,6 @@ final class DiagramScene {
   final List<SceneObject> objects;
   final List<SceneObject> drawn;
   final List<LwPaint> paint;
-  final int versionMajor;
   final Map<LwObject, int> _index;
 
   late final Map<int, SceneObject> byOid = {
@@ -530,13 +524,7 @@ final class _SceneBuilder {
         _members(o.index, value);
       }
     }
-    return DiagramScene._(
-      document,
-      _objects,
-      drawn,
-      paint,
-      document.doc.vi?.version?.major ?? 0,
-    );
+    return DiagramScene._(document, _objects, drawn, paint);
   }
 
   void _structure(SceneObject o) {
