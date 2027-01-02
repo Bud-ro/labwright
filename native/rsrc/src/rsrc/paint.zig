@@ -2973,8 +2973,13 @@ fn isIndex(a: *const Object, p: *const Object) bool {
     return p.class == .numeric and p != a.as.control.ddo_ref;
 }
 
-/// DRAFT: The rows of each index of array `a` under a constant, in `color`: a line at the edges of its control, the
-/// buttons of its increment and decrement parts, and a line at the edges of the frame of its display.
+/// DRAFT: How many rows from the edge between the increment and decrement buttons of an index their arrows lie, the
+/// rows between the arrow and the far edge of its button as many as the button's height leaves.
+const index_arrow_inset = 2;
+
+/// DRAFT: The rows of each index of array `a` under a constant, in `color`: a line at the edges of its control, a line
+/// at the edges of its increment and decrement parts with the arrow of each, and a line at the edges of the frame of
+/// its display.
 fn arrayIndexes(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Object, color: model.Color) error{OutOfMemory}!void {
     if (a.kind != .control) return;
     const c = color.stored() orelse return;
@@ -2983,7 +2988,13 @@ fn arrayIndexes(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), a: *const Ob
         try ring(gpa, out, index, index.area, 1, c);
         for (index.as.control.parts.items()) |p| {
             switch (p.class) {
-                .control_part => try placed(gpa, out, index, if (p.area.top == index.area.top) .index_up else .index_down, p.area.left, p.area.top, color),
+                .control_part => {
+                    try ring(gpa, out, index, p.area, 1, c);
+                    const up = p.area.top == index.area.top;
+                    const arrow = catalog.patterns[catalog.pattern(.index_up)];
+                    const top = if (up) p.area.bottom - index_arrow_inset - @as(i32, @intCast(arrow.letters.len / arrow.width)) else p.area.top + index_arrow_inset;
+                    try placed(gpa, out, index, if (up) .index_up else .index_down, p.area.left + 1, top, color);
+                },
                 .chrome => try ring(gpa, out, index, p.area, 1, c),
                 else => {},
             }

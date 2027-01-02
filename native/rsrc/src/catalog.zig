@@ -2989,23 +2989,14 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "###   " ++
         "#     " },
     .event_stripes = .{ .width = 18, .slant = true, .letters = "      gggggggg    " },
-    .index_up = .{ .width = 7, .letters = "ggggggg" ++
-        "g     g" ++
-        "g  g  g" ++
-        "g ggg g" ++
-        "g ggg g" ++
-        "ggggggg" ++
-        "g     g" ++
-        "ggggggg" },
-    .index_down = .{ .width = 7, .letters = "ggggggg" ++
-        "g     g" ++
-        "ggggggg" ++
-        "g ggg g" ++
-        "g ggg g" ++
-        "g  g  g" ++
-        "g     g" ++
-        "g     g" ++
-        "ggggggg" },
+    .index_up = .{ .width = 5, .letters = "  g  " ++
+        " ggg " ++
+        " ggg " ++
+        "ggggg" },
+    .index_down = .{ .width = 5, .letters = "ggggg" ++
+        " ggg " ++
+        " ggg " ++
+        "  g  " },
     .cluster = .{ .width = 13, .letters = "ggggg ggg ggg" ++
         "g   g g g    " ++
         "ggggg g g ggg" ++
