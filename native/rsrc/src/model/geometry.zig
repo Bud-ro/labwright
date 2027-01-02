@@ -1,0 +1,204 @@
+//! DRAFT: The geometry of a block diagram: the routes of its wires as LabVIEW stores them and the runs they
+//! give, and what a viewer paints of a heap. Every type is laid out for C.
+
+const Bytes = @import("slice.zig").Bytes;
+const Color = @import("tree.zig").Color;
+const Object = @import("tree.zig").Object;
+const Point = @import("tree.zig").Point;
+const Rect = @import("tree.zig").Rect;
+const Slice = @import("slice.zig").Slice;
+
+/// DRAFT: The route of a wire as LabVIEW stores it: runs that leave its first point in `start` and each turn
+/// a quarter, a tree's runs forking where `turns` says. A path's last run reaches its far end, so its length is
+/// not stored; a path may fork as a tree does, to runs that reach no end, and its last run then leaves the fork its
+/// last `back` returns to.
+pub const Route = extern struct {
+    shape: Shape = .none,
+    /// DRAFT: the directions the first run leaves in: one, or several where a tree forks at its first point
+    start: Headings = .{},
+    // TODO: a path that stores marks stores one, the count of its turns; what it names is not established.
+    /// DRAFT: of a tree, the points between its runs where an end of the wire meets it: the first after as many runs
+    /// as the first mark, each other one run more than its mark after the one before
+    marks: Bytes = .empty,
+    /// DRAFT: what the route does at the end of each run but the last
+    turns: Slice(Turn) = .empty,
+    /// DRAFT: the length of each run, in pixels
+    lengths: Slice(u16) = .empty,
+
+    pub const Shape = enum(u8) {
+        /// DRAFT: LabVIEW stores no route for the wire
+        none,
+        /// DRAFT: one point and no run
+        point,
+        /// DRAFT: runs from the first end to the second
+        path,
+        /// DRAFT: runs that fork to reach three ends or more
+        tree,
+    };
+
+    /// DRAFT: What a route does where a run ends. A turn goes a quarter toward the greater or the lesser coordinate
+    /// of the axis the next run follows; a fork leaves in several directions, its first taken at once and the others
+    /// left for `back`, a direction that goes back the way the route came becoming left.
+    pub const Turn = enum(u8) {
+        /// DRAFT: turn toward the right or down
+        positive = 0,
+        /// DRAFT: turn toward the left or up
+        negative = 1,
+        /// DRAFT: go on in the same direction, past a point where an end meets the route
+        straight = 2,
+        /// DRAFT: return to the latest fork with a direction not yet taken, and take it
+        back = 3,
+        /// DRAFT: fork up, down and right
+        cross = 4,
+        /// DRAFT: fork down and right
+        down_right = 5,
+        /// DRAFT: fork up and right
+        up_right = 6,
+        /// DRAFT: fork up and down
+        up_down = 7,
+    };
+};
+
+/// DRAFT: A set of the four directions a run leaves a point in.
+pub const Headings = packed struct(u8) {
+    up: bool = false,
+    left: bool = false,
+    down: bool = false,
+    right: bool = false,
+    // TODO: not decoded; clear in every route.
+    unknown_4: u4 = 0,
+};
+
+/// DRAFT: A straight run of a wire between two points of the heap's coordinates.
+pub const Segment = extern struct {
+    from: Point,
+    to: Point,
+    /// DRAFT: the fork of the route at `from`
+    from_fork: Fork = .none,
+    /// DRAFT: the fork of the route at `to`
+    to_fork: Fork = .none,
+
+    /// DRAFT: How a route forks at a point: by a turn that forks, or at its first point by starting in several
+    /// directions.
+    pub const Fork = enum(u8) {
+        none,
+        cross,
+        down_right,
+        up_right,
+        up_down,
+        start,
+        /// DRAFT: an end of the wire meets the route at the point, which its marks name, and the route goes on
+        through,
+    };
+};
+
+/// DRAFT: Where the runs of a wire meet one of its ends.
+pub const End = extern struct {
+    terminal: *const Object,
+    /// DRAFT: the place in the wire's segments of the run that meets it: the first run, which leaves the first
+    /// end, or the run whose `to` meets it
+    segment: u32,
+    point: Point,
+    /// DRAFT: the direction the wire travels as it comes to the end; none where the run has no length
+    heading: Headings,
+};
+
+/// DRAFT: One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the
+/// list that holds it.
+pub const Paint = extern struct {
+    object: *const Object,
+    part: Part = .whole,
+    /// DRAFT: of a function icon, the row of `catalog.function_icons` it draws; of a picture, that of
+    /// `catalog.pictures`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the
+    /// look it is drawn in
+    icon: u16 = 0,
+    flags: Flags = .{},
+    /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
+    /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
+    rect: Rect = .{},
+    /// DRAFT: of a wire terminal, and of a row of its box in the color of its value, the wire whose color it takes
+    wire: ?*const Object = null,
+    /// DRAFT: of an arrow, the object it points at
+    target: ?*const Object = null,
+    /// DRAFT: of a pattern, the pixel from which its letters repeat
+    origin: Point = .{},
+    /// DRAFT: of an arrow, the pixel its shaft starts at, of the outline `catalog.attachment_arrow` gives
+    tail: Point = .{},
+    /// DRAFT: of an arrow, the pixel of its tip
+    tip: Point = .{},
+    /// DRAFT: of a wire, the first row across its route of the band it draws in
+    band_top: i16 = 0,
+    /// DRAFT: of a wire, the last row across its route of the band it draws in
+    band_bottom: i16 = 0,
+    /// DRAFT: of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
+    /// further one, the place in the constant's value, its elements in row-major order, of the element the cell shows,
+    /// past the last where it shows none; of the text of the display of an index of such an array, the index it shows
+    element: u32 = 0,
+    /// DRAFT: of a text row, the text it shows where the paint list names it: the text of a label or part, the class
+    /// the strip of a property or invoke node names, the name of a row's terminal or of the event the row registers,
+    /// the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where
+    /// the row shows the value of a constant, or where the label names no text
+    text: Slice(u8) = .empty,
+    /// DRAFT: the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its
+    /// letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of
+    /// a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of
+    /// a formula or script node, or of the body of another object; the default where the row takes none
+    color: Color = .{},
+
+    pub const Part = enum(u8) {
+        /// DRAFT: all of the object that no other row of it paints
+        whole,
+        /// DRAFT: the box behind a label's text
+        backing,
+        /// DRAFT: a label's text, the value a constant shows, the item of a polymorphic selector, or the text of a
+        /// strip or a row of a node drawn as rows, in `rect`, in `color` where it is not the default
+        text,
+        /// DRAFT: the arrow from a label to the object it is attached to
+        arrow,
+        /// DRAFT: `rect` filled in `color`: a line, band, strip, row or other box of the drawing of the object, or
+        /// of a wire, before it, a run of its margin in the background beneath it
+        fill,
+        /// DRAFT: a further cell in which an array under a constant shows an element, `rect`: the rows of its element
+        /// control, the object, painted again moved from the element's area to `rect`, those painted in the color of
+        /// the element's whole row in `color`, which is taken 6 tenths of the way to white where the cell shows no
+        /// element of the constant's value
+        element,
+        /// DRAFT: the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls,
+        /// `rect`, which its express part stores
+        icon,
+        /// DRAFT: a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in
+        /// place of its whole row
+        function_icon,
+        /// DRAFT: the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel
+        /// terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
+        /// Server Reference
+        picture,
+        /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect` from `origin`,
+        /// `g` in `color`
+        pattern,
+        /// DRAFT: the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
+        image,
+    };
+
+    pub const Flags = packed struct(u32) {
+        /// DRAFT: inside the frame a disable structure shows disabled
+        disabled: bool = false,
+        /// DRAFT: a terminal on a structure's border painted as the box a wire meets, which the rows after its whole
+        /// row draw
+        wire_terminal: bool = false,
+        /// DRAFT: a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
+        /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
+        glyph: bool = false,
+        /// DRAFT: a label of a front panel, whose text the row of the whole paints
+        label: bool = false,
+        /// DRAFT: a disable structure that shows a disabled frame
+        shows_disabled: bool = false,
+        /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
+        /// the array: `rect` is moved from the element's cell to that cell
+        cell: bool = false,
+        /// DRAFT: a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on
+        /// one line centered in it, as the code of a formula or script node
+        lines: bool = false,
+        unused_7: u25 = 0,
+    };
+};

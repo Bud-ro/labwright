@@ -35,8 +35,6 @@ class OracleSweepGifStyle {
   final int delayCs;
 
   final int barWidth;
-
-  int get frameCount => 2 * positions - 2;
 }
 
 Uint8List encodeOracleSweepGif({

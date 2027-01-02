@@ -7,6 +7,7 @@ formatter:
 analyzer:
   exclude:
     - apps/**
+    - corpus/**
   language:
     strict-casts: true
     strict-inference: true

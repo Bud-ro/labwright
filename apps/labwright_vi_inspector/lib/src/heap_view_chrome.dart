@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
-/// A grey centred message in place of a view with nothing to draw.
+/// A gray centered message in place of a view with nothing to draw.
 Widget heapPlaceholder(String text) => Center(
   child: Padding(
     padding: const EdgeInsets.all(24),
@@ -15,12 +14,15 @@ Widget heapPlaceholder(String text) => Center(
   ),
 );
 
-/// The object count, the fit button and the shelf toggle above a heap canvas.
+/// The object count, the fit button, the grid toggle where [onToggleGrid] is given, and the shelf toggle above a
+/// heap canvas.
 Widget heapViewToolbar({
   required int objectCount,
   required VoidCallback onFit,
   required bool shelfOpen,
   required VoidCallback onToggleShelf,
+  bool gridShown = false,
+  VoidCallback? onToggleGrid,
 }) => Wrap(
   spacing: 12,
   runSpacing: 4,
@@ -35,6 +37,12 @@ Widget heapViewToolbar({
       onPressed: onFit,
       icon: const Icon(Icons.fit_screen),
     ),
+    if (onToggleGrid != null)
+      IconButton(
+        tooltip: gridShown ? 'Hide alignment grid' : 'Show alignment grid',
+        onPressed: onToggleGrid,
+        icon: Icon(gridShown ? Icons.grid_on : Icons.grid_off),
+      ),
     IconButton(
       tooltip: shelfOpen ? 'Hide details panel' : 'Show details panel',
       onPressed: onToggleShelf,
@@ -43,7 +51,7 @@ Widget heapViewToolbar({
   ],
 );
 
-/// The clipped grey surface a heap canvas pans and zooms in.
+/// The clipped gray surface a heap canvas pans and zooms in.
 Widget heapCanvas({
   required TransformationController controller,
   void Function(ScaleEndDetails)? onInteractionEnd,
@@ -63,7 +71,7 @@ Widget heapCanvas({
   ),
 );
 
-/// The transform that centres [content] in [viewport] with a small margin, and its scale; null
+/// The transform that centers [content] in [viewport] with a small margin, and its scale; null
 /// when either is empty.
 ({Matrix4 transform, double scale})? fitTransform(Size viewport, Rect content) {
   if (content.width <= 0 || content.height <= 0) return null;
@@ -91,28 +99,6 @@ Map<K, int> countBy<T, K>(Iterable<T> items, K Function(T) key) {
   return counts;
 }
 
-/// The rectangle that holds every bounded object, with a margin; empty for none.
-Rect heapContentRect(Iterable<HeapObject> objects, {int margin = 40}) {
-  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
-  var any = false;
-  for (final object in objects) {
-    final bounds = object.absBounds;
-    if (bounds == null) continue;
-    any = true;
-    if (bounds.left < minX) minX = bounds.left;
-    if (bounds.top < minY) minY = bounds.top;
-    if (bounds.right > maxX) maxX = bounds.right;
-    if (bounds.bottom > maxY) maxY = bounds.bottom;
-  }
-  if (!any) return Rect.zero;
-  return Rect.fromLTRB(
-    (minX - margin).toDouble(),
-    (minY - margin).toDouble(),
-    (maxX + margin).toDouble(),
-    (maxY + margin).toDouble(),
-  );
-}
-
 /// One `label: value` line of a details card.
 Widget detailLine(String label, String value) => Padding(
   padding: const EdgeInsets.only(top: 3),
@@ -135,7 +121,7 @@ Widget detailLine(String label, String value) => Padding(
   ),
 );
 
-/// A colour swatch with a count, one per object role in a view's legend.
+/// A color swatch with a count, one per object role in a view's legend.
 class LegendChip extends StatelessWidget {
   const LegendChip({super.key, required this.color, required this.label});
   final Color color;
@@ -159,7 +145,7 @@ class LegendChip extends StatelessWidget {
   );
 }
 
-/// The card for a selected object: a role swatch, a title, a grey subtitle and detail lines.
+/// The card for a selected object: a role swatch, a title, a gray subtitle and detail lines.
 class HeapDetailsCard extends StatelessWidget {
   const HeapDetailsCard({
     super.key,

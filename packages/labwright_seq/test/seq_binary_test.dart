@@ -180,7 +180,7 @@ void main() {
       expect(preCond.value, 'Locals.Voltage > 1');
     });
 
-    test('lifts into the SeqFile model with inherited settings materialised', () {
+    test('lifts into the SeqFile model with inherited settings materialized', () {
       final file = parseSeqFile(_synthetic());
       expect((file.header.format, file.header.fileVersion), (SeqFormat.binary, '962'));
       expect(file.types.map((t) => t.name), ['Expression', 'MyStep']);

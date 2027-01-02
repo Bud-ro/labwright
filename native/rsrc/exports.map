@@ -1,0 +1,6 @@
+{
+    global:
+        lw_*;
+    local:
+        *;
+};

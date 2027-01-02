@@ -8,7 +8,9 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwDocSource, LwDocument, LwException;
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
 
@@ -82,17 +84,24 @@ void main() {
 
         await loadRealTextFont();
         final fontMs = lap();
-        final ViModel model;
+        final LwDocument document;
         try {
-          model = buildViModel(file.readAsBytesSync());
-        } on ViFormatException {
+          document = LwDocument.parse(
+            file.readAsBytesSync(),
+            source: file.path.endsWith('.png')
+                ? LwDocSource.snippet
+                : LwDocSource.rsrc,
+          );
+        } on LwException {
           return;
         }
+        final table = isFrontPanel ? null : DiagramScene.of(document);
         final modelMs = lap();
-        final heaps = isFrontPanel
-            ? <HeapObjectTree>[...model.frontPanels]
-            : <HeapObjectTree>[...model.blockDiagrams];
-        if (!heaps.any((d) => d.objects.isNotEmpty)) return;
+        if (isFrontPanel
+            ? document.doc.vi?.frontPanel.root == null
+            : table!.isEmpty) {
+          return;
+        }
         await tester.binding.setSurfaceSize(const Size(1400, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final key = GlobalKey();
@@ -102,8 +111,8 @@ void main() {
               body: RepaintBoundary(
                 key: key,
                 child: isFrontPanel
-                    ? FrontPanelView(panels: model.frontPanels)
-                    : ViDiagramView(diagrams: model.blockDiagrams),
+                    ? FrontPanelView(document: document)
+                    : ViDiagramView(table: table),
               ),
             ),
           ),

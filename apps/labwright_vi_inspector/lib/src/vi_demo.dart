@@ -1,23 +1,43 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 class ViLoad {
-  const ViLoad.ok(this.summary) : error = null;
-  const ViLoad.failed(this.error) : summary = null;
+  const ViLoad.ok(LwDocument this.document) : error = null;
+  const ViLoad.failed(String this.error) : document = null;
 
-  final ViSummary? summary;
+  final LwDocument? document;
   final String? error;
 
-  bool get isOk => summary != null;
+  bool get isOk => document != null;
 }
 
-ViLoad summarize(Uint8List bytes) {
+const String kNoEmbeddedViMessage =
+    'This PNG carries no embedded VI (no niVI chunk) — only VI-snippet PNGs can be opened.';
+
+LwDocSource sourceOfName(String name) => name.toLowerCase().endsWith('.png')
+    ? LwDocSource.snippet
+    : LwDocSource.rsrc;
+
+ViLoad openVi(Uint8List bytes, LwDocSource source) {
   try {
-    return ViLoad.ok(parseVi(bytes));
-  } on ViFormatException catch (e) {
-    return ViLoad.failed('Not a LabVIEW RSRC (.vi/.ctl) file: ${e.message}');
-  } catch (e) {
-    return ViLoad.failed('Could not parse this file: $e');
+    return ViLoad.ok(LwDocument.parse(bytes, source: source));
+  } on LwException catch (e) {
+    return _failed(e, source);
   }
 }
+
+Future<ViLoad> openViInBackground(Uint8List bytes, LwDocSource source) async {
+  try {
+    return ViLoad.ok(await LwDocument.parseInBackground(bytes, source: source));
+  } on LwException catch (e) {
+    return _failed(e, source);
+  }
+}
+
+ViLoad _failed(LwException e, LwDocSource source) =>
+    ViLoad.failed(switch ((e.status, source)) {
+      (LwStatus.notRsrc, LwDocSource.snippet) => kNoEmbeddedViMessage,
+      (LwStatus.notRsrc, LwDocSource.rsrc) => 'Not a LabVIEW file',
+      _ => 'Could not read this LabVIEW file: ${e.status.name}',
+    });

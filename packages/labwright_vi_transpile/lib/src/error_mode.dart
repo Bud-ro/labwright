@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'type_map.dart';
 
@@ -48,17 +48,11 @@ LvSignature lvSignature(List<LvTerminal> terminals, LvErrorMode mode) {
   );
 }
 
-List<LvTerminal> lvTerminals(List<ViType> pool, ViType? conpane) {
-  if (conpane is! ViFunctionType) return const [];
-  for (var i = 0; i < conpane.parameterCount; i++) {
-    if (conpane.parameterIndexAt(i) >= pool.length) return const [];
-  }
-  return [
-    for (var i = 0; i < conpane.parameterCount; i++)
-      LvTerminal(
-        pool[conpane.parameterIndexAt(i)].label ?? '',
-        mapLvType(pool[conpane.parameterIndexAt(i)], pool),
-        isErrorCluster: isLvErrorCluster(pool[conpane.parameterIndexAt(i)], pool),
-      ),
-  ];
-}
+List<LvTerminal> lvTerminals(LwType? conpane) => [
+  for (final parameter in conpane?.function?.parameters ?? const <LwTypeFunctionParameter>[])
+    LvTerminal(
+      parameter.type.lvLabel ?? '',
+      mapLvType(parameter.type),
+      isErrorCluster: isLvErrorCluster(parameter.type),
+    ),
+];

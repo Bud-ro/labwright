@@ -1,0 +1,6 @@
+.{
+    .rules = .{
+        .no_inferred_error_unions = .{ .severity = .@"error" },
+        .example_tests = .{ .severity = .@"error" },
+    },
+}

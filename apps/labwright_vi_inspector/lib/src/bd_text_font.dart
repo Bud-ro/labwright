@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
@@ -7,6 +8,9 @@ String bdTextFontFamily = 'Selawik';
 const String kBdSystemUiFamily = 'BdSystemUi';
 
 const int kBdTextPpem = 12;
+
+/// The size a font of a document holds where it sets none.
+const int kBdUnsetFontSize = 0x8000;
 
 final Map<int, int> _hintedRegular = Map.of(_kFallbackHintedRegular);
 final Map<int, int> _hintedBold = Map.of(_kFallbackHintedBold);
@@ -18,32 +22,144 @@ int? bdHintedAdvance(int rune, {required bool bold}) =>
     (bold ? _hintedBold : _hintedRegular)[rune];
 
 double bdEmForCellHeight(int cellPx) =>
-    (cellPx.clamp(4, 96) * 4 / 5).floorToDouble();
+    (cellPx.clamp(4, 96) * 4 / 5).ceilToDouble();
+
+List<String> get _systemFontDirs => [
+  ?Platform.environment['LW_FONT_DIR'],
+  r'C:\Windows\Fonts',
+  '/mnt/c/Windows/Fonts',
+];
+
+/// The font families taken from the system, by the names labels give them; a label naming one is drawn in it.
+final Set<String> bdSystemFamilies = {};
+
+/// The family a label naming [name] is drawn in: the system's family of that name where it is loaded, else the
+/// similar face [bdTextFontFamily].
+String bdFamilyFor(String? name) =>
+    name != null &&
+        bdSystemFamilies.contains(name) &&
+        name.toLowerCase() != _systemUiName
+    ? name
+    : bdTextFontFamily;
+
+const String _systemUiName = 'segoe ui';
 
 Future<bool> loadSystemUiFont() async {
-  final dirs = [
-    Platform.environment['LW_SEGOE_DIR'],
-    r'C:\Windows\Fonts',
-    '/mnt/c/Windows/Fonts',
-  ];
-  for (final dir in dirs) {
-    if (dir == null) continue;
-    final sep = dir.contains('\\') ? '\\' : '/';
-    final regular = File('$dir${sep}segoeui.ttf');
-    final bold = File('$dir${sep}segoeuib.ttf');
-    if (!regular.existsSync() || !bold.existsSync()) continue;
-    final regularBytes = regular.readAsBytesSync();
-    final boldBytes = bold.readAsBytesSync();
-    final loader = FontLoader(kBdSystemUiFamily)
-      ..addFont(Future.value(ByteData.sublistView(regularBytes)))
-      ..addFont(Future.value(ByteData.sublistView(boldBytes)));
-    await loader.load();
-    _adoptHdmx(regularBytes, _hintedRegular);
-    _adoptHdmx(boldBytes, _hintedBold);
-    bdTextFontFamily = kBdSystemUiFamily;
-    return true;
+  final files = await _systemFamilyFiles();
+  final regular = files[_systemUiName];
+  if (regular == null) return false;
+  final loader = FontLoader(kBdSystemUiFamily);
+  for (final path in regular) {
+    final bytes = File(path).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    switch (_Sfnt.tryParse(bytes)?.subfamily(bytes)) {
+      case 'Regular':
+        _adoptHdmx(bytes, _hintedRegular);
+      case 'Bold':
+        _adoptHdmx(bytes, _hintedBold);
+    }
   }
-  return false;
+  await loader.load();
+  bdTextFontFamily = kBdSystemUiFamily;
+  return true;
+}
+
+/// Loads from the system each of [names] it holds a family of, for the labels that name it.
+Future<void> loadSystemFamilies(Iterable<String> names) async {
+  final wanted = {
+    for (final n in names)
+      if (!bdSystemFamilies.contains(n)) n,
+  };
+  if (wanted.isEmpty) return;
+  final files = await _systemFamilyFiles();
+  for (final name in wanted) {
+    final paths = files[name.toLowerCase()];
+    if (paths == null) continue;
+    final loader = FontLoader(name);
+    for (final path in paths) {
+      loader.addFont(
+        Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
+      );
+    }
+    await loader.load();
+    bdSystemFamilies.add(name);
+  }
+}
+
+Future<Map<String, List<String>>>? _familyFiles;
+
+Future<Map<String, List<String>>> _systemFamilyFiles() =>
+    _familyFiles ??= Isolate.run(() {
+      for (final dir in _systemFontDirs) {
+        final d = Directory(dir);
+        if (!d.existsSync()) continue;
+        final out = <String, List<String>>{};
+        for (final f in d.listSync().whereType<File>()) {
+          if (!f.path.toLowerCase().endsWith('.ttf')) continue;
+          final family = _familyOfFile(f);
+          if (family != null) (out[family.toLowerCase()] ??= []).add(f.path);
+        }
+        if (out.isNotEmpty) return out;
+      }
+      return const <String, List<String>>{};
+    });
+
+String? _familyOfFile(File file) {
+  RandomAccessFile? raf;
+  try {
+    raf = file.openSync();
+    final head = ByteData.sublistView(raf.readSync(12));
+    if (head.lengthInBytes < 12) return null;
+    final count = head.getUint16(4);
+    final directory = ByteData.sublistView(raf.readSync(16 * count));
+    for (var i = 0; i + 16 <= directory.lengthInBytes; i += 16) {
+      if (directory.getUint32(i) != _nameTag) continue;
+      raf.setPositionSync(directory.getUint32(i + 8));
+      final table = raf.readSync(directory.getUint32(i + 12));
+      return _englishName(table, 0, _NameId.family);
+    }
+  } on FileSystemException {
+    return null;
+  } on RangeError {
+    return null;
+  } finally {
+    raf?.closeSync();
+  }
+  return null;
+}
+
+const int _nameTag = 0x6e616d65;
+
+enum _NameId {
+  family(1),
+  subfamily(2);
+
+  const _NameId(this.id);
+
+  final int id;
+}
+
+const int _windowsPlatform = 3;
+const int _englishUs = 0x409;
+
+String? _englishName(Uint8List bytes, int table, _NameId which) {
+  final data = ByteData.sublistView(bytes);
+  final count = data.getUint16(table + 2);
+  final strings = table + data.getUint16(table + 4);
+  for (var i = 0; i < count; i++) {
+    final at = table + 6 + 12 * i;
+    if (data.getUint16(at) != _windowsPlatform ||
+        data.getUint16(at + 4) != _englishUs ||
+        data.getUint16(at + 6) != which.id) {
+      continue;
+    }
+    final length = data.getUint16(at + 8);
+    final offset = strings + data.getUint16(at + 10);
+    return String.fromCharCodes([
+      for (var k = 0; k + 1 < length; k += 2) data.getUint16(offset + k),
+    ]);
+  }
+  return null;
 }
 
 void _adoptHdmx(Uint8List ttf, Map<int, int> into) {
@@ -86,6 +202,11 @@ class _Sfnt {
     const needed = ['maxp', 'head', 'hhea', 'hmtx', 'cmap'];
     if (needed.any((t) => !tables.containsKey(t))) return null;
     return _Sfnt._(bytes, data, tables);
+  }
+
+  String? subfamily(Uint8List bytes) {
+    final table = _tables['name'];
+    return table == null ? null : _englishName(bytes, table, _NameId.subfamily);
   }
 
   int get _numGlyphs => _data.getUint16(_tables['maxp']! + 4);

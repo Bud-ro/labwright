@@ -157,7 +157,7 @@ const List<RepresentativeVi> kRepresentativeVis = [
   RepresentativeVi(
     name: 'USBDrDAQExampleStreaming.vi',
     feature:
-        'Streaming DAQ front panel with a many-plot graph (74 plot colours)',
+        'Streaming DAQ front panel with a many-plot graph (74 plot colors)',
     repo: 'picotech/picosdk-ni-labview-examples',
     commit: _picotech,
     path: 'usbdrdaq/USBDrDAQExampleStreaming.vi',

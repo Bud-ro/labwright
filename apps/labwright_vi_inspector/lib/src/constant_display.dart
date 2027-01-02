@@ -1,0 +1,61 @@
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTypeFamily;
+
+import 'diagram_scene.dart';
+import 'type_kind.dart';
+
+const int _printableFirst = 0x20;
+const int _printableEnd = 0x7f;
+const int _hexRadix = 16;
+const int _octalRadix = 8;
+const int _binaryRadix = 2;
+
+final RegExp _formatParts = RegExp(r'^%([-+ #0]*)(\d*)(?:\.\d+)?([a-zA-Z])');
+
+String formatConstantValue(num value, String? format) {
+  if (value is double && !value.isFinite) {
+    return value.isNaN ? 'NaN' : (value < 0 ? '-Inf' : 'Inf');
+  }
+  final match = format == null ? null : _formatParts.firstMatch(format);
+  final radix = switch (match?.group(3)) {
+    'x' || 'X' => _hexRadix,
+    'o' => _octalRadix,
+    'b' || 'B' => _binaryRadix,
+    _ => null,
+  };
+  final whole = value is double && value == value.roundToDouble()
+      ? value.toInt()
+      : value;
+  if (match != null && radix != null && whole is int && whole >= 0) {
+    var text = whole.toRadixString(radix).toUpperCase();
+    final width = int.tryParse(match.group(2) ?? '') ?? 0;
+    if (match.group(1)!.contains('0') && text.length < width) {
+      text = text.padLeft(width, '0');
+    }
+    return text;
+  }
+  return whole.toString();
+}
+
+String? sceneDrawnConstText(SceneObject? holder) {
+  final text = holder?.constant?.string;
+  if (text == null ||
+      text.codeUnits.any(
+        (code) => code < _printableFirst || code >= _printableEnd,
+      )) {
+    return null;
+  }
+  final trimmed = text.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+List<num>? sceneArrayNumbers(SceneConstant? constant) =>
+    constant == null || !constant.isArray || !_flatNumeric(constant.elementCode)
+    ? null
+    : constant.numbers;
+
+bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
+  LwTypeFamily.integer ||
+  LwTypeFamily.enumeration ||
+  LwTypeFamily.float => true,
+  LwTypeFamily.other || LwTypeFamily.void$ || _ => false,
+};

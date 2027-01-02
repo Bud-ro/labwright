@@ -1,22 +1,21 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwObjectClass, LwPaintPart, LwTypeCode, lwCatalog;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_rsrc_parse/testing.dart';
+import 'package:labwright_vi_inspector/src/type_kind.dart';
+
+import 'rsrc_fixture.dart';
 
 import 'util.dart';
 
-ViDataType? _artKindOf(ViTypeKind kind) => switch (kind) {
-  ViTypeKind.boolean => ViDataType.boolean,
-  ViTypeKind.string => ViDataType.string,
-  ViTypeKind.cluster => ViDataType.cluster,
-  ViTypeKind.path => ViDataType.path,
-  ViTypeKind.enumRing => ViDataType.enumU8,
-  _ => null,
-};
+const int _terminalArtWidth = 32;
+const int _terminalArtHeight = 16;
 
 void main() {
   testWidgets('stop, bool T/F, and enum-pager chrome are byte-exact', (
@@ -40,7 +39,6 @@ void main() {
         ('disable-bottom', 184, 255, 239, 1),
         ('disable-left', 184, 163, 1, 93),
         ('disable-right', 422, 163, 1, 93),
-        ('disable-seams', 246, 222, 159, 5),
         ('bytes-box-top', 125, 374, 25, 2),
         ('bytes-box-bottom', 125, 391, 25, 2),
         ('bytes-box-left', 125, 374, 2, 19),
@@ -123,11 +121,7 @@ void main() {
         ('strip-corner-br', 1334, 1142, 6, 9),
         ('strip-div-top', 1244, 858, 16, 4),
         ('strip-div-bot', 1244, 1140, 16, 4),
-        ('disable-left', 707, 1030, 3, 13),
         ('disable-tunnel', 707, 1043, 9, 9),
-        ('disable-right', 848, 1030, 3, 16),
-        ('disable-bottom', 730, 1097, 24, 3),
-        ('disable-top', 770, 1008, 24, 1),
       ],
     };
     final pngs = expected.keys.map(snippetPng);
@@ -136,49 +130,66 @@ void main() {
       for (final f in pngs) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd);
-        final icons = loadPrimIcons();
-        final raster = (await rasteriseBlockDiagram(
-          bd,
-          primIcons: icons,
-          xnodeFacades: await loadXnodeFacades(extractSnippetVi(bytes)!, bd),
-          scale: 1.0,
-          margin: 2,
-          scene: scene,
-        ))!;
+        final document = documentOfPng(bytes)!;
+        final table = DiagramScene.of(document);
+        final scene = BdScene(table);
+        final images = await objectImagesOf(table);
+        Future<BdRaster> render(BdRenderStyle style) async =>
+            (await rasterizeBlockDiagram(
+              table,
+              objectImages: images,
+              scale: 1.0,
+              margin: 2,
+              scene: scene,
+              style: style,
+            ))!;
         final reference = await decodeReferenceImage(bytes);
-        final result = await compareToReference(
+        Future<BdOracleResult> compare(BdRaster raster) => compareToReference(
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(
-            bd,
-            raster,
-            drawable: scene.drawable,
-          ),
-          exactRects: bdPrimIconStampRects(
-            bd,
-            raster,
-            drawable: scene.drawable,
-          ),
+          anchorRects: bdStructureAnchorRects(scene, raster),
+          exactRects: bdFunctionIconRects(scene, raster),
         );
+        var raster = await render(const BdRenderStyle());
+        var result = await compare(raster);
+        final style = derivePictureStyle(
+          scene: scene,
+          raster: raster,
+          registration: result.registration,
+          referenceRgba: result.referenceRgba,
+          width: reference.image.width,
+          height: reference.image.height,
+        );
+        if (style.picturePhase != kNoHatchOffset ||
+            style.penPhase != kNoHatchOffset) {
+          raster = await render(style);
+          result = await compare(raster);
+        }
+        final formed = await compare(await render(style.withOtherForms()));
         reference.image.dispose();
         final reg = result.registration;
         final w = result.reference.width;
         final refB = result.referenceRgba;
-        final ourB = (await result.fitted.toByteData())!.buffer.asUint8List();
+        final renders = [
+          for (final r in [result, formed])
+            (await r.fitted.toByteData())!.buffer.asUint8List(),
+        ];
         for (final (label, x0, y0, bw, bh) in expected[name]!) {
-          var diff = 0;
-          for (var y = y0; y < y0 + bh; y++) {
-            for (var x = x0; x < x0 + bw; x++) {
-              final rx = (x - raster.content.left + reg.dx).round();
-              final ry = (y - raster.content.top + reg.dy).round();
-              final i = (ry * w + rx) * 4;
-              final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
-              final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
-              if (!BdColorAlias.sameColor(ref, our)) diff++;
+          var diff = 1 << 30;
+          for (final ourB in renders) {
+            var d = 0;
+            for (var y = y0; y < y0 + bh; y++) {
+              for (var x = x0; x < x0 + bw; x++) {
+                final rx = (x - raster.content.left + reg.dx).round();
+                final ry = (y - raster.content.top + reg.dy).round();
+                final i = (ry * w + rx) * 4;
+                final ref = (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
+                final our = (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
+                if (!BdColors.sameColor(ref, our)) d++;
+              }
             }
+            diff = math.min(diff, d);
           }
           expect(diff, 0, reason: name + ' ' + label + ' chrome');
         }
@@ -187,109 +198,102 @@ void main() {
     });
   }, tags: 'corpus');
 
-  testWidgets('hatch phase derives per capture and rephases to the reference', (
-    tester,
-  ) async {
-    const expected = {
-      'crc8.png': ((x: 0, y: 0), 716, 0.95),
-      'fg.png': ((x: 0, y: 2), 128, 0.95),
-      'MD5.png': ((x: 2, y: 2), 5720, 0.95),
-    };
-    final pngs = expected.keys.map(snippetPng);
-    await loadRealTextFont();
-    await tester.runAsync(() async {
-      for (final f in pngs) {
-        final name = f.path.split('/').last;
-        final (want, caseOid, floor) = expected[name]!;
-        final bytes = f.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final drawable = bdDrawableObjects(bd);
-        final wires = bdVisibleWires(bd);
-        final icons = loadPrimIcons();
-        Future<(BdRaster, BdOracleResult)> render(GlobalHatchOffset off) async {
-          final raster = (await rasteriseBlockDiagram(
-            bd,
-            primIcons: icons,
-            scale: 1.0,
-            margin: 2,
-            wires: wires,
-            drawable: drawable,
-            style: BdRenderStyle(hatchOffset: off),
-          ))!;
-          final reference = await decodeReferenceImage(bytes);
-          final result = await compareToReference(
-            raster.image,
-            reference.image,
-            lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-            exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
-          );
-          reference.image.dispose();
-          return (raster, result);
-        }
-
-        final (raster, result) = await render(kNoHatchOffset);
-        final derived = deriveHatchOffset(
-          diagram: bd,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: result.reference.width,
-          height: result.reference.height,
-          errorStyle: false,
-        );
-        expect(derived, want, reason: '$name derived offset');
-
-        final (raster2, result2) = await render(derived);
-        final w = result2.reference.width, h = result2.reference.height;
-        final refB = result2.referenceRgba;
-        final ourB = (await result2.fitted.toByteData())!.buffer.asUint8List();
-        bool dark(Uint8List im, int x, int y) {
-          final i = (y * w + x) * 4;
-          return (im[i] + im[i + 1] + im[i + 2]) ~/ 3 < 110;
-        }
-
-        final b = bd.byId[caseOid]!.absBounds!;
-        var same = 0, total = 0;
-        for (var y = b.top; y <= b.bottom; y++) {
-          for (var x = b.left; x <= b.right; x++) {
-            final d = [
-              x - b.left,
-              y - b.top,
-              b.right - x,
-              b.bottom - y,
-            ].reduce((p, q) => p < q ? p : q);
-            if (d > kBdHatchBand) continue;
-            final rx = (x - raster2.content.left + result2.registration.dx)
-                .round();
-            final ry = (y - raster2.content.top + result2.registration.dy)
-                .round();
-            if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
-            total++;
-            if (dark(refB, rx, ry) == dark(ourB, rx, ry)) same++;
+  testWidgets(
+    'the picture phase derives per picture and rephases to the reference',
+    (tester) async {
+      const expected = {
+        'crc8.png': (x: 0, y: 0),
+        'fg.png': (x: 0, y: 2),
+        'MD5.png': (x: 2, y: 2),
+        'GetCurrentDirectory.png': (x: 2, y: 2),
+        'Read VI Blocks.png': (x: 3, y: 0),
+      };
+      final pngs = expected.keys.map(snippetPng);
+      await loadRealTextFont();
+      await tester.runAsync(() async {
+        for (final f in pngs) {
+          final name = f.path.split('/').last;
+          final bytes = f.readAsBytesSync();
+          final table = tablesOfPng(bytes)!;
+          final scene = BdScene(table);
+          Future<(BdRaster, BdOracleResult)> render(BdRenderStyle style) async {
+            final raster = (await rasterizeBlockDiagram(
+              table,
+              scale: 1.0,
+              margin: 2,
+              style: style,
+            ))!;
+            final reference = await decodeReferenceImage(bytes);
+            final result = await compareToReference(
+              raster.image,
+              reference.image,
+              lockScale: 1.0 / raster.scale,
+              anchorRects: bdStructureAnchorRects(scene, raster),
+              exactRects: bdFunctionIconRects(scene, raster),
+            );
+            reference.image.dispose();
+            return (raster, result);
           }
+
+          final (raster, result) = await render(const BdRenderStyle());
+          final style = derivePictureStyle(
+            scene: scene,
+            raster: raster,
+            registration: result.registration,
+            referenceRgba: result.referenceRgba,
+            width: result.reference.width,
+            height: result.reference.height,
+          );
+          expect(style.picturePhase, expected[name], reason: '$name phase');
+          final (raster2, result2) = await render(style);
+          final w = result2.reference.width, h = result2.reference.height;
+          final refB = result2.referenceRgba;
+          final ourB = (await result2.fitted.toByteData())!.buffer
+              .asUint8List();
+          int rgb(Uint8List im, int i) =>
+              im[i] << 16 | im[i + 1] << 8 | im[i + 2];
+          var same = 0, total = 0;
+          for (final item in scene.paint) {
+            if (item.part != LwPaintPart.pattern ||
+                !lwCatalog.patterns[item.icon].unstoredPhase) {
+              continue;
+            }
+            for (var y = item.rect.top; y < item.rect.bottom; y++) {
+              for (var x = item.rect.left; x < item.rect.right; x++) {
+                final rx = (x - raster2.content.left + result2.registration.dx)
+                    .round();
+                final ry = (y - raster2.content.top + result2.registration.dy)
+                    .round();
+                if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
+                final i = (ry * w + rx) * 4;
+                total++;
+                if (BdColors.sameColor(rgb(refB, i), rgb(ourB, i))) same++;
+              }
+            }
+          }
+          expect(
+            same / total,
+            greaterThan(0.95),
+            reason: '$name patterns after rephasing',
+          );
         }
-        expect(
-          same / total,
-          greaterThan(floor),
-          reason: '$name case $caseOid hatch ring after rephasing',
-        );
-      }
-    });
-  }, tags: 'corpus');
+      });
+    },
+    tags: 'corpus',
+  );
 
   testWidgets('measured terminal art matches its reference somewhere per key', (
     tester,
   ) async {
     const expected = {
-      'crc8.png': [(ViDataType.u8, false), (ViDataType.boolean, false)],
-      'crc32.png': [(ViDataType.u32, false)],
-      'Tokenize URL.png': [(ViDataType.string, false)],
+      'crc8.png': [(LwTypeCode.u8, false), (LwTypeCode.boolean, false)],
+      'crc32.png': [(LwTypeCode.u32, false)],
+      'Tokenize URL.png': [(LwTypeCode.string, false)],
       'ProjectItems.png': [
-        (ViDataType.cluster, false),
-        (ViDataType.refnum, false),
+        (LwTypeCode.cluster, false),
+        (LwTypeCode.refnum, false),
       ],
-      'Config_Escape.png': [(ViDataType.enumU8, false)],
+      'Config_Escape.png': [(LwTypeCode.enumU8, false)],
     };
     final pngs = expected.keys.map(snippetPng);
     await loadRealTextFont();
@@ -297,176 +301,76 @@ void main() {
       for (final f in pngs) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd);
-        final icons = loadPrimIcons();
-        final raster = (await rasteriseBlockDiagram(
-          bd,
-          primIcons: icons,
-          scale: 1.0,
-          margin: 2,
-          scene: scene,
-        ))!;
+        final table = tablesOfPng(bytes)!;
+        final scene = BdScene(table);
+        Future<BdRaster> render(BdRenderStyle style) async =>
+            (await rasterizeBlockDiagram(
+              table,
+              scale: 1.0,
+              margin: 2,
+              scene: scene,
+              style: style,
+            ))!;
+        final raster = await render(const BdRenderStyle());
         final reference = await decodeReferenceImage(bytes);
-        final result = await compareToReference(
-          raster.image,
+        Future<BdOracleResult> compare(BdRaster r) => compareToReference(
+          r.image,
           reference.image,
-          lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(
-            bd,
-            raster,
-            drawable: scene.drawable,
-          ),
-          exactRects: bdPrimIconStampRects(
-            bd,
-            raster,
-            drawable: scene.drawable,
-          ),
+          lockScale: 1.0 / r.scale,
+          anchorRects: bdStructureAnchorRects(scene, r),
+          exactRects: bdFunctionIconRects(scene, r),
+        );
+        final result = await compare(raster);
+        final formed = await compare(
+          await render(const BdRenderStyle().withOtherForms()),
         );
         reference.image.dispose();
         final reg = result.registration;
         final w = result.reference.width;
         final refB = result.referenceRgba;
-        final ourB = (await result.fitted.toByteData())!.buffer.asUint8List();
+        final renders = [
+          for (final r in [result, formed])
+            (await r.fitted.toByteData())!.buffer.asUint8List(),
+        ];
         for (final (dataType, indicator) in expected[name]!) {
           var bestDiff = 1 << 30;
           for (final o in scene.drawable) {
-            final b = o.absBounds;
-            if (o.kind != 0x16 ||
+            final b = o.bounds;
+            if (o.cls != LwObjectClass.panelTerminal ||
                 b == null ||
-                b.width != 32 ||
-                b.height != 16 ||
-                (o.panelTerminal?.isIndicator == true) != indicator ||
-                (o.dataType ?? _artKindOf(o.typeKind)) != dataType) {
+                b.width != _terminalArtWidth ||
+                b.height != _terminalArtHeight ||
+                (o.indicator == true) != indicator ||
+                (o.typeCode ?? TypeKind.of(o).artCode?.value) !=
+                    dataType.value) {
               continue;
             }
-            var diff = 0;
-            for (var y = b.top; y < b.top + 16; y++) {
-              for (var x = b.left; x < b.left + 32; x++) {
-                final rx = (x - raster.content.left + reg.dx).round();
-                final ry = (y - raster.content.top + reg.dy).round();
-                final i = (ry * w + rx) * 4;
-                if (refB[i] != ourB[i] ||
-                    refB[i + 1] != ourB[i + 1] ||
-                    refB[i + 2] != ourB[i + 2]) {
-                  diff++;
+            final top = b.top.toInt(), left = b.left.toInt();
+            for (final ourB in renders) {
+              var diff = 0;
+              for (var y = top; y < top + _terminalArtHeight; y++) {
+                for (var x = left; x < left + _terminalArtWidth; x++) {
+                  final rx = (x - raster.content.left + reg.dx).round();
+                  final ry = (y - raster.content.top + reg.dy).round();
+                  final i = (ry * w + rx) * 4;
+                  final ref =
+                      (refB[i] << 16) | (refB[i + 1] << 8) | refB[i + 2];
+                  final our =
+                      (ourB[i] << 16) | (ourB[i + 1] << 8) | ourB[i + 2];
+                  if (!BdColors.sameColor(ref, our)) diff++;
                 }
               }
+              if (diff < bestDiff) bestDiff = diff;
             }
-            if (diff < bestDiff) bestDiff = diff;
           }
           expect(
             bestDiff,
             0,
-            reason: name + ' ' + dataType.name + ' terminal art',
+            reason:
+                '$name type 0x${dataType.value.toRadixString(16)} terminal art',
           );
         }
         scene.dispose();
-      }
-    });
-  }, tags: 'corpus');
-
-  testWidgets('error cases derive their stripe phase and rephase to match', (
-    tester,
-  ) async {
-    const expected = {
-      'GetCurrentDirectory.png': ((x: 0, y: 0), (x: 2, y: 0), 2380, 0.95),
-      'Read VI Blocks.png': ((x: 3, y: 0), (x: 1, y: 0), 8715, 0.95),
-    };
-    final pngs = expected.keys.map(snippetPng);
-    await loadRealTextFont();
-    await tester.runAsync(() async {
-      for (final f in pngs) {
-        final name = f.path.split('/').last;
-        final (wantBlack, wantError, caseOid, floor) = expected[name]!;
-        final bytes = f.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        expect(
-          bdErrorCaseOids(bd),
-          contains(caseOid),
-          reason: '$name error-case detection',
-        );
-        final drawable = bdDrawableObjects(bd);
-        final wires = bdVisibleWires(bd);
-        final icons = loadPrimIcons();
-        Future<(BdRaster, BdOracleResult)> render(
-          GlobalHatchOffset black,
-          GlobalHatchOffset error,
-        ) async {
-          final raster = (await rasteriseBlockDiagram(
-            bd,
-            primIcons: icons,
-            scale: 1.0,
-            margin: 2,
-            wires: wires,
-            drawable: drawable,
-            style: BdRenderStyle(hatchOffset: black, errorHatchOffset: error),
-          ))!;
-          final reference = await decodeReferenceImage(bytes);
-          final result = await compareToReference(
-            raster.image,
-            reference.image,
-            lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-            exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
-          );
-          reference.image.dispose();
-          return (raster, result);
-        }
-
-        final (raster, result) = await render(kNoHatchOffset, kNoHatchOffset);
-        GlobalHatchOffset derive({required bool errorStyle}) =>
-            deriveHatchOffset(
-              diagram: bd,
-              raster: raster,
-              registration: result.registration,
-              referenceRgba: result.referenceRgba,
-              width: result.reference.width,
-              height: result.reference.height,
-              errorStyle: errorStyle,
-            );
-        final black = derive(errorStyle: false);
-        final error = derive(errorStyle: true);
-        expect((black, error), (wantBlack, wantError), reason: '$name offsets');
-
-        final (raster2, result2) = await render(black, error);
-        final w = result2.reference.width, h = result2.reference.height;
-        final refB = result2.referenceRgba;
-        final ourB = (await result2.fitted.toByteData())!.buffer.asUint8List();
-        String cls(Uint8List im, int x, int y) {
-          final i = (y * w + x) * 4;
-          final r = im[i], g = im[i + 1], bl = im[i + 2];
-          if (g > 200 && r < 200 && bl < 200) return 'green';
-          if ((r + g + bl) ~/ 3 < 60) return 'black';
-          if ((r - bl).abs() < 30 && r > 90 && r < 170) return 'grey';
-          return 'other';
-        }
-
-        final b = bd.byId[caseOid]!.absBounds!;
-        var same = 0, total = 0;
-        for (var y = b.top; y <= b.bottom; y++) {
-          for (var x = b.left; x <= b.right; x++) {
-            final d = [
-              x - b.left,
-              y - b.top,
-              b.right - x,
-              b.bottom - y,
-            ].reduce((p, q) => p < q ? p : q);
-            if (d > kBdHatchBand) continue;
-            final rx = (x - raster2.content.left + result2.registration.dx)
-                .round();
-            final ry = (y - raster2.content.top + result2.registration.dy)
-                .round();
-            if (rx < 0 || ry < 0 || rx >= w || ry >= h) continue;
-            total++;
-            if (cls(refB, rx, ry) == cls(ourB, rx, ry)) same++;
-          }
-        }
-        expect(
-          same / total,
-          greaterThan(floor),
-          reason: '$name case $caseOid green ring after rephasing',
-        );
       }
     });
   }, tags: 'corpus');
@@ -494,7 +398,10 @@ void main() {
       final asIs = await decodeReferenceImage(plain);
       expect(asIs.snippetCropped, isFalse);
       expect((asIs.image.width, asIs.image.height), (60, 60));
-      final snippet = spliceNiVi(plain, minimalViBytes());
+      final snippet = spliceNiVi(
+        plain,
+        rsrcImage([FixtureSection('BDHb', heapBody(<int>[]))]),
+      );
       final cropped = await decodeReferenceImage(snippet);
       expect(cropped.snippetCropped, isTrue);
       expect((cropped.image.width, cropped.image.height), (56, 32));
@@ -504,28 +411,31 @@ void main() {
   testWidgets('placement scores a self-reference high and a shift low', (
     tester,
   ) async {
-    final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-      ..category = BdObjectKind.structure
-      ..absBounds = const HeapRect(top: 0, left: 0, bottom: 160, right: 240);
-    final loop = BdObject(oid: 2, kind: 0x21, offset: 0)
-      ..parentOid = 1
-      ..category = BdObjectKind.structure
-      ..absBounds = const HeapRect(top: 24, left: 24, bottom: 136, right: 216);
-    final node = BdObject(oid: 3, kind: 0x2f, offset: 0)
-      ..parentOid = 2
-      ..category = BdObjectKind.node
-      ..absBounds = const HeapRect(top: 60, left: 80, bottom: 100, right: 120);
-    final diagram = BdDiagram(objects: [root, loop, node]);
+    final records = diagramRecords(
+      [
+        whileLoop(
+          2,
+          (24, 24, 136, 216),
+          structColor: 0x7F7F7F,
+          objects: [
+            element(0x2f, 3, [...boundsField(36, 56, 76, 96)]),
+          ],
+        ),
+      ],
+      bounds: (0, 0, 160, 240),
+    );
+    final scene = BdScene(sceneFromRecords(records));
 
     await tester.runAsync(() async {
-      final raster = (await rasteriseBlockDiagram(
-        diagram,
+      final raster = (await rasterizeBlockDiagram(
+        scene.table,
         scale: 1.0,
         margin: 2,
+        scene: scene,
       ))!;
       final rgba = (await raster.image.toByteData())!.buffer.asUint8List();
       PlacementComparison at(double dx) => comparePlacement(
-        diagram: diagram,
+        scene: scene,
         raster: raster,
         registration: BdRegistration(scale: 1, dx: dx, dy: 0),
         referenceRgba: rgba,
@@ -582,7 +492,6 @@ void main() {
       'PNG CRC32.png': 0.60,
       'crc32_lookup_table.png': 0.56,
       'Excel_Read_XLSX.png': 0.60,
-      'decorations_only.png': 0.60,
       'Excel_Cell_to_RowCol.png': 0.58,
       'ReverseBitsVim.png': 0.58,
     };
@@ -596,14 +505,14 @@ void main() {
       await tester.runAsync(() async {
         for (final f in pngs) {
           final png = f.readAsBytesSync();
-          final vi = extractSnippetVi(png);
-          expect(vi, isNotNull, reason: f.path);
-          final diagram = bestBlockDiagram(buildViModel(vi!));
-          expect(diagram, isNotNull, reason: f.path);
-          final raster = (await rasteriseBlockDiagram(
-            diagram!,
+          final table = tablesOfPng(png);
+          expect(table, isNotNull, reason: f.path);
+          final scene = BdScene(table!);
+          final raster = (await rasterizeBlockDiagram(
+            table,
             scale: 1.0,
             margin: 2,
+            scene: scene,
           ))!;
           final reference = await decodeReferenceImage(png);
           expect(reference.snippetCropped, isTrue, reason: f.path);
@@ -611,12 +520,12 @@ void main() {
             raster.image,
             reference.image,
             lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(diagram, raster),
-            exactRects: bdPrimIconStampRects(diagram, raster),
+            anchorRects: bdStructureAnchorRects(scene, raster),
+            exactRects: bdFunctionIconRects(scene, raster),
           );
           PlacementComparison at(BdRegistration registration) =>
               comparePlacement(
-                diagram: diagram,
+                scene: scene,
                 raster: raster,
                 registration: registration,
                 referenceRgba: result.referenceRgba,

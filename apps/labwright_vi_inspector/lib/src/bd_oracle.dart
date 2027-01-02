@@ -8,31 +8,36 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show
+        LwDocSource,
+        LwDocument,
+        LwException,
+        LwPaintPart,
+        LwColorKind,
+        LwWireLook,
+        lwCatalog;
 
-import 'heap_view_chrome.dart';
+import 'diagram_scene.dart';
 
 import 'bd_color_aliases.dart';
 import 'diagram_view.dart';
 import 'image_clipboard.dart';
 import 'oracle_gif.dart';
+import 'vi_icon.dart';
 
 class BdRaster {
   const BdRaster({
     required this.image,
     required this.content,
     required this.scale,
-    this.primIcons = const {},
   });
 
   final ui.Image image;
   final Rect content;
   final double scale;
 
-  /// The icon arts the raster was painted with, by key.
-  final Map<int, PrimIconArt> primIcons;
-
-  Rect modelRect(HeapRect bounds) => Rect.fromLTRB(
+  Rect modelRect(Rect bounds) => Rect.fromLTRB(
     (bounds.left - content.left) * scale,
     (bounds.top - content.top) * scale,
     (bounds.right - content.left) * scale,
@@ -40,93 +45,12 @@ class BdRaster {
   );
 }
 
-GlobalHatchOffset deriveHatchOffset({
-  required BdDiagram diagram,
-  required BdRaster raster,
-  required BdRegistration registration,
-  required Uint8List referenceRgba,
-  required int width,
-  required int height,
-  required bool errorStyle,
-}) {
-  final errorOids = bdErrorCaseOids(diagram);
-  final drawableOids = {
-    for (final object in bdDrawableObjects(diagram)) object.oid,
-  };
-  final tile = errorStyle ? kBdErrorHatch : kBdStructureHatch;
-  final pyRange = errorStyle ? 1 : 4;
-  final score = List.generate(4, (_) => List.filled(4, 0));
-  var samples = 0;
-  for (final frame in diagram.objects) {
-    if (frame.objectClass != BdObjectClass.caseStructure ||
-        !drawableOids.contains(frame.oid)) {
-      continue;
-    }
-    if (errorOids.contains(frame.oid) != errorStyle) continue;
-    final bounds = frame.absBounds;
-    if (bounds == null) continue;
-    for (var y = bounds.top; y <= bounds.bottom; y++) {
-      for (var x = bounds.left; x <= bounds.right; x++) {
-        final inset = math.min(
-          math.min(x - bounds.left, bounds.right - x),
-          math.min(y - bounds.top, bounds.bottom - y),
-        );
-        if (inset < 1 || inset > kBdHatchBand) continue;
-        final rx =
-            ((x - raster.content.left) * registration.scale + registration.dx)
-                .round();
-        final ry =
-            ((y - raster.content.top) * registration.scale + registration.dy)
-                .round();
-        if (rx < 0 || ry < 0 || rx >= width || ry >= height) continue;
-        final i = (ry * width + rx) * 4;
-        final red = referenceRgba[i],
-            green = referenceRgba[i + 1],
-            blue = referenceRgba[i + 2];
-        final bool dark;
-        if (errorStyle) {
-          final isField = green > 200 && red < 200 && blue < 200;
-          final isStripe =
-              !isField &&
-              (red - blue).abs() < 30 &&
-              green < 200 &&
-              red > 90 &&
-              red < 170;
-          if (!isField && !isStripe) continue;
-          dark = isStripe;
-        } else {
-          dark = (red + green + blue) ~/ 3 < 110;
-        }
-        samples++;
-        for (var py = 0; py < pyRange; py++) {
-          for (var px = 0; px < 4; px++) {
-            final ink = tile[(y + py) & 3][(x + px) & 3] == '#';
-            score[py][px] += ink == dark ? 1 : -1;
-          }
-        }
-      }
-    }
-  }
-  if (samples == 0) return kNoHatchOffset;
-  var bestX = 0, bestY = 0, best = -samples - 1, second = -samples - 1;
-  for (var py = 0; py < pyRange; py++) {
-    for (var px = 0; px < 4; px++) {
-      final cellScore = score[py][px];
-      if (cellScore > best) {
-        second = best;
-        best = cellScore;
-        bestX = px;
-        bestY = py;
-      } else if (cellScore > second) {
-        second = cellScore;
-      }
-    }
-  }
-  if (best < samples ~/ 2 || best == second) return kNoHatchOffset;
-  return (x: bestX, y: bestY);
-}
-
-GlobalHatchOffset deriveWireCycleOffset({
+/// The phases of a picture. That of the patterns the paint list repeats from a point the file does not store, the
+/// textures of wires among them: of the offsets from the heap's origin, the one at which the reference pixels they
+/// cover are most often of the color most pixels of the same pattern and letter are, a pixel of letter `g` counted
+/// only where it is near the color of its row; and that of the pens of LabVIEW Object, at which most reference pixels of
+/// its wires are the color its pens draw.
+BdRenderStyle derivePictureStyle({
   required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
@@ -134,152 +58,154 @@ GlobalHatchOffset deriveWireCycleOffset({
   required int width,
   required int height,
 }) {
-  int refPixel(int rx, int ry) {
-    if (rx < 0 || ry < 0 || rx >= width || ry >= height) return -1;
+  int? reference(int x, int y) {
+    final rx =
+        ((x - raster.content.left) * registration.scale + registration.dx)
+            .round();
+    final ry = ((y - raster.content.top) * registration.scale + registration.dy)
+        .round();
+    if (rx < 0 || ry < 0 || rx >= width || ry >= height) return null;
     final i = (ry * width + rx) * 4;
-    return (referenceRgba[i] << 16) |
-        (referenceRgba[i + 1] << 8) |
+    return referenceRgba[i] << 16 |
+        referenceRgba[i + 1] << 8 |
         referenceRgba[i + 2];
   }
 
-  final score = List.filled(4, 0);
-  var samples = 0;
-  for (final wire in scene.wires) {
-    final style = wire.signalType?.renderStyle;
-    if (style == ViWireRenderStyle.braid) continue;
-    final cycle = kBdWireStrokeCycles[style];
-    final stylePhase = kBdWireCyclePhase[style];
-    if (cycle == null || stylePhase == null || cycle.length != 4) continue;
-    final legs = <List<ViPoint>>[
-      if (wire.routePoints case final p? when p.length >= 2) p,
-      ...?wire.routeTree?.polylines,
-    ];
-    for (final leg in legs) {
-      for (var s = 0; s + 1 < leg.length; s++) {
-        final a = leg[s], b = leg[s + 1];
-        if (a.x == b.x && (a.y - b.y).abs() >= 14) {
-          final vlo = math.min(a.y, b.y) + 3, vhi = math.max(a.y, b.y) - 3;
-          int rxOf(num x) =>
-              ((x - raster.content.left) * registration.scale + registration.dx)
-                  .round();
-          int ryOf(num y) =>
-              ((y - raster.content.top) * registration.scale + registration.dy)
-                  .round();
-          final bands = switch (style) {
-            ViWireRenderStyle.zigzag => const [-1, 0],
-            ViWireRenderStyle.chainLink => const [-1, 0, 1],
-            _ => const [-2, -1, 0, 1],
-          };
-          final counts = <int, int>{};
-          for (var y = vlo; y <= vhi; y++) {
-            for (var bit = -2; bit <= 2; bit++) {
-              final c = refPixel(rxOf(a.x + bit), ryOf(y));
-              if (c != 0xffffff && c != -1) counts[c] = (counts[c] ?? 0) + 1;
-            }
-          }
-          if (counts.isEmpty) continue;
-          final ink =
-              (counts.entries.toList()
-                    ..sort((p, q) => q.value.compareTo(p.value)))
-                  .first
-                  .key;
-          for (var y = vlo; y <= vhi; y++) {
-            var clean = true;
-            for (var bit = -2; bit <= 2; bit++) {
-              final c = refPixel(rxOf(a.x + bit), ryOf(y));
-              if (c != 0xffffff && c != ink) clean = false;
-            }
-            if (!clean) continue;
-            samples += bands.length;
-            for (var cand = 0; cand < 4; cand++) {
-              for (final band in bands) {
-                final x = a.x + band;
-                final predicted = (x + ((y & 1) << 1) + cand) % 4 != 0;
-                final observed = refPixel(rxOf(x), ryOf(y)) == ink;
-                score[cand] += predicted == observed ? 1 : -1;
-              }
-            }
-          }
-          continue;
-        }
-        if (a.y != b.y || (a.x - b.x).abs() < 14) continue;
-        final lo = math.min(a.x, b.x) + 3, hi = math.max(a.x, b.x) - 3;
-        int rxOf(num x) =>
-            ((x - raster.content.left) * registration.scale + registration.dx)
-                .round();
-        int ryOf(num y) =>
-            ((y - raster.content.top) * registration.scale + registration.dy)
-                .round();
-        final counts = <int, int>{};
-        for (var x = lo; x <= hi; x++) {
-          for (var bit = -2; bit <= 2; bit++) {
-            final c = refPixel(rxOf(x), ryOf(a.y + bit));
-            if (c != 0xffffff && c != -1) counts[c] = (counts[c] ?? 0) + 1;
-          }
-        }
-        if (counts.isEmpty) continue;
-        final ink =
-            (counts.entries.toList()
-                  ..sort((p, q) => q.value.compareTo(p.value)))
-                .first
-                .key;
-        for (var x = lo; x <= hi; x++) {
-          var clean = true;
-          for (var bit = -2; bit <= 2; bit++) {
-            final c = refPixel(rxOf(x), ryOf(a.y + bit));
-            if (c != 0xffffff && c != ink) clean = false;
-          }
-          if (!clean) continue;
-          samples += 5;
-          for (var px = 0; px < 4; px++) {
-            final mask = cycle[(x + ((a.y & 1) << 1) + stylePhase + px) % 4];
-            for (var bit = 0; bit < 5; bit++) {
-              final inked = refPixel(rxOf(x), ryOf(a.y + bit - 2)) == ink;
-              score[px] += inked == ((mask >> bit) & 1 != 0) ? 1 : -1;
-            }
+  final patterns = lwCatalog.patterns;
+  final rows = [
+    for (final item in scene.paint)
+      if (item.part == LwPaintPart.pattern &&
+          patterns[item.icon].unstoredPhase &&
+          !item.flags.disabled)
+        item,
+  ];
+  final penPhase = _penPhase(scene, reference);
+  if (rows.isEmpty) return BdRenderStyle(penPhase: penPhase);
+  const period = 4;
+  var best = -1;
+  var phase = kNoHatchOffset;
+  for (var dy = 0; dy < period; dy++) {
+    for (var dx = 0; dx < period; dx++) {
+      final held = <(int, String), Map<int, int>>{};
+      void count(int k, String letter, int? c) {
+        if (c == null) return;
+        final counts = held[(k, letter)] ??= {};
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+
+      for (final item in rows) {
+        final pattern = patterns[item.icon];
+        final ink = item.color.kind == LwColorKind.rgb
+            ? item.color.red << 16 | item.color.green << 8 | item.color.blue
+            : null;
+        final letters = pattern.letters, w = pattern.width;
+        final tall = pattern.slant ? 1 : letters.length ~/ w;
+        final r = item.rect;
+        for (var y = r.top; y < r.bottom; y++) {
+          final ty = y + dy - item.origin.v;
+          for (var x = r.left; x < r.right; x++) {
+            final tx = x + dx - item.origin.h;
+            final letter = pattern.slant
+                ? letters[(tx + ty) % w]
+                : letters[ty % tall * w + tx % w];
+            final c = reference(x, y);
+            if (letter == 'g' && ink != null && (c == null || !_near(c, ink)))
+              continue;
+            count(item.icon, letter, c);
           }
         }
       }
+      var score = 0;
+      for (final counts in held.values) {
+        score += counts.values.fold(0, math.max);
+      }
+      if (score > best) {
+        best = score;
+        phase = (x: dx, y: dy);
+      }
     }
   }
-  if (samples == 0) return kNoHatchOffset;
-  var bestX = 0, best = -samples - 1, second = -samples - 1;
-  for (var px = 0; px < 4; px++) {
-    if (score[px] > best) {
-      second = best;
-      best = score[px];
-      bestX = px;
-    } else if (score[px] > second) {
-      second = score[px];
-    }
-  }
-  if (best < samples ~/ 2 || best == second) return kNoHatchOffset;
-  return (x: bestX, y: 0);
+  return BdRenderStyle(picturePhase: phase, penPhase: penPhase);
 }
 
-Future<BdRaster?> rasteriseBlockDiagram(
-  BdDiagram diagram, {
+/// Whether 0xRRGGBB colors [a] and [b] differ by no more than [_nearStep] in any channel.
+bool _near(int a, int b) {
+  for (var shift = 0; shift <= 16; shift += 8) {
+    if (((a >> shift & 0xff) - (b >> shift & 0xff)).abs() > _nearStep)
+      return false;
+  }
+  return true;
+}
+
+const _nearStep = 0x30;
+
+const _penPeriod = 8, _penInset = 3;
+
+GlobalHatchOffset _penPhase(BdScene scene, int? Function(int, int) reference) {
+  final runs = [
+    for (final item in scene.paint)
+      if (item.part == LwPaintPart.whole &&
+          item.object.wire != null &&
+          LwWireLook.of(item.icon) == LwWireLook.pens &&
+          bdWireClass(item.object)?.join(':') == kBdRootClass)
+        for (final g in item.object.wire!.segments)
+          ((top: item.bandTop, bottom: item.bandBottom), g),
+  ];
+  if (runs.isEmpty) return kNoHatchOffset;
+  var best = -1;
+  var phase = kNoHatchOffset;
+  for (var dy = 0; dy < _penPeriod; dy++) {
+    for (var dx = 0; dx < _penPeriod; dx++) {
+      var score = 0;
+      for (final (band, g) in runs) {
+        final horizontal = g.from.v == g.to.v;
+        final (a, b) = horizontal ? (g.from.h, g.to.h) : (g.from.v, g.to.v);
+        for (
+          var t = math.min(a, b) + _penInset;
+          t <= math.max(a, b) - _penInset;
+          t++
+        ) {
+          for (var k = band.top; k <= band.bottom; k++) {
+            final x = horizontal ? t : g.from.h + k;
+            final y = horizontal ? g.from.v + k : t;
+            final pen = k == band.top || k == band.bottom
+                ? kBdDefaultPens.edge
+                : kBdDefaultPens.core;
+            if (reference(x, y) ==
+                bdPenColor(pen, x, y, horizontal, (x: dx, y: dy)))
+              score++;
+          }
+        }
+      }
+      if (score > best) {
+        best = score;
+        phase = (x: dx, y: dy);
+      }
+    }
+  }
+  return phase;
+}
+
+Future<BdRaster?> rasterizeBlockDiagram(
+  DiagramScene table, {
   int maxDimension = 2000,
   double pixelRatio = 1.0,
   double? scale,
   int margin = 40,
-  Map<int, ViLegacyIcon> subViIcons = const {},
-  Map<int, PrimIconArt> primIcons = const {},
-  Map<int, ui.Image> xnodeFacades = const {},
-  List<ViWire>? wires,
-  List<BdObject>? drawable,
+  Map<int, ViIcon> subViIcons = const {},
+  Map<int, ui.Image> objectImages = const {},
+  Set<int>? wires,
   BdScene? scene,
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final ownScene = scene == null;
-  final activeScene =
-      scene ?? BdScene(diagram, wires: wires, drawable: drawable);
+  final activeScene = scene ?? BdScene(table, wireOids: wires);
   if (activeScene.drawable.isEmpty) {
     if (ownScene) activeScene.dispose();
     return null;
   }
-  final content = heapContentRect(
-    activeScene.drawable.where((o) => o.category != BdObjectKind.wire),
+  final content = sceneContentRect(
+    activeScene.drawable.where((o) => o.role != SceneRole.wire),
     margin: margin,
   );
   if (content.width <= 0 || content.height <= 0) {
@@ -308,9 +234,7 @@ Future<BdRaster?> rasteriseBlockDiagram(
     scene: activeScene,
     origin: content.topLeft,
     subViIcons: subViIcons,
-    primIcons: primIcons,
-    xnodeFacades: xnodeFacades,
-    primIconsGrey: primIconsGrey,
+    objectImages: objectImages,
     drawDotGrid: false,
     style: style,
   ).paint(canvas, content.size);
@@ -320,7 +244,6 @@ Future<BdRaster?> rasteriseBlockDiagram(
       image: await picture.toImage(width, height),
       content: content,
       scale: pxScale,
-      primIcons: primIcons,
     );
   } finally {
     picture.dispose();
@@ -358,9 +281,9 @@ ImageComparison compareRgba(Uint8List a, Uint8List b, int width, int height) {
     final dg = (a[i + 1] - b[i + 1]).abs();
     final db = (a[i + 2] - b[i + 2]).abs();
     sum += dr + dg + db;
-    if (!BdColorAlias.sameColor(
-      (a[i] << 16) | (a[i + 1] << 8) | a[i + 2],
+    if (!BdColors.sameColor(
       (b[i] << 16) | (b[i + 1] << 8) | b[i + 2],
+      (a[i] << 16) | (a[i + 1] << 8) | a[i + 2],
     )) {
       changed++;
     }
@@ -631,20 +554,24 @@ Future<BdOracleResult> compareToReference(
   );
 }
 
-List<Rect> bdStructureAnchorRects(
-  BdDiagram diagram,
-  BdRaster raster, {
-  List<BdObject>? drawable,
-}) {
-  drawable ??= bdDrawableObjects(diagram);
-  final extent = heapContentRect(
-    drawable.where((o) => o.category != BdObjectKind.wire),
-    margin: 0,
-  );
+Rect _boundsExtent(Iterable<SceneObject> objects) {
+  Rect? box;
+  for (final o in objects) {
+    final b = o.bounds;
+    if (b == null) continue;
+    box = box == null ? b : box.expandToInclude(b);
+  }
+  return box ?? Rect.zero;
+}
+
+List<Rect> bdStructureAnchorRects(BdScene scene, BdRaster raster) {
+  final drawable = scene.drawable;
+  final extent = _boundsExtent(drawable.where((o) => o.role != SceneRole.wire));
   final out = <Rect>[];
   for (final object in drawable) {
-    if (object.category != BdObjectKind.structure) continue;
-    final bounds = object.absBounds!;
+    if (object.role != SceneRole.structure) continue;
+    final bounds = object.bounds;
+    if (bounds == null) continue;
     if (bounds.width < 24 || bounds.height < 24) continue;
     if (bounds.width >= extent.width * 0.95 &&
         bounds.height >= extent.height * 0.95) {
@@ -655,38 +582,22 @@ List<Rect> bdStructureAnchorRects(
   return out;
 }
 
-/// The render-space rectangles where [raster] stamped a primitive icon's art for each of the
-/// [drawable] objects (every drawn object by default): the pixels the registration trusts
-/// most, since the committed arts are verified against the references pixel for pixel.
-List<Rect> bdPrimIconStampRects(
-  BdDiagram diagram,
-  BdRaster raster, {
-  List<BdObject>? drawable,
-}) {
-  drawable ??= bdDrawableObjects(diagram);
-  final out = <Rect>[];
-  for (final object in drawable) {
-    final bounds = object.absBounds;
-    if (bounds == null || object.category != BdObjectKind.node) continue;
-    final art = primIconArtFor(object, diagram, raster.primIcons);
-    if (art == null) continue;
-    out.add(
-      primIconStampRect(
-        raster.modelRect(bounds),
-        art.width,
-        art.height,
-        key: loadedPrimIconIdOf(object, diagram: diagram),
-      ),
-    );
+List<Rect> bdFunctionIconRects(BdScene scene, BdRaster raster) => [
+  for (final row in scene.table.functionIcons.values)
+    raster.modelRect(sceneRect(row.rect)),
+];
+
+LwDocument? documentOfPng(Uint8List png) {
+  try {
+    return LwDocument.parse(png, source: LwDocSource.snippet);
+  } on LwException {
+    return null;
   }
-  return out;
 }
 
-BdDiagram? bestBlockDiagram(ViModel model) => model.primaryBlockDiagram;
-
-Future<Uint8List> imageToPng(ui.Image image) async {
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  return data!.buffer.asUint8List();
+DiagramScene? tablesOfPng(Uint8List? png) {
+  final document = png == null ? null : documentOfPng(png);
+  return document == null ? null : DiagramScene.of(document);
 }
 
 Future<Uint8List> _rgbaOf(ui.Image image) async {
@@ -694,26 +605,34 @@ Future<Uint8List> _rgbaOf(ui.Image image) async {
   return data!.buffer.asUint8List();
 }
 
+const double kSnippetHeaderHeight = 25;
+
+const double kSnippetFrameInset = 1;
+
+const double kSnippetMinInterior = 8;
+
+bool isSnippetBytes(Uint8List bytes) {
+  final document = documentOfPng(bytes);
+  document?.release();
+  return document != null;
+}
+
 Future<({ui.Image image, bool snippetCropped})> decodeReferenceImage(
   Uint8List bytes,
 ) async {
   final image = await decodeImage(bytes);
-  if (extractSnippetVi(bytes) == null)
-    return (image: image, snippetCropped: false);
-  final interior = snippetDiagramInterior(image.width, image.height);
-  if (interior.right - interior.left < 8 ||
-      interior.bottom - interior.top < 8) {
+  if (!isSnippetBytes(bytes)) return (image: image, snippetCropped: false);
+  final interior = Rect.fromLTRB(
+    kSnippetFrameInset + 1,
+    kSnippetHeaderHeight + 1,
+    image.width - 1.0 - kSnippetFrameInset,
+    image.height - 1.0 - kSnippetFrameInset,
+  );
+  if (interior.width < kSnippetMinInterior ||
+      interior.height < kSnippetMinInterior) {
     return (image: image, snippetCropped: false);
   }
-  final cropped = await _cropImage(
-    image,
-    Rect.fromLTRB(
-      interior.left.toDouble(),
-      interior.top.toDouble(),
-      interior.right.toDouble(),
-      interior.bottom.toDouble(),
-    ),
-  );
+  final cropped = await _cropImage(image, interior);
   image.dispose();
   return (image: cropped, snippetCropped: true);
 }
@@ -765,14 +684,13 @@ class PlacementComparison {
 }
 
 PlacementComparison comparePlacement({
-  required BdDiagram diagram,
+  required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
   required Uint8List referenceRgba,
   required int width,
   required int height,
   Uint8List? referenceEdges,
-  List<BdObject>? drawable,
   int tolerance = 2,
   int edgeThreshold = kBdEdgeThreshold,
   int minSide = 6,
@@ -791,21 +709,19 @@ PlacementComparison comparePlacement({
   }
   final chance = pixels == 0 ? 0.0 : edgePixels / pixels;
 
-  drawable ??= bdDrawableObjects(diagram);
-  final extent = heapContentRect(
-    drawable.where((o) => o.category != BdObjectKind.wire),
-    margin: 0,
-  );
+  final drawable = scene.drawable;
+  final extent = _boundsExtent(drawable.where((o) => o.role != SceneRole.wire));
   final perObject = <({int oid, double support})>[];
   for (final object in drawable) {
-    if (object.category != BdObjectKind.structure &&
-        object.category != BdObjectKind.node &&
-        object.category != BdObjectKind.terminal &&
-        object.category != BdObjectKind.decoration) {
+    if (object.role != SceneRole.structure &&
+        object.role != SceneRole.node &&
+        object.role != SceneRole.terminal &&
+        object.role != SceneRole.decoration) {
       continue;
     }
-    if (kBdTextLabelClasses.contains(object.objectClass)) continue;
-    final bounds = object.absBounds!;
+    if (object.isLabel) continue;
+    final bounds = object.bounds;
+    if (bounds == null) continue;
     if (bounds.width < minSide || bounds.height < minSide) continue;
     if (bounds.width >= extent.width * 0.95 &&
         bounds.height >= extent.height * 0.95) {
@@ -1213,7 +1129,7 @@ extension _InkSnap on BdRegistration {
         if (rgb == 0xffffff) continue;
         allCount++;
         if (exact != null && exact[y * renderWidth + x] != 0) exactCount++;
-        if (BdColorAlias.canonicalRgb(rgb) == BdColorAlias.nodeInk.canonical) {
+        if (BdColors.canonicalRgb(rgb) == BdColors.nodeInk) {
           blackCount++;
         }
       }
@@ -1240,10 +1156,10 @@ extension _InkSnap on BdRegistration {
             (renderRgba[i + 1] << 8) |
             renderRgba[i + 2];
         if (rgb == 0xffffff) continue;
-        final canonical = BdColorAlias.canonicalRgb(rgb);
+        final canonical = BdColors.canonicalRgb(rgb);
         final take = switch (tier) {
           _InkSnapTier.exact => exact![y * renderWidth + x] != 0,
-          _InkSnapTier.black => canonical == BdColorAlias.nodeInk.canonical,
+          _InkSnapTier.black => canonical == BdColors.nodeInk,
           _InkSnapTier.all => true,
         };
         if (!take) continue;
@@ -1265,7 +1181,7 @@ extension _InkSnap on BdRegistration {
             (referenceRgba[r] << 16) |
             (referenceRgba[r + 1] << 8) |
             referenceRgba[r + 2];
-        if (BdColorAlias.canonicalRgb(rgb) == colors[c]) hits++;
+        if (BdColors.canonicalRgb(rgb) == colors[c]) hits++;
       }
       return hits;
     }
@@ -1335,19 +1251,19 @@ Future<ui.Image> _redrawRegistered(
 class BdOracleView extends StatefulWidget {
   const BdOracleView({
     super.key,
-    required this.diagram,
+    this.table,
     this.referenceBytes,
     this.maxDimension = 1400,
     this.subViIcons = const {},
   });
 
-  final BdDiagram? diagram;
+  final DiagramScene? table;
 
   final Uint8List? referenceBytes;
 
   final int maxDimension;
 
-  final Map<int, ViLegacyIcon> subViIcons;
+  final Map<int, ViIcon> subViIcons;
 
   @override
   State<BdOracleView> createState() => _BdOracleViewState();
@@ -1380,7 +1296,7 @@ class _BdOracleViewState extends State<BdOracleView>
   @override
   void didUpdateWidget(BdOracleView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.diagram, widget.diagram) ||
+    if (!identical(old.table, widget.table) ||
         !identical(old.referenceBytes, widget.referenceBytes)) {
       _retire(_future);
       _resetWipeDownscales();
@@ -1420,29 +1336,24 @@ class _BdOracleViewState extends State<BdOracleView>
   }
 
   Future<_OracleData> _build() async {
-    final diagram = widget.diagram;
-    if (diagram == null) return const _OracleData();
     final bytes = widget.referenceBytes;
+    final table = widget.table ?? tablesOfPng(bytes);
+    if (table == null || table.isEmpty) return const _OracleData();
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
-    final scene = BdScene(diagram);
-    final drawable = scene.drawable;
-    final snippetVi = bytes == null ? null : extractSnippetVi(bytes);
-    final facades = snippetVi == null
-        ? const <int, ui.Image>{}
-        : await loadXnodeFacades(snippetVi, diagram);
+    final scene = BdScene(table);
+    final facades = await objectImagesOf(table);
     Future<BdRaster?> render({
       required int maxDimension,
       double? scale,
       BdRenderStyle style = const BdRenderStyle(),
-    }) => rasteriseBlockDiagram(
-      diagram,
-      primIcons: primIcons,
+    }) => rasterizeBlockDiagram(
+      table,
       maxDimension: maxDimension,
       scale: scale,
       margin: snippet ? 2 : 40,
       subViIcons: widget.subViIcons,
-      xnodeFacades: facades,
+      objectImages: facades,
       scene: scene,
       style: style,
     );
@@ -1463,39 +1374,21 @@ class _BdOracleViewState extends State<BdOracleView>
       raster.image,
       reference.image,
       lockScale: snippet ? 1.0 / raster.scale : null,
-      exactRects: snippet
-          ? bdPrimIconStampRects(diagram, raster, drawable: drawable)
-          : const [],
-      anchorRects: snippet
-          ? bdStructureAnchorRects(diagram, raster, drawable: drawable)
-          : const [],
+      exactRects: snippet ? bdFunctionIconRects(scene, raster) : const [],
+      anchorRects: snippet ? bdStructureAnchorRects(scene, raster) : const [],
     );
     var style = const BdRenderStyle();
     if (snippet) {
-      GlobalHatchOffset derive({required bool errorStyle}) => deriveHatchOffset(
-        diagram: diagram,
-        raster: raster!,
+      style = derivePictureStyle(
+        scene: scene,
+        raster: raster,
         registration: result.registration,
         referenceRgba: result.referenceRgba,
         width: reference.image.width,
         height: reference.image.height,
-        errorStyle: errorStyle,
       );
-      style = BdRenderStyle(
-        hatchOffset: derive(errorStyle: false),
-        errorHatchOffset: derive(errorStyle: true),
-        wireCycleOffset: deriveWireCycleOffset(
-          scene: scene,
-          raster: raster,
-          registration: result.registration,
-          referenceRgba: result.referenceRgba,
-          width: reference.image.width,
-          height: reference.image.height,
-        ),
-      );
-      if (style.hatchOffset != kNoHatchOffset ||
-          style.errorHatchOffset != kNoHatchOffset ||
-          style.wireCycleOffset != kNoHatchOffset) {
+      if (style.picturePhase != kNoHatchOffset ||
+          style.penPhase != kNoHatchOffset) {
         final rephased = await render(
           maxDimension: widget.maxDimension,
           scale: 1.0,
@@ -1517,12 +1410,11 @@ class _BdOracleViewState extends State<BdOracleView>
       }
     }
     final placement = comparePlacement(
-      diagram: diagram,
+      scene: scene,
       raster: raster,
       registration: result.registration,
       referenceRgba: result.referenceRgba,
       referenceEdges: result.referenceEdges,
-      drawable: drawable,
       width: reference.image.width,
       height: reference.image.height,
     );
@@ -1609,7 +1501,7 @@ class _BdOracleViewState extends State<BdOracleView>
                       'vs ref ${(result.structural.inkFractionReference * 100).toStringAsFixed(1)}%) — '
                       'credits drawn structure over emptiness.   '
                       '$placementLine'
-                      '${result.registered ? 'Content-bounds registered' : 'Centred letterbox'}. '
+                      '${result.registered ? 'Content-bounds registered' : 'Centered letterbox'}. '
                       'Coarse progress signals — not a fidelity claim.',
                       style: const TextStyle(color: Colors.grey, fontSize: 12),
                     ),
@@ -1924,7 +1816,7 @@ class _BdOracleViewState extends State<BdOracleView>
         SnackBar(
           content: Text(
             path == null
-                ? 'Sweep GIF export cancelled'
+                ? 'Sweep GIF export canceled'
                 : 'Wrote sweep GIF '
                       '(${(gif.length / (1 << 20)).toStringAsFixed(1)} MB) '
                       'to $path',

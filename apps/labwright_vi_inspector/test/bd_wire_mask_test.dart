@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
 import 'util.dart';
@@ -33,16 +33,14 @@ Uint8List sceneExclusionMask({
 
   final cl = raster.content.left.toInt(), ct = raster.content.top.toInt();
   for (final o in scene.drawable) {
-    final b = o.absBounds;
+    final b = o.bounds;
     if (b == null) continue;
-    if (o.category == BdObjectKind.node ||
-        o.category == BdObjectKind.terminal ||
-        kBdTextLabelClasses.contains(o.objectClass)) {
+    if (o.role == SceneRole.node || o.role == SceneRole.terminal || o.isLabel) {
       fill(
-        b.left - 1 - cl,
-        b.top - 1 - ct,
-        b.right - cl,
-        b.bottom - ct,
+        b.left.toInt() - 1 - cl,
+        b.top.toInt() - 1 - ct,
+        b.right.toInt() - cl,
+        b.bottom.toInt() - ct,
         kMaskArtBox,
       );
     }
@@ -109,9 +107,9 @@ Future<
 >
 perWireMaskGauge(WidgetTester tester, String pngName) async {
   final bytes = snippetPng(pngName).readAsBytesSync();
-  final viBytes = extractSnippetVi(bytes)!;
-  final bd = bestBlockDiagram(buildViModel(viBytes))!;
-  final scene = BdScene(bd)..recordPaintedText = true;
+  final document = documentOfPng(bytes)!;
+  final table = DiagramScene.of(document);
+  final scene = BdScene(table)..recordPaintedText = true;
   await loadRealTextFont();
   ({
     int drawn,
@@ -123,12 +121,10 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   })?
   gauge;
   await tester.runAsync(() async {
-    final icons = loadPrimIcons();
-    final facades = await loadXnodeFacades(viBytes, bd);
-    final raster = (await rasteriseBlockDiagram(
-      bd,
-      primIcons: icons,
-      xnodeFacades: facades,
+    final facades = await objectImagesOf(table);
+    final raster = (await rasterizeBlockDiagram(
+      table,
+      objectImages: facades,
       scale: 1.0,
       margin: 2,
       scene: scene,
@@ -138,10 +134,10 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       raster.image,
       reference.image,
       lockScale: 1.0 / raster.scale,
-      anchorRects: bdStructureAnchorRects(bd, raster, drawable: scene.drawable),
-      exactRects: bdPrimIconStampRects(bd, raster, drawable: scene.drawable),
+      anchorRects: bdStructureAnchorRects(scene, raster),
+      exactRects: bdFunctionIconRects(scene, raster),
     );
-    final wirePhase = deriveWireCycleOffset(
+    final style = derivePictureStyle(
       scene: scene,
       raster: raster,
       registration: result.registration,
@@ -149,11 +145,9 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       width: reference.image.width,
       height: reference.image.height,
     );
-    final style = BdRenderStyle(wireCycleOffset: wirePhase);
-    final rephased = (await rasteriseBlockDiagram(
-      bd,
-      primIcons: icons,
-      xnodeFacades: facades,
+    final rephased = (await rasterizeBlockDiagram(
+      table,
+      objectImages: facades,
       scale: 1.0,
       margin: 2,
       scene: scene,
@@ -177,7 +171,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       return (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
     }
 
-    final wires = scene.wires;
+    final wires = scene.table.wires;
     final exclusion = sceneExclusionMask(
       scene: scene,
       raster: rephased,
@@ -187,17 +181,15 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
     var drawn = 0, perfect = 0, totalOff = 0;
     final imperfect = <String>[];
     for (final wire in wires) {
-      final without = (await rasteriseBlockDiagram(
-        bd,
-        primIcons: icons,
-        xnodeFacades: facades,
+      final without = (await rasterizeBlockDiagram(
+        table,
+        objectImages: facades,
         scale: 1.0,
         margin: 2,
-        wires: [
+        wires: {
           for (final w in wires)
-            if (w.signalOid != wire.signalOid) w,
-        ],
-        drawable: scene.drawable,
+            if (w.oid != wire.oid) w.oid,
+        },
         style: style,
       ))!;
       final woPx = (await without.image.toByteData())!.buffer.asUint8List();
@@ -208,7 +200,10 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
           if (ours == ourPixel(woPx, x, y)) continue;
           maskCount++;
           if (exclusion[y * iw + x] & kMaskArtBox != 0) continue;
-          if (ours != refPixel(x + reg.dx.round(), y + reg.dy.round())) {
+          if (!BdColors.sameColor(
+            refPixel(x + reg.dx.round(), y + reg.dy.round()),
+            ours,
+          )) {
             off++;
           }
         }
@@ -220,7 +215,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
         perfect++;
       } else {
         totalOff += off;
-        imperfect.add('sig=${wire.signalOid} off=$off');
+        imperfect.add('sig=${wire.oid} off=$off');
       }
     }
     final ink = missingWireInk(
@@ -243,7 +238,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       off: totalOff,
       missing: ink.missing,
       excludedText: ink.excludedText,
-      detail: 'wireCycleOffset=$wirePhase ${imperfect.join(" ")}',
+      detail: 'picturePhase=${style.picturePhase} ${imperfect.join(" ")}',
     );
     raster.image.dispose();
     rephased.image.dispose();
@@ -258,7 +253,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
 void main() {
   for (final (name, drawnFloor, offPin, missingPin) in const [
     ('Excel_Read_XLSX.png', 92, 0, 0),
-    ('MD5.png', 187, 6, 0),
+    ('MD5.png', 187, 0, 0),
   ]) {
     testWidgets('$name per-wire masks: every drawn wire is byte-perfect', (
       tester,

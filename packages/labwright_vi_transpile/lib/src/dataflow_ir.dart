@@ -1,138 +1,56 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'dart:typed_data';
+
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'declare.dart';
+import 'prim_op.dart';
 import 'subvi.dart';
 import 'type_map.dart';
 import 'wire_type.dart';
 
-const int kLvSinkEndpointFlag = 0x8000;
+enum LvConditionalPolarity { stopIfTrue, continueIfTrue }
 
-/// A second flag marking an endpoint that consumes its wire, carried by some node terminals and
-/// pane indicators that lack [kLvSinkEndpointFlag] and by no producing endpoint.
-const int kLvInputEndpointFlag = 0x4000;
-
-/// Whether a signal endpoint consumes the wire: a pane terminal by its indicator bit, any other by
-/// [kLvSinkEndpointFlag] or [kLvInputEndpointFlag].
-bool lvEndpointIsSink(BdObject object) {
-  if (object.panelTerminal?.isIndicator case final indicator?) return indicator;
-  return ((object.objFlags ?? 0) & (kLvSinkEndpointFlag | kLvInputEndpointFlag)) != 0;
-}
-
-const int kLvTunnelIndexerCode = 0x23;
-
-/// How far below its output tunnel's record a condition terminal's record is drawn.
-const int kConditionBelowTunnel = 9;
-
-/// The heap kind of an In Place Element border node.
-const int kInPlaceBorderNodeKind = 0x14f;
-
-/// The marker object an In Place Element structure holds per Index/Replace Array Elements pair.
-const int kInPlaceArrayPairKind = 0x158;
-
-/// The marker object an In Place Element structure holds per Unbundle/Bundle Cluster Elements
-/// pair, and the heap kind of that pair's border nodes.
-const int kInPlaceClusterPairKind = 0x159;
-
-const int kInPlaceClusterNodeKind = 0x150;
-
-/// Set on the left border node of a pair, which reads the elements; clear on the right, which
-/// writes them back.
-const int kInPlaceLeftNodeFlag = 0x10000;
-
-/// The high bits of a border node's terminal record that say what it is: `0x800000` the array
-/// terminal, `0xe00000` a one-dimensional index terminal (fewer bits set index more dimensions),
-/// and none of them an element terminal.
-const int kInPlaceArrayTerminalFlag = 0x800000;
-
-const int kInPlaceIndexTerminalFlag = 0xe00000;
-
-bool lvTunnelAutoIndexes(Iterable<BdObject> children) =>
-    children.any((child) => child.kind == kLvTunnelIndexerCode && (child.objFlags ?? 0) != 0);
-
-/// Which boolean a loop's conditional terminal exits on, from bit `0x10000` of its record's
-/// flags: set stops the loop on true, clear continues it on true.
-enum LvConditionalPolarity {
-  stopIfTrue,
-
-  continueIfTrue;
-
-  static const int _stopBit = 0x10000;
-
-  static LvConditionalPolarity ofFlags(int flags) => flags & _stopBit != 0 ? stopIfTrue : continueIfTrue;
-}
-
-enum LvStructureKind {
-  forLoop(0x20),
-
-  whileLoop(0x21),
-
-  caseStructure(0x2c),
-
-  disableStructure(0xcd),
-
-  flatSequence(0xca),
-
-  inPlaceElement(0x14d);
-
-  const LvStructureKind(this.code);
-
-  final int code;
-
-  static LvStructureKind? ofCode(int code) => _byCode[code];
-
-  static final Map<int, LvStructureKind> _byCode = {for (final kind in values) kind.code: kind};
-}
+enum LvStructureKind { forLoop, whileLoop, caseStructure, disableStructure, flatSequence, inPlaceElement }
 
 enum LvTerminalRole {
-  iteration(0x24),
+  iteration,
 
-  conditional(0x25),
+  conditional,
 
-  count(0x26),
+  count,
 
-  leftShiftRegister(0x27),
+  leftShiftRegister,
 
-  rightShiftRegister(0x28),
+  rightShiftRegister,
 
-  loopTunnel(0x22),
+  loopTunnel,
 
-  caseTunnel(0x2d),
+  caseTunnel,
 
-  selector(0x2e),
+  selector,
 
   /// A Flat Sequence frame's tunnel to the enclosing diagram.
-  sequenceTunnel(0x2a),
+  sequenceTunnel,
 
   /// A Flat Sequence frame's tunnel to the adjacent frame, whose outer endpoints the two frames'
   /// records wire to each other.
-  sequenceBorder(0xcb),
+  sequenceBorder,
 
-  disableTunnel(0xce),
+  disableTunnel,
 
   /// A plain tunnel on an In Place Element structure's border.
-  inPlaceTunnel(0x14e),
+  inPlaceTunnel,
 
   /// The boolean condition terminal of a loop's conditional output tunnel, inner side only.
-  tunnelCondition(0x176),
+  tunnelCondition,
 
-  /// An In Place Element border node's array terminal: its outer side is the structure's array
-  /// holder, its inner side is unwired.
-  inPlaceArray(-1),
-
-  /// An In Place Element border node's index terminal, outer side only.
-  inPlaceIndex(-2),
+  /// An In Place Element border node's value terminal: its outer side is the structure's
+  /// holder of the cluster, its inner side is unwired.
+  inPlaceArray,
 
   /// An In Place Element border node's element terminal, inner side only: a source on the left
   /// node, a sink on the right.
-  inPlaceElement(-3);
-
-  const LvTerminalRole(this.code);
-
-  final int code;
-
-  static LvTerminalRole? ofCode(int code) => _byCode[code];
-
-  static final Map<int, LvTerminalRole> _byCode = {for (final role in values) role.code: role};
+  inPlaceElement,
 }
 
 enum LvRefusalKind {
@@ -165,6 +83,10 @@ enum LvRefusalKind {
   unboundValue,
 
   subViCall,
+
+  variable,
+
+  viServerReference,
 
   noDiagram,
 }
@@ -227,7 +149,9 @@ class LvPrimUnit extends LvUnit {
     required this.outputPorts,
     required this.portRoleFlags,
     required this.portDrawnTop,
-    required this.nodeFlags,
+    required this.compoundOperation,
+    required this.unbundles,
+    required this.invertedPorts,
     required this.portMemberName,
   });
 
@@ -252,17 +176,27 @@ class LvPrimUnit extends LvUnit {
 
   final Map<int, int> portDrawnTop;
 
-  final int? nodeFlags;
+  final LwCompoundArithmeticOperation? compoundOperation;
+
+  final bool? unbundles;
+
+  final Set<int> invertedPorts;
 
   final Map<int, String> portMemberName;
 }
 
-String lvForeignCallDetail(BdObject node) {
-  final entry = node.foreignCall?.entryPoint;
-  final library = node.foreignCall?.libraryPath;
+String lvForeignCallDetail(LwObject node) {
+  final symbol = node.callLibrary!.nodeName;
+  final entry = symbol.isEmpty ? null : symbol;
+  final library = lvForeignCallLibrary(node);
   return 'the diagram calls ${entry == null ? 'an entry point' : '`$entry`'} in '
       '${library == null ? 'a native shared library the node names no path for' : '`$library`'}, '
-      'whose behaviour is not in the VI';
+      'whose behavior is not in the VI';
+}
+
+String? lvForeignCallLibrary(LwObject node) {
+  final parts = node.callLibrary!.library.components;
+  return parts.isEmpty ? null : parts.join(r'\');
 }
 
 class LvSubViUnit extends LvUnit {
@@ -270,6 +204,7 @@ class LvSubViUnit extends LvUnit {
     required this.oid,
     required this.classCode,
     required this.calleeName,
+    required this.link,
     required this.panePorts,
     required this.inputPorts,
     required this.outputPorts,
@@ -281,6 +216,8 @@ class LvSubViUnit extends LvUnit {
   final int classCode;
 
   final String? calleeName;
+
+  final LwLink? link;
 
   final List<int> panePorts;
 
@@ -296,15 +233,77 @@ class LvSubViUnit extends LvUnit {
   }
 }
 
+class LvConstant {
+  LvConstant(LwData value, LwType? type) {
+    switch (value.kind) {
+      case LwDataKind.integer:
+        numeric = value.integer;
+      case LwDataKind.single:
+        numeric = value.single;
+      case LwDataKind.double$:
+        numeric = value.double$;
+      case LwDataKind.boolean:
+        boolValue = value.boolean;
+      case LwDataKind.text:
+        text = value.text;
+      case LwDataKind.array:
+        final elements = value.array!;
+        final dims = arrayDims = elements.dimensions.toList();
+        final count = dims.fold(1, (count, size) => count * size);
+        final element = type?.resolved.array?.element.resolved;
+        if (count == 0) {
+          array = const [];
+          textArray = const [];
+        } else if (elements.elements.isEmpty) {
+          if (element != null) array = _numbers(elements.numbers, element.code, count);
+        } else if (elements.elements.every((item) => item.kind == LwDataKind.text)) {
+          textArray = [for (final item in elements.elements) item.text!];
+        }
+      case _:
+    }
+  }
+
+  static List<num>? _numbers(Uint8List bytes, LwTypeCode code, int count) {
+    final data = ByteData.sublistView(bytes);
+    final num Function(int)? at = switch (code) {
+      LwTypeCode.i8 => data.getInt8,
+      LwTypeCode.u8 || LwTypeCode.enumU8 => data.getUint8,
+      LwTypeCode.i16 => (offset) => data.getInt16(offset, Endian.host),
+      LwTypeCode.u16 || LwTypeCode.enumU16 => (offset) => data.getUint16(offset, Endian.host),
+      LwTypeCode.i32 => (offset) => data.getInt32(offset, Endian.host),
+      LwTypeCode.u32 || LwTypeCode.enumU32 => (offset) => data.getUint32(offset, Endian.host),
+      LwTypeCode.i64 || LwTypeCode.u64 => (offset) => data.getInt64(offset, Endian.host),
+      LwTypeCode.sgl => (offset) => data.getFloat32(offset, Endian.host),
+      LwTypeCode.dbl => (offset) => data.getFloat64(offset, Endian.host),
+      _ => null,
+    };
+    if (at == null) return null;
+    final width = bytes.length ~/ count;
+    return [for (var i = 0; i < count; i++) at(i * width)];
+  }
+
+  String? text;
+
+  num? numeric;
+
+  bool? boolValue;
+
+  List<num>? array;
+
+  List<String>? textArray;
+
+  List<int>? arrayDims;
+}
+
 class LvConstUnit extends LvUnit {
-  const LvConstUnit({required this.oid, required this.port, required this.record, required this.label});
+  const LvConstUnit({required this.oid, required this.port, required this.constant, required this.label});
 
   @override
   final int oid;
 
   final int port;
 
-  final BdObject record;
+  final LvConstant? constant;
 
   final String? label;
 
@@ -316,7 +315,13 @@ class LvConstUnit extends LvUnit {
 }
 
 class LvInterfaceUnit extends LvUnit {
-  const LvInterfaceUnit({required this.oid, required this.name, required this.isIndicator, required this.bounds});
+  const LvInterfaceUnit({
+    required this.oid,
+    required this.name,
+    required this.isIndicator,
+    required this.bounds,
+    required this.type,
+  });
 
   @override
   final int oid;
@@ -325,7 +330,9 @@ class LvInterfaceUnit extends LvUnit {
 
   final bool isIndicator;
 
-  final HeapRect? bounds;
+  final ({int left, int top}) bounds;
+
+  final LwType? type;
 
   @override
   List<int> get inputPorts => isIndicator ? [oid] : const [];
@@ -396,16 +403,10 @@ enum LvCaseLabel {
   };
 }
 
-/// One Index/Replace Array Elements pair of an In Place Element structure: the array holders on
-/// each side and, per element, the index holders and the element ports inside the frame.
-class LvInPlaceArrayPair {
-  const LvInPlaceArrayPair({required this.arrayIn, required this.arrayOut, required this.elements});
+extension LvSelectorRange on LwCaseRange {
+  bool get isSingle => lowBound == LwCaseRangeBound.single && highBound == LwCaseRangeBound.single;
 
-  final int arrayIn;
-
-  final int arrayOut;
-
-  final List<({int indexIn, int indexOut, int elementOut, int elementIn})> elements;
+  bool get isClosed => lowBound == LwCaseRangeBound.inclusive && highBound == LwCaseRangeBound.inclusive;
 }
 
 /// One Unbundle/Bundle Cluster Elements pair of an In Place Element structure: the cluster
@@ -428,10 +429,9 @@ class LvStructUnit extends LvUnit {
     required this.frames,
     required this.displayedFrame,
     required this.displayedCase,
-    this.selectorRanges = const <ViSelectorRange>[],
+    this.selectorRanges = const <LwCaseRange>[],
     this.selectorStrings = const <String>[],
     this.defaultFrame = 0,
-    this.inPlacePairs = const <LvInPlaceArrayPair>[],
     this.inPlaceClusterPairs = const <LvInPlaceClusterPair>[],
   }) : displayedDisable = LvDisableFrame.ofLabel(displayedCase),
        displayedLabel = LvCaseLabel.ofLabel(displayedCase);
@@ -453,13 +453,11 @@ class LvStructUnit extends LvUnit {
 
   final LvCaseLabel displayedLabel;
 
-  final List<ViSelectorRange> selectorRanges;
+  final List<LwCaseRange> selectorRanges;
 
   final List<String> selectorStrings;
 
   final int defaultFrame;
-
-  final List<LvInPlaceArrayPair> inPlacePairs;
 
   final List<LvInPlaceClusterPair> inPlaceClusterPairs;
 
@@ -493,9 +491,12 @@ class LvDataflow {
     required this.edgeBySource,
     required this.ownerOfPort,
     required this.sinkPorts,
+    required this.unlowerable,
   });
 
   final LvRegion root;
+
+  final LvRefusal? unlowerable;
 
   final Map<int, LvEdge> edgeBySink;
 
@@ -510,677 +511,463 @@ class LvDataflow {
   LvEdge? outOf(int port) => edgeBySource[port];
 }
 
-/// Builds the dataflow of [diagram]. With [caller] and [resolve], a cluster wire no endpoint of
-/// its own types takes its member shape from the connector-pane control of the callee it reaches.
+const Set<String> _viSuffixes = {'.vi', '.vim'};
+
+bool _isViFileName(String name) => _viSuffixes.any(name.toLowerCase().endsWith);
+
+String lvLabelText(LwObject? object) {
+  final own = object?.part?.textRecField.text ?? '';
+  if (own.isNotEmpty) return own;
+  final runs = object?.part?.textRecord?.runs;
+  return runs != null && runs.length == 1 ? runs.single : '';
+}
+
+final RegExp _margins = RegExp(r'^[\x00-\x20]+|[\x00-\x20]+$');
+
+String? _trimmed(String raw) {
+  final text = raw.replaceAll(_margins, '');
+  return text.isEmpty ? null : text;
+}
+
 ({LvDataflow? dataflow, LvRefusal? refusal}) buildLvDataflow(
-  BdDiagram diagram, {
-  List<ViType> pool = const [],
+  LvViUnit unit, {
   LvDeclarations? declarations,
-  LvViUnit? caller,
-  LvViResolver? resolve,
   LvClassResolver? resolveClass,
 }) {
   try {
-    return (
-      dataflow: _Builder(diagram, pool, declarations ?? LvDeclarations(), caller, resolve, resolveClass).build(),
-      refusal: null,
-    );
+    return (dataflow: _Builder(unit, declarations ?? LvDeclarations(), resolveClass).build(), refusal: null);
   } on LvRefusedException catch (error) {
     return (dataflow: null, refusal: error.refusal);
   }
 }
 
 class _Builder {
-  _Builder(this.diagram, this.pool, this.declarations, this.caller, this.resolve, this.resolveClass)
-    : byId = diagram.byId;
+  _Builder(this.unit, this.declarations, this.resolveClass);
 
-  final BdDiagram diagram;
-  final List<ViType> pool;
+  final LvViUnit unit;
   final LvDeclarations declarations;
-  final LvViUnit? caller;
-  final LvViResolver? resolve;
   final LvClassResolver? resolveClass;
-  final HeapObjectsByOid<BdObject> byId;
 
-  final Map<String, ViModel?> _classData = {};
+  LwVi get vi => unit.vi;
 
-  ViModel? _privateDataOf(List<String> qualifiedName) =>
-      _classData.putIfAbsent(qualifiedName.join(':'), () => resolveClass?.call(qualifiedName));
+  final Map<String, LwDocument?> _classData = {};
 
-  /// Each sub-VI call port by its oid: the call node and the pane index the port draws.
-  late final Map<int, (BdObject node, int pane)> _callPorts = {
-    for (final node in diagram.objects)
-      if (kSubViCallNodeCodes.contains(node.kind))
-        for (final (pane, holder)
-            in diagram.childrenOf(node).where((c) => c.objectClass == BdObjectClass.terminalHolder).indexed)
-          holder.oid: (node, pane),
-  };
-
-  /// The callee behind a sub-VI call port, resolved through the caller's link entry.
-  final Map<int, LvViUnit?> _calleeOfNode = {};
-
-  LvViUnit? _calleeOf(BdObject node) => _calleeOfNode.putIfAbsent(node.oid, () {
-    final unit = caller;
-    final name = node.label?.trim();
-    if (unit == null || resolve == null || name == null) return null;
-    final lower = name.toLowerCase();
-    if (!lower.endsWith('.vi') && !lower.endsWith('.vim')) return null;
-    final link = unit.linkTo(name);
-    if (link == null && unit.links.any((l) => l.qualifiedName.lastOrNull?.toLowerCase() == lower)) return null;
-    return resolve!(LvCallee(caller: unit, fileName: name, link: link));
-  });
-
-  /// The cluster type the callee's connector-pane control gives [endpoint], a sub-VI call port.
-  (ViType, List<ViType>)? _paneCluster(int endpoint, {required bool array}) {
-    final port = _callPorts[endpoint];
-    if (port == null) return null;
-    final (node, pane) = port;
-    final callee = _calleeOf(node);
-    if (callee == null || callee.paneTerminals.length != _callPorts.values.where((p) => p.$1 == node).length) {
-      return null;
-    }
-    final terminal = callee.paneTerminal(pane);
-    if (terminal == null) return null;
-    final cluster = lvClusterOfEndpoint(callee.diagram, terminal.oid, array: array);
-    return cluster == null ? null : (cluster, callee.pool);
-  }
+  LwVi? _privateDataOf(List<String> qualifiedName) =>
+      _classData.putIfAbsent(qualifiedName.join(':'), () => resolveClass?.call(qualifiedName))?.doc.vi;
 
   final edgeBySink = <int, LvEdge>{};
   final edgeBySource = <int, LvEdge>{};
   final ownerOfPort = <int, int>{};
   final sinkPorts = <int>{};
+  final Map<LwObject, LvEdge> _edgeOfWire = {};
+  LvRefusal? _unlowerable;
 
   LvDataflow build() {
-    final rootFrame = _rootFrame();
-    _buildEdges();
-    final root = _region(rootFrame);
+    final root = vi.blockDiagram.root!;
+    final frame = root.children.where((child) => child.kind == LwObjectKind.frame).firstOrNull;
+    if (frame == null) lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
+    final wires = <LwObject>[];
+    void gather(LwObject object) {
+      switch (object.kind) {
+        case LwObjectKind.wire:
+          wires.add(object);
+        case LwObjectKind.callLibrary:
+          _unlowerable ??= LvRefusal(LvRefusalKind.foreignCall, lvForeignCallDetail(object), oid: object.oid);
+        case LwObjectKind.variable:
+          _unlowerable ??= LvRefusal(
+            LvRefusalKind.variable,
+            'the diagram reads or writes a local or global variable',
+            oid: object.oid,
+          );
+        case LwObjectKind.viServerReference:
+          _unlowerable ??= LvRefusal(
+            LvRefusalKind.viServerReference,
+            'the diagram takes a VI Server reference',
+            oid: object.oid,
+          );
+        case _:
+      }
+      object.children.forEach(gather);
+    }
+
+    gather(root);
+    wires.forEach(_addEdge);
     return LvDataflow(
-      root: root,
+      root: _region(frame),
       edgeBySink: edgeBySink,
       edgeBySource: edgeBySource,
       ownerOfPort: ownerOfPort,
       sinkPorts: sinkPorts,
+      unlowerable: _unlowerable,
     );
   }
 
-  int _rootFrame() {
-    for (final object in diagram.objects) {
-      if (object.parentOid == null) {
-        final frame = diagram.childrenOf(object).where((child) => child.objectClass == BdObjectClass.frame).firstOrNull;
-        if (frame != null) return frame.oid;
+  void _addEdge(LwObject object) {
+    final wire = object.wire!;
+    final ends = <LwObject>[];
+    for (final end in wire.terminals) {
+      if (end == null) {
+        lvRefuse(LvRefusalKind.endpointBinding, 'a signal endpoint resolves to no heap object', oid: object.oid);
       }
+      ends.add(end);
     }
-    lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
-  }
-
-  bool _isSink(int oid) {
-    final holder = byId[oid];
-    if (holder == null) {
-      lvRefuse(LvRefusalKind.endpointBinding, 'signal endpoint $oid resolves to no heap object', oid: oid);
-    }
-    return lvEndpointIsSink(holder);
-  }
-
-  void _buildEdges() {
-    for (final wire in diagram.wires) {
-      final sources = [
-        for (final oid in wire.endpointOids)
-          if (!_isSink(oid)) oid,
-      ];
-      if (sources.length != 1) {
-        lvRefuse(
-          LvRefusalKind.wireDirection,
-          'signal has ${sources.length} source endpoints among ${wire.endpointOids.length}; '
-          'exactly one endpoint must read as a producer ([lvEndpointIsSink])',
-          oid: wire.signalOid,
-        );
-      }
-      final signal = wire.signalType;
-      if (signal == null) {
-        lvRefuse(LvRefusalKind.wireType, 'signal carries no decoded type word', oid: wire.signalOid);
-      }
-      final type = _wireType(wire, signal);
-      if (!type.isMapped) {
-        lvRefuse(LvRefusalKind.wireType, type.value.note ?? 'wire type is unmapped', oid: wire.signalOid);
-      }
-      for (final declaration in lvDeclarationClosure(type.declarations)) {
-        if (declaration.undeclarable case final why?) {
-          lvRefuse(
-            LvRefusalKind.typeDeclaration,
-            'the wire\'s type spells ${declaration.name}, and $why',
-            oid: wire.signalOid,
-          );
-        }
-      }
-      final sinks = [
-        for (final oid in wire.endpointOids)
-          if (oid != sources.single) oid,
-      ];
-      final edge = LvEdge(signalOid: wire.signalOid, source: sources.single, sinks: sinks, type: type);
-      edgeBySource[edge.source] = edge;
-      for (final sink in sinks) {
-        edgeBySink[sink] = edge;
-        sinkPorts.add(sink);
-      }
-    }
-  }
-
-  LvWireType _wireType(ViWire wire, ViSignalType signal) {
-    final direct = mapLvWireType(signal);
-    if (direct.isMapped) return direct;
-    if (kLvWireRefnumCodes.contains(signal.typeCode)) {
-      final dims = lvRefnumWireDims(diagram, wire) ?? signal.arrayDims;
-      final classes = <String>{};
-      List<String>? qualifiedName;
-      for (final endpoint in wire.endpointOids) {
-        if (lvClassOfEndpoint(diagram, endpoint, array: (dims ?? 0) > 0) case final named?) {
-          qualifiedName = named;
-          classes.add(named.join(':'));
-        }
-      }
-      if (qualifiedName != null) {
-        if (classes.length != 1) {
-          lvRefuse(
-            LvRefusalKind.wireType,
-            'the wire\'s endpoints name ${classes.length} different classes, so the object it carries is not decided',
-            oid: wire.signalOid,
-          );
-        }
-        final element = lvClassObjectType(qualifiedName, _privateDataOf(qualifiedName), declarations);
-        return lvClassObjectWireType(element, dims ?? 0);
-      }
-      return dims == null ? direct : lvRefnumWireType(signal, dims);
-    }
-    if (signal.typeCode == kLvUntypedSignalCode) {
-      final reading = lvScalarOfEndpoints(diagram, wire, pool);
-      if (reading == null) return direct;
-      final mapped = mapLvType(reading, pool, 0, declarations);
-      return mapped.isMapped ? LvWireType.scalarOf(mapped) : direct;
-    }
-    if (signal.typeCode == TypeCode.measureData) {
-      final array = (signal.arrayDims ?? 0) > 0;
-      if (wire.endpointOids.any((endpoint) => lvEndpointIsTimestamp(diagram, endpoint, array: array))) {
-        return lvTimestampWireType(signal);
-      }
-      return direct;
-    }
-    if (!kLvWireClusterCodes.contains(signal.typeCode)) return direct;
-    final array = (signal.arrayDims ?? 0) > 0;
-    final readings = <LvWireType>[
-      for (final endpoint in wire.endpointOids)
-        if (lvClusterOfEndpoint(diagram, endpoint, array: array) case final cluster?)
-          lvClusterWireType(signal, cluster, pool, declarations),
-    ];
-    if (readings.isEmpty) {
-      for (final endpoint in wire.endpointOids) {
-        if (_paneCluster(endpoint, array: array) case (final cluster, final calleePool)) {
-          readings.add(lvClusterWireType(signal, cluster, calleePool, declarations));
-        }
-      }
-    }
-    if (readings.isEmpty) return direct;
-    final types = {for (final reading in readings) reading.dartType};
-    if (types.length != 1) {
+    final source = wire.source;
+    if (source == null) {
       lvRefuse(
-        LvRefusalKind.wireType,
-        'the wire\'s endpoints resolve ${types.length} different Dart types, '
-        'so the value it carries is not decided',
-        oid: wire.signalOid,
+        LvRefusalKind.wireDirection,
+        'signal has no single source endpoint among ${ends.length}; exactly one endpoint must read as a producer',
+        oid: object.oid,
       );
     }
-    return readings.first;
-  }
-
-  int? _frameOf(int oid) {
-    var current = byId[oid];
-    for (var depth = 0; current != null && depth < 64; depth++) {
-      final parent = current.parentOid;
-      if (parent == null) return null;
-      final object = byId[parent];
-      if (object == null) return null;
-      if (object.objectClass == BdObjectClass.frame) return object.oid;
-      current = object;
+    final carried = wire.type;
+    if (carried == null) lvRefuse(LvRefusalKind.wireType, 'signal carries no decoded type', oid: object.oid);
+    final type = lvWireTypeOf(carried, declarations, _privateDataOf);
+    if (!type.isMapped) {
+      lvRefuse(LvRefusalKind.wireType, type.value.note ?? 'wire type is unmapped', oid: object.oid);
     }
-    return null;
-  }
-
-  LvRegion _region(int frameOid) {
-    final units = <LvUnit>[];
-    for (final child in diagram.children(frameOid)) {
-      switch (child.category) {
-        case BdObjectKind.node:
-          if (child.kind == kInPlaceBorderNodeKind || child.kind == kInPlaceClusterNodeKind) continue;
-          units.add(kSubViCallNodeCodes.contains(child.kind) ? _subViUnit(child) : _primUnit(child));
-        case BdObjectKind.structure:
-          units.add(_structUnit(child));
-        case _:
-          if (child.kind == BdObjectClass.wire.code) units.addAll(_wireRecordUnits(child));
+    for (final declaration in lvDeclarationClosure(type.declarations)) {
+      if (declaration.undeclarable case final why?) {
+        lvRefuse(
+          LvRefusalKind.typeDeclaration,
+          'the wire\'s type spells ${declaration.name}, and $why',
+          oid: object.oid,
+        );
       }
     }
-    final edges = [
-      for (final wire in diagram.wires)
-        if (_frameOf(wire.signalOid) == frameOid || byId[wire.signalOid]?.parentOid == frameOid)
-          if (edgeBySource[_sourceOf(wire)] case final edge?) edge,
+    final sinks = [
+      for (final end in ends)
+        if (end.oid != source.oid) end.oid,
     ];
-    return LvRegion(frameOid: frameOid, units: units, edges: edges);
+    final edge = LvEdge(signalOid: object.oid, source: source.oid, sinks: sinks, type: type);
+    _edgeOfWire[object] = edge;
+    edgeBySource[edge.source] = edge;
+    for (final sink in sinks) {
+      edgeBySink[sink] = edge;
+      sinkPorts.add(sink);
+    }
   }
 
-  int _sourceOf(ViWire wire) => wire.endpointOids.firstWhere((oid) => !_isSink(oid));
-
-  LvSubViUnit _subViUnit(BdObject node) {
-    final ports = <int>[];
-    final inputs = <int>[], outputs = <int>[];
-    for (final holder in diagram.childrenOf(node)) {
-      if (holder.objectClass != BdObjectClass.terminalHolder) continue;
-      ownerOfPort[holder.oid] = node.oid;
-      ports.add(holder.oid);
-      (_isSink(holder.oid) ? inputs : outputs).add(holder.oid);
+  LvRegion _region(LwObject frame, {bool inPlace = false}) {
+    final units = <LvUnit>[];
+    for (final child in frame.children) {
+      for (final object in child.class$ == LwObjectClass.sourceNode ? child.children : [child]) {
+        if (inPlace && object.kind == LwObjectKind.borderNode) continue;
+        if (_unitOf(object) case final unit?) units.add(unit);
+      }
     }
-    final name = node.label?.trim();
+    return LvRegion(
+      frameOid: frame.oid,
+      units: units,
+      edges: [
+        for (final wire in frame.frame!.signals)
+          if (_edgeOfWire[wire] case final edge?) edge,
+      ],
+    );
+  }
+
+  LvUnit? _unitOf(LwObject object) => switch (object.kind) {
+    LwObjectKind.terminalHolder => switch (object.terminalHolder!.role) {
+      LwTerminalHolderRole.constant => _constUnit(object),
+      LwTerminalHolderRole.panel => _interfaceUnit(object),
+      _ => null,
+    },
+    LwObjectKind.subVi => _subViUnit(object),
+    LwObjectKind.structure ||
+    LwObjectKind.loop ||
+    LwObjectKind.flatSequence ||
+    LwObjectKind.caseStructure ||
+    LwObjectKind.inPlaceElementStructure =>
+      object.class$ == LwObjectClass.xnode ? _primUnit(object) : _structUnit(object),
+    LwObjectKind.node => _primUnit(object),
+    LwObjectKind.compoundArithmetic ||
+    LwObjectKind.bundleByName ||
+    LwObjectKind.borderNode ||
+    LwObjectKind.primitive ||
+    LwObjectKind.callLibrary ||
+    LwObjectKind.variable ||
+    LwObjectKind.propertyNode ||
+    LwObjectKind.invokeNode => _primUnit(
+      object,
+    ),
+    _ => null,
+  };
+
+  LvConstUnit _constUnit(LwObject holder) {
+    ownerOfPort[holder.oid] = holder.oid;
+    final shown = holder.terminalHolder!.dcoRef;
+    final constant = shown?.constant;
+    return LvConstUnit(
+      oid: holder.oid,
+      port: holder.oid,
+      constant: constant == null ? null : LvConstant(constant.constValue, holder.typeDescIndex ?? shown!.typeDescIndex),
+      label: _trimmed(lvLabelText(constant?.ddoRef?.control?.label)),
+    );
+  }
+
+  LvInterfaceUnit _interfaceUnit(LwObject holder) {
+    ownerOfPort[holder.oid] = holder.oid;
+    final terminal = holder.terminalHolder!;
+    return LvInterfaceUnit(
+      oid: holder.oid,
+      name: _trimmed(terminal.name),
+      isIndicator: terminal.direction == LwTerminalHolderDirection.sink,
+      bounds: (left: holder.bounds.left, top: holder.bounds.top),
+      type: holder.typeDescIndex ?? terminal.dcoRef?.typeDescIndex,
+    );
+  }
+
+  LvSubViUnit _subViUnit(LwObject object) {
+    final call = object.subVi!;
+    final ports = <int>[], inputs = <int>[], outputs = <int>[];
+    for (final holder in call.node.terminals) {
+      ownerOfPort[holder.oid] = object.oid;
+      ports.add(holder.oid);
+      (holder.terminalHolder!.direction == LwTerminalHolderDirection.sink ? inputs : outputs).add(holder.oid);
+    }
+    final name = _trimmed(lvLabelText(call.node.label));
     return LvSubViUnit(
-      oid: node.oid,
-      classCode: node.kind,
+      oid: object.oid,
+      classCode: object.class$.value,
       calleeName: name != null && _isViFileName(name) ? name : null,
+      link: call.link,
       panePorts: ports,
       inputPorts: inputs,
       outputPorts: outputs,
     );
   }
 
-  static bool _isViFileName(String name) {
-    final lower = name.toLowerCase();
-    return lower.endsWith('.vi') || lower.endsWith('.vim');
-  }
-
-  LvPrimUnit _primUnit(BdObject node) {
+  LvPrimUnit _primUnit(LwObject object) {
+    final node = object.node!;
     final inputs = <int>[], outputs = <int>[];
-    final roleFlags = <int, int>{};
-    final drawnTop = <int, int>{};
+    final roleFlags = <int, int>{}, drawnTop = <int, int>{};
+    final invertedPorts = <int>{};
     final memberName = <int, String>{};
-    for (final holder in diagram.childrenOf(node)) {
-      if (holder.objectClass != BdObjectClass.terminalHolder) continue;
-      ownerOfPort[holder.oid] = node.oid;
-      (_isSink(holder.oid) ? inputs : outputs).add(holder.oid);
-      final record = diagram.childrenOf(holder).firstOrNull;
-      roleFlags[holder.oid] = record?.objFlags ?? 0;
-      if (record?.typeName case final name?) memberName[holder.oid] = name;
-      final attach = diagram.dcoChildTerminalAttach(holder.oid);
-      if (attach != null) drawnTop[holder.oid] = attach.candidates.first.y;
+    for (final holder in node.terminals) {
+      final port = holder.oid;
+      final terminal = holder.terminalHolder!;
+      ownerOfPort[port] = object.oid;
+      (terminal.direction == LwTerminalHolderDirection.sink ? inputs : outputs).add(port);
+      roleFlags[port] = terminal.dcoRef?.objFlagsWord ?? 0;
+      if (terminal.dcoRef?.objFlagsCompoundArithmeticTerminal?.invert ?? false) invertedPorts.add(port);
+      if (_trimmed(terminal.name) case final name?) memberName[port] = name;
+      drawnTop[port] = terminal.attach.v;
     }
+    final primResId = object.primitive?.primResId;
     return LvPrimUnit(
-      oid: node.oid,
-      classCode: node.kind,
-      op: switch (node.primitive?.primResId) {
-        final id? => PrimOp.fromId(id),
-        null => null,
-      },
-      primResId: node.primitive?.primResId,
-      label: _captionOf(node),
+      oid: object.oid,
+      classCode: object.class$.value,
+      op: primResId == null ? null : PrimOp.of(primResId),
+      primResId: primResId,
+      label: _trimmed(lvLabelText(node.label)),
       inputPorts: inputs,
       outputPorts: outputs,
       portRoleFlags: roleFlags,
       portDrawnTop: drawnTop,
-      nodeFlags: node.objFlags,
+      compoundOperation: object.objFlagsCompoundArithmetic?.operation,
+      unbundles: object.objFlagsBundleByName?.unbundle,
+      invertedPorts: invertedPorts,
       portMemberName: memberName,
     );
   }
 
-  List<LvUnit> _wireRecordUnits(BdObject record) {
-    final units = <LvUnit>[];
-    for (final child in diagram.childrenOf(record)) {
-      if (child.kind == BdObjectClass.panelTerminal.code) {
-        ownerOfPort[child.oid] = child.oid;
-        units.add(
-          LvInterfaceUnit(
-            oid: child.oid,
-            name: child.typeName,
-            isIndicator: _isSink(child.oid),
-            bounds: child.absBounds,
-          ),
-        );
-        continue;
-      }
-      if (child.objectClass != BdObjectClass.terminalHolder) continue;
-      if (child.memberOids.isNotEmpty) continue;
-      final constant = diagram
-          .childrenOf(child)
-          .where((child) => child.kind == BdObjectClass.constant.code)
-          .firstOrNull;
-      if (constant == null) {
-        lvRefuse(
-          LvRefusalKind.endpointBinding,
-          'endpoint holder binds neither a constant nor a structure terminal',
-          oid: child.oid,
-        );
-      }
-      ownerOfPort[child.oid] = constant.oid;
-      units.add(
-        LvConstUnit(oid: constant.oid, port: child.oid, record: constant, label: _constantLabel(constant)),
-      );
-    }
-    return units;
-  }
+  static const Map<LwObjectClass, LvStructureKind> _kinds = {
+    LwObjectClass.forLoop: LvStructureKind.forLoop,
+    LwObjectClass.whileLoop: LvStructureKind.whileLoop,
+    LwObjectClass.caseStructure: LvStructureKind.caseStructure,
+    LwObjectClass.disableStructure: LvStructureKind.disableStructure,
+    LwObjectClass.flatSequence: LvStructureKind.flatSequence,
+    LwObjectClass.inPlaceElementStructure: LvStructureKind.inPlaceElement,
+  };
 
-  static String? _captionOf(BdObject node) {
-    final label = nodeDisplayLabel(node);
-    return label.isHint ? null : label.text;
-  }
+  static LvTerminalRole? _roleOf(LwTerminalHolderRole role, LvStructureKind kind) => switch (role) {
+    LwTerminalHolderRole.tunnel => switch (kind) {
+      LvStructureKind.forLoop || LvStructureKind.whileLoop => LvTerminalRole.loopTunnel,
+      LvStructureKind.caseStructure => LvTerminalRole.caseTunnel,
+      LvStructureKind.disableStructure => LvTerminalRole.disableTunnel,
+      LvStructureKind.inPlaceElement => LvTerminalRole.inPlaceTunnel,
+      LvStructureKind.flatSequence => null,
+    },
+    LwTerminalHolderRole.shiftLeft => LvTerminalRole.leftShiftRegister,
+    LwTerminalHolderRole.shiftRight => LvTerminalRole.rightShiftRegister,
+    LwTerminalHolderRole.iteration => LvTerminalRole.iteration,
+    LwTerminalHolderRole.count => LvTerminalRole.count,
+    LwTerminalHolderRole.loopCondition => LvTerminalRole.conditional,
+    LwTerminalHolderRole.tunnelCondition => LvTerminalRole.tunnelCondition,
+    LwTerminalHolderRole.selector => LvTerminalRole.selector,
+    LwTerminalHolderRole.sequenceTunnel => LvTerminalRole.sequenceTunnel,
+    LwTerminalHolderRole.frameTunnel => LvTerminalRole.sequenceBorder,
+    LwTerminalHolderRole.plain ||
+    LwTerminalHolderRole.constant ||
+    LwTerminalHolderRole.panel ||
+    LwTerminalHolderRole.sequenceLocal ||
+    LwTerminalHolderRole.feedback ||
+    LwTerminalHolderRole.inPlaceValue ||
+    LwTerminalHolderRole.inPlaceElement => null,
+  };
 
-  String? _constantLabel(BdObject constant) {
-    for (final shell in diagram.childrenOf(constant)) {
-      for (final part in diagram.childrenOf(shell)) {
-        if (part.kind == BdObjectClass.textLabel.code) {
-          final text = part.label?.trim();
-          if (text != null && text.isNotEmpty) return text;
-        }
-      }
-    }
-    return null;
-  }
-
-  LvStructUnit _structUnit(BdObject structure) {
-    final kind = LvStructureKind.ofCode(structure.kind);
+  LvStructUnit _structUnit(LwObject object) {
+    final kind = _kinds[object.class$];
     if (kind == null) {
       lvRefuse(
         LvRefusalKind.structure,
-        'structure class 0x${structure.kind.toRadixString(16)} '
-        '(${structure.objectClass.label}) has no modelled control flow',
-        oid: structure.oid,
+        'structure class 0x${object.class$.value.toRadixString(16)} '
+        '(${object.class$.name ?? 'unknown'}) has no modeled control flow',
+        oid: object.oid,
       );
     }
-    final frames = [
-      for (final child in diagram.childrenOf(structure))
-        if (child.objectClass == BdObjectClass.frame) child.oid,
-      if (kind == LvStructureKind.flatSequence)
-        for (final sequenceFrame in diagram.childrenOf(structure))
-          if (sequenceFrame.objectClass == BdObjectClass.sequenceFrame)
-            for (final child in diagram.childrenOf(sequenceFrame))
-              if (child.objectClass == BdObjectClass.frame) child.oid,
-    ];
-    final frameSet = frames.toSet();
+    final structure = object.structure!;
+    final parts = [object, ...?object.flatSequence?.sequenceFrames];
+    final frames = [for (final part in parts) ...part.structure!.frames];
+    final frameOids = {for (final frame in frames) frame.oid};
+    final borders = <LwObject>{
+      for (final part in parts)
+        for (final holder in part.structure!.node.terminals)
+          if (holder.terminalHolder!.dcoRef case final border?) border,
+      if (object.loop case final loop?) ...[?loop.iteration, ?loop.condition, ...loop.tunnelConditions],
+    };
     final terminals = <LvStructTerminal>[];
-    for (final terminal in _terminalRecords(structure)) {
-      final role = LvTerminalRole.ofCode(terminal.kind);
+    for (final border in borders) {
+      final members = border.terminal?.terminals ?? const <LwObject>[];
+      if (members.isEmpty) continue;
+      final role = _roleOf(members.first.terminalHolder!.role, kind);
       if (role == null) continue;
-      int? outer;
+      LwObject? outer;
       final inner = <int, int>{};
-      int? partner;
-      for (final member in terminal.memberOids) {
-        final object = byId[member];
-        if (object == null) continue;
-        if (object.objectClass != BdObjectClass.terminalHolder) {
-          if (LvTerminalRole.ofCode(object.kind) != null) partner = object.oid;
-          continue;
-        }
-        ownerOfPort[object.oid] = structure.oid;
-        final frame = _frameOf(object.oid);
-        if (frame != null && frameSet.contains(frame)) {
-          inner[frame] = object.oid;
+      for (final holder in members) {
+        ownerOfPort[holder.oid] = object.oid;
+        final frame = holder.terminalHolder!.frame;
+        if (frame != null && frameOids.contains(frame.oid)) {
+          inner[frame.oid] = holder.oid;
         } else {
-          outer = object.oid;
+          outer = holder;
         }
       }
+      final partner = switch (role) {
+        LvTerminalRole.leftShiftRegister || LvTerminalRole.rightShiftRegister => [
+          for (final holder in members) ?holder.terminalHolder!.pair,
+        ].firstOrNull?.terminalHolder!.dcoRef?.oid,
+        LvTerminalRole.tunnelCondition => border.terminal!.tunnelRef?.oid,
+        _ => null,
+      };
       terminals.add(
         LvStructTerminal(
-          oid: terminal.oid,
+          oid: border.oid,
           role: role,
-          outerPort: outer,
+          outerPort: outer?.oid,
           innerPorts: inner,
-          autoIndexing: lvTunnelAutoIndexes(diagram.childrenOf(terminal)),
+          autoIndexing: border.tunnel?.indexes ?? false,
           partnerOid: partner,
-          outerIsSink: outer != null && _isSink(outer),
-          polarity: role == LvTerminalRole.conditional ? LvConditionalPolarity.ofFlags(terminal.objFlags ?? 0) : null,
+          outerIsSink: outer?.terminalHolder!.direction == LwTerminalHolderDirection.sink,
+          polarity: role == LvTerminalRole.conditional
+              ? ((border.objFlagsConditionalTerminal?.stopIfTrue ?? false)
+                    ? LvConditionalPolarity.stopIfTrue
+                    : LvConditionalPolarity.continueIfTrue)
+              : null,
         ),
       );
     }
-    final label = diagram
-        .childrenOf(structure)
-        .where((child) => child.kind == BdObjectClass.caseSelectorLabel.code)
-        .firstOrNull;
-    _pairConditions(terminals);
-    var pairs = const <LvInPlaceArrayPair>[];
-    var clusterPairs = const <LvInPlaceClusterPair>[];
-    if (kind == LvStructureKind.inPlaceElement) {
-      final inPlace = _inPlacePairs(structure, frames.singleOrNull);
-      terminals.addAll(inPlace.terminals);
-      pairs = inPlace.pairs;
-      clusterPairs = inPlace.clusterPairs;
-    }
+    final inPlace = kind == LvStructureKind.inPlaceElement;
+    final clusterPairs = inPlace ? _inPlacePairs(object, frames, terminals) : const <LvInPlaceClusterPair>[];
+    final choice = object.caseStructure;
     return LvStructUnit(
-      oid: structure.oid,
+      oid: object.oid,
       kind: kind,
       terminals: terminals,
-      inPlacePairs: pairs,
       inPlaceClusterPairs: clusterPairs,
-      frames: [for (final frame in frames) _region(frame)],
-      displayedFrame: structure.frames?.visibleFrameIndex ?? 0,
-      displayedCase: label?.label?.trim(),
-      selectorRanges: structure.caseFrames?.selectorRanges ?? const [],
-      selectorStrings: structure.caseFrames?.selectorStrings ?? const [],
-      defaultFrame: structure.caseFrames?.defaultFrameIndex ?? kViFirstFrameIsDefault,
+      frames: [for (final frame in frames) _region(frame, inPlace: inPlace)],
+      displayedFrame: structure.shown?.frame?.index ?? frames.length,
+      displayedCase: _trimmed(lvLabelText(structure.selectorLabel)),
+      selectorRanges: switch (choice) {
+        null => const [],
+        final choice when choice.selectRangeList.isEmpty => choice.selectRangeList2,
+        final choice => choice.selectRangeList,
+      },
+      selectorStrings: choice?.selectStringList ?? const [],
+      defaultFrame: choice?.defaultFrame?.frame?.index ?? 0,
     );
   }
 
-  /// An In Place Element structure's Index/Replace Array Elements and Unbundle/Bundle Cluster
-  /// Elements pairs: each is a left and a right border node inside the frame, whose array or
-  /// cluster and index terminals name the structure's holders through their members and whose
-  /// element terminals are the frame's ports; a cluster element terminal's type name is the
-  /// member it reads or writes.
-  ({List<LvStructTerminal> terminals, List<LvInPlaceArrayPair> pairs, List<LvInPlaceClusterPair> clusterPairs})
-  _inPlacePairs(BdObject structure, int? frameOid) {
-    final markers = [
-      for (final child in diagram.childrenOf(structure))
-        if (child.objectClass != BdObjectClass.terminalHolder &&
-            child.objectClass != BdObjectClass.frame &&
-            child.kind != BdObjectClass.textLabel.code)
-          child.kind,
+  List<LvInPlaceClusterPair> _inPlacePairs(
+    LwObject structure,
+    List<LwObject> frames,
+    List<LvStructTerminal> terminals,
+  ) {
+    final borders = [
+      if (frames.length == 1)
+        for (final child in frames.single.children)
+          if (child.kind == LwObjectKind.borderNode) child,
     ];
-    if (frameOid == null ||
-        markers.isEmpty ||
-        markers.any((kind) => kind != kInPlaceArrayPairKind && kind != kInPlaceClusterPairKind)) {
+    if (borders.isEmpty || borders.any((border) => border.class$ != LwObjectClass.decomposeClusterNode)) {
       lvRefuse(
         LvRefusalKind.structure,
-        'an In Place Element structure whose border-node pairs are '
-        '${markers.map((kind) => '0x${kind.toRadixString(16)}').join(', ')} has no modelled control '
-        'flow; only Index/Replace Array Elements (0x${kInPlaceArrayPairKind.toRadixString(16)}) and '
-        'Unbundle/Bundle Cluster Elements (0x${kInPlaceClusterPairKind.toRadixString(16)}) do',
+        'an In Place Element structure whose border nodes are '
+        '${borders.map((border) => '0x${border.class$.value.toRadixString(16)}').join(', ')} '
+        'has no modeled control flow; only Unbundle/Bundle Cluster Elements do',
         oid: structure.oid,
       );
     }
-    final terminals = <LvStructTerminal>[];
-    final sides = <int, List<({int anchor, List<int> indices, List<String> names, List<int> elements, bool left})>>{};
-    for (final node in diagram.children(frameOid)) {
-      if (node.kind != kInPlaceBorderNodeKind && node.kind != kInPlaceClusterNodeKind) continue;
-      final isLeft = ((node.objFlags ?? 0) & kInPlaceLeftNodeFlag) != 0;
-      int? anchor;
-      final indices = <int>[], names = <String>[], elements = <int>[];
-      for (final holder in diagram.childrenOf(node)) {
-        if (holder.objectClass != BdObjectClass.terminalHolder) continue;
-        final record = diagram.childrenOf(holder).firstOrNull;
-        if (record == null) continue;
-        final kindBits = (record.objFlags ?? 0) & kInPlaceIndexTerminalFlag;
-        if (kindBits == 0) {
-          ownerOfPort[holder.oid] = structure.oid;
-          elements.add(holder.oid);
-          if (node.kind == kInPlaceClusterNodeKind) {
-            final name = record.typeName;
-            if (name == null) {
-              lvRefuse(
-                LvRefusalKind.structure,
-                'an Unbundle/Bundle Cluster Elements terminal names no member',
-                oid: structure.oid,
-              );
-            }
-            names.add(name);
-          }
-          terminals.add(
-            LvStructTerminal(
-              oid: record.oid,
-              role: LvTerminalRole.inPlaceElement,
-              outerPort: null,
-              innerPorts: {frameOid: holder.oid},
-              autoIndexing: false,
-              partnerOid: null,
-              outerIsSink: false,
-            ),
-          );
-          continue;
-        }
-        final outer = record.memberOids.where((member) => byId[member]?.parentOid == structure.oid).firstOrNull;
-        if (outer == null) continue;
-        ownerOfPort[outer] = structure.oid;
-        final role = kindBits == kInPlaceArrayTerminalFlag ? LvTerminalRole.inPlaceArray : LvTerminalRole.inPlaceIndex;
-        if (role == LvTerminalRole.inPlaceArray) {
-          anchor = outer;
-        } else {
-          if (kindBits != kInPlaceIndexTerminalFlag) {
-            lvRefuse(
-              LvRefusalKind.structure,
-              'an Index/Replace Array Elements pair indexes more than one dimension, which is not modelled',
-              oid: structure.oid,
-            );
-          }
-          indices.add(outer);
-        }
+    final frame = frames.single.oid;
+    final outerOf = {
+      for (final holder in structure.structure!.node.terminals)
+        if (holder.terminalHolder!.role == LwTerminalHolderRole.inPlaceValue) holder.terminalHolder!.dcoRef: holder,
+    };
+    final pairs = <LvInPlaceClusterPair>[];
+    for (final border in borders) {
+      final value = border.node!.terminals
+          .where((holder) => holder.terminalHolder!.role == LwTerminalHolderRole.inPlaceValue)
+          .map((holder) => outerOf[holder.terminalHolder!.dcoRef])
+          .singleOrNull;
+      if (value == null) {
+        lvRefuse(LvRefusalKind.structure, 'an In Place Element border node draws no cluster terminal', oid: border.oid);
+      }
+      final valueTerminal = value.terminalHolder!;
+      ownerOfPort[value.oid] = structure.oid;
+      final left = valueTerminal.direction == LwTerminalHolderDirection.sink;
+      terminals.add(
+        LvStructTerminal(
+          oid: valueTerminal.dcoRef!.oid,
+          role: LvTerminalRole.inPlaceArray,
+          outerPort: value.oid,
+          innerPorts: const {},
+          autoIndexing: false,
+          partnerOid: null,
+          outerIsSink: left,
+        ),
+      );
+      final members = <({String name, int elementOut, int elementIn})>[];
+      for (final holder in border.node!.terminals) {
+        final element = holder.terminalHolder!;
+        if (element.role != LwTerminalHolderRole.inPlaceElement) continue;
+        ownerOfPort[holder.oid] = structure.oid;
         terminals.add(
           LvStructTerminal(
-            oid: record.oid,
-            role: role,
-            outerPort: outer,
-            innerPorts: const {},
+            oid: element.dcoRef!.oid,
+            role: LvTerminalRole.inPlaceElement,
+            outerPort: null,
+            innerPorts: {frame: holder.oid},
             autoIndexing: false,
             partnerOid: null,
-            outerIsSink: _isSink(outer),
+            outerIsSink: false,
           ),
         );
-      }
-      if (anchor == null || (node.kind == kInPlaceBorderNodeKind && indices.length != elements.length)) {
-        lvRefuse(
-          LvRefusalKind.structure,
-          'an In Place Element border node draws ${indices.length} indices for ${elements.length} elements',
-          oid: node.oid,
-        );
-      }
-      sides.putIfAbsent(node.kind, () => []).add((
-        anchor: anchor,
-        indices: indices,
-        names: names,
-        elements: elements,
-        left: isLeft,
-      ));
-    }
-    final pairs = <LvInPlaceArrayPair>[];
-    final clusterPairs = <LvInPlaceClusterPair>[];
-    for (final MapEntry(key: nodeKind, value: nodes) in sides.entries) {
-      final lefts = nodes.where((node) => node.left).toList(), rights = nodes.where((node) => !node.left).toList();
-      if (lefts.length != rights.length) {
-        lvRefuse(
-          LvRefusalKind.structure,
-          'an In Place Element structure draws ${lefts.length} left and ${rights.length} right border nodes',
-          oid: structure.oid,
-        );
-      }
-      for (var i = 0; i < lefts.length; i++) {
-        final left = lefts[i], right = rights[i];
-        if (left.elements.length != right.elements.length) {
-          lvRefuse(LvRefusalKind.structure, 'an In Place Element pair is uneven', oid: structure.oid);
-        }
-        if (nodeKind == kInPlaceBorderNodeKind) {
-          pairs.add(
-            LvInPlaceArrayPair(
-              arrayIn: left.anchor,
-              arrayOut: right.anchor,
-              elements: [
-                for (var k = 0; k < left.elements.length; k++)
-                  (
-                    indexIn: left.indices[k],
-                    indexOut: right.indices[k],
-                    elementOut: left.elements[k],
-                    elementIn: right.elements[k],
-                  ),
-              ],
-            ),
-          );
-        } else {
-          for (var k = 0; k < left.elements.length; k++) {
-            if (left.names[k] != right.names[k]) {
-              lvRefuse(
-                LvRefusalKind.structure,
-                'an Unbundle/Bundle Cluster Elements pair names different members',
-                oid: structure.oid,
-              );
-            }
-          }
-          clusterPairs.add(
-            LvInPlaceClusterPair(
-              clusterIn: left.anchor,
-              clusterOut: right.anchor,
-              members: [
-                for (var k = 0; k < left.elements.length; k++)
-                  (name: left.names[k], elementOut: left.elements[k], elementIn: right.elements[k]),
-              ],
-            ),
+        final partner = element.pair;
+        if (!left) continue;
+        final name = _trimmed(element.name);
+        if (name == null || partner == null || _trimmed(partner.terminalHolder!.name) != name) {
+          lvRefuse(
+            LvRefusalKind.structure,
+            'an Unbundle/Bundle Cluster Elements pair names different members, or none',
+            oid: structure.oid,
           );
         }
+        members.add((name: name, elementOut: holder.oid, elementIn: partner.oid));
+      }
+      final right = valueTerminal.pair;
+      if (left) {
+        if (right == null) lvRefuse(LvRefusalKind.structure, 'an In Place Element pair is uneven', oid: structure.oid);
+        pairs.add(LvInPlaceClusterPair(clusterIn: value.oid, clusterOut: right.oid, members: members));
       }
     }
-    if (pairs.isEmpty && clusterPairs.isEmpty) {
-      lvRefuse(LvRefusalKind.structure, 'an In Place Element structure draws no border-node pair', oid: structure.oid);
-    }
-    return (terminals: terminals, pairs: pairs, clusterPairs: clusterPairs);
-  }
-
-  /// Names, on each condition terminal, the output tunnel it gates: the one whose record is drawn
-  /// [kConditionBelowTunnel] pixels below its own at the same left, which every corpus loop has.
-  void _pairConditions(List<LvStructTerminal> terminals) {
-    for (var i = 0; i < terminals.length; i++) {
-      final condition = terminals[i];
-      if (condition.role != LvTerminalRole.tunnelCondition) continue;
-      final at = _recordBounds(condition.oid);
-      if (at == null) continue;
-      for (final tunnel in terminals) {
-        if (tunnel.role != LvTerminalRole.loopTunnel || tunnel.outerIsSink) continue;
-        final box = _recordBounds(tunnel.oid);
-        if (box == null || box.left != at.left || at.top - box.top != kConditionBelowTunnel) continue;
-        terminals[i] = LvStructTerminal(
-          oid: condition.oid,
-          role: condition.role,
-          outerPort: condition.outerPort,
-          innerPorts: condition.innerPorts,
-          autoIndexing: condition.autoIndexing,
-          partnerOid: tunnel.oid,
-          outerIsSink: condition.outerIsSink,
-        );
-        break;
-      }
-    }
-  }
-
-  HeapRect? _recordBounds(int oid) {
-    final record = byId[oid];
-    return record == null ? null : record.absBounds ?? record.termBounds;
-  }
-
-  Iterable<BdObject> _terminalRecords(BdObject structure) sync* {
-    for (final child in diagram.childrenOf(structure)) {
-      if (LvTerminalRole.ofCode(child.kind) != null) {
-        yield child;
-        continue;
-      }
-      if (child.objectClass == BdObjectClass.sequenceFrame) {
-        for (final holder in diagram.childrenOf(child)) {
-          yield* _holderRecords(holder);
-        }
-        continue;
-      }
-      yield* _holderRecords(child);
-    }
-  }
-
-  Iterable<BdObject> _holderRecords(BdObject holder) sync* {
-    if (holder.objectClass != BdObjectClass.terminalHolder) return;
-    for (final record in diagram.childrenOf(holder)) {
-      if (LvTerminalRole.ofCode(record.kind) != null) yield record;
-    }
+    return pairs;
   }
 }

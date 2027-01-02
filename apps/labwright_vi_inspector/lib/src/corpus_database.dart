@@ -184,10 +184,6 @@ class CorpusDatabase {
         type: row['n'] as int,
   };
 
-  /// Whether a file at [path] (relative to the repository root) is indexed.
-  bool contains(String path) =>
-      _db.select('select 1 from file where path = ?', [path]).isNotEmpty;
-
   /// The files every term of [query] matches, restricted to [types] when given, the first
   /// [limit] in path order. A term matches a file's name, path, version or type, or a primitive,
   /// class, sub-VI, library or member name (or a primitive or class id) its heaps hold, unless

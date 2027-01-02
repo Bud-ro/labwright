@@ -2,3 +2,7 @@
 # they must arrive with the newlines the emitter writes on every platform.
 *.g.dart text eol=lf
 packages/labwright_seq/test/export_snapshots/** linguist-generated=true text eol=lf
+native/rsrc/include/labwright_rsrc.h text eol=lf
+native/rsrc/src/** text eol=lf
+native/rsrc/description/labwright_rsrc.json text eol=lf
+native/rsrc/src/**/*.png binary

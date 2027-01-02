@@ -9,7 +9,8 @@ environment:
 workspace:
   - packages/labwright
   - packages/labwright_tdms
-  - packages/labwright_rsrc_parse
+  - packages/labwright_rsrc
+  - packages/labwright_project
   - packages/labwright_lv_runtime
   - packages/labwright_vi_transpile
   - packages/labwright_seq
@@ -18,5 +19,5 @@ workspace:
 dev_dependencies:
   archive: ^4.0.9
   crypto: ^3.0.7
-  labwright_rsrc_parse: any
+  labwright_rsrc: any
   lints: ^5.0.0

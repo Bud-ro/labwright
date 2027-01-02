@@ -1,8 +1,9 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwCompoundArithmeticOperation, LwObjectClass;
 
 import 'format_string.dart';
 import 'naming.dart';
 import 'numeric.dart';
+import 'prim_op.dart';
 import 'runtime.dart';
 import 'type_map.dart';
 import 'wire_type.dart';
@@ -28,6 +29,7 @@ class LvPrimTerminal {
     required this.port,
     required this.type,
     required this.roleFlags,
+    this.inverts = false,
     required this.expression,
     this.memberName,
     this.constantText,
@@ -38,6 +40,8 @@ class LvPrimTerminal {
   final LvWireType type;
 
   final int roleFlags;
+
+  final bool inverts;
 
   final String? expression;
 
@@ -57,7 +61,8 @@ class LvPrimCall {
     required this.portDrawnTop,
     required this.requireImport,
     required this.names,
-    required this.nodeFlags,
+    this.compoundOperation,
+    this.unbundles,
     this.primResId,
     this.portRoleFlags = const {},
   });
@@ -68,12 +73,15 @@ class LvPrimCall {
 
   final int classCode;
 
-  final int? nodeFlags;
+  final LwCompoundArithmeticOperation? compoundOperation;
+
+  final bool? unbundles;
 
   final List<LvPrimTerminal> inputs;
 
   final List<LvPrimTerminal> outputs;
 
+  /// The terminals that give a value, wired or not, and the inputs no wire reaches, which take their default.
   final List<int> outputPorts;
 
   final Map<int, int> portDrawnTop;
@@ -142,92 +150,96 @@ enum LvClassNameBasis { captions, terminalGrammar }
 
 /// Block-diagram node classes the transpiler names, by heap object class code.
 enum LvNodeClass {
-  indexArray(0x44, 'Index Array'),
-  replaceArraySubset(0xb9, 'Replace Array Subset'),
-  bundle(0x34, 'Bundle'),
-  unbundle(0x36, 'Unbundle'),
-  buildArray(0x3a, 'Build Array'),
-  concatenateStrings(0x3e, 'Concatenate Strings'),
-  compoundArithmetic(0x6c, 'Compound Arithmetic'),
-  scanFromString(0x92, 'Scan From String'),
-  formatIntoString(0x93, 'Format Into String'),
-  matchRegularExpression(0x105, 'Match Regular Expression'),
-  deleteFromArray(0xbd, 'Delete From Array'),
-  mergeErrors(0x172, 'Merge Errors'),
-  initializeArray(0x114, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
-  byName(0x63, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
+  indexArray(LwObjectClass.indexArray, 'Index Array'),
+  replaceArraySubset(LwObjectClass.replaceArraySubset, 'Replace Array Subset'),
+  bundle(LwObjectClass.bundle, 'Bundle'),
+  unbundle(LwObjectClass.unbundle, 'Unbundle'),
+  buildArray(LwObjectClass.buildArray, 'Build Array'),
+  concatenateStrings(LwObjectClass.concatenateStrings, 'Concatenate Strings'),
+  compoundArithmetic(LwObjectClass.compoundArithmetic, 'Compound Arithmetic'),
+  scanFromString(LwObjectClass.scanFromString, 'Scan From String'),
+  formatIntoString(LwObjectClass.formatIntoString, 'Format Into String'),
+  matchRegularExpression(LwObjectClass.xnode, 'Match Regular Expression'),
+  deleteFromArray(LwObjectClass.deleteFromArray, 'Delete From Array'),
+  mergeErrors(LwObjectClass.mergeErrors, 'Merge Errors'),
+  initializeArray(LwObjectClass.initializeArray, 'Initialize Array', basis: LvClassNameBasis.terminalGrammar),
+  byName(LwObjectClass.bundleByName, 'Bundle/Unbundle By Name', basis: LvClassNameBasis.terminalGrammar);
 
-  const LvNodeClass(this.code, this.title, {this.basis = LvClassNameBasis.captions});
+  const LvNodeClass(this.diagramClass, this.title, {this.basis = LvClassNameBasis.captions});
 
-  final int code;
+  final LwObjectClass diagramClass;
 
   final String title;
 
   final LvClassNameBasis basis;
 
-  static LvNodeClass? ofCode(int code) => _byCode[code];
+  int get code => diagramClass.value;
 
-  static final Map<int, LvNodeClass> _byCode = {for (final nodeClass in values) nodeClass.code: nodeClass};
+  static LvNodeClass? ofCode(int code) => _byClass[LwObjectClass(code)];
+
+  static final Map<LwObjectClass, LvNodeClass> _byClass = {
+    for (final nodeClass in values) nodeClass.diagramClass: nodeClass,
+  };
 }
 
-const int kLvRotatePrimResId = 1082;
+final PrimOp kLvRotatePrimOp = PrimOp.named('Rotate');
 
 final Map<PrimOp, LvLowering> kLvPrimOpLowerings = {
-  PrimOp.exclusiveOr: (call) => _binaryCommutative(call, '^'),
-  PrimOp.numberToHexadecimalString: _hexString,
-  PrimOp.and: (call) => _binaryCommutative(call, '&'),
-  PrimOp.or: (call) => _binaryCommutative(call, '|'),
-  PrimOp.add: (call) => _binaryCommutative(call, '+'),
-  PrimOp.multiply: (call) => _binaryCommutative(call, '*'),
-  PrimOp.subtract: (call) => _binaryOrdered(call, '-'),
-  PrimOp.divide: _divide,
-  PrimOp.quotientRemainder: _quotientRemainder,
-  PrimOp.equal: (call) => _binaryPredicate(call, '=='),
-  PrimOp.notEqual: (call) => _binaryPredicate(call, '!='),
-  PrimOp.greater: (call) => _orderedPredicate(call, '>'),
-  PrimOp.less: (call) => _orderedPredicate(call, '<'),
-  PrimOp.not: _not,
-  PrimOp.increment: (call) => _unaryNumeric(call, '+ 1'),
-  PrimOp.decrement: (call) => _unaryNumeric(call, '- 1'),
-  PrimOp.equalToZero: (call) => _comparedToZero(call, '=='),
-  PrimOp.notEqualToZero: (call) => _comparedToZero(call, '!='),
-  PrimOp.greaterThanZero: (call) => _comparedToZero(call, '>'),
-  PrimOp.lessThanZero: (call) => _comparedToZero(call, '<'),
-  PrimOp.greaterOrEqualToZero: (call) => _comparedToZero(call, '>='),
-  PrimOp.lessOrEqualToZero: (call) => _comparedToZero(call, '<='),
-  PrimOp.emptyStringPath: _isEmpty,
-  PrimOp.stringLength: (call) => _unaryOfString(call, 'length', LvCarrier.integer),
-  PrimOp.arraySize: _arraySize,
-  PrimOp.reverse1dArray: _reverse1dArray,
-  PrimOp.emptyArray: _emptyArray,
-  PrimOp.addArrayElements: _addArrayElements,
-  PrimOp.toSinglePrecisionFloat: _floatConversion,
-  PrimOp.toDoublePrecisionFloat: _floatConversion,
-  PrimOp.toByteInteger: _integerConversion,
-  PrimOp.toWordInteger: _integerConversion,
-  PrimOp.toLongInteger: _integerConversion,
-  PrimOp.toUnsignedByteInteger: _integerConversion,
-  PrimOp.toUnsignedWordInteger: _integerConversion,
-  PrimOp.toUnsignedLongInteger: _integerConversion,
-  PrimOp.toQuadInteger: _integerConversion,
-  PrimOp.toUnsignedQuadInteger: _integerConversion,
-  PrimOp.stringToByteArray: (call) => _byteArrayConversion(call, encode: true),
-  PrimOp.byteArrayToString: (call) => _byteArrayConversion(call, encode: false),
-  PrimOp.rotateLeftWithCarry: (call) => _rotateWithCarry(call, left: true),
-  PrimOp.rotateRightWithCarry: (call) => _rotateWithCarry(call, left: false),
-  PrimOp.swapBytes: (call) => _swap(call, LvRuntimeCall.swapBytes, fieldPairBits: 16),
-  PrimOp.swapWords: (call) => _swap(call, LvRuntimeCall.swapWords, fieldPairBits: 32),
-  PrimOp.select: _select,
-  PrimOp.logicalShift: _logicalShift,
-  PrimOp.typeCast: _typeCast,
-  PrimOp.notANumberPathRefnum: _isNotANumber,
-  PrimOp.stringSubset: _stringSubset,
-  PrimOp.matchPattern: _matchPattern,
-  PrimOp.buildPath: _buildPath,
-  PrimOp.search1dArray: _search1dArray,
-  PrimOp.randomNumber: _randomNumber,
-  PrimOp.toLowerCase: _toLowerCase,
-  PrimOp.waitMs: _waitMs,
+  PrimOp.named('Exclusive Or'): (call) => _binaryCommutative(call, '^'),
+  PrimOp.named('Number To Hexadecimal String'): _hexString,
+  PrimOp.named('And'): (call) => _binaryCommutative(call, '&'),
+  PrimOp.named('Or'): (call) => _binaryCommutative(call, '|'),
+  PrimOp.named('Add'): (call) => _binaryCommutative(call, '+'),
+  PrimOp.named('Multiply'): (call) => _binaryCommutative(call, '*'),
+  PrimOp.named('Subtract'): (call) => _binaryOrdered(call, '-'),
+  PrimOp.named('Divide'): _divide,
+  PrimOp.named('Quotient & Remainder'): _quotientRemainder,
+  PrimOp.named('Equal?'): (call) => _binaryPredicate(call, '=='),
+  PrimOp.named('Not Equal?'): (call) => _binaryPredicate(call, '!='),
+  PrimOp.named('Greater?'): (call) => _orderedPredicate(call, '>'),
+  PrimOp.named('Less?'): (call) => _orderedPredicate(call, '<'),
+  PrimOp.named('Not'): _not,
+  PrimOp.named('Increment'): (call) => _unaryNumeric(call, '+ 1'),
+  PrimOp.named('Decrement'): (call) => _unaryNumeric(call, '- 1'),
+  PrimOp.named('Equal To 0?'): (call) => _comparedToZero(call, '=='),
+  PrimOp.named('Not Equal To 0?'): (call) => _comparedToZero(call, '!='),
+  PrimOp.named('Greater Than 0?'): (call) => _comparedToZero(call, '>'),
+  PrimOp.named('Less Than 0?'): (call) => _comparedToZero(call, '<'),
+  PrimOp.named('Greater Or Equal To 0?'): (call) => _comparedToZero(call, '>='),
+  PrimOp.named('Less Or Equal To 0?'): (call) => _comparedToZero(call, '<='),
+  PrimOp.named('Empty String/Path?'): _isEmpty,
+  PrimOp.named('String Length'): (call) => _unaryOfString(call, 'length', LvCarrier.integer),
+  PrimOp.named('Array Size'): _arraySize,
+  PrimOp.named('Reverse 1D Array'): _reverse1dArray,
+  PrimOp.named('Empty Array?'): _emptyArray,
+  PrimOp.named('Add Array Elements'): _addArrayElements,
+  PrimOp.named('To Single Precision Float'): _floatConversion,
+  PrimOp.named('To Double Precision Float'): _floatConversion,
+  PrimOp.named('To Byte Integer'): _integerConversion,
+  PrimOp.named('To Word Integer'): _integerConversion,
+  PrimOp.named('To Long Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Byte Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Word Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Long Integer'): _integerConversion,
+  PrimOp.named('To Quad Integer'): _integerConversion,
+  PrimOp.named('To Unsigned Quad Integer'): _integerConversion,
+  PrimOp.named('String To Byte Array'): (call) => _byteArrayConversion(call, encode: true),
+  PrimOp.named('Byte Array To String'): (call) => _byteArrayConversion(call, encode: false),
+  PrimOp.named('Rotate Left With Carry'): (call) => _rotateWithCarry(call, left: true),
+  PrimOp.named('Rotate Right With Carry'): (call) => _rotateWithCarry(call, left: false),
+  PrimOp.named('Swap Bytes'): (call) => _swap(call, LvRuntimeCall.swapBytes, fieldPairBits: 16),
+  PrimOp.named('Swap Words'): (call) => _swap(call, LvRuntimeCall.swapWords, fieldPairBits: 32),
+  PrimOp.named('Select'): _select,
+  PrimOp.named('Logical Shift'): _logicalShift,
+  PrimOp.named('Type Cast'): _typeCast,
+  PrimOp.named('Not A Number/Path/Refnum?'): _isNotANumber,
+  PrimOp.named('String Subset'): _stringSubset,
+  PrimOp.named('Match Pattern'): _matchPattern,
+  PrimOp.named('Build Path'): _buildPath,
+  PrimOp.named('Search 1D Array'): _search1dArray,
+  PrimOp.named('Random Number (0-1)'): _randomNumber,
+  PrimOp.named('To Lower Case'): _toLowerCase,
+  PrimOp.named('Wait (ms)'): _waitMs,
 };
 
 final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
@@ -243,13 +255,13 @@ final Map<LvNodeClass, LvLowering> kLvNodeClassLowerings = {
   LvNodeClass.initializeArray: _initializeArray,
 };
 
-final Map<int, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimResId: _rotate};
+final Map<PrimOp, LvLowering> kLvPrimResIdLowerings = {kLvRotatePrimOp: _rotate};
 
 final Set<PrimOp> kLvMappedPrimOps = kLvPrimOpLowerings.keys.toSet();
 
 LvLowering? lvPrimRule({PrimOp? op, required int classCode, int? primResId}) {
-  if (op != null) return kLvPrimOpLowerings[op];
-  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)] ?? kLvPrimResIdLowerings[primResId];
+  if (op != null) return kLvPrimOpLowerings[op] ?? kLvPrimResIdLowerings[op];
+  return kLvNodeClassLowerings[LvNodeClass.ofCode(classCode)];
 }
 
 bool lvPrimHasRule({PrimOp? op, required int classCode, int? primResId}) =>
@@ -272,25 +284,28 @@ abstract final class LvInitializeArrayRole {
 }
 
 enum LvCompoundMode {
-  add(0, 'Add'),
+  add(LwCompoundArithmeticOperation.add, 'Add'),
 
-  multiply(1, 'Multiply'),
+  multiply(LwCompoundArithmeticOperation.multiply, 'Multiply'),
 
-  and(2, 'AND'),
+  and(LwCompoundArithmeticOperation.and, 'AND'),
 
-  or(3, 'OR'),
+  or(LwCompoundArithmeticOperation.or, 'OR'),
 
-  exclusiveOr(4, 'Exclusive OR');
+  exclusiveOr(LwCompoundArithmeticOperation.exclusiveOr, 'Exclusive OR');
 
-  const LvCompoundMode(this.selector, this.opName);
+  const LvCompoundMode(this.operation, this.opName);
 
-  final int selector;
+  final LwCompoundArithmeticOperation operation;
 
   final String opName;
 
-  static LvCompoundMode? ofNodeFlags(int? nodeFlags) => nodeFlags == null ? null : _bySelector[(nodeFlags >> 16) & 0x7];
-
-  static final Map<int, LvCompoundMode> _bySelector = {for (final mode in values) mode.selector: mode};
+  static LvCompoundMode? of(LwCompoundArithmeticOperation? operation) {
+    for (final mode in values) {
+      if (mode.operation == operation) return mode;
+    }
+    return null;
+  }
 }
 
 const Map<LvCompoundMode, String> kLvLoweredCompoundModes = {
@@ -298,12 +313,18 @@ const Map<LvCompoundMode, String> kLvLoweredCompoundModes = {
   LvCompoundMode.exclusiveOr: '^',
 };
 
-const int kLvCompoundInversionBit = 0x10000;
-
-const int kLvByNameUnbundlesBit = 0x10000;
-
 String lvPrimUnmappedReason(LvPrimCall call) {
   if (call.op case final op?) {
+    if (kLvPrimResIdLowerings.containsKey(op)) {
+      return 'primitive ${op.opName} (primResID ${op.id}) has no corpus label; what it computes is '
+          'established for the shapes a published test vector exercises '
+          '(see kLvPrimResIdLowerings), and this node is outside them '
+          '(${call.inputs.length} wired inputs, ${call.outputs.length} of '
+          '${call.outputPorts.length} outputs consumed, terminal types '
+          '${[
+            for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dartType ?? '?',
+          ].join('/')})';
+    }
     final depths = {
       for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dims,
     };
@@ -325,11 +346,11 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         ].join('/')})';
   }
   if (nodeClass == LvNodeClass.byName) {
-    if (call.nodeFlags == null) {
-      return 'Bundle/Unbundle By Name (class 0x${call.classCode.toRadixString(16)}) carries no '
-          'flags word, and [kLvByNameUnbundlesBit] is the only reading that separates the two';
+    final unbundles = call.unbundles;
+    if (unbundles == null) {
+      return 'Bundle/Unbundle By Name (class 0x${call.classCode.toRadixString(16)}) does not say '
+          'whether it unbundles';
     }
-    final unbundles = (call.nodeFlags! & kLvByNameUnbundlesBit) != 0;
     final members = unbundles ? call.outputs : call.inputs;
     final cluster = (unbundles ? call.inputs : call.outputs).firstOrNull?.type;
     final shape = cluster == null ? null : _ClusterShape.of(cluster);
@@ -340,11 +361,12 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'member terminals name no member on their own record';
   }
   if (nodeClass == LvNodeClass.compoundArithmetic) {
-    final mode = LvCompoundMode.ofNodeFlags(call.nodeFlags);
+    final mode = LvCompoundMode.of(call.compoundOperation);
     if (mode == null || !kLvLoweredCompoundModes.containsKey(mode)) {
-      final selects = call.nodeFlags == null
-          ? 'no mode, carrying no flags word'
-          : 'mode ${(call.nodeFlags! >> 16) & 0x7}';
+      final selects = switch (call.compoundOperation) {
+        null => 'no mode',
+        final operation => 'mode ${operation.value}',
+      };
       return 'Compound Arithmetic (class 0x${call.classCode.toRadixString(16)}) selects $selects'
           '${mode == null ? '' : ' (${mode.opName})'}, which no published test vector decides, '
           'and a wrong reduction is a silently wrong value';
@@ -352,7 +374,7 @@ String lvPrimUnmappedReason(LvPrimCall call) {
     final inverted = [
       ...call.inputs,
       ...call.outputs,
-    ].where((terminal) => terminal.roleFlags & kLvCompoundInversionBit != 0);
+    ].where((terminal) => terminal.inverts);
     if (inverted.isNotEmpty) {
       return 'Compound Arithmetic (class 0x${call.classCode.toRadixString(16)}) carries the '
           'per-terminal inversion bit on ${inverted.length} of ${call.inputs.length + call.outputs.length} '
@@ -373,16 +395,6 @@ String lvPrimUnmappedReason(LvPrimCall call) {
         'terminal is which argument is not established from the terminal records';
   }
   if (call.primResId case final id?) {
-    if (kLvPrimResIdLowerings.containsKey(id)) {
-      return 'primResID $id is not named anywhere in the corpus; what it computes is '
-          'established for the shapes a published test vector exercises '
-          '(see kLvPrimResIdLowerings), and this node is outside them '
-          '(${call.inputs.length} wired inputs, ${call.outputs.length} of '
-          '${call.outputPorts.length} outputs consumed, terminal types '
-          '${[
-            for (final terminal in [...call.inputs, ...call.outputs]) terminal.type.dartType ?? '?',
-          ].join('/')})';
-    }
     return 'primResID $id on node class 0x${call.classCode.toRadixString(16)} is '
         'not named anywhere in the corpus, so the operation it performs is not decoded';
   }
@@ -872,10 +884,10 @@ List<String>? _unbundle(LvPrimCall call) {
   return statements;
 }
 
-List<String>? _byName(LvPrimCall call) => switch (call.nodeFlags) {
+List<String>? _byName(LvPrimCall call) => switch (call.unbundles) {
   null => null,
-  final flags when flags & kLvByNameUnbundlesBit != 0 => _unbundleByName(call),
-  _ => _bundleByName(call),
+  true => _unbundleByName(call),
+  false => _bundleByName(call),
 };
 
 List<String>? _unbundleByName(LvPrimCall call) {
@@ -1037,8 +1049,8 @@ String _interpolated(String? expression) =>
     RegExp(r'^[A-Za-z_]\w*$').hasMatch(expression!) ? '\$$expression' : '\${$expression}';
 
 List<String>? _elementwise(LvPrimCall call) {
-  if (call.op == null && !kLvPrimResIdLowerings.containsKey(call.primResId)) return null;
-  if (call.op == PrimOp.typeCast || call.inputs.isEmpty) return null;
+  if (call.op == null) return null;
+  if (call.op == PrimOp.named('Type Cast') || call.inputs.isEmpty) return null;
   final terminals = [...call.inputs, ...call.outputs];
   if (terminals.any((terminal) => terminal.type.dims != 1)) return null;
 
@@ -1067,6 +1079,7 @@ List<String>? _elementwise(LvPrimCall call) {
           port: operand.port,
           type: operand.type.scalar,
           roleFlags: operand.roleFlags,
+          inverts: operand.inverts,
           expression: '${arrayOf[operand.port]}[$index]',
         ),
     ],
@@ -1076,6 +1089,7 @@ List<String>? _elementwise(LvPrimCall call) {
           port: result.port,
           type: result.type.scalar,
           roleFlags: result.roleFlags,
+          inverts: result.inverts,
           expression: scalarOf[result.port] = call.names.wire(result.type.scalar),
         ),
     ],
@@ -1083,7 +1097,8 @@ List<String>? _elementwise(LvPrimCall call) {
     portDrawnTop: call.portDrawnTop,
     requireImport: call.requireImport,
     names: call.names,
-    nodeFlags: call.nodeFlags,
+    compoundOperation: call.compoundOperation,
+    unbundles: call.unbundles,
   );
   final body = _lowerDirect(scalar);
   if (body == null) return null;
@@ -1348,25 +1363,26 @@ List<String>? _replaceArraySubset(LvPrimCall call) {
   final name = out.expression;
   if (name == null) return const [];
   final storage = out.type.elementListType;
+  final copy = out.type.numeric == null ? 'of' : 'fromList';
   return [
-    'final $storage $name = $storage.fromList(${array.expression})..[${index.expression}] = ${element.expression};',
+    'final $storage $name = $storage.$copy(${array.expression})..[${index.expression}] = ${element.expression};',
   ];
 }
 
 List<String>? _compoundArithmetic(LvPrimCall call) {
   if (call.outputs.length != 1 || !call.hasSoleSourceTerminal || call.inputs.length < 2) return null;
-  final mode = LvCompoundMode.ofNodeFlags(call.nodeFlags);
+  final mode = LvCompoundMode.of(call.compoundOperation);
   final operator = kLvLoweredCompoundModes[mode];
   if (operator == null) return null;
   final out = call.outputs.single;
-  if (out.roleFlags & kLvCompoundInversionBit != 0) return null;
+  if (out.inverts) return null;
   final kind = out.type.numeric;
   if (kind == null || out.type.dims != 0) return null;
   if (kind.isFloat) return null;
   final ordered = call.inputsTopDown;
   if (ordered == null) return null;
   for (final operand in ordered) {
-    if (operand.roleFlags & kLvCompoundInversionBit != 0) return null;
+    if (operand.inverts) return null;
     if (operand.type.dims != 0 || operand.type.numeric != kind) return null;
   }
   final name = out.expression;

@@ -13,18 +13,20 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   final seen = <int>{}, unaccounted = <int>{}, rootUnmapped = <int>{};
   var total = 0, mapped = 0, internal = 0, structuralFailure = 0;
   for (final path in paths) {
-    List<ViType> pool;
+    final LwDocument document;
     try {
-      final vctp = decodeSections(File(path).readAsBytesSync()).where((d) => d.tag == 'VCTP').firstOrNull;
-      pool = vctp == null ? const [] : ViTypePool(vctp.bytes).types;
-    } catch (_) {
+      document = LwDocument.parse(
+        File(path).readAsBytesSync(),
+        source: path.endsWith('.png') ? LwDocSource.snippet : LwDocSource.rsrc,
+      );
+    } on LwException {
       continue;
     }
-    for (final type in pool) {
+    for (final type in document.doc.vi?.types.list ?? const <LwType>[]) {
       total++;
-      seen.add(type.code);
-      if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code);
-      final mapping = mapLvType(type, pool);
+      seen.add(type.code.value);
+      if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code.value);
+      final mapping = mapLvType(type);
       switch (mapping.status) {
         case LvMapStatus.mapped:
           mapped++;
@@ -38,6 +40,7 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
           }
       }
     }
+    document.release();
   }
   return {
     'seen': seen.toList(),
@@ -51,7 +54,7 @@ void main() {
   final vis = corpusViPaths();
 
   test(
-    'every VCTP type code in the corpus is either modelled or on the documented review list',
+    'every VCTP type code in the corpus is either modeled or on the documented review list',
     () async {
       final workers = (Platform.numberOfProcessors - 2).clamp(1, 16);
       final chunks = List.generate(workers, (_) => <String>[]);
@@ -81,7 +84,7 @@ void main() {
             'type codes ${hex(unaccounted)} appear in the corpus but are neither mapped, '
             'internal, nor on the review list — add them to kUnmappedTypeCodes with a note',
       );
-      expect(rootUnmapped.difference(kUnmappedTypeCodes.keys.toSet()), isEmpty);
+      expect(rootUnmapped.difference({for (final code in kUnmappedTypeCodes.keys) code.value}), isEmpty);
       expect(
         counts[3],
         lessThan(100),

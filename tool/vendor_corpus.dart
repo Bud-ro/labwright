@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 /// Run: `dart run tool/vendor_corpus.dart <corpus-dir> owner/repo@sha[:SPDX] ...`
 Future<void> main(List<String> args) async {
@@ -406,40 +406,75 @@ Iterable<_Ref> _refsOf(File file, String path) {
 }
 
 Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
-  List<Uint8List> regions;
+  final LwDocument file;
   try {
-    regions = [for (final section in decodeSections(bytes)) section.bytes];
-  } catch (_) {
-    regions = [bytes];
+    file = LwDocument.parse(bytes);
+  } on Object {
+    yield* _tokenRefs([latin1.decode(bytes)], {});
+    return;
   }
   final seen = <String>{};
-  for (final region in regions) {
-    for (var i = 0; i + 12 <= region.length; i++) {
-      if (region[i] != 0x50 || region[i + 1] != 0x54 || region[i + 2] != 0x48 || region[i + 3] != 0x30) continue;
-      final extent = ViPath.extentAt(region, i);
-      if (extent == null) continue;
-      final viPath = ViPath(Uint8List.sublistView(region, i, i + extent));
-      if (!seen.add(viPath.text.toLowerCase())) continue;
-      i += extent - 1;
-      switch (viPath.form) {
-        case ViPathForm.relative:
-          yield _Ref(_RefKind.relative, viPath.segments, up: viPath.upLevels, text: viPath.text);
-        case ViPathForm.name:
-          yield _Ref(_RefKind.name, viPath.segments, text: viPath.text);
-        case ViPathForm.absolute:
-        case ViPathForm.unc:
-          yield _Ref(_RefKind.absolute, viPath.segments, text: viPath.text);
-        case ViPathForm.symbolic:
-          yield _Ref(_RefKind.external, viPath.segments, text: viPath.text);
-        case ViPathForm.empty:
-        case ViPathForm.notAPath:
-        case ViPathForm.url:
-          break;
-      }
+  final paths = <LwPath>[];
+  _pathsOf(file.doc, paths);
+  for (final path in paths) {
+    final ref = _pathRef(path);
+    if (ref == null || !seen.add(ref.text.toLowerCase())) continue;
+    yield ref;
+  }
+  final image = file.emit(LwDocForm.inflated);
+  file.release();
+  yield* _tokenRefs([latin1.decode(image)], seen);
+}
+
+void _pathsOf(LwDoc doc, List<LwPath> out) {
+  final vi = doc.vi;
+  for (final list in [vi?.links, vi?.frontPanel.links, vi?.blockDiagram.links, vi?.dataSpaceLinks]) {
+    for (final link in list ?? const <LwLink>[]) {
+      out.add(link.path);
+      if (link.viUse case final use?) out.add(use.libraryPath);
     }
-    yield* _tokenRefs([latin1.decode(region)], seen);
+  }
+  for (final m in doc.llb?.members ?? const <LwLlbMember>[]) {
+    if (m.doc case final inner?) _pathsOf(inner, out);
+  }
+  for (final inner in vi?.instances ?? const <LwDoc>[]) {
+    _pathsOf(inner, out);
   }
 }
+
+_Ref? _pathRef(LwPath path) {
+  final c = path.components.toList();
+  var empties = 0;
+  while (empties < c.length && c[empties].isEmpty) {
+    empties++;
+  }
+  final segments = c.sublist(empties);
+  switch (path.kind) {
+    case LwPathKind.relative:
+      if (c.isEmpty || c.length == 1 && c.first == _notAPath) return null;
+      if (empties == 0) return _Ref(_RefKind.name, segments, text: c.join(r'\'));
+      final up = empties - 1;
+      return _Ref(
+        _RefKind.relative,
+        segments,
+        up: up,
+        text: [for (var i = 0; i < up; i++) '..', ...segments].join(r'\'),
+      );
+    case LwPathKind.absolute:
+      if (path.base != LwPathBase.fileSystem) {
+        return _Ref(_RefKind.external, segments, text: [path.base.name, ...c].join(r'\'));
+      }
+      if (c.isEmpty || c.length >= 2 && c[1].startsWith('//')) return null;
+      final text = c.first.isEmpty ? c.join(r'\') : '${c.first}:\\${c.sublist(1).join(r'\')}';
+      return _Ref(_RefKind.absolute, segments, text: text);
+    case LwPathKind.unc:
+      return _Ref(_RefKind.absolute, segments, text: '\\\\${c.join(r'\')}');
+    default:
+      return null;
+  }
+}
+
+const _notAPath = '<Not A Path>';
 
 final _xmlUrl = RegExp(r'\bURL="([^"]+)"');
 final _separators = RegExp(r'[\\/]');
