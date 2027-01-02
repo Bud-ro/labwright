@@ -1363,7 +1363,7 @@
    {"name":"head_length","type":"i16","offset":4},
    {"name":"head_half_width","type":"i16","offset":6},
    {"name":"head_notch","type":"i16","offset":8}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":440,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":448,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1387,11 +1387,12 @@
    {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":312,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
    {"name":"pattern_mid_tone","type":{"ref":"Tone"},"offset":328,"doc":"how far toward white the letters `m` and `l` of a pattern take the color of its row"},
    {"name":"pattern_light_tone","type":{"ref":"Tone"},"offset":336},
-   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":344,"doc":"the rows across its route each look of wire draws in"},
-   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":360,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"},
-   {"name":"attachment_arrow","type":{"ref":"CatalogAttachmentArrow"},"offset":392,"doc":"the outline of the arrow from a label to what it is attached to"},
-   {"name":"known_colors","type":{"slice":{"ref":"CatalogKnownColor"}},"offset":408,"doc":"the colors the paint list paints that pictures also show drawn in other colors, with those colors"},
-   {"name":"forms","type":{"slice":{"ref":"CatalogForm"}},"offset":424,"doc":"the other forms pictures show rows of the paint list in"}]},
+   {"name":"node_border","type":"u32","offset":344,"doc":"the dark olive gray of the letter `o` of a pattern and of the borders of nodes, 0xRRGGBB"},
+   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":352,"doc":"the rows across its route each look of wire draws in"},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":368,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"},
+   {"name":"attachment_arrow","type":{"ref":"CatalogAttachmentArrow"},"offset":400,"doc":"the outline of the arrow from a label to what it is attached to"},
+   {"name":"known_colors","type":{"slice":{"ref":"CatalogKnownColor"}},"offset":416,"doc":"the colors the paint list paints that pictures also show drawn in other colors, with those colors"},
+   {"name":"forms","type":{"slice":{"ref":"CatalogForm"}},"offset":432,"doc":"the other forms pictures show rows of the paint list in"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1546,7 +1547,7 @@
    {"name":"obj_flags","type":"u32","offset":4},
    {"name":"obj_flags_mask","type":"u32","offset":8},
    {"name":"png","type":{"slice":"u8"},"offset":16}]},
-  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.","members":[
+  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.","members":[
    {"name":"width","type":"u8","offset":0},
    {"name":"letters","type":"text","offset":8},
    {"name":"slant","type":"bool","offset":24,"doc":"one row of letters, each row of pixels below another taking it from a column further right"},

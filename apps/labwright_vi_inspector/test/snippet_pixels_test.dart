@@ -872,7 +872,7 @@ Uint32List _inDrawnForms(
       for (var x = r.left.toInt() + ox; x < r.right.toInt() + ox; x++) {
         if (x < 0 || y < 0 || x >= width || y >= height) continue;
         final i = y * width + x;
-        if (mask[i] != 0 || ours[i] == formed[i]) continue;
+        if (mask[i] != 0 || sameInSets(formed[i], ours[i], sets)) continue;
         if (sameInSets(pic[i], ours[i], sets)) return false;
         formedAgrees = formedAgrees || sameInSets(pic[i], formed[i], sets);
       }
@@ -1400,13 +1400,13 @@ void main() {
         ),
         (
           '55 612 16 2 5',
-          143474819,
+          143395696,
           5480,
           '14240/21942',
           269,
           '18256/19588',
           3,
-          280,
+          279,
           '5960/5999',
         ),
       );

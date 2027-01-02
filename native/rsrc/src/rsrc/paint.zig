@@ -1062,6 +1062,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             try out.append(gpa, p);
             if (phase == .selector) try selectorStrip(gpa, out, p.object, p.rect);
             if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, out);
+            if (std.mem.findScalar(Object.Class, &catalog.node_border_classes, p.object.class) != null) try sides(gpa, p.object, .{ .disabled = p.flags.disabled }, model.Color.of(catalog.node_border).?, out);
             if (p.object.class == .panel_terminal) {
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, out);
             }
@@ -1489,7 +1490,7 @@ const RowNode = enum {
         const edge = catalog.node_border;
         const item = @backingInt(RowFill.item);
         return switch (k) {
-            .property, .invoke => .{ .border = edge, .strip = @backingInt(stripKind(o)), .line = 0, .fill = item, .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false, .strip_height = 0 },
+            .property, .invoke => .{ .border = edge, .strip = @backingInt(stripKind(o)), .line = edge, .fill = item, .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false, .strip_height = 0 },
             .event_data => .{ .border = edge, .strip = item, .line = 0, .fill = item, .closed = false, .arrow = null, .handle = true, .strip_height = 0 },
             .expanded => .{ .border = @backingInt(RowFill.expanded_line), .strip = @backingInt(RowFill.expanded_strip), .line = @backingInt(RowFill.expanded_line), .fill = item, .closed = true, .arrow = .expanded, .handle = false, .strip_height = 0 },
             .call_library => .{ .border = edge, .strip = @backingInt(@as(CallFill, switch (o.as.call_library.thread) {
@@ -1905,7 +1906,7 @@ const waveform_above_middle = 2;
 /// node, filled pale yellow between black lines with the arrow of its input at the node's left, or of its output
 /// from the right of its highest row. Of a waveform or digital data the cell draws its picture centered in place of
 /// the arrow, and the input of a Bundle By Name node is a strip above its rows, filled pale yellow over a black line,
-/// the picture centered in it.
+/// the picture centered in it in `catalog.node_border`.
 fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
@@ -1966,7 +1967,7 @@ fn byNameRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) erro
             } else try placed(gpa, out, o, .by_name_output, left, middle - 3, black);
         }
     }
-    if (strip and rows.items.len != 0) try placed(gpa, out, o, waveform.?, centeredAcross(a.left, rows.items[0].right, waveform.?), a.top + @divTrunc(rows.items[0].top - a.top, 2) - waveform_above_middle, black);
+    if (strip and rows.items.len != 0) try placed(gpa, out, o, waveform.?, centeredAcross(a.left, rows.items[0].right, waveform.?), a.top + @divTrunc(rows.items[0].top - a.top, 2) - waveform_above_middle, model.Color.of(catalog.node_border).?);
 }
 
 /// DRAFT: The picture a By Name node draws for a cluster of type `t`: of an analog waveform, a digital waveform or
@@ -2238,12 +2239,18 @@ fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, out: *std.ArrayL
             }
         }
     }
+    try sides(gpa, o, flags, p.color, out);
+}
+
+/// DRAFT: The rows of the four sides of the border of `o` in `color`.
+fn sides(gpa: std.mem.Allocator, o: *const Object, flags: Flags, color: model.Color, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const a = o.area;
     for ([_]Rect{
         .{ .top = a.top, .left = a.left, .bottom = a.top + 1, .right = a.right },
         .{ .top = a.bottom - 1, .left = a.left, .bottom = a.bottom, .right = a.right },
         .{ .top = a.top + 1, .left = a.left, .bottom = a.bottom - 1, .right = a.left + 1 },
         .{ .top = a.top + 1, .left = a.right - 1, .bottom = a.bottom - 1, .right = a.right },
-    }) |side| try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = side, .color = p.color });
+    }) |side| try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = side, .color = color });
 }
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as the icon of its control, over it:

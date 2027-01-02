@@ -2365,6 +2365,8 @@ struct lw_catalog {
   // how far toward white the letters `m` and `l` of a pattern take the color of its row
   lw_tone pattern_mid_tone;
   lw_tone pattern_light_tone;
+  // the dark olive gray of the letter `o` of a pattern and of the borders of nodes, 0xRRGGBB
+  uint32_t node_border;
   // the rows across its route each look of wire draws in
   lw_slice_catalog_wire_band wire_bands;
   // the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -2717,8 +2719,9 @@ struct lw_catalog_function_icon {
 
 // A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
 // where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
-// black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color
-// taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.
+// black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color
+// of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the
+// way to white, and ` ` leaving the pixel.
 struct lw_catalog_pattern {
   uint8_t width;
   lw_slice_u8 letters;
@@ -5119,7 +5122,7 @@ static_assert(sizeof(lw_slice_catalog_form) == 16, "lw_slice_catalog_form");
 static_assert(alignof(lw_slice_catalog_form) == 8, "lw_slice_catalog_form");
 static_assert(offsetof(lw_slice_catalog_form, ptr) == 0, "lw_slice_catalog_form.ptr");
 static_assert(offsetof(lw_slice_catalog_form, len) == 8, "lw_slice_catalog_form.len");
-static_assert(sizeof(lw_catalog) == 440, "lw_catalog");
+static_assert(sizeof(lw_catalog) == 448, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5144,11 +5147,12 @@ static_assert(offsetof(lw_catalog, pictures) == 296, "lw_catalog.pictures");
 static_assert(offsetof(lw_catalog, patterns) == 312, "lw_catalog.patterns");
 static_assert(offsetof(lw_catalog, pattern_mid_tone) == 328, "lw_catalog.pattern_mid_tone");
 static_assert(offsetof(lw_catalog, pattern_light_tone) == 336, "lw_catalog.pattern_light_tone");
-static_assert(offsetof(lw_catalog, wire_bands) == 344, "lw_catalog.wire_bands");
-static_assert(offsetof(lw_catalog, default_pens) == 360, "lw_catalog.default_pens");
-static_assert(offsetof(lw_catalog, attachment_arrow) == 392, "lw_catalog.attachment_arrow");
-static_assert(offsetof(lw_catalog, known_colors) == 408, "lw_catalog.known_colors");
-static_assert(offsetof(lw_catalog, forms) == 424, "lw_catalog.forms");
+static_assert(offsetof(lw_catalog, node_border) == 344, "lw_catalog.node_border");
+static_assert(offsetof(lw_catalog, wire_bands) == 352, "lw_catalog.wire_bands");
+static_assert(offsetof(lw_catalog, default_pens) == 368, "lw_catalog.default_pens");
+static_assert(offsetof(lw_catalog, attachment_arrow) == 400, "lw_catalog.attachment_arrow");
+static_assert(offsetof(lw_catalog, known_colors) == 416, "lw_catalog.known_colors");
+static_assert(offsetof(lw_catalog, forms) == 432, "lw_catalog.forms");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");

@@ -1642,6 +1642,18 @@ pub const GrowPiece = struct {
 /// DRAFT: The color of the letter `g` of the pictures of `grow_pieces`.
 pub const grow_gray = 0x666666;
 
+/// DRAFT: `letters` with each `#` an `o`, the piece in the ink of a node's border.
+fn olive(comptime letters: []const u8) []const u8 {
+    comptime {
+        var out = letters[0..letters.len].*;
+        for (&out) |*c| {
+            if (c.* == '#') c.* = 'o';
+        }
+        const inked = out;
+        return &inked;
+    }
+}
+
 /// DRAFT: The piece LabVIEW draws in the row of an input that gives the size of a dimension.
 const size_piece = "#      #" ++
     "# #  # #" ++
@@ -1666,23 +1678,6 @@ const array_piece = "#########  " ++
     "######### #" ++
     "  #   #   #" ++
     "  #########";
-
-/// DRAFT: A piece LabVIEW draws for an array: an output of Index Array of one dimension, the input of Insert Into
-/// Array and the output of Delete From Array.
-const subarray_piece = "  #########  " ++
-    "  #   #   #  " ++
-    "  #   #   ###" ++
-    "  #   #   # #" ++
-    "  ######### #" ++
-    "  #   #   # #" ++
-    "  #   #   ###" ++
-    "  #   #   # #" ++
-    "  ######### #" ++
-    "    #   #   #" ++
-    "    #########" ++
-    "             " ++
-    "#   #        " ++
-    "#            ";
 
 /// DRAFT: The piece LabVIEW draws in the row of an index.
 const index_piece = "        # " ++
@@ -1715,27 +1710,27 @@ const elements_piece = "#########" ++
 /// DRAFT: In the order to draw them: of each class those at its top, then those of each row in the order of its
 /// terminal holders, then those at its middle.
 pub const grow_pieces = [_]GrowPiece{
-    .{ .class = .build_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 13, .letters = "#####        " ++
-        "#   #      # " ++
-        "#   # # # ###" ++
-        "#   #      # " ++
-        "#####        " },
-    .{ .class = .build_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 2, .top = 2, .width = 14, .letters = "#########     " ++
-        "#   #   #   # " ++
-        "# # # # ## ###" ++
-        "#   #   #   # " ++
-        "#########     " },
-    .{ .class = .build_array, .at = .row, .rows = .{ .only = true }, .left = 20, .top = 2, .width = 9, .letters = "#########" ++
-        "#       #" ++
-        "#   #   #" ++
-        "#       #" ++
-        "#########" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .first = true }, .left = 17, .top = 2, .width = 12, .letters = " # #########" ++
-        "#  #   #   #" ++
-        "#  #   #   #" ++
-        "#  #   #   #" ++
-        "#  #########" ++
-        "#  #   #   #" },
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 13, .letters = "ooooo        " ++
+        "o   o      o " ++
+        "o   o o o ooo" ++
+        "o   o      o " ++
+        "ooooo        " },
+    .{ .class = .build_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 2, .top = 2, .width = 14, .letters = "ooooooooo     " ++
+        "o   o   o   o " ++
+        "o o o o oo ooo" ++
+        "o   o   o   o " ++
+        "ooooooooo     " },
+    .{ .class = .build_array, .at = .row, .rows = .{ .only = true }, .left = 20, .top = 2, .width = 9, .letters = "ooooooooo" ++
+        "o       o" ++
+        "o   o   o" ++
+        "o       o" ++
+        "ooooooooo" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .first = true }, .left = 17, .top = 2, .width = 12, .letters = " o ooooooooo" ++
+        "o  o   o   o" ++
+        "o  o   o   o" ++
+        "o  o   o   o" ++
+        "o  ooooooooo" ++
+        "o  o   o   o" },
     .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .letters = "#  #       #" ++
         "#  #   #   #" ++
         "#  #########" ++
@@ -1744,33 +1739,33 @@ pub const grow_pieces = [_]GrowPiece{
         "#  #   #   #" ++
         "#  #########" ++
         "#  #   #   #" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .letters = "#  #       #" ++
-        "#  #   #   #" ++
-        "#  #########" ++
-        "#  #   #   #" ++
-        "#  #   #   #" ++
-        "#  #   #   #" ++
-        " # #########" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .letters = "o  o       o" ++
+        "o  o   o   o" ++
+        "o  ooooooooo" ++
+        "o  o   o   o" ++
+        "o  o   o   o" ++
+        "o  o   o   o" ++
+        " o ooooooooo" },
     .{ .class = .concatenate_strings, .at = .row, .rows = .{ .only = true, .first = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
-        "#######   #   #" ++
-        "#     #   ##  #" ++
-        "#     # ##### #" ++
-        "#     #   ##  #" ++
-        "#######   #   #" ++
+        "ooooooo   o   #" ++
+        "o     o   oo  #" ++
+        "o     o ooooo #" ++
+        "o     o   oo  #" ++
+        "ooooooo   o   #" ++
         "              #" },
     .{ .class = .concatenate_strings, .at = .row, .rows = .{ .middle = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
-        "#######   #   #" ++
-        "# # # #   ##  #" ++
-        "## # ## ##### #" ++
-        "# # # #   ##  #" ++
-        "#######   #   #" ++
+        "ooooooo   o   #" ++
+        "o o o o   oo  #" ++
+        "oo o oo ooooo #" ++
+        "o o o o   oo  #" ++
+        "ooooooo   o   #" ++
         "              #" },
     .{ .class = .concatenate_strings, .at = .row, .rows = .{ .last = true }, .left = 2, .top = 1, .width = 15, .letters = "              #" ++
-        "#######   #   #" ++
-        "##  # #   ##  #" ++
-        "#  #  # ##### #" ++
-        "# #  ##   ##  #" ++
-        "#######   #   #" ++
+        "ooooooo   o   #" ++
+        "oo  o o   oo  #" ++
+        "o  o  o ooooo #" ++
+        "o o  oo   oo  #" ++
+        "ooooooo   o   #" ++
         "              #" },
     .{ .class = .concatenate_strings, .at = .row, .left = 16, .width = 1, .letters = "#" ++
         "#" ++
@@ -1781,12 +1776,12 @@ pub const grow_pieces = [_]GrowPiece{
         "#" ++
         "#" ++
         "#" },
-    .{ .class = .concatenate_strings, .at = .middle, .left = 18, .width = 11, .letters = "###########" ++
-        "#  ## ##  #" ++
-        "#  # ##  # " ++
-        "#  ## # #  " ++
-        "#  # ###  #" ++
-        "###########" },
+    .{ .class = .concatenate_strings, .at = .middle, .left = 18, .width = 11, .letters = "ooooooooooo" ++
+        "o  oo oo  o" ++
+        "o  o oo  o " ++
+        "o  oo o o  " ++
+        "o  o ooo  o" ++
+        "ooooooooooo" },
     .{ .class = .compound_arithmetic, .at = .row, .left = 0, .width = 13, .letters = "            #" ++
         "            #" ++
         "            #" ++
@@ -1795,12 +1790,12 @@ pub const grow_pieces = [_]GrowPiece{
         "            #" ++
         "            #" ++
         "            #" ++
-        "#############" },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00000000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "  #  " ++
-        "  #  " ++
-        "#####" ++
-        "  #  " ++
-        "  #  " },
+        "oooooooooooo#" },
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00000000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "  o  " ++
+        "  o  " ++
+        "ooooo" ++
+        "  o  " ++
+        "  o  " },
     .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00010000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "#   #" ++
         " # # " ++
         "  #  " ++
@@ -1812,24 +1807,24 @@ pub const grow_pieces = [_]GrowPiece{
         "## ##" ++
         "#   #" ++
         "#   #" },
-    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00030000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "#   #" ++
-        "#   #" ++
-        "## ##" ++
-        " # # " ++
-        " ### " ++
-        "  #  " },
-    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 5, .letters = "### #" ++
-        "  # #" ++
-        " ## #" ++
-        " #  #" ++
+    .{ .class = .compound_arithmetic, .at = .middle, .node_flags = 0x00030000, .node_flags_mask = 0x00070000, .left = 15, .width = 5, .letters = "o   o" ++
+        "o   o" ++
+        "oo oo" ++
+        " o o " ++
+        " ooo " ++
+        "  o  " },
+    .{ .class = .merge_errors, .at = .row, .left = 3, .top = 1, .width = 5, .letters = "ooo o" ++
+        "  o o" ++
+        " oo o" ++
+        " o  o" ++
         "     " ++
-        " #  #" },
-    .{ .class = .merge_errors, .at = .middle, .left = 16, .width = 12, .letters = "   #   ### #" ++
-        "   ##    # #" ++
-        "######  ## #" ++
-        "   ##   #  #" ++
-        "   #        " ++
-        "        #  #" },
+        " o  o" },
+    .{ .class = .merge_errors, .at = .middle, .left = 16, .width = 12, .letters = "   o   ooo o" ++
+        "   oo    o o" ++
+        "oooooo  oo o" ++
+        "   oo   o  o" ++
+        "   o        " ++
+        "        o  o" },
     .{ .class = .bundle, .at = .row, .left = 0, .width = 16, .letters = "################" ++
         "#..............#" ++
         "#..............#" ++
@@ -1849,30 +1844,30 @@ pub const grow_pieces = [_]GrowPiece{
         "#" ++
         "#" },
     .{ .class = .bundle, .at = .row, .glyph = true, .left = 1, .top = 1 },
-    .{ .class = .bundle, .at = .middle, .left = 15, .width = 17, .letters = "#       #   #   #" ++
-        "#  ######   ##  #" ++
-        "### ########### #" ++
-        "### #############" ++
-        "### ########### #" ++
-        "#  ######   ##  #" ++
-        "#       #   #   #" },
-    .{ .class = .format_into_string, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "###       ##   #    ########" ++
-        "# #      #  # #     ## # # #" ++
-        "##   #   #  # #     # # # ##" ++
-        "# #####   ## #      ## # # #" ++
-        "##   #       # ##   # # # ##" ++
-        "# #         # #  #  ## # # #" ++
-        "##          # #  #  # # # ##" ++
-        "###        #   ##   ########" ++
+    .{ .class = .bundle, .at = .middle, .left = 15, .width = 17, .letters = "#       #   o   #" ++
+        "#  ooooo#   oo  #" ++
+        "#oo oooo#oooooo #" ++
+        "#oo oooo#ooooooo#" ++
+        "#oo oooo#oooooo #" ++
+        "#  ooooo#   oo  #" ++
+        "#       #   o   #" },
+    .{ .class = .format_into_string, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "ooo       oo   o    oooooooo" ++
+        "o o      o  o o     oo o o o" ++
+        "oo   o   o  o o     o o o oo" ++
+        "o ooooo   oo o      oo o o o" ++
+        "oo   o       o oo   o o o oo" ++
+        "o o         o o  o  oo o o o" ++
+        "oo          o o  o  o o o oo" ++
+        "ooo        o   oo   oooooooo" ++
         "                            " ++
         "                            " ++
         "                            " ++
-        " #               ###      # " ++
-        " #                ##      # " ++
-        " #                 #      # " ++
-        "                #           " ++
-        " #                        # " ++
-        "              #             " },
+        " o               ooo      o " ++
+        " o                oo      o " ++
+        " o                 o      o " ++
+        "                o           " ++
+        " o                        o " ++
+        "              o             " },
     .{ .class = .format_into_string, .at = .row, .left = 0, .width = 16, .letters = "################" ++
         "#..............#" ++
         "#..............#" ++
@@ -1923,69 +1918,108 @@ pub const grow_pieces = [_]GrowPiece{
         "#..............#" ++
         "################" },
     .{ .class = .scan_from_string, .at = .row, .glyph = true, .left = 17, .top = 1 },
-    .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = array_piece },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = index_piece },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = hollow_index_piece },
+    .{ .class = .index_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = olive(array_piece) },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = olive(index_piece) },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00010000, .left = 3, .top = 2, .width = 10, .letters = olive(hollow_index_piece) },
     .{ .class = .index_array, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .left = 1, .top = 1, .width = 15, .letters = "ggggggggggggggg" },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00600000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 2, .width = 5, .letters = element_piece },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00600000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 2, .width = 5, .letters = olive(element_piece) },
     .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00600000, .dims = .scalar, .of = .output, .left = 20, .top = 6, .width = 5, .letters = element_piece },
-    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00200000, .dims = .one, .of = .output, .left = 16, .top = 2, .width = 13, .letters = subarray_piece },
-    .{ .class = .insert_into_array, .at = .top, .left = 0, .top = 2, .width = 13, .letters = subarray_piece },
-    .{ .class = .insert_into_array, .at = .top, .left = 19, .top = 2, .width = 11, .letters = array_piece },
-    .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00000000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = index_piece },
+    .{ .class = .index_array, .at = .row, .part_flags = 0x00200000, .part_flags_mask = 0x00200000, .dims = .one, .of = .output, .left = 16, .top = 2, .width = 13, .letters = "  #########  " ++
+        "  o   o   o  " ++
+        "  o   o   o##" ++
+        "  o   o   o o" ++
+        "  o###o###o o" ++
+        "  o   o   o o" ++
+        "  o   o   o#o" ++
+        "  o   o   o o" ++
+        "  o###o###o o" ++
+        "    o   o   o" ++
+        "    ooooooo#o" ++
+        "             " ++
+        "#   o        " ++
+        "#            " },
+    .{ .class = .insert_into_array, .at = .top, .left = 0, .top = 2, .width = 13, .letters = "  ooooooooo  " ++
+        "  o   o   o  " ++
+        "  o   o   ooo" ++
+        "  o   o   o o" ++
+        "  ooooooooo o" ++
+        "  o   o   o o" ++
+        "  o   o   ooo" ++
+        "  o   o   o o" ++
+        "  ooooooooo o" ++
+        "    o   o   o" ++
+        "    ooooooooo" ++
+        "             " ++
+        "#   #        " ++
+        "#            " },
+    .{ .class = .insert_into_array, .at = .top, .left = 19, .top = 2, .width = 11, .letters = olive(array_piece) },
+    .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00000000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = olive(index_piece) },
     .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00010000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = hollow_index_piece },
-    .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00040000, .part_flags_mask = 0x00060001, .dims = .scalar, .left = 4, .width = 5, .letters = element_piece },
+    .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00040000, .part_flags_mask = 0x00060001, .dims = .scalar, .left = 4, .width = 5, .letters = olive(element_piece) },
     .{ .class = .insert_into_array, .at = .terminal, .part_flags = 0x00040000, .part_flags_mask = 0x00060001, .dims = .array, .left = 3, .width = 9, .letters = elements_piece },
-    .{ .class = .delete_from_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = array_piece },
-    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00000001, .part_flags_mask = 0x00040001, .left = 16, .width = 13, .letters = subarray_piece },
+    .{ .class = .delete_from_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = olive(array_piece) },
+    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00000001, .part_flags_mask = 0x00040001, .left = 16, .width = 13, .letters = "  #########  " ++
+        "  o   o   o  " ++
+        "  o   o   o##" ++
+        "  o   o   o o" ++
+        "  o###o###o o" ++
+        "  o   o   o o" ++
+        "  o   o   o#o" ++
+        "  o   o   o o" ++
+        "  o###o###o o" ++
+        "    o   o   o" ++
+        "    o###o###o" ++
+        "             " ++
+        "#   #        " ++
+        "#            " },
     .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00040001, .part_flags_mask = 0x00040001, .dims = .scalar, .left = 20, .width = 5, .letters = element_piece },
-    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00040001, .part_flags_mask = 0x00040001, .dims = .array, .left = 19, .width = 9, .letters = elements_piece },
-    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00040000, .part_flags_mask = 0x00060001, .left = 2, .width = 8, .letters = size_piece },
-    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00000000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = index_piece },
+    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00040001, .part_flags_mask = 0x00040001, .dims = .array, .left = 19, .width = 9, .letters = olive(elements_piece) },
+    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00040000, .part_flags_mask = 0x00060001, .left = 2, .width = 8, .letters = olive(size_piece) },
+    .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00000000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = olive(index_piece) },
     .{ .class = .delete_from_array, .at = .terminal, .part_flags = 0x00010000, .part_flags_mask = 0x00070001, .left = 3, .width = 10, .letters = hollow_index_piece },
-    .{ .class = .replace_array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "#########        #########  " ++
-        "#   #   #        #   #   #  " ++
-        "#   #   ###      #   #   ###" ++
-        "#   #   # #      #   #   # #" ++
-        "######### #      ######### #" ++
-        "#   #   # #      ## ##   # #" ++
-        "#   #   ###      # # #   ###" ++
-        "#   #   # #   #  ## ##   # #" ++
-        "######### # #### ######### #" ++
-        "#   #   # #   #  #   #   # #" ++
-        "#   #   ###      #   #   ###" ++
-        "#   #   # #      #   #   # #" ++
-        "######### #      ######### #" ++
-        "  #   #   #        #   #   #" ++
-        "  #########        #########" },
+    .{ .class = .replace_array_subset, .at = .top, .left = 2, .top = 2, .width = 28, .letters = "ooooooooo        ooooooooo  " ++
+        "o   o   o        o   o   o  " ++
+        "o   o   ooo      o   o   ooo" ++
+        "o   o   o o      o   o   o o" ++
+        "ooooooooo o      ooooooooo o" ++
+        "o   o   o o      oo oo   o o" ++
+        "o   o   ooo      o o o   ooo" ++
+        "o   o   o o   o  oo oo   o o" ++
+        "ooooooooo o oooo ooooooooo o" ++
+        "o   o   o o   o  o   o   o o" ++
+        "o   o   ooo      o   o   ooo" ++
+        "o   o   o o      o   o   o o" ++
+        "ooooooooo o      ooooooooo o" ++
+        "  o   o   o        o   o   o" ++
+        "  #########        ooooooooo" },
     .{ .class = .replace_array_subset, .at = .row, .rows = .{ .middle = true, .last = true }, .part_flags = 0x00200000, .part_flags_mask = 0x00240000, .left = 1, .top = 1, .width = 15, .letters = "ggggggggggggggg" },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .letters = index_piece },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00000000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .letters = olive(index_piece) },
     .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00010000, .part_flags_mask = 0x00050000, .left = 3, .top = 2, .width = 10, .letters = hollow_index_piece },
-    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .scalar, .left = 4, .top = 1, .width = 5, .letters = element_piece },
+    .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .scalar, .left = 4, .top = 1, .width = 5, .letters = olive(element_piece) },
     .{ .class = .replace_array_subset, .at = .row, .part_flags = 0x00040000, .part_flags_mask = 0x00040000, .dims = .array, .left = 3, .top = 1, .width = 9, .letters = elements_piece },
-    .{ .class = .initialize_array, .at = .top, .left = 2, .top = 8, .width = 12, .letters = "#####    #  " ++
-        "#   #    ## " ++
-        "# # # # ####" ++
-        "#   #    ## " ++
-        "#####    #  " },
-    .{ .class = .initialize_array, .at = .row, .left = 2, .top = 2, .width = 8, .letters = size_piece },
-    .{ .class = .initialize_array, .at = .middle, .left = 16, .width = 14, .letters = "   # #########" ++
-        "  #  #   #   #" ++
-        "  #  # # # # #" ++
-        "  #  #   #   #" ++
-        "  #  #########" ++
-        "  #  #   #   #" ++
-        "  #  # # # # #" ++
-        "  #  #   #   #" ++
-        " ##  #########" ++
-        "  #  #   #   #" ++
-        "  #  # # # # #" ++
-        "  #  #   #   #" ++
-        "  #  #########" ++
-        "  #  #   #   #" ++
-        "  #  # # # # #" ++
-        "  #  #   #   #" ++
-        "   # #########" },
+    .{ .class = .initialize_array, .at = .top, .left = 2, .top = 8, .width = 12, .letters = "ooooo    o  " ++
+        "o   o    oo " ++
+        "o o o o oooo" ++
+        "o   o    oo " ++
+        "ooooo    o  " },
+    .{ .class = .initialize_array, .at = .row, .left = 2, .top = 2, .width = 8, .letters = olive(size_piece) },
+    .{ .class = .initialize_array, .at = .middle, .left = 16, .width = 14, .letters = "   o ooooooooo" ++
+        "  o  o   o   o" ++
+        "  o  o o o o o" ++
+        "  o  o   o   o" ++
+        "  o  ooooooooo" ++
+        "  o  o   o   o" ++
+        "  o  o o o o o" ++
+        "  o  o   o   o" ++
+        " oo  ooooooooo" ++
+        "  o  o   o   o" ++
+        "  o  o o o o o" ++
+        "  o  o   o   o" ++
+        "  o  ooooooooo" ++
+        "  o  o   o   o" ++
+        "  o  o o o o o" ++
+        "  o  o   o   o" ++
+        "   o ooooooooo" },
     .{ .class = .reshape_array, .at = .top, .left = 3, .top = 2, .width = 11, .letters = array_piece },
     .{ .class = .reshape_array, .at = .row, .left = 2, .top = 2, .width = 8, .letters = size_piece },
     .{ .class = .reshape_array, .at = .middle, .left = 23, .width = 5, .letters = "#####" ++
@@ -2497,7 +2531,7 @@ pub fn viServerClass(id: u16) ?[]const u8 {
 
 /// DRAFT: A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
 /// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black,
-/// `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the
+/// `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the
 /// tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.
 pub const Pattern = struct {
     width: u8,
@@ -2703,11 +2737,11 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         "      gg  " ++
         "      g   " },
     .by_name_output = .{ .width = 15, .letters = "           g   " ++
-        " ggggg     gg  " ++
-        "g gggggggggggg " ++
-        "g ggggggggggggg" ++
-        "g gggggggggggg " ++
-        " ggggg     gg  " ++
+        " ooooo     gg  " ++
+        "o oooooggggggg " ++
+        "o ooooogggggggg" ++
+        "o oooooggggggg " ++
+        " ooooo     gg  " ++
         "           g   " },
     .by_name_waveform = .{ .width = 13, .letters = "  g          " ++
         " g g   g     " ++
@@ -3277,7 +3311,7 @@ pub const strip_kind_glyphs = [_]StripKindGlyph{
 test patterns {
     for (patterns) |p| {
         try std.testing.expect(p.width > 0 and p.letters.len % p.width == 0);
-        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #k.rgml", c) != null);
+        for (p.letters) |c| try std.testing.expect(std.mem.findScalar(u8, " #ko.rgml", c) != null);
     }
     for (terminal_glyphs) |g| try std.testing.expectEqual(TerminalGlyph.width * TerminalGlyph.height, g.letters.len);
     try std.testing.expectEqual(patterns[patternOf(TerminalGlyph, 1)].letters, terminal_glyphs[1].letters);
@@ -3747,7 +3781,7 @@ pub const KnownColor = struct { color: u32, drawn: []const u32 };
 
 pub const known_colors = [_]KnownColor{
     .{ .color = node_border, .drawn = &.{ 0x000000, 0x444444 } },
-    .{ .color = 0x000000, .drawn = &.{ node_border, 0x444444, 0x474747 } },
+    .{ .color = 0x000000, .drawn = &.{ 0x444444, 0x474747 } },
     .{ .color = 0x993300, .drawn = &.{0x990000} },
     .{ .color = 0x7f007f, .drawn = &.{0x660066} },
     .{ .color = 0xffffcc, .drawn = &.{0xffffd7} },
@@ -3819,6 +3853,10 @@ fn functionIcon(function: u32) u16 {
     }
     unreachable;
 }
+
+/// DRAFT: The nodes drawn with an `icon_fills` fill whose border LabVIEW draws in `node_border` rather than black,
+/// beside those that grow.
+pub const node_border_classes = [_]Object.Class{ .decimate_array, .decompose_array_node, .decompose_cluster_node, .index_bundle_cluster_array, .matlab_node, .node0042, .python_node, .unbundle };
 
 /// DRAFT: The color, 0xRRGGBB, in which LabVIEW fills the icon of a node of each class behind its picture.
 pub const IconFill = struct { color: u32, classes: []const Object.Class };

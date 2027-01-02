@@ -82,6 +82,8 @@ pub const Catalog = extern struct {
     /// DRAFT: how far toward white the letters `m` and `l` of a pattern take the color of its row
     pattern_mid_tone: catalog.Tone,
     pattern_light_tone: catalog.Tone,
+    /// DRAFT: the dark olive gray of the letter `o` of a pattern and of the borders of nodes, 0xRRGGBB
+    node_border: u32,
     /// DRAFT: the rows across its route each look of wire draws in
     wire_bands: Slice(Row(catalog.WireBand)),
     /// DRAFT: the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -195,6 +197,7 @@ const the_catalog: Catalog = blk: {
         .patterns = rows(catalog.Pattern, &catalog.patterns),
         .pattern_mid_tone = catalog.pattern_mid_tone,
         .pattern_light_tone = catalog.pattern_light_tone,
+        .node_border = catalog.node_border,
         .wire_bands = rows(catalog.WireBand, &catalog.wire_bands),
         .default_pens = rowOf(catalog.ClassPens, catalog.default_pens),
         .attachment_arrow = rowOf(catalog.AttachmentArrow, catalog.attachment_arrow),

@@ -1389,6 +1389,7 @@ class BdDiagramPainter extends CustomPainter {
     Paint? ink(String c) => switch (c) {
       '#' => _solidNoAa(_dimFor(oid, Colors.black)),
       'k' => _solidNoAa(_dimFor(oid, const Color(0xFF111111))),
+      'o' => _solidNoAa(_dimFor(oid, Color(0xFF000000 | lwCatalog.nodeBorder))),
       '.' => _solidNoAa(_dimFor(oid, Colors.white)),
       'r' => _solidNoAa(_dimFor(oid, const Color(0xFFFF0000))),
       'g' || 'm' || 'l' => switch (_heldPenOf(item) ?? _rgbOf(item.color)) {
@@ -1403,7 +1404,7 @@ class BdDiagramPainter extends CustomPainter {
       },
       _ => null,
     };
-    final inks = {for (final c in ' #k.rgml'.split('')) c: ink(c)};
+    final inks = {for (final c in ' #ko.rgml'.split('')) c: ink(c)};
     for (var y = r.top; y < r.bottom; y++) {
       final row = (y - ay) % rows * width;
       final shift = pattern.slant ? y - ay : 0;
