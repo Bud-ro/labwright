@@ -2524,7 +2524,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2586,6 +2586,12 @@ pub fn pattern(role: Pattern.Role) u16 {
 }
 
 const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
+    .tunnel_condition = .{ .width = 3, .letters = " g " ++
+        "g g" ++
+        "  g" ++
+        " g " ++
+        "   " ++
+        " g " },
     .broken_cross = .{ .width = 10, .letters = "  #    #  " ++
         " #r#  #r# " ++
         "#rrr##rrr#" ++
@@ -3531,6 +3537,9 @@ pub const strip_items = [_]StripItem{
     .{ .class = "Lcl", .item = "CtrlName", .code = 104158208, .kind = .cyan },
     .{ .class = "Wire", .item = "Joints[]", .code = 104271877, .kind = .cyan },
 };
+
+/// DRAFT: The cream LabVIEW fills the box of a tunnel with.
+pub const tunnel_fill = 0xffffcc;
 
 /// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
 /// version is 16, and a dark olive gray from it on.

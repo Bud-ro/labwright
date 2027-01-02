@@ -689,6 +689,21 @@ fn arrowTarget(o: *const Object) ?*const Object {
     return if (arrow.kind == .arrow) arrow.as.arrow.attached_object_ref else null;
 }
 
+/// DRAFT: The box of the terminal that decides whether loop tunnel `t` takes an iteration's value, where its area lies
+/// just below the tunnel's box and as wide: the tunnel's box drawn on over that area, its border that of
+/// `catalog.node_borders` and its fill `catalog.tunnel_fill`, and the question mark of `tunnel_condition` in the color
+/// of a boolean wire.
+fn tunnelCondition(gpa: std.mem.Allocator, t: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const c = t.object.as.tunnel.condition_ref orelse return;
+    const a = c.as.terminal.area;
+    const b = t.rect;
+    if (!geometry.isPositive(a) or a.top != b.bottom or a.left != b.left or a.right != b.right) return;
+    const flags: Flags = .{ .disabled = t.flags.disabled };
+    try out.append(gpa, .{ .object = c, .part = .fill, .flags = flags, .rect = .{ .top = a.top - 1, .left = a.left, .bottom = a.bottom, .right = a.right }, .color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).? });
+    try out.append(gpa, .{ .object = c, .part = .fill, .flags = flags, .rect = .{ .top = a.top - 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = model.Color.of(catalog.tunnel_fill).? });
+    try placedAt(gpa, out, c, catalog.pattern(.tunnel_condition), a.left + 3, a.top + 1, model.Color.of(catalog.typeColor(.boolean, .wire).?).?, flags);
+}
+
 /// DRAFT: Where object `o` is drawn for an arrow to point at: the rect of its function icon where `rows` paints
 /// one, else `targetRect`.
 fn drawnRect(rows: []const Paint, o: *const Object) Rect {
@@ -976,6 +991,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, major, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
+            if (p.object.class == .loop_tunnel) try tunnelCondition(gpa, p, major, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
