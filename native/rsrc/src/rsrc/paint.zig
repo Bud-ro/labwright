@@ -485,6 +485,12 @@ fn drawable(rows: []const Row, at: u32) bool {
     return !scaffolding(rows, at);
 }
 
+/// DRAFT: Whether `o` is the conditional terminal of a loop that continues while its value is true, which draws its
+/// picture though it stores no term_bmps.
+fn continues(o: *const Object) bool {
+    return o.class == .conditional_terminal and !o.obj_flags.conditional_terminal.stop_if_true;
+}
+
 /// DRAFT: Of each terminal on the border of a structure that `drawsGlyphs` that draws a picture and that no wire
 /// terminal covers, the row of the structure it is painted after.
 fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
@@ -497,7 +503,7 @@ fn glyphs(gpa: std.mem.Allocator, rows: []Row) error{OutOfMemory}!void {
         const o = row.object;
         if (!o.kind.is(model.Terminal)) continue;
         const t = o.as.terminal;
-        if (t.term_bmps == 0 or !geometry.isPositive(t.term_bounds)) continue;
+        if (t.term_bmps == 0 and !continues(o) or !geometry.isPositive(t.term_bounds)) continue;
         if (o.owner) |h| {
             if (glyphHiddenBy(h, o)) continue;
         }

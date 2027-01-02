@@ -3106,6 +3106,22 @@ pub const terminal_pictures = [_]TerminalPicture{
         "g    ######    g" ++
         "g              g" ++
         "gggggggggggggggg" },
+    .{ .term_bmps = 0, .color = 0x007f00, .fill = 0xffffcc, .inset = 1, .width = 16, .letters = "gggggggggggggggg" ++
+        "g              g" ++
+        "g              g" ++
+        "g     ggg      g" ++
+        "g    g   g     g" ++
+        "g   g          g" ++
+        "g  g       g   g" ++
+        "g  g      ggg  g" ++
+        "g  g     ggggg g" ++
+        "g  g       g   g" ++
+        "g   g     g    g" ++
+        "g    g   g     g" ++
+        "g     ggg      g" ++
+        "g              g" ++
+        "g              g" ++
+        "gggggggggggggggg" },
     .{ .term_bmps = 214, .color = 0x007f7f, .fill = 0xffffcc, .inset = 1, .width = 14, .letters = "gggggggggggggg" ++
         "g            g" ++
         "g g gg       g" ++
