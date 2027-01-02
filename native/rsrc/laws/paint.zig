@@ -155,7 +155,26 @@ fn arrows(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
     }
 }
 
+fn itemTexts(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
+    if (!law.anyHeap(vi)) return ctx.skip();
+    for (heaps(vi)) |h| {
+        for (h[1], 0..) |p, k| {
+            if (p.part != .text or p.object.class != .item_list) continue;
+            ctx.judged += 1;
+            const items = p.object.as.part.buf_value.items();
+            const at = p.object.as.part.index;
+            if (at < 0 or at >= items.len) {
+                ctx.fail("row {d} paints item list {d}, whose index {d} names none of its {d} items", .{ k, p.object.oid, at, items.len });
+                continue;
+            }
+            if (!std.mem.eql(u8, p.text.items(), items[@intCast(at)].items())) ctx.fail("row {d} paints item list {d} with a text other than the item its index names", .{ k, p.object.oid });
+        }
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 pub const laws = [_]law.Spec{
+    .{ .name = "item_lists_show_their_item", .statement = "the index of each item list the paint list states as text names one of its items, and the row's text is that item", .check = .{ .vi = itemTexts } },
     .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
     .{ .name = "paint_rows_say_what", .statement = "a row names a wire only when it is a row of a wire terminal, and the whole row of a wire has an empty rect; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
     .{ .name = "selector_strips_on_structures", .statement = "a fill row paints a selector label only where a structure holds it", .check = .{ .vi = selectorStrips } },

@@ -776,6 +776,14 @@ fn ringDisplay(o: *const Object) ?*const Object {
     return null;
 }
 
+/// DRAFT: The text item list `d` shows, the item its index names; empty for another part or where the index names none.
+fn itemShown(d: *const Object) Slice(u8) {
+    if (d.class != .item_list) return .empty;
+    const items = d.as.part.buf_value.items();
+    const k = d.as.part.index;
+    return if (k >= 0 and k < items.len) items[@intCast(k)] else .empty;
+}
+
 fn valueShown(o: *const Object) ?*const Object {
     var display: ?*const Object = null;
     for (o.as.control.parts.items()) |p| {
@@ -1034,7 +1042,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
         if (rows[at].constant != none and rows[at].object.kind == .control) {
             const off: Flags = .{ .disabled = rows[at].flags.disabled };
-            if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area, .element = elementShown(rows[at].object) });
+            if (valueShown(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area, .element = elementShown(rows[at].object), .text = itemShown(d) });
             if (ringDisplay(rows[at].object)) |d| try out.append(gpa, .{ .object = d, .part = .text, .flags = off, .rect = d.area });
             if (rows[at].object.class == .array and phaseOf(rows, at) == .structure) {
                 const a = rows[at].object;
@@ -1053,7 +1061,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
         const o = rows[at].object;
         if (o.class == .polymorphic_selector) {
             for (o.as.control.parts.items()) |l| {
-                if (l.class == .item_list) try out.append(gpa, .{ .object = l, .part = .text, .rect = l.area });
+                if (l.class == .item_list) try out.append(gpa, .{ .object = l, .part = .text, .rect = l.area, .text = itemShown(l) });
             }
         }
         if (!captioned(rows[at].object)) continue;
