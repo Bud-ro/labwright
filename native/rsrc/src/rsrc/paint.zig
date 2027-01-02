@@ -845,6 +845,20 @@ fn itemShown(d: *const Object) Slice(u8) {
 }
 
 /// DRAFT: Whether `o` is a refnum control of a refnum to a control or another VI Server object.
+/// DRAFT: Whether `o` is a refnum constant of a VISA, IVI or tag refnum that holds an I/O name.
+fn ioRefnum(o: *const Object) bool {
+    for (o.children.items()) |c| {
+        if (c.class != .io_name) continue;
+        const t = types.resolved(heap.typeOf(o) orelse return false);
+        if (t.code.shape() != .refnum) return false;
+        return switch (t.as.refnum.kind) {
+            .visa, .ivi, .user_defined_tag => true,
+            else => false,
+        };
+    }
+    return false;
+}
+
 fn controlRefnum(o: *const Object) bool {
     if (o.class != .refnum) return false;
     const t = types.resolved(heap.typeOf(o) orelse return false);
@@ -1234,11 +1248,15 @@ fn elementShown(o: *const Object) u32 {
 /// DRAFT: The width of the bar a string constant draws at the left of its box.
 const string_bar = 4;
 /// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it, that of an
-/// I/O name constant, `io_name_glyph_top` below its top, and that of a VI Server refnum constant,
-/// `vi_server_glyph_top` below its top.
+/// I/O name constant or of a refnum constant that holds an I/O name, centered down it a pixel nearer its bottom
+/// where that leaves an odd count, and that of a VI Server refnum constant, `vi_server_glyph_top` below its top.
 const path_glyph_left = 3;
-const io_name_glyph_top = 4;
 const vi_server_glyph_top = 3;
+
+/// DRAFT: The row of the glyph of an I/O name that `o` draws in its box `chrome`.
+fn ioNameGlyph(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, chrome: Rect, color: model.Color) error{OutOfMemory}!void {
+    try placed(gpa, out, o, .io_name, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.io_name)].height() + 1, 2), color);
+}
 
 /// DRAFT: The marker a numeric constant whose radix part shows draws by the conversion of the format of its display,
 /// a number of an integer type shown as a fraction being shown in decimal, and where it lies from the top left of its radix part.
@@ -1314,8 +1332,10 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     switch (o.class) {
         .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
         .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
-        .io_name => try placed(gpa, out, o, .io_name, chrome.left + path_glyph_left, chrome.top + io_name_glyph_top, color),
-        .refnum => if (controlRefnum(o)) try placed(gpa, out, o, .vi_server_refnum, chrome.left + path_glyph_left, chrome.top + vi_server_glyph_top, color),
+        .io_name => try ioNameGlyph(gpa, out, o, chrome, color),
+        .refnum => if (controlRefnum(o)) {
+            try placed(gpa, out, o, .vi_server_refnum, chrome.left + path_glyph_left, chrome.top + vi_server_glyph_top, color);
+        } else if (ioRefnum(o)) try ioNameGlyph(gpa, out, o, chrome, color),
         else => {},
     }
     if (ringDisplay(o)) |d| {
