@@ -39,12 +39,13 @@ Future<void> pumpBody(
 }
 
 Future<void> pumpUntilFound(WidgetTester tester, Finder finder) async {
-  while (finder.evaluate().isEmpty) {
+  for (var i = 0; i < 500 && finder.evaluate().isEmpty; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump();
   }
+  expect(finder, findsWidgets);
 }
 
 Future<void> loadRealTextFont() async {
