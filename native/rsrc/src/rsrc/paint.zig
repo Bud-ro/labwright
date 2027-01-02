@@ -1226,8 +1226,10 @@ fn elementShown(o: *const Object) u32 {
 
 /// DRAFT: The width of the bar a string constant draws at the left of its box.
 const string_bar = 4;
-/// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it.
+/// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it, and that of an
+/// I/O name constant, `io_name_glyph_top` below its top.
 const path_glyph_left = 3;
+const io_name_glyph_top = 4;
 
 /// DRAFT: The marker a numeric constant whose radix part shows draws by the conversion of the format of its display,
 /// a number of an integer type shown as a fraction being shown in decimal, and where it lies from the top left of its radix part.
@@ -1275,7 +1277,7 @@ fn conversionOf(format: []const u8) ?u8 {
 
 /// DRAFT: The rows of control `o` under a constant, in `color`, the color of its whole row, in its box, the largest of the parts that lie
 /// inside its area, its control parts of a Boolean and else its chrome parts, or else its area: of a Boolean control whose box is 16 pixels
-/// wide and 14 tall and whose value the constant gives, the pattern of that value; of an icon constant, its picture; else a ring 2 pixels wide inward from the edges of the box, inside it of a refnum of a control the background its largest chrome part stores, else white, with a bar at its left of a string, the glyph of a path centered down it, the frame of the display of a ring that lies inside its area, and the marker
+/// wide and 14 tall and whose value the constant gives, the pattern of that value; of an icon constant, its picture; else a ring 2 pixels wide inward from the edges of the box, inside it of a refnum of a control the background its largest chrome part stores, else white, with a bar at its left of a string, the glyph of a path centered down it, that of an I/O name near its top, the frame of the display of a ring that lies inside its area, and the marker
 /// of a numeric shown in decimal, hexadecimal or binary at its radix part where that lies inside the box.
 fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, color: model.Color) error{OutOfMemory}!void {
     const c = color.stored() orelse return;
@@ -1303,6 +1305,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     switch (o.class) {
         .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
         .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
+        .io_name => try placed(gpa, out, o, .io_name, chrome.left + path_glyph_left, chrome.top + io_name_glyph_top, color),
         else => {},
     }
     if (ringDisplay(o)) |d| {
