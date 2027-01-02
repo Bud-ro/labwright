@@ -2532,7 +2532,7 @@ pub const Pattern = struct {
 
     /// DRAFT: The patterns drawn by name rather than chosen from a table of facts, each named for the part of a
     /// structure, node, terminal or constant it draws.
-    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, terminal_arrow, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition };
+    pub const Role = enum(u8) { film_band, film_holes, film_hole_end, film_left, film_right, film_cap, strip_reference, strip_error, strip_library, strip_property, strip_method, strip_event, reference_read, reference_write, by_name_input, by_name_output, by_name_waveform, by_name_digital_waveform, by_name_digital_data, for_fold, while_top_left, while_top_left_edge, while_top_right, while_bottom_left, while_arrow, hatch, error_hatch, case_insensitive, selector_left, selector_down, selector_right, event_stripes, cluster, index_up, index_down, radix_decimal, radix_hex, radix_binary, path, boolean_false, boolean_true, ring_arrows, type_definition_corner, terminal_arrow, broken_cross, wire_stripe, wire_checker, wire_sparse, wire_zigzag, wire_dashed, wire_weave, tunnel_condition, tunnel_brackets, tunnel_bars, tunnel_default, tunnel_linked_input, tunnel_linked_output, shift_left_arrow, shift_right_arrow, selector_question };
 
     /// DRAFT: The letter of `p` a pixel `dx` columns right of and `dy` rows below the point it repeats from takes.
     pub fn letterAt(p: Pattern, dx: i64, dy: i64) u8 {
@@ -2600,6 +2600,67 @@ const named_patterns = std.EnumArray(Pattern.Role, Pattern).init(.{
         " g " ++
         "   " ++
         " g " },
+    .tunnel_brackets = .{ .width = 7, .letters = "       " ++
+        " gg gg " ++
+        " g   g " ++
+        " g   g " ++
+        " g   g " ++
+        " gg gg " ++
+        "       " },
+    .tunnel_bars = .{ .width = 7, .letters = "       " ++
+        "#######" ++
+        "ggg#ggg" ++
+        "ggg#ggg" ++
+        "ggg#ggg" ++
+        "#######" ++
+        "       " },
+    .tunnel_default = .{ .width = 7, .letters = "       " ++
+        "       " ++
+        "  ...  " ++
+        "  .g.  " ++
+        "  ...  " ++
+        "       " ++
+        "       " },
+    .tunnel_linked_input = .{ .width = 7, .letters = "       " ++
+        "#      " ++
+        ".#     " ++
+        "..#    " ++
+        ".#     " ++
+        "#      " ++
+        "       " },
+    .tunnel_linked_output = .{ .width = 7, .letters = "       " ++
+        "      #" ++
+        "     #." ++
+        "    #.." ++
+        "     #." ++
+        "      #" ++
+        "       " },
+    .shift_left_arrow = .{ .width = 12, .letters = "            " ++
+        "            " ++
+        " gggggggggg " ++
+        "  gggggggg  " ++
+        "   gggggg   " ++
+        "    gggg    " ++
+        "     gg     " ++
+        "            " },
+    .shift_right_arrow = .{ .width = 12, .letters = "            " ++
+        "     gg     " ++
+        "    gggg    " ++
+        "   gggggg   " ++
+        "  gggggggg  " ++
+        " gggggggggg " ++
+        "            " ++
+        "            " },
+    .selector_question = .{ .width = 6, .letters = "      " ++
+        "  gg  " ++
+        " g  g " ++
+        "    g " ++
+        "   g  " ++
+        "  g   " ++
+        "  g   " ++
+        "      " ++
+        "  g   " ++
+        "      " },
     .broken_cross = .{ .width = 10, .letters = "  #    #  " ++
         " #r#  #r# " ++
         "#rrr##rrr#" ++
@@ -3565,8 +3626,30 @@ pub const strip_items = [_]StripItem{
     .{ .class = "Wire", .item = "Joints[]", .code = 104271877, .kind = .cyan },
 };
 
-/// DRAFT: The cream LabVIEW fills the box of a tunnel with.
+/// DRAFT: The cream LabVIEW fills the inside of the box of a terminal on a structure's border with where it draws
+/// a glyph over it rather than the color of the value.
 pub const tunnel_fill = 0xffffcc;
+
+/// DRAFT: The box LabVIEW draws a terminal of one of `classes` on a structure's border in where a shown wire meets
+/// it: a border `border` pixels wide, in the border color of `node_borders` where `node_ink` and else in the color of
+/// the value, around its inside.
+pub const BorderBox = struct { border: u8, node_ink: bool, classes: []const Object.Class };
+
+/// DRAFT: The boxes of the tunnels of loops, case, sequence and disable structures, of shift registers and of the
+/// selector of a case structure.
+pub const border_boxes = [_]BorderBox{
+    .{ .border = 1, .node_ink = true, .classes = &.{ .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel } },
+    .{ .border = 2, .node_ink = false, .classes = &.{ .left_shift_register, .right_shift_register } },
+    .{ .border = 1, .node_ink = false, .classes = &.{.case_selector_terminal} },
+};
+
+/// DRAFT: The row of `border_boxes` for `class`; null where it holds none.
+pub fn borderBox(class: Object.Class) ?BorderBox {
+    for (border_boxes) |b| {
+        if (std.mem.findScalar(Object.Class, b.classes, class) != null) return b;
+    }
+    return null;
+}
 
 /// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
 /// version is 16, and a dark olive gray from it on.

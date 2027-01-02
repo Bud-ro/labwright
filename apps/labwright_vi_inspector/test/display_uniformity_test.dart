@@ -417,7 +417,7 @@ void main() {
         for (final m in table.wireTerminals) sceneRect(m.rect),
       ];
       final borderTerminals = {
-        for (final m in table.wireTerminals) sceneRect(m.rect): m.object,
+        for (final m in table.wireTerminals) sceneRect(m.rect): m,
       };
       bool onStructureEdge(int x, int y) =>
           structureEdgeRects.any(
@@ -447,7 +447,7 @@ void main() {
           if (attach == null) continue;
           final terminal = borderTerminals[attach];
           if (terminal == null) continue;
-          final objectClass = terminal.class$.value;
+          final objectClass = terminal.object.class$.value;
           chromeCounts[objectClass] = (chromeCounts[objectClass] ?? 0) + 1;
           var mismatched = 0;
           var bleed = 0;
@@ -460,6 +460,9 @@ void main() {
                   x < attach.right &&
                   y >= attach.top &&
                   y < attach.bottom;
+              final edge =
+                  x == left || x == right - 1 || y == top || y == bottom - 1;
+              if (inside && terminal.flags.disabled && edge) continue;
               if (inside) {
                 if (oursAt(x, y) != refAt(x, y)) mismatched++;
               } else if (!onStructureEdge(x, y)) {

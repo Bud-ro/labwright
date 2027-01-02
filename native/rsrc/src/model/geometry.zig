@@ -116,7 +116,7 @@ pub const Paint = extern struct {
     /// DRAFT: where it lies: the object's area, but where the flags or the part say the row paints something else of
     /// it; of an object under a constant, the box of the control beside its label; of a wire, empty
     rect: Rect = .{},
-    /// DRAFT: of a wire terminal, the wire whose color it takes
+    /// DRAFT: of a wire terminal, and of a row of its box in the color of its value, the wire whose color it takes
     wire: ?*const Object = null,
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,
@@ -182,11 +182,8 @@ pub const Paint = extern struct {
     pub const Flags = packed struct(u32) {
         /// DRAFT: inside the frame a disable structure shows disabled
         disabled: bool = false,
-        /// DRAFT: a tunnel painted hollow
-        hollow: bool = false,
-        /// DRAFT: a tunnel painted with a dot in its middle
-        center_dot: bool = false,
-        /// DRAFT: a terminal on a structure's border painted as the square a wire meets
+        /// DRAFT: a terminal on a structure's border painted as the box a wire meets, which the rows after its whole
+        /// row draw
         wire_terminal: bool = false,
         /// DRAFT: a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
         /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
@@ -203,6 +200,6 @@ pub const Paint = extern struct {
         /// DRAFT: a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on
         /// one line centered in it, as the code of a formula or script node
         lines: bool = false,
-        unused_10: u22 = 0,
+        unused_8: u24 = 0,
     };
 };

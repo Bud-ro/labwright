@@ -1107,62 +1107,38 @@ fn brokenCrossed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     }
 }
 
-/// DRAFT: How a loop tunnel is drawn: its picture is a square with a border of one pixel, `tunnel_side` wide, filled
-/// solid, or filled with brackets across its middle row, one pixel in from the border, or otherwise.
-const TunnelLook = enum { solid, brackets, other };
-
-const tunnel_side = 9;
-
-fn tunnelLook(pic: png.Picture, r: Rect, ox: i64, oy: i64) ?TunnelLook {
-    if (r.right - r.left != tunnel_side or r.bottom - r.top != tunnel_side) return null;
-    const y = @divFloor(@as(i64, r.top) + r.bottom, 2) + oy;
-    const x = @as(i64, r.left) + ox;
-    const middle = pic.at(x + tunnel_side / 2, y) orelse return null;
-    const fill = pic.at(x + 1, y) orelse return null;
-    const bracket = pic.at(x + 2, y) orelse return null;
-    if (bracket == middle) return .solid;
-    return if (fill == middle) .brackets else .other;
-}
-
-fn tunnelsBracketed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+fn borderBoxes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
-    const paints = f.vi.block_diagram.paint.items();
     if (f.frame == .none) return ctx.skip();
-    const ox = f.ox;
-    const oy = f.oy;
-    for (paints) |p| {
-        const o = p.object;
-        if (o.kind != .tunnel or !p.flags.wire_terminal or !visible(o)) continue;
-        if (o.as.tunnel.indexer == null) continue;
-        const shown = tunnelLook(f.pic, p.rect, ox, oy) orelse continue;
-        ctx.judged += 1;
-        if ((shown == .brackets) != o.as.tunnel.indexes) ctx.fail("tunnel {d} of type {t} with obj_flags 0x{x} is drawn {t}", .{ o.oid, o.as.tunnel.tunnel_type, o.obj_flags.word, shown });
-    }
-}
-
-fn dotted(pic: png.Picture, r: Rect, ox: i64, oy: i64) ?bool {
-    if (r.right - r.left != tunnel_side or r.bottom - r.top != tunnel_side) return null;
-    const y = @divFloor(@as(i64, r.top) + r.bottom, 2) + oy;
-    const x = @as(i64, r.left) + ox + tunnel_side / 2;
-    const middle = pic.at(x, y) orelse return null;
-    const left = pic.at(x - 1, y) orelse return null;
-    const right = pic.at(x + 1, y) orelse return null;
-    return middle != white and left == white and right == white;
-}
-
-fn tunnelsDotted(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
-    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     const paints = f.vi.block_diagram.paint.items();
-    if (f.frame == .none) return ctx.skip();
-    const ox = f.ox;
-    const oy = f.oy;
-    for (paints) |p| {
+    for (paints, 0..) |p, k| {
         const o = p.object;
-        if (o.kind != .tunnel or o.class == .loop_tunnel or !p.flags.wire_terminal or !visible(o)) continue;
-        const shown = dotted(f.pic, p.rect, ox, oy) orelse continue;
+        if (p.part != .whole or !p.flags.wire_terminal or p.flags.disabled or !visible(o)) continue;
+        if (p.wire) |w| if (internal.rsrc.paint.wireClass(w)) |name| if (!rootClass(name)) continue;
+        var end = k + 1;
+        while (end < paints.len and paints[end].object == o and (paints[end].part == .fill or paints[end].part == .pattern)) end += 1;
+        const picture: Composed = .of(ctx.gpa, null, p.rect, Composed.transparent, paints[k + 1 .. end], .{});
+        defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;
-        if (shown != o.obj_flags.tunnel.uses_default) ctx.fail("tunnel {d} with obj_flags 0x{x} is drawn {s}", .{ o.oid, o.obj_flags.word, if (shown) "with a dot" else "without one" });
+        var wrong: u32 = 0;
+        var first: struct { x: i64 = 0, y: i64 = 0, drawn: u32 = 0, color: u32 = 0 } = .{};
+        var y: i64 = 0;
+        while (y < picture.h) : (y += 1) {
+            var x: i64 = 0;
+            while (x < picture.w) : (x += 1) {
+                if (!picture.shows(x, y)) continue;
+                const hx = p.rect.left + x;
+                const hy = p.rect.top + y;
+                if (coveredBy(paints[end..], hx, hy)) continue;
+                const drawn = f.pic.at(hx + f.ox, hy + f.oy) orelse continue;
+                if (near(drawn, picture.color(x, y))) continue;
+                if (wrong == 0) first = .{ .x = x, .y = y, .drawn = drawn, .color = picture.color(x, y) };
+                wrong += 1;
+            }
+        }
+        if (wrong > 0) ctx.fail("the box of {t} {d} of mode {t} at {any} is drawn otherwise at {d} of its pixels, first {x:0>6} at column {d} row {d} where it holds {x:0>6}", .{ o.class, o.oid, if (o.kind == .tunnel) o.as.tunnel.tunnel_type else .unstored, p.rect, wrong, first.drawn, first.x, first.y, first.color });
     }
+    if (ctx.judged == 0) ctx.skip();
 }
 
 fn whileCorners(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -1484,6 +1460,7 @@ fn rowNodesDrawn(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     var node_row: ?lw.geometry.Paint = null;
     for (paints, 0..) |p, k| {
         const color = rgbOf(p.color) orelse continue;
+        if (lw.catalog.borderBox(p.object.class) != null) continue;
         const r = p.rect;
         switch (p.part) {
             .whole => {
@@ -2888,8 +2865,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, of each wire its route 3 pixels wider on every side, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 103, .violations = 103, .reason = "snippets whose picture is smaller than every frame, or larger in a way the text of labels at the edges does not account for" } },
     .{ .name = "snippet_wires_drawn", .statement = "in the picture of a snippet without a watermark that frames its content, each wire of a frame that shows is drawn along its route: of the points of its segments that no node, terminal or label covers and that lie more than 2 pixels from the runs of every other wire that shows, at least 90 percent have within one pixel the color most of those points have, where the wire has 8 such points or more", .check = .{ .file = wiresDrawn }, .expect = .{ .documents = 64, .violations = 134, .reason = "wires drawn a few pixels from their route: braided wires of LabVIEW classes, whose gaps leave too few points beside their color, and wires at terminals of XNodes in snippets of the third frame; and wires not found near their route, the cause not established" } },
     .{ .name = "snippet_junctions_dotted", .statement = "in the picture of a snippet without a watermark that frames its content, the junctions of the wires drawn along their routes are drawn all with a dot or all without, and no other point where a route forks is drawn with one", .check = .{ .file = junctionsDotted } },
-    .{ .name = "snippet_loop_tunnels_bracketed", .statement = "in a snippet whose picture frames its content, a loop tunnel that a shown wire meets is drawn with brackets exactly where it indexes", .check = .{ .file = tunnelsBracketed } },
-    .{ .name = "snippet_default_tunnels_dotted", .statement = "in a snippet whose picture frames its content, a tunnel other than a loop's that a shown wire meets is drawn with a dot at its center, white on either side of it, exactly where it uses_default", .check = .{ .file = tunnelsDotted }, .expect = .{ .documents = 1, .violations = 7, .reason = "tunnels that use_default in a snippet of the third frame are drawn without the dot" } },
+    .{ .name = "snippet_border_boxes", .statement = "in a snippet whose picture frames its content, the box of each terminal on a structure's border that a shown wire meets, outside a disabled frame and other than of a LabVIEW class whose pens its class holds, is drawn as its rows of the paint list compose: its border, the fill of its inside and the glyphs of its kind and mode, every pixel that no later row covers in a color `near` the one they give it", .check = .{ .file = borderBoxes }, .expect = .{ .documents = 14, .violations = 50, .reason = "pictures of files of LabVIEW 2014 drawn with the olive border of a later version; pictures in the colors of another set; a snippet whose types are not decoded and whose wires are broken; queues wrapped in a type definition drawn with the look of their wire inside the box; and boxes over which a wire, a label or another box is drawn" } },
     .{ .name = "snippet_broken_wires_dashed", .statement = "in a snippet whose picture frames its content, a broken wire of a frame that shows is drawn in dashes of black: of the points of its segments that nothing covers, 30 to 70 percent are black, where it has 8 such points or more", .check = .{ .file = brokenDashed }, .expect = .{ .documents = 3, .violations = 6, .reason = "a short broken wire whose cross covers most of its dashes, and wires whose signal_state says broken but that have one source and are drawn whole in the color of their type" } },
     .{ .name = "snippet_broken_wires_crossed", .statement = "in a snippet whose picture frames its content, each broken wire of a frame that shows is drawn with its cross exactly in the box the paint list paints it in: red where the cross covers and not red elsewhere in the box", .check = .{ .file = brokenCrossed }, .expect = .{ .documents = 1, .violations = 4, .reason = "wires whose signal_state says broken but that have one source and are drawn whole in the color of their type" } },
     .{ .name = "snippet_wire_ends_on_terminals", .statement = "in a snippet without a watermark whose picture frames its content, each end of a judged wire lies on the area of its terminal, edges included", .check = .{ .file = endsOnTerminals }, .expect = .{ .documents = 37, .violations = 50, .reason = "ends on the strip by which a cluster enters a Bundle or Bundle By Name node, left of its area, where the attach lies left of its middle; ends on terminals of By Name nodes in snippets of the third frame; and ends no run meets" } },
@@ -3024,11 +3000,13 @@ fn tunnelConditions(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     for (paints, 0..) |p, k| {
         if (p.part != .whole or p.flags.disabled or p.object.class != .loop_tunnel) continue;
         const c = p.object.as.tunnel.condition_ref orelse continue;
-        var end = k + 1;
+        var start = k + 1;
+        while (start < paints.len and paints[start].object == p.object) start += 1;
+        var end = start;
         while (end < paints.len and paints[end].object == c) end += 1;
-        if (end == k + 1) continue;
-        const a = paints[k + 1].rect;
-        var picture: Composed = .of(ctx.gpa, null, a, Composed.transparent, paints[k + 1 .. end], .{});
+        if (end == start) continue;
+        const a = paints[start].rect;
+        var picture: Composed = .of(ctx.gpa, null, a, Composed.transparent, paints[start..end], .{});
         picture.edged = true;
         defer ctx.gpa.free(picture.pixels);
         ctx.judged += 1;

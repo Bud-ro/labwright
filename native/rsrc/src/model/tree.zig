@@ -1184,7 +1184,8 @@ pub const Tunnel = extern struct {
         unstored = 0,
         /// DRAFT: indexes an array per iteration, drawn with brackets
         indexing = 1,
-        // TODO: 2 is drawn with bars across the tunnel; what it does is not established.
+        // TODO: drawn with bars across the tunnel; what it does is not established.
+        unknown_2 = 2,
         _,
     };
 

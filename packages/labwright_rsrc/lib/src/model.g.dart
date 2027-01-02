@@ -2371,36 +2371,31 @@ extension type const LwPaintFlags(int bits) {
   /// inside the frame a disable structure shows disabled
   bool get disabled => bits & 1 != 0;
 
-  /// a tunnel painted hollow
-  bool get hollow => bits & 2 != 0;
-
-  /// a tunnel painted with a dot in its middle
-  bool get centerDot => bits & 4 != 0;
-
-  /// a terminal on a structure's border painted as the square a wire meets
-  bool get wireTerminal => bits & 8 != 0;
+  /// a terminal on a structure's border painted as the box a wire meets, which the rows after its whole row
+  /// draw
+  bool get wireTerminal => bits & 2 != 0;
 
   /// a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
   /// term_bmps; of its whole row, a terminal whose picture the catalog does not hold
-  bool get glyph => bits & 16 != 0;
+  bool get glyph => bits & 4 != 0;
 
   /// a label of a front panel, whose text the row of the whole paints
-  bool get label => bits & 32 != 0;
+  bool get label => bits & 8 != 0;
 
   /// a disable structure that shows a disabled frame
-  bool get showsDisabled => bits & 64 != 0;
+  bool get showsDisabled => bits & 16 != 0;
 
   /// a row arrow of the shape LabVIEW 2024 and later draws
-  bool get rounded => bits & 128 != 0;
+  bool get rounded => bits & 32 != 0;
 
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the
   /// array: `rect` is moved from the element's cell to that cell
-  bool get cell => bits & 256 != 0;
+  bool get cell => bits & 64 != 0;
 
   /// a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one
   /// line centered in it, as the code of a formula or script node
-  bool get lines => bits & 512 != 0;
-  int get unused10 => bits >> 10 & 4194303;
+  bool get lines => bits & 128 != 0;
+  int get unused8 => bits >> 8 & 16777215;
 }
 
 /// Values not named here are kept as they are.
@@ -2779,11 +2774,13 @@ extension type const LwTunnelMode(int value) {
 
   /// indexes an array per iteration, drawn with brackets
   static const indexing = LwTunnelMode(1);
+  static const unknown2 = LwTunnelMode(2);
 
   /// The name of the value, or null for a value not named here.
   String? get name => switch (value) {
     0 => 'unstored',
     1 => 'indexing',
+    2 => 'unknown2',
     _ => null,
   };
 }
@@ -6696,7 +6693,7 @@ final class LwPaint extends LwView {
   /// of an object under a constant, the box of the control beside its label; of a wire, empty
   LwRect get rect => LwRect._(address + 16, _owner);
 
-  /// of a wire terminal, the wire whose color it takes
+  /// of a wire terminal, and of a row of its box in the color of its value, the wire whose color it takes
   LwObject? get wire => _maybe(_ptr(address + 24), (p) => LwObject._(p, _owner));
 
   /// of an arrow, the object it points at

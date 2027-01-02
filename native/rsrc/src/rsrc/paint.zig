@@ -54,12 +54,11 @@ pub const Row = struct {
     image: u32 = none,
     /// DRAFT: of a wire, that it is shown
     visible: bool = false,
-    /// DRAFT: of a wire terminal: the order in which the shown wires first meet it, the array dimensions of the
-    /// first wire, whether another carries others, and the last wire that meets it
+    /// DRAFT: of a wire terminal: the order in which the shown wires first meet it, the last wire that meets it,
+    /// and whether the tunnel_link_ref of another tunnel names it
     appear: u32 = none,
-    dims: u32 = none,
-    dims_differ: bool = false,
     wire: ?*const Object = null,
+    linked: bool = false,
 };
 
 pub const none = std.math.maxInt(u32);
@@ -361,10 +360,7 @@ fn part(e: *const Object) ?*const Object {
 }
 
 fn onBorder(o: *const Object) bool {
-    return switch (o.class) {
-        .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel, .left_shift_register, .right_shift_register, .case_selector_terminal => true,
-        else => false,
-    };
+    return catalog.borderBox(o.class) != null;
 }
 
 fn placedArea(e: *const Object) ?Rect {
@@ -374,13 +370,12 @@ fn placedArea(e: *const Object) ?Rect {
     return a;
 }
 
-/// DRAFT: Marks each terminal on a structure's border that a shown wire meets as a wire terminal, hollow where it
-/// says so or the wires it meets carry arrays of different dimensions.
+/// DRAFT: Marks each terminal on a structure's border that a shown wire meets as a wire terminal, and each tunnel
+/// the tunnel_link_ref of another names as linked.
 fn borders(rows: *Rows, visible: []const u32) void {
     var appear: u32 = 0;
     for (visible) |at| {
         const w = rows.all.items[at].object;
-        const d = w.as.wire.last_signal_kind.dimensions();
         for (w.as.wire.terminals.items()) |end| {
             const e = end orelse continue;
             const t = part(e) orelse continue;
@@ -390,9 +385,6 @@ fn borders(rows: *Rows, visible: []const u32) void {
                 appear += 1;
             }
             const box = placedArea(e) orelse continue;
-            if (d) |dims| {
-                if (r.dims == none) r.dims = dims else if (r.dims != dims) r.dims_differ = true;
-            }
             if (!onBorder(t)) continue;
             r.flags.wire_terminal = true;
             r.keep = true;
@@ -402,15 +394,10 @@ fn borders(rows: *Rows, visible: []const u32) void {
             }
         }
     }
-    for (rows.all.items) |*r| {
-        if (!r.flags.wire_terminal) continue;
-        const t = r.object;
-        if (t.kind == .tunnel) {
-            const f = t.obj_flags.tunnel;
-            if (t.as.tunnel.indexes) r.flags.hollow = true;
-            if (f.uses_default) r.flags.center_dot = true;
-        }
-        if (r.dims_differ) r.flags.hollow = true;
+    for (rows.all.items) |r| {
+        if (r.object.kind != .tunnel) continue;
+        const target = r.object.as.tunnel.tunnel_link_ref orelse continue;
+        if (rows.find(target)) |k| rows.all.items[k].linked = true;
     }
 }
 
@@ -557,8 +544,8 @@ fn phaseOf(rows: []const Row, at: u32) Phase {
 
 fn borderRank(o: *const Object) u8 {
     return switch (o.class) {
-        .loop_tunnel, .case_tunnel => 0,
-        .left_shift_register, .right_shift_register => 1,
+        .loop_tunnel, .case_tunnel => 1,
+        .left_shift_register, .right_shift_register => 0,
         else => 2,
     };
 }
@@ -688,6 +675,72 @@ fn arrowTarget(o: *const Object) ?*const Object {
     if (o.kind != .label) return null;
     const arrow = o.as.label.attachment_ref orelse return null;
     return if (arrow.kind == .arrow) arrow.as.arrow.attached_object_ref else null;
+}
+
+/// DRAFT: The rows of the box `catalog.border_boxes` gives wire terminal `p` of row `row`: its border, the fill of its
+/// inside in the color of its value or, where its glyph is drawn on that, in `catalog.tunnel_fill`, and from the top
+/// left of its inside the glyphs of its kind and mode; each row in the color of its value names its wire.
+fn borderBox(gpa: std.mem.Allocator, p: Paint, row: Row, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+    const o = p.object;
+    const b = catalog.borderBox(o.class).?;
+    const value = valueColor(o, row.wire);
+    const flags: Flags = .{ .disabled = p.flags.disabled };
+    const valued: Paint = .{ .object = o, .part = .fill, .flags = flags, .wire = row.wire, .color = value };
+    var edge = valued;
+    edge.rect = p.rect;
+    if (b.node_ink) {
+        edge.wire = null;
+        edge.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
+    }
+    try out.append(gpa, edge);
+    const inside = inset(p.rect, b.border);
+    if (!geometry.isPositive(inside)) return;
+    const tunnel = o.kind == .tunnel;
+    const ground_glyph = groundGlyph(o);
+    const marks = [_]struct { on: bool, role: catalog.Pattern.Role }{
+        .{ .on = ground_glyph != null, .role = ground_glyph orelse .tunnel_brackets },
+        .{ .on = tunnel and o.obj_flags.tunnel.uses_default, .role = .tunnel_default },
+        .{ .on = row.linked, .role = .tunnel_linked_input },
+        .{ .on = tunnel and o.as.tunnel.tunnel_link_ref != null, .role = .tunnel_linked_output },
+    };
+    var ground = valued;
+    ground.rect = inside;
+    if (ground_glyph != null) {
+        ground.wire = null;
+        ground.color = model.Color.of(catalog.tunnel_fill).?;
+    }
+    try out.append(gpa, ground);
+    for (marks) |g| {
+        if (!g.on) continue;
+        var q = valued;
+        q.part = .pattern;
+        q.icon = catalog.pattern(g.role);
+        q.rect = .{ .top = inside.top, .left = inside.left, .bottom = @intCast(inside.top + catalog.patterns[q.icon].height()), .right = @intCast(inside.left + catalog.patterns[q.icon].width) };
+        q.target_rect = q.rect;
+        try out.append(gpa, q);
+    }
+}
+
+/// DRAFT: The glyph drawn over `catalog.tunnel_fill` inside the box of terminal `o` on a structure's border: the arrow
+/// of a shift register, the question mark of a selector, the brackets of a tunnel that indexes and the bars of one
+/// of mode `unknown_2`; null where its inside is the color of its value.
+fn groundGlyph(o: *const Object) ?catalog.Pattern.Role {
+    if (o.class == .left_shift_register) return .shift_left_arrow;
+    if (o.class == .right_shift_register) return .shift_right_arrow;
+    if (o.class == .case_selector_terminal) return .selector_question;
+    if (o.kind != .tunnel) return null;
+    if (o.as.tunnel.indexes) return .tunnel_brackets;
+    if (o.as.tunnel.tunnel_type == .unknown_2) return .tunnel_bars;
+    return null;
+}
+
+/// DRAFT: The color of the value of terminal `o` on a structure's border whose wire is `w`: that of the pens of a
+/// LabVIEW class where `w` carries one, else that `catalog.type_colors` gives a terminal of the type of `o`, else
+/// `wireColor` of `w`.
+fn valueColor(o: *const Object, w: ?*const Object) model.Color {
+    if (w) |x| if (wireLook(x) == .pens) return wireColor(x);
+    if (controlColor(o, .terminal)) |c| return model.Color.of(c).?;
+    return if (w) |x| wireColor(x) else .{};
 }
 
 /// DRAFT: The box of the terminal that decides whether loop tunnel `t` takes an iteration's value, where its area lies
@@ -1007,6 +1060,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
                 if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, major, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
+            if (phase == .wire_terminal) try borderBox(gpa, p, rows[x.at], major, out);
             if (p.object.class == .loop_tunnel) try tunnelCondition(gpa, p, major, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
             if (row_node) |k| try rowFills(gpa, p.object, k, major, out);

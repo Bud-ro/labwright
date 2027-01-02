@@ -1661,29 +1661,25 @@ typedef enum lw_paint_part : uint8_t {
 typedef uint32_t lw_paint_flags;
 // inside the frame a disable structure shows disabled
 #define LW_PAINT_FLAGS_DISABLED 0x1u
-// a tunnel painted hollow
-#define LW_PAINT_FLAGS_HOLLOW 0x2u
-// a tunnel painted with a dot in its middle
-#define LW_PAINT_FLAGS_CENTER_DOT 0x4u
-// a terminal on a structure's border painted as the square a wire meets
-#define LW_PAINT_FLAGS_WIRE_TERMINAL 0x8u
+// a terminal on a structure's border painted as the box a wire meets, which the rows after its whole row draw
+#define LW_PAINT_FLAGS_WIRE_TERMINAL 0x2u
 // a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its
 // term_bmps; of its whole row, a terminal whose picture the catalog does not hold
-#define LW_PAINT_FLAGS_GLYPH 0x10u
+#define LW_PAINT_FLAGS_GLYPH 0x4u
 // a label of a front panel, whose text the row of the whole paints
-#define LW_PAINT_FLAGS_LABEL 0x20u
+#define LW_PAINT_FLAGS_LABEL 0x8u
 // a disable structure that shows a disabled frame
-#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x40u
+#define LW_PAINT_FLAGS_SHOWS_DISABLED 0x10u
 // a row arrow of the shape LabVIEW 2024 and later draws
-#define LW_PAINT_FLAGS_ROUNDED 0x80u
+#define LW_PAINT_FLAGS_ROUNDED 0x20u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell
-#define LW_PAINT_FLAGS_CELL 0x100u
+#define LW_PAINT_FLAGS_CELL 0x40u
 // a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one
 // line centered in it, as the code of a formula or script node
-#define LW_PAINT_FLAGS_LINES 0x200u
-#define LW_PAINT_FLAGS_UNUSED_10 0xfffffc00u
-#define LW_PAINT_FLAGS_UNUSED_10_SHIFT 10
+#define LW_PAINT_FLAGS_LINES 0x80u
+#define LW_PAINT_FLAGS_UNUSED_8 0xffffff00u
+#define LW_PAINT_FLAGS_UNUSED_8_SHIFT 8
 
 typedef enum lw_font_weight : uint16_t {
   LW_FONT_WEIGHT_NORMAL = 0,
@@ -2003,6 +1999,7 @@ typedef enum lw_tunnel_mode : int32_t {
   LW_TUNNEL_MODE_UNSTORED = 0,
   // indexes an array per iteration, drawn with brackets
   LW_TUNNEL_MODE_INDEXING = 1,
+  LW_TUNNEL_MODE_UNKNOWN_2 = 2,
 } lw_tunnel_mode;
 
 // What a part, a control or a scale draws of the object that holds it.
@@ -3564,7 +3561,7 @@ struct lw_paint {
   // where it lies: the object's area, but where the flags or the part say the row paints something else of
   // it; of an object under a constant, the box of the control beside its label; of a wire, empty
   lw_rect rect;
-  // of a wire terminal, the wire whose color it takes
+  // of a wire terminal, and of a row of its box in the color of its value, the wire whose color it takes
   const lw_object *wire;
   // of an arrow, the object it points at
   const lw_object *target;

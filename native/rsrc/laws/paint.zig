@@ -32,11 +32,24 @@ fn rowsSayWhat(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
         for (h[1], 0..) |p, k| {
             const o = p.object;
             if (o.class == .signal and p.part == .whole and !std.meta.eql(p.rect, lw.tree.Rect{})) ctx.fail("row {d} paints wire {d} at a rect that is not empty", .{ k, o.oid });
-            if (p.wire != null and !p.flags.wire_terminal) ctx.fail("row {d} of object {d}, no wire terminal, names a wire", .{ k, o.oid });
+            if (p.wire != null and !p.flags.wire_terminal and !boxOfTerminal(h[1][0..k], p)) ctx.fail("row {d} of object {d}, no wire terminal nor a row of its box, names a wire", .{ k, o.oid });
             if (p.flags.glyph and !o.kind.is(lw.tree.Terminal)) ctx.fail("row {d} paints object {d} of class {t}, which is no terminal, as a glyph", .{ k, o.oid, o.class });
             if ((p.target != null) != (p.part == .arrow)) ctx.fail("row {d} of part {t} names a target {}", .{ k, p.part, p.target != null });
         }
     }
+}
+
+/// DRAFT: Whether `p` is a fill or pattern of the box of a wire terminal: one of the rows of its object that directly
+/// follow the whole row of the wire terminal in `before`.
+fn boxOfTerminal(before: []const lw.geometry.Paint, p: lw.geometry.Paint) bool {
+    if (p.part != .fill and p.part != .pattern) return false;
+    var k = before.len;
+    while (k > 0) : (k -= 1) {
+        const q = before[k - 1];
+        if (q.object != p.object) return false;
+        if (q.part == .whole) return q.flags.wire_terminal;
+    }
+    return false;
 }
 
 fn selectorStrips(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
@@ -176,7 +189,7 @@ fn itemTexts(ctx: *Ctx, _: *const lw.Doc, vi: *const lw.Vi) void {
 pub const laws = [_]law.Spec{
     .{ .name = "item_lists_show_their_item", .statement = "the index of each item list the paint list states as text names one of its items, and the row's text is that item", .check = .{ .vi = itemTexts } },
     .{ .name = "paint_rows_in_heap", .statement = "every row of a heap's paint names an object of that heap, and every arrow a target of that heap", .check = .{ .vi = rowsInHeap } },
-    .{ .name = "paint_rows_say_what", .statement = "a row names a wire only when it is a row of a wire terminal, and the whole row of a wire has an empty rect; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
+    .{ .name = "paint_rows_say_what", .statement = "a row names a wire only when it is the whole row of a wire terminal or a fill or pattern of its box that follows it, and the whole row of a wire has an empty rect; it paints a glyph only of a terminal, and names a target exactly when it is an arrow", .check = .{ .vi = rowsSayWhat } },
     .{ .name = "selector_strips_on_structures", .statement = "a fill row paints a selector label only where a structure holds it", .check = .{ .vi = selectorStrips } },
     .{ .name = "hidden_labels_unpainted", .statement = "no row paints a text label flagged hidden", .check = .{ .vi = hiddenLabels } },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its area is painted at a rect that with that label spans exactly that area", .check = .{ .vi = constantBodies }, .expect = .{ .documents = 100, .violations = 138, .reason = "arrays, many of them members of cluster constants, whose label and the other objects they hold do not reach their edges" } },

@@ -16,10 +16,8 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwImageForm,
         LwObject,
         LwPaint,
-        LwPaintFlags,
         LwPaintPart,
         LwRefnumKind,
-        LwTerminalHolderRole,
         LwWireLook,
         lwCatalog;
 import 'package:material_ui/material_ui.dart';
@@ -352,12 +350,6 @@ const Color kBdSubViNodeFill = Color(0xFFECECEC);
 
 const Color kBdPrimitiveNodeFill = Color(0xFFFBEEC2);
 
-const Color kBdWireColor = Color(0xFF2B2B2B);
-
-const Color kBdTunnelBorder = Color(0xFF444444);
-
-const Color kBdTerminalFill = Color(0xFFFFFFCC);
-
 typedef GlobalHatchOffset = ({int x, int y});
 
 const GlobalHatchOffset kNoHatchOffset = (x: 0, y: 0);
@@ -378,8 +370,6 @@ class BdRenderStyle {
   /// The offset from the heap's origin that the patterns of the pens of LabVIEW classes repeat from in this picture.
   final GlobalHatchOffset penPhase;
 }
-
-const Color kBdDisabledChromeGray = Color(0xFFAAAAAA);
 
 Color? bdDecodedColor(int? rgb) =>
     rgb == null ? null : Color(0xFF000000 | (rgb & 0xFFFFFF));
@@ -402,8 +392,6 @@ Color bdDimDisabled(Color color) {
         _dimChannel(rgb & _channelMask),
   );
 }
-
-const Color kBdBrokenWireColor = Color(0xFF000000);
 
 /// A pen a LabVIEW class draws its wires with, as `catalog.Pen` holds one.
 typedef BdPen = ({int foreground, int background, List<int> pattern});
@@ -1247,7 +1235,7 @@ class BdDiagramPainter extends CustomPainter {
         _paintAttachmentArrow(canvas, item);
         return;
       case LwPaintPart.fill:
-        if (ink(item.color) case final color?) {
+        if (_heldPenOf(item) ?? ink(item.color) case final color?) {
           canvas.drawRect(
             _paintRect(item),
             _solidNoAa(_dimFor(item.object.oid, color)),
@@ -1293,10 +1281,7 @@ class BdDiagramPainter extends CustomPainter {
       case LwPaintPart.whole:
     }
     if (flags.glyph) return;
-    if (flags.wireTerminal) {
-      _paintWireTerminal(canvas, item);
-      return;
-    }
+    if (flags.wireTerminal) return;
     if (item.object.wire != null) {
       _drawSceneWire(canvas, item, object);
       return;
@@ -1323,7 +1308,7 @@ class BdDiagramPainter extends CustomPainter {
       'k' => _solidNoAa(_dimFor(oid, const Color(0xFF111111))),
       '.' => _solidNoAa(_dimFor(oid, Colors.white)),
       'r' => _solidNoAa(_dimFor(oid, const Color(0xFFFF0000))),
-      'g' || 'm' || 'l' => switch (_rgbOf(item.color)) {
+      'g' || 'm' || 'l' => switch (_heldPenOf(item) ?? _rgbOf(item.color)) {
         final color? => _solidNoAa(
           _dimFor(oid, switch (c) {
             'm' => bdTerminalMid(color),
@@ -1423,20 +1408,13 @@ class BdDiagramPainter extends CustomPainter {
       a.green == b.green &&
       a.blue == b.blue;
 
-  void _paintWireTerminal(Canvas canvas, LwPaint item) {
-    final wire = item.wire;
-    final object = scene.table.of(wire);
-    if (wire == null || object == null) return;
-    final (:color, disabled: wireDisabled) = _wireInk(item, wire, object);
-    final holders = item.object.terminal?.terminals ?? const <LwObject>[];
-    _drawBorderTerminalChrome(
-      canvas,
-      sceneRect(item.rect).shift(-origin),
-      holders.isEmpty ? null : holders.first.terminalHolder?.role,
-      item.flags,
-      item.flags.disabled && !wireDisabled ? bdDimDisabled(color) : color,
-    );
-  }
+  /// The foreground of the edge pen of the class of the wire [item] names, where the class's file is at hand.
+  Color? _heldPenOf(LwPaint item) => switch (item.wire) {
+    final wire? => bdDecodedColor(
+      classPens[bdWireClass(wire)?.join(':')]?.edge.foreground,
+    ),
+    null => null,
+  };
 
   Rect _paintRect(LwPaint item) => Rect.fromLTRB(
     item.rect.left.toDouble(),
@@ -1780,27 +1758,6 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  ({Color color, bool disabled}) _wireInk(
-    LwPaint item,
-    LwObject wire,
-    SceneObject object,
-  ) {
-    final painted = item.color;
-    final held = classPens.isEmpty
-        ? null
-        : classPens[bdWireClass(wire)?.join(':')];
-    var color = held != null
-        ? bdDecodedColor(held.edge.foreground)!
-        : painted.kind == LwColorKind.rgb
-        ? Color.fromARGB(0xFF, painted.red, painted.green, painted.blue)
-        : wire.wire!.broken
-        ? kBdBrokenWireColor
-        : kBdWireColor;
-    final wireDisabled = object.disabled;
-    if (wireDisabled) color = bdDimDisabled(color);
-    return (color: color, disabled: wireDisabled);
-  }
-
   void _drawSceneWire(Canvas canvas, LwPaint item, SceneObject object) {
     if (LwWireLook.of(item.icon) == LwWireLook.pens) {
       _drawPens(canvas, item, object);
@@ -1855,116 +1812,6 @@ class BdDiagramPainter extends CustomPainter {
   static Paint _solidNoAa(Color color) => Paint()
     ..color = color
     ..isAntiAlias = false;
-
-  static void _stampBitmap(
-    Canvas canvas,
-    Paint paint,
-    List<String> rows,
-    double left,
-    double top, {
-    String on = '#',
-  }) {
-    for (var y = 0; y < rows.length; y++) {
-      for (var x = 0; x < rows[y].length; x++) {
-        if (rows[y][x] != on) continue;
-        canvas.drawRect(Rect.fromLTWH(left + x, top + y, 1, 1), paint);
-      }
-    }
-  }
-
-  void _drawBorderTerminalChrome(
-    Canvas canvas,
-    Rect t,
-    LwTerminalHolderRole? role,
-    LwPaintFlags flags,
-    Color wireColor,
-  ) {
-    final disabled = flags.disabled;
-    final ringColor = disabled ? kBdDisabledChromeGray : kBdTunnelBorder;
-    final creamColor = disabled
-        ? bdDimDisabled(kBdTerminalFill)
-        : kBdTerminalFill;
-    final noAa = _solidNoAa(wireColor);
-    if (role == LwTerminalHolderRole.tunnel ||
-        role == LwTerminalHolderRole.sequenceTunnel ||
-        role == LwTerminalHolderRole.frameTunnel) {
-      {
-        if (flags.hollow) {
-          canvas.drawRect(t, _solidNoAa(creamColor));
-          if (t.width == 9 && t.height == 9) {
-            const ring = ['xx.xx', 'x...x', 'x...x', 'x...x', 'xx.xx'];
-            _stampBitmap(canvas, noAa, ring, t.left + 2, t.top + 2, on: 'x');
-          }
-        } else {
-          canvas.drawRect(t, noAa);
-          if (flags.centerDot && t.width >= 7 && t.height >= 7) {
-            final cx = t.left + (t.width - 3) / 2;
-            final cy = t.top + (t.height - 3) / 2;
-            canvas.drawRect(
-              Rect.fromLTWH(cx, cy, 3, 3),
-              _solidNoAa(Colors.white),
-            );
-            canvas.drawRect(Rect.fromLTWH(cx + 1, cy + 1, 1, 1), noAa);
-          }
-        }
-        canvas.drawRect(
-          Rect.fromLTRB(
-            t.left + 0.5,
-            t.top + 0.5,
-            t.right - 0.5,
-            t.bottom - 0.5,
-          ),
-          Paint()
-            ..color = ringColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..isAntiAlias = false,
-        );
-      }
-    } else if (role == LwTerminalHolderRole.shiftLeft ||
-        role == LwTerminalHolderRole.shiftRight) {
-      {
-        canvas.drawRect(t, noAa);
-        canvas.drawRect(t.deflate(2), _solidNoAa(creamColor));
-        if (t.width == 16 && t.height == 12) {
-          final down = role == LwTerminalHolderRole.shiftLeft;
-          for (var i = 0; i < 5; i++) {
-            final width = down ? 10 - 2 * i : 2 + 2 * i;
-            final row = (down ? 2 + i : 1 + i).toDouble();
-            canvas.drawRect(
-              Rect.fromLTWH(
-                t.left + 2 + (12 - width) / 2,
-                t.top + 2 + row,
-                width.toDouble(),
-                1,
-              ),
-              noAa,
-            );
-          }
-        }
-      }
-    } else if (role == LwTerminalHolderRole.selector) {
-      {
-        canvas.drawRect(t, noAa);
-        canvas.drawRect(t.deflate(1), _solidNoAa(creamColor));
-        if (t.width == 8 && t.height == 12) {
-          const glyph = [
-            '......',
-            '..xx..',
-            '.x..x.',
-            '....x.',
-            '...x..',
-            '..x...',
-            '..x...',
-            '......',
-            '..x...',
-            '......',
-          ];
-          _stampBitmap(canvas, noAa, glyph, t.left + 1, t.top + 1, on: 'x');
-        }
-      }
-    }
-  }
 
   void _drawAlignmentGrid(Canvas canvas, Size size, int spacing) {
     bool isMajor(int at) =>
