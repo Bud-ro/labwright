@@ -1926,6 +1926,38 @@ fn clusterShells(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const 
     if (ctx.judged == 0) ctx.skip();
 }
 
+fn clusterGaps(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    if (f.frame == .none) return ctx.skip();
+    const paints = f.paints;
+    for (paints, 0..) |p, k| {
+        if (p.part != .whole or p.object.class != .cluster or p.flags.disabled or !underConstant(p.object)) continue;
+        var end = k + 1;
+        while (end < paints.len and (paints[end].part == .fill or paints[end].part == .pattern) and paints[end].object == p.object) end += 1;
+        const r = p.rect;
+        var seen: u32 = 0;
+        var wrong: u32 = 0;
+        var y: i64 = r.top + 1;
+        while (y < r.bottom - 1) : (y += 1) {
+            var x: i64 = r.left + 1;
+            while (x < r.right - 1) : (x += 1) {
+                if (x != r.left + 1 and x != r.right - 2 and y != r.top + 1 and y != r.bottom - 2) continue;
+                const wired = for (paints[0..k]) |l| {
+                    if (l.object.kind == .wire and x >= l.rect.left and x < l.rect.right and y >= l.rect.top and y < l.rect.bottom) break true;
+                } else false;
+                if (!wired or coveredBy(paints[end..], x, y)) continue;
+                const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+                seen += 1;
+                if (!law.shows(drawn, white)) wrong += 1;
+            }
+        }
+        if (seen == 0) continue;
+        ctx.judged += 1;
+        if (wrong > 0) ctx.fail("cluster {d} at {any} draws {d} of the {d} pixels between its lines over a wire otherwise than white", .{ p.object.oid, r, wrong, seen });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
 const raster_xrgb_depth = 32;
 
 fn xnodeRasters(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -3096,7 +3128,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_control_refnum_grounds", .statement = "in a snippet whose picture frames its content, the inside of the box of each refnum to a control or another VI Server object under a constant outside a disabled frame is drawn in the background its largest chrome part stores: most of its pixels that no later row covers", .check = .{ .file = refnumGrounds }, .expect = .{ .documents = 4, .violations = 4, .reason = "refnums in an array constant drawn in a lighter yellow, and refnums whose VI Server class number sets bit 14 drawn in a light cyan, while their chrome stores the same yellow; the field that says so is not established" } },
     .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws, each Bundle or Unbundle By Name node, each node that registers events and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row or another known way of it, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure and a polymorphic selector, mostly in its color or another known way of it, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 32, .violations = 105, .reason = "borders, lines and strips drawn in the colors of other sets, or in colors no stored field is found to give; nodes drawn gray, the cause not established; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures and polymorphic selectors drawn in other colors for causes not established" } },
     .{ .name = "snippet_subdiagram_labels_under", .statement = "in a snippet whose picture frames its content, the selector of a structure outside a disabled frame that overlaps the backing of the label of a subdiagram is painted after it and drawn over it: fewer than half the pixels of the overlap are of the label's background", .check = .{ .file = subdiagramLabelsUnder } },
-    .{ .name = "snippet_cluster_constant_shells", .statement = "in a snippet whose picture frames its content, each line the paint list paints around the elements of a cluster under a constant outside a disabled frame, at its edges and 2 pixels in from them, and of a cluster no wider than 40 pixels and no taller than 24 the white between and inside them, is drawn in its color: most of its pixels that no later row covers; and the picture of a cluster such a cluster a constant holds shows is drawn in its color: every pixel of its letters `g` that no later row covers", .check = .{ .file = clusterShells }, .expect = .{ .documents = 2, .violations = 17, .reason = "a snippet that draws a shell one step darker in a channel, and one that draws a cluster of an error in the olive of another set" } },
+    .{ .name = "snippet_cluster_gaps_over_wires", .statement = "in a snippet whose picture frames its content, where the row of a wire reaches into a cluster under a constant outside a disabled frame, the pixels of the ring 1 pixel in from the cluster's edges that the wire's row covers and no later row covers are drawn white", .check = .{ .file = clusterGaps }, .expect = .{ .documents = 1, .violations = 1, .reason = "a picture that draws a gray shape over the top left corner of a cluster, where no row of the paint list lies, the cause not established" } },
+    .{ .name = "snippet_cluster_constant_shells", .statement = "in a snippet whose picture frames its content, each line the paint list paints around the elements of a cluster under a constant outside a disabled frame, at its edges and 2 pixels in from them, the white between them, and of a cluster no wider than 40 pixels and no taller than 24 the white inside them, is drawn in its color: most of its pixels that no later row covers; and the picture of a cluster such a cluster a constant holds shows is drawn in its color: every pixel of its letters `g` that no later row covers", .check = .{ .file = clusterShells }, .expect = .{ .documents = 2, .violations = 17, .reason = "a snippet that draws a shell one step darker in a channel, and one that draws a cluster of an error in the olive of another set" } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "structures painted white that are drawn in colors no stored field is found to give" } },
     .{ .name = "snippet_row_arrows_drawn", .statement = "in a snippet whose picture frames its content, each row arrow the paint list paints, in the form the picture shows, is drawn exactly in its rectangle, of its shape, in its color or another known way of it where the arrow covers and not in it around it, unless its terminal is coerced; and no row of a node painted without an arrow is drawn with one at either end, in a form of the arrows of property or invoke nodes", .check = .{ .file = rowArrowsDrawn }, .expect = .{ .documents = 7, .violations = 12, .reason = "arrows drawn away from where the file places their rows or under wires, nodes drawn gray, and a row drawn with an arrow its terminal does not show, the causes not established" } },
     .{ .name = "snippet_pictures_frame_content", .statement = "the picture of a snippet without a watermark is the rectangle of what its block diagram paints, of each wire its route 3 pixels wider on every side, in one of the frames LabVIEW draws: with 8 more columns and 32 more rows, 4 to the left and 28 above, or with 10 more columns and 29 more rows, 5 to the left and 24 above, or with 11 more columns and 36 more rows, 8 to the left and 29 above; or larger still only by the text of the labels at its right or bottom edge where no text lies at its left or top edge", .check = .{ .file = framesContent }, .expect = .{ .documents = 103, .violations = 103, .reason = "snippets whose picture is smaller than every frame, or larger in a way the text of labels at the edges does not account for" } },
