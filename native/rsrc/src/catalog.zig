@@ -3983,6 +3983,34 @@ pub const terminal_glyphs = [_]TerminalGlyph{
         "  g   g g g   g " ++
         "       g   g g  " ++
         "            g   " },
+    .{ .code = .measure_data, .ink = .time_stamp, .letters = "                " ++
+        "    ggggggg     " ++
+        "     g   g      " ++
+        "      g g       " ++
+        "      ggg       " ++
+        "     ggggg      " ++
+        "    ggggggg     " },
+    .{ .code = .measure_data, .ink = .digital, .letters = "                " ++
+        "  gggg  gggg  gg" ++
+        "  g  g  g  g  g " ++
+        "  g  g  g  g  g " ++
+        "  g  g  g  g  g " ++
+        "  g  g  g  g  g " ++
+        " gg  gggg  gggg " },
+    .{ .code = .measure_data, .ink = .dynamic_data, .letters = "                " ++
+        "   g     gggggg " ++
+        "  g g  gg       " ++
+        "     gg         " ++
+        "     g g      g " ++
+        "    g   g    g  " ++
+        "  gg     gggg   " },
+    .{ .code = .fixed_point, .ink = .fixed_point, .letters = "                " ++
+        "ggggggg gg gggg " ++
+        "gg    ggg  gg gg" ++
+        "gg     g   gg gg" ++
+        "gggg  ggg  gggg " ++
+        "gg   gg gg gg   " ++
+        "gg   gg gg gg   " },
     .{ .code = .boolean, .letters = "                " ++
         "  gggggg  ggggg " ++
         "    gg    gg    " ++
