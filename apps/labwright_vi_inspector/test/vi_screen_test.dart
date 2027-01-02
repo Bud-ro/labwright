@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
-import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
 import 'package:labwright_vi_inspector/src/types_view.dart';
 import 'package:labwright_vi_inspector/src/vi_screen.dart';
 
@@ -142,7 +141,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, ViInspectorScreen());
-    final dir = _searchedAlone('snippet_test');
+    final dir = _tempDir('snippet_test');
     final snippetPath = '${dir.path}/demo_snippet.png';
     final plainPath = '${dir.path}/plain.png';
     await tester.runAsync(() async {
@@ -182,7 +181,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, ViInspectorScreen());
-    final dir = _searchedAlone('snippet_reload');
+    final dir = _tempDir('snippet_reload');
     final paths = <String>[];
     await tester.runAsync(() async {
       final rgba = Uint8List(60 * 60 * 4)..fillRange(0, 60 * 60 * 4, 0xff);
@@ -228,12 +227,8 @@ void main() {
   });
 }
 
-Directory _searchedAlone(String prefix) {
-  final root = Directory.systemTemp.createTempSync(prefix);
-  addTearDown(() => root.deleteSync(recursive: true));
-  var dir = root;
-  for (var up = 0; up < kSubViLevelsUp; up++) {
-    dir = Directory('${dir.path}/$up')..createSync();
-  }
+Directory _tempDir(String prefix) {
+  final dir = Directory.systemTemp.createTempSync(prefix);
+  addTearDown(() => dir.deleteSync(recursive: true));
   return dir;
 }

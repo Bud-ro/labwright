@@ -14,23 +14,23 @@ import 'diagram_view.dart';
 import 'vi_demo.dart';
 import 'vi_icon.dart';
 
-/// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
-/// [viPath] links to: each link's path record from the VI's directory, else its library-qualified
-/// name through the library files under the directory [levelsUp] above the VI, else, for a VI in
-/// no library, the file of that name nearest the VI within those directories.
+/// The most directories above a VI that the search for the files it links to climbs.
 const int kSubViLevelsUp = 4;
 
+/// The icons of the sub-VIs named in [wanted], by file name, read from the files the VI at
+/// [viPath] links to: each link's path record from the VI's directory, else its library-qualified
+/// name through the library files under [subViSearchRoot], else, for a VI in no library, the file
+/// of that name nearest the VI within that directory.
 Map<String, ViIcon> resolveSubViIcons(
   String viPath,
   Set<String> wanted, {
-  int levelsUp = kSubViLevelsUp,
   int directoryBudget = kLvProjectScanDirectoryBudget,
 }) {
   final out = <String, ViIcon>{};
   if (wanted.isEmpty) return out;
   final remaining = {for (final name in wanted) name.toLowerCase(): name};
   final callerDir = File(viPath).parent.path;
-  final root = subViSearchRoot(callerDir, levelsUp);
+  final root = subViSearchRoot(callerDir);
 
   final byQualifiedName = <List<String>>[];
   LwDocument? doc;
@@ -104,17 +104,44 @@ Map<String, ViIcon> resolveSubViIcons(
   return out;
 }
 
-/// The directory [levelsUp] above [callerDir], stopping short of [home] (the user's home
-/// directory unless given) and the filesystem root, which a search must never walk.
-Directory subViSearchRoot(String callerDir, int levelsUp, {String? home}) {
+/// The topmost directory holding a project or library file among [callerDir] and the [kSubViLevelsUp]
+/// directories above it, short of [home] (the user's home directory unless given) and the filesystem root,
+/// which a search must never walk; [callerDir] where none holds one.
+Directory subViSearchRoot(String callerDir, {String? home}) {
   home ??= Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
-  var root = Directory(callerDir);
-  for (var up = 0; up < levelsUp; up++) {
-    final parent = root.parent;
-    if (parent.path == home || parent.parent.path == parent.path) break;
-    root = parent;
+  var dir = Directory(callerDir);
+  var root = dir;
+  for (var up = 0; ; up++) {
+    if (_holdsProject(dir)) root = dir;
+    final parent = dir.parent;
+    if (up == kSubViLevelsUp ||
+        parent.path == home ||
+        parent.parent.path == parent.path) {
+      return root;
+    }
+    dir = parent;
   }
-  return root;
+}
+
+const List<String> _projectSuffixes = [
+  '.lvproj',
+  '.lvlib',
+  '.lvlibp',
+  _classSuffix,
+  '.xctl',
+];
+
+bool _holdsProject(Directory dir) {
+  try {
+    return dir
+        .listSync(followLinks: false)
+        .any(
+          (e) =>
+              e is File && _projectSuffixes.any(e.path.toLowerCase().endsWith),
+        );
+  } on FileSystemException {
+    return false;
+  }
 }
 
 /// Searches [root] for the files [remaining] names, skipping the subtree [exclude] already
@@ -236,17 +263,16 @@ Map<int, ViIcon> subViIconsByOid(
 };
 
 /// The pens of the LabVIEW classes named in [wanted], qualified names joined with `:`, read from their class files
-/// through the library files under the directory [levelsUp] above the VI at [viPath]; a class whose file is not found
-/// or stores no pens is left out.
+/// through the library files under [subViSearchRoot] of the VI at [viPath]; a class whose file is not found or stores
+/// no pens is left out.
 Map<String, BdClassPens> resolveClassPens(
   String viPath,
   Set<String> wanted, {
-  int levelsUp = kSubViLevelsUp,
   int directoryBudget = kLvProjectScanDirectoryBudget,
 }) {
   if (wanted.isEmpty) return const {};
   final index = LvProjectIndex.scan(
-    subViSearchRoot(File(viPath).parent.path, levelsUp),
+    subViSearchRoot(File(viPath).parent.path),
     directoryBudget: directoryBudget,
     skipHidden: true,
   );

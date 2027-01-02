@@ -931,7 +931,7 @@ Future<Measured?> measure(File file, {Directory? dump}) async {
     );
     final subViIcons = subViIconsByOid(
       table,
-      resolveSubViIcons(file.path, subViWantedNamesOf(table), levelsUp: 0),
+      resolveSubViIcons(file.path, subViWantedNamesOf(table)),
     );
     final grid = gridOf(
       pic,

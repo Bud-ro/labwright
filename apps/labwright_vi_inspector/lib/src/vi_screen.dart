@@ -65,12 +65,8 @@ Future<(Map<String, ViIcon>, Map<String, BdClassPens>)> _projectOffUi(
   String viPath,
   Set<String> wanted,
   Set<String> classes,
-  int levelsUp,
 ) => Isolate.run(
-  () => (
-    resolveSubViIcons(viPath, wanted, levelsUp: levelsUp),
-    resolveClassPens(viPath, classes, levelsUp: levelsUp),
-  ),
+  () => (resolveSubViIcons(viPath, wanted), resolveClassPens(viPath, classes)),
 );
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
@@ -155,7 +151,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     required LwDocSource of,
     Uint8List? bytes,
     String? viPath,
-    int levelsUp = kSubViLevelsUp,
   }) async {
     final ticket = ++_opening;
     final read = bytes != null
@@ -183,7 +178,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     final classes = classPensWantedOf(scene);
     final (icons, pens) = viPath == null || wanted.isEmpty && classes.isEmpty
         ? (const <String, ViIcon>{}, const <String, BdClassPens>{})
-        : await _projectOffUi(viPath, wanted, classes, levelsUp);
+        : await _projectOffUi(viPath, wanted, classes);
     if (!mounted || ticket != _opening) {
       doc.release();
       return;
@@ -210,13 +205,11 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
           ? ''
           : ' (+${fetched.fetchedDeps} subVIs'
                 '${fetched.failedDeps > 0 ? ', ${fetched.failedDeps} failed' : ''})';
-      final levelsUp = vi.path.split('/').length - 1;
       await _load(
         'GitHub: ${vi.repo} · ${vi.name}${deps}',
         of: sourceOfName(fetched.mainPath),
         bytes: fetched.bytes,
         viPath: fetched.mainPath,
-        levelsUp: levelsUp,
       );
     } catch (e) {
       if (!mounted) return;
