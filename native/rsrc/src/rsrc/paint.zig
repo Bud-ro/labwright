@@ -16,6 +16,7 @@ const png = @import("png.zig");
 const Segment = @import("../model/geometry.zig").Segment;
 const Slice = @import("../model/slice.zig").Slice;
 const types = @import("../model/types.zig");
+const Version = @import("../model/versions.zig").Version;
 const Flags = Paint.Flags;
 const Object = model.Object;
 const Rect = model.Rect;
@@ -147,13 +148,13 @@ pub const Layout = struct {
     }
 
     /// DRAFT: What a viewer paints of the heap whose layout this is, whose terminals and wires are placed, in the
-    /// order to paint it, allocated with `arena`, as the LabVIEW of major version `major` draws it.
-    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, major: u8, images: []const Image) error{OutOfMemory}!Slice(Paint) {
+    /// order to paint it, allocated with `arena`, as the LabVIEW of version `drawn` draws it.
+    pub fn paint(l: *Layout, gpa: std.mem.Allocator, arena: std.mem.Allocator, drawn: Version, images: []const Image) error{OutOfMemory}!Slice(Paint) {
         try l.rows.sorted.resize(gpa, l.rows.all.items.len);
         for (l.rows.sorted.items, l.rows.all.items, 0..) |*x, r, k| x.* = .{ .address = @intFromPtr(r.object), .at = @intCast(k) };
         std.mem.sortUnstable(Rows.Key, l.rows.sorted.items, {}, lessAddress);
         var out: std.ArrayList(Paint) = .empty;
-        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out, major, images);
+        if (l.panel) try panelList(gpa, arena, &l.rows, &out) else try diagramList(gpa, arena, &l.rows, &out, drawn, images);
         return .of(out.items);
     }
 };
@@ -680,7 +681,7 @@ fn arrowTarget(o: *const Object) ?*const Object {
 /// DRAFT: The rows of the box `catalog.border_boxes` gives wire terminal `p` of row `row`: its border, the fill of its
 /// inside in the color of its value or, where its glyph is drawn on that, in `catalog.tunnel_fill`, and from the top
 /// left of its inside the glyphs of its kind and mode; each row in the color of its value names its wire.
-fn borderBox(gpa: std.mem.Allocator, p: Paint, row: Row, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn borderBox(gpa: std.mem.Allocator, p: Paint, row: Row, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const b = catalog.borderBox(o.class).?;
     const value = valueColor(o, row.wire);
@@ -690,7 +691,7 @@ fn borderBox(gpa: std.mem.Allocator, p: Paint, row: Row, major: u8, out: *std.Ar
     edge.rect = p.rect;
     if (b.node_ink) {
         edge.wire = null;
-        edge.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
+        edge.color = model.Color.of(catalog.colorSince(&catalog.node_borders, drawn)).?;
     }
     try out.append(gpa, edge);
     const inside = inset(p.rect, b.border);
@@ -747,13 +748,13 @@ fn valueColor(o: *const Object, w: ?*const Object) model.Color {
 /// just below the tunnel's box and as wide: the tunnel's box drawn on over that area, its border that of
 /// `catalog.node_borders` and its fill `catalog.tunnel_fill`, and the question mark of `tunnel_condition` in the color
 /// of a boolean wire.
-fn tunnelCondition(gpa: std.mem.Allocator, t: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn tunnelCondition(gpa: std.mem.Allocator, t: Paint, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const c = t.object.as.tunnel.condition_ref orelse return;
     const a = c.as.terminal.area;
     const b = t.rect;
     if (!geometry.isPositive(a) or a.top != b.bottom or a.left != b.left or a.right != b.right) return;
     const flags: Flags = .{ .disabled = t.flags.disabled };
-    try out.append(gpa, .{ .object = c, .part = .fill, .flags = flags, .rect = .{ .top = a.top - 1, .left = a.left, .bottom = a.bottom, .right = a.right }, .color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).? });
+    try out.append(gpa, .{ .object = c, .part = .fill, .flags = flags, .rect = .{ .top = a.top - 1, .left = a.left, .bottom = a.bottom, .right = a.right }, .color = model.Color.of(catalog.colorSince(&catalog.node_borders, drawn)).? });
     try out.append(gpa, .{ .object = c, .part = .fill, .flags = flags, .rect = .{ .top = a.top - 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = model.Color.of(catalog.tunnel_fill).? });
     try placedAt(gpa, out, c, catalog.pattern(.tunnel_condition), a.left + 3, a.top + 1, model.Color.of(catalog.typeColor(.boolean, .wire).?).?, flags);
 }
@@ -919,7 +920,7 @@ fn largestHolder(rows: []const Row, at: u32, b: Rect) i64 {
     return best;
 }
 
-fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint), major: u8, images: []const Image) error{OutOfMemory}!void {
+fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, out: *std.ArrayList(Paint), drawn: Version, images: []const Image) error{OutOfMemory}!void {
     const all = rows.all.items;
     for (all) |*r| r.image = imageOf(r.object, images);
     hide(all);
@@ -939,19 +940,19 @@ fn diagramList(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: *Rows, ou
             if (r.rect == null and r.constant != none) r.rect = geometry.body(r.object);
         }
         if (r.disabled) r.flags.disabled = true;
-        if (r.object.class == .text_label) r.rect = iconLabel(r.object, major) orelse r.rect;
+        if (r.object.class == .text_label) r.rect = iconLabel(r.object, drawn) orelse r.rect;
     }
     try glyphs(gpa, all);
     const order = try byDepth(gpa, all, kept);
     defer gpa.free(order);
     var list: std.ArrayList(Paint) = .empty;
     defer list.deinit(gpa);
-    try layOut(gpa, arena, all, visible.items, order, &list, major);
+    try layOut(gpa, arena, all, visible.items, order, &list, drawn);
     annotate(all, rows, list.items);
     out.* = .fromOwnedSlice(try arena.dupe(Paint, list.items));
 }
 
-fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint), major: u8) error{OutOfMemory}!void {
+fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, visible: []const u32, order: []const u32, out: *std.ArrayList(Paint), drawn: Version) error{OutOfMemory}!void {
     var glyph_rows: std.ArrayList(u32) = .empty;
     defer glyph_rows.deinit(gpa);
     for (rows, 0..) |r, k| {
@@ -1038,32 +1039,32 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
             }
             const row_node = if (phase == .solid) RowNode.of(p.object) else null;
             if (row_node) |k| {
-                p.color = model.Color.of(k.look(p.object, major).border).?;
+                p.color = model.Color.of(k.look(p.object, drawn).border).?;
             } else if (catalog.growNode(p.object.class) != null) {
-                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
+                p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, drawn)).?;
             } else if (catalog.iconFill(p.object.class)) |c| p.color = model.Color.of(c).?;
             if (p.object.class == .panel_terminal) p.color = typeColor(p.object.as.terminal_holder.dco_ref, .terminal);
             const glyph_node = glyphNode(p.object);
             if (glyph_node) |v| p.color = typeColor(v.typed, .terminal);
             if (rows[x.at].constant != none) p.color = constantColor(p.object);
             if (isTextNode(p.object)) p.color = if (p.object.as.node.background_color.kind == .rgb) p.object.as.node.background_color else model.Color.of(pure_white).?;
-            if (p.object.class == .bundle_by_name) p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, major)).?;
-            if (functionIcon(p.object, major)) |icon| {
+            if (p.object.class == .bundle_by_name) p.color = model.Color.of(catalog.colorSince(&catalog.node_borders, drawn)).?;
+            if (functionIcon(p.object, drawn)) |icon| {
                 p.part = .function_icon;
                 p.icon = icon.row;
                 p.rect = icon.rect;
             }
             try out.append(gpa, p);
             if (phase == .selector) try selectorStrip(gpa, out, p.object, p.rect);
-            if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, major, out);
+            if (catalog.growNode(p.object.class)) |g| try grown(gpa, p, g, drawn, out);
             if (p.object.class == .panel_terminal) {
-                if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, major, out);
+                if (p.object.obj_flags.terminal_holder.view_as_icon) try iconTerminal(gpa, p, out) else try boxTerminal(gpa, p, drawn, out);
             }
             if (glyph_node) |v| try glyphRows(gpa, p, v, out);
-            if (phase == .wire_terminal) try borderBox(gpa, p, rows[x.at], major, out);
-            if (p.object.class == .loop_tunnel) try tunnelCondition(gpa, p, major, out);
+            if (phase == .wire_terminal) try borderBox(gpa, p, rows[x.at], drawn, out);
+            if (p.object.class == .loop_tunnel) try tunnelCondition(gpa, p, drawn, out);
             if (p.object.class == .bundle_by_name) try byNameRows(gpa, p, out);
-            if (row_node) |k| try rowFills(gpa, p.object, k, major, out);
+            if (row_node) |k| try rowFills(gpa, p.object, k, drawn, out);
             if (p.object.class == .decompose_data_val_ref_node) try referenceGlyph(gpa, p.object, out);
             if (isTextNode(p.object)) {
                 try textNodeBand(gpa, out, p.object);
@@ -1098,7 +1099,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
     for (order) |at| {
         if (phaseOf(rows, at) == .solid) {
             if (RowNode.of(rows[at].object)) |k| {
-                if (k != .call_library or !rows[at].object.obj_flags.call_library.shows_types) try rowTexts(gpa, rows[at].object, k, major, out);
+                if (k != .call_library or !rows[at].object.obj_flags.call_library.shows_types) try rowTexts(gpa, rows[at].object, k, drawn, out);
             }
         }
         if (rows[at].object.class == .bundle_by_name and phaseOf(rows, at) == .solid) try byNameTexts(gpa, rows[at].object, out);
@@ -1459,8 +1460,8 @@ const RowNode = enum {
     /// of the line atop each row and of the rest of the row; whether the lowest row is closed by a line too; the
     /// arrow its rows draw; whether a handle lies at its left; and the height of a strip that does not reach down
     /// to its highest terminal, below which its rows share the rest equally, 0 where its rows lie at its terminals.
-    fn look(k: RowNode, o: *const Object, major: u8) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool, strip_height: i16 } {
-        const edge = catalog.colorSince(&catalog.node_borders, major);
+    fn look(k: RowNode, o: *const Object, drawn: Version) struct { border: u32, strip: u32, line: u32, fill: u32, closed: bool, arrow: ?RowArrow, handle: bool, strip_height: i16 } {
+        const edge = catalog.colorSince(&catalog.node_borders, drawn);
         const item = @backingInt(RowFill.item);
         return switch (k) {
             .property, .invoke => .{ .border = edge, .strip = @backingInt(stripKind(o)), .line = 0, .fill = item, .closed = false, .arrow = if (k == .property) .property else .invoke, .handle = false, .strip_height = 0 },
@@ -1687,9 +1688,9 @@ fn fill(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, r:
 /// DRAFT: The fills of `o`, a node of kind `k`: its border, and inside it the strip above its rows and, where they lie at
 /// its terminals, below them, the bar of a node linked to a control, each row where it lies inside the border with
 /// its top line, its arrow and its down arrow, the pictures of the strip, and the handle of an event data node.
-fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
-    const look = k.look(o, major);
+    const look = k.look(o, drawn);
     try ring(gpa, out, o, a, 1, look.border);
     const inside = inset(a, 1);
     if (!geometry.isPositive(inside)) return;
@@ -1716,7 +1717,7 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         try fill(gpa, out, h, .{ .top = r.top + @intFromBool(lined), .left = r.left, .bottom = r.bottom, .right = r.right }, k.rowFill(h, at, r.top == first) orelse look.fill);
         if (lined) try fill(gpa, out, h, .{ .top = r.top, .left = r.left, .bottom = r.top + 1, .right = r.right }, look.line);
         if (look.closed and r.bottom == last) try fill(gpa, out, h, .{ .top = r.bottom - 1, .left = r.left, .bottom = r.bottom, .right = r.right }, look.line);
-        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, major, null, out);
+        if (look.arrow) |arrow| try rowArrow(gpa, h, r, arrow, drawn, null, out);
         if (k.down(at)) {
             const rows: i32 = catalog.patterns[catalog.pattern(.selector_down)].height();
             try placed(gpa, out, h, .selector_down, r.right - down_column + 1, r.top + @divTrunc(height(r) - rows, 2), model.Color.of(pure_black).?);
@@ -1728,10 +1729,10 @@ fn rowFills(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
             if (h.kind != .terminal_holder or k.shows(h)) continue;
             const t = h.as.terminal_holder.area;
             const r: Rect = .{ .top = @max(t.top, inside.top), .left = @max(t.left, inside.left), .bottom = @min(t.bottom, inside.bottom), .right = @min(t.right, inside.right) };
-            if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, major, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
+            if (geometry.isPositive(r) and r.bottom <= first) try rowArrow(gpa, h, r, .expanded, drawn, controlColor(h.as.terminal_holder.dco_ref, .terminal), out);
         }
     }
-    try stripGlyphs(gpa, o, look.strip_height, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, major)).?, out);
+    try stripGlyphs(gpa, o, look.strip_height, model.Color.of(catalog.colorSince(&catalog.strip_glyph_colors, drawn)).?, out);
     if (look.handle and width(a) > handle_width + 1) {
         try fill(gpa, out, o, .{ .top = inside.top, .left = inside.left, .bottom = inside.bottom, .right = a.left + handle_width }, @backingInt(EventHandle.fill));
         try fill(gpa, out, o, .{ .top = inside.top + 1, .left = a.left + grip_left, .bottom = inside.bottom - 1, .right = a.left + grip_right }, @backingInt(EventHandle.grip));
@@ -1788,11 +1789,11 @@ const class_icon = 12;
 /// the name of a node that registers events; and the name of each row's terminal, across a row at a terminal whose
 /// area lies inside the node, in the color of the type of the first of the row's terminals whose part has one, else black, and in black past the
 /// row arrow and short of the down arrow of a row that shares the height below the strip.
-fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const a = o.area;
     const inside = inset(a, 1);
     if (!geometry.isPositive(inside)) return;
-    const span = k.span(o, inside, k.look(o, major).strip_height) orelse return;
+    const span = k.span(o, inside, k.look(o, drawn).strip_height) orelse return;
     const black = model.Color.of(0).?;
     const class: []const u8 = if (o.kind == .property_node) o.as.property_node.node_name.items() else if (o.kind == .invoke_node) o.as.invoke_node.node_name.items() else if (o.kind == .call_library) o.as.call_library.node_name.items() else "";
     const titled = if (span.pitch != 0) true else class.len != 0 and linkedColor(o) == null;
@@ -1812,7 +1813,7 @@ fn rowTexts(gpa: std.mem.Allocator, o: *const Object, k: RowNode, major: u8, out
         return;
     }
     const terminals = o.as.node.terminals.items();
-    const cells: Rect = if (k.look(o, major).handle) .{ .top = inside.top, .left = a.left + handle_width + 1, .bottom = inside.bottom, .right = inside.right } else inside;
+    const cells: Rect = if (k.look(o, drawn).handle) .{ .top = inside.top, .left = a.left + handle_width + 1, .bottom = inside.bottom, .right = inside.right } else inside;
     for (terminals, 0..) |h, at| {
         if (!k.shows(h)) continue;
         const r = rowAcross(h, cells);
@@ -2099,45 +2100,45 @@ const RowArrow = enum {
     }
 };
 
-/// DRAFT: The major version of the LabVIEW that draws the arrows of the rows of property and invoke nodes `rounded`,
-/// in the color of the node's border, from LabVIEW 2024 on.
-const rounded_since = 24;
+/// DRAFT: The version of the LabVIEW that draws the arrows of the rows of property and invoke nodes `rounded`, in the
+/// color of the node's border, from it on.
+const rounded_since: catalog.Since = .{ .major = 23, .minor = 3 };
 
 /// DRAFT: The row arrow of `h`, a terminal whose row of its node lies at `r`, where the part it holds has a type
-/// other than void, as the LabVIEW of major version `major` draws it: at the row's left end where the terminal is a
+/// other than void, as the LabVIEW of version `drawn` draws it: at the row's left end where the terminal is a
 /// sink, else at its right end.
-fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, major: u8, ink: ?u32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn rowArrow(gpa: std.mem.Allocator, h: *const Object, r: Rect, kind: RowArrow, drawn: Version, ink: ?u32, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const d = h.as.terminal_holder.dco_ref orelse return;
     const t = d.type_desc_index orelse return;
     if (types.resolved(t.*).code == .void) return;
-    const rounded = kind != .expanded and major >= rounded_since;
+    const rounded = kind != .expanded and rounded_since.reached(drawn);
     const z = kind.size(rounded);
     const left = if (h.as.terminal_holder.direction == .sink) r.left + z.left else r.right - z.right - z.w;
     const top = r.top + @divFloor(r.bottom - r.top - z.less, 2);
-    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.colorSince(&catalog.node_borders, major) else 0).? });
+    try out.append(gpa, .{ .object = h, .part = .row_arrow, .flags = .{ .rounded = rounded }, .rect = .{ .top = top, .left = left, .bottom = top + z.h, .right = left + z.w }, .color = model.Color.of(ink orelse if (rounded) catalog.colorSince(&catalog.node_borders, drawn) else 0).? });
 }
 
 /// DRAFT: The row of `catalog.function_icons` LabVIEW draws for node `o`, of a built-in function, in a file of
-/// `major`, and the rect it draws it in: along each axis `catalog.icon_offsets` gives for it from the node's top or
+/// `drawn`, and the rect it draws it in: along each axis `catalog.icon_offsets` gives for it from the node's top or
 /// left, else centered in its area, a pixel nearer its bottom right where that leaves an odd count of pixels. Null
 /// where no row has its facts.
 /// DRAFT: Where label `l` of a node drawn as a function icon lies: its area moved by as far as the icon lies from the
 /// top left of the node's area; null for the label of any other object.
-fn iconLabel(l: *const Object, major: u8) ?Rect {
+fn iconLabel(l: *const Object, drawn: Version) ?Rect {
     const owner = l.owner orelse return null;
-    const icon = functionIcon(owner, major) orelse return null;
+    const icon = functionIcon(owner, drawn) orelse return null;
     const dx = icon.rect.left - owner.area.left;
     const dy = icon.rect.top - owner.area.top;
     const a = l.area;
     return .{ .top = a.top + dy, .left = a.left + dx, .bottom = a.bottom + dy, .right = a.right + dx };
 }
 
-fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
+fn functionIcon(o: *const Object, drawn: Version) ?struct { row: u16, rect: Rect } {
     if (o.kind != .primitive) return null;
     const function = o.as.primitive.prim_res_id;
     var found: ?usize = null;
     for (catalog.function_icons, 0..) |icon, k| {
-        if (icon.function != function or icon.from_major > major) continue;
+        if (icon.function != function or icon.from_major > drawn.major) continue;
         if (o.obj_flags.word & icon.obj_flags_mask != icon.obj_flags) continue;
         if (found) |f| {
             const held = @popCount(catalog.function_icons[f].obj_flags_mask);
@@ -2161,16 +2162,16 @@ fn functionIcon(o: *const Object, major: u8) ?struct { row: u16, rect: Rect } {
 }
 
 /// DRAFT: The rows that draw `p`, the whole row of a node of a class `catalog.grow_nodes` lists as `g`, in a file of
-/// `major`: its area inside its border filled in the color `catalog.icon_fills` gives for its class, each piece of
+/// `drawn`: its area inside its border filled in the color `catalog.icon_fills` gives for its class, each piece of
 /// `catalog.grow_pieces` it draws, in their order, then each side of its border in the color of `p`.
-fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn grown(gpa: std.mem.Allocator, p: Paint, g: catalog.GrowNode, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const o = p.object;
     const a = o.area;
     const flags: Flags = .{ .disabled = p.flags.disabled };
     try out.append(gpa, .{ .object = o, .part = .fill, .flags = flags, .rect = .{ .top = a.top + 1, .left = a.left + 1, .bottom = a.bottom - 1, .right = a.right - 1 }, .color = model.Color.of(catalog.iconFill(o.class).?).? });
     var since: u8 = 0;
     for (catalog.grow_pieces) |x| {
-        if (x.class == o.class and x.from_major <= major) since = @max(since, x.from_major);
+        if (x.class == o.class and x.from_major <= drawn.major) since = @max(since, x.from_major);
     }
     const holders = o.as.node.terminals.items();
     var count: u32 = 0;
@@ -2287,25 +2288,25 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
 
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
-/// its type or that of its elements, in the glyph's color for the major version `major` where it gives one, a row for each run of a row of the glyph over pixels of the frame that are `.`,
+/// its type or that of its elements, in the glyph's color for the version `drawn` where it gives one, a row for each run of a row of the glyph over pixels of the frame that are `.`,
 /// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white. Of a scalar whose glyph
 /// gives a color other than that of `p`, the frame's pixels `l` are drawn in that color's light tone.
-fn boxTerminal(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn boxTerminal(gpa: std.mem.Allocator, p: Paint, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const from = out.items.len;
-    try boxRows(gpa, p, major, out);
+    try boxRows(gpa, p, drawn, out);
     if (out.items.len == from) return;
     const frame = out.items[from];
-    try terminalMarks(gpa, out, p, catalog.patterns[frame.icon], major);
+    try terminalMarks(gpa, out, p, catalog.patterns[frame.icon], drawn);
 }
 
 /// DRAFT: Over the box of panel terminal `p`, whose frame is `box`: from `catalog.terminal_arrows` on, its arrow drawn
 /// as `terminal_arrow` in the color that table gives, a letter `#` of the frame it leaves out in the tone of the
 /// nearest letter of the frame above it that is no `#`, and where its control is a type definition, from
 /// `catalog.terminal_definition_corner_since` on, the corner of a type definition in black at its top left.
-fn terminalMarks(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), p: Paint, box: catalog.Pattern, major: u8) error{OutOfMemory}!void {
+fn terminalMarks(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), p: Paint, box: catalog.Pattern, drawn: Version) error{OutOfMemory}!void {
     const r = p.rect;
     const flags: Flags = .{ .disabled = p.flags.disabled };
-    const ink = catalog.colorSince(&catalog.terminal_arrows, major);
+    const ink = catalog.colorSince(&catalog.terminal_arrows, drawn);
     if (ink != catalog.terminal_arrows[0].color) if (std.mem.findScalar(u8, box.letters, '#')) |n| {
         const w: usize = @intCast(box.width);
         const left = r.left + @as(i32, @intCast(n % w));
@@ -2329,14 +2330,14 @@ fn terminalMarks(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), p: Paint, b
         }
         try placedAt(gpa, out, p.object, catalog.pattern(.terminal_arrow), left, top, model.Color.of(ink).?, flags);
     };
-    if (major < catalog.terminal_definition_corner_since) return;
+    if (drawn.major < catalog.terminal_definition_corner_since) return;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     if (control.kind != .dco) return;
     const shown = control.as.dco.ddo_ref orelse return;
     if (shown.class == .type_definition) try placedAt(gpa, out, p.object, catalog.pattern(.type_definition_corner), r.left, r.top, model.Color.of(pure_black).?, flags);
 }
 
-fn boxRows(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
+fn boxRows(gpa: std.mem.Allocator, p: Paint, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const r = p.rect;
     const control = p.object.as.terminal_holder.dco_ref orelse return;
     const t = heap.typeOf(control) orelse return;
@@ -2349,7 +2350,7 @@ fn boxRows(gpa: std.mem.Allocator, p: Paint, major: u8, out: *std.ArrayList(Pain
     try placedAt(gpa, out, p.object, catalog.patternOf(catalog.TerminalFrame, frame), r.left, r.top, p.color, flags);
     const glyph = catalog.terminalGlyph(code, types.inkOf(t)) orelse return;
     const colors = catalog.terminal_glyphs[glyph].colors;
-    const c = if (colors.len != 0) catalog.colorSince(colors, major) else p.color.stored() orelse return;
+    const c = if (colors.len != 0) catalog.colorSince(colors, drawn) else p.color.stored() orelse return;
     const letters = catalog.terminal_frames[frame];
     const at = catalog.patternOf(catalog.TerminalGlyph, glyph);
     const left = r.left + letters.glyph_left;
@@ -3463,7 +3464,7 @@ test Layout {
     var l = try walk(std.testing.allocator, h, &order, .{ .panel = false, .before86 = false });
     defer l.deinit(std.testing.allocator);
 
-    const rows = (try l.paint(std.testing.allocator, arena.allocator(), 0, &.{})).items();
+    const rows = (try l.paint(std.testing.allocator, arena.allocator(), std.mem.zeroes(Version), &.{})).items();
     try std.testing.expectEqual(9, rows.len);
     try std.testing.expectEqual(&t.loop, rows[0].object);
     try std.testing.expectEqual(&t.node, rows[1].object);

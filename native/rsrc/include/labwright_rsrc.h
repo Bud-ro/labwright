@@ -1670,7 +1670,7 @@ typedef uint32_t lw_paint_flags;
 #define LW_PAINT_FLAGS_LABEL 0x8u
 // a disable structure that shows a disabled frame
 #define LW_PAINT_FLAGS_SHOWS_DISABLED 0x10u
-// a row arrow of the shape LabVIEW 2024 and later draws
+// a row arrow of the shape version 23.3 of LabVIEW and later draw
 #define LW_PAINT_FLAGS_ROUNDED 0x20u
 // a text row of an object an element of an array under a constant holds, copied into a further cell of the
 // array: `rect` is moved from the element's cell to that cell

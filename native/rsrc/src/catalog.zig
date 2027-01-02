@@ -8,6 +8,7 @@ const Bytes = @import("model/slice.zig").Bytes;
 const Icon = @import("model/pictures.zig").Icon;
 const Object = @import("model/tree.zig").Object;
 const Type = @import("model/types.zig").Type;
+const Version = @import("model/versions.zig").Version;
 
 /// DRAFT: The id of a field of an object.
 pub const FieldId = enum(u16) {
@@ -3595,8 +3596,20 @@ test wire_bands {
     for (wire_bands, 0..) |b, k| try std.testing.expectEqual(k, @backingInt(b.look));
 }
 
-/// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the major version `since` of the LabVIEW that draws it on.
-pub const NodeBorder = struct { since: u8, color: u32 };
+/// DRAFT: A color, 0xRRGGBB, that LabVIEW draws from the version `since` of the LabVIEW that draws it on, its major
+/// and minor version.
+pub const NodeBorder = struct { since: Since, color: u32 };
+
+/// DRAFT: A version of LabVIEW, its major and minor version, from which it draws something.
+pub const Since = struct {
+    major: u8,
+    minor: u8 = 0,
+
+    /// DRAFT: Whether `v` is this version or later.
+    pub fn reached(s: Since, v: Version) bool {
+        return v.atLeast(s.major, s.minor);
+    }
+};
 
 // TODO: which kinds of item LabVIEW draws each color for is not established; the kinds are named by color.
 /// DRAFT: The kinds of item of a property or invoke node by which LabVIEW colors the strip above the node's rows,
@@ -3654,23 +3667,23 @@ pub fn borderBox(class: Object.Class) ?BorderBox {
 /// DRAFT: The border of a property or invoke node or a node that grows: black before LabVIEW 2016, whose major
 /// version is 16, and a dark olive gray from it on.
 pub const node_borders = [_]NodeBorder{
-    .{ .since = 0, .color = 0x000000 },
-    .{ .since = 16, .color = 0x4c4c3d },
+    .{ .since = .{ .major = 0 }, .color = 0x000000 },
+    .{ .since = .{ .major = 16 }, .color = 0x4c4c3d },
 };
 
-/// DRAFT: The pictures of the strip of a property or invoke node: black before LabVIEW 2024 and the dark olive gray
-/// of its border from it on.
+/// DRAFT: The pictures of the strip of a property or invoke node: black before version 23.3 of LabVIEW and the dark
+/// olive gray of its border from it on.
 pub const strip_glyph_colors = [_]NodeBorder{
-    .{ .since = 0, .color = 0x000000 },
-    .{ .since = 24, .color = 0x4c4c3d },
+    .{ .since = .{ .major = 0 }, .color = 0x000000 },
+    .{ .since = .{ .major = 23, .minor = 3 }, .color = 0x4c4c3d },
 };
 
 /// DRAFT: The arrow of the frame of a panel terminal shown as a box: drawn as the letters `#` of its frame before
-/// LabVIEW 2024, and from it on as the pattern `terminal_arrow`, one row longer, in the dark olive gray of the border
-/// of a node, a letter `#` it leaves out in the tone of the nearest letter of the frame above it.
+/// version 23.3 of LabVIEW, and from it on as the pattern `terminal_arrow`, one row longer, in the dark olive gray of
+/// the border of a node, a letter `#` it leaves out in the tone of the nearest letter of the frame above it.
 pub const terminal_arrows = [_]NodeBorder{
-    .{ .since = 0, .color = 0x000000 },
-    .{ .since = 24, .color = 0x4c4c3d },
+    .{ .since = .{ .major = 0 }, .color = 0x000000 },
+    .{ .since = .{ .major = 23, .minor = 3 }, .color = 0x4c4c3d },
 };
 
 // TODO: pictures of LabVIEW 2011 and 2012 draw no such terminal; whether they draw the corner is not established.
@@ -3678,12 +3691,12 @@ pub const terminal_arrows = [_]NodeBorder{
 /// panel terminal whose control is a type definition.
 pub const terminal_definition_corner_since = 13;
 
-/// DRAFT: The color `table`, one of `node_borders`, `strip_glyph_colors` and `terminal_arrows`, gives for the major
-/// version `major`.
-pub fn colorSince(table: []const NodeBorder, major: u8) u32 {
+/// DRAFT: The color `table`, one of `node_borders`, `strip_glyph_colors` and `terminal_arrows` or the colors of a
+/// terminal glyph, gives for version `drawn`.
+pub fn colorSince(table: []const NodeBorder, drawn: Version) u32 {
     var color = table[0].color;
     for (table) |b| {
-        if (major >= b.since) color = b.color;
+        if (b.since.reached(drawn)) color = b.color;
     }
     return color;
 }
@@ -3957,7 +3970,7 @@ pub const terminal_glyphs = [_]TerminalGlyph{
         "  ggggg g g ggg " ++
         "        g g g g " ++
         "   ggg  ggg ggg " },
-    .{ .code = .measure_data, .ink = .waveform, .colors = &.{ .{ .since = 0, .color = 0x990000 }, .{ .since = 18, .color = 0x993300 } }, .letters = "                " ++
+    .{ .code = .measure_data, .ink = .waveform, .colors = &.{ .{ .since = .{ .major = 0 }, .color = 0x990000 }, .{ .since = .{ .major = 18 }, .color = 0x993300 } }, .letters = "                " ++
         "    g           " ++
         "   g g   g      " ++
         "  g   g g g   g " ++

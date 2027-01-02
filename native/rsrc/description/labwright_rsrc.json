@@ -1083,7 +1083,7 @@
    {"name":"glyph","bit":2,"type":"bool","doc":"a terminal on a structure's border painted as the picture `catalog.terminal_pictures` composes for its term_bmps; of its whole row, a terminal whose picture the catalog does not hold"},
    {"name":"label","bit":3,"type":"bool","doc":"a label of a front panel, whose text the row of the whole paints"},
    {"name":"shows_disabled","bit":4,"type":"bool","doc":"a disable structure that shows a disabled frame"},
-   {"name":"rounded","bit":5,"type":"bool","doc":"a row arrow of the shape LabVIEW 2024 and later draws"},
+   {"name":"rounded","bit":5,"type":"bool","doc":"a row arrow of the shape version 23.3 of LabVIEW and later draw"},
    {"name":"cell","bit":6,"type":"bool","doc":"a text row of an object an element of an array under a constant holds, copied into a further cell of the array: `rect` is moved from the element's cell to that cell"},
    {"name":"lines","bit":7,"type":"bool","doc":"a text row that shows its text line by line from the top left of `rect`, one pixel in, rather than on one line centered in it, as the code of a formula or script node"},
    {"name":"unused_8","bit":8,"type":"u24"}]},

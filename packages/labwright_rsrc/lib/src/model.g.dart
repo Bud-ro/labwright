@@ -2385,7 +2385,7 @@ extension type const LwPaintFlags(int bits) {
   /// a disable structure that shows a disabled frame
   bool get showsDisabled => bits & 16 != 0;
 
-  /// a row arrow of the shape LabVIEW 2024 and later draws
+  /// a row arrow of the shape version 23.3 of LabVIEW and later draw
   bool get rounded => bits & 32 != 0;
 
   /// a text row of an object an element of an array under a constant holds, copied into a further cell of the

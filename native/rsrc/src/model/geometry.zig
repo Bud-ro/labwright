@@ -192,7 +192,7 @@ pub const Paint = extern struct {
         label: bool = false,
         /// DRAFT: a disable structure that shows a disabled frame
         shows_disabled: bool = false,
-        /// DRAFT: a row arrow of the shape LabVIEW 2024 and later draws
+        /// DRAFT: a row arrow of the shape version 23.3 of LabVIEW and later draw
         rounded: bool = false,
         /// DRAFT: a text row of an object an element of an array under a constant holds, copied into a further cell of
         /// the array: `rect` is moved from the element's cell to that cell
