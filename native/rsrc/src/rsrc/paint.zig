@@ -1233,10 +1233,12 @@ fn elementShown(o: *const Object) u32 {
 
 /// DRAFT: The width of the bar a string constant draws at the left of its box.
 const string_bar = 4;
-/// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it, and that of an
-/// I/O name constant, `io_name_glyph_top` below its top.
+/// DRAFT: How far right of the left of its box the glyph of a path constant lies, centered down it, that of an
+/// I/O name constant, `io_name_glyph_top` below its top, and that of a VI Server refnum constant,
+/// `vi_server_glyph_top` below its top.
 const path_glyph_left = 3;
 const io_name_glyph_top = 4;
+const vi_server_glyph_top = 3;
 
 /// DRAFT: The marker a numeric constant whose radix part shows draws by the conversion of the format of its display,
 /// a number of an integer type shown as a fraction being shown in decimal, and where it lies from the top left of its radix part.
@@ -1313,6 +1315,7 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
         .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
         .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
         .io_name => try placed(gpa, out, o, .io_name, chrome.left + path_glyph_left, chrome.top + io_name_glyph_top, color),
+        .refnum => if (controlRefnum(o)) try placed(gpa, out, o, .vi_server_refnum, chrome.left + path_glyph_left, chrome.top + vi_server_glyph_top, color),
         else => {},
     }
     if (ringDisplay(o)) |d| {
