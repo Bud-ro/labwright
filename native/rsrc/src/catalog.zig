@@ -3758,10 +3758,10 @@ pub const tunnel_fill = 0xffffcc;
 /// the value, around its inside.
 pub const BorderBox = struct { border: u8, node_ink: bool, classes: []const Object.Class };
 
-/// DRAFT: The boxes of the tunnels of loops, case, sequence and disable structures, of shift registers and of the
-/// selector of a case structure.
+/// DRAFT: The boxes of the tunnels of loops, case, sequence, disable and In Place Element structures, of shift registers
+/// and of the selector of a case structure.
 pub const border_boxes = [_]BorderBox{
-    .{ .border = 1, .node_ink = true, .classes = &.{ .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel } },
+    .{ .border = 1, .node_ink = true, .classes = &.{ .loop_tunnel, .case_tunnel, .sequence_tunnel, .sequence_frame_tunnel, .disable_tunnel, .in_place_border_terminal } },
     .{ .border = 2, .node_ink = false, .classes = &.{ .left_shift_register, .right_shift_register } },
     .{ .border = 1, .node_ink = false, .classes = &.{.case_selector_terminal} },
 };
