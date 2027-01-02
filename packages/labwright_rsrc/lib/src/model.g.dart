@@ -1617,7 +1617,6 @@ enum LwWireDot {
   /// seven pixels square but two pixels off each corner
   octagon,
   square3,
-  square5,
 
   /// the band of two rows a pixel further on either side, and its columns a row further above and below
   zigzagCenter,

@@ -3629,7 +3629,6 @@ pub const WireDot = enum(u8) {
     /// DRAFT: seven pixels square but two pixels off each corner
     octagon,
     square_3,
-    square_5,
     /// DRAFT: the band of two rows a pixel further on either side, and its columns a row further above and below
     zigzag_center,
 
@@ -3641,7 +3640,6 @@ pub const WireDot = enum(u8) {
             .diamond => &.{ .{ .left = -1, .top = -3, .right = 0, .bottom = 2 }, .{ .left = -2, .top = -2, .right = 1, .bottom = 1 }, .{ .left = -3, .top = -1, .right = 2, .bottom = 0 } },
             .octagon => &.{ .{ .left = -1, .top = -3, .right = 1, .bottom = 3 }, .{ .left = -2, .top = -2, .right = 2, .bottom = 2 }, .{ .left = -3, .top = -1, .right = 3, .bottom = 1 } },
             .square_3 => &.{.{ .left = -1, .top = -1, .right = 1, .bottom = 1 }},
-            .square_5 => &.{.{ .left = -2, .top = -2, .right = 2, .bottom = 2 }},
             .zigzag_center => &.{ .{ .left = -2, .top = -1, .right = 1, .bottom = 0 }, .{ .left = -1, .top = -2, .right = 0, .bottom = -2 }, .{ .left = -1, .top = 1, .right = 0, .bottom = 1 } },
         };
     }
@@ -3682,7 +3680,7 @@ pub const wire_bands = [_]WireBand{
     .{ .look = .dotted_wide, .top = -1, .bottom = 1, .texture = .checker },
     .{ .look = .dotted_wider, .top = -2, .bottom = 1, .texture = .checker },
     .{ .look = .zigzag, .top = -1, .bottom = 0, .texture = .zigzag, .dot = .diamond, .center = .zigzag_center },
-    .{ .look = .chain, .top = -1, .bottom = 1, .texture = .zigzag, .dot = .octagon, .center = .square_5 },
+    .{ .look = .chain, .top = -1, .bottom = 1, .texture = .zigzag, .dot = .octagon, .center = .plus },
     .{ .look = .chain_wide, .top = -2, .bottom = 1, .texture = .zigzag },
     .{ .look = .chain_wider, .top = -2, .bottom = 2, .texture = .zigzag },
     .{ .look = .braid, .top = -1, .bottom = 1, .edged = true, .inner = .stripe, .dot = .octagon, .ring = .plus, .center = .square_3 },

@@ -720,8 +720,7 @@
    {"name":"diamond","value":2,"doc":"of a band of two rows, those rows and a pixel further for each row less wide"},
    {"name":"octagon","value":3,"doc":"seven pixels square but two pixels off each corner"},
    {"name":"square_3","value":4},
-   {"name":"square_5","value":5},
-   {"name":"zigzag_center","value":6,"doc":"the band of two rows a pixel further on either side, and its columns a row further above and below"}]},
+   {"name":"zigzag_center","value":5,"doc":"the band of two rows a pixel further on either side, and its columns a row further above and below"}]},
   {"kind":"enum","name":"PaintPart","c_name":"lw_paint_part","backing":"u8","bits":8,"values":[
    {"name":"whole","value":0,"doc":"all of the object that no other row of it paints"},
    {"name":"backing","value":1,"doc":"the box behind a label's text"},

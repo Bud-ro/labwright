@@ -1183,9 +1183,8 @@ typedef enum lw_wire_dot : uint8_t {
   // seven pixels square but two pixels off each corner
   LW_WIRE_DOT_OCTAGON = 3,
   LW_WIRE_DOT_SQUARE_3 = 4,
-  LW_WIRE_DOT_SQUARE_5 = 5,
   // the band of two rows a pixel further on either side, and its columns a row further above and below
-  LW_WIRE_DOT_ZIGZAG_CENTER = 6,
+  LW_WIRE_DOT_ZIGZAG_CENTER = 5,
 } lw_wire_dot;
 
 typedef enum lw_paint_part : uint8_t {
