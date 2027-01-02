@@ -1731,14 +1731,14 @@ pub const grow_pieces = [_]GrowPiece{
         "o  o   o   o" ++
         "o  ooooooooo" ++
         "o  o   o   o" },
-    .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .letters = "#  #       #" ++
-        "#  #   #   #" ++
-        "#  #########" ++
-        "#  #   #   #" ++
-        "#  #       #" ++
-        "#  #   #   #" ++
-        "#  #########" ++
-        "#  #   #   #" },
+    .{ .class = .build_array, .at = .row, .rows = .{ .middle = true }, .left = 17, .width = 12, .letters = "o  o       o" ++
+        "o  o   o   o" ++
+        "o  ooooooooo" ++
+        "o  o   o   o" ++
+        "o  o       o" ++
+        "o  o   o   o" ++
+        "o  ooooooooo" ++
+        "o  o   o   o" },
     .{ .class = .build_array, .at = .row, .rows = .{ .last = true }, .left = 17, .width = 12, .letters = "o  o       o" ++
         "o  o   o   o" ++
         "o  ooooooooo" ++
