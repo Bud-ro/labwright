@@ -1067,39 +1067,60 @@ fn nodeStrips(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
     for (f.paints) |p| {
         const o = p.object;
-        if (p.part != .fill or o != p.object or (o.kind != .property_node and o.kind != .invoke_node)) continue;
-        const linked = if (o.kind == .property_node) o.as.property_node.ddo_ref else o.as.invoke_node.ddo_ref;
-        if (linked != null or p.rect.top != o.area.top + 1) continue;
-        const painted = rgbOf(p.color) orelse continue;
-        if (painted != @backingInt(internal.rsrc.paint.stripKind(o))) continue;
-        var colors: [8]struct { c: u32 = 0, n: u32 = 0 } = @splat(.{});
-        var y: i64 = p.rect.top;
-        while (y < p.rect.bottom) : (y += 1) {
-            var x: i64 = p.rect.left;
-            while (x < p.rect.right) : (x += 1) {
-                const c = f.pic.at(x + f.ox, y + f.oy) orelse continue;
-                for (&colors) |*k| {
-                    if (k.c == c or k.n == 0) {
-                        k.c = c;
-                        k.n += 1;
-                        break;
-                    }
-                }
-            }
-        }
-        var drawn: u32 = 0;
-        var most: u32 = 0;
-        for (colors) |k| {
-            if (k.c != black and k.n > most) {
-                most = k.n;
-                drawn = k.c;
-            }
-        }
-        if (most < least_samples) continue;
+        const drawn = stripDrawn(f, p) orelse continue;
+        const painted = @backingInt(internal.rsrc.paint.stripKind(o));
         ctx.judged += 1;
         if (!showsColor(drawn, painted)) ctx.fail("the strip of {t} {d} is painted {x:0>6} but drawn {x:0>6}", .{ o.class, o.oid, painted, drawn });
     }
     if (ctx.judged == 0) ctx.skip();
+}
+
+fn privateStrips(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
+    const f = framed(ctx, bytes, parsed) orelse return ctx.skip();
+    const tan = @backingInt(lw.catalog.StripKind.private);
+    for (f.paints) |p| {
+        const o = p.object;
+        const drawn = stripDrawn(f, p) orelse continue;
+        const private = internal.rsrc.paint.stripKind(o) == .private;
+        ctx.judged += 1;
+        if (showsColor(drawn, tan) != private) ctx.fail("the strip of {t} {d} is drawn {x:0>6} and holds {s} private item", .{ o.class, o.oid, drawn, if (private) "a" else "no" });
+    }
+    if (ctx.judged == 0) ctx.skip();
+}
+
+/// DRAFT: The color the picture draws the strip `p` paints above the rows of a property or invoke node linked to no
+/// control in: the color most of its pixels other than black have, where enough do.
+fn stripDrawn(f: Framed, p: lw.geometry.Paint) ?u32 {
+    const o = p.object;
+    if (p.part != .fill or (o.kind != .property_node and o.kind != .invoke_node)) return null;
+    const linked = if (o.kind == .property_node) o.as.property_node.ddo_ref else o.as.invoke_node.ddo_ref;
+    if (linked != null or p.rect.top != o.area.top + 1) return null;
+    const painted = rgbOf(p.color) orelse return null;
+    if (painted != @backingInt(internal.rsrc.paint.stripKind(o))) return null;
+    var colors: [8]struct { c: u32 = 0, n: u32 = 0 } = @splat(.{});
+    var y: i64 = p.rect.top;
+    while (y < p.rect.bottom) : (y += 1) {
+        var x: i64 = p.rect.left;
+        while (x < p.rect.right) : (x += 1) {
+            const c = f.pic.at(x + f.ox, y + f.oy) orelse continue;
+            for (&colors) |*k| {
+                if (k.c == c or k.n == 0) {
+                    k.c = c;
+                    k.n += 1;
+                    break;
+                }
+            }
+        }
+    }
+    var drawn: u32 = 0;
+    var most: u32 = 0;
+    for (colors) |k| {
+        if (k.c != black and k.n > most) {
+            most = k.n;
+            drawn = k.c;
+        }
+    }
+    return if (most < least_samples) null else drawn;
 }
 
 fn terminalPicturePixels(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
@@ -3073,7 +3094,7 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_text_node_borders", .statement = "in a snippet whose picture frames its content, each fill of a formula or script node or of one of its terminals outside a disabled frame, the gray band and black line of its border, the frame of the title box `catalog.text_node_titles` gives its class, the ground of its code and the frame and ground of each terminal, is drawn mostly in its color, of the pixels of its rect that no later fill or text of the node or its terminals covers", .check = .{ .file = textNodeBorders } },
     .{ .name = "snippet_row_texts_stated", .statement = "in a snippet whose picture frames its content, each fill of a terminal or of a call of a shared library outside a disabled frame in which the picture draws text, `inked_least` pixels or more and fewer than half of those inside its edges in a color other than its own that no later row but a text row covers, lies under a text row of the paint list", .check = .{ .file = rowTextsStated }, .expect = .{ .documents = 2, .violations = 6, .reason = "a picture that draws a call of a shared library with other parameters and another label than its file stores; and the cell of the return value of a call drawn gray, which the paint list fills white" } },
     .{ .name = "snippet_control_refnum_grounds", .statement = "in a snippet whose picture frames its content, the inside of the box of each refnum to a control or another VI Server object under a constant outside a disabled frame is drawn in the background its largest chrome part stores: most of its pixels that no later row covers", .check = .{ .file = refnumGrounds }, .expect = .{ .documents = 4, .violations = 4, .reason = "refnums in an array constant drawn in a lighter yellow, and refnums whose VI Server class number sets bit 14 drawn in a light cyan, while their chrome stores the same yellow; the field that says so is not established" } },
-    .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws, each Bundle or Unbundle By Name node, each node that registers events and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row or another known way of it, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure and a polymorphic selector, mostly in its color or another known way of it, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 33, .violations = 106, .reason = "borders, lines and strips drawn in the colors of other sets, or in colors no stored field is found to give; nodes drawn gray, the cause not established; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures and polymorphic selectors drawn in other colors for causes not established" } },
+    .{ .name = "snippet_row_nodes_drawn", .statement = "in a snippet whose picture frames its content, each property, invoke, constructor, event data and expanded node, each call of a shared library, each local or global variable and VI Server Reference that `catalog.glyph_nodes` draws, each Bundle or Unbundle By Name node, each node that registers events and each node that grows is drawn as the paint list paints it: its border all in the color of its whole row or another known way of it, of an event data node its top row and right column mostly; and each fill of it but of a node that grows, and of an in-place element structure and a polymorphic selector, mostly in its color or another known way of it, of the pixels of its rect no later fill or row arrow of the object covers", .check = .{ .file = rowNodesDrawn }, .expect = .{ .documents = 32, .violations = 105, .reason = "borders, lines and strips drawn in the colors of other sets, or in colors no stored field is found to give; nodes drawn gray, the cause not established; nodes that grow drawn away from where they are stored or partly covered; a VI Server Reference to an image display drawn in the color of a picture; nodes linked to graphs, for whose type the table gives no color; shaded rows drawn otherwise; calls of shared libraries, in-place element structures and polymorphic selectors drawn in other colors for causes not established" } },
     .{ .name = "snippet_subdiagram_labels_under", .statement = "in a snippet whose picture frames its content, the selector of a structure outside a disabled frame that overlaps the backing of the label of a subdiagram is painted after it and drawn over it: fewer than half the pixels of the overlap are of the label's background", .check = .{ .file = subdiagramLabelsUnder } },
     .{ .name = "snippet_cluster_constant_shells", .statement = "in a snippet whose picture frames its content, each line the paint list paints around the elements of a cluster under a constant outside a disabled frame, at its edges and 2 pixels in from them, and of a cluster no wider than 40 pixels and no taller than 24 the white between and inside them, is drawn in its color: most of its pixels that no later row covers; and the picture of a cluster such a cluster a constant holds shows is drawn in its color: every pixel of its letters `g` that no later row covers", .check = .{ .file = clusterShells }, .expect = .{ .documents = 2, .violations = 17, .reason = "a snippet that draws a shell one step darker in a channel, and one that draws a cluster of an error in the olive of another set" } },
     .{ .name = "snippet_frame_backgrounds_drawn", .statement = "in a snippet whose picture frames its content, the interior of each structure, formula node and MATLAB script node that shows, wider and taller than 36 pixels, is drawn in the color the paint list paints it in, the background of the frame a structure shows or that behind the text of the node: most pixels of its rectangle 12 pixels in from its edges", .check = .{ .file = frameBackgrounds }, .expect = .{ .documents = 7, .violations = 7, .reason = "structures painted white that are drawn in colors no stored field is found to give" } },
@@ -3095,7 +3116,8 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_wire_margins", .statement = "in a snippet whose picture frames its content, each shown wire that is not broken and is drawn along its route is drawn over its margin, the fills the paint list paints of it before it: of the points `snippet_wire_looks` judges, at least 90 percent have the color of the fills in the row just outside each side of its band", .check = .{ .file = wireMargins }, .expect = .{ .documents = 50, .violations = 130, .reason = "wires with few points judged, beside which a few pixels of other drawing lie, such as pictures of terminals the paint list does not paint; and wires in frames drawn in a background the frame does not store, the cause not established" } },
     .{ .name = "snippet_event_nodes", .statement = "in a snippet whose picture frames its content, each node that registers events and each node on the border of an In Place Element structure by which a data value reference is read or written, outside a disabled frame, is drawn as the paint list paints it: of each fill of it or of its terminals, where 8 or more of its pixels lie under no later row but a fill of the same node, at least 90 percent have its color, and of each pattern every pixel of its letters under no such row has the letter's color, either or that color in a palette of six steps a channel", .check = .{ .file = eventNodes } },
     .{ .name = "snippet_call_library_cells", .statement = "in a snippet whose picture frames its content, each call of a shared library outside a disabled frame that shows the types of its parameters draws the line between its columns of cells and the picture `catalog.type_glyphs` gives for the type of each cell's terminal where the paint list paints them: every pixel of the line, and of the letters of each picture, under no later row, in its color or that color in a palette of six steps a channel", .check = .{ .file = callCells }, .expect = .{ .documents = 2, .violations = 26, .reason = "pictures of types drawn in other letters, with a light yellow line on either side of the line between the columns; and a picture whose nodes lie away from where the file places them" } },
-    .{ .name = "snippet_node_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of each property or invoke node linked to no control is drawn in the color `catalog.strip_items` gives the kind of its items: the color most of its pixels other than black have, where 8 or more do, is that color or another known way of it, or that color in a palette of six steps a channel", .check = .{ .file = nodeStrips }, .expect = .{ .documents = 21, .violations = 39, .reason = "strips drawn white, of nodes of classes such as those of instrument drivers and of .NET and ActiveX, the cause not established; strips drawn in the yellows of other color sets; and nodes whose items the table does not list, each shown only beside items not shown alone" } },
+    .{ .name = "snippet_node_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of each property or invoke node linked to no control is drawn in the color `catalog.strip_items` gives the kind of its items: the color most of its pixels other than black have, where 8 or more do, is that color or another known way of it, or that color in a palette of six steps a channel", .check = .{ .file = nodeStrips }, .expect = .{ .documents = 20, .violations = 38, .reason = "strips drawn white, of nodes of classes such as those of instrument drivers and of .NET and ActiveX, the cause not established; strips drawn in the yellows of other color sets; and nodes whose items the table does not list, each shown only beside items not shown alone" } },
+    .{ .name = "snippet_private_strips", .statement = "in a snippet whose picture frames its content, the strip above the rows of a property or invoke node linked to no control is drawn tan, or in another known way of tan, exactly when the node holds an item `catalog.strip_items` states private", .check = .{ .file = privateStrips } },
     .{ .name = "snippet_terminal_picture_pixels", .statement = "in a snippet whose picture frames its content, each picture outside a disabled frame of a terminal on the border of a structure that `catalog.terminal_pictures` composes is drawn as the paint list paints it: of the pixels of its area no later row covers, where there are 8 or more, at least 90 percent have the color its pattern gives them, or the fill where the pattern leaves them, or that color in a palette of six steps a channel", .check = .{ .file = terminalPicturePixels }, .expect = .{ .documents = 20, .violations = 29, .reason = "terminals drawn in the colors of another set; terminals beneath other drawing in the picture, a picture pasted over the structure and drawing at the edge of pictures that crop it" } },
     .{ .name = "snippet_file_images", .statement = "in a snippet whose picture frames its content, each image the paint list draws a decoration with, one the file holds in PNG form, is drawn as the file holds it: of its pixels no later row covers, where there are 8 or more, at least 90 percent have the color of that pixel of the image over white", .check = .{ .file = fileImages } },
     .{ .name = "snippet_wire_lines", .statement = "in a snippet whose picture frames its content, each shown wire drawn along its route over whose margin the paint list paints fills of other colors, the lines and the gray rows of a typed refnum around the look of the value it refers to and the two lines of a waveform, is drawn with them: of the rows of its band at the points `snippet_wire_looks` judges that such a fill paints, at least 90 percent show its color, or that color in a palette of six steps a channel", .check = .{ .file = wireLines }, .expect = .{ .documents = 4, .violations = 18, .reason = "a data value reference to a LabVIEW class, whose rows inside its lines are drawn in the color of a refnum; queues of arrays of numbers drawn in lines of the color of the number, the cause not established; and wires beside which other drawing lies" } },

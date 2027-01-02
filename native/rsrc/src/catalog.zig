@@ -3733,26 +3733,30 @@ test wire_bands {
     for (wire_bands, 0..) |b, k| try std.testing.expectEqual(k, @backingInt(b.look));
 }
 
-// TODO: which kinds of item LabVIEW draws each color for is not established; the kinds are named by color.
+// TODO: which kind of item LabVIEW draws the cyan strip for is not established; it is named by its color.
 /// DRAFT: The kinds of item of a property or invoke node by which LabVIEW colors the strip above the node's rows,
-/// each in its color 0xRRGGBB.
-pub const StripKind = enum(u32) { ordinary = 0xffffcc, tan = 0xd1bb80, cyan = 0xccffff };
+/// each in its color 0xRRGGBB: a private property or method draws it tan.
+pub const StripKind = enum(u32) { ordinary = 0xffffcc, private = 0xd1bb80, cyan = 0xccffff };
 
 /// DRAFT: An item of a property or invoke node whose strip LabVIEW colors other than an ordinary one: of the class
 /// `class` the node names, the property `item` of code `code`, or where `item` is empty the method `method`.
 pub const StripItem = struct { class: []const u8, item: []const u8 = "", code: i32 = 0, method: []const u8 = "", kind: StripKind };
 
-// TODO: incomplete; it holds only the items that pictures show alone in a node or beside items shown ordinary.
-/// DRAFT: The items the pictures of snippets show in a strip other than an ordinary one; an item not listed is
-/// ordinary.
+// TODO: incomplete; an item not listed is taken as ordinary until a source states its scope. The private scope of
+// `PackedLibrary`, `Get Pal Menu Info`, `Populate Provider Tree` and `ResolveSymbolicPaths` is stated by no source,
+// only by the tan strip pictures draw for them; the cyan items are those pictures show alone in a node.
+/// DRAFT: The items whose strip is other than an ordinary one: the private properties and methods, and the items
+/// pictures show in a cyan strip.
 pub const strip_items = [_]StripItem{
-    .{ .class = "App", .item = "App.LVTarget", .code = 131, .kind = .tan },
-    .{ .class = "App", .item = "App.SearchPaths", .code = 88, .kind = .tan },
-    .{ .class = "Library", .item = "PackedLibrary", .code = 901069882, .kind = .tan },
-    .{ .class = "App", .method = "Get Pal Menu Info", .kind = .tan },
-    .{ .class = "Project", .method = "Populate Provider Tree", .kind = .tan },
-    .{ .class = "LVTarget", .method = "ResolveSymbolicPaths", .kind = .tan },
-    .{ .class = "VI", .method = "Fake Exec State", .kind = .tan },
+    .{ .class = "App", .item = "App.VerLVFmt", .code = 0x37, .kind = .private },
+    .{ .class = "App", .item = "App.SearchPaths", .code = 0x58, .kind = .private },
+    .{ .class = "App", .item = "App.LVTarget", .code = 0x83, .kind = .private },
+    .{ .class = "App", .item = "App.VersionYearNumberOnly", .code = 0x109, .kind = .private },
+    .{ .class = "VI", .method = "Fake Exec State", .kind = .private },
+    .{ .class = "Library", .item = "PackedLibrary", .code = 901069882, .kind = .private },
+    .{ .class = "App", .method = "Get Pal Menu Info", .kind = .private },
+    .{ .class = "Project", .method = "Populate Provider Tree", .kind = .private },
+    .{ .class = "LVTarget", .method = "ResolveSymbolicPaths", .kind = .private },
     .{ .class = "TopLvlDiag", .item = "Color", .code = 104290304, .kind = .cyan },
     .{ .class = "VI", .item = "Diagram", .code = 572, .kind = .cyan },
     .{ .class = "FLoop", .item = "Bounds Rect", .code = 103983114, .kind = .cyan },
