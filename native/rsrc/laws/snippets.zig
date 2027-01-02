@@ -187,7 +187,7 @@ pub fn inForm(p: lw.geometry.Paint, form: lw.catalog.Form) lw.geometry.Paint {
     if (form.part == .pattern) {
         const t = lw.catalog.patterns[form.other];
         q.rect = .{ .left = left, .top = top, .right = left + t.width, .bottom = top + t.height() };
-        q.target_rect = q.rect;
+        q.origin = .{ .v = top, .h = left };
         return q;
     }
     const size = png.size(lw.catalog.pictures[form.other].items()).?;
@@ -832,7 +832,7 @@ fn callCells(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.D
                 for (paints[k + 1 ..]) |q| {
                     if (x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :px;
                 }
-                const want = if (p.part == .fill) rgbOf(p.color) orelse continue else if (lw.catalog.patterns[p.icon].letterAt(x - p.target_rect.left, y - p.target_rect.top) == 'g') rgbOf(p.color) orelse continue else continue;
+                const want = if (p.part == .fill) rgbOf(p.color) orelse continue else if (lw.catalog.patterns[p.icon].letterAt(x - p.origin.h, y - p.origin.v) == 'g') rgbOf(p.color) orelse continue else continue;
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -868,7 +868,7 @@ fn eventNodes(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
                     const mine = q.object == node or q.object.owner == node;
                     if ((!mine or q.part != .fill) and x >= q.rect.left and x < q.rect.right and y >= q.rect.top and y < q.rect.bottom) continue :px;
                 }
-                const want: u32 = if (pat) |t| letterInk(t.letterAt(x - p.target_rect.left, y - p.target_rect.top), rgbOf(p.color) orelse black) orelse continue else rgbOf(p.color) orelse continue;
+                const want: u32 = if (pat) |t| letterInk(t.letterAt(x - p.origin.h, y - p.origin.v), rgbOf(p.color) orelse black) orelse continue else rgbOf(p.color) orelse continue;
                 seen += 1;
                 if (showsColor(f.pic.at(x + f.ox, y + f.oy), want)) agree += 1;
             }
@@ -1994,7 +1994,7 @@ fn boxLetters(rows: []const lw.geometry.Paint, color: u32) struct { letters: [te
                     out.letters[at] = 'm';
                     continue;
                 }
-                switch (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.target_rect.left, y - glyph.target_rect.top)) {
+                switch (lw.catalog.patterns[glyph.icon].letterAt(x - glyph.origin.h, y - glyph.origin.v)) {
                     'g' => out.letters[at] = if (rgbOf(glyph.color) == color) 'g' else 'm',
                     'l' => {
                         out.letters[at] = 'L';
@@ -2315,7 +2315,7 @@ const Phases = struct {
                         while (y < p.rect.bottom) : (y += 1) {
                             var x: i64 = p.rect.left;
                             while (x < p.rect.right) : (x += 1) {
-                                const letter = std.mem.findScalar(u8, " #.g", pat.letterAt(x + dx - p.target_rect.left, y + dy - p.target_rect.top)).?;
+                                const letter = std.mem.findScalar(u8, " #.g", pat.letterAt(x + dx - p.origin.h, y + dy - p.origin.v)).?;
                                 const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
                                 if (letter == 3) if (rgbOf(p.color)) |ink| if (!near(drawn, ink)) continue;
                                 for (&held[letter]) |*h| {
@@ -2397,7 +2397,7 @@ const Composed = struct {
                         .pattern => c: {
                             const p = lw.catalog.patterns[r.icon];
                             const phase = if (p.unstored_phase) phases.at else .{ 0, 0 };
-                            const letter = p.letterAt(x + phase[0] - r.target_rect.left, y + phase[1] - r.target_rect.top);
+                            const letter = p.letterAt(x + phase[0] - r.origin.h, y + phase[1] - r.origin.v);
                             if (tones and letter == 'm') break :c lw.catalog.towardWhite(ink, lw.catalog.pattern_mid_tone);
                             if (tones and letter == 'l') break :c lw.catalog.towardWhite(ink, lw.catalog.pattern_light_tone);
                             break :c letterInk(letter, ink) orelse continue;
@@ -3051,12 +3051,12 @@ pub const laws = [_]law.Spec{
     .{ .name = "snippet_coercion_dots", .statement = "in a snippet whose picture frames its content, a terminal of a frame that shows that a wire meets is drawn with a coercion dot inside its area exactly where it is coerced and its wire carries no subarray or substring whose elements are those of the type of the part it holds: a triangle of red pointing in from one side, 6 or 4 pixels along it", .check = .{ .file = coercionDotted }, .expect = .{ .documents = 14, .violations = 28, .reason = "snippets that draw no coercion dot or draw it elsewhere; terminals of calls of shared libraries; a panel terminal shown as an icon, whose dot is drawn otherwise; and the source side of a case tunnel, which shares the area of its coerced sink side" } },
 };
 
-/// DRAFT: The shaft and the head of the outline `catalog.attachment_arrow` gives an arrow between the two pixels of
-/// `at`, as quadrilaterals in heap coordinates; null where the pixels coincide.
-fn arrowOutline(at: Rect) ?[2][4][2]f64 {
+/// DRAFT: The shaft and the head of the outline `catalog.attachment_arrow` gives an arrow from pixel `tail` to pixel
+/// `head`, as quadrilaterals in heap coordinates; null where the pixels coincide.
+fn arrowOutline(tail: lw.tree.Point, head: lw.tree.Point) ?[2][4][2]f64 {
     const a = lw.catalog.attachment_arrow;
-    const foot = [2]f64{ @as(f64, @floatFromInt(at.left)) + 0.5, @as(f64, @floatFromInt(at.top)) + 0.5 };
-    const tip = [2]f64{ @as(f64, @floatFromInt(at.right)) + 0.5, @as(f64, @floatFromInt(at.bottom)) + 0.5 };
+    const foot = [2]f64{ @as(f64, @floatFromInt(tail.h)) + 0.5, @as(f64, @floatFromInt(tail.v)) + 0.5 };
+    const tip = [2]f64{ @as(f64, @floatFromInt(head.h)) + 0.5, @as(f64, @floatFromInt(head.v)) + 0.5 };
     const n = std.math.hypot(tip[0] - foot[0], tip[1] - foot[1]);
     if (n == 0) return null;
     const along = [2]f64{ (tip[0] - foot[0]) / n, (tip[1] - foot[1]) / n };
@@ -3124,8 +3124,8 @@ fn attachmentArrows(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
     defer built.deinit(ctx.gpa);
     const scene = built.scene(ctx.gpa, f.pic, paints);
     for (paints, 0..) |p, k| {
-        if (p.part != .arrow or !visible(p.object)) continue;
-        const outline = arrowOutline(p.target_rect) orelse continue;
+        if (!visible(p.object)) continue;
+        const outline = arrowOutline(p.tail, p.tip) orelse continue;
         var lo: [2]f64 = outline[0][0];
         var hi: [2]f64 = lo;
         for (outline) |poly| for (poly) |v| for (0..2) |i| {
@@ -3151,7 +3151,7 @@ fn attachmentArrows(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
         }
         if (inked == 0) continue;
         ctx.judged += 1;
-        if (faint != 0 or pale != 0) ctx.fail("the arrow of label {d} stated from {d},{d} to {d},{d} draws ink at {d} pixels outside its outline and leaves {d} of the {d} pixels it covers wholly lighter than half", .{ p.object.oid, p.target_rect.left, p.target_rect.top, p.target_rect.right, p.target_rect.bottom, faint, pale, inked });
+        if (faint != 0 or pale != 0) ctx.fail("the arrow of label {d} stated from {d},{d} to {d},{d} draws ink at {d} pixels outside its outline and leaves {d} of the {d} pixels it covers wholly lighter than half", .{ p.object.oid, p.tail.h, p.tail.v, p.tip.h, p.tip.v, faint, pale, inked });
     }
     if (ctx.judged == 0) ctx.skip();
 }

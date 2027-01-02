@@ -732,7 +732,7 @@
    {"name":"icon","value":6,"doc":"the square in which a call of an Express VI drawn expanded draws the icon of the VI it calls, `rect`, which its express part stores"},
    {"name":"function_icon","value":7,"doc":"a node of a built-in function drawn as the picture `icon` at its size at the top left of `rect`, in place of its whole row"},
    {"name":"picture","value":8,"doc":"the picture `icon` of `catalog.pictures` at the top left of `rect`: that of the control of a panel terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI Server Reference"},
-   {"name":"pattern","value":9,"doc":"the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g` in `color`"},
+   {"name":"pattern","value":9,"doc":"the letters of `icon` of `catalog.patterns` repeated over `rect` from `origin`, `g` in `color`"},
    {"name":"image","value":10,"doc":"the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size"}]},
   {"kind":"enum","name":"Region","c_name":"lw_region","backing":"u16","bits":16,"open":true,"doc":"The language of the LabVIEW that saved a file.","values":[
    {"name":"us","value":0},
@@ -1547,7 +1547,7 @@
    {"name":"obj_flags","type":"u32","offset":4},
    {"name":"obj_flags_mask","type":"u32","offset":8},
    {"name":"png","type":{"slice":"u8"},"offset":16}]},
-  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.","members":[
+  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from its `origin`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.","members":[
    {"name":"width","type":"u8","offset":0},
    {"name":"letters","type":"text","offset":8},
    {"name":"slant","type":"bool","offset":24,"doc":"one row of letters, each row of pixels below another taking it from a column further right"},
@@ -1985,13 +1985,16 @@
    {"name":"type_desc_index","type":{"pointer":{"pointer":{"ref":"Type"}},"nullable":true},"offset":64},
    {"name":"as","type":{"ref":"ObjectAs"},"offset":72,"tag":"kind","doc":"the member `kind` names, the object's members of its kind; a null pointer for kind `other`"},
    {"name":"rest","type":{"slice":{"ref":"Field"}},"offset":80,"doc":"the fields no member holds, in the order the file stores them"}]},
+  {"kind":"struct","name":"Point","c_name":"lw_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
+   {"name":"v","type":"i16","offset":0},
+   {"name":"h","type":"i16","offset":2}]},
   {"kind":"struct","name":"Color","c_name":"lw_color","size":5,"align":1,"doc":"A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system colors; in a member of an object or record that stores no such field, the default of its class.","members":[
    {"name":"kind","type":{"ref":"ColorKind"},"offset":0},
    {"name":"red","type":"u8","offset":1},
    {"name":"green","type":"u8","offset":2},
    {"name":"blue","type":"u8","offset":3},
    {"name":"index","type":"u8","offset":4,"doc":"of a system color, its index"}]},
-  {"kind":"struct","name":"Paint","c_name":"lw_paint","size":80,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
+  {"kind":"struct","name":"Paint","c_name":"lw_paint","size":88,"align":8,"doc":"One thing a viewer paints of a heap: an object, or one part of it, where it lies, in the order of the list that holds it.","members":[
    {"name":"object","type":{"pointer":{"ref":"Object"}},"offset":0},
    {"name":"part","type":{"ref":"PaintPart"},"offset":8},
    {"name":"icon","type":"u16","offset":10,"doc":"of a function icon, the row of `catalog.function_icons` it draws; of a picture, that of `catalog.pictures`; of a pattern, that of `catalog.patterns`; of a wire, that of `catalog.wire_bands` for the look it is drawn in"},
@@ -1999,10 +2002,14 @@
    {"name":"rect","type":{"ref":"Rect"},"offset":16,"doc":"where it lies: the object's area, but where the flags or the part say the row paints something else of it; of an object under a constant, the box of the control beside its label; of a wire, empty"},
    {"name":"wire","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":24,"doc":"of a wire terminal, and of a row of its box in the color of its value, the wire whose color it takes"},
    {"name":"target","type":{"pointer":{"ref":"Object"},"nullable":true},"offset":32,"doc":"of an arrow, the object it points at"},
-   {"name":"target_rect","type":{"ref":"Rect"},"offset":40,"doc":"of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in"},
-   {"name":"element","type":"u32","offset":48,"doc":"of the text of the display of a numeric an array under a constant holds as its element, in its cell or a further one, the place in the constant's value, its elements in row-major order, of the element the cell shows, past the last where it shows none; of the text of the display of an index of such an array, the index it shows"},
-   {"name":"text","type":"text","offset":56,"doc":"of a text row, the text it shows where the paint list names it: the text of a label or part, the class the strip of a property or invoke node names, the name of a row's terminal or of the event the row registers, the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where the row shows the value of a constant, or where the label names no text"},
-   {"name":"color","type":{"ref":"Color"},"offset":72,"doc":"the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of a formula or script node, or of the body of another object; the default where the row takes none"}]},
+   {"name":"origin","type":{"ref":"Point"},"offset":40,"doc":"of a pattern, the pixel from which its letters repeat"},
+   {"name":"tail","type":{"ref":"Point"},"offset":44,"doc":"of an arrow, the pixel its shaft starts at, of the outline `catalog.attachment_arrow` gives"},
+   {"name":"tip","type":{"ref":"Point"},"offset":48,"doc":"of an arrow, the pixel of its tip"},
+   {"name":"band_top","type":"i16","offset":52,"doc":"of a wire, the first row across its route of the band it draws in"},
+   {"name":"band_bottom","type":"i16","offset":54,"doc":"of a wire, the last row across its route of the band it draws in"},
+   {"name":"element","type":"u32","offset":56,"doc":"of the text of the display of a numeric an array under a constant holds as its element, in its cell or a further one, the place in the constant's value, its elements in row-major order, of the element the cell shows, past the last where it shows none; of the text of the display of an index of such an array, the index it shows"},
+   {"name":"text","type":"text","offset":64,"doc":"of a text row, the text it shows where the paint list names it: the text of a label or part, the class the strip of a property or invoke node names, the name of a row's terminal or of the event the row registers, the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty where the row shows the value of a constant, or where the label names no text"},
+   {"name":"color","type":{"ref":"Color"},"offset":80,"doc":"the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its letters `g`; of a wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole row, that of the border of a node drawn as rows, of the interior of a structure, of the background of a formula or script node, or of the body of another object; the default where the row takes none"}]},
   {"kind":"struct","name":"TextRecord","c_name":"lw_text_record","size":96,"align":8,"doc":"A text of the front panel or block diagram of a file of LabVIEW 8.5 or earlier, which a label or a part names by id.","members":[
    {"name":"id","type":"i32","offset":0},
    {"name":"unknown_0","type":"u32","offset":4},
@@ -2072,9 +2079,6 @@
    {"name":"unknown_words","type":{"array":"u32","len":4},"offset":120},
    {"name":"font","type":"text","offset":136,"doc":"the name of a font"},
    {"name":"unknown_end","type":{"array":"u8","len":5},"offset":152}]},
-  {"kind":"struct","name":"Point","c_name":"lw_point","size":4,"align":2,"doc":"A point, vertical first as LabVIEW orders it.","members":[
-   {"name":"v","type":"i16","offset":0},
-   {"name":"h","type":"i16","offset":2}]},
   {"kind":"union","name":"ValueAs","c_name":"lw_value_as","size":16,"align":8,"members":[
    {"name":"number","type":"i32","tags":[0]},
    {"name":"boolean","type":"bool","tags":[1]},

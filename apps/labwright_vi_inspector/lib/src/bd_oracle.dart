@@ -102,9 +102,9 @@ BdRenderStyle derivePictureStyle({
         final tall = pattern.slant ? 1 : letters.length ~/ w;
         final r = item.rect;
         for (var y = r.top; y < r.bottom; y++) {
-          final ty = y + dy - item.targetRect.top;
+          final ty = y + dy - item.origin.v;
           for (var x = r.left; x < r.right; x++) {
-            final tx = x + dx - item.targetRect.left;
+            final tx = x + dx - item.origin.h;
             final letter = pattern.slant
                 ? letters[(tx + ty) % w]
                 : letters[ty % tall * w + tx % w];
@@ -148,7 +148,8 @@ GlobalHatchOffset _penPhase(BdScene scene, int? Function(int, int) reference) {
           item.object.wire != null &&
           LwWireLook.of(item.icon) == LwWireLook.pens &&
           bdWireClass(item.object)?.join(':') == kBdRootClass)
-        for (final g in item.object.wire!.segments) (item.targetRect, g),
+        for (final g in item.object.wire!.segments)
+          ((top: item.bandTop, bottom: item.bandBottom), g),
   ];
   if (runs.isEmpty) return kNoHatchOffset;
   var best = -1;

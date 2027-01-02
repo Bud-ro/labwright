@@ -1315,10 +1315,10 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  /// The letters of a pattern repeated over the rect of [item] from the top left of its target rect, moved by the
-  /// phase [style] gives where the file stores none, each row drawn as runs of one color.
+  /// The letters of a pattern repeated over the rect of [item] from its origin, moved by the phase [style] gives
+  /// where the file stores none, each row drawn as runs of one color.
   void _paintPattern(Canvas canvas, LwPaint item) {
-    final r = item.rect, t = item.targetRect;
+    final r = item.rect, t = item.origin;
     _paintLetters(
       canvas,
       item,
@@ -1329,8 +1329,8 @@ class BdDiagramPainter extends CustomPainter {
         r.right.toDouble(),
         r.bottom.toDouble(),
       ),
-      t.left,
-      t.top,
+      t.h,
+      t.v,
     );
   }
 
@@ -1831,7 +1831,7 @@ class BdDiagramPainter extends CustomPainter {
   void _drawPens(Canvas canvas, LwPaint item, SceneObject object) {
     final pens =
         classPens[bdWireClass(item.object)?.join(':')] ?? kBdDefaultPens;
-    final top = item.targetRect.top, bottom = item.targetRect.bottom;
+    final top = item.bandTop, bottom = item.bandBottom;
     final ox = origin.dx.round(), oy = origin.dy.round();
     final segments = item.object.wire!.segments;
     final paints = <int, Paint>{};
@@ -2198,15 +2198,14 @@ class _ViImageStrip extends StatelessWidget {
 }
 
 /// The shaft and the head of the attachment arrow [item], as polygons in heap coordinates: the shaft between the
-/// middles of the two pixels its target rect names, stopped short of the tip, and the head at the tip, of the
+/// middles of its tail and tip pixels, stopped short of the tip, and the head at the tip, of the
 /// outline the catalog gives in quarter pixels; null where the two pixels coincide.
 ({List<Offset> shaft, List<Offset> head})? attachmentArrowOutline(
   LwPaint item,
 ) {
   final a = lwCatalog.attachmentArrow;
-  final ends = item.targetRect;
-  final foot = Offset(ends.left + 0.5, ends.top + 0.5);
-  final tip = Offset(ends.right + 0.5, ends.bottom + 0.5);
+  final foot = Offset(item.tail.h + 0.5, item.tail.v + 0.5);
+  final tip = Offset(item.tip.h + 0.5, item.tip.v + 0.5);
   final span = tip - foot;
   if (span.distance == 0) return null;
   final along = span / span.distance, across = Offset(-along.dy, along.dx);

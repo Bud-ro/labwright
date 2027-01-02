@@ -2529,7 +2529,7 @@ pub fn viServerClass(id: u16) ?[]const u8 {
     return null;
 }
 
-/// DRAFT: A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
+/// DRAFT: A picture of letters a paint row draws over its rect, repeated from its `origin`, or
 /// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black,
 /// `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the
 /// tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.

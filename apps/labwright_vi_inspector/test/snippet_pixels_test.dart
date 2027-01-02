@@ -383,17 +383,15 @@ String _zoneOf(LwPaint p, int x, int y) {
       : 'inside';
 }
 
-/// What lies under heap point [x], [y] where no row of [paint] does: `arrow line` within 3 pixels of the line between
-/// the two pixels an arrow row names; else the smallest object whose area, or
+/// What lies under heap point [x], [y] where no row of [paint] does: `arrow line` within 3 pixels of the line from
+/// the tail to the tip of an arrow row; else the smallest object whose area, or
 /// whose terminal's area, holds the point, painted or not, as its class, the class of its owner, where the point lies
 /// in its area as [_zoneOf] names it, and whether any row of [paint] is of it; else the same of the nearest such
 /// object within 8 pixels, its zone `near2` or `near8`; `-` where none is.
 String _beneath(DiagramScene table, List<LwPaint> paint, int x, int y) {
   for (final p in paint) {
-    if (p.part != LwPaintPart.arrow) continue;
-    final t = p.targetRect;
-    final ax = t.left + 0.5, ay = t.top + 0.5;
-    final bx = t.right + 0.5, by = t.bottom + 0.5;
+    final ax = p.tail.h + 0.5, ay = p.tail.v + 0.5;
+    final bx = p.tip.h + 0.5, by = p.tip.v + 0.5;
     final dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
     if (len == 0) continue;
     final u = (((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / len).clamp(
@@ -480,9 +478,8 @@ Uint8List _mask(
     _ => true,
   };
   for (final p in paint) {
-    if (p.part == LwPaintPart.arrow) {
-      final outline = attachmentArrowOutline(p);
-      if (outline == null) continue;
+    final outline = attachmentArrowOutline(p);
+    if (outline != null) {
       final all = [...outline.shaft, ...outline.head];
       final l = all.map((o) => o.dx).reduce(math.min).floor();
       final t = all.map((o) => o.dy).reduce(math.min).floor();
@@ -512,13 +509,12 @@ Uint8List _mask(
     if (p.part == LwPaintPart.whole &&
         p.object.wire != null &&
         ownPens(p.object)) {
-      final band = p.targetRect;
       for (final g in p.object.wire!.segments) {
         box(
-          math.min(g.from.h, g.to.h) + band.top,
-          math.min(g.from.v, g.to.v) + band.top,
-          math.max(g.from.h, g.to.h) + band.bottom + 1,
-          math.max(g.from.v, g.to.v) + band.bottom + 1,
+          math.min(g.from.h, g.to.h) + p.bandTop,
+          math.min(g.from.v, g.to.v) + p.bandTop,
+          math.max(g.from.h, g.to.h) + p.bandBottom + 1,
+          math.max(g.from.v, g.to.v) + p.bandBottom + 1,
         );
       }
     }

@@ -120,10 +120,16 @@ pub const Paint = extern struct {
     wire: ?*const Object = null,
     /// DRAFT: of an arrow, the object it points at
     target: ?*const Object = null,
-    /// DRAFT: of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
-    /// tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its letters
-    /// repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band it draws in
-    target_rect: Rect = .{},
+    /// DRAFT: of a pattern, the pixel from which its letters repeat
+    origin: Point = .{},
+    /// DRAFT: of an arrow, the pixel its shaft starts at, of the outline `catalog.attachment_arrow` gives
+    tail: Point = .{},
+    /// DRAFT: of an arrow, the pixel of its tip
+    tip: Point = .{},
+    /// DRAFT: of a wire, the first row across its route of the band it draws in
+    band_top: i16 = 0,
+    /// DRAFT: of a wire, the last row across its route of the band it draws in
+    band_bottom: i16 = 0,
     /// DRAFT: of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
     /// further one, the place in the constant's value, its elements in row-major order, of the element the cell shows,
     /// past the last where it shows none; of the text of the display of an index of such an array, the index it shows
@@ -167,7 +173,7 @@ pub const Paint = extern struct {
         /// terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
         /// Server Reference
         picture,
-        /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`,
+        /// DRAFT: the letters of `icon` of `catalog.patterns` repeated over `rect` from `origin`,
         /// `g` in `color`
         pattern,
         /// DRAFT: the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size

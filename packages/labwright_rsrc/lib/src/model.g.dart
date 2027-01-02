@@ -1665,8 +1665,7 @@ enum LwPaintPart {
   /// Server Reference
   picture,
 
-  /// the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
-  /// in `color`
+  /// the letters of `icon` of `catalog.patterns` repeated over `rect` from `origin`, `g` in `color`
   pattern,
 
   /// the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
@@ -4194,11 +4193,11 @@ final class LwCatalogPatternStruct extends Struct {
   external bool unstoredPhase;
 }
 
-/// A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
-/// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
-/// black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color
-/// of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the
-/// way to white, and ` ` leaving the pixel.
+/// A picture of letters a paint row draws over its rect, repeated from its `origin`, or where
+/// `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black,
+/// `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the
+/// row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to
+/// white, and ` ` leaving the pixel.
 final class LwCatalogPattern extends LwView {
   LwCatalogPattern._(super.address, super.owner) : super._();
 
@@ -4524,7 +4523,7 @@ final class LwPanel extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the front panel, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 80, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 88, LwPaint._, _owner);
 
   /// the title of the front panel's window; empty when the window shows the VI's name
   String get windowTitle => _text(address + 24);
@@ -4570,7 +4569,7 @@ final class LwDiagram extends LwView {
   LwObject? get root => _maybe(_ptr(address), (p) => LwObject._(p, _owner));
 
   /// Computed by parse: what a viewer paints of the block diagram, in the order to paint it
-  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 80, LwPaint._, _owner);
+  List<LwPaint> get paint => LwSlice<LwPaint>._(address + 8, 88, LwPaint._, _owner);
 
   /// what the block diagram links to
   List<LwLink> get links => LwSlice<LwLink>._(address + 24, 64, LwLink._, _owner);
@@ -6709,6 +6708,24 @@ final class LwObject extends LwView {
   ];
 }
 
+final class LwPointStruct extends Struct {
+  @Int16()
+  external int v;
+  @Int16()
+  external int h;
+}
+
+/// A point, vertical first as LabVIEW orders it.
+final class LwPoint extends LwView {
+  LwPoint._(super.address, super.owner) : super._();
+
+  int get v => _i16(address);
+  int get h => _i16(address + 2);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
+}
+
 final class LwColorStruct extends Struct {
   @Uint8()
   external int kind;
@@ -6756,7 +6773,13 @@ final class LwPaintStruct extends Struct {
   external LwRectStruct rect;
   external Pointer<LwObjectStruct> wire;
   external Pointer<LwObjectStruct> target;
-  external LwRectStruct targetRect;
+  external LwPointStruct origin;
+  external LwPointStruct tail;
+  external LwPointStruct tip;
+  @Int16()
+  external int bandTop;
+  @Int16()
+  external int bandBottom;
   @Uint32()
   external int element;
   external LwSliceStruct text;
@@ -6787,29 +6810,38 @@ final class LwPaint extends LwView {
   /// of an arrow, the object it points at
   LwObject? get target => _maybe(_ptr(address + 32), (p) => LwObject._(p, _owner));
 
-  /// of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
-  /// tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its
-  /// letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band
-  /// it draws in
-  LwRect get targetRect => LwRect._(address + 40, _owner);
+  /// of a pattern, the pixel from which its letters repeat
+  LwPoint get origin => LwPoint._(address + 40, _owner);
+
+  /// of an arrow, the pixel its shaft starts at, of the outline `catalog.attachment_arrow` gives
+  LwPoint get tail => LwPoint._(address + 44, _owner);
+
+  /// of an arrow, the pixel of its tip
+  LwPoint get tip => LwPoint._(address + 48, _owner);
+
+  /// of a wire, the first row across its route of the band it draws in
+  int get bandTop => _i16(address + 52);
+
+  /// of a wire, the last row across its route of the band it draws in
+  int get bandBottom => _i16(address + 54);
 
   /// of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
   /// further one, the place in the constant's value, its elements in row-major order, of the element the cell
   /// shows, past the last where it shows none; of the text of the display of an index of such an array, the
   /// index it shows
-  int get element => _u32(address + 48);
+  int get element => _u32(address + 56);
 
   /// of a text row, the text it shows where the paint list names it: the text of a label or part, the class the
   /// strip of a property or invoke node names, the name of a row's terminal or of the event the row registers,
   /// the name of the member a By Name terminal names, or the name of a node `catalog.glyph_nodes` draws; empty
   /// where the row shows the value of a constant, or where the label names no text
-  String get text => _text(address + 56);
+  String get text => _text(address + 64);
 
   /// the color the row paints in: of a fill or a text, its ink, and of a pattern, that of its letters `g`; of a
   /// wire or a wire terminal, that `catalog.type_colors` gives for the value the wire carries; of a whole row,
   /// that of the border of a node drawn as rows, of the interior of a structure, of the background of a formula
   /// or script node, or of the body of another object; the default where the row takes none
-  LwColor get color => LwColor._(address + 72, _owner);
+  LwColor get color => LwColor._(address + 80, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -6820,7 +6852,11 @@ final class LwPaint extends LwView {
     ('rect', _ref('Rect', rect)),
     ('wire', _ref('Object', wire)),
     ('target', _ref('Object', target)),
-    ('target_rect', _ref('Rect', targetRect)),
+    ('origin', _ref('Point', origin)),
+    ('tail', _ref('Point', tail)),
+    ('tip', _ref('Point', tip)),
+    ('band_top', bandTop),
+    ('band_bottom', bandBottom),
     ('element', element),
     ('text', text),
     ('color', _ref('Color', color)),
@@ -7194,24 +7230,6 @@ final class LwIconEdit extends LwView {
     ('font', font),
     ('unknown_end', unknownEnd),
   ];
-}
-
-final class LwPointStruct extends Struct {
-  @Int16()
-  external int v;
-  @Int16()
-  external int h;
-}
-
-/// A point, vertical first as LabVIEW orders it.
-final class LwPoint extends LwView {
-  LwPoint._(super.address, super.owner) : super._();
-
-  int get v => _i16(address);
-  int get h => _i16(address + 2);
-
-  /// The name and value of each member, as [LwRef.memberValues] gives them.
-  List<(String, Object?)> get memberValues => [('v', v), ('h', h)];
 }
 
 final class LwValueAsUnion extends Union {
@@ -10284,6 +10302,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'LlbListing' => LwLlbListing._(address, owner).memberValues,
   'LlbMember' => LwLlbMember._(address, owner).memberValues,
   'Object' => LwObject._(address, owner).memberValues,
+  'Point' => LwPoint._(address, owner).memberValues,
   'Color' => LwColor._(address, owner).memberValues,
   'Paint' => LwPaint._(address, owner).memberValues,
   'TextRecord' => LwTextRecord._(address, owner).memberValues,
@@ -10298,7 +10317,6 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
   'MetafileRecord' => LwMetafileRecord._(address, owner).memberValues,
   'FlatClass' => LwFlatClass._(address, owner).memberValues,
   'IconEdit' => LwIconEdit._(address, owner).memberValues,
-  'Point' => LwPoint._(address, owner).memberValues,
   'Value' => LwValue._(address, owner).memberValues,
   'Field' => LwField._(address, owner).memberValues,
   'Bookmark' => LwBookmark._(address, owner).memberValues,
@@ -10497,6 +10515,7 @@ Map<String, int> get lwStructSizes => {
   'ObjectFlags': sizeOf<LwObjectFlagsUnion>(),
   'ObjectAs': sizeOf<LwObjectAsUnion>(),
   'Object': sizeOf<LwObjectStruct>(),
+  'Point': sizeOf<LwPointStruct>(),
   'Color': sizeOf<LwColorStruct>(),
   'Paint': sizeOf<LwPaintStruct>(),
   'TextRecord': sizeOf<LwTextRecordStruct>(),
@@ -10511,7 +10530,6 @@ Map<String, int> get lwStructSizes => {
   'MetafileRecord': sizeOf<LwMetafileRecordStruct>(),
   'FlatClass': sizeOf<LwFlatClassStruct>(),
   'IconEdit': sizeOf<LwIconEditStruct>(),
-  'Point': sizeOf<LwPointStruct>(),
   'ValueAs': sizeOf<LwValueAsUnion>(),
   'Value': sizeOf<LwValueStruct>(),
   'Field': sizeOf<LwFieldStruct>(),

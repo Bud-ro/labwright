@@ -177,6 +177,7 @@ typedef union lw_object_flags lw_object_flags;
 typedef union lw_object_as lw_object_as;
 typedef struct lw_slice_field lw_slice_field;
 typedef struct lw_object lw_object;
+typedef struct lw_point lw_point;
 typedef struct lw_color lw_color;
 typedef struct lw_paint lw_paint;
 typedef struct lw_text_record lw_text_record;
@@ -196,7 +197,6 @@ typedef struct lw_metafile_record lw_metafile_record;
 typedef struct lw_flat_class lw_flat_class;
 typedef struct lw_slice_icon_edit_layer lw_slice_icon_edit_layer;
 typedef struct lw_icon_edit lw_icon_edit;
-typedef struct lw_point lw_point;
 typedef union lw_value_as lw_value_as;
 typedef struct lw_value lw_value;
 typedef struct lw_field lw_field;
@@ -1216,8 +1216,7 @@ typedef enum lw_paint_part : uint8_t {
   // terminal shown as its icon or of an icon constant, or the glyph of a local or global variable or a VI
   // Server Reference
   LW_PAINT_PART_PICTURE = 8,
-  // the letters of `icon` of `catalog.patterns` repeated over `rect` from the top left of `target_rect`, `g`
-  // in `color`
+  // the letters of `icon` of `catalog.patterns` repeated over `rect` from `origin`, `g` in `color`
   LW_PAINT_PART_PATTERN = 9,
   // the image `icon` of the VI's images, which a decoration is drawn with, over `rect`, its size
   LW_PAINT_PART_IMAGE = 10,
@@ -2717,11 +2716,11 @@ struct lw_catalog_function_icon {
   lw_slice_u8 png;
 };
 
-// A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
-// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
-// black, `k` the gray 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color
-// of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the
-// way to white, and ` ` leaving the pixel.
+// A picture of letters a paint row draws over its rect, repeated from its `origin`, or where `unstored_phase`
+// from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray
+// 0x111111, `o` the dark olive gray `node_border`, `.` white, `r` red, `g` in the color of the row, `m` and
+// `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` `
+// leaving the pixel.
 struct lw_catalog_pattern {
   uint8_t width;
   lw_slice_u8 letters;
@@ -3583,6 +3582,12 @@ struct lw_object {
   lw_slice_field rest;
 };
 
+// A point, vertical first as LabVIEW orders it.
+struct lw_point {
+  int16_t v;
+  int16_t h;
+};
+
 // A color as LabVIEW stores it in a field: red, green and blue, transparent, or one of LabVIEW's system
 // colors; in a member of an object or record that stores no such field, the default of its class.
 struct lw_color {
@@ -3611,11 +3616,16 @@ struct lw_paint {
   const lw_object *wire;
   // of an arrow, the object it points at
   const lw_object *target;
-  // of an arrow, in `left` and `top` the pixel its shaft starts at and in `right` and `bottom` that of its
-  // tip, of the outline `catalog.attachment_arrow` gives; of a pattern, the rect from whose top left its
-  // letters repeat; of a wire, in `top` and `bottom`, the first and the last row across its route of the band
-  // it draws in
-  lw_rect target_rect;
+  // of a pattern, the pixel from which its letters repeat
+  lw_point origin;
+  // of an arrow, the pixel its shaft starts at, of the outline `catalog.attachment_arrow` gives
+  lw_point tail;
+  // of an arrow, the pixel of its tip
+  lw_point tip;
+  // of a wire, the first row across its route of the band it draws in
+  int16_t band_top;
+  // of a wire, the last row across its route of the band it draws in
+  int16_t band_bottom;
   // of the text of the display of a numeric an array under a constant holds as its element, in its cell or a
   // further one, the place in the constant's value, its elements in row-major order, of the element the cell
   // shows, past the last where it shows none; of the text of the display of an index of such an array, the
@@ -3779,12 +3789,6 @@ struct lw_icon_edit {
   // the name of a font
   lw_slice_u8 font;
   uint8_t unknown_end[5];
-};
-
-// A point, vertical first as LabVIEW orders it.
-struct lw_point {
-  int16_t v;
-  int16_t h;
 };
 
 union lw_value_as {
@@ -5830,6 +5834,10 @@ static_assert(offsetof(lw_object, dsw) == 60, "lw_object.dsw");
 static_assert(offsetof(lw_object, type_desc_index) == 64, "lw_object.type_desc_index");
 static_assert(offsetof(lw_object, as) == 72, "lw_object.as");
 static_assert(offsetof(lw_object, rest) == 80, "lw_object.rest");
+static_assert(sizeof(lw_point) == 4, "lw_point");
+static_assert(alignof(lw_point) == 2, "lw_point");
+static_assert(offsetof(lw_point, v) == 0, "lw_point.v");
+static_assert(offsetof(lw_point, h) == 2, "lw_point.h");
 static_assert(sizeof(lw_color) == 5, "lw_color");
 static_assert(alignof(lw_color) == 1, "lw_color");
 static_assert(offsetof(lw_color, kind) == 0, "lw_color.kind");
@@ -5837,7 +5845,7 @@ static_assert(offsetof(lw_color, red) == 1, "lw_color.red");
 static_assert(offsetof(lw_color, green) == 2, "lw_color.green");
 static_assert(offsetof(lw_color, blue) == 3, "lw_color.blue");
 static_assert(offsetof(lw_color, index) == 4, "lw_color.index");
-static_assert(sizeof(lw_paint) == 80, "lw_paint");
+static_assert(sizeof(lw_paint) == 88, "lw_paint");
 static_assert(alignof(lw_paint) == 8, "lw_paint");
 static_assert(offsetof(lw_paint, object) == 0, "lw_paint.object");
 static_assert(offsetof(lw_paint, part) == 8, "lw_paint.part");
@@ -5846,10 +5854,14 @@ static_assert(offsetof(lw_paint, flags) == 12, "lw_paint.flags");
 static_assert(offsetof(lw_paint, rect) == 16, "lw_paint.rect");
 static_assert(offsetof(lw_paint, wire) == 24, "lw_paint.wire");
 static_assert(offsetof(lw_paint, target) == 32, "lw_paint.target");
-static_assert(offsetof(lw_paint, target_rect) == 40, "lw_paint.target_rect");
-static_assert(offsetof(lw_paint, element) == 48, "lw_paint.element");
-static_assert(offsetof(lw_paint, text) == 56, "lw_paint.text");
-static_assert(offsetof(lw_paint, color) == 72, "lw_paint.color");
+static_assert(offsetof(lw_paint, origin) == 40, "lw_paint.origin");
+static_assert(offsetof(lw_paint, tail) == 44, "lw_paint.tail");
+static_assert(offsetof(lw_paint, tip) == 48, "lw_paint.tip");
+static_assert(offsetof(lw_paint, band_top) == 52, "lw_paint.band_top");
+static_assert(offsetof(lw_paint, band_bottom) == 54, "lw_paint.band_bottom");
+static_assert(offsetof(lw_paint, element) == 56, "lw_paint.element");
+static_assert(offsetof(lw_paint, text) == 64, "lw_paint.text");
+static_assert(offsetof(lw_paint, color) == 80, "lw_paint.color");
 static_assert(sizeof(lw_text_record) == 96, "lw_text_record");
 static_assert(alignof(lw_text_record) == 8, "lw_text_record");
 static_assert(offsetof(lw_text_record, id) == 0, "lw_text_record.id");
@@ -5951,10 +5963,6 @@ static_assert(offsetof(lw_icon_edit, texts) == 104, "lw_icon_edit.texts");
 static_assert(offsetof(lw_icon_edit, unknown_words) == 120, "lw_icon_edit.unknown_words");
 static_assert(offsetof(lw_icon_edit, font) == 136, "lw_icon_edit.font");
 static_assert(offsetof(lw_icon_edit, unknown_end) == 152, "lw_icon_edit.unknown_end");
-static_assert(sizeof(lw_point) == 4, "lw_point");
-static_assert(alignof(lw_point) == 2, "lw_point");
-static_assert(offsetof(lw_point, v) == 0, "lw_point.v");
-static_assert(offsetof(lw_point, h) == 2, "lw_point.h");
 static_assert(sizeof(lw_value_as) == 16, "lw_value_as");
 static_assert(alignof(lw_value_as) == 8, "lw_value_as");
 static_assert(sizeof(lw_value) == 24, "lw_value");

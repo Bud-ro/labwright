@@ -722,7 +722,7 @@ fn borderBox(gpa: std.mem.Allocator, p: Paint, row: Row, out: *std.ArrayList(Pai
         q.part = .pattern;
         q.icon = catalog.pattern(g.role);
         q.rect = .{ .top = inside.top, .left = inside.left, .bottom = @intCast(inside.top + catalog.patterns[q.icon].height()), .right = @intCast(inside.left + catalog.patterns[q.icon].width) };
-        q.target_rect = q.rect;
+        q.origin = topLeft(q.rect);
         try out.append(gpa, q);
     }
 }
@@ -777,12 +777,12 @@ fn drawnRect(rows: []const Paint, o: *const Object) Rect {
 /// `right` and `bottom` its tip, where the line from the middle pixel of the label to that of the target enters the
 /// target, and in `left` and `top` the start of its shaft, where the line from the tip to the middle pixel of the
 /// label enters the label; null where the target has no area or a line meets no rect.
-fn arrowEnds(label: Rect, target: Rect) ?Rect {
+fn arrowEnds(label: Rect, target: Rect) ?[2]model.Point {
     if (!geometry.isPositive(target)) return null;
     const from = middlePixel(label);
     const tip = rayPixel(from, middlePixel(target), target) orelse return null;
     const tail = rayPixel(.{ @floatFromInt(tip[0]), @floatFromInt(tip[1]) }, from, label) orelse return null;
-    return .{ .left = tail[0], .top = tail[1], .right = tip[0], .bottom = tip[1] };
+    return .{ .{ .v = tail[1], .h = tail[0] }, .{ .v = tip[1], .h = tip[0] } };
 }
 
 fn middlePixel(r: Rect) [2]f64 {
@@ -990,7 +990,8 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
         p.color = wireColor(rows[at].object);
         const band = wireBand(rows[at].object);
         p.icon = @backingInt(band.look);
-        p.target_rect = .{ .top = band.top, .bottom = band.bottom };
+        p.band_top = band.top;
+        p.band_bottom = band.bottom;
         try wireMargin(gpa, out, p.object, band);
         try shellRows(gpa, out, p.object, band);
         if (band.look != .pens) try wireRows(gpa, out, p.object, p.color);
@@ -2383,7 +2384,7 @@ fn boxRows(gpa: std.mem.Allocator, p: Paint, out: *std.ArrayList(Paint)) error{O
     const at = catalog.patternOf(catalog.TerminalGlyph, glyph);
     const left = r.left + letters.glyph_left;
     const top = r.top + letters.glyph_top;
-    const origin: Rect = .{ .left = left, .top = top, .right = left + catalog.TerminalGlyph.width, .bottom = top + catalog.TerminalGlyph.height };
+    const origin: model.Point = .{ .v = top, .h = left };
     var y: i16 = 0;
     while (y < catalog.TerminalGlyph.height) : (y += 1) {
         const row = letters.letters[@intCast((letters.glyph_top + y) * letters.width + letters.glyph_left)..][0..catalog.TerminalGlyph.width];
@@ -2473,6 +2474,10 @@ fn glyphRows(gpa: std.mem.Allocator, p: Paint, v: GlyphNode, out: *std.ArrayList
 
 fn inset(r: Rect, by: i16) Rect {
     return .{ .top = r.top + by, .left = r.left + by, .bottom = r.bottom - by, .right = r.right - by };
+}
+
+fn topLeft(r: Rect) model.Point {
+    return .{ .v = r.top, .h = r.left };
 }
 
 /// DRAFT: The rect `w` by `h` from `left`, centered in the height of `r`, a pixel nearer its top where that
@@ -2567,15 +2572,15 @@ fn placedAt(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object
 }
 
 fn pattern(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, r: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    try patternFrom(gpa, out, o, k, r, if (catalog.patterns[k].unstored_phase) .{} else r, color, flags);
+    try patternFrom(gpa, out, o, k, r, if (catalog.patterns[k].unstored_phase) .{} else topLeft(r), color, flags);
 }
 
-fn patternFrom(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, r: Rect, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
-    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = k, .flags = flags, .rect = r, .target_rect = origin, .color = color });
+fn patternFrom(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, k: u16, r: Rect, origin: model.Point, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+    if (geometry.isPositive(r)) try out.append(gpa, .{ .object = o, .part = .pattern, .icon = k, .flags = flags, .rect = r, .origin = origin, .color = color });
 }
 
 /// DRAFT: The rows of a ring `w` pixels wide inward from the edges of `a` drawing the pattern of `role` from `origin`.
-fn patternRing(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, a: Rect, w: i16, origin: Rect, color: model.Color, flags: Flags) error{OutOfMemory}!void {
+fn patternRing(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, role: catalog.Pattern.Role, a: Rect, w: i16, origin: model.Point, color: model.Color, flags: Flags) error{OutOfMemory}!void {
     const k = catalog.pattern(role);
     try patternFrom(gpa, out, o, k, .{ .left = a.left, .top = a.top, .right = a.right, .bottom = a.top + w }, origin, color, flags);
     try patternFrom(gpa, out, o, k, .{ .left = a.left, .top = a.bottom - w, .right = a.right, .bottom = a.bottom }, origin, color, flags);
@@ -2649,7 +2654,7 @@ fn eventBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     if (width(a) <= 2 * band + 2 or height(a) <= 2 * band + 2) return;
     try ring(gpa, out, o, a, 1, pure_black);
     try ring(gpa, out, o, inset(a, 1), band, @backingInt(EventBand.field));
-    try patternRing(gpa, out, o, .event_stripes, inset(a, 1), band, a, model.Color.of(@backingInt(EventBand.stripe)).?, flags);
+    try patternRing(gpa, out, o, .event_stripes, inset(a, 1), band, topLeft(a), model.Color.of(@backingInt(EventBand.stripe)).?, flags);
     try ring(gpa, out, o, inset(a, band + 1), 1, pure_black);
 }
 
@@ -3223,7 +3228,7 @@ fn runRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object,
     const near: i16 = if (upright_weave) 0 else first;
     const far: i16 = if (upright_weave) 0 else last;
     const r = runRect(w.as.wire.segments.items(), g, near, far, far, -near);
-    const origin: Rect = if (texture == .weave) .{ .left = -2 * @as(i16, @intCast(@mod(g.from.v, 2))), .top = @intCast(@as(i32, g.from.v) - 1) } else .{};
+    const origin: model.Point = if (texture == .weave) .{ .h = -2 * @as(i16, @intCast(@mod(g.from.v, 2))), .v = @intCast(@as(i32, g.from.v) - 1) } else .{};
     try textured(gpa, out, w, r, if (upright_weave) .solid else texture, color, origin);
 }
 
@@ -3233,8 +3238,8 @@ fn aroundRows(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Obje
 }
 
 /// DRAFT: The row that draws `texture` over `r` of wire `w` in `color`: a fill where it is solid, else the pattern
-/// of the texture repeated from the top left of `origin`; none where it is none or `r` is empty.
-fn textured(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, r: Rect, texture: catalog.WireFill, color: model.Color, origin: Rect) error{OutOfMemory}!void {
+/// of the texture repeated from `origin`; none where it is none or `r` is empty.
+fn textured(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object, r: Rect, texture: catalog.WireFill, color: model.Color, origin: model.Point) error{OutOfMemory}!void {
     if (!geometry.isPositive(r)) return;
     const role: catalog.Pattern.Role = switch (texture) {
         .none => return,
@@ -3246,7 +3251,7 @@ fn textured(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), w: *const Object
         .dashed => .wire_dashed,
         .weave => .wire_weave,
     };
-    try out.append(gpa, .{ .object = w, .part = .pattern, .rect = r, .icon = catalog.pattern(role), .color = color, .target_rect = origin });
+    try out.append(gpa, .{ .object = w, .part = .pattern, .rect = r, .icon = catalog.pattern(role), .color = color, .origin = origin });
 }
 
 /// DRAFT: Whether two runs of `segments` or more have an end at `p`.
@@ -3324,7 +3329,7 @@ fn brokenCross(w: *const Object) ?Paint {
     const k = catalog.pattern(.broken_cross);
     const half: i16 = catalog.patterns[k].width / 2;
     const r: Rect = .{ .top = at.v - half, .left = at.h - half, .bottom = at.v + half, .right = at.h + half };
-    return .{ .object = w, .part = .pattern, .icon = k, .rect = r, .target_rect = r };
+    return .{ .object = w, .part = .pattern, .icon = k, .rect = r, .origin = topLeft(r) };
 }
 
 /// DRAFT: Walks the points of the route of wire `w` in the order of its segments, each segment's first point only on
@@ -3395,7 +3400,9 @@ fn annotate(rows: []const Row, found: *const Rows, out: []Paint) void {
             },
             .arrow => if (arrowTarget(p.object)) |t| {
                 p.target = t;
-                p.target_rect = arrowEnds(p.rect, drawnRect(out, t)) orelse .{};
+                const ends = arrowEnds(p.rect, drawnRect(out, t)) orelse [2]model.Point{ .{}, .{} };
+                p.tail = ends[0];
+                p.tip = ends[1];
             },
             .backing, .text, .fill, .element, .icon, .function_icon, .picture, .pattern, .image => {},
         }
