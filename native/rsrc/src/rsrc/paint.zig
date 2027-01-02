@@ -1032,6 +1032,7 @@ fn layOut(gpa: std.mem.Allocator, arena: std.mem.Allocator, rows: []const Row, v
                 try placedAt(gpa, out, g.object, catalog.patternOf(catalog.TerminalPicture, n), t.area.left, t.area.top, model.Color.of(q.color).?, flags);
             } else try out.append(gpa, .{ .object = g.object, .flags = flags, .rect = t.area });
         }
+        if (rows[at].object.class == .while_loop) try whileArrow(gpa, out, p.object, .{ .disabled = rows[at].flags.disabled });
     }
     var ranked: std.ArrayList(Ranked) = .empty;
     defer ranked.deinit(gpa);
@@ -2712,9 +2713,9 @@ fn forBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Objec
     try pattern(gpa, out, o, catalog.pattern(.for_fold), .{ .top = bottom - side + 1, .left = right - side + 1, .bottom = bottom + 1, .right = right + 1 }, model.Color.of(page).?, flags);
 }
 
-/// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners, its
-/// corners at the top left, rounder where it lies at the heap's left edge, top right and bottom left, and the arrow at
-/// its bottom right, which the band stops short of; none where it stores no struct_color.
+/// DRAFT: The rows of the border of `o`, a While Loop, in its struct_color: a band the width of its corners and its
+/// corners at the top left, rounder where it lies at the heap's left edge, top right and bottom left, the band stopping
+/// short of the arrow `whileArrow` draws; none where it stores no struct_color.
 fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
     const a = o.area;
     const color = o.as.structure.struct_color;
@@ -2730,7 +2731,15 @@ fn whileBorder(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     try placedAt(gpa, out, o, catalog.pattern(if (a.left == 0) .while_top_left_edge else .while_top_left), a.left, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_top_right), a.right - band, a.top, color, flags);
     try placedAt(gpa, out, o, catalog.pattern(.while_bottom_left), a.left, a.bottom - band, color, flags);
-    try placedAt(gpa, out, o, catalog.pattern(.while_arrow), a.right - aw, a.bottom - ah, color, flags);
+}
+
+/// DRAFT: The row of the arrow at the bottom right of `o`, a While Loop, in its struct_color, which LabVIEW draws over
+/// the terminals it shows as pictures; none where it stores no struct_color.
+fn whileArrow(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, flags: Flags) error{OutOfMemory}!void {
+    const color = o.as.structure.struct_color;
+    if (color.stored() == null) return;
+    const arrow = catalog.patterns[catalog.pattern(.while_arrow)];
+    try placedAt(gpa, out, o, catalog.pattern(.while_arrow), o.area.right - arrow.width, o.area.bottom - @as(i16, arrow.height()), color, flags);
 }
 
 /// DRAFT: Whether `h` is a row of a node that grows: a sink terminal holder `catalog.grow_row_height` tall.
