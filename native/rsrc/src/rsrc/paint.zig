@@ -784,6 +784,13 @@ fn itemShown(d: *const Object) Slice(u8) {
     return if (k >= 0 and k < items.len) items[@intCast(k)] else .empty;
 }
 
+/// DRAFT: Whether `o` is a refnum control of a refnum to a control or another VI Server object.
+fn controlRefnum(o: *const Object) bool {
+    if (o.class != .refnum) return false;
+    const t = types.resolved(heap.typeOf(o) orelse return false);
+    return t.code.shape() == .refnum and t.as.refnum.kind == .lv_object_control;
+}
+
 fn valueShown(o: *const Object) ?*const Object {
     var display: ?*const Object = null;
     for (o.as.control.parts.items()) |p| {
@@ -1212,7 +1219,7 @@ fn conversionOf(format: []const u8) ?u8 {
 
 /// DRAFT: The rows of control `o` under a constant, in `color`, the color of its whole row, in its box, the largest of the parts that lie
 /// inside its area, its control parts of a Boolean and else its chrome parts, or else its area: of a Boolean control whose box is 16 pixels
-/// wide and 14 tall and whose value the constant gives, the pattern of that value; of an icon constant, its picture; else a ring 2 pixels wide inward from the edges of the box, white inside, with a bar at its left of a string, the glyph of a path centered down it, the frame of the display of a ring that lies inside its area, and the marker
+/// wide and 14 tall and whose value the constant gives, the pattern of that value; of an icon constant, its picture; else a ring 2 pixels wide inward from the edges of the box, inside it of a refnum of a control the background its largest chrome part stores, else white, with a bar at its left of a string, the glyph of a path centered down it, the frame of the display of a ring that lies inside its area, and the marker
 /// of a numeric shown in decimal, hexadecimal or binary at its radix part where that lies inside the box.
 fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Object, color: model.Color) error{OutOfMemory}!void {
     const c = color.stored() orelse return;
@@ -1223,18 +1230,19 @@ fn constantBox(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), o: *const Obj
     }
     if (o.owner) |a| if (a.class == .array and isIndex(a, o)) return;
     const parts = o.as.control.parts.items();
-    var largest: ?Rect = null;
+    var largest: ?*const Object = null;
     for (parts) |q| {
         const boxed = if (o.class == .boolean) q.class == .control_part else q.class == .chrome;
-        if (boxed and bounded(q) and contains(o.area, q.area) and (largest == null or area(q.area) > area(largest.?))) largest = q.area;
+        if (boxed and bounded(q) and contains(o.area, q.area) and (largest == null or area(q.area) > area(largest.?.area))) largest = q;
     }
-    const chrome = largest orelse o.area;
+    const chrome = if (largest) |q| q.area else o.area;
+    const ground: u32 = if (!controlRefnum(o)) pure_white else if (largest) |q| (if (q.kind == .part) q.as.part.background_color.stored() orelse pure_white else pure_white) else pure_white;
     const shown = catalog.patterns[catalog.pattern(.boolean_true)];
     if (o.class == .boolean and width(chrome) == shown.width and height(chrome) == shown.height()) if (valueOf(o)) |v| if (v.kind == .boolean) {
         return placed(gpa, out, o, if (v.as.boolean) .boolean_true else .boolean_false, chrome.left, chrome.top, color);
     };
     try ring(gpa, out, o, chrome, 2, c);
-    try fill(gpa, out, o, inset(chrome, 2), pure_white);
+    try fill(gpa, out, o, inset(chrome, 2), ground);
     switch (o.class) {
         .string => try fill(gpa, out, o, .{ .left = chrome.left, .top = chrome.top, .right = chrome.left + string_bar, .bottom = chrome.bottom }, c),
         .path => try placed(gpa, out, o, .path, chrome.left + path_glyph_left, chrome.top + @divTrunc(height(chrome) - catalog.patterns[catalog.pattern(.path)].height(), 2), color),
