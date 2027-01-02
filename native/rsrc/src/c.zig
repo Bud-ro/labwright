@@ -79,9 +79,9 @@ pub const Catalog = extern struct {
     pictures: Slice(lw.Bytes),
     /// DRAFT: the pictures of letters paint rows draw, such as the parts of the border of a sequence
     patterns: Slice(Row(catalog.Pattern)),
-    /// DRAFT: how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
-    pattern_mid_tenths: u32,
-    pattern_light_tenths: u32,
+    /// DRAFT: how far toward white the letters `m` and `l` of a pattern take the color of its row
+    pattern_mid_tone: catalog.Tone,
+    pattern_light_tone: catalog.Tone,
     /// DRAFT: the rows across its route each look of wire draws in
     wire_bands: Slice(Row(catalog.WireBand)),
     /// DRAFT: the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -189,8 +189,8 @@ const the_catalog: Catalog = blk: {
         .function_icons = rows(catalog.FunctionIcon, &catalog.function_icons),
         .pictures = .of(&catalog.pictures),
         .patterns = rows(catalog.Pattern, &catalog.patterns),
-        .pattern_mid_tenths = catalog.pattern_mid_tenths,
-        .pattern_light_tenths = catalog.pattern_light_tenths,
+        .pattern_mid_tone = catalog.pattern_mid_tone,
+        .pattern_light_tone = catalog.pattern_light_tone,
         .wire_bands = rows(catalog.WireBand, &catalog.wire_bands),
         .default_pens = rowOf(catalog.ClassPens, catalog.default_pens),
         .attachment_arrow = rowOf(catalog.AttachmentArrow, catalog.attachment_arrow),

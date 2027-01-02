@@ -2520,8 +2520,8 @@ pub fn viServerClass(id: u16) ?[]const u8 {
 
 /// DRAFT: A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
 /// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black,
-/// `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken
-/// `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the pixel.
+/// `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the
+/// tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.
 pub const Pattern = struct {
     width: u8,
     letters: []const u8,
@@ -2548,8 +2548,14 @@ pub const Pattern = struct {
     }
 };
 
-pub const pattern_mid_tenths = 3;
-pub const pattern_light_tenths = 7;
+/// DRAFT: A share of the way from a color to white, `part` of `whole`, by which each channel is taken toward it,
+/// rounded down.
+pub const Tone = extern struct { part: u32, whole: u32 };
+
+// TODO: pictures draw the green of 0x993300 taken this tone as 0x6f in most pictures and 0x70 in others; no share
+// gives both, and which a stored value tells apart is not established.
+pub const pattern_mid_tone: Tone = .{ .part = 3, .whole = 10 };
+pub const pattern_light_tone: Tone = .{ .part = 179, .whole = 256 };
 
 /// DRAFT: Every pattern a paint row draws: those of each role in its order, then the pictures of `grow_pieces`,
 /// `type_glyphs`, `terminal_frames`, `terminal_glyphs`, `terminal_pictures` and `icon_constants`, each in the order of
@@ -4103,12 +4109,12 @@ pub fn terminalGlyph(code: TypeCode, ink: Ink) ?u16 {
     return null;
 }
 
-/// DRAFT: `color`, 0xRRGGBB, with each channel taken `tenths` tenths of the way to white, rounded down.
-pub fn towardWhite(color: u32, tenths: u32) u32 {
+/// DRAFT: `color`, 0xRRGGBB, with each channel taken `tone` of the way to white, rounded down.
+pub fn towardWhite(color: u32, tone: Tone) u32 {
     var out: u32 = 0;
     for ([3]u5{ 16, 8, 0 }) |shift| {
         const c = color >> shift & 0xff;
-        out |= (c + (0xff - c) * tenths / 10) << shift;
+        out |= (c + (0xff - c) * tone.part / tone.whole) << shift;
     }
     return out;
 }

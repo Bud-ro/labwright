@@ -2289,7 +2289,7 @@ fn partImage(control: *const Object, role: model.PartRole) i32 {
 /// DRAFT: The rows that draw `p`, the whole row of a panel terminal shown as a box: the frame `catalog.terminal_frames`
 /// gives for its direction and the dimensions of its array, and over it the glyph `catalog.terminal_glyphs` gives for
 /// its type or that of its elements, in the glyph's color for the version `drawn` where it gives one, a row for each run of a row of the glyph over pixels of the frame that are `.`,
-/// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tenths` of the way to white. Of a scalar whose glyph
+/// in the color of `p`, or `l`, in its tone `catalog.pattern_mid_tone` of the way to white. Of a scalar whose glyph
 /// gives a color other than that of `p`, the frame's pixels `l` are drawn in that color's light tone.
 fn boxTerminal(gpa: std.mem.Allocator, p: Paint, drawn: Version, out: *std.ArrayList(Paint)) error{OutOfMemory}!void {
     const from = out.items.len;
@@ -2321,8 +2321,8 @@ fn terminalMarks(gpa: std.mem.Allocator, out: *std.ArrayList(Paint), p: Paint, b
             var above = m;
             while (above >= w and box.letters[above] == '#') above -= w;
             const tone: u32 = switch (box.letters[above]) {
-                'l' => catalog.towardWhite(color, catalog.pattern_light_tenths),
-                'm' => catalog.towardWhite(color, catalog.pattern_mid_tenths),
+                'l' => catalog.towardWhite(color, catalog.pattern_light_tone),
+                'm' => catalog.towardWhite(color, catalog.pattern_mid_tone),
                 'g' => color,
                 else => pure_white,
             };
@@ -2366,7 +2366,7 @@ fn boxRows(gpa: std.mem.Allocator, p: Paint, drawn: Version, out: *std.ArrayList
             while (end < row.len and row[end] == under) end += 1;
             const ink: ?u32 = switch (under) {
                 '.' => c,
-                'l' => catalog.towardWhite(c, catalog.pattern_mid_tenths),
+                'l' => catalog.towardWhite(c, catalog.pattern_mid_tone),
                 else => null,
             };
             if (ink) |i| try patternFrom(gpa, out, p.object, at, .{ .left = left + @as(i16, @intCast(x)), .top = top + y, .right = left + @as(i16, @intCast(end)), .bottom = top + y + 1 }, origin, model.Color.of(i).?, flags);

@@ -47,6 +47,7 @@ typedef struct lw_slice_catalog_system_color lw_slice_catalog_system_color;
 typedef struct lw_slice_catalog_function_icon lw_slice_catalog_function_icon;
 typedef struct lw_slice_slice_u8 lw_slice_slice_u8;
 typedef struct lw_slice_catalog_pattern lw_slice_catalog_pattern;
+typedef struct lw_tone lw_tone;
 typedef struct lw_slice_catalog_wire_band lw_slice_catalog_wire_band;
 typedef struct lw_catalog_pen lw_catalog_pen;
 typedef struct lw_catalog_class_pens lw_catalog_class_pens;
@@ -2263,6 +2264,13 @@ struct lw_slice_catalog_pattern {
   size_t len;
 };
 
+// A share of the way from a color to white, `part` of `whole`, by which each channel is taken toward it,
+// rounded down.
+struct lw_tone {
+  uint32_t part;
+  uint32_t whole;
+};
+
 struct lw_slice_catalog_wire_band {
   const lw_catalog_wire_band *ptr;
   size_t len;
@@ -2340,9 +2348,9 @@ struct lw_catalog {
   lw_slice_slice_u8 pictures;
   // the pictures of letters paint rows draw, such as the parts of the border of a sequence
   lw_slice_catalog_pattern patterns;
-  // how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
-  uint32_t pattern_mid_tenths;
-  uint32_t pattern_light_tenths;
+  // how far toward white the letters `m` and `l` of a pattern take the color of its row
+  lw_tone pattern_mid_tone;
+  lw_tone pattern_light_tone;
   // the rows across its route each look of wire draws in
   lw_slice_catalog_wire_band wire_bands;
   // the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
@@ -2693,8 +2701,7 @@ struct lw_catalog_function_icon {
 // A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
 // where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
 // black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color
-// taken `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the
-// pixel.
+// taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.
 struct lw_catalog_pattern {
   uint8_t width;
   lw_slice_u8 letters;
@@ -5044,6 +5051,10 @@ static_assert(sizeof(lw_slice_catalog_pattern) == 16, "lw_slice_catalog_pattern"
 static_assert(alignof(lw_slice_catalog_pattern) == 8, "lw_slice_catalog_pattern");
 static_assert(offsetof(lw_slice_catalog_pattern, ptr) == 0, "lw_slice_catalog_pattern.ptr");
 static_assert(offsetof(lw_slice_catalog_pattern, len) == 8, "lw_slice_catalog_pattern.len");
+static_assert(sizeof(lw_tone) == 8, "lw_tone");
+static_assert(alignof(lw_tone) == 4, "lw_tone");
+static_assert(offsetof(lw_tone, part) == 0, "lw_tone.part");
+static_assert(offsetof(lw_tone, whole) == 4, "lw_tone.whole");
 static_assert(sizeof(lw_slice_catalog_wire_band) == 16, "lw_slice_catalog_wire_band");
 static_assert(alignof(lw_slice_catalog_wire_band) == 8, "lw_slice_catalog_wire_band");
 static_assert(offsetof(lw_slice_catalog_wire_band, ptr) == 0, "lw_slice_catalog_wire_band.ptr");
@@ -5064,7 +5075,7 @@ static_assert(offsetof(lw_catalog_attachment_arrow, shaft_stop) == 2, "lw_catalo
 static_assert(offsetof(lw_catalog_attachment_arrow, head_length) == 4, "lw_catalog_attachment_arrow.head_length");
 static_assert(offsetof(lw_catalog_attachment_arrow, head_half_width) == 6, "lw_catalog_attachment_arrow.head_half_width");
 static_assert(offsetof(lw_catalog_attachment_arrow, head_notch) == 8, "lw_catalog_attachment_arrow.head_notch");
-static_assert(sizeof(lw_catalog) == 400, "lw_catalog");
+static_assert(sizeof(lw_catalog) == 408, "lw_catalog");
 static_assert(alignof(lw_catalog) == 8, "lw_catalog");
 static_assert(offsetof(lw_catalog, fields) == 0, "lw_catalog.fields");
 static_assert(offsetof(lw_catalog, kinds) == 16, "lw_catalog.kinds");
@@ -5087,11 +5098,11 @@ static_assert(offsetof(lw_catalog, system_colors) == 264, "lw_catalog.system_col
 static_assert(offsetof(lw_catalog, function_icons) == 280, "lw_catalog.function_icons");
 static_assert(offsetof(lw_catalog, pictures) == 296, "lw_catalog.pictures");
 static_assert(offsetof(lw_catalog, patterns) == 312, "lw_catalog.patterns");
-static_assert(offsetof(lw_catalog, pattern_mid_tenths) == 328, "lw_catalog.pattern_mid_tenths");
-static_assert(offsetof(lw_catalog, pattern_light_tenths) == 332, "lw_catalog.pattern_light_tenths");
-static_assert(offsetof(lw_catalog, wire_bands) == 336, "lw_catalog.wire_bands");
-static_assert(offsetof(lw_catalog, default_pens) == 352, "lw_catalog.default_pens");
-static_assert(offsetof(lw_catalog, attachment_arrow) == 384, "lw_catalog.attachment_arrow");
+static_assert(offsetof(lw_catalog, pattern_mid_tone) == 328, "lw_catalog.pattern_mid_tone");
+static_assert(offsetof(lw_catalog, pattern_light_tone) == 336, "lw_catalog.pattern_light_tone");
+static_assert(offsetof(lw_catalog, wire_bands) == 344, "lw_catalog.wire_bands");
+static_assert(offsetof(lw_catalog, default_pens) == 360, "lw_catalog.default_pens");
+static_assert(offsetof(lw_catalog, attachment_arrow) == 392, "lw_catalog.attachment_arrow");
 static_assert(sizeof(lw_version) == 6, "lw_version");
 static_assert(alignof(lw_version) == 2, "lw_version");
 static_assert(offsetof(lw_version, major) == 0, "lw_version.major");

@@ -1345,6 +1345,9 @@
    {"name":"as","type":{"ref":"DocAs"},"offset":24,"tag":"kind","doc":"the member `kind` names: `vi` of a VI or a control, `llb` of an LLB; of a menu, of which the library decodes nothing but the icons, a null pointer"},
    {"name":"undecoded","type":{"slice":{"ref":"DocResource"}},"offset":32,"doc":"ascending by tag, then by id"},
    {"name":"snippet","type":{"pointer":{"ref":"Snippet"},"nullable":true},"offset":48,"computed":true,"doc":"of a document read from a VI snippet, its picture; null for one read from an RSRC file"}]},
+  {"kind":"struct","name":"Tone","c_name":"lw_tone","size":8,"align":4,"doc":"A share of the way from a color to white, `part` of `whole`, by which each channel is taken toward it, rounded down.","members":[
+   {"name":"part","type":"u32","offset":0},
+   {"name":"whole","type":"u32","offset":4}]},
   {"kind":"struct","name":"CatalogPen","c_name":"lw_catalog_pen","size":16,"align":4,"doc":"A pen LabVIEW draws the wires of a LabVIEW class with: its foreground and its background, 0xRRGGBB, and the eight rows of its pattern, a bit to a pixel.","members":[
    {"name":"foreground","type":"u32","offset":0},
    {"name":"background","type":"u32","offset":4},
@@ -1358,7 +1361,7 @@
    {"name":"head_length","type":"i16","offset":4},
    {"name":"head_half_width","type":"i16","offset":6},
    {"name":"head_notch","type":"i16","offset":8}]},
-  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":400,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
+  {"kind":"struct","name":"Catalog","c_name":"lw_catalog","size":408,"align":8,"doc":"The catalog's rows, each a struct with the members of the catalog's row type.","members":[
    {"name":"fields","type":{"slice":{"ref":"CatalogField"}},"offset":0,"doc":"the fields of objects that hold other than numbers written in the fewest bytes"},
    {"name":"kinds","type":{"slice":{"ref":"CatalogKindOf"}},"offset":16,"doc":"the kind of the objects of each class; an object of a class not named is of kind other"},
    {"name":"always","type":{"slice":{"ref":"CatalogAlways"}},"offset":32,"doc":"the fields LabVIEW writes whatever their value"},
@@ -1380,11 +1383,11 @@
    {"name":"function_icons","type":{"slice":{"ref":"CatalogFunctionIcon"}},"offset":280,"doc":"the pictures LabVIEW draws for built-in functions, by the facts of their nodes"},
    {"name":"pictures","type":{"slice":{"slice":"u8"}},"offset":296,"doc":"the pictures held as PNG files that paint rows draw whole, such as those of panel terminals shown as the icons of their controls"},
    {"name":"patterns","type":{"slice":{"ref":"CatalogPattern"}},"offset":312,"doc":"the pictures of letters paint rows draw, such as the parts of the border of a sequence"},
-   {"name":"pattern_mid_tenths","type":"u32","offset":328,"doc":"how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row"},
-   {"name":"pattern_light_tenths","type":"u32","offset":332},
-   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":336,"doc":"the rows across its route each look of wire draws in"},
-   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":352,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"},
-   {"name":"attachment_arrow","type":{"ref":"CatalogAttachmentArrow"},"offset":384,"doc":"the outline of the arrow from a label to what it is attached to"}]},
+   {"name":"pattern_mid_tone","type":{"ref":"Tone"},"offset":328,"doc":"how far toward white the letters `m` and `l` of a pattern take the color of its row"},
+   {"name":"pattern_light_tone","type":{"ref":"Tone"},"offset":336},
+   {"name":"wire_bands","type":{"slice":{"ref":"CatalogWireBand"}},"offset":344,"doc":"the rows across its route each look of wire draws in"},
+   {"name":"default_pens","type":{"ref":"CatalogClassPens"},"offset":360,"doc":"the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand"},
+   {"name":"attachment_arrow","type":{"ref":"CatalogAttachmentArrow"},"offset":392,"doc":"the outline of the arrow from a label to what it is attached to"}]},
   {"kind":"struct","name":"Version","c_name":"lw_version","size":6,"align":2,"doc":"A LabVIEW version, as LabVIEW numbers its builds.","members":[
    {"name":"major","type":"u8","offset":0},
    {"name":"minor","type":"u8","offset":1},
@@ -1540,7 +1543,7 @@
    {"name":"obj_flags_mask","type":"u32","offset":8},
    {"name":"from_major","type":"u8","offset":12},
    {"name":"png","type":{"slice":"u8"},"offset":16}]},
-  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the pixel.","members":[
+  {"kind":"struct","name":"CatalogPattern","c_name":"lw_catalog_pattern","size":32,"align":8,"doc":"A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#` black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the pixel.","members":[
    {"name":"width","type":"u8","offset":0},
    {"name":"letters","type":"text","offset":8},
    {"name":"slant","type":"bool","offset":24,"doc":"one row of letters, each row of pixels below another taking it from a column further right"},

@@ -1878,7 +1878,7 @@ fn terminalPictures(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*con
             const y = @as(i64, r.top) + @as(i64, @intCast(n / terminal_box_width));
             const drawn = f.pic.at(x + f.ox, y + f.oy) orelse continue;
             if (letter == 'm' or letter == 'l') continue;
-            const ink = if (letter == 'L') lw.catalog.towardWhite(composed.light, lw.catalog.pattern_light_tenths) else letterInk(letter, color) orelse white;
+            const ink = if (letter == 'L') lw.catalog.towardWhite(composed.light, lw.catalog.pattern_light_tone) else letterInk(letter, color) orelse white;
             if (drawn != ink) {
                 ctx.fail("panel terminal {d} of a {t} at {any} is drawn {x:0>6} at row {d} column {d}, where its picture holds {c}", .{ p.object.oid, typeCode(p.object), r, drawn, n / terminal_box_width, n % terminal_box_width, letter });
                 break;

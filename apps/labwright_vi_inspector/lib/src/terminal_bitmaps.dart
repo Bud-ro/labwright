@@ -1,21 +1,19 @@
 import 'dart:ui';
 
-import 'package:labwright_rsrc/labwright_rsrc.dart' show lwCatalog;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTone, lwCatalog;
 
-/// The tone whose channels lie `catalog.pattern_mid_tenths` tenths of the way from [base]'s to white.
-Color bdTerminalMid(Color base) => _toward(base, lwCatalog.patternMidTenths);
+/// The tone whose channels lie `catalog.pattern_mid_tone` of the way from [base]'s to white.
+Color bdTerminalMid(Color base) => _toward(base, lwCatalog.patternMidTone);
 
-/// The tone whose channels lie `catalog.pattern_light_tenths` tenths of the way from [base]'s to white.
-Color bdTerminalLight(Color base) =>
-    _toward(base, lwCatalog.patternLightTenths);
+/// The tone whose channels lie `catalog.pattern_light_tone` of the way from [base]'s to white.
+Color bdTerminalLight(Color base) => _toward(base, lwCatalog.patternLightTone);
 
-const int _tenths = 10;
 const int _full = 0xff;
 
-Color _toward(Color base, int tenths) {
+Color _toward(Color base, LwTone tone) {
   int channel(double c) {
     final v = (c * _full).round();
-    return v + (_full - v) * tenths ~/ _tenths;
+    return v + (_full - v) * tone.part ~/ tone.whole;
   }
 
   return Color.fromARGB(

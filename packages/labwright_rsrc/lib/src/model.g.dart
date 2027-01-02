@@ -3037,6 +3037,25 @@ final class LwDoc extends LwView {
   ];
 }
 
+final class LwToneStruct extends Struct {
+  @Uint32()
+  external int part;
+  @Uint32()
+  external int whole;
+}
+
+/// A share of the way from a color to white, `part` of `whole`, by which each channel is taken toward it,
+/// rounded down.
+final class LwTone extends LwView {
+  LwTone._(super.address, super.owner) : super._();
+
+  int get part => _u32(address);
+  int get whole => _u32(address + 4);
+
+  /// The name and value of each member, as [LwRef.memberValues] gives them.
+  List<(String, Object?)> get memberValues => [('part', part), ('whole', whole)];
+}
+
 final class LwCatalogPenStruct extends Struct {
   @Uint32()
   external int foreground;
@@ -3138,10 +3157,8 @@ final class LwCatalogStruct extends Struct {
   external LwSliceStruct functionIcons;
   external LwSliceStruct pictures;
   external LwSliceStruct patterns;
-  @Uint32()
-  external int patternMidTenths;
-  @Uint32()
-  external int patternLightTenths;
+  external LwToneStruct patternMidTone;
+  external LwToneStruct patternLightTone;
   external LwSliceStruct wireBands;
   external LwCatalogClassPensStruct defaultPens;
   external LwCatalogAttachmentArrowStruct attachmentArrow;
@@ -3227,18 +3244,18 @@ final class LwCatalog extends LwView {
   /// the pictures of letters paint rows draw, such as the parts of the border of a sequence
   List<LwCatalogPattern> get patterns => LwSlice<LwCatalogPattern>._(address + 312, 32, LwCatalogPattern._, _owner);
 
-  /// how many tenths of the way to white the letters `m` and `l` of a pattern take the color of its row
-  int get patternMidTenths => _u32(address + 328);
-  int get patternLightTenths => _u32(address + 332);
+  /// how far toward white the letters `m` and `l` of a pattern take the color of its row
+  LwTone get patternMidTone => LwTone._(address + 328, _owner);
+  LwTone get patternLightTone => LwTone._(address + 336, _owner);
 
   /// the rows across its route each look of wire draws in
-  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 336, 12, LwCatalogWireBand._, _owner);
+  List<LwCatalogWireBand> get wireBands => LwSlice<LwCatalogWireBand>._(address + 344, 12, LwCatalogWireBand._, _owner);
 
   /// the pens LabVIEW draws the wires of a LabVIEW class with where the class's file is not at hand
-  LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 352, _owner);
+  LwCatalogClassPens get defaultPens => LwCatalogClassPens._(address + 360, _owner);
 
   /// the outline of the arrow from a label to what it is attached to
-  LwCatalogAttachmentArrow get attachmentArrow => LwCatalogAttachmentArrow._(address + 384, _owner);
+  LwCatalogAttachmentArrow get attachmentArrow => LwCatalogAttachmentArrow._(address + 392, _owner);
 
   /// The name and value of each member, as [LwRef.memberValues] gives them.
   List<(String, Object?)> get memberValues => [
@@ -3263,8 +3280,8 @@ final class LwCatalog extends LwView {
     ('function_icons', _refs('CatalogFunctionIcon', functionIcons)),
     ('pictures', pictures),
     ('patterns', _refs('CatalogPattern', patterns)),
-    ('pattern_mid_tenths', patternMidTenths),
-    ('pattern_light_tenths', patternLightTenths),
+    ('pattern_mid_tone', _ref('Tone', patternMidTone)),
+    ('pattern_light_tone', _ref('Tone', patternLightTone)),
     ('wire_bands', _refs('CatalogWireBand', wireBands)),
     ('default_pens', _ref('CatalogClassPens', defaultPens)),
     ('attachment_arrow', _ref('CatalogAttachmentArrow', attachmentArrow)),
@@ -4168,7 +4185,7 @@ final class LwCatalogPatternStruct extends Struct {
 /// A picture of letters a paint row draws over its rect, repeated from the top left of its `target_rect`, or
 /// where `unstored_phase` from a point of each picture the file does not store: rows of `width` letters, `#`
 /// black, `k` the gray 0x111111, `.` white, `r` red, `g` in the color of the row, `m` and `l` in that color
-/// taken `pattern_mid_tenths` and `pattern_light_tenths` tenths of the way to white, and ` ` leaving the
+/// taken the tones `pattern_mid_tone` and `pattern_light_tone` of the way to white, and ` ` leaving the
 /// pixel.
 final class LwCatalogPattern extends LwView {
   LwCatalogPattern._(super.address, super.owner) : super._();
@@ -10112,6 +10129,7 @@ final class LwValueListItem extends LwView {
 
 List<(String, Object?)> _members(String type, int address, _Owner? owner) => switch (type) {
   'Doc' => LwDoc._(address, owner).memberValues,
+  'Tone' => LwTone._(address, owner).memberValues,
   'CatalogPen' => LwCatalogPen._(address, owner).memberValues,
   'CatalogClassPens' => LwCatalogClassPens._(address, owner).memberValues,
   'CatalogAttachmentArrow' => LwCatalogAttachmentArrow._(address, owner).memberValues,
@@ -10314,6 +10332,7 @@ List<(String, Object?)> _members(String type, int address, _Owner? owner) => swi
 Map<String, int> get lwStructSizes => {
   'DocAs': sizeOf<LwDocAsUnion>(),
   'Doc': sizeOf<LwDocStruct>(),
+  'Tone': sizeOf<LwToneStruct>(),
   'CatalogPen': sizeOf<LwCatalogPenStruct>(),
   'CatalogClassPens': sizeOf<LwCatalogClassPensStruct>(),
   'CatalogAttachmentArrow': sizeOf<LwCatalogAttachmentArrowStruct>(),
