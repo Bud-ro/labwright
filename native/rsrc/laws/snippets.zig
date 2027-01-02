@@ -152,8 +152,8 @@ fn partClass(t: ?*const Object) []const u8 {
 }
 
 /// DRAFT: A snippet without a watermark whose VI holds a block diagram: its picture, its VI, the block diagram's
-/// paint list with each row in the form the picture shows it in, the rectangle of what it paints, and the frame the
-/// model gives with what to add to a point of the heap for its pixel.
+/// paint list with each row in the form the picture shows it in where the picture frames the content, the rectangle
+/// of what it paints, and the frame the model gives with what to add to a point of the heap for its pixel.
 pub const Framed = struct { pic: png.Picture, vi: *const lw.Vi, paints: []const lw.geometry.Paint, box: Rect, frame: lw.pictures.Snippet.Frame, ox: i64, oy: i64 };
 
 /// DRAFT: The snippet `bytes` as `Framed` holds it; null where the snippet is none such.
@@ -171,6 +171,7 @@ pub fn framed(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.
     };
     const s = doc.snippet.?;
     var f: Framed = .{ .pic = pic, .vi = vi, .paints = vi.block_diagram.paint.items(), .box = box, .frame = s.frame, .ox = s.offset_h, .oy = s.offset_v };
+    if (f.frame == .none) return f;
     const memo = ctx.memo.?;
     if (memo.drawn == null) memo.drawn = asDrawn(memo.arena.allocator(), f);
     f.paints = memo.drawn.?;
@@ -220,7 +221,8 @@ fn asDrawn(arena: std.mem.Allocator, f: Framed) []const lw.geometry.Paint {
 
 /// DRAFT: Whether the picture of `f` shows `row`, in place of row `k` of its paint list, whole beside `rival`: each
 /// pixel `row` paints `near` its color, and of those only `rival` paints, where there are any, not all near the color
-/// it paints them; but where a later row other than a text or one with another form covers the pixel.
+/// it paints them and, where `row` paints none, each near the color the rows before compose there; but where a later
+/// row other than a text or one with another form covers the pixel.
 fn shownWhole(arena: std.mem.Allocator, f: Framed, k: usize, row: lw.geometry.Paint, rival: lw.geometry.Paint) bool {
     var inflater: internal.rsrc.zlib.Inflater = .{};
     defer inflater.deinit();
@@ -228,8 +230,16 @@ fn shownWhole(arena: std.mem.Allocator, f: Framed, k: usize, row: lw.geometry.Pa
     defer arena.free(mine.pixels);
     const theirs: Composed = .toned(arena, &inflater, rival.rect, &.{rival});
     defer arena.free(theirs.pixels);
+    var under: std.ArrayList(lw.geometry.Paint) = .empty;
+    for (f.paints[0..k]) |q| {
+        const r = rival.rect;
+        if (q.rect.left < r.right and q.rect.right > r.left and q.rect.top < r.bottom and q.rect.bottom > r.top) under.append(arena, q) catch law.oom();
+    }
+    const beneath: Composed = .toned(arena, &inflater, rival.rect, under.items);
+    defer arena.free(beneath.pixels);
     var seen: [2]u32 = .{ 0, 0 };
     var shown: u32 = 0;
+    var bare = true;
     for ([_]Composed{ mine, theirs }, 0..) |picture, n| {
         var y: i64 = 0;
         while (y < picture.h) : (y += 1) {
@@ -247,11 +257,14 @@ fn shownWhole(arena: std.mem.Allocator, f: Framed, k: usize, row: lw.geometry.Pa
                 const same = near(drawn, picture.color(x, y));
                 if (n == 0 and !same) return false;
                 seen[n] += 1;
-                shown += @intFromBool(n == 1 and same);
+                if (n == 0) continue;
+                shown += @intFromBool(same);
+                const ground = beneath.at(hx, hy) orelse Composed.transparent;
+                bare = bare and (ground == Composed.transparent or near(drawn, ground));
             }
         }
     }
-    return seen[0] + seen[1] != 0 and (seen[1] == 0 or shown < seen[1]);
+    return seen[0] + seen[1] != 0 and (seen[1] == 0 or (shown < seen[1] and (seen[0] != 0 or bare)));
 }
 
 fn framesContent(ctx: *Ctx, bytes: []const u8, parsed: lw.Doc.ParseError!*const lw.Doc) void {
